@@ -1,0 +1,4 @@
+# Project state
+As of 2026-12-11. Public snapshot: c6bc4a0d977a7dafb18e699062af7fd0e1e600d0. Prior local Phase 3.9.1 report states 261 Vitest + 22 Playwright passing on Windows; equivalence to public snapshot is not yet verified. Reported live validation supports GLM 5.3 Flash for the tested synthetic OMP fixture; sample small, universal compliance not established. No new live inference authorized by this workspace.
+Gemini Linux audit reported TypeScript/boundaries passing, test failures involving launch and Windows-specific DPAPI tests, and unhandled stream controller closure exceptions. Exact source revision/environment and test count reconciliation remain pending. Treat root causes as hypotheses, not confirmed public snapshot defects.
+Phase 3 functional baseline retained. Next proposed work: 3.9.2 stability, then 3.10 experience redesign. Phase 4 remains deferred until separate owner approval. Existing reference projects and original preset remain untouched.
