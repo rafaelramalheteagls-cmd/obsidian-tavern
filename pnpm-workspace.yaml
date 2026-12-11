@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+storeDir: .pnpm-store
+engineStrict: true
+ignoreScripts: true
+minimumReleaseAge: 1440
