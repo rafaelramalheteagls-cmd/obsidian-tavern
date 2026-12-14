@@ -1,5 +1,5 @@
-import { expect,test } from 'vitest'
-import { createServer, request } from 'node:http'
+import { expect,test,vi } from 'vitest'
+import { createServer, request, ServerResponse } from 'node:http'
 import { once } from 'node:events'
 import { defaults,workspaceDefaults } from '@tavern/contracts'
 import { join } from 'node:path'
@@ -90,6 +90,8 @@ test('T07 pairing, origins, host, CSRF, profile refusal, stored and browser cana
     expect((await post('pair',body,{origin:'http://example.invalid'})).status).toBe(403)
     const pair=await post('pair',body)
     expect(pair.status).toBe(200)
+    expect(new URL(origin).hostname).toBe('127.0.0.1')
+    expect(pair.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
     headers.cookie=pair.headers.get('set-cookie')!.split(';')[0]!
     expect((await post('pair',body)).status).toBe(401)
     const create={key:'test',title:'<script>unsafe</script>'}
@@ -103,6 +105,8 @@ test('T07 pairing, origins, host, CSRF, profile refusal, stored and browser cana
     expect(calls).toBe(0)
     const wire=await (await post('generate',cmd)).text()
     expect(wire).toContain('accepted')
+    expect(wire.trim().split('\n').map(line=>JSON.parse(line)).filter(event=>event.type==='end'))
+      .toEqual([{type:'end',status:'accepted',hasInspection:true}])
     expect(wire).not.toContain('messages')
     const inspection=await (await fetch(origin+'/api/inspect/'+branch,{headers})).text()
     expect(inspection).not.toContain(canary)
@@ -138,4 +142,56 @@ test('T07 pairing, origins, host, CSRF, profile refusal, stored and browser cana
     repo.backup(backup)
     for(const f of [db,backup]) expect(readFileSync(f).includes(canary)).toBe(false)
   } finally {await host.close();mock.closeAllConnections();mock.close()}
+})
+
+test.each(['cancel','disconnect','timeout'] as const)('releases a backpressured response on %s without publishing a reply',async action=>{
+  const repo=new MemoryRepository(),host=await openLocal(repo,undefined,false)
+  const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
+  const call=(path:string,body?:unknown)=>fetch(host.origin+'/api/'+path,{headers,
+    ...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})})
+  const write=ServerResponse.prototype.write
+  let stall!:(response:ServerResponse)=>void
+  const stalled=new Promise<ServerResponse>(resolve=>{stall=resolve})
+  const spy=vi.spyOn(ServerResponse.prototype,'write').mockImplementation(function(this:ServerResponse,...args:Parameters<typeof write>){
+    const written=Reflect.apply(write,this,args) as boolean
+    if(typeof args[0]==='string'&&args[0].includes('"type":"text"')){
+      stall(this)
+      return false
+    }
+    return written
+  })
+  try{
+    const paired=await call('pair',{code:host.link.split('=')[1]})
+    headers.cookie=paired.headers.get('set-cookie')!.split(';')[0]!
+    headers['x-csrf']=(await (await call('session')).json()).csrf
+    const {branch}=await (await call('chats',{key:randomUUID(),title:'Offline flow'})).json()
+    const {guard}=await (await call('chats/'+branch)).json()
+    const key=randomUUID(),attempt='op-'+key
+    const response=await call('generate',{key,mode:'normal',text:'Fictional question',guard})
+    const raw=await stalled
+    expect(raw.listenerCount('drain')).toBe(1)
+    if(action==='cancel'){
+      expect(await (await call('cancel',{attempt})).json()).toEqual({status:'cancelled'})
+      const events=(await response.text()).trim().split('\n').map(line=>JSON.parse(line))
+      expect(events.filter(item=>item.type==='end')).toEqual([{type:'end',status:'cancelled'}])
+    }else if(action==='disconnect')await response.body!.cancel()
+    else await expect(response.text()).rejects.toThrow()
+    await vi.waitFor(()=>{
+      expect(repo.read().attempts[attempt]?.status).toBe('cancelled')
+      expect(raw.listenerCount('drain')).toBe(0)
+    })
+    const view=new Narrative(repo,Date.now).view(branch)
+    expect(view.history.filter(item=>item.role==='assistant')).toHaveLength(0)
+    expect(view.history.filter(item=>item.role==='user')).toHaveLength(1)
+  }finally{spy.mockRestore();await host.close()}
+})
+
+test('concurrent and repeated shutdown close the SQLite repository once',async()=>{
+  const root=process.env.TAVERN_TEST_ROOT!
+  const repo=new SqliteRepository(join(root,randomUUID()+'.sqlite'),undefined,true)
+  const host=await openLocal(repo,undefined,false)
+  const close=vi.spyOn(repo,'close')
+  await Promise.all([host.close(),host.close()])
+  await host.close()
+  expect(close).toHaveBeenCalledTimes(1)
 })
