@@ -16,6 +16,8 @@ import {AttemptDetails,attemptExplanation} from './AttemptDetails.tsx'
 import { QuickConnectionPicker } from './QuickConnectionPicker.tsx'
 import {connectionSettings,sameConnectionSettings,saveConnectionSettings,type SavedConnection} from './connection-settings.ts'
 import {sameBinding} from './preset-settings.ts'
+import {NarrativeText} from './NarrativeText.tsx'
+import {MessageActions} from './MessageActions.tsx'
 import './style.css'
 
 const key=()=>crypto.randomUUID()
@@ -220,6 +222,9 @@ function App(){
   const [completedAttempt,setCompletedAttempt]=useState<string>()
   const [initialAttempt,setInitialAttempt]=useState<AttemptInspection>()
   const [raw,setRaw]=useState('')
+  const [messageMenu,setMessageMenu]=useState<string>()
+  const messageReturn=useRef<HTMLButtonElement|null>(null)
+  const composing=useRef(false)
   const [budgetSummary,setBudgetSummary]=useState<Inspection['budget']|null>(null)
   const [quick,setQuick]=useState(false)
   const [quickData,setQuickData]=useState<{budget:Inspection['budget'];last:boolean;status:string;messages:number;diagnostics:number;remaining?:number;reasoning?:number}>()
@@ -239,6 +244,9 @@ function App(){
   const archived=!!view?.session?.archived
   const generationLocked=locked||archived||connectionSync!=='ready'||presetWork!=='idle'
   const configuration=view?.session?.configuration.id
+  const messageActionReason=archived?tr('Archived campaign · Read-only','Campanha arquivada · Somente leitura'):
+    locked?tr('Wait for the current generation or review.','Aguarde a geração ou revisão atual.'):
+    generationLocked?tr('Verify the active configuration before making changes.','Verifique a configuração ativa antes de fazer alterações.'):undefined
   function canLeaveLibrary(){
     return !libraryDirty.current&&!presetsDirty.current||window.confirm(tr('Discard unsaved changes?','Descartar alterações não salvas?'))
   }
@@ -271,6 +279,9 @@ function App(){
     if(review)void api('live/dismiss',{key:review.key,revision:review.revision}).catch(report)
     setDialog(null);setReview(undefined);setInitialAttempt(undefined);setRaw('');setPickerError('')
     setParameterEdit(undefined)
+    const returnTo=messageReturn.current
+    messageReturn.current=null
+    if(returnTo)requestAnimationFrame(()=>returnTo.focus({preventScroll:true}))
   }
   useEffect(()=>{
     if(dialog==='picker'||dialog==='generation'||dialog==='presets'){
@@ -305,9 +316,10 @@ function App(){
     localStorage.setItem('branch',branch)
     return v
   }
-  async function change(branch:string) {
+  async function change(branch:string,preserveDraft=false) {
     if(presetWorkNow.current!=='idle')return
-    setMenu(false);setMessage('');setFailed(undefined);setCompletedAttempt(undefined);setInspection(undefined);setLastPlan(false);setText('');setQuick(false)
+    setMenu(false);setMessageMenu(undefined);setMessage('');setFailed(undefined);setCompletedAttempt(undefined);setInspection(undefined);setLastPlan(false);setQuick(false)
+    if(!preserveDraft)setText('')
     try {await refresh(branch)}catch(e){report(e)}
   }
   async function create(value:string,sample=false,withoutPreset=false){
@@ -345,10 +357,14 @@ function App(){
     }
     return ()=>{alive=false}
   },[view,profile,connectionSync,presetWork])
-  useLayoutEffect(()=>{
-    const el=feed.current
-    const branch=view?.guard.branch
-    if(route!=='chat'||!el||!branch)return
+  function fitComposer(){
+    const element=input.current
+    if(!element)return
+    element.style.height='auto'
+    element.style.height=element.scrollHeight+'px'
+  }
+  useLayoutEffect(fitComposer,[text,route])
+  function restoreFeed(el:HTMLDivElement,branch:string){
     const saved=chatScroll.current
     if(saved?.branch!==branch||saved.follow){
       el.scrollTop=el.scrollHeight
@@ -356,7 +372,28 @@ function App(){
     }else{
       el.scrollTop=saved.top
     }
-  },[view,preview,ompPreview,pending,continuing,route])
+  }
+  useLayoutEffect(()=>{
+    const el=feed.current
+    const branch=view?.guard.branch
+    if(route==='chat'&&el&&branch)restoreFeed(el,branch)
+  },[view,preview,ompPreview,pending,continuing,route,text])
+  useLayoutEffect(()=>{
+    const el=feed.current
+    const branch=view?.guard.branch
+    if(route!=='chat'||!el||!branch)return
+    let width=el.clientWidth
+    const observer=new ResizeObserver(()=>{
+      if(width!==el.clientWidth){
+        width=el.clientWidth
+        fitComposer()
+      }
+      restoreFeed(el,branch)
+    })
+    observer.observe(el)
+    if(el.firstElementChild)observer.observe(el.firstElementChild)
+    return ()=>observer.disconnect()
+  },[route,view?.guard.branch])
   function closeDrawer(){
     const toggle=drawerTrigger.current??document.querySelector<HTMLButtonElement>(menu?'.navToggle':'.detailsToggle')
     drawerTrigger.current=null
@@ -404,7 +441,7 @@ function App(){
     if(!view||generationLocked)return
     try {
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
-      await change(branch);close()
+      await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'));close()
     }catch(e){report(e);await refresh(view.guard.branch)}
   }
   function showBlocked(error:unknown){
@@ -944,26 +981,32 @@ function App(){
           <section className={'scene'+(showIntro?'':' compact')}><div><div className="eyebrow">{t.scene}</div>
             <h2>{managedOpening?(character?.name??view.session?.campaignTitle??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
           {greeting&&<article className="row"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
-            <h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3><p className="prose">{greeting}</p>
+            <h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3><NarrativeText text={greeting}/>
             {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
               <button disabled={generationLocked} onClick={()=>remote?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}
           </div></article>}
           {messages.map(m=><article className="row" key={m.id}>
             <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
               m.role==='user'?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
-            <div><h3>{m.speaker?.name??(m.role==='user'?t.me:'Mira')}<div className="tools" role="group" aria-label={t.actions}>
-              {m.role==='assistant'&&<button title={tr('Copy response','Copiar resposta')} aria-label={tr('Copy response','Copiar resposta')}
-                onClick={()=>void navigator.clipboard.writeText(m.text).then(()=>setMessage(tr('Copied','Copiado'))).catch(report)}><Icon name="copy"/></button>}
-              {m.role==='assistant'&&<button title={tr('Raw Response','Resposta bruta')} aria-label={tr('Raw Response','Resposta bruta')}
-                disabled={locked} onClick={()=>{setRaw(m.text);setDialog('raw')}}><Icon name="prompt"/></button>}
-              <button disabled={generationLocked} title={t.edit} aria-label={t.edit} onClick={()=>{setEdit({target:m.id,text:m.text});setDialog('edit')}}><Icon name="edit"/></button>
-              <button disabled={generationLocked} title={t.fork} aria-label={t.fork} onClick={()=>void action('fork',m.id)}><Icon name="branch"/></button>
-              {m!==tail&&<button disabled={generationLocked} title={t.undo} aria-label={t.undo} onClick={()=>void action('rollback',m.id)}><Icon name="undo"/></button>}
-            </div></h3>
+            <div className="messageBody"><MessageActions
+              speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
+              labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
+                raw:tr('Raw Response','Resposta bruta'),edit:t.edit,fork:t.fork,rollback:t.undo}}
+              actions={{
+                ...(m.role==='assistant'?{
+                  copy:()=>{void navigator.clipboard.writeText(m.text).then(()=>setMessage(tr('Copied','Copiado'))).catch(report)},
+                  raw:(returnTo:HTMLButtonElement|null)=>{messageReturn.current=returnTo;setRaw(m.text);setDialog('raw')}
+                }:{}),
+                edit:()=>{setEdit({target:m.id,text:m.text});setDialog('edit')},
+                fork:()=>{void action('fork',m.id)},
+                ...(m!==tail?{rollback:()=>{void action('rollback',m.id)}}:{})
+              }} disabled={generationLocked} rawDisabled={locked} reason={messageActionReason}
+              expanded={messageMenu===m.id} toggle={open=>setMessageMenu(open?m.id:undefined)}/>
             {m.id===continuing&&run&&ompPreview?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
               <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
               m.omp?<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr}/>:
-              <p dir="auto" className="prose">{m.text}{m.id===continuing&&run&&preview&&<span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>}</p>}
+              <NarrativeText text={m.text} append={m.id===continuing&&run&&preview?
+                <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>}
             {m.repair&&<div className="alternatives"><small>{m.repair.automatic?tr('Tracker formatting repaired automatically','Formatação dos rastreadores reparada automaticamente'):
               tr('Tracker formatting repaired locally','Formatação dos rastreadores reparada no dispositivo')}</small>
               <button disabled={locked} onClick={()=>{setRaw(m.repair!.originalText);setDialog('raw')}}>{tr('View original response','Ver resposta original')}</button></div>}
@@ -973,15 +1016,15 @@ function App(){
                 <span>{index+1} / {choices.length}</span>
                 <button aria-label={t.next} disabled={generationLocked||index===choices.length-1} onClick={()=>void action('select',choices[index+1]!)}><Icon name="right"/></button>
               </div>}
-              <button title={denied('regenerate')??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!allowed('regenerate')} onClick={()=>void send('regenerate')}><Icon name="refresh"/>{tr('Regenerate','Regenerar')}</button>
-              <button title={denied('alternative')??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!allowed('alternative')} onClick={()=>void send('alternative')}><Icon name="swap"/>{t.alt}</button>
-              <button title={denied('continue')??continuationStatus} disabled={generationLocked||!allowed('continue')||continuationBlocked}
+              <button title={messageActionReason??denied('regenerate')??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!allowed('regenerate')} onClick={()=>void send('regenerate')}><Icon name="refresh"/>{tr('Regenerate','Regenerar')}</button>
+              <button title={messageActionReason??denied('alternative')??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!allowed('alternative')} onClick={()=>void send('alternative')}><Icon name="swap"/>{t.alt}</button>
+              <button title={messageActionReason??denied('continue')??continuationStatus} disabled={generationLocked||!allowed('continue')||continuationBlocked}
                 aria-describedby={continuationStatus?'omp-continue-note':undefined} onClick={()=>void send('continue')}><Icon name="arrow"/>{t.more}</button>
               {view.repairNexus==='continuity-wrappers'&&<button disabled={generationLocked}
                 title={tr('Separate the existing Continuity records into valid wrappers. Keeps the original swipe and uses no inference.','Separa os registros de Continuidade existentes em blocos válidos. Preserva a versão anterior e não usa inferência.')}
                 onClick={()=>void action('repair-nexus',m.id)}>{tr('Repair Nexus','Reparar Nexus')}</button>}
               {view.repairNexus==='missing-nexus'&&<button disabled={generationLocked||!allowed('continue')}
-                title={denied('continue')??tr('Request only the missing trackers. Uses one generation and keeps the original reply.','Solicita apenas os rastreadores ausentes. Usa uma geração e preserva a resposta anterior.')}
+                title={messageActionReason??denied('continue')??tr('Request only the missing trackers. Uses one generation and keeps the original reply.','Solicita apenas os rastreadores ausentes. Usa uma geração e preserva a resposta anterior.')}
                 onClick={()=>void send('continue','',undefined,undefined,undefined,true)}>{tr('Complete Trackers','Completar rastreadores')}</button>}
             </div>}
             {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note">{view.repairCategory?
@@ -990,18 +1033,18 @@ function App(){
           {view.candidate&&!run&&<section className="candidate">
             <div className="eyebrow">{view.candidate.partial?tr('Partial response','Resposta parcial'):tr('Proposed response','Resposta proposta')}</div>
             {view.candidate.omp?<OmpResponse text={view.candidate.text} contract={view.candidate.omp} prefs={prefs} t={tr}/>:
-              <p className="prose">{view.candidate.text}</p>}
+              <NarrativeText text={view.candidate.text}/>}
             <div className="alternatives"><button className="primary" disabled={generationLocked} onClick={()=>void decide('accept')}>{tr('Accept response','Aceitar resposta')}</button>
               <button className="outline" onClick={()=>{setRaw(view.candidate!.text);setDialog('raw')}}>{tr('Raw Response','Resposta bruta')}</button>
               {view.candidate.partial&&<button className="outline" disabled={generationLocked||!live||!allowed('resume')||view.candidate.profile!==live.profileId}
                 onClick={()=>void send('continue','',undefined,view.candidate!.attempt)}>{tr('Resume partial','Retomar parcial')}</button>}
               <button disabled={generationLocked} onClick={()=>void decide('discard')}>{tr('Discard response','Descartar resposta')}</button></div>
           </section>}
-          {pending&&<article className="row"><span className="avatar user">{userAvatar}</span><div><h3>{userName}</h3><p dir="auto" className="prose">{pending}</p></div></article>}
+          {pending&&<article className="row"><span className="avatar user">{userAvatar}</span><div><h3>{userName}</h3><NarrativeText text={pending}/></div></article>}
           {exposed&&<details className="exposed"><summary>{tr('Provider-exposed reasoning · temporary','Raciocínio fornecido · temporário')}</summary><p>{exposed}</p></details>}
           {!!run&&!drafting&&!continuing&&<article className="row" aria-busy="true"><span className="avatar">{portrait}</span><div><h3>{speaker}</h3>
             {ompPreview?.text?<OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/>:
-              <p className="prose writing">{preview||(remote?labels[phase]:t.working)}</p>}</div></article>}
+              <NarrativeText text={preview||(remote?labels[phase]:undefined)||t.working} streaming className="writing"/>}</div></article>}
         </div>
       </div>
       <footer className="inner">
@@ -1065,9 +1108,11 @@ function App(){
         {missingModel&&<p className="notice">{tr('Save a model ID in API Connections to use this profile.','Salve um ID de modelo em Conexões de API para usar este perfil.')}</p>}
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         <div className="composer">
-          <textarea ref={input} aria-label={t.input} dir="auto" placeholder={t.input} maxLength={8000} disabled={generationLocked}
-            value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{
-              if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
+          <textarea ref={input} aria-label={t.input} aria-describedby="composer-shortcuts" dir="auto" placeholder={t.input}
+            rows={2} maxLength={8000} disabled={generationLocked} value={text} onChange={e=>setText(e.target.value)}
+            onCompositionStart={()=>{composing.current=true}} onCompositionEnd={()=>{composing.current=false}}
+            onBlur={()=>{composing.current=false}} onKeyDown={e=>{
+              if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
             }}/>
           <div className="composerRow">
             <button title={denied('impersonate')} disabled={generationLocked||!allowed('impersonate')||!!text} className="draft" onClick={()=>void send('impersonate')}><Icon name="spark"/>{draftLabel}</button>
@@ -1079,7 +1124,7 @@ function App(){
                 remote&&(live?!allowed('normal'):!supervised)} onClick={()=>void send()}>{!live&&supervised?tr('Review prompt','Revisar prompt'):t.send}<Icon name="send"/></button>}
           </div>
         </div>
-        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:t.online}</span><span>{!live&&supervised?tr('Enter to review','Enter para revisar'):t.hint}</span></div>
+        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:t.online}</span><span id="composer-shortcuts">{!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
       </footer>
     </main>}
     </div>

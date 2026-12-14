@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { createServer } from 'node:http'
+import { createServer,type ServerResponse } from 'node:http'
 import { once } from 'node:events'
 import { mkdtempSync,rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,15 +16,15 @@ test('paired web review, explicit send, reload and mobile pre-header stop on loo
   const root=mkdtempSync(join(tmpdir(),'web-live-'))
   const secret='synthetic-'+randomUUID()
   const calls:string[]=[]
+  const frame=(delta:object,finish_reason:string|null=null)=>'data: '+JSON.stringify({choices:[{index:0,delta,finish_reason}]})+'\n\n'
+  let first:ServerResponse|undefined
   const server=createServer(async(req,res)=>{
     let body=''
     for await(const chunk of req) body+=chunk
     calls.push(body)
     if(calls.length!==1)return
-    const frame=(delta:object,finish_reason:string|null=null)=>'data: '+JSON.stringify({choices:[{index:0,delta,finish_reason}]})+'\n\n'
+    first=res
     res.write(frame({reasoning_content:secret}))
-    setTimeout(()=>res.write(frame({content:'The last boat '})),350)
-    setTimeout(()=>res.end(frame({content:'leaves at dusk.'},'stop')+'data: [DONE]\n\n'),1200)
   })
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
@@ -65,7 +65,9 @@ test('paired web review, explicit send, reload and mobile pre-header stop on loo
     await page.screenshot({path:'test-results/live-review.png'})
     await button('Authorize & send once').click()
     await expect(page.getByRole('status')).toContainText('Reasoning signal received')
+    first!.write(frame({content:'The last boat '}))
     await expect(page.locator('.writing')).toContainText('The last boat')
+    first!.end(frame({content:'leaves at dusk.'},'stop')+'data: [DONE]\n\n')
     await expect(page.getByText('Completed',{exact:true})).toBeVisible()
     expect(JSON.parse(calls[0]!).messages.map((m:{content:string})=>m.content)).toEqual(messages)
     await page.reload()

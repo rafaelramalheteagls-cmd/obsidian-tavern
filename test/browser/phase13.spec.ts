@@ -172,6 +172,7 @@ test('owner chat, local swipes, interrupted recovery, revocation and bilingual e
     await expect(page.getByRole('status')).toContainText('Provider error')
     await expect(button('Connection error')).toBeVisible()
     await shot(14)
+    await click('More message actions')
     await click('Branch here')
     // Scope the conversation count to the sidebar conversation list (tool strip is a separate nav).
     await expect(page.locator('.chronicleNav nav button')).toHaveCount(2)

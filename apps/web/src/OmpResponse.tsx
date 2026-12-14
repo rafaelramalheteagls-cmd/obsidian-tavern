@@ -4,6 +4,7 @@ import {inventoryNotes,nexusEvidence,parseOmp,type OmpContract,type OmpElement,t
 import {nexusMessage} from './AttemptDetails.tsx'
 import {diagnosticName,fieldName,schemaName} from './omp-copy.ts'
 import type {Translator} from './workspace.tsx'
+import {NarrativeText} from './NarrativeText.tsx'
 import './omp.css'
 
 type Panel=Extract<OmpElement,{kind:'tracker'|'diegetic'}>
@@ -142,7 +143,7 @@ export default function OmpResponse({text,contract,streaming,projection,prefs,t}
         {t('Receiving structured block…','Recebendo bloco estruturado…')}</div>
       if(node.kind==='prose'){
         const prose=text.slice(node.span.start,node.span.end)
-        return prose.trim()?<p key={key} dir="auto" className="prose">{prose}</p>:null
+        return prose.trim()?<NarrativeText key={key} text={prose} streaming={!!streaming&&index===parsed.elements.length-1}/>:null
       }
       if(node.kind==='nexus')return <Nexus key={key} node={node} prefs={prefs} text={text} t={t}/>
       if(node.kind==='tracker'){
