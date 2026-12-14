@@ -42,7 +42,7 @@ function Value({field,meter=false}:{field:OmpField;meter?:boolean}) {
   return <><span dir="auto">{field.value}</span>{meter&&value!=='Unknown'&&Number.isFinite(amount)&&limit>0&&amount>=0&&
     <meter aria-hidden="true" min={0} max={limit} value={Math.min(amount,limit)}/>}</>
 }
-function Fields({fields,t,meters=[]}:{fields:readonly OmpField[];t:Translator;meters?:readonly string[]}){
+export function Fields({fields,t,meters=[]}:{fields:readonly OmpField[];t:Translator;meters?:readonly string[]}){
   return <dl className="ompFields">{fields.map(field=><div key={field.span.start+'-'+field.name}>
     <dt>{fieldName(field.name,t)}</dt><dd><Value field={field} meter={meters.includes(field.name)}/></dd>
   </div>)}</dl>

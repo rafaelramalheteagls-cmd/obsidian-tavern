@@ -21,6 +21,7 @@ import {MessageActions} from './MessageActions.tsx'
 import './style.css'
 
 const key=()=>crypto.randomUUID()
+const SceneDashboard=lazy(()=>import('./SceneDashboard.tsx'))
 const StructuredResponse=lazy(()=>import('./OmpResponse.tsx'))
 const InspectorPro=lazy(()=>import('./InspectorPro.tsx'))
 const QuickGeneration=lazy(()=>import('./QuickGeneration.tsx'))
@@ -310,11 +311,23 @@ function App(){
     if(code==='unauthorized')setBlocked(true)
     setMessage(labels[code]??(remote?tr('Request refused. Check the profile and review again.','Solicitação recusada. Confira o perfil e revise novamente.'):t.fail))
   }
+  const refreshSequence=useRef(0)
+  const [viewStatus,setViewStatus]=useState<'loading'|'ready'|'failed'>('loading')
   async function refresh(branch:string){
-    const [items,v]=await Promise.all([api<ChatItem[]>('chats'),api<View>('chats/'+branch)])
-    setChats(items);setView(v)
-    localStorage.setItem('branch',branch)
-    return v
+    const sequence=++refreshSequence.current
+    setViewStatus('loading')
+    try{
+      const [items,v]=await Promise.all([api<ChatItem[]>('chats'),api<View>('chats/'+branch)])
+      if(sequence!==refreshSequence.current)return
+      setChats(items);setView(v)
+      localStorage.setItem('branch',branch)
+      setViewStatus('ready')
+      return v
+    }catch(error){
+      if(sequence!==refreshSequence.current)return
+      setViewStatus('failed')
+      throw error
+    }
   }
   async function change(branch:string,preserveDraft=false) {
     if(presetWorkNow.current!=='idle')return
@@ -543,7 +556,7 @@ function App(){
       setExposed('');setDrafting(false)
       try{
         const saved=await refresh(view.guard.branch)
-        if(recoverDraft&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
+        if(recoverDraft&&saved&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
         if(remote){applyCatalog(await api<Catalog>('connections'));await refreshAccess()}
       }catch(e){report(e)}
       controller.current=null;setContinuing(undefined);setPending('');setPreview('');setOmpPreview(undefined);setRun('')
@@ -854,6 +867,8 @@ function App(){
       setQuick(false);setQuickData(undefined);setBudgetSummary(null)
       setFailed(undefined);setCompletedAttempt(undefined)
     }
+    refreshSequence.current++
+    setViewStatus('ready')
     setView(next)
   }
   function closePresets(){
@@ -1133,6 +1148,13 @@ function App(){
       <div className="detailHeading"><Icon name="details"/><h2>{detailsTitle}</h2>
         <button ref={detailsClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
+      {route==='chat'&&detailsDrawer&&(viewStatus==='ready'?
+        <Suspense fallback={<p role="status">{tr('Loading scene...','Carregando cena...')}</p>}>
+          <SceneDashboard key={view.guard.branch} view={view} prefs={prefs} t={tr} busy={!!run}
+            branch={current&&(branchName(current)||t.main)||view.guard.branch}/>
+        </Suspense>:
+        <p role="status">{viewStatus==='loading'?tr('Loading scene...','Carregando cena...'):
+          tr('Scene unavailable. Reopen the conversation.','Cena indisponível. Reabra a conversa.')}</p>)}
       {route==='engine'?<dl>
         <div><dt>{tr('Engine view','Área do motor')}</dt><dd>{engineContext?.view}</dd></div>
         {engineContext?.preset&&<><div><dt>{tr('Preset','Preset')}</dt><dd>{engineContext.preset}</dd></div>
