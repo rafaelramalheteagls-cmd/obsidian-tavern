@@ -8,7 +8,8 @@ import {openLocal} from './src/http.ts'
 import {reference} from './src/profiles.ts'
 import {unlock} from './src/vault.ts'
 
-test('paired credential changes use DPAPI, invalidate authorization and protect the saved destination',async()=>{
+// This verifies real DPAPI ciphertext, not a portable vault substitute.
+test.skipIf(process.platform!=='win32')('paired credential changes use DPAPI, invalidate authorization and protect the saved destination',async()=>{
   const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'credentials-'))
   const repo=new MemoryRepository()
   const host=await openLocal(repo,undefined,false,root)

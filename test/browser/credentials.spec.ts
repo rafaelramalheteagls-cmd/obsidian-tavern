@@ -17,6 +17,7 @@ test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
 
 test('manages a Windows key in the paired UI, keeps it across restart and probes only the loopback fixture',async({page,context})=>{
+  test.skip(process.platform!=='win32','Requires Windows CurrentUser DPAPI.')
   test.setTimeout(80000)
   page.setDefaultTimeout(9000)
   const root=mkdtempSync(join(tmpdir(),'tavern-ui-credentials-'))

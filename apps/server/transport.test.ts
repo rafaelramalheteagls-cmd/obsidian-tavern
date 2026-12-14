@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
-import { Readable } from 'node:stream'
+import { PassThrough, Readable } from 'node:stream'
+import type { Completion } from '@tavern/core'
 import { defaults } from '@tavern/contracts'
 import { ProductionGateway } from '@tavern/provider-gateway'
 import { Profiles } from './src/profiles.ts'
@@ -85,5 +86,40 @@ test('authorized inventory projects bounded metadata and omits unsafe rows and u
     {id:'router/display name',compatibleId:false,rateLimits:{}}]})
   expect(JSON.stringify(result)).not.toMatch(new RegExp(`${key}|PRIVATE_UPSTREAM_TEXT|unknown|per_hour`))
   await expect(gateway.discoverInventory(signal)).rejects.toThrow('authorization-required')
+  expect(io.request).toHaveBeenCalledTimes(1)
+})
+
+test.each(['complete','cancel','timeout','disconnect'] as const)('mock HTTPS body %s settles once and releases its abort listener',async outcome=>{
+  const controller=new AbortController()
+  const source=Object.assign(new PassThrough(),{statusCode:200,headers:{}})
+  const abort=vi.fn(()=>source.destroy(Error('synthetic-abort')))
+  const detach=vi.fn()
+  io.lookup.mockResolvedValue([{address:'8.8.8.8'}])
+  io.request.mockImplementation((options,reply)=>({once(){},on(){},end(){
+    options.signal.addEventListener('abort',abort,{once:true})
+    source.once('close',()=>{
+      options.signal.removeEventListener('abort',abort)
+      detach()
+    })
+    reply(source)
+    source.write('data: {"choices":[{"index":0,"delta":{"content":"Fictional reply"},"finish_reason":null}]}\n\n')
+    if(outcome==='complete')source.end('data: {"choices":[{"index":0,"delta":null,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
+  }}))
+  const gateway=new ProductionGateway({...profile,timeoutMs:1000,auth:'keyless'},()=>null,{...grant(),operation:'chat'})
+  const request:Completion={id:'fixture',model:profile.model,mode:'normal',messages:[{role:'user',content:'Fixture'}],
+    output:12,stream:true,reasoning:'disabled'}
+  const terminals=[]
+  for await(const event of gateway.generate(request,controller.signal)){
+    if(event.type==='textDelta'){
+      if(outcome==='cancel')controller.abort()
+      if(outcome==='disconnect')source.destroy(Error('synthetic-disconnect'))
+    }
+    if(event.type==='completed'||event.type==='cancelled'||event.type==='failed')terminals.push(event)
+  }
+  expect(terminals).toHaveLength(1)
+  expect(terminals[0]).toMatchObject(outcome==='complete'?{type:'completed'}:outcome==='cancel'?{type:'cancelled'}:
+    {type:'failed',code:outcome==='timeout'?'timeout':'interrupted'})
+  await vi.waitFor(()=>expect(detach).toHaveBeenCalledTimes(1))
+  expect(source.destroyed).toBe(true)
   expect(io.request).toHaveBeenCalledTimes(1)
 })

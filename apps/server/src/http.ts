@@ -527,11 +527,22 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
           ...(parsed&&contract&&raw!==undefined?{nexus:nexusEvidence(raw,contract,parsed,outcome!.completed&&outcome!.finishReason==='stop')}:{})}
       }
       const send=async(event:StreamItem)=>{
+        controller.signal.throwIfAborted()
         if(event.type==='phase' && event.phase==='reasoning')reasoning=true
         if(event.type==='text' && event.text.trim())visibleChunks++
-        if(event.type==='end')status=event.status
-        if(res.raw.destroyed) return
-        if(!res.raw.write(JSON.stringify(event)+'\n')) await once(res.raw,'drain',{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)])})
+        if(res.raw.destroyed||res.raw.writableEnded)return
+        if(res.raw.write(JSON.stringify(event)+'\n'))return
+        const deadline=AbortSignal.timeout(5000)
+        try{
+          await once(res.raw,'drain',{signal:AbortSignal.any([controller.signal,deadline])})
+        }catch(error){
+          if(deadline.aborted&&!controller.signal.aborted)res.raw.destroy()
+          throw error
+        }
+      }
+      function finishResponse(event:Extract<StreamItem,{type:'end'}>){
+        status=event.status
+        if(!res.raw.destroyed&&!res.raw.writableEnded)res.raw.end(JSON.stringify(event)+'\n')
       }
       try {
         if(approved) await send({type:'phase',phase:'connecting'})
@@ -558,16 +569,16 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         }
         const terminal=approved && 'error' in result && result.error?result.error:result.status
         deliverySummary=summarize(terminal)
-        await send({type:'end',status:terminal,hasInspection:!!compiled,...(approved?{transport:deliverySummary}:{})})
+        finishResponse({type:'end',status:terminal,hasInspection:!!compiled,...(approved?{transport:deliverySummary}:{})})
       } catch (err) {
-        app.cancel(owner,attempt)
-        status=err instanceof Error && err.message==='context-overflow'?'context-overflow':'failed'
+        const cancelled=app.cancel(owner,attempt)
+        status=controller.signal.aborted?cancelled:err instanceof Error && err.message==='context-overflow'?'context-overflow':'failed'
         deliverySummary=summarize(status)
-        if(!res.raw.destroyed) res.raw.write(JSON.stringify({type:'end',status,...(approved?{transport:deliverySummary}:{})})+'\n')
+        finishResponse({type:'end',status,...(approved?{transport:deliverySummary}:{})})
       } finally {
         active.delete(attempt)
         res.raw.removeListener('close',disconnect)
-        res.raw.end()
+        if(!res.raw.destroyed&&!res.raw.writableEnded)res.raw.end()
         const transport=approved?.gateway instanceof ProductionGateway?approved.gateway.transport:null
         deliverySummary??=summarize(status)
         inspectorHistory.record(attempt,{owner,transport:deliverySummary,
@@ -587,11 +598,13 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   },{prefix:'/api'})
   if(serveAssets) await server.register(staticFiles,{root:fileURLToPath(new URL('../../web/dist/',import.meta.url)),dotfiles:'deny'})
   const origin=await server.listen({host:'127.0.0.1',port:0})
-  return {origin,link:origin+'/#pair='+code,async close(){
+  let closing:Promise<void>|undefined
+  async function close(){
     for(const {controller} of active.values()) controller.abort()
     await server.close()
     lastPlans.clear()
     sessions.clear()
     repo.close()
-  }}
+  }
+  return {origin,link:origin+'/#pair='+code,close:()=>closing??=close()}
 }
