@@ -1,4 +1,4 @@
-import { lazy,Suspense,useCallback,useEffect,useRef,useState,type ComponentProps,type ReactNode } from 'react'
+import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection } from '@tavern/contracts'
 import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
@@ -6,13 +6,14 @@ import { api, pair, RequestError, stream } from './api.ts'
 import { Icon, Brand } from './icons.tsx'
 import { en, pt } from './copy.ts'
 import type {EngineContext} from './EngineWorkspace.tsx'
-import {PanelResize,PrimaryRoutes,WorkspaceSettings,readRoute,useWorkspacePreferences,type Route} from './workspace.tsx'
+import {PanelResize,PrimaryRoutes,ShellSwitch,WorkspaceSettings,readRoute,useWorkspacePreferences,type Route,type StudioRoute} from './workspace.tsx'
 import {ChronicleWorkspace} from './ChronicleWorkspace.tsx'
 import {PersonaWorkspace} from './PersonaWorkspace.tsx'
 import {CharacterLibrary} from './CharacterLibrary.tsx'
 import {assetUrl} from './CharacterEditor.tsx'
 import {continueNote} from './omp-copy.ts'
 import {AttemptDetails,attemptExplanation} from './AttemptDetails.tsx'
+import { QuickConnectionPicker } from './QuickConnectionPicker.tsx'
 import './style.css'
 
 const key=()=>crypto.randomUUID()
@@ -26,11 +27,14 @@ function OmpResponse(props:ComponentProps<typeof StructuredResponse>){
     <StructuredResponse {...props}/>
   </Suspense>
 }
+type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
 type StreamedOmp={contract:OmpContract;text:string;parsed:ParsedOmpResponse}
-function Modal({title,close,children,workspace=false}:{title:string;close:()=>void;children:ReactNode;workspace?:boolean}) {
+function Modal({title,close,children,workspace=false,busy=false}:{title:string;close:()=>void;children:ReactNode;workspace?:boolean;busy?:boolean}) {
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{const d=ref.current!;d.showModal();return()=>d.close()},[])
-  return <dialog ref={ref} className={workspace?'inspectorDialog':undefined} aria-label={title} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
+  return <dialog ref={ref} className={workspace?'inspectorDialog':undefined} aria-label={title}
+    onCancel={e=>{if(busy)e.preventDefault();else close()}}
+    onClick={e=>{if(!busy&&e.target===ref.current)close()}}>
     {workspace?children:<div className="modalBody"><h2>{title}</h2>{children}</div>}
   </dialog>
 }
@@ -40,13 +44,22 @@ function App(){
   const setLanguage=(value:string)=>update('language',value==='pt-BR'?'pt-BR':'en')
   const t=language==='en'?en:pt
   const [route,setRoute]=useState(readRoute)
+  const [lastStudioRoute,setLastStudioRoute]=useState<StudioRoute>(()=>route==='chat'?'home':route)
+  const mode=route==='chat'?'tavern':'studio'
   const [campaignId,setCampaignId]=useState<string>()
   const libraryDirty=useRef(false)
   const dirtyChanged=useCallback((value:boolean)=>{libraryDirty.current=value},[])
   const [detailsDrawer,setDetailsDrawer]=useState(false)
   const navClose=useRef<HTMLButtonElement>(null)
   const detailsClose=useRef<HTMLButtonElement>(null)
+  const drawerTrigger=useRef<HTMLButtonElement|null>(null)
+  const chatScroll=useRef<{branch:string;top:number;follow:boolean}|null>(null)
   const [catalog,setCatalog]=useState<Catalog>({selected:'demo',profiles:[]})
+  const selectedProfile=useRef(catalog.selected)
+  const accessRead=useRef(0)
+  const connectionRevision=useRef(0)
+  const [connectionSync,setConnectionSync]=useState<ConnectionSync>('ready')
+  const sync=useRef<ConnectionSync>('ready')
   const remote=catalog.selected!=='demo'
   const profile=catalog.profiles.find(p=>p.id===catalog.selected)
   const missingModel=!!profile&&!profile.model
@@ -58,8 +71,8 @@ function App(){
   const [continuing,setContinuing]=useState<string>()
   const [exposed,setExposed]=useState('')
   const [drafting,setDrafting]=useState(false)
-  const live=access && access.profileId===profile?.id ? access:null
-  const supervised=remote&&(accessReason==='restricted'||!!profile&&reviewProfile===profile.id)
+  const live=connectionSync==='ready' && access && access.profileId===profile?.id ? access:null
+  const supervised=connectionSync==='ready'&&remote&&(accessReason==='restricted'||!!profile&&reviewProfile===profile.id)
   const exposedReasoning=prefs.exposedReasoning??live?.transient??false
   const hasRestrictions=!!live&&(live.remaining!==null||live.available!==null||live.expires!==null||live.operations.length<6)
   const insufficientAllowance=!!(live&&profile&&live.available!==null&&live.available<=profile.maxOutput)
@@ -80,15 +93,48 @@ function App(){
   }
   const missingCredential=profile?.auth==='required'&&!profile.provisioned&&profile.base.startsWith('https:')
   const inactiveReason=missingCredential?tr('Save the required API key in API Connections.','Salve a chave de API obrigatória em Conexões de API.'):inactiveReasons[accessReason??'not-enabled']
-  const connectionLabel=!remote?tr('Demo','Demonstração'):connectionError?tr('Connection error','Erro de conexão'):
+  const syncProblem=connectionSync==='committed'
+    ?tr('Profile selected. Connection status could not be verified.','Perfil selecionado. Não foi possível verificar o estado da conexão.')
+    :connectionSync==='rejected'
+      ?tr('Selection refused. Connection status could not be verified.','Seleção recusada. Não foi possível verificar o estado da conexão.')
+      :connectionSync==='unverified'
+        ?tr('Selection could not be confirmed. Refresh the connection status before generating.','Não foi possível confirmar a seleção. Atualize o estado da conexão antes de gerar.')
+        :''
+  const connectionLabel=connectionSync==='selecting'?tr('Checking connection…','Verificando conexão…'):
+    syncProblem?tr('Status unverified','Estado não verificado'):
+    !remote?tr('Demo','Demonstração'):connectionError?tr('Connection error','Erro de conexão'):
     live?tr('Connected','Conectado'):supervised?tr('Per-message review','Revisão por mensagem'):tr('Disconnected','Desconectado')
   const denied=(mode:Access['operations'][number])=>!remote||allowed(mode)?undefined:
     insufficientAllowance?tr('Estimated tokens remaining cannot cover the configured output limit.','Os tokens estimados restantes não cobrem o limite de saída.'):live?tr('This operation is outside the authorization.','Esta operação não faz parte da autorização.') : inactiveReason
   function showConnections(){navigate('settings')}
-  async function refreshAccess(){
+  function setSync(state:ConnectionSync){
+    sync.current=state
+    setConnectionSync(state)
+  }
+  async function refreshAccess(reconcile=false){
+    if(!reconcile&&sync.current!=='ready')return
+    const expected=selectedProfile.current
+    const read=++accessRead.current
     const state=await api<AccessState>('access/status')
+    if(read!==accessRead.current||expected!==selectedProfile.current){
+      if(reconcile)throw Error('stale')
+      return
+    }
+    if(state.scope&&state.scope.profileId!==expected){
+      setAccess(null)
+      if(reconcile)throw Error('stale')
+      return
+    }
     setAccess(state.scope)
     setAccessReason(state.reason)
+  }
+  function applyCatalog(data:Catalog){
+    if(selectedProfile.current!==data.selected){
+      accessRead.current++
+      selectedProfile.current=data.selected
+      clearSelectionContext()
+    }
+    setCatalog(data)
   }
   const [review,setReview]=useState<Review>()
   const [phase,setPhase]=useState('')
@@ -126,7 +172,11 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|null>(null)
+  const selectingProfile=connectionSync==='selecting'
+  const [pickerError,setPickerError]=useState('')
+  const pickerTrigger=useRef<HTMLButtonElement|null>(null)
+  const wasPickerOpen=useRef(false)
   const [title,setTitle]=useState('')
   const [presetFree,setPresetFree]=useState(false)
   const [roleplayDefault,setRoleplayDefault]=useState<{name:string;binding:NonNullable<Inspection['binding']>}|null>(null)
@@ -157,14 +207,23 @@ function App(){
   const choices=view?.alternatives??[]
   const index=choices.indexOf(view?.guard.head??'')
   const locked=!!run||reviewing
+  const profileSwitchBlocked=locked||!!review||selectingProfile
   const archived=!!view?.session?.archived
-  const generationLocked=locked||archived
+  const generationLocked=locked||archived||connectionSync!=='ready'
   const configuration=view?.session?.configuration.id
   function canLeaveLibrary(){
     return !libraryDirty.current||window.confirm(tr('Discard unsaved changes?','Descartar alterações não salvas?'))
   }
+  function rememberChatScroll(el:HTMLDivElement){
+    if(view)chatScroll.current={branch:view.guard.branch,top:el.scrollTop,
+      follow:el.scrollHeight-el.scrollTop-el.clientHeight<120}
+  }
   function navigate(next:Route){
-    if(locked||(next!==route&&!canLeaveLibrary()))return false
+    if(reviewing||sync.current==='selecting'||(next!==route&&!canLeaveLibrary()))return false
+    if(route==='chat'&&next!=='chat'&&feed.current){
+      rememberChatScroll(feed.current)
+    }
+    if(next!=='chat')setLastStudioRoute(next)
     if(route!==next)history.pushState(null,'','#'+next)
     setRoute(next)
     setMenu(false)
@@ -178,8 +237,18 @@ function App(){
   }
   const close=()=>{
     if(review)void api('live/dismiss',{key:review.key,revision:review.revision}).catch(report)
-    setDialog(null);setReview(undefined);setInitialAttempt(undefined);setRaw('')
+    setDialog(null);setReview(undefined);setInitialAttempt(undefined);setRaw('');setPickerError('')
   }
+  useEffect(()=>{
+    if(dialog==='picker'){
+      wasPickerOpen.current=true
+      return
+    }
+    if(wasPickerOpen.current){
+      wasPickerOpen.current=false
+      if(route==='chat')requestAnimationFrame(()=>pickerTrigger.current?.focus({preventScroll:true}))
+    }
+  },[dialog,route])
   useEffect(()=>{
     if(!access||access.expires===null)return
     const timer=setTimeout(()=>void refreshAccess().catch(report),Math.min(2147483647,Math.max(0,access.expires-Date.now())))
@@ -217,7 +286,7 @@ function App(){
     void (async()=>{
       await pair()
       await loadWorkspace()
-      setCatalog(await api<Catalog>('connections'))
+      applyCatalog(await api<Catalog>('connections'))
       await refreshAccess()
       setRoleplayDefault(await api<typeof roleplayDefault>('roleplay/default'))
       const items=await api<ChatItem[]>('chats')
@@ -234,10 +303,22 @@ function App(){
     if(view&&(view.model||view.session?.configuration.preset||profile?.modelProfile))
       void api<Inspection['budget']|null>('budget/'+view.guard.branch).then(value=>{if(alive)setBudgetSummary(value)}).catch(()=>{})
     return ()=>{alive=false}
-  },[view,profile?.modelProfile?.revision])
-  useEffect(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight},[view,preview,pending,route])
+  },[view,profile?.id,profile?.modelProfile?.revision])
+  useLayoutEffect(()=>{
+    const el=feed.current
+    const branch=view?.guard.branch
+    if(route!=='chat'||!el||!branch)return
+    const saved=chatScroll.current
+    if(saved?.branch!==branch||saved.follow){
+      el.scrollTop=el.scrollHeight
+      chatScroll.current={branch,top:el.scrollTop,follow:true}
+    }else{
+      el.scrollTop=saved.top
+    }
+  },[view,preview,ompPreview,pending,continuing,route])
   function closeDrawer(){
-    const toggle=document.querySelector<HTMLButtonElement>(menu?'.navToggle':'.detailsToggle')
+    const toggle=drawerTrigger.current??document.querySelector<HTMLButtonElement>(menu?'.navToggle':'.detailsToggle')
+    drawerTrigger.current=null
     setMenu(false)
     setDetailsDrawer(false)
     requestAnimationFrame(()=>toggle?.focus())
@@ -247,19 +328,23 @@ function App(){
     if(detailsDrawer)detailsClose.current?.focus()
     const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&(menu||detailsDrawer))closeDrawer()}
     const width=matchMedia('(max-width: 900px)')
-    const closeOnDesktop=()=>{if(!width.matches){setMenu(false);setDetailsDrawer(false)}}
+    const closeOnDesktop=()=>{if(mode==='studio'&&!width.matches){setMenu(false);setDetailsDrawer(false)}}
     window.addEventListener('keydown',escape)
     width.addEventListener('change',closeOnDesktop)
     return()=>{
       window.removeEventListener('keydown',escape)
       width.removeEventListener('change',closeOnDesktop)
     }
-  },[menu,detailsDrawer])
+  },[menu,detailsDrawer,mode])
   useEffect(()=>{
     const pop=()=>{
       const next=readRoute()
       if(next===route)return
-      if(locked||!canLeaveLibrary()){history.replaceState(null,'','#'+route);return}
+      if(reviewing||sync.current==='selecting'||!canLeaveLibrary()){history.replaceState(null,'','#'+route);return}
+      if(route==='chat'&&next!=='chat'&&feed.current){
+        rememberChatScroll(feed.current)
+      }
+      if(next!=='chat')setLastStudioRoute(next)
       setRoute(next)
       setMenu(false)
       setDetailsDrawer(false)
@@ -269,7 +354,7 @@ function App(){
     window.addEventListener('popstate',pop)
     window.addEventListener('hashchange',pop)
     return()=>{window.removeEventListener('beforeunload',unload);window.removeEventListener('popstate',pop);window.removeEventListener('hashchange',pop)}
-  },[route,locked,language])
+  },[route,reviewing,language,view?.guard.branch])
   async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content=''){
     if(!view||generationLocked)return
     try {
@@ -304,7 +389,7 @@ function App(){
     }catch(e){report(e)}finally{setReviewing(false)}
   }
   async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true){
-    if(!view||missingModel||view.presetStatus?.available===false||generationLocked||controller.current||
+    if(!view||missingModel||view.presetStatus?.available===false||generationLocked||sync.current!=='ready'||controller.current||
       (mode==='normal'&&!body.trim()&&!retryTurn&&!approved))return
     if(remote&&!approved&&!live){if(supervised&&mode==='normal')await prepare(retryTurn);return}
     if(!approved&&live&&!allowed(resume?'resume':mode))return
@@ -376,14 +461,15 @@ function App(){
       try{
         const saved=await refresh(view.guard.branch)
         if(recoverDraft&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
-        if(remote){await refreshAccess();setCatalog(await api<Catalog>('connections'))}
+        if(remote){applyCatalog(await api<Catalog>('connections'));await refreshAccess()}
       }catch(e){report(e)}
       controller.current=null;setContinuing(undefined);setPending('');setPreview('');setOmpPreview(undefined);setRun('')
       requestAnimationFrame(()=>input.current?.focus())
     }
   }
   async function inspect(){
-    if(!view)return
+    if(!view||connectionSync!=='ready')return
+    const revision=connectionRevision.current
     setInspectorProblem('')
     try{
       const command:Start|undefined=text.trim()?
@@ -391,6 +477,7 @@ function App(){
       const result=command?await api<Inspection & {last?:boolean;attempt?:string}>('inspect/preview',command):
         await api<Inspection & {last?:boolean;attempt?:string}>('inspect/'+view.guard.branch)
       const detail=result.attempt?await api<AttemptInspection>('inspect/history/'+view.guard.branch+'/'+result.attempt):undefined
+      if(revision!==connectionRevision.current)return
       inspectedDraft.current=!remote&&command&&result.status!=='blocked'&&result.dispatchEligible!==false?{command,digest:result.digest}:undefined
       setLastPlan(!!result.last)
       setInitialAttempt(detail)
@@ -428,12 +515,15 @@ function App(){
     finally{setReviewing(false)}
   }
   async function toggleQuick(){
-    if(!view)return
+    if(!view||connectionSync!=='ready')return
+    const revision=connectionRevision.current
     setQuick(!quick)
     if(quick)return
     setQuickData(undefined)
-    try{setQuickData(await api<NonNullable<typeof quickData>>('inspect/quick/'+view.guard.branch))}
-    catch(e){report(e)}
+    try{
+      const data=await api<NonNullable<typeof quickData>>('inspect/quick/'+view.guard.branch)
+      if(revision===connectionRevision.current)setQuickData(data)
+    }catch(e){report(e)}
   }
   function branchName(item:ChatItem){
     return ({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]
@@ -455,22 +545,32 @@ function App(){
   const detailsTitle=route==='engine'?tr('Engine details','Detalhes do motor'):tr('Session details','Detalhes da sessão')
   const focusLabel=prefs.focus?tr('Exit focus mode','Sair do modo foco'):tr('Focus mode','Modo foco')
   const drawerOpen=menu||detailsDrawer
-  const navigationControls=prefs.focus?null:<>
-    <button className="mobile icon navToggle" aria-label={t.open} aria-expanded={menu} aria-controls="workspace-navigation" onClick={()=>setMenu(true)}><Icon name="menu"/></button>
-    <button className="desktop icon" aria-label={prefs.leftOpen?tr('Collapse navigation','Recolher navegação'):tr('Expand navigation','Expandir navegação')}
-      title={tr('Toggle navigation','Alternar navegação')} aria-controls="workspace-navigation" aria-expanded={prefs.leftOpen}
-      onClick={()=>update('leftOpen',!prefs.leftOpen)}><Icon name="menu"/></button>
-  </>
+  const navigationControls=prefs.focus?null:mode==='tavern'?
+    <button type="button" className="icon navToggle" aria-label={t.open} title={t.chats} aria-expanded={menu} aria-controls="workspace-navigation"
+      onClick={e=>{drawerTrigger.current=e.currentTarget;setDetailsDrawer(false);setMenu(v=>!v)}}><Icon name="menu"/></button>:
+    <>
+      <button type="button" className="mobile icon navToggle" aria-label={t.open} aria-expanded={menu} aria-controls="workspace-navigation"
+        onClick={e=>{drawerTrigger.current=e.currentTarget;setDetailsDrawer(false);setMenu(true)}}><Icon name="menu"/></button>
+      <button type="button" className="desktop icon" aria-label={prefs.leftOpen?tr('Collapse navigation','Recolher navegação'):tr('Expand navigation','Expandir navegação')}
+        title={tr('Toggle navigation','Alternar navegação')} aria-controls="workspace-navigation" aria-expanded={prefs.leftOpen}
+        onClick={()=>update('leftOpen',!prefs.leftOpen)}><Icon name="menu"/></button>
+    </>
   const viewControls=<div className="workspaceControls">
-    <button className="icon focusToggle" aria-label={focusLabel} title={focusLabel} aria-pressed={prefs.focus} onClick={()=>{
+    <ShellSwitch mode={mode} onTavern={()=>navigate('chat')} onStudio={()=>navigate(lastStudioRoute)}
+      t={tr} generating={!!run} disabled={reviewing}/>
+    <button type="button" className="icon focusToggle" aria-label={focusLabel} title={focusLabel} aria-pressed={prefs.focus} onClick={()=>{
       update('focus',!prefs.focus);setDetailsDrawer(false);setMenu(false)
     }}><Icon name="focus"/></button>
-    {!prefs.focus&&<>
-      <button className="desktop icon" aria-label={route==='engine'?(prefs.rightOpen?tr('Hide engine details','Ocultar detalhes do motor'):tr('Show engine details','Mostrar detalhes do motor')):
-          prefs.rightOpen?tr('Hide session details','Ocultar detalhes da sessão'):tr('Show session details','Mostrar detalhes da sessão')}
-        title={detailsTitle} aria-expanded={prefs.rightOpen} aria-controls="workspace-details" onClick={()=>update('rightOpen',!prefs.rightOpen)}><Icon name="details"/></button>
-      <button className="mobile icon detailsToggle" aria-label={detailsTitle} aria-expanded={detailsDrawer} aria-controls="workspace-details" onClick={()=>setDetailsDrawer(true)}><Icon name="details"/></button>
-    </>}
+    {!prefs.focus&&(mode==='tavern'?
+      <button type="button" className="icon detailsToggle" aria-label={detailsTitle} title={detailsTitle} aria-expanded={detailsDrawer}
+        aria-controls="workspace-details" onClick={e=>{drawerTrigger.current=e.currentTarget;setMenu(false);setDetailsDrawer(v=>!v)}}><Icon name="details"/></button>:
+      <>
+        <button type="button" className="desktop icon" aria-label={route==='engine'?(prefs.rightOpen?tr('Hide engine details','Ocultar detalhes do motor'):tr('Show engine details','Mostrar detalhes do motor')):
+            prefs.rightOpen?tr('Hide session details','Ocultar detalhes da sessão'):tr('Show session details','Mostrar detalhes da sessão')}
+          title={detailsTitle} aria-expanded={prefs.rightOpen} aria-controls="workspace-details" onClick={()=>update('rightOpen',!prefs.rightOpen)}><Icon name="details"/></button>
+        <button type="button" className="mobile icon detailsToggle" aria-label={detailsTitle} aria-expanded={detailsDrawer} aria-controls="workspace-details"
+          onClick={e=>{drawerTrigger.current=e.currentTarget;setMenu(false);setDetailsDrawer(true)}}><Icon name="details"/></button>
+      </>)}
   </div>
   const backToChat=()=>{navigate('chat');void refreshAccess().catch(report)}
   function openCampaign(id?:string){
@@ -483,14 +583,80 @@ function App(){
     }catch(error){report(error)}
   }
   const preferred=catalog.profiles.find(p=>p.id===view.session?.provider)
-  async function usePreferred(){
-    if(!preferred||locked)return
-    try{
-      setCatalog(await api<Catalog>('connections/select',preferred.id))
-      setReviewProfile(undefined);setConnectionError('')
-      await refreshAccess()
-    }catch(error){report(error)}
+  function clearSelectionContext(){
+    connectionRevision.current++
+    inspectedDraft.current=undefined
+    setAccess(null);setAccessReason('not-enabled')
+    setReviewProfile(undefined);setConnectionError('')
+    setInspection(undefined);setInitialAttempt(undefined);setLastPlan(false)
+    setQuick(false);setQuickData(undefined)
   }
+  async function reconcileConnection(){
+    const data=await api<Catalog>('connections')
+    applyCatalog(data)
+    await refreshAccess(true)
+  }
+  async function retryConnectionStatus(){
+    const previous=sync.current
+    if(previous==='ready'||previous==='selecting')return
+    setSync('selecting')
+    try{
+      await reconcileConnection()
+      setSync('ready')
+      setPickerError('')
+    }catch{setSync(previous)}
+  }
+  async function selectConnection(nextId:string,fromPicker=false){
+    if(profileSwitchBlocked||sync.current!=='ready'||controller.current)return false
+    if(nextId===selectedProfile.current){
+      if(fromPicker)setDialog(null)
+      return true
+    }
+    setSync('selecting')
+    setPickerError('')
+    accessRead.current++
+    clearSelectionContext()
+    let outcome:Exclude<ConnectionSync,'ready'|'selecting'>='unverified'
+    let refusal:string|undefined
+    try{
+      try{
+        applyCatalog(await api<Catalog>('connections/select',nextId))
+        outcome='committed'
+      }catch(error){
+        if(error instanceof RequestError&&['invalid-profile','invalid-request','unauthorized','forbidden'].includes(error.message)){
+          outcome='rejected'
+          refusal=error.message
+        }
+      }
+      if(outcome==='committed')await refreshAccess(true)
+      else await reconcileConnection()
+      setSync('ready')
+      if(outcome==='rejected'){
+        setPickerError(refusal==='invalid-profile'
+          ?tr('That saved profile is no longer available. Refresh or check Settings.','Esse perfil salvo não está mais disponível. Atualize ou confira as Configurações.')
+          :tr('The local server refused the selection. Showing the saved profile.','O servidor local recusou a seleção. O perfil salvo está exibido.'))
+        return false
+      }
+      if(outcome==='unverified'){
+        setPickerError(selectedProfile.current===nextId
+          ?tr('The saved selection was verified after the response was lost.','A seleção salva foi verificada após a perda da resposta.')
+          :tr('The requested selection could not be confirmed. Showing the saved selection.','Não foi possível confirmar a seleção solicitada. A seleção salva está exibida.'))
+        return selectedProfile.current===nextId
+      }
+      if(fromPicker)setDialog(null)
+      return true
+    }catch{
+      setSync(outcome)
+      return false
+    }
+  }
+  const refreshConnectionControl=<button type="button" className="outline" disabled={selectingProfile}
+    onClick={()=>void retryConnectionStatus()}>{tr('Refresh connection status','Atualizar estado da conexão')}</button>
+  const selectionNotice=syncProblem||pickerError
+  const connectionNotice=selectionNotice&&<div className="notice">
+    <p role="alert">{selectionNotice}</p>
+    {syncProblem?refreshConnectionControl:<button type="button" className="outline" onClick={()=>setPickerError('')}>{t.close}</button>}
+  </div>
   async function saveRoleplayDefault(branch:string|null){
     try{
       await api('roleplay/default',branch===null?{clear:true}:branch)
@@ -499,39 +665,45 @@ function App(){
     }catch(error){report(error)}
   }
   function openNew(){setTitle('');setPresetFree(false);setDialog('new')}
-  return <div className="shell" data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
+  return <div className="shell" data-mode={mode} data-menu={menu} data-details={detailsDrawer}
+    data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
     data-left-width={prefs.left} data-right-width={prefs.right} data-narrative={prefs.narrative}
     data-font={prefs.narrativeFont} data-font-size={prefs.narrativeSize} data-line-height={prefs.narrativeSpacing}
     data-avatars={prefs.showAvatars} data-covers={prefs.showCampaignCovers}>
     {drawerOpen&&<button aria-hidden="true" tabIndex={-1} className="scrim" onClick={closeDrawer}/>}
     <aside id="workspace-navigation" className={'workspaceNav'+(menu?' open':'')} aria-label={t.chats} inert={detailsDrawer}>
-      <div className="brand"><Brand/><span>Obsidian Tavern</span><button ref={navClose} className="mobile icon" aria-label={t.close} onClick={closeDrawer}><Icon name="close"/></button></div>
-      <PrimaryRoutes route={route} choose={next=>{if(next==='chronicles')openCampaign();else navigate(next)}} t={tr} locked={locked}/>
+      <div className="brand"><Brand/><span>Obsidian Tavern</span>
+        <button ref={navClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={t.close} onClick={closeDrawer}><Icon name="close"/></button>
+      </div>
+      <PrimaryRoutes route={route} choose={next=>{if(next==='chronicles')openCampaign();else navigate(next)}} t={tr} locked={reviewing}/>
       <div className="chronicleNav">
       <button disabled={locked} className="new" onClick={()=>{if(navigate('chat'))openNew()}}><Icon name="plus"/>{t.newChat}</button>
       <div className="eyebrow">{t.chats}</div>
       <nav>{chats.map(c=><button disabled={locked} aria-current={current===c?'page':undefined} key={c.branch} onClick={()=>{if(navigate('chat'))void change(c.branch)}}>
         <Icon name={branchName(c)?'branch':'chat'}/><span className="truncate">{c.title}{branchName(c)&&' · '+branchName(c)}</span>
       </button>)}</nav>
-      <div className="sidebarFoot"><button className="connectionsButton" disabled={locked} onClick={()=>{setMenu(false);showConnections()}}><Icon name="globe"/>{connectionTitle}</button>{route!=='settings'&&<label><Icon name="globe"/>{t.language}
+      <div className="sidebarFoot"><button className="connectionsButton" disabled={reviewing} onClick={()=>{setMenu(false);showConnections()}}><Icon name="globe"/>{connectionTitle}</button>{route!=='settings'&&<label><Icon name="globe"/>{t.language}
         <select value={language} aria-label={t.language} onChange={e=>setLanguage(e.target.value)}>
           <option value="en">English</option><option value="pt-BR">Português (BR)</option>
         </select></label>}<div className="local"><i/>{remote?tr('Local server','Servidor local'):t.local}</div></div>
       </div>
       <PanelResize side="left" value={prefs.left} onChange={value=>update('left',value)} label={tr('Resize navigation','Redimensionar navegação')} controls="workspace-navigation"/>
     </aside>
-    <div className="workspaceCenter" inert={drawerOpen}>
+    <div className="workspaceCenter" inert={drawerOpen} aria-hidden={drawerOpen||undefined}>
     {route==='settings'?<Suspense fallback={<p role="status">{tr('Loading Settings…','Carregando configurações…')}</p>}><Connections access={live} setAccess={(value,reason='revoked')=>{
+        accessRead.current++
         setAccess(value);setAccessReason(before=>value?null:before==='restricted'?before:reason);setConnectionError('')
       }} initial={catalog} language={language}
-      onChange={data=>{setCatalog(data);setReviewProfile(undefined);setConnectionError('')}} back={backToChat}
+      onChange={data=>{accessRead.current++;applyCatalog(data);setReviewProfile(undefined);setConnectionError('')}} back={backToChat}
+      selectionBusy={connectionSync!=='ready'} selectConnection={selectConnection} selectionNotice={connectionNotice}
       supervised={supervised} setSupervised={next=>setReviewProfile(next?profile?.id:undefined)} restricted={accessReason==='restricted'}
       connectionReason={inactiveReason} connectionError={connectionError} exposedReasoning={exposedReasoning}
       setExposedReasoning={value=>update('exposedReasoning',value)}
       toolbar={<>{navigationControls}{viewControls}</>}
       modelSettings={apply=><Suspense fallback={<p>{tr('Loading model profiles…','Carregando perfis de modelo…')}</p>}>
         <ModelProfiles t={tr} view={view} catalog={catalog} applyCatalog={apply} changed={()=>{
-          inspectedDraft.current=undefined;setAccess(null);setInspection(undefined)
+          accessRead.current++
+          clearSelectionContext()
           if(view)void refresh(view.guard.branch).catch(report)
         }}/></Suspense>}
       personalSettings={<WorkspaceSettings prefs={prefs} update={update} reset={reset} t={tr} language={language} setLanguage={setLanguage}/>}/></Suspense>:
@@ -549,15 +721,51 @@ function App(){
       current={current?{title:current.title,messages:messages.length}:undefined} onQuickResume={backToChat}
       onQuickNew={openNew} dirtyChanged={dirtyChanged} canLeave={canLeaveLibrary}/>:
     <main className="workspace">
-      <header>{navigationControls}
+      <header className="tavernHeader">{navigationControls}
         <h1 className="truncate">{current?.title}</h1>
-        <button className="modePill" data-connected={!!live&&!connectionError} disabled={locked}
-          title={profile&&profile.name+' · '+profile.model} onClick={showConnections}><i/><span className="truncate">{connectionLabel}</span></button>
         <span className="count">{messages.length} {messages.length===1?t.one:t.many}</span>
-        <button className="outline promptBtn" disabled={locked} aria-label={t.inspect} onClick={()=>void inspect()}><Icon name="prompt"/>{t.prompt}</button>
+        <button type="button" className="outline promptBtn" disabled={locked||connectionSync!=='ready'} aria-label={t.inspect} onClick={()=>void inspect()}><Icon name="prompt"/>{t.prompt}</button>
         {viewControls}
       </header>
-      <div className="feed" ref={feed}>
+      {!prefs.focus&&<nav className="tavernToolStrip" aria-label={t.tavernTools}>
+        <button type="button" className="modePill" data-connected={!!live&&!connectionError} disabled={reviewing||selectingProfile}
+          title={profile&&profile.name+' · '+profile.model} onClick={showConnections}><i/><span className="truncate">{connectionLabel}</span></button>
+        <button ref={pickerTrigger} type="button" className="toolButton quickProfileTrigger"
+          disabled={profileSwitchBlocked} aria-haspopup="dialog" aria-expanded={dialog==='picker'}
+          aria-label={t.quickPicker+': '+(profile?profile.name:t.online)+(profile?' · '+(profile.model||tr('No model ID','Sem ID do modelo')):'')}
+          title={(profile?profile.name:t.online)+(profile?' · '+(profile.model||tr('No model ID','Sem ID do modelo')):'')}
+          onClick={()=>{setPickerError('');setDialog('picker')}}>
+          <Icon name="globe"/>
+          <span className="quickProfileName truncate">{profile?profile.name:t.online}</span>
+          {profile&&<span className="quickProfileModel truncate">{profile.model||tr('No model ID','Sem ID do modelo')}</span>}
+        </button>
+        <button type="button" className="toolButton" disabled={reviewing} onClick={e=>{drawerTrigger.current=e.currentTarget;setDetailsDrawer(false);setMenu(true)}}>
+          <Icon name="chat"/><span>{t.chats}</span>
+        </button>
+        <button type="button" className="toolButton toolNewChat" disabled={locked} onClick={()=>openNew()}>
+          <Icon name="plus"/><span>{t.newChat}</span>
+        </button>
+        <button type="button" className="toolButton" disabled={reviewing} onClick={e=>{drawerTrigger.current=e.currentTarget;setMenu(false);setDetailsDrawer(true)}}>
+          <Icon name="details"/><span>{tr('Details','Detalhes')}</span>
+        </button>
+        <span className="toolDivider" aria-hidden="true"/>
+        <button type="button" className="toolButton" disabled={reviewing} onClick={()=>openCampaign()}>
+          <Icon name="book"/><span>{tr('Chronicles','Crônicas')}</span>
+        </button>
+        <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('characters')}>
+          <Icon name="people"/><span>{tr('Characters','Personagens')}</span>
+        </button>
+        <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('personas')}>
+          <Icon name="people"/><span>{tr('Personas','Personas')}</span>
+        </button>
+        <button type="button" className="toolButton" disabled={reviewing} aria-label={tr('Obsidian Engine','Motor Obsidian')} onClick={()=>navigate('engine')}>
+          <Icon name="spark"/><span>{t.engineShort}</span>
+        </button>
+        <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('settings')}>
+          <Icon name="sliders"/><span>{tr('Settings','Configurações')}</span>
+        </button>
+      </nav>}
+      <div className="feed" ref={feed} onScroll={e=>rememberChatScroll(e.currentTarget)}>
         <div className="inner">
           <section className={'scene'+(showIntro?'':' compact')}><div><div className="eyebrow">{t.scene}</div>
             <h2>{managedOpening?(character?.name??view.session?.campaignTitle??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
@@ -675,6 +883,7 @@ function App(){
           {tr('Retry response to last message','Tentar responder à última mensagem novamente')}</button>}
         {view.presetStatus?.available===false&&<p role="alert" className="notice">{tr('The pinned preset is unavailable. Select a valid session preset before generating.','O preset fixado está indisponível. Selecione um preset válido para a sessão antes de gerar.')}</p>}
         {archived&&<p className="notice">{tr('Archived campaign · Conversation is read-only.','Campanha arquivada · Conversa somente para leitura.')}</p>}
+        {dialog!=='picker'&&connectionNotice}
         {missingModel&&<p className="notice">{tr('Save a model ID in API Connections to use this profile.','Salve um ID de modelo em Conexões de API para usar este perfil.')}</p>}
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         <div className="composer">
@@ -699,7 +908,7 @@ function App(){
     <aside id="workspace-details" className={'workspaceDetails'+(detailsDrawer?' open':'')} aria-label={detailsTitle} inert={menu}>
       <PanelResize side="right" value={prefs.right} onChange={value=>update('right',value)} label={tr('Resize session details','Redimensionar detalhes da sessão')} controls="workspace-details"/>
       <div className="detailHeading"><Icon name="details"/><h2>{detailsTitle}</h2>
-        <button ref={detailsClose} className="mobile icon" aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
+        <button ref={detailsClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
       {route==='engine'?<dl>
         <div><dt>{tr('Engine view','Área do motor')}</dt><dd>{engineContext?.view}</dd></div>
@@ -728,7 +937,7 @@ function App(){
           {roleplayDefault&&<div><dt>{tr('Default for new chats','Padrão para novas conversas')}</dt><dd>{roleplayDefault.name}
             <button className="outline usePreferred" disabled={locked} onClick={()=>void saveRoleplayDefault(null)}>{tr('Clear default','Limpar padrão')}</button></dd></div>}
           <div><dt>{tr('Preferred provider','Provedor preferido')}</dt><dd>{preferred?.name??(view.session.provider?tr('Unavailable','Indisponível'):tr('No preference','Sem preferência'))}
-            {preferred&&preferred.id!==catalog.selected&&!archived&&<button className="outline usePreferred" disabled={locked} onClick={()=>void usePreferred()}>{tr('Use preferred profile','Usar perfil preferido')}</button>}</dd></div>
+            {preferred&&preferred.id!==catalog.selected&&!archived&&<button className="outline usePreferred" disabled={profileSwitchBlocked||connectionSync!=='ready'} onClick={()=>void selectConnection(preferred.id)}>{tr('Use preferred profile','Usar perfil preferido')}</button>}</dd></div>
         </>}
         {persona!==undefined&&<div><dt>{tr('Persona','Persona')}</dt><dd>{persona?.name??tr('No persona','Sem persona')}
           {persona&&<small>{tr('Pinned revision','Revisão fixada')} {persona.revision}</small>}</dd></div>}
@@ -754,6 +963,24 @@ function App(){
           close={close} compile={mode=>void inspectOperation(mode)} activate={mode=>void inspectOperation(mode,true)}
           authorize={()=>{if(review)void send('normal',text,review)}} busy={reviewing} locked={locked} problem={inspectorProblem} initialAttempt={initialAttempt}/>
       </Suspense>
+    </Modal>}
+    {dialog==='picker'&&<Modal title={t.quickPicker} busy={selectingProfile} close={close}>
+      <QuickConnectionPicker
+        catalog={catalog}
+        connectionLabel={connectionLabel}
+        connectionNote={connectionSync!=='ready'?'':!remote?t.offline:connectionError?connectionError:live?'':inactiveReason}
+        connected={!!live&&!connectionError}
+        selecting={selectingProfile}
+        error={selectionNotice}
+        refresh={syncProblem?refreshConnectionControl:undefined}
+        verified={connectionSync==='ready'}
+        selectionKnown={connectionSync!=='unverified'}
+        t={tr}
+        demoLabel={t.online}
+        onSelect={id=>{void selectConnection(id,true)}}
+        onManage={()=>{setDialog(null);setPickerError('');showConnections()}}
+        onClose={close}
+      />
     </Modal>}
   </div>
 }
