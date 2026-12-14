@@ -678,9 +678,9 @@ ol.engineTrace li:before{content:counter(engine-order) ". ";color:var(--gold)}
 .quickGenerationFields input[type="number"]{width:100%;min-width:0;margin-top:5px;padding:8px 10px;min-height:44px}
 .quickGenerationFields small{display:block;margin-top:5px}
 .quickGenerationFields .quickGenerationStream{display:flex;align-items:center;gap:9px;grid-column:1/-1;min-height:44px}
-.quickGenerationFields .quickGenerationStream input{margin:0}
+.quickGenerationFields .quickGenerationStream input{width:16px;height:16px;margin:0;padding:0;flex:none;accent-color:var(--gold)}
 .quickGenerationActions{display:flex;flex-wrap:wrap;gap:8px}
-.quickGenerationActions button,.quickGenerationRefresh button{min-height:44px}
+.quickGenerationActions button,.quickGenerationRefresh button{min-height:44px;padding-inline:10px}
 .quickGenerationNav{margin-top:14px;padding-top:12px;border-top:1px solid var(--edge)}
 @media(max-width:650px){
   .quickGenerationTrigger span{display:none}
