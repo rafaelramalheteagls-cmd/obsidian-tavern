@@ -686,3 +686,9 @@ ol.engineTrace li:before{content:counter(engine-order) ". ";color:var(--gold)}
   .quickGenerationTrigger span{display:none}
   .quickGenerationTrigger{min-width:44px}
 }
+
+@media(max-width:430px){
+  .tavernToolStrip .modePill{max-width:128px}
+  .tavernToolStrip .quickProfileName{max-width:82px}
+  .tavernToolStrip .quickProfileModel{max-width:59px}
+}
