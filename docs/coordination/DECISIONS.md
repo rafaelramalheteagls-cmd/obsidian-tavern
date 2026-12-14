@@ -37,3 +37,6 @@
 
 - D027: Owner approves OBS-006 merge, PR #6 at 8b57c3b384bbba9d0befd61fba88028a67877ba4. Reported 324 Windows passes. Conservative Markdown subset and bundle warning accepted; no full Markdown compatibility claim.
 - D028: Owner authorizes OBS-007 only, read-only active branch report viewer using existing parser and per-message stored contract. One eligible accepted report at a time, no implicit history merge, no canonical state or hidden inference. Older report clearly labeled with age and provenance; private/internal knowledge not promoted into a public world report. Sanitized task publication authorized; merge separately approved.
+
+- D029: Owner approves OBS-007 merge, PR #7 at 33a17c92d18c6779426a961d8b07fb4a33e0984c. Reported 339 Windows passes. Accepted-report projection only, no canonical state; structural validity cannot certify provider finish reason.
+- D030: Owner approves OBS-008 preparation; execution deferred until manual owner resumption after quota renewal. Search existing library metadata with stable entity IDs and existing navigation/editors. No content indexing, semantic retrieval, new API/DB/dependencies or automatic writes from search. Sanitized task branch publication authorized after owner resumes; merge separately approved.

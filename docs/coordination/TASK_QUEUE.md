@@ -1,5 +1,5 @@
 # Task queue
-OBS-000 verified. OBS-002.1 and OBS-002.1.1 integrated experimentally. OBS-001, OBS-003, OBS-004, OBS-005 and OBS-006 MERGED; OBS-007 AUTHORIZED for Codex. No live calls.
+OBS-000 verified. OBS-002.1 and OBS-002.1.1 integrated experimentally. OBS-001, OBS-003, OBS-004, OBS-005, OBS-006 and OBS-007 MERGED; OBS-008 PREPARED for Codex after quota renewal. No live calls.
 ## OBS-001 — Phase 3.9.2 Cross-platform Stability
 MERGED 2026-12-14 via PR #2 at b8890ed6df994e0565f3dce21f13d52f10f4d36d. Windows validation passed; Linux remains open. Lead Codex; reviewer ChatGPT. See [task specification](tasks/OBS-001.md). Reconcile public snapshot with local validated baseline; inspect Linux audit hypotheses. Reproduce stream cancellation/timeout race with offline fixtures; ensure idempotent close, backpressure and listener cleanup. Verify default loopback pairing, explicit hosted mode only if needed, platform-specific DPAPI tests and real local vault tests, preference race. Keep security and existing assertions. Report Windows/Linux checks, skipped checks and exact counts; no live calls. Do not undertake large database refactor.
 ## OBS-002 — Phase 3.10 Tavern Experience Redesign
@@ -18,7 +18,7 @@ MERGED experimentally at 3bb1f10e6176f19d5b6e5e76ce61e05c62d604ec via experiment
 REVIEWED experimental delivery with unresolved reliability issues; superseded for official integration by OBS-003. No active Gemini implementation. Read [specification](tasks/OBS-002.2.1.md). Other quick configuration slices (OBS-002.2.2 generation parameters; OBS-002.2.3 presets/modules) remain PROPOSED. OpenCode awaits separate regression assignment. Codex Cloud remains deferred; OBS-001 merged.
 
 ## Current dispatch — 2026-12-14
-OBS-001, OBS-003, OBS-004, OBS-005 and OBS-006 merged; OBS-007 is the only active implementation assignment. OBS-002.2.1 experimental delivery 122afb251d72f5e1ddefb248e07d8d63fe7e2ac2 reviewed with unresolved partial-selection failure and scroll probe issues. Reliability corrections and selective UI integration completed in OBS-003. No Ordewell execution. OpenCode reserve; Gemini test/prototype only. No Phase 4 or live calls.
+OBS-001, OBS-003, OBS-004, OBS-005, OBS-006 and OBS-007 merged; OBS-008 is the only prepared assignment, execution deferred until owner resumes after quota renewal. OBS-002.2.1 experimental delivery 122afb251d72f5e1ddefb248e07d8d63fe7e2ac2 reviewed with unresolved partial-selection failure and scroll probe issues. Reliability corrections and selective UI integration completed in OBS-003. No Ordewell execution. OpenCode reserve; Gemini test/prototype only. No Phase 4 or live calls.
 
 ## OBS-003 — Official UI Consolidation
 MERGED 2026-12-14 via PR #3 at 2a5cd76bd93d644cfb2d09e112fcb87360f77d24. See [task specification](tasks/OBS-003.md). Integrate Application Shell, regression tests and Quick Connection, repair demonstrated reliability issues. No further feature slices or Phase 4. Linux remains an explicit pending validation item, not a completed certification.
@@ -33,4 +33,7 @@ MERGED 2026-12-14 via PR #5 at 7cd0d007a39f932df36199f0774724dbcdd5c4c0. See [sp
 MERGED 2026-12-14 via PR #6 at 8b57c3b384bbba9d0befd61fba88028a67877ba4. See [specification](tasks/OBS-006.md). Safe narrative presentation, contextual message controls, copy and composer ergonomics; preserve OMP, existing operations and history. Ecosystem research is future reference, not implementation authorization.
 
 ## OBS-007 — Scene Dashboard (Phase 3.10.4)
-AUTHORIZED 2026-12-14. Codex only; official branch feature/obs-007-scene-dashboard. See [specification](tasks/OBS-007.md). Read-only active-branch OMP report viewer with exact provenance, no historical state merge, no World Engine or memory mutation.
+MERGED 2026-12-14 via PR #7 at 33a17c92d18c6779426a961d8b07fb4a33e0984c. See [specification](tasks/OBS-007.md). Read-only active-branch OMP report viewer with exact provenance, no historical state merge, no World Engine or memory mutation.
+
+## OBS-008 — Search & Navigation (Phase 3.10.5)
+PREPARED 2026-12-14 with owner approval; execution deferred until owner manually resumes Codex after quota renewal. Official branch feature/obs-008-search-navigation. See [specification](tasks/OBS-008.md). Local metadata search and exact navigation using existing libraries and APIs, no semantic retrieval or new index. No other implementation authorized.
