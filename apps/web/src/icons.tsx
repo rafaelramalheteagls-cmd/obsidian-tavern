@@ -5,6 +5,7 @@ const paths = {
   sliders:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-7 2v4',
   details:'M4 4h16v16H4zM14 4v16',
   focus:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',
+  more:'M5 12h.01M12 12h.01M19 12h.01',
   copy:'M8 8h12v13H8zM4 16H3V3h12v1',refresh:'M4 11a8 8 0 1 1 2 7M4 4v7h7',
   plus:'M12 5v14M5 12h14', close:'M6 6l12 12M18 6 6 18', menu:'M3 6h18M3 12h18M3 18h18',
   chat:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z',

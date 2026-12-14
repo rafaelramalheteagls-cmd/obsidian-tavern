@@ -110,6 +110,7 @@ test('shows intact and missing Nexus and exports evidence for the exact failed a
     await shot('02-missing-nexus',diagnostics)
     await diagnostics.locator('summary').click()
     await shot('03-collapsed-structure',diagnostics)
+    await button('More message actions').last().click()
     await button('Raw Response').last().click()
     const raw=page.getByRole('dialog',{name:'Raw Response'})
     await expect(raw.locator('pre')).toHaveText(missing,{useInnerText:true})

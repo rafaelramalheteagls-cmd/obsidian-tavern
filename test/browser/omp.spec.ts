@@ -183,6 +183,7 @@ test('renders all OMP schemas and recovers, inspects and swipes from the real of
     await diagnostics.click()
     await expect(page.getByText('Unrecognized OMP structure')).toBeVisible()
     await shot('08-desktop-diagnostics',diagnostics)
+    await button('More message actions').last().click()
     await button('Raw Response').last().click()
     await expect(page.locator('.rawReply')).toHaveText(unsafeWarning,{useInnerText:true})
     await shot('09-desktop-raw')
@@ -226,6 +227,7 @@ test('renders all OMP schemas and recovers, inspects and swipes from the real of
       await align(panel(id).first())
       await page.screenshot({path:'test-results/phase-3.8/immersive-'+id+'.png',animations:'disabled'})
     }
+    await button('More message actions').last().click()
     await button('Raw Response').last().click()
     await expect(page.locator('.rawReply')).toHaveText(malicious,{useInnerText:true})
     await button('Close').click()
@@ -245,6 +247,7 @@ test('renders all OMP schemas and recovers, inspects and swipes from the real of
     await go('Interrupted Registry')
     await diagnostics.click()
     await shot('15-mobile-diagnostics',diagnostics)
+    await button('More message actions').last().click()
     await button('Raw Response').last().click()
     await shot('16-mobile-raw')
     await button('Close').click()
