@@ -6,6 +6,7 @@ import {workspaceDefaults} from '../../packages/contracts/src/index.ts'
 import {MemoryRepository} from '../../packages/database/src/index.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
+import {openWorkspaceNavigation} from './navigation.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test('loads saved preferences before exposing controls, then persists a language edit',async({page,context})=>{
@@ -37,6 +38,7 @@ test('loads saved preferences before exposing controls, then persists a language
     await loaded
     const shell=page.locator('.shell')
     await expect(shell).toHaveAttribute('data-left-width','2')
+    await openWorkspaceNavigation(page)
     await page.getByLabel('Language',{exact:true}).selectOption('pt-BR')
     await expect(page.locator('html')).toHaveAttribute('lang','pt-BR')
     await expect.poll(()=>JSON.parse(readFileSync(join(root,'workspace-preferences.json'),'utf8')).language).toBe('pt-BR')
