@@ -130,8 +130,17 @@ test('only projects accepted reports through streaming, partial review and contr
   await close(page)
   await f.reply(west)
   const first=f.story.view(f.branch).guard.head
-  await composer(page).fill('A draft to keep')
-  const top=await page.locator('.feed').evaluate(el=>{el.scrollTop=24;el.dispatchEvent(new Event('scroll'));return el.scrollTop})
+  // Type in the same frame, before the browser delivers the queued scroll event.
+  const top=await composer(page).evaluate(el=>{
+    const feed=document.querySelector('.feed')!
+    feed.scrollTop=24
+    const top=feed.scrollTop
+    const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!
+    setter.call(el,'A draft to keep')
+    el.dispatchEvent(new Event('input',{bubbles:true}))
+    return top
+  })
+  expect(top).toBe(24)
   const writes=f.writes.length
   await open(page)
   await expect(scene).toContainText('Latest accepted reply')

@@ -1130,7 +1130,11 @@ function App(){
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         <div className="composer">
           <textarea ref={input} aria-label={t.input} aria-describedby="composer-shortcuts" dir="auto" placeholder={t.input}
-            rows={2} maxLength={8000} disabled={generationLocked} value={text} onChange={e=>setText(e.target.value)}
+            rows={2} maxLength={8000} disabled={generationLocked} value={text} onChange={e=>{
+              // An input event can precede the scroll event in the same frame.
+              if(feed.current)rememberChatScroll(feed.current)
+              setText(e.target.value)
+            }}
             onCompositionStart={()=>{composing.current=true}} onCompositionEnd={()=>{composing.current=false}}
             onBlur={()=>{composing.current=false}} onKeyDown={e=>{
               if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
