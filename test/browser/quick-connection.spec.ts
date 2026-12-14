@@ -14,6 +14,12 @@ import { Profiles } from '../../apps/server/src/profiles.ts'
 import { restrictNetwork } from '../network.ts'
 import { openWorkspaceNavigation } from './navigation.ts'
 
+function gate() {
+  let resolve!: () => void
+  const promise = new Promise<void>(done => { resolve = done })
+  return { promise, resolve }
+}
+
 test.beforeAll(() => restrictNetwork())
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
 
@@ -255,6 +261,21 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
     await expect(trigger()).toContainText('mock-chat')
     await shot('02-selected-connected-desktop-en.png')
 
+    // Hold the real old authorization read from Back to chat. Release it only
+    // after an A→B→A selection, when a profile ID check alone would accept it.
+    await toolStrip.getByRole('button', { name: 'Connected', exact: true }).click()
+    const captured = gate()
+    const release = gate()
+    await page.route('**/api/access/status', async route => {
+      const response = await route.fetch()
+      expect((await response.json()).scope).toBeTruthy()
+      captured.resolve()
+      await release.promise
+      await route.fulfill({ response })
+    }, { times: 1 })
+    await button('Back to chat').click()
+    await captured.promise
+
     // Switching from connected Atlas Harbor to Lantern Studio MUST revoke live authorization immediately.
     await trigger().click()
     await dialog.getByRole('button', { name: /Lantern Studio/ }).click()
@@ -265,9 +286,17 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
     await dialog.getByRole('button', { name: /Atlas Harbor/ }).click()
     await expect(toolStrip.getByRole('button', { name: 'Disconnected', exact: true })).toBeVisible()
 
+    const oldStatus = page.waitForResponse('**/api/access/status')
+    release.resolve()
+    await (await oldStatus).finished()
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await expect(toolStrip.getByRole('button', { name: 'Disconnected', exact: true })).toBeVisible()
+    await expect(button('Send')).toBeDisabled()
+
     // Simulate delayed failed selection: Escape must not dismiss mid-flight, error stays visible, existing selection safe.
+    const rejected = gate()
     await page.route('**/api/connections/select', async route => {
-      await new Promise(resolve => setTimeout(resolve, 250))
+      await rejected.promise
       await route.fulfill({
         status: 400,
         contentType: 'application/json',
@@ -278,6 +307,7 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
     await dialog.getByRole('button', { name: /Offline demo/ }).click()
     await page.keyboard.press('Escape')
     await expect(dialog).toBeVisible()
+    rejected.resolve()
     await expect(dialog.getByRole('alert')).toContainText('no longer available')
     await expect(trigger()).toContainText('Atlas Harbor')
 
@@ -308,6 +338,26 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
     await expect(button('Stop')).toHaveCount(0)
     await expect(trigger()).toBeEnabled()
 
+    // A pending per-message review owns the dialog. No profile selection or
+    // provider dispatch can occur until the owner explicitly dismisses it.
+    await toolStrip.getByRole('button', { name: 'Connected', exact: true }).click()
+    await button('Disconnect').click()
+    await page.getByText('Advanced Connection Controls', { exact: true }).click()
+    await page.getByLabel('Use per-message review for diagnostics').check()
+    await button('Back to chat').click()
+    await input.fill('Review this synthetic quay prompt without sending.')
+    await button('Review prompt').click()
+    const review = page.getByRole('dialog')
+    await expect(review).toContainText('Waiting for authorization')
+    await expect(trigger()).toBeDisabled()
+    await expect(review.getByRole('button', { name: 'Authorize & send once' })).toBeEnabled()
+    expect(totalUpstreamCalls).toBe(callsBeforePicker + 1)
+    const dismissed = page.waitForResponse('**/api/live/dismiss')
+    await review.getByRole('button', { name: 'Close', exact: true }).click()
+    expect((await dismissed).ok()).toBe(true)
+    await expect(trigger()).toBeEnabled()
+    await expect(input).toHaveValue('Review this synthetic quay prompt without sending.')
+
     // Switch to PT-BR and verify mobile 390x844 picker usability + screenshots.
     await trigger().click()
     await dialog.getByRole('button', { name: 'Manage in Settings', exact: true }).click()
@@ -319,8 +369,14 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
     await expect(trigger()).toBeVisible()
     await shot('03-tavern-mobile-pt.png')
 
-    await trigger().click()
+    await trigger().focus()
+    await page.keyboard.press('Enter')
     const ptDialog = page.getByRole('dialog', { name: 'Conexão e modelo' })
+    await expect(ptDialog).toBeVisible()
+    await expect(ptDialog.getByRole('searchbox', { name: 'Buscar perfis ou modelos' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(trigger()).toBeFocused()
+    await page.keyboard.press('Enter')
     await expect(ptDialog).toBeVisible()
     await expect(ptDialog.getByRole('button', { name: /Atlas Harbor/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(ptDialog.getByRole('button', { name: 'Gerenciar em Configurações', exact: true })).toBeVisible()
@@ -337,6 +393,103 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
   } finally {
     upstream.closeAllConnections?.()
     await new Promise<void>(resolve => upstream.close(() => resolve()))
+    await host.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('selection reconciles a committed profile when the access refresh fails', async ({ page, context }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tavern-qp-reconcile-'))
+  const repo = new SqliteRepository(join(dir, 'reconcile.sqlite'), undefined, true)
+  const profiles = new Profiles(dir)
+  const first = randomUUID()
+  profiles.save({ ...defaults(first), name: 'Marsh Watch', model: 'marsh-fixture', base: 'http://127.0.0.1:41000/v1', auth: 'keyless' })
+  const host = await openLocal(repo, undefined, true, dir)
+  const writes: string[] = []
+  const remoteAttempts: string[] = []
+  page.on('request', req => {
+    const url = new URL(req.url())
+    if (url.pathname === '/api/connections/select') writes.push(req.method())
+    if (url.origin !== host.origin || /^\/api\/(access$|live\/|generate$|connections\/test)/.test(url.pathname)) remoteAttempts.push(url.pathname)
+  })
+  const evidenceDir = 'test-results/obs-003/recovery'
+  mkdirSync(evidenceDir, { recursive: true })
+  try {
+    await context.route('**/*', r => new URL(r.request().url()).origin === host.origin ? r.continue() : r.abort())
+    await context.routeWebSocket('**/*', ws => ws.close())
+    await page.goto(host.link)
+    const trigger = page.getByRole('button', { name: /Connection and model:/ })
+    await trigger.click()
+    const dialog = page.getByRole('dialog', { name: 'Connection and model' })
+    await page.route('**/api/access/status', route => route.abort(), { times: 1 })
+    await dialog.getByRole('button', { name: /Marsh Watch/ }).click()
+    await expect(dialog.getByRole('alert')).toContainText('Profile selected. Connection status could not be verified.')
+    expect(profiles.catalog().selected).toBe(first)
+    const marsh = dialog.getByRole('button', { name: /Marsh Watch/ })
+    const demo = dialog.getByRole('button', { name: /Offline demo/ })
+    const refresh = dialog.getByRole('button', { name: 'Refresh connection status' })
+    await expect(marsh).toHaveAttribute('aria-pressed', 'true')
+    await expect(demo).toBeDisabled()
+    await page.screenshot({ path: join(evidenceDir, '01-committed-unverified-desktop-en.png'), animations: 'disabled' })
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
+    await expect(page.getByRole('textbox', { name: 'Write a message…' })).toBeDisabled()
+    await trigger.click()
+    await page.route('**/api/connections', route => route.abort(), { times: 1 })
+    await refresh.click()
+    await expect(dialog.getByRole('alert')).toContainText('Profile selected. Connection status could not be verified.')
+    await refresh.click()
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+    await expect(trigger).toContainText('marsh-fixture')
+    await expect(marsh).toBeEnabled()
+    await page.screenshot({ path: join(evidenceDir, '02-reconciled-desktop-en.png'), animations: 'disabled' })
+
+    // Same-profile selection does not write, revoke or fetch access again.
+    const reads: string[] = []
+    page.on('request', req => { if (req.url().endsWith('/api/access/status')) reads.push(req.method()) })
+    await marsh.click()
+    await expect(dialog).toHaveCount(0)
+    expect(writes).toEqual(['POST'])
+    expect(reads).toEqual([])
+
+    // The server commits demo but the browser loses its response. Re-read both
+    // endpoints through the same picker; no duplicate POST is needed.
+    await page.route('**/api/connections/select', async route => {
+      expect((await route.fetch()).ok()).toBe(true)
+      await route.abort()
+    }, { times: 1 })
+    await trigger.click()
+    await demo.click()
+    await expect(dialog.getByRole('alert')).toContainText('saved selection was verified')
+    await expect(demo).toHaveAttribute('aria-pressed', 'true')
+    expect(profiles.catalog().selected).toBe('demo')
+    await demo.click()
+    const input = page.getByRole('textbox', { name: 'Write a message…' })
+    await expect(input).toBeEnabled()
+    await input.fill('A locally retained synthetic draft.')
+
+    // If neither response is available, remain fail closed even with demo as
+    // the last known profile. Recover in Settings with a local refresh only.
+    await page.route('**/api/connections/select', route => route.abort(), { times: 1 })
+    await page.route('**/api/connections', route => route.abort(), { times: 1 })
+    await trigger.click()
+    await marsh.click()
+    await expect(dialog.getByRole('alert')).toContainText('Selection could not be confirmed.')
+    await expect(demo).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('Escape')
+    await expect(input).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
+    await trigger.click()
+    await dialog.getByRole('button', { name: 'Manage in Settings' }).click()
+    await page.getByRole('button', { name: 'Refresh connection status' }).click()
+    await expect(page.getByText('Selection could not be confirmed.', { exact: false })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Back to chat' }).click()
+    await expect(input).toBeEnabled()
+    await expect(input).toHaveValue('A locally retained synthetic draft.')
+    expect(profiles.catalog().selected).toBe('demo')
+    expect(writes).toEqual(['POST', 'POST', 'POST'])
+    expect(remoteAttempts).toEqual([])
+  } finally {
     await host.close()
     rmSync(dir, { recursive: true, force: true })
   }

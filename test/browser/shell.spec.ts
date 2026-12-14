@@ -278,6 +278,10 @@ test('OBS-002.1 Application Shell: Tavern standard, Studio switch, continuity, d
     await button('Exit focus mode').click()
     await expect(toolStrip).toBeVisible()
 
+    await page.setViewportSize({ width: 390, height: 844 })
+    await shot('09-tavern-mobile-en.png')
+    await page.setViewportSize({ width: 1440, height: 900 })
+
     // Switch to PT-BR and verify mobile 390x844 layout, drawers, composer, and Studio switch.
     await toolStrip.getByRole('button', { name: 'Settings', exact: true }).click()
     await button('Language').click()
@@ -285,6 +289,7 @@ test('OBS-002.1 Application Shell: Tavern standard, Studio switch, continuity, d
     await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
     await page.getByRole('button', { name: 'Taverna', exact: true }).click()
     await expect(shell).toHaveAttribute('data-mode', 'tavern')
+    await shot('10-tavern-desktop-pt.png')
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(nav).toBeHidden()
@@ -304,8 +309,10 @@ test('OBS-002.1 Application Shell: Tavern standard, Studio switch, continuity, d
     await button('Detalhes da sessão').click()
     await expect(details).toBeVisible()
     await expect(details).toContainText('Copper Ferry · Tavern')
+    await shot('11-tavern-details-drawer-mobile-pt.png')
     await page.keyboard.press('Escape')
     await expect(details).toBeHidden()
+    await expect(button('Detalhes da sessão')).toBeFocused()
 
     await page.getByRole('button', { name: 'Estúdio', exact: true }).click()
     await expect(shell).toHaveAttribute('data-mode', 'studio')

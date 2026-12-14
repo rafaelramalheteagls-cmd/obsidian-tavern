@@ -170,6 +170,7 @@ test('imports the reviewed reference and exercises its five operations through t
     await route('Chronicles').click()
     await page.locator('.campaignCard').filter({hasText:'Copper Reach'}).getByRole('button',{name:'Open campaign'}).click()
     await page.locator('.sessionCard').filter({hasText:'Third bell'}).getByRole('button',{name:'Resume conversation'}).click()
+    await expect(page.locator('.shell')).toHaveAttribute('data-mode','tavern')
     await openWorkspaceNavigation(page)
     await route('Settings').click()
     await button('Model Profiles').click()

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Catalog } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
 import type { Translator } from './workspace.tsx'
@@ -10,6 +10,9 @@ export function QuickConnectionPicker({
   connected,
   selecting,
   error,
+  refresh,
+  verified,
+  selectionKnown,
   t,
   demoLabel,
   onSelect,
@@ -22,6 +25,9 @@ export function QuickConnectionPicker({
   connected: boolean
   selecting: boolean
   error: string
+  refresh?: ReactNode
+  verified: boolean
+  selectionKnown: boolean
   t: Translator
   demoLabel: string
   onSelect: (id: string) => Promise<void> | void
@@ -61,7 +67,7 @@ export function QuickConnectionPicker({
     </p>
     <div className="quickPickerCurrent" data-connected={connected}>
       <div>
-        <span className="quickPickerMetaLabel">{t('Current selection', 'Seleção atual')}</span>
+        <span className="quickPickerMetaLabel">{selectionKnown ? t('Current selection', 'Seleção atual') : t('Last known selection', 'Última seleção conhecida')}</span>
         <strong>{activeProfile ? activeProfile.name : demoLabel}</strong>
         <span className="quickPickerModel">
           {activeProfile
@@ -87,18 +93,19 @@ export function QuickConnectionPicker({
       />
     </label>
     {error && <p role="alert" className="notice">{error}</p>}
+    {refresh && <div className="quickPickerRecovery">{refresh}</div>}
     <div className="quickPickerList" role="region" aria-label={t('Available profiles', 'Perfis disponíveis')}>
       {demoMatches && <button
         type="button"
         className="quickPickerItem"
-        aria-pressed={catalog.selected === 'demo'}
-        disabled={selecting}
+        aria-pressed={selectionKnown && catalog.selected === 'demo'}
+        disabled={!verified}
         onClick={() => void onSelect('demo')}
       >
         <span className="quickPickerItemHead">
           <span className="quickPickerName truncate" title={demoLabel}>{demoLabel}</span>
           <span className="quickPickerState">
-            {catalog.selected === 'demo' ? t('Selected', 'Selecionado') : ''}
+            {selectionKnown && catalog.selected === 'demo' ? t('Selected', 'Selecionado') : ''}
           </span>
         </span>
         <span className="quickPickerItemMeta truncate">
@@ -106,14 +113,14 @@ export function QuickConnectionPicker({
         </span>
       </button>}
       {matchingProfiles.map(item => {
-        const selected = catalog.selected === item.id
+        const selected = selectionKnown && catalog.selected === item.id
         const missing = !item.model
         return <button
           key={item.id}
           type="button"
           className="quickPickerItem"
           aria-pressed={selected}
-          disabled={selecting}
+          disabled={!verified}
           onClick={() => void onSelect(item.id)}
         >
           <span className="quickPickerItemHead">

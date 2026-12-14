@@ -118,6 +118,15 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
   const branch = story.execute('synthetic', { op: 'create', key: 'probe-stream', title: 'Stream Probe' })
   story.execute('synthetic', { op: 'create', key: 'probe-alt', title: 'Second Harbor' })
 
+  for (let index = 1; index <= 6; index++) {
+    const attempt = story.execute('synthetic', {
+      op: 'begin', key: 'history-' + index, guard: story.view(branch).guard, mode: 'normal',
+      text: 'Harbor entry ' + index + ': Which lamp marks the quay?'
+    })
+    story.finish('synthetic', attempt, ('Mira lowers her lantern and waits for the ferry bell. '.repeat(9) + '\n\n').repeat(3), 'stop')
+    story.execute('synthetic', { op: 'accept', attempt, key: 'accepted-history-' + index })
+  }
+  const history = story.view(branch).history
   const library = new PresetLibrary(repo)
   const preset = ompPreset()
   library.save('Synthetic OMP', preset)
@@ -160,6 +169,10 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
     await button('Stream Probe').click()
     await expect(page.locator('header h1')).toHaveText('Stream Probe')
 
+    const feed = page.locator('.feed')
+    const distanceFromBottom = () => feed.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)
+    await expect.poll(() => feed.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(600)
+    await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1)
     await input.fill('What happens at the quay?')
     await button('Send').click()
     await expect.poll(() => calls.length).toBe(1)
@@ -168,6 +181,7 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
     stream.write(frame('Mira lifts the copper lamp '))
     await expect(page.locator('article[aria-busy="true"]')).toContainText('Mira lifts the copper lamp')
     await expect(button('Stop')).toBeVisible()
+    await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1)
 
     // While the run is in flight, conversation switching and New chat stay gated (locked)
     // and the composer is disabled until the stream completes.
@@ -177,12 +191,20 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
     await expect(input).toBeDisabled()
 
     // Scroll away from the bottom (reading-position preservation probe).
-    await page.locator('.feed').evaluate(el => { el.scrollTop = 0 })
+    await feed.evaluate(el => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')) })
+    await expect.poll(distanceFromBottom).toBeGreaterThan(600)
 
     // Switch to Studio mid-stream; the controller must stay alive.
     await button('Studio').click()
     await expect(page.locator('.shell')).toHaveAttribute('data-mode', 'studio')
+    await button('Tavern').click()
+    await expect(button('Stop')).toBeVisible()
+    await expect.poll(() => feed.evaluate(el => el.scrollTop)).toBe(0)
     stream.write(frame('and signals the far pier. '))
+    await expect(page.locator('article[aria-busy="true"]')).toContainText('and signals the far pier')
+    const readingTop = await feed.evaluate(el => el.scrollTop)
+    expect(readingTop, 'stream growth must respect the reader after returning to Tavern').toBe(0)
+    await button('Studio').click()
     expect(calls.length, 'no additional provider calls while navigating').toBe(1)
 
     // Administrative mutation during the active run: the Engine UI guards preset binding
@@ -209,9 +231,11 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
 
     // Domain state: exactly one new turn (user prompt + assistant reply), full text preserved,
     // and exactly the two seeded sessions (no unintended session creation).
-    expect(story.view(branch).history).toHaveLength(2)
-    expect(story.view(branch).history[0]!.text).toBe('What happens at the quay?')
-    expect(story.view(branch).history[1]!.text).toBe('Mira lifts the copper lamp and signals the far pier. before the fog closes in.\n\n' + fullNexus + '\n\n' + closing)
+    const completed = story.view(branch).history
+    expect(completed.slice(0, history.length)).toEqual(history)
+    expect(completed).toHaveLength(history.length + 2)
+    expect(completed.at(-2)!.text).toBe('What happens at the quay?')
+    expect(completed.at(-1)!.text).toBe('Mira lifts the copper lamp and signals the far pier. before the fog closes in.\n\n' + fullNexus + '\n\n' + closing)
     expect(Object.values(repo.read().sessions)).toHaveLength(2)
 
     // Composer re-enables after completion with the sent text cleared; the reading
@@ -244,6 +268,38 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
     await button('Tavern').click()
     await expect(page.locator('header h1')).toHaveText('Stream Probe')
     await page.screenshot({ path: join(evidenceDir, 'probe-stream-return.png'), animations: 'disabled' })
+
+    // A new conversation starts at its own bottom. Switching back does not
+    // apply the other conversation's reading position to this long history.
+    await openWorkspaceNavigation(page)
+    await button('Second Harbor').click()
+    await expect(page.locator('header h1')).toHaveText('Second Harbor')
+    await expect(page.getByText('Harbor entry 1:', { exact: false })).toHaveCount(0)
+    await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1)
+    await openWorkspaceNavigation(page)
+    await button('Stream Probe').click()
+    await expect(page.locator('header h1')).toHaveText('Stream Probe')
+    await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1)
+
+    // Follow-bottom intent also survives completion in Studio. Grow the feed
+    // substantially after leaving so restoring the old pixel offset would fail.
+    await input.fill('What marks the second crossing?')
+    await button('Send').click()
+    await expect.poll(() => calls.length).toBe(2)
+    const following = calls[1]!
+    following.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    following.write(frame('Mira waits by the water. '))
+    await expect(page.locator('article[aria-busy="true"]')).toContainText('Mira waits by the water.')
+    await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1)
+    await button('Studio').click()
+    const longerReply='The second beacon casts a copper reflection across the water. '.repeat(30)
+    following.end(frame(longerReply+'\n\n'+fullNexus+'\n\n'+closing)+end)
+    await expect.poll(() => story.view(branch).history.length).toBe(history.length + 4)
+    await button('Tavern').click()
+    await expect(button('Stop')).toBeHidden()
+    await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1)
+    expect(story.view(branch).history.at(-1)!.text).toBe('Mira waits by the water. '+longerReply+'\n\n'+fullNexus+'\n\n'+closing)
+    expect(calls).toHaveLength(2)
   } finally {
     upstream.closeAllConnections?.()
     await new Promise<void>(resolve => upstream.close(() => resolve()))

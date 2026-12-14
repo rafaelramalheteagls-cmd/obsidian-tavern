@@ -5,8 +5,10 @@ import { LiveAccess } from './LiveAccess.tsx'
 import type { Access, AccessReason } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
 
-export function Connections({initial,language,onChange,back,access,setAccess,personalSettings,modelSettings,toolbar,
+export function Connections({initial:catalog,language,onChange,back,access,setAccess,personalSettings,modelSettings,toolbar,
+  selectConnection,selectionBusy,selectionNotice,
   supervised,setSupervised,restricted,connectionReason,connectionError,exposedReasoning,setExposedReasoning}:{
+  selectConnection:(id:string)=>Promise<boolean>;selectionBusy:boolean;selectionNotice:ReactNode
   personalSettings:ReactNode;modelSettings:(apply:(catalog:Catalog)=>void)=>ReactNode;toolbar:ReactNode;access:Access|null;setAccess:(value:Access|null,reason?:AccessReason)=>void
   supervised:boolean;setSupervised:(value:boolean)=>void;restricted:boolean;connectionReason:string;connectionError:string
   exposedReasoning:boolean;setExposedReasoning:(value:boolean)=>void
@@ -14,10 +16,10 @@ export function Connections({initial,language,onChange,back,access,setAccess,per
 }) {
   const t=(a:string,b:string)=>language==='en'?a:b
   const [dirty,setDirty]=useState(false)
-  const [catalog,setCatalog]=useState(initial)
-  const [selected,setSelected]=useState(initial.selected)
+  const [selected,setSelected]=useState(catalog.selected)
   const [status,setStatus]=useState('')
-  const [busy,setBusy]=useState(false)
+  const [working,setBusy]=useState(false)
+  const busy=working||selectionBusy
   const [probeError,setProbeError]=useState(false)
   const keyInput=useRef<HTMLInputElement>(null)
   const manualModel=useRef<HTMLInputElement>(null)
@@ -60,7 +62,7 @@ export function Connections({initial,language,onChange,back,access,setAccess,per
     reasoning_effort:t('Reasoning effort','Esforço de raciocínio'),min_p:'Min P',
     repetition_penalty:t('Repetition penalty','Penalidade de repetição')
   }
-  const update=(data:Catalog)=>{setCatalog(data);onChange(data)}
+  const update=onChange
   async function perform(fn:()=>Promise<void>,probed=false){
     setBusy(true);setStatus('')
     try{await fn()}catch(error){
@@ -82,6 +84,7 @@ export function Connections({initial,language,onChange,back,access,setAccess,per
         'dns':t('The provider address could not be resolved.','Não foi possível resolver o endereço do provedor.'),
         'network':t('The network connection failed.','A conexão de rede falhou.')
       }
+      if(error instanceof Error&&error.message==='selection-unverified')return
       setStatus((error instanceof Error?issues[error.message]:undefined)??
         t('Action refused. Check the URL, parameter ranges and profile.','Ação recusada. Confira a URL, os valores e o perfil.'))
     }finally{setBusy(false)}
@@ -142,8 +145,7 @@ export function Connections({initial,language,onChange,back,access,setAccess,per
     clearKey();setDraft(undefined);setDirty(false);setSelected(value);setStatus('');setModels([]);setProbeError(false)
   }
   async function selectProfile(){
-    update(await api<Catalog>('connections/select',selected))
-    setAccess(null,'profile-changed')
+    if(!await selectConnection(selected))throw Error('selection-unverified')
   }
   const input=(name:string,text:string,value:string|number|undefined,min?:number,max?:number,step=1)=>
     <label>{text}<input name={name} type={min===undefined?'text':'number'} min={min} max={max} step={step}
@@ -186,6 +188,7 @@ export function Connections({initial,language,onChange,back,access,setAccess,per
           error={probeError||catalog.selected===selected&&!!connectionError} update={value=>{
             setStatus('');setProbeError(false);setAccess(value)
           }}/>}
+        {selectionNotice}
         <div role="status">{status}</div>
         {demo?<section id="settings-generation" className="panel" tabIndex={-1}><h3>{t('River demo','Demonstração do rio')}</h3><button className="outline" disabled={busy} onClick={()=>void perform(async()=>{
           const models=await api<string[]>('connections/models','demo')
