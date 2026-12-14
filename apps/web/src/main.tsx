@@ -1,6 +1,6 @@
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection } from '@tavern/contracts'
+import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection } from '@tavern/contracts'
 import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import { Icon, Brand } from './icons.tsx'
@@ -14,11 +14,13 @@ import {assetUrl} from './CharacterEditor.tsx'
 import {continueNote} from './omp-copy.ts'
 import {AttemptDetails,attemptExplanation} from './AttemptDetails.tsx'
 import { QuickConnectionPicker } from './QuickConnectionPicker.tsx'
+import {connectionSettings,sameConnectionSettings,saveConnectionSettings,type SavedConnection} from './connection-settings.ts'
 import './style.css'
 
 const key=()=>crypto.randomUUID()
 const StructuredResponse=lazy(()=>import('./OmpResponse.tsx'))
 const InspectorPro=lazy(()=>import('./InspectorPro.tsx'))
+const QuickGeneration=lazy(()=>import('./QuickGeneration.tsx'))
 const ModelProfiles=lazy(()=>import('./ModelProfiles.tsx'))
 const Connections=lazy(()=>import('./Connections.tsx').then(module=>({default:module.Connections})))
 const EngineWorkspace=lazy(()=>import('./EngineWorkspace.tsx').then(module=>({default:module.EngineWorkspace})))
@@ -28,6 +30,8 @@ function OmpResponse(props:ComponentProps<typeof StructuredResponse>){
   </Suspense>
 }
 type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
+type ParameterSave={base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
+type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:string;kind:'error'|'status'}}
 type StreamedOmp={contract:OmpContract;text:string;parsed:ParsedOmpResponse}
 function Modal({title,close,children,workspace=false,busy=false}:{title:string;close:()=>void;children:ReactNode;workspace?:boolean;busy?:boolean}) {
   const ref=useRef<HTMLDialogElement>(null)
@@ -47,6 +51,7 @@ function App(){
   const [lastStudioRoute,setLastStudioRoute]=useState<StudioRoute>(()=>route==='chat'?'home':route)
   const mode=route==='chat'?'tavern':'studio'
   const [campaignId,setCampaignId]=useState<string>()
+  const [settingsSection,setSettingsSection]=useState<'generation'|'models'>()
   const libraryDirty=useRef(false)
   const dirtyChanged=useCallback((value:boolean)=>{libraryDirty.current=value},[])
   const [detailsDrawer,setDetailsDrawer]=useState(false)
@@ -60,6 +65,7 @@ function App(){
   const connectionRevision=useRef(0)
   const [connectionSync,setConnectionSync]=useState<ConnectionSync>('ready')
   const sync=useRef<ConnectionSync>('ready')
+  const parameterSave=useRef<ParameterSave|null>(null)
   const remote=catalog.selected!=='demo'
   const profile=catalog.profiles.find(p=>p.id===catalog.selected)
   const missingModel=!!profile&&!profile.model
@@ -93,7 +99,17 @@ function App(){
   }
   const missingCredential=profile?.auth==='required'&&!profile.provisioned&&profile.base.startsWith('https:')
   const inactiveReason=missingCredential?tr('Save the required API key in API Connections.','Salve a chave de API obrigatória em Conexões de API.'):inactiveReasons[accessReason??'not-enabled']
-  const syncProblem=connectionSync==='committed'
+  const parameterProblem=parameterSave.current
+    ?parameterSave.current.outcome==='committed'
+      ?tr('Parameters saved. Connection status could not be verified.','Parâmetros salvos. Não foi possível verificar o estado da conexão.')
+      :parameterSave.current.outcome==='rejected'
+        ?tr('Save refused. Connection status could not be verified.','Gravação recusada. Não foi possível verificar o estado da conexão.')
+        :['preflight','stale'].includes(parameterSave.current.outcome)
+          ?tr('Refresh the saved profile before attempting a save.','Atualize o perfil salvo antes de tentar salvar.')
+          :tr('The save could not be confirmed. Refresh connection status before generating.',
+            'Não foi possível confirmar a gravação. Atualize o estado da conexão antes de gerar.')
+    :''
+  const syncProblem=connectionSync!=='ready'&&connectionSync!=='selecting'&&parameterProblem?parameterProblem:connectionSync==='committed'
     ?tr('Profile selected. Connection status could not be verified.','Perfil selecionado. Não foi possível verificar o estado da conexão.')
     :connectionSync==='rejected'
       ?tr('Selection refused. Connection status could not be verified.','Seleção recusada. Não foi possível verificar o estado da conexão.')
@@ -172,11 +188,14 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|null>(null)
+  const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
+  const generationTitle=tr('Generation parameters','Parâmetros de geração')
   const selectingProfile=connectionSync==='selecting'
   const [pickerError,setPickerError]=useState('')
   const pickerTrigger=useRef<HTMLButtonElement|null>(null)
-  const wasPickerOpen=useRef(false)
+  const parametersTrigger=useRef<HTMLButtonElement|null>(null)
+  const toolbarDialog=useRef<'picker'|'generation'|null>(null)
   const [title,setTitle]=useState('')
   const [presetFree,setPresetFree]=useState(false)
   const [roleplayDefault,setRoleplayDefault]=useState<{name:string;binding:NonNullable<Inspection['binding']>}|null>(null)
@@ -224,6 +243,8 @@ function App(){
       rememberChatScroll(feed.current)
     }
     if(next!=='chat')setLastStudioRoute(next)
+    if(next==='settings')setSettingsSection(undefined)
+    if(next!=='chat'&&dialog==='generation'){setDialog(null);setParameterEdit(undefined)}
     if(route!==next)history.pushState(null,'','#'+next)
     setRoute(next)
     setMenu(false)
@@ -238,15 +259,17 @@ function App(){
   const close=()=>{
     if(review)void api('live/dismiss',{key:review.key,revision:review.revision}).catch(report)
     setDialog(null);setReview(undefined);setInitialAttempt(undefined);setRaw('');setPickerError('')
+    setParameterEdit(undefined)
   }
   useEffect(()=>{
-    if(dialog==='picker'){
-      wasPickerOpen.current=true
+    if(dialog==='picker'||dialog==='generation'){
+      toolbarDialog.current=dialog
       return
     }
-    if(wasPickerOpen.current){
-      wasPickerOpen.current=false
-      if(route==='chat')requestAnimationFrame(()=>pickerTrigger.current?.focus({preventScroll:true}))
+    if(toolbarDialog.current){
+      const trigger=toolbarDialog.current==='picker'?pickerTrigger:parametersTrigger
+      toolbarDialog.current=null
+      if(route==='chat')requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}))
     }
   },[dialog,route])
   useEffect(()=>{
@@ -300,10 +323,13 @@ function App(){
   useEffect(()=>{
     let alive=true
     setBudgetSummary(null)
-    if(view&&(view.model||view.session?.configuration.preset||profile?.modelProfile))
-      void api<Inspection['budget']|null>('budget/'+view.guard.branch).then(value=>{if(alive)setBudgetSummary(value)}).catch(()=>{})
+    const revision=connectionRevision.current
+    if(connectionSync==='ready'&&view&&(view.model||view.session?.configuration.preset||profile?.modelProfile))
+      void api<Inspection['budget']|null>('budget/'+view.guard.branch).then(value=>{
+        if(alive&&revision===connectionRevision.current)setBudgetSummary(value)
+      }).catch(()=>{})
     return ()=>{alive=false}
-  },[view,profile?.id,profile?.modelProfile?.revision])
+  },[view,profile,connectionSync])
   useLayoutEffect(()=>{
     const el=feed.current
     const branch=view?.guard.branch
@@ -345,6 +371,8 @@ function App(){
         rememberChatScroll(feed.current)
       }
       if(next!=='chat')setLastStudioRoute(next)
+      if(next==='settings')setSettingsSection(undefined)
+      if(next!=='chat'&&dialog==='generation'){setDialog(null);setParameterEdit(undefined)}
       setRoute(next)
       setMenu(false)
       setDetailsDrawer(false)
@@ -354,7 +382,7 @@ function App(){
     window.addEventListener('popstate',pop)
     window.addEventListener('hashchange',pop)
     return()=>{window.removeEventListener('beforeunload',unload);window.removeEventListener('popstate',pop);window.removeEventListener('hashchange',pop)}
-  },[route,reviewing,language,view?.guard.branch])
+  },[route,reviewing,language,view?.guard.branch,dialog])
   async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content=''){
     if(!view||generationLocked)return
     try {
@@ -588,22 +616,24 @@ function App(){
     inspectedDraft.current=undefined
     setAccess(null);setAccessReason('not-enabled')
     setReviewProfile(undefined);setConnectionError('')
-    setInspection(undefined);setInitialAttempt(undefined);setLastPlan(false)
+    setInspection(undefined);setInitialAttempt(undefined);setLastPlan(false);setInspectorProblem('');setBudgetSummary(null)
     setQuick(false);setQuickData(undefined)
   }
   async function reconcileConnection(){
     const data=await api<Catalog>('connections')
     applyCatalog(data)
     await refreshAccess(true)
+    return data
   }
   async function retryConnectionStatus(){
     const previous=sync.current
     if(previous==='ready'||previous==='selecting')return
     setSync('selecting')
     try{
-      await reconcileConnection()
+      const data=await reconcileConnection()
       setSync('ready')
       setPickerError('')
+      if(parameterSave.current)finishParameterSave(parameterSave.current,data)
     }catch{setSync(previous)}
   }
   async function selectConnection(nextId:string,fromPicker=false){
@@ -648,6 +678,73 @@ function App(){
     }catch{
       setSync(outcome)
       return false
+    }
+  }
+  function matchesParameterBase(data:Catalog,base:SavedConnection){
+    const saved=data.profiles.find(item=>item.id===data.selected)
+    return !!saved&&saved.id===base.id&&saved.credentialRef===base.credentialRef&&saved.provisioned===base.provisioned&&
+      sameConnectionSettings(connectionSettings(saved),connectionSettings(base))
+  }
+  function finishParameterSave(transaction:ParameterSave,data:Catalog){
+    parameterSave.current=null
+    const saved=data.profiles.find(item=>item.id===data.selected)
+    const matching=!!saved&&saved.id===transaction.base.id&&sameConnectionSettings(connectionSettings(saved),transaction.settings)
+    if(matching&&(transaction.outcome==='committed'||transaction.outcome==='unverified')){
+      setMessage(transaction.outcome==='committed'?
+        tr('Generation parameters saved. Reconnect or review again before generating.','Parâmetros de geração salvos. Reconecte ou revise novamente antes de gerar.'):
+        tr('Saved parameters verified after the response was lost. Reconnect or review again before generating.',
+          'Parâmetros salvos verificados após a perda da resposta. Reconecte ou revise novamente antes de gerar.'))
+      if(dialog==='generation')close()
+      return
+    }
+    const stale=!matchesParameterBase(data,transaction.base)
+    const text=stale||transaction.outcome==='stale'?
+      tr('The saved connection changed. Reopen Generation parameters to edit the current values.',
+        'A conexão salva mudou. Reabra Parâmetros de geração para editar os valores atuais.'):
+      transaction.outcome==='rejected'?tr('The local server refused the save. Your draft is still here.',
+        'O servidor local recusou a gravação. Seu rascunho continua aqui.'):
+      transaction.outcome==='preflight'?tr('The saved profile is verified. You can try saving again.',
+        'O perfil salvo foi verificado. Você pode tentar salvar novamente.'):
+      tr('The requested changes could not be confirmed. Review the saved values and try again if needed.',
+        'Não foi possível confirmar as alterações solicitadas. Confira os valores salvos e tente novamente, se necessário.')
+    if(dialog==='generation')setParameterEdit(before=>before&&{...before,stale,notice:{text,kind:transaction.outcome==='preflight'&&!stale?'status':'error'}})
+    else setMessage(text)
+  }
+  async function applyParameters(settings:Connection){
+    const base=parameterEdit?.base
+    if(!base||parameterEdit.stale||dialog!=='generation'||route!=='chat'||profileSwitchBlocked||
+      sync.current!=='ready'||controller.current||selectedProfile.current!==base.id||settings.id!==base.id||
+      sameConnectionSettings(connectionSettings(base),settings))return
+    const transaction:ParameterSave={base,settings,outcome:'preflight'}
+    parameterSave.current=transaction
+    setParameterEdit({base})
+    setSync('selecting')
+    accessRead.current++
+    clearSelectionContext()
+    try{
+      const current=await api<Catalog>('connections')
+      applyCatalog(current)
+      if(!matchesParameterBase(current,base)){
+        transaction.outcome='stale'
+        await refreshAccess(true)
+        setSync('ready')
+        finishParameterSave(transaction,current)
+        return
+      }
+      transaction.outcome='unverified'
+      try{
+        applyCatalog(await saveConnectionSettings(settings))
+        transaction.outcome='committed'
+      }catch(error){
+        if(error instanceof RequestError&&['invalid-profile','invalid-request','destination','unauthorized','forbidden','delete-credential-first'].includes(error.message))
+          transaction.outcome='rejected'
+      }
+      const verified=await reconcileConnection()
+      setSync('ready')
+      finishParameterSave(transaction,verified)
+    }catch{
+      const outcome=transaction.outcome
+      setSync(outcome==='committed'||outcome==='rejected'?outcome:'unverified')
     }
   }
   const refreshConnectionControl=<button type="button" className="outline" disabled={selectingProfile}
@@ -695,7 +792,7 @@ function App(){
         setAccess(value);setAccessReason(before=>value?null:before==='restricted'?before:reason);setConnectionError('')
       }} initial={catalog} language={language}
       onChange={data=>{accessRead.current++;applyCatalog(data);setReviewProfile(undefined);setConnectionError('')}} back={backToChat}
-      selectionBusy={connectionSync!=='ready'} selectConnection={selectConnection} selectionNotice={connectionNotice}
+      selectionBusy={connectionSync!=='ready'} selectConnection={selectConnection} selectionNotice={connectionNotice} initialSection={settingsSection}
       supervised={supervised} setSupervised={next=>setReviewProfile(next?profile?.id:undefined)} restricted={accessReason==='restricted'}
       connectionReason={inactiveReason} connectionError={connectionError} exposedReasoning={exposedReasoning}
       setExposedReasoning={value=>update('exposedReasoning',value)}
@@ -739,6 +836,12 @@ function App(){
           <span className="quickProfileName truncate">{profile?profile.name:t.online}</span>
           {profile&&<span className="quickProfileModel truncate">{profile.model||tr('No model ID','Sem ID do modelo')}</span>}
         </button>
+        <button type="button" ref={parametersTrigger} className="toolButton quickGenerationTrigger"
+          disabled={profileSwitchBlocked||connectionSync!=='ready'} aria-haspopup="dialog" aria-expanded={dialog==='generation'}
+          aria-label={generationTitle} title={generationTitle} onClick={()=>{
+            connectionRevision.current++
+            setParameterEdit({base:profile});setDialog('generation')
+          }}><Icon name="sliders"/><span>{generationTitle}</span></button>
         <button type="button" className="toolButton" disabled={reviewing} onClick={e=>{drawerTrigger.current=e.currentTarget;setDetailsDrawer(false);setMenu(true)}}>
           <Icon name="chat"/><span>{t.chats}</span>
         </button>
@@ -883,7 +986,7 @@ function App(){
           {tr('Retry response to last message','Tentar responder à última mensagem novamente')}</button>}
         {view.presetStatus?.available===false&&<p role="alert" className="notice">{tr('The pinned preset is unavailable. Select a valid session preset before generating.','O preset fixado está indisponível. Selecione um preset válido para a sessão antes de gerar.')}</p>}
         {archived&&<p className="notice">{tr('Archived campaign · Conversation is read-only.','Campanha arquivada · Conversa somente para leitura.')}</p>}
-        {dialog!=='picker'&&connectionNotice}
+        {dialog!=='picker'&&dialog!=='generation'&&connectionNotice}
         {missingModel&&<p className="notice">{tr('Save a model ID in API Connections to use this profile.','Salve um ID de modelo em Conexões de API para usar este perfil.')}</p>}
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         <div className="composer">
@@ -962,6 +1065,16 @@ function App(){
         <InspectorPro inspection={inspection} review={review} view={view} text={text} t={tr} last={lastPlan}
           close={close} compile={mode=>void inspectOperation(mode)} activate={mode=>void inspectOperation(mode,true)}
           authorize={()=>{if(review)void send('normal',text,review)}} busy={reviewing} locked={locked} problem={inspectorProblem} initialAttempt={initialAttempt}/>
+      </Suspense>
+    </Modal>}
+    {dialog==='generation'&&route==='chat'&&<Modal title={generationTitle} busy={selectingProfile} close={close}>
+      <Suspense fallback={<p role="status">{tr('Loading parameters…','Carregando parâmetros…')}</p>}>
+      <QuickGeneration base={parameterEdit?.base} view={view} t={tr} busy={selectingProfile}
+        locked={connectionSync!=='ready'||!!parameterEdit?.stale}
+        notice={syncProblem?{text:syncProblem,kind:'error'}:parameterEdit?.notice}
+        refresh={syncProblem?refreshConnectionControl:undefined} close={close} manage={section=>{
+          if(navigate('settings'))setSettingsSection(section)
+        }} save={settings=>{void applyParameters(settings)}}/>
       </Suspense>
     </Modal>}
     {dialog==='picker'&&<Modal title={t.quickPicker} busy={selectingProfile} close={close}>

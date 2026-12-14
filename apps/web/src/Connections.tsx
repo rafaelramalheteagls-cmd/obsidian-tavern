@@ -1,14 +1,16 @@
-import { useRef,useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect,useRef,useState, type FormEvent, type ReactNode } from 'react'
 import { defaults, parameters, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
 import { api, renew } from './api.ts'
+import {saveConnectionSettings} from './connection-settings.ts'
 import { LiveAccess } from './LiveAccess.tsx'
 import type { Access, AccessReason } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
 
 export function Connections({initial:catalog,language,onChange,back,access,setAccess,personalSettings,modelSettings,toolbar,
-  selectConnection,selectionBusy,selectionNotice,
+  selectConnection,selectionBusy,selectionNotice,initialSection,
   supervised,setSupervised,restricted,connectionReason,connectionError,exposedReasoning,setExposedReasoning}:{
   selectConnection:(id:string)=>Promise<boolean>;selectionBusy:boolean;selectionNotice:ReactNode
+  initialSection:'generation'|'models'|undefined
   personalSettings:ReactNode;modelSettings:(apply:(catalog:Catalog)=>void)=>ReactNode;toolbar:ReactNode;access:Access|null;setAccess:(value:Access|null,reason?:AccessReason)=>void
   supervised:boolean;setSupervised:(value:boolean)=>void;restricted:boolean;connectionReason:string;connectionError:string
   exposedReasoning:boolean;setExposedReasoning:(value:boolean)=>void
@@ -32,6 +34,12 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const credentialAllowed=auth!=='keyless'&&!base.startsWith('http:')
   const canProbe=!!saved&&!dirty&&catalog.selected===selected&&(saved.auth!=='required'||saved.provisioned||saved.base.startsWith('http:'))
   const [models,setModels]=useState<string[]>([])
+  useEffect(()=>{if(initialSection)focusSection(initialSection)},[initialSection])
+  function focusSection(id:string){
+    const section=document.getElementById('settings-'+id)
+    section?.scrollIntoView({block:'start'})
+    section?.focus({preventScroll:true})
+  }
   const probe=(operation:'models'|'test')=>void perform(async()=>{
     const path=operation==='models'?'live/models':'connections/test'
     const {key,revision,profile}=await api<Pick<Review,'key'|'revision'|'profile'>>(path+'/review',selected)
@@ -131,7 +139,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     const value=credentialAllowed?keyInput.current?.value:''
     if(value&&!approvedKey(value,base,!!saved?.provisioned))return
     void perform(async()=>{
-      const updated=await api<Catalog>('connections',data)
+      const updated=await saveConnectionSettings(data)
       update(updated);setAccess(null,'profile-changed');setDirty(false);setProbeError(false)
       if(saved?.base!==base)setModels([])
       if(value){
@@ -155,17 +163,13 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     ['appearance',t('Appearance','Aparência')],
     ['workspace',t('Workspace','Espaço de trabalho')],['language',t('Language','Idioma')],['models',t('Model Profiles','Perfis de modelo')],
     ['advanced',t('Advanced','Avançado')]
-  ]
+  ] as const
   return <main className="connections">
     <header>{toolbar}<h1>{title}</h1>
       <button className="icon settingsBack" onClick={back} aria-label={t('Back to chat','Voltar à conversa')}><Icon name="left"/></button>
     </header>
     <div className="settingsSections" role="navigation" aria-label={t('Settings sections','Seções de configurações')}>
-      {sections.map(([id,label])=><button className="outline" key={id} onClick={()=>{
-        const section=document.getElementById('settings-'+id)
-        section?.scrollIntoView({block:'start'})
-        section?.focus({preventScroll:true})
-      }}>{label}</button>)}
+      {sections.map(([id,label])=><button className="outline" key={id} onClick={()=>focusSection(id)}>{label}</button>)}
     </div>
     <div className="settings">
       <section className="profiles" aria-label={t('Provider profiles','Perfis de provedores')}>
