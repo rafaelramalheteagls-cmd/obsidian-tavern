@@ -31,3 +31,6 @@
 
 - D023: Owner approves OBS-004 merge; PR #4 at 0b594849f3d11b8d59eb6dfa9082bc43d858a73d. Reported 303 Windows passes; numeric inputs preserve arbitrary precision. Sliders optional later polish. Existing cross-window and platform limitations remain explicit.
 - D024: Owner approves TavernStudio as UX reference, not code/runtime replacement. OBS-005 uses real existing preset categories, activation preview, immutable revisions and explicit session binding. No inferred mandatory-module taxonomy, author-note injection, reorder/content editor or new engine semantics in this quick slice. Future reference ideas recorded separately. Sanitized task branch publication authorized; merge requires owner approval.
+
+- D025: Owner approves OBS-005 merge, PR #5 at 7cd0d007a39f932df36199f0774724dbcdd5c4c0. Reported 308 Windows passes. Preserve immutable save and separate guarded apply; watch bundle size.
+- D026: Owner authorizes OBS-006 only: safe chat presentation and existing action ergonomics, no prompt or world state changes. Record ecosystem ideas as future reference; no third-party code import, new dependencies without separate approval, or scope expansion. Sanitized task publication authorized; merge separately approved.

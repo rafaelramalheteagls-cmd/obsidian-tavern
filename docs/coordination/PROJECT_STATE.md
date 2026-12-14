@@ -20,3 +20,6 @@ OBS-003 reviewed head fa64eadf663d304b24d21b1a0dc81709c44f1209 merged via offici
 
 ## 2026-12-14 — Generation parameters integrated
 OBS-004 reviewed head a2e95bd85e472def12deb4d5e74d10c9972aa640 merged via official PR #4 at 0b594849f3d11b8d59eb6dfa9082bc43d858a73d. Codex reports 269 Vitest and 34 Playwright passes on Windows, 15 repeated probe passes, 8 visual captures. Coordinator reviewed code/test excerpts, not independently executed or visually audited all captures. Linux, physical mobile, atomic multi-window writes and real external provider/TLS validation remain open. User approves adopting TavernStudio UX concepts as inspiration, not its runtime. OBS-005 only active task; all development stays official.
+
+## 2026-12-14 — Quick presets integrated
+OBS-005 reviewed head 377c4b7c3c890e901fc34249ac570bb6dafcba69 merged via PR #5 at 7cd0d007a39f932df36199f0774724dbcdd5c4c0. Codex reports 269 Vitest + 39 Playwright passes on Windows, 15 repeated probe passes and 10 visual captures. Coordinator reviewed code and report, not independently executed or visually audited all captures. Vite main bundle warning 504.70 kB minified is a performance watch item, not measured latency. Linux, physical mobile and external providers remain unverified. OBS-006 only active implementation. Ecosystem findings recorded as research leads for later phases.
