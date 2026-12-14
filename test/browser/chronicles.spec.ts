@@ -116,6 +116,7 @@ test('Chronicles creates and resumes independent sessions and shows historical c
     await expect(page.getByRole('complementary',{name:'Session details'})).toContainText('Selected reply used configuration 1')
     await page.keyboard.press('Escape')
     await screenshots('04-active-chat')
+    await page.getByRole('button',{name:'More message actions',exact:true}).last().click()
     await page.getByRole('button',{name:'Branch here',exact:true}).last().click()
     await expect(page.locator('nav [aria-current]')).toContainText('Branch')
 

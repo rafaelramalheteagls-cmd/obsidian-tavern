@@ -1016,15 +1016,15 @@ function App(){
                 <span>{index+1} / {choices.length}</span>
                 <button aria-label={t.next} disabled={generationLocked||index===choices.length-1} onClick={()=>void action('select',choices[index+1]!)}><Icon name="right"/></button>
               </div>}
-              <button title={denied('regenerate')??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!allowed('regenerate')} onClick={()=>void send('regenerate')}><Icon name="refresh"/>{tr('Regenerate','Regenerar')}</button>
-              <button title={denied('alternative')??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!allowed('alternative')} onClick={()=>void send('alternative')}><Icon name="swap"/>{t.alt}</button>
-              <button title={denied('continue')??continuationStatus} disabled={generationLocked||!allowed('continue')||continuationBlocked}
+              <button title={messageActionReason??denied('regenerate')??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!allowed('regenerate')} onClick={()=>void send('regenerate')}><Icon name="refresh"/>{tr('Regenerate','Regenerar')}</button>
+              <button title={messageActionReason??denied('alternative')??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!allowed('alternative')} onClick={()=>void send('alternative')}><Icon name="swap"/>{t.alt}</button>
+              <button title={messageActionReason??denied('continue')??continuationStatus} disabled={generationLocked||!allowed('continue')||continuationBlocked}
                 aria-describedby={continuationStatus?'omp-continue-note':undefined} onClick={()=>void send('continue')}><Icon name="arrow"/>{t.more}</button>
               {view.repairNexus==='continuity-wrappers'&&<button disabled={generationLocked}
                 title={tr('Separate the existing Continuity records into valid wrappers. Keeps the original swipe and uses no inference.','Separa os registros de Continuidade existentes em blocos válidos. Preserva a versão anterior e não usa inferência.')}
                 onClick={()=>void action('repair-nexus',m.id)}>{tr('Repair Nexus','Reparar Nexus')}</button>}
               {view.repairNexus==='missing-nexus'&&<button disabled={generationLocked||!allowed('continue')}
-                title={denied('continue')??tr('Request only the missing trackers. Uses one generation and keeps the original reply.','Solicita apenas os rastreadores ausentes. Usa uma geração e preserva a resposta anterior.')}
+                title={messageActionReason??denied('continue')??tr('Request only the missing trackers. Uses one generation and keeps the original reply.','Solicita apenas os rastreadores ausentes. Usa uma geração e preserva a resposta anterior.')}
                 onClick={()=>void send('continue','',undefined,undefined,undefined,true)}>{tr('Complete Trackers','Completar rastreadores')}</button>}
             </div>}
             {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note">{view.repairCategory?
