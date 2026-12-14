@@ -22,3 +22,6 @@
 
 - D017 (2026-12-14): Simplify workflow: Codex local primary; ChatGPT planning/review; OpenCode reserve; Gemini experimental tests/prototypes; Ordewell suspended; no autonomous orchestration. Freeze experimental source at 122afb2 pending selective integration.
 - D018: Owner authorizes OBS-001 only, including sanitized publication to dedicated official task branch for review. No merge, live inference, hosted exposure, UI integration or Phase 4. Reconcile local history and public snapshot without overwriting owner work.
+
+- D019 (2026-12-14): Owner approves OBS-001 official merge after static review; Windows evidence accepted for continuing development, Linux and historical stream exception remain unresolved. PR #2 merge b8890ed6df994e0565f3dce21f13d52f10f4d36d.
+- D020: Owner authorizes OBS-003 only, with selective UI/test transfer from frozen experimental source, preserving official stability, toolchain, security and test coverage. No cross-repo merge, no further feature development or live inference. Sanitized task branch publication authorized; main merge requires separate approval.
