@@ -8,6 +8,7 @@ import { reference } from './profiles.ts'
 export const powershell=join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe')
 const pathFor=(root:string,p:Connection)=>join(root,reference(p)+'.dpapi')
 function dpapi(action:'Protect'|'Unprotect',data:Buffer,p:Connection){
+  if(process.platform!=='win32')throw Error('Windows DPAPI unavailable')
   const input=JSON.stringify([data.toString('base64'),Buffer.from(JSON.stringify([p.id,p.base])).toString('base64')])
   const command=`$ErrorActionPreference='Stop'
     Add-Type -AssemblyName System.Security

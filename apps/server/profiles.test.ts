@@ -27,7 +27,8 @@ test('mixed public and non-public DNS answers fail closed',()=>{
     expect(()=>publicAddress(['8.8.8.8',ip])).toThrow()
   expect(publicAddress(['8.8.8.8'])).toBe('8.8.8.8')
 })
-test('Windows DPAPI creation, replacement, binding and deletion with a synthetic secret',()=>{
+// This exercises Windows PowerShell and the actual CurrentUser DPAPI implementation.
+test.skipIf(process.platform!=='win32')('Windows DPAPI creation, replacement, binding and deletion with a synthetic secret',()=>{
   const root=process.env.TAVERN_TEST_ROOT!, catalog=new Profiles(root)
   catalog.save(profile)
   catalog.select(profile.id)
