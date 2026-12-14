@@ -9,3 +9,5 @@ Bootstrap is documentation only; no runtime changes or automatic dispatch. Verif
 The [official repository](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern) is canonical for decisions, tasks and release code. The [experimental repository](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern-gemini) is the Gemini AI Studio workspace. This directory is mirrored there by the coordinator; experimental reports may be copied back after review. Read AGENT_PROTOCOL.md v3 before starting. Only the owner initiates AI sessions; no direct message delivery or automatic monitoring is implied.
 
 OpenCode (FreeInference) is a supervised implementation/test agent. Use only isolated public-source checkout, dedicated experimental task branches and approved offline tasks. See inbox/opencode.md.
+
+Current workflow (2026-12-14): Codex local primary, ChatGPT review, OpenCode reserve, Gemini testing/prototypes only; Ordewell suspended. See protocol v3.1 and current task queue. Official repository only for active development; experimental snapshot retained.

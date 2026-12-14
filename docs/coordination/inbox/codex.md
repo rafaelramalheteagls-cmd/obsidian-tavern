@@ -1,4 +1,2 @@
 # Codex inbox
-OBS-001 proposed; await owner authorization. Read root AGENTS.md, task queue and protocol. Verify local vs public snapshot before changing files; do not pull/reset blindly. Offline only. Record checkpoint and sanitized report.
-
-Current status: reserved; do not start OBS-001 or consume quota without fresh owner authorization. Codex Cloud deferred.
+Active assignment: OBS-001 Cross-platform Stability (owner authorized 2026-12-14). Read AGENTS.md, AGENT_PROTOCOL.md v3.1 and tasks/OBS-001.md. Verify local history/dirty state and official task branch before edits. Use an isolated checkout, no reset of existing owner files. Offline only. Publish sanitized commits only to fix/phase-3.9.2 as authorized; no merge or next task. Report actual tests, blockers and exact SHAs. Codex Cloud deferred.

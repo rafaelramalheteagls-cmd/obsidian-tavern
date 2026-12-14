@@ -7,3 +7,5 @@ OBS-000 challenge matched; Codex readiness received from owner. OBS-002.1 author
 Review OBS-002.1.1 branch and evidence after owner notification; no automatic polling. Do not merge without owner approval.
 
 OBS-002.1.1 reviewed and owner-approved merge completed. OBS-002.2.1 authorized; inspect actual experimental diff/reports after owner notification. No automatic monitoring; no official runtime integration.
+
+2026-12-14: OBS-001 authorized; review official task branch when owner reports readiness. No automatic dispatch/polling. Experimental integration and Phase 4 require separate approval.

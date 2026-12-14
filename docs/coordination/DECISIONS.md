@@ -19,3 +19,6 @@
 
 - D015: Owner approved experimental merge of OBS-002.1.1 reviewed head ccb4564. Experimental PR #1 merged at 3bb1f10e6176f19d5b6e5e76ce61e05c62d604ec. No official runtime integration. Stability and consolidation remain release gates.
 - D016: Owner authorizes Gemini OBS-002.2.1 only. Quick picker selects existing saved connection/model pairs; no new model-ID editing, discovery or authorization shortcuts. Preserve catalog selection scope and existing review/authorization semantics. Later parameter and preset slices remain proposed.
+
+- D017 (2026-12-14): Simplify workflow: Codex local primary; ChatGPT planning/review; OpenCode reserve; Gemini experimental tests/prototypes; Ordewell suspended; no autonomous orchestration. Freeze experimental source at 122afb2 pending selective integration.
+- D018: Owner authorizes OBS-001 only, including sanitized publication to dedicated official task branch for review. No merge, live inference, hosted exposure, UI integration or Phase 4. Reconcile local history and public snapshot without overwriting owner work.
