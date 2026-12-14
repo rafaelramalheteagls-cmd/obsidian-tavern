@@ -37,3 +37,6 @@ MERGED 2026-12-14 via PR #7 at 33a17c92d18c6779426a961d8b07fb4a33e0984c. See [sp
 
 ## OBS-008 — Search & Navigation (Phase 3.10.5)
 PREPARED 2026-12-14 with owner approval; execution deferred until owner manually resumes Codex after quota renewal. Official branch feature/obs-008-search-navigation. See [specification](tasks/OBS-008.md). Local metadata search and exact navigation using existing libraries and APIs, no semantic retrieval or new index. No other implementation authorized.
+
+## Planned backlog — not dispatched
+OBS-009 Appearance Studio; OBS-010 Writing Assistant; OBS-011 Manual Chat Memory; OBS-012 Final Polish (renumbered from proposed OBS-010). Each requires an audited specification and separate owner authorization. See ROADMAP.md and ECOSYSTEM_RESEARCH.md. OBS-008 remains the only prepared assignment, branch/specification unchanged; no implementation of these future tasks during the quota pause.
