@@ -1,5 +1,5 @@
 # Task queue
-OBS-000 verified. OBS-002.1 and OBS-002.1.1 integrated experimentally. OBS-001 MERGED; OBS-003 AUTHORIZED for Codex. No live calls.
+OBS-000 verified. OBS-002.1 and OBS-002.1.1 integrated experimentally. OBS-001 and OBS-003 MERGED; OBS-004 AUTHORIZED for Codex. No live calls.
 ## OBS-001 — Phase 3.9.2 Cross-platform Stability
 MERGED 2026-12-14 via PR #2 at b8890ed6df994e0565f3dce21f13d52f10f4d36d. Windows validation passed; Linux remains open. Lead Codex; reviewer ChatGPT. See [task specification](tasks/OBS-001.md). Reconcile public snapshot with local validated baseline; inspect Linux audit hypotheses. Reproduce stream cancellation/timeout race with offline fixtures; ensure idempotent close, backpressure and listener cleanup. Verify default loopback pairing, explicit hosted mode only if needed, platform-specific DPAPI tests and real local vault tests, preference race. Keep security and existing assertions. Report Windows/Linux checks, skipped checks and exact counts; no live calls. Do not undertake large database refactor.
 ## OBS-002 — Phase 3.10 Tavern Experience Redesign
@@ -18,7 +18,10 @@ MERGED experimentally at 3bb1f10e6176f19d5b6e5e76ce61e05c62d604ec via experiment
 REVIEWED experimental delivery with unresolved reliability issues; superseded for official integration by OBS-003. No active Gemini implementation. Read [specification](tasks/OBS-002.2.1.md). Other quick configuration slices (OBS-002.2.2 generation parameters; OBS-002.2.3 presets/modules) remain PROPOSED. OpenCode awaits separate regression assignment. Codex Cloud remains deferred; OBS-001 merged.
 
 ## Current dispatch — 2026-12-14
-OBS-001 merged; OBS-003 is the only active implementation assignment. OBS-002.2.1 experimental delivery 122afb251d72f5e1ddefb248e07d8d63fe7e2ac2 reviewed with unresolved partial-selection failure and scroll probe issues. Reliability corrections and selective official UI integration are now authorized within OBS-003. No Ordewell execution. OpenCode reserve; Gemini test/prototype only. No Phase 4 or live calls.
+OBS-001 and OBS-003 merged; OBS-004 is the only active implementation assignment. OBS-002.2.1 experimental delivery 122afb251d72f5e1ddefb248e07d8d63fe7e2ac2 reviewed with unresolved partial-selection failure and scroll probe issues. Reliability corrections and selective UI integration completed in OBS-003. No Ordewell execution. OpenCode reserve; Gemini test/prototype only. No Phase 4 or live calls.
 
 ## OBS-003 — Official UI Consolidation
-AUTHORIZED 2026-12-14; Codex only, official branch feature/obs-003-ui-consolidation. See [task specification](tasks/OBS-003.md). Integrate Application Shell, regression tests and Quick Connection, repair demonstrated reliability issues. No further feature slices or Phase 4. Linux remains an explicit pending validation item, not a completed certification.
+MERGED 2026-12-14 via PR #3 at 2a5cd76bd93d644cfb2d09e112fcb87360f77d24. See [task specification](tasks/OBS-003.md). Integrate Application Shell, regression tests and Quick Connection, repair demonstrated reliability issues. No further feature slices or Phase 4. Linux remains an explicit pending validation item, not a completed certification.
+
+## OBS-004 — Quick Generation Parameters (Phase 3.10.2.2)
+AUTHORIZED 2026-12-14. Codex only; official branch feature/obs-004-quick-generation. See [specification](tasks/OBS-004.md). Quick editing of existing saved connection generation settings, with explicit save, authorization invalidation and truthful effective-parameter scope. No new configuration schema, preset/module editor or subsequent phase. All other agents remain optional/reserve.

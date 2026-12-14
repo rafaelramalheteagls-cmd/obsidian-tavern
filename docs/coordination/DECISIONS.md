@@ -25,3 +25,6 @@
 
 - D019 (2026-12-14): Owner approves OBS-001 official merge after static review; Windows evidence accepted for continuing development, Linux and historical stream exception remain unresolved. PR #2 merge b8890ed6df994e0565f3dce21f13d52f10f4d36d.
 - D020: Owner authorizes OBS-003 only, with selective UI/test transfer from frozen experimental source, preserving official stability, toolchain, security and test coverage. No cross-repo merge, no further feature development or live inference. Sanitized task branch publication authorized; main merge requires separate approval.
+
+- D021: Owner approves OBS-003 official merge; PR #3 merged at 2a5cd76bd93d644cfb2d09e112fcb87360f77d24. Windows evidence accepted for continuing development; Linux, physical mobile and cross-window validation remain open.
+- D022: Owner authorizes OBS-004 only. Quick generation panel edits existing saved connection parameters explicitly, not a new session override system or immutable model revision editor. Show actual precedence/limitations; preserve authorization invalidation and fail-closed recovery. Advanced controls remain in Studio. Sanitized task branch publication authorized; main merge requires separate approval.

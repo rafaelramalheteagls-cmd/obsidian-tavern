@@ -11,3 +11,5 @@ OBS-002.1.1 reviewed and owner-approved merge completed. OBS-002.2.1 authorized;
 2026-12-14: OBS-001 authorized; review official task branch when owner reports readiness. No automatic dispatch/polling. Experimental integration and Phase 4 require separate approval.
 
 2026-12-14: OBS-001 merged with owner approval. OBS-003 authorized; review selective diff, tests and real visual evidence after owner notification. No automated polling.
+
+2026-12-14: OBS-003 merged with owner approval. OBS-004 authorized; review task branch and evidence on notification. No automatic polling.
