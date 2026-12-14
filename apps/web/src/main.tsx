@@ -482,6 +482,7 @@ function App(){
           }
         }else{
           setInspection(undefined);setLastPlan(false)
+          if(item.hasInspection&&item.status==='accepted')freshPresetBranches.current.delete(view.guard.branch)
           if(item.transport&&!['accepted','draft','ready','cancelled'].includes(item.status))
             setFailed({id:'op-'+token,transport:item.transport})
           else if(item.hasInspection)setCompletedAttempt('op-'+token)

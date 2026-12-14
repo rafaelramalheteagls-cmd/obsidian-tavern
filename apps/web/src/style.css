@@ -710,7 +710,7 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
 .quickPresets button{min-height:44px;padding-inline:10px}
 .quickPresetActions button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
 .quickPresetLinks{padding-top:12px;border-top:1px solid var(--edge)}
-.quickPresetModulePanel .engineCategoryList{max-height:34dvh;overflow-y:auto}
+.quickPresetModulePanel .engineCategoryList{max-height:26dvh;overflow-y:auto}
 .quickPresets .engineActivation{padding:12px}
 @media(max-width:650px){
   .quickPresetsTrigger span{display:none}
