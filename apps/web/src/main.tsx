@@ -1,6 +1,6 @@
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection } from '@tavern/contracts'
+import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision } from '@tavern/contracts'
 import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import { Icon, Brand } from './icons.tsx'
@@ -15,12 +15,14 @@ import {continueNote} from './omp-copy.ts'
 import {AttemptDetails,attemptExplanation} from './AttemptDetails.tsx'
 import { QuickConnectionPicker } from './QuickConnectionPicker.tsx'
 import {connectionSettings,sameConnectionSettings,saveConnectionSettings,type SavedConnection} from './connection-settings.ts'
+import {sameBinding} from './preset-settings.ts'
 import './style.css'
 
 const key=()=>crypto.randomUUID()
 const StructuredResponse=lazy(()=>import('./OmpResponse.tsx'))
 const InspectorPro=lazy(()=>import('./InspectorPro.tsx'))
 const QuickGeneration=lazy(()=>import('./QuickGeneration.tsx'))
+const QuickPresets=lazy(()=>import('./QuickPresets.tsx'))
 const ModelProfiles=lazy(()=>import('./ModelProfiles.tsx'))
 const Connections=lazy(()=>import('./Connections.tsx').then(module=>({default:module.Connections})))
 const EngineWorkspace=lazy(()=>import('./EngineWorkspace.tsx').then(module=>({default:module.EngineWorkspace})))
@@ -33,11 +35,11 @@ type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
 type ParameterSave={base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
 type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:string;kind:'error'|'status'}}
 type StreamedOmp={contract:OmpContract;text:string;parsed:ParsedOmpResponse}
-function Modal({title,close,children,workspace=false,busy=false}:{title:string;close:()=>void;children:ReactNode;workspace?:boolean;busy?:boolean}) {
+function Modal({title,close,children,workspace=false,busy=false,className}:{title:string;close:()=>void;children:ReactNode;workspace?:boolean;busy?:boolean;className?:string}) {
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{const d=ref.current!;d.showModal();return()=>d.close()},[])
-  return <dialog ref={ref} className={workspace?'inspectorDialog':undefined} aria-label={title}
-    onCancel={e=>{if(busy)e.preventDefault();else close()}}
+  return <dialog ref={ref} className={workspace?'inspectorDialog':className} aria-label={title}
+    onCancel={e=>{e.preventDefault();if(!busy)close()}}
     onClick={e=>{if(!busy&&e.target===ref.current)close()}}>
     {workspace?children:<div className="modalBody"><h2>{title}</h2>{children}</div>}
   </dialog>
@@ -52,6 +54,12 @@ function App(){
   const mode=route==='chat'?'tavern':'studio'
   const [campaignId,setCampaignId]=useState<string>()
   const [settingsSection,setSettingsSection]=useState<'generation'|'models'>()
+  const [studioPreset,setStudioPreset]=useState<EngineRevision>()
+  const [presetWork,setPresetWork]=useState<'idle'|'writing'|'unverified'>('idle')
+  const presetWorkNow=useRef(presetWork)
+  const freshPresetBranches=useRef(new Set<string>())
+  const presetsDirty=useRef(false)
+  const presetDirtyChanged=useCallback((dirty:boolean)=>{presetsDirty.current=dirty},[])
   const libraryDirty=useRef(false)
   const dirtyChanged=useCallback((value:boolean)=>{libraryDirty.current=value},[])
   const [detailsDrawer,setDetailsDrawer]=useState(false)
@@ -188,14 +196,15 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|null>(null)
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
   const generationTitle=tr('Generation parameters','Parâmetros de geração')
   const selectingProfile=connectionSync==='selecting'
   const [pickerError,setPickerError]=useState('')
   const pickerTrigger=useRef<HTMLButtonElement|null>(null)
   const parametersTrigger=useRef<HTMLButtonElement|null>(null)
-  const toolbarDialog=useRef<'picker'|'generation'|null>(null)
+  const presetsTrigger=useRef<HTMLButtonElement|null>(null)
+  const toolbarDialog=useRef<'picker'|'generation'|'presets'|null>(null)
   const [title,setTitle]=useState('')
   const [presetFree,setPresetFree]=useState(false)
   const [roleplayDefault,setRoleplayDefault]=useState<{name:string;binding:NonNullable<Inspection['binding']>}|null>(null)
@@ -226,24 +235,26 @@ function App(){
   const choices=view?.alternatives??[]
   const index=choices.indexOf(view?.guard.head??'')
   const locked=!!run||reviewing
-  const profileSwitchBlocked=locked||!!review||selectingProfile
+  const profileSwitchBlocked=locked||!!review||selectingProfile||presetWork!=='idle'
   const archived=!!view?.session?.archived
-  const generationLocked=locked||archived||connectionSync!=='ready'
+  const generationLocked=locked||archived||connectionSync!=='ready'||presetWork!=='idle'
   const configuration=view?.session?.configuration.id
   function canLeaveLibrary(){
-    return !libraryDirty.current||window.confirm(tr('Discard unsaved changes?','Descartar alterações não salvas?'))
+    return !libraryDirty.current&&!presetsDirty.current||window.confirm(tr('Discard unsaved changes?','Descartar alterações não salvas?'))
   }
   function rememberChatScroll(el:HTMLDivElement){
     if(view)chatScroll.current={branch:view.guard.branch,top:el.scrollTop,
       follow:el.scrollHeight-el.scrollTop-el.clientHeight<120}
   }
   function navigate(next:Route){
-    if(reviewing||sync.current==='selecting'||(next!==route&&!canLeaveLibrary()))return false
+    if(reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||(next!==route&&!canLeaveLibrary()))return false
     if(route==='chat'&&next!=='chat'&&feed.current){
       rememberChatScroll(feed.current)
     }
     if(next!=='chat')setLastStudioRoute(next)
     if(next==='settings')setSettingsSection(undefined)
+    if(next==='engine')setStudioPreset(undefined)
+    if(next!=='chat'&&dialog==='presets'){presetsDirty.current=false;setDialog(null)}
     if(next!=='chat'&&dialog==='generation'){setDialog(null);setParameterEdit(undefined)}
     if(route!==next)history.pushState(null,'','#'+next)
     setRoute(next)
@@ -262,12 +273,12 @@ function App(){
     setParameterEdit(undefined)
   }
   useEffect(()=>{
-    if(dialog==='picker'||dialog==='generation'){
+    if(dialog==='picker'||dialog==='generation'||dialog==='presets'){
       toolbarDialog.current=dialog
       return
     }
     if(toolbarDialog.current){
-      const trigger=toolbarDialog.current==='picker'?pickerTrigger:parametersTrigger
+      const trigger=toolbarDialog.current==='picker'?pickerTrigger:toolbarDialog.current==='generation'?parametersTrigger:presetsTrigger
       toolbarDialog.current=null
       if(route==='chat')requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}))
     }
@@ -295,6 +306,7 @@ function App(){
     return v
   }
   async function change(branch:string) {
+    if(presetWorkNow.current!=='idle')return
     setMenu(false);setMessage('');setFailed(undefined);setCompletedAttempt(undefined);setInspection(undefined);setLastPlan(false);setText('');setQuick(false)
     try {await refresh(branch)}catch(e){report(e)}
   }
@@ -324,12 +336,15 @@ function App(){
     let alive=true
     setBudgetSummary(null)
     const revision=connectionRevision.current
-    if(connectionSync==='ready'&&view&&(view.model||view.session?.configuration.preset||profile?.modelProfile))
-      void api<Inspection['budget']|null>('budget/'+view.guard.branch).then(value=>{
+    if(presetWork==='idle'&&connectionSync==='ready'&&view&&(view.model||view.session?.configuration.preset||profile?.modelProfile)){
+      const budget=needsFreshPreset(view)?previewBoundPrompt(view,'').then(result=>result.budget):
+        api<Inspection['budget']|null>('budget/'+view.guard.branch)
+      void budget.then(value=>{
         if(alive&&revision===connectionRevision.current)setBudgetSummary(value)
       }).catch(()=>{})
+    }
     return ()=>{alive=false}
-  },[view,profile,connectionSync])
+  },[view,profile,connectionSync,presetWork])
   useLayoutEffect(()=>{
     const el=feed.current
     const branch=view?.guard.branch
@@ -366,18 +381,20 @@ function App(){
     const pop=()=>{
       const next=readRoute()
       if(next===route)return
-      if(reviewing||sync.current==='selecting'||!canLeaveLibrary()){history.replaceState(null,'','#'+route);return}
+      if(reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||!canLeaveLibrary()){history.replaceState(null,'','#'+route);return}
       if(route==='chat'&&next!=='chat'&&feed.current){
         rememberChatScroll(feed.current)
       }
       if(next!=='chat')setLastStudioRoute(next)
       if(next==='settings')setSettingsSection(undefined)
+      if(next==='engine')setStudioPreset(undefined)
+      if(next!=='chat'&&dialog==='presets'){presetsDirty.current=false;setDialog(null)}
       if(next!=='chat'&&dialog==='generation'){setDialog(null);setParameterEdit(undefined)}
       setRoute(next)
       setMenu(false)
       setDetailsDrawer(false)
     }
-    const unload=(event:BeforeUnloadEvent)=>{if(libraryDirty.current)event.preventDefault()}
+    const unload=(event:BeforeUnloadEvent)=>{if(libraryDirty.current||presetsDirty.current||presetWorkNow.current==='writing')event.preventDefault()}
     window.addEventListener('beforeunload',unload)
     window.addEventListener('popstate',pop)
     window.addEventListener('hashchange',pop)
@@ -417,7 +434,7 @@ function App(){
     }catch(e){report(e)}finally{setReviewing(false)}
   }
   async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true){
-    if(!view||missingModel||view.presetStatus?.available===false||generationLocked||sync.current!=='ready'||controller.current||
+    if(!view||missingModel||view.presetStatus?.available===false||generationLocked||sync.current!=='ready'||presetWorkNow.current!=='idle'||controller.current||
       (mode==='normal'&&!body.trim()&&!retryTurn&&!approved))return
     if(remote&&!approved&&!live){if(supervised&&mode==='normal')await prepare(retryTurn);return}
     if(!approved&&live&&!allowed(resume?'resume':mode))return
@@ -495,14 +512,23 @@ function App(){
       requestAnimationFrame(()=>input.current?.focus())
     }
   }
-  async function inspect(){
-    if(!view||connectionSync!=='ready')return
+  function needsFreshPreset(current:View){
+    const produced=current.session?.generationConfiguration
+    return freshPresetBranches.current.has(current.guard.branch)||!!produced&&!sameBinding(produced.preset,current.session?.configuration.preset)
+  }
+  function previewBoundPrompt(current:View,body:string,command?:Start){
+    return api<Inspection & {last?:boolean;attempt?:string}>('inspect/preview',command??{
+      key:key(),guard:current.guard,mode:'normal',text:body,configuration:current.session?.configuration.id
+    })
+  }
+  async function inspect(fresh=false){
+    if(!view||connectionSync!=='ready'||presetWorkNow.current!=='idle')return
     const revision=connectionRevision.current
     setInspectorProblem('')
     try{
       const command:Start|undefined=text.trim()?
         {key:key(),guard:view.guard,mode:'normal',text,configuration}:undefined
-      const result=command?await api<Inspection & {last?:boolean;attempt?:string}>('inspect/preview',command):
+      const result=command||fresh||needsFreshPreset(view)?await previewBoundPrompt(view,text.trim()?text:'',command):
         await api<Inspection & {last?:boolean;attempt?:string}>('inspect/'+view.guard.branch)
       const detail=result.attempt?await api<AttemptInspection>('inspect/history/'+view.guard.branch+'/'+result.attempt):undefined
       if(revision!==connectionRevision.current)return
@@ -517,7 +543,8 @@ function App(){
     await inspectAttempt(failed?.id,copy)
   }
   async function inspectAttempt(attempt:string|undefined,copy=false){
-    if(!view||!attempt||locked)return
+    if(!view||!attempt||locked||presetWorkNow.current!=='idle')return
+    const revision=connectionRevision.current
     try{
       const detail=await api<AttemptInspection>('inspect/history/'+view.guard.branch+'/'+attempt)
       if(copy){
@@ -526,7 +553,9 @@ function App(){
         setMessage(tr('Diagnostic copied','Diagnóstico copiado'))
         return
       }
-      setInspection(detail.inspection??await api<Inspection>('inspect/'+view.guard.branch))
+      const plan=detail.inspection??await api<Inspection>('inspect/'+view.guard.branch)
+      if(revision!==connectionRevision.current)return
+      setInspection(plan)
       setInitialAttempt(detail);setLastPlan(false);setInspectorProblem('');setDialog('prompt')
     }catch(e){report(e)}
   }
@@ -543,14 +572,20 @@ function App(){
     finally{setReviewing(false)}
   }
   async function toggleQuick(){
-    if(!view||connectionSync!=='ready')return
+    if(!view||connectionSync!=='ready'||presetWorkNow.current!=='idle')return
     const revision=connectionRevision.current
     setQuick(!quick)
     if(quick)return
     setQuickData(undefined)
     try{
-      const data=await api<NonNullable<typeof quickData>>('inspect/quick/'+view.guard.branch)
-      if(revision===connectionRevision.current)setQuickData(data)
+      if(needsFreshPreset(view)){
+        const plan=await previewBoundPrompt(view,text.trim()?text:'')
+        if(revision===connectionRevision.current)setQuickData({budget:plan.budget,last:false,status:plan.status??'compiled',
+          messages:plan.messages.length,diagnostics:plan.diagnostics?.length??0})
+      }else{
+        const data=await api<NonNullable<typeof quickData>>('inspect/quick/'+view.guard.branch)
+        if(revision===connectionRevision.current)setQuickData(data)
+      }
     }catch(e){report(e)}
   }
   function branchName(item:ChatItem){
@@ -761,6 +796,37 @@ function App(){
       setMessage(tr('New-chat default updated','Padrão de novas conversas atualizado'))
     }catch(error){report(error)}
   }
+  function setPresetGate(value:typeof presetWork){
+    presetWorkNow.current=value
+    setPresetWork(value)
+  }
+  function beginPresetWork(recover?:true){
+    if(dialog!=='presets'||route!=='chat'||locked||review||controller.current||sync.current!=='ready'||
+      presetWorkNow.current!==(recover?'unverified':'idle'))return false
+    setPresetGate('writing')
+    return true
+  }
+  function acceptPresetView(next:View){
+    if(!view||view.guard.branch!==next.guard.branch||view.session?.id!==next.session?.id)return
+    if(view.session?.configuration.id!==next.session?.configuration.id){
+      freshPresetBranches.current.add(next.guard.branch)
+      connectionRevision.current++
+      inspectedDraft.current=undefined
+      setInspection(undefined);setInitialAttempt(undefined);setLastPlan(false);setInspectorProblem('')
+      setQuick(false);setQuickData(undefined);setBudgetSummary(null)
+      setFailed(undefined);setCompletedAttempt(undefined)
+    }
+    setView(next)
+  }
+  function closePresets(){
+    if(presetWorkNow.current==='writing'||!canLeaveLibrary())return
+    presetsDirty.current=false
+    close()
+  }
+  function openPresets(){
+    connectionRevision.current++
+    setDialog('presets')
+  }
   function openNew(){setTitle('');setPresetFree(false);setDialog('new')}
   return <div className="shell" data-mode={mode} data-menu={menu} data-details={detailsDrawer}
     data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
@@ -805,7 +871,7 @@ function App(){
         }}/></Suspense>}
       personalSettings={<WorkspaceSettings prefs={prefs} update={update} reset={reset} t={tr} language={language} setLanguage={setLanguage}/>}/></Suspense>:
     route==='engine'?<Suspense fallback={<p role="status">{tr('Loading Obsidian Engine…','Carregando Obsidian Engine…')}</p>}>
-      <EngineWorkspace t={tr} toolbar={<>{navigationControls}{viewControls}</>}
+      <EngineWorkspace t={tr} initialPreset={studioPreset} toolbar={<>{navigationControls}{viewControls}</>}
         canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} contextChanged={setEngineContext}/></Suspense>:
     route==='personas'?<PersonaWorkspace t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
       canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}/>:
@@ -821,7 +887,7 @@ function App(){
       <header className="tavernHeader">{navigationControls}
         <h1 className="truncate">{current?.title}</h1>
         <span className="count">{messages.length} {messages.length===1?t.one:t.many}</span>
-        <button type="button" className="outline promptBtn" disabled={locked||connectionSync!=='ready'} aria-label={t.inspect} onClick={()=>void inspect()}><Icon name="prompt"/>{t.prompt}</button>
+        <button type="button" className="outline promptBtn" disabled={locked||connectionSync!=='ready'||presetWork!=='idle'} aria-label={t.inspect} onClick={()=>void inspect()}><Icon name="prompt"/>{t.prompt}</button>
         {viewControls}
       </header>
       {!prefs.focus&&<nav className="tavernToolStrip" aria-label={t.tavernTools}>
@@ -842,6 +908,10 @@ function App(){
             connectionRevision.current++
             setParameterEdit({base:profile});setDialog('generation')
           }}><Icon name="sliders"/><span>{generationTitle}</span></button>
+        <button type="button" ref={presetsTrigger} className="toolButton quickPresetsTrigger"
+          disabled={locked||!!review||connectionSync!=='ready'||presetWork==='writing'} aria-haspopup="dialog" aria-expanded={dialog==='presets'}
+          aria-label={tr('Quick presets and modules','Presets e módulos rápidos')} title={tr('Quick presets and modules','Presets e módulos rápidos')}
+          onClick={openPresets}><Icon name="spark"/><span>{tr('Presets and modules','Presets e módulos')}</span></button>
         <button type="button" className="toolButton" disabled={reviewing} onClick={e=>{drawerTrigger.current=e.currentTarget;setDetailsDrawer(false);setMenu(true)}}>
           <Icon name="chat"/><span>{t.chats}</span>
         </button>
@@ -987,6 +1057,10 @@ function App(){
         {view.presetStatus?.available===false&&<p role="alert" className="notice">{tr('The pinned preset is unavailable. Select a valid session preset before generating.','O preset fixado está indisponível. Selecione um preset válido para a sessão antes de gerar.')}</p>}
         {archived&&<p className="notice">{tr('Archived campaign · Conversation is read-only.','Campanha arquivada · Conversa somente para leitura.')}</p>}
         {dialog!=='picker'&&dialog!=='generation'&&connectionNotice}
+        {presetWork==='unverified'&&dialog!=='presets'&&<div className="notice">
+          <p role="alert">{tr('Verify the session preset binding before generating.','Verifique o vínculo do preset da sessão antes de gerar.')}</p>
+          <button type="button" className="outline" onClick={openPresets}>{tr('Verify preset binding','Verificar vínculo do preset')}</button>
+        </div>}
         {missingModel&&<p className="notice">{tr('Save a model ID in API Connections to use this profile.','Salve um ID de modelo em Conexões de API para usar este perfil.')}</p>}
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         <div className="composer">
@@ -1065,6 +1139,17 @@ function App(){
         <InspectorPro inspection={inspection} review={review} view={view} text={text} t={tr} last={lastPlan}
           close={close} compile={mode=>void inspectOperation(mode)} activate={mode=>void inspectOperation(mode,true)}
           authorize={()=>{if(review)void send('normal',text,review)}} busy={reviewing} locked={locked} problem={inspectorProblem} initialAttempt={initialAttempt}/>
+      </Suspense>
+    </Modal>}
+    {dialog==='presets'&&route==='chat'&&<Modal title={tr('Quick presets and modules','Presets e módulos rápidos')}
+      busy={presetWork==='writing'} close={closePresets} className="quickPresetsDialog">
+      <Suspense fallback={<p role="status">{tr('Loading presets…','Carregando presets…')}</p>}>
+        <QuickPresets view={view} t={tr} busy={presetWork==='writing'} unverified={presetWork==='unverified'}
+          close={closePresets} dirtyChanged={presetDirtyChanged} begin={beginPresetWork} end={unverified=>setPresetGate(unverified?'unverified':'idle')}
+          acceptView={acceptPresetView} studio={selection=>{if(navigate('engine'))setStudioPreset(selection)}}
+          inspect={()=>{
+            if(canLeaveLibrary()){presetsDirty.current=false;close();void inspect(true)}
+          }}/>
       </Suspense>
     </Modal>}
     {dialog==='generation'&&route==='chat'&&<Modal title={generationTitle} busy={selectingProfile} close={close}>

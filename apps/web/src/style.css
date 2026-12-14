@@ -692,3 +692,34 @@ ol.engineTrace li:before{content:counter(engine-order) ". ";color:var(--gold)}
   .tavernToolStrip .quickProfileName{max-width:82px}
   .tavernToolStrip .quickProfileModel{max-width:59px}
 }
+
+.quickPresetsTrigger{border:1px solid #353641;background:#1d1e25}
+dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
+.quickPresetCurrent{display:grid;gap:4px;padding:10px 12px;background:#17181e;border:1px solid var(--edge);border-radius:9px}
+.quickPresetCurrent span,.quickPresetCurrent small,.quickPresetRows small{overflow-wrap:anywhere;color:var(--muted)}
+.quickPresetChoices,.quickPresetGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quickPresetChoices{min-width:0;padding:0;margin:14px 0;border:0}
+.quickPresets .editorField{min-width:0}
+.quickPresets .editorField select,.quickPresets .editorField input{min-width:0;max-width:100%;min-height:44px}
+.quickPresets .quickPresetRows>li{display:grid;grid-template-columns:1fr;gap:4px;padding:8px 10px}
+.quickPresetRows .engineCheck{align-items:flex-start;min-height:36px}
+.quickPresetRows .engineCheck input{width:16px;height:16px;flex:none;margin:4px 0 0;padding:0;accent-color:var(--gold)}
+.quickPresetRows .engineCheck span{min-width:0;overflow-wrap:anywhere}
+.quickPresetRows .engineCheck small{display:block;font-size:11px}
+.quickPresetActions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.quickPresets button{min-height:44px;padding-inline:10px}
+.quickPresetActions button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+.quickPresetLinks{padding-top:12px;border-top:1px solid var(--edge)}
+.quickPresetModulePanel .engineCategoryList{max-height:34dvh;overflow-y:auto}
+.quickPresets .engineActivation{padding:12px}
+@media(max-width:650px){
+  .quickPresetsTrigger span{display:none}
+  .quickPresetsTrigger{min-width:44px}
+  .quickPresetsDialog .modalBody{padding:16px}
+  .quickPresets .engineInline{display:grid;grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:430px){
+  .tavernToolStrip .modePill{max-width:108px}
+  .tavernToolStrip .quickProfileName{max-width:69px}
+  .tavernToolStrip .quickProfileModel{max-width:48px}
+}

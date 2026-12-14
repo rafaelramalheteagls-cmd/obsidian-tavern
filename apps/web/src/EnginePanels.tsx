@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useLayoutEffect,useRef,useState} from 'react'
 import {engineModes,engineStrategies,type EngineBinding,type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,
   type EnginePreview,type EngineTarget} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -70,10 +70,14 @@ export function ImportReview({preview,name,setName,confirm,t,busy}:{
   </section>
 }
 
-export function ActivationPanel({editor,draft,order,dirty,t}:{
+export function ActivationPanel({editor,draft,order,dirty,t,selection,disabled=false}:{
   editor:EngineEditor;draft:EngineDraft;order:string;dirty:boolean;t:Translator
+  selection?:{strategy:EngineBinding['strategy'];change:(value:EngineBinding['strategy'])=>void;configuration:string}
+  disabled?:boolean
 }){
-  const [strategy,setStrategy]=useState<EngineBinding['strategy']>('native')
+  const [previewStrategy,setStrategy]=useState<EngineBinding['strategy']>('native')
+  const strategy=selection?.strategy??previewStrategy
+  const changeStrategy=selection?.change??setStrategy
   const [mode,setMode]=useState<(typeof engineModes)[number]>('normal')
   const [group,setGroup]=useState(false)
   const [result,setResult]=useState<{key:string;draft:EngineDraft;value:EnginePreview}>()
@@ -81,8 +85,15 @@ export function ActivationPanel({editor,draft,order,dirty,t}:{
   const [busy,setBusy]=useState(false)
   const [filter,setFilter]=useState('diagnostics')
   const names=new Map(draft.modules.map(module=>[module.id,module.name]))
-  const key=JSON.stringify([editor.base,order,strategy,mode,group])
+  const key=JSON.stringify([editor.base,order,strategy,mode,group,selection?.configuration])
+  const request=useRef(0)
+  const [invalidated,setInvalidated]=useState(false)
   const visible=result?.key===key&&result.draft===draft?result.value:undefined
+  useLayoutEffect(()=>{
+    setInvalidated(previous=>previous||!!result)
+    setBusy(false);setError('');setResult(undefined)
+    return ()=>{request.current++}
+  },[key,draft,disabled])
   const reasons:Record<string,[string,string]>={
     included:['Selected','Selecionado'],disabled:['Disabled in scope','Desativado no escopo'],separator:['Decorative separator','Separador decorativo'],
     mode:['Excluded by trigger','Excluído pelo gatilho'],'output-mode':['Excluded by output mode','Excluído pelo modo de saída'],
@@ -95,10 +106,13 @@ export function ActivationPanel({editor,draft,order,dirty,t}:{
     'opening-and-end-over-opening':['Opening + End supersedes Opening Only','Abertura + fim prevalece sobre Somente abertura']
   }
   async function run(){
-    setBusy(true);setError('')
-    try{setResult({key,draft,value:await api<EnginePreview>('engine/preview',{
-      base:editor.base,...(dirty?{draft}:{}),order,strategy,mode,group
-    })})}catch(e){setError(engineError(e,t));setResult(undefined)}finally{setBusy(false)}
+    const attempt=++request.current
+    setBusy(true);setError('');setInvalidated(false)
+    try{
+      const value=await api<EnginePreview>('engine/preview',{base:editor.base,...(dirty?{draft}:{}),order,strategy,mode,group})
+      if(attempt===request.current)setResult({key,draft,value})
+    }catch(e){if(attempt===request.current){setError(engineError(e,t));setResult(undefined)}}
+    finally{if(attempt===request.current)setBusy(false)}
   }
   const diagnostics=visible?.trace.filter(item=>item.reason==='conflict'||item.reason==='dependency')??[]
   return <section className="panel engineActivation" aria-label={t('Activation preview','Prévia de ativação')}>
@@ -106,18 +120,18 @@ export function ActivationPanel({editor,draft,order,dirty,t}:{
     <p>{dirty?t('Unsaved draft','Rascunho não salvo'):t('Revision','Revisão')+' '+editor.number} · {order}. {t('Shows module selection before prompt compilation.','Mostra a seleção de módulos antes da compilação do prompt.')}</p>
     <div className="engineInline">
       <label className="editorField">{t('Compilation strategy','Estratégia de compilação')}
-        <select aria-label={t('Compilation strategy','Estratégia de compilação')} value={strategy} onChange={e=>setStrategy(e.target.value as typeof strategy)}>
+        <select aria-label={t('Compilation strategy','Estratégia de compilação')} value={strategy} disabled={disabled} onChange={e=>changeStrategy(e.target.value as typeof strategy)}>
           {engineStrategies.map(item=><option key={item} value={item}>{strategyLabel(item,t)}</option>)}
         </select></label>
       <label className="editorField">{t('Preview generation mode','Modo de geração da prévia')}
-        <select aria-label={t('Preview generation mode','Modo de geração da prévia')} value={mode} onChange={e=>setMode(e.target.value as typeof mode)}>
+        <select aria-label={t('Preview generation mode','Modo de geração da prévia')} value={mode} disabled={disabled} onChange={e=>setMode(e.target.value as typeof mode)}>
           {engineModes.map(item=><option key={item} value={item}>{t(...modeLabels[item])}</option>)}
         </select></label>
-      <label className="engineCheck"><input type="checkbox" checked={group} disabled={mode==='continue'||mode==='impersonate'} onChange={e=>setGroup(e.target.checked)}/>{t('Group context','Contexto de grupo')}</label>
-      <button className="primary" disabled={busy} onClick={()=>void run()}>{t('Run activation preview','Gerar prévia de ativação')}</button>
+      <label className="engineCheck"><input type="checkbox" checked={group} disabled={disabled||mode==='continue'||mode==='impersonate'} onChange={e=>setGroup(e.target.checked)}/>{t('Group context','Contexto de grupo')}</label>
+      <button className="primary" disabled={busy||disabled} onClick={()=>void run()}>{t('Run activation preview','Gerar prévia de ativação')}</button>
     </div>
     {error&&<p role="alert" className="notice">{error}</p>}
-    {result&&!visible&&<p role="status">{t('Inputs changed. Run the preview again.','As entradas mudaram. Gere a prévia novamente.')}</p>}
+    {(invalidated||result&&!visible)&&<p role="status">{t('Inputs changed. Run the preview again.','As entradas mudaram. Gere a prévia novamente.')}</p>}
     {visible&&<>
       <div className="engineMetrics" aria-live="polite">
         <div><strong>{visible.ordered.length}</strong><span>{t('selected','selecionados')}</span></div>
@@ -129,7 +143,7 @@ export function ActivationPanel({editor,draft,order,dirty,t}:{
         {[['diagnostics',t('Conflict diagnostics','Diagnósticos de conflito')],['order',t('Effective order','Ordem efetiva')],['all',t('Excluded modules','Módulos excluídos')]].map(([value,label])=>
           <button className="outline" key={value} aria-pressed={filter===value} onClick={()=>setFilter(value!)}>{label}</button>)}
       </div>
-      {filter==='order'?<ol className="engineTrace">{visible.ordered.map(id=><li key={id}>{names.get(id)??id}</li>)}</ol>:
+      {filter==='order'?<ol className="engineTrace">{visible.ordered.map(id=><li key={id}>{names.get(id)??id}{selection&&<small> · {id}</small>}</li>)}</ol>:
         <ul className="engineTrace">{(filter==='all'?visible.trace.filter(item=>item.reason!=='included'):diagnostics).map(item=><li key={item.module}>
           <strong>{names.get(item.module)??item.module}</strong><span>{t(...(reasons[item.reason]??['Excluded','Excluído']))}
             {item.rule?' · '+(rules[item.rule]?t(...rules[item.rule]!):item.rule.endsWith('-over-balanced')?

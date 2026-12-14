@@ -3,7 +3,7 @@ import {engineCategories,engineConflicts,engineTriggers,type EngineDraft,type En
 import {Icon} from './icons.tsx'
 import type {Translator} from './workspace.tsx'
 
-const labels:Record<EngineModule['category'],[string,string]>={
+export const moduleCategories:Record<EngineModule['category'],[string,string]>={
   context:['Context','Contexto'],foundation:['Foundation','Fundação'],style:['Narrative style','Estilo narrativo'],
   length:['Response length','Extensão da resposta'],character:['Character systems','Sistemas de personagem'],
   world:['World simulation','Simulação do mundo'],genre:['Genre','Gênero'],mature:['Mature content','Conteúdo adulto'],
@@ -12,17 +12,31 @@ const labels:Record<EngineModule['category'],[string,string]>={
   tracker:['Trackers','Rastreadores'],diegetic:['Diegetic interfaces','Interfaces diegéticas'],
   'generation-mode':['Generation modes','Modos de geração'],uncategorized:['Uncategorized','Sem categoria']
 }
-const kinds:Record<EngineModule['kind'],[string,string]>={
+export const moduleKinds:Record<EngineModule['kind'],[string,string]>={
   template:['Template','Modelo'],marker:['Context marker','Marcador de contexto'],separator:['Decorative separator','Separador decorativo']
 }
 const structural=new Set(['obs-O01','obs-O02','obs-O04','obs-S00','obs-S01','obs-X01','obs-X02','obs-profile-reset'])
 const worldModes=['obs-W-opening','obs-W-both']
 const focuses=new Set(['obs-P11','obs-P12','obs-P13'])
+const quickCategories=['style','length','genre','creativity','reasoning','gameplay','special-mode','tracker','diegetic'] as const
+
+export function structuralModule(editor:EngineEditor,module:EngineModule){
+  return Object.hasOwn(editor.verified,module.id)&&structural.has(module.id)
+}
+
+export function quickModuleLock(editor:EngineEditor,module:EngineModule,t:Translator){
+  if(module.kind!=='template')return t('Managed in Studio','Gerenciado no Estúdio')
+  if(structuralModule(editor,module))return t('Structural protocol','Protocolo estrutural')
+  if(module.tracker||module.diegetic)return t('Schema-bound module','Módulo vinculado a um esquema')
+  const category=Object.hasOwn(editor.verified,module.id)?editor.verified[module.id]:undefined
+  const verified=category!==undefined&&(quickCategories.some(item=>item===category)||focuses.has(module.id)||worldModes.includes(module.id))
+  if(!verified&&!module.budgetOptional)return t('Use Studio to review this module','Revise este módulo no Estúdio')
+}
 
 export type EditingProps={
   editor:EngineEditor;draft:EngineDraft;order:string;t:Translator;readonly:boolean;change:(draft:EngineDraft)=>void
 }
-function setEnabled(draft:EngineDraft,order:string,id:string,enabled:boolean):EngineDraft{
+export function setEnabled(draft:EngineDraft,order:string,id:string,enabled:boolean):EngineDraft{
   return {...draft,orders:draft.orders.map(scope=>scope.id===order?{...scope,entries:scope.entries.map(row=>
     row.module===id?{...row,enabled}:row)}:scope)}
 }
@@ -32,8 +46,8 @@ export function QuickConfiguration({editor,draft,order,t,readonly,change}:Editin
   const modules=draft.modules.filter(module=>Object.hasOwn(editor.verified,module.id)&&module.kind==='template'&&!structural.has(module.id))
   const rows=new Map(draft.orders.find(scope=>scope.id===order)?.entries.map(row=>[row.module,row.enabled]))
   const groups=[
-    ...(['style','length','genre','creativity','reasoning','gameplay','special-mode','tracker','diegetic'] as const).map(category=>({
-      title:t(...labels[category]),items:modules.filter(module=>editor.verified[module.id]===category&&!focuses.has(module.id)&&!worldModes.includes(module.id))
+    ...quickCategories.map(category=>({
+      title:t(...moduleCategories[category]),items:modules.filter(module=>editor.verified[module.id]===category&&!focuses.has(module.id)&&!worldModes.includes(module.id))
     })),
     {title:t('Narrative focus','Foco narrativo'),items:modules.filter(module=>focuses.has(module.id))},
     {title:t('World State mode','Modo do estado do mundo'),items:modules.filter(module=>worldModes.includes(module.id))}
@@ -77,7 +91,7 @@ export function ModuleManager({editor,draft,order,t,readonly,change,selected,sel
   const visible=(item:EngineModule)=>[item.id,item.name,item.template??''].some(value=>value.toLocaleLowerCase().includes(query))&&
     (kind==='all'||kind===item.kind)&&(filter==='all'||(filter==='enabled')===!!positions.get(item.id)?.enabled)
   const count=draft.modules.filter(visible).length
-  const isStructural=(item:EngineModule)=>Object.hasOwn(editor.verified,item.id)&&structural.has(item.id)
+  const isStructural=(item:EngineModule)=>structuralModule(editor,item)
   const updateContent=(value:string)=>{
     if(module&&!readonly)change(updateModule(draft,{...module,template:value}))
   }
@@ -102,7 +116,7 @@ export function ModuleManager({editor,draft,order,t,readonly,change,selected,sel
     {module&&<section className="panel engineEdit" aria-label={t('Module editor','Editor de módulo')}>
       <div className="characterHeading">
         <div><h3>{t('Module editor','Editor de módulo')}</h3><p><code>{module.id}</code> · {isStructural(module)?
-          t('Structural protocol','Protocolo estrutural'):t(...kinds[module.kind])}</p></div>
+          t('Structural protocol','Protocolo estrutural'):t(...moduleKinds[module.kind])}</p></div>
         <div className="libraryActions">
           <button className="outline" onClick={advanced}>{t('Advanced properties','Propriedades avançadas')}</button>
           <button className="outline" disabled={readonly} onClick={()=>add(module)}>{t('Duplicate module','Duplicar módulo')}</button>
@@ -115,7 +129,7 @@ export function ModuleManager({editor,draft,order,t,readonly,change,selected,sel
             onChange={e=>change(updateModule(draft,{...module,name:e.target.value}))}/></label>
           <label className="editorField">{t('Category','Categoria')}<select aria-label={t('Category','Categoria')} value={module.category}
             onChange={e=>change(updateModule(draft,{...module,category:e.target.value as EngineModule['category']}))}>
-            {engineCategories.map(category=><option key={category} value={category}>{t(...labels[category])}</option>)}</select></label>
+            {engineCategories.map(category=><option key={category} value={category}>{t(...moduleCategories[category])}</option>)}</select></label>
         </div>
         <label className="editorField">{t('Module content','Conteúdo do módulo')}<textarea className="engineCode" value={module.template??''} maxLength={32768}
           onChange={e=>updateContent(e.target.value)}/></label>
@@ -142,7 +156,7 @@ export function ModuleManager({editor,draft,order,t,readonly,change,selected,sel
           <option value="all">{t('All statuses','Todos os estados')}</option><option value="enabled">{t('Enabled','Ativado')}</option>
           <option value="disabled">{t('Disabled','Desativado')}</option></select></label>
         <label className="editorField">{t('Filter by module kind','Filtrar pelo tipo de módulo')}<select aria-label={t('Filter by module kind','Filtrar pelo tipo de módulo')} value={kind} onChange={e=>setKind(e.target.value)}>
-          <option value="all">{t('All kinds','Todos os tipos')}</option>{Object.entries(kinds).map(([value,label])=><option key={value} value={value}>{t(...label)}</option>)}</select></label>
+          <option value="all">{t('All kinds','Todos os tipos')}</option>{Object.entries(moduleKinds).map(([value,label])=><option key={value} value={value}>{t(...label)}</option>)}</select></label>
         <label className="editorField">{t('Order display','Exibição da ordem')}<select aria-label={t('Order display','Exibição da ordem')} value={viewOrder} onChange={e=>setViewOrder(e.target.value)}>
           <option value="scope">{t('Selected prompt order','Ordem de prompt selecionada')}</option>
           <option value="source">{t('Source definition order','Ordem das definições na origem')}</option></select></label>
@@ -154,7 +168,7 @@ export function ModuleManager({editor,draft,order,t,readonly,change,selected,sel
           if(!matching.length)return null
           if(viewOrder==='scope')matching.sort((a,b)=>(positions.get(a.id)?.index??0)-(positions.get(b.id)?.index??0))
           return <details key={category} data-category={category} open={!!search||category==='uncategorized'||(module?.category===category)}>
-            <summary>{t(...labels[category])}<small>{matching.length}/{all.length}</small></summary>
+            <summary>{t(...moduleCategories[category])}<small>{matching.length}/{all.length}</small></summary>
             <ul className="engineModuleRows">{matching.map(item=>{
               const row=positions.get(item.id)
               const up=t('Move earlier','Mover para antes')+' · '+item.name
@@ -188,7 +202,7 @@ export function AdvancedProtocols({editor,draft,t,readonly,change,selected,selec
   const [dependencyKind,setDependencyKind]=useState<'requires'|'after'>('requires')
   const [ack,setAck]=useState(false)
   const module=draft.modules.find(item=>item.id===selected)
-  const guarded=!!module&&Object.hasOwn(editor.verified,module.id)&&structural.has(module.id)
+  const guarded=!!module&&structuralModule(editor,module)
   const update=(item:EngineModule)=>change(updateModule(draft,item))
   return <section className="panel engineAdvanced" aria-label={t('Advanced module properties','Propriedades avançadas do módulo')}>
     <h3>{t('Advanced module properties','Propriedades avançadas do módulo')}</h3>
@@ -211,7 +225,7 @@ export function AdvancedProtocols({editor,draft,t,readonly,change,selected,selec
         <label className="editorField">{t('Module kind','Tipo de módulo')}<select aria-label={t('Module kind','Tipo de módulo')} value={module.kind} onChange={e=>{
           const kind=e.target.value as EngineModule['kind'],{marker:_marker,...rest}=module
           update({...rest,kind,...(kind==='marker'?{marker:{slot:module.marker?.slot??module.id}}:{})})
-        }}>{Object.entries(kinds).map(([key,label])=><option key={key} value={key}>{t(...label)}</option>)}</select></label>
+        }}>{Object.entries(moduleKinds).map(([key,label])=><option key={key} value={key}>{t(...label)}</option>)}</select></label>
         {module.marker&&<label className="editorField">{t('Marker slot','Posição do marcador')}<input value={module.marker.slot} onChange={e=>update({...module,marker:{slot:e.target.value}})}/></label>}
         <label className="editorField">{t('Injection position','Posição de inserção')}<select aria-label={t('Injection position','Posição de inserção')} value={module.placement?.position??''} onChange={e=>{
           const {placement:_placement,...rest}=module
