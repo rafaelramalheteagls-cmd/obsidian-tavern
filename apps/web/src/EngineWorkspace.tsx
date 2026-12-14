@@ -14,8 +14,8 @@ const labels:Record<Section,[string,string]>={
   modules:['Module Manager','Gerenciador de módulos'],advanced:['Advanced Protocols','Protocolos avançados'],history:['Revision History','Histórico de revisões']
 }
 
-export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged}:{
-  t:Translator;toolbar:ReactNode;canLeave:()=>boolean;dirtyChanged:(dirty:boolean)=>void;contextChanged:(value:EngineContext)=>void
+export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,initialPreset}:{
+  t:Translator;toolbar:ReactNode;initialPreset:EngineRevision|undefined;canLeave:()=>boolean;dirtyChanged:(dirty:boolean)=>void;contextChanged:(value:EngineContext)=>void
 }){
   const [section,setSection]=useState<Section>('library')
   const [items,setItems]=useState<EngineLibraryItem[]>([])
@@ -44,7 +44,13 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged}
     contextChanged({view,...(editor&&draft?{preset:draft.name,revision:editor.number,scope:order,enabled:enabled??0,dirty:isDirty||unapplied}:{})})
   },[view,editor,draft?.name,order,enabled,isDirty,unapplied,contextChanged])
   useEffect(()=>{
-    void api<EngineLibraryItem[]>('engine').then(setItems).catch(e=>setError(engineError(e,t))).finally(()=>setBusy(false))
+    void (async()=>{
+      setItems(await api<EngineLibraryItem[]>('engine'))
+      if(initialPreset){
+        const result=await api<EngineEditor>('engine/editor?'+new URLSearchParams(initialPreset))
+        show(result);setShowArchived(result.archived);setSection('modules')
+      }
+    })().catch(e=>setError(engineError(e,t))).finally(()=>setBusy(false))
   },[])
   async function run(action:()=>Promise<void>){
     if(busy)return
