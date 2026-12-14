@@ -1,2 +1,2 @@
 # Codex inbox
-Active assignment: OBS-004 Quick Generation Parameters, authorized 2026-12-14. OBS-003 merged officially. Read AGENTS.md, protocol v3.1 and tasks/OBS-004.md. Fetch official feature/obs-004-quick-generation, use isolated checkout, preserve owner installation. Execute only this slice. Publish sanitized commits to task branch only, no main merge or next phase. Offline synthetic tests only.
+Active assignment: OBS-005 Quick Presets & Modules, authorized 2026-12-14. OBS-004 merged officially. Read AGENTS.md, protocol v3.1, tasks/OBS-005.md and TAVERNSTUDIO_REFERENCE.md. Fetch official feature/obs-005-quick-presets; isolated checkout, no owner installation edits. Publish sanitized branch only; no main merge or next phase. Synthetic offline tests only.
