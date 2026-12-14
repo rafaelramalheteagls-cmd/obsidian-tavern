@@ -23,3 +23,6 @@ OBS-004 reviewed head a2e95bd85e472def12deb4d5e74d10c9972aa640 merged via offici
 
 ## 2026-12-14 — Quick presets integrated
 OBS-005 reviewed head 377c4b7c3c890e901fc34249ac570bb6dafcba69 merged via PR #5 at 7cd0d007a39f932df36199f0774724dbcdd5c4c0. Codex reports 269 Vitest + 39 Playwright passes on Windows, 15 repeated probe passes and 10 visual captures. Coordinator reviewed code and report, not independently executed or visually audited all captures. Vite main bundle warning 504.70 kB minified is a performance watch item, not measured latency. Linux, physical mobile and external providers remain unverified. OBS-006 only active implementation. Ecosystem findings recorded as research leads for later phases.
+
+## 2026-12-14 — Chat Experience integrated
+OBS-006 reviewed head c0c7dacc9b99818a4f6c8419941760d766a6f6d6 merged via PR #6 at 8b57c3b384bbba9d0befd61fba88028a67877ba4. Codex reports 282 Vitest + 42 Playwright passes on Windows, 15 repeated probes and 11 captures. Coordinator performed partial static review, not independent execution or complete visual audit. Safe bounded Markdown subset, OMP prose-only rendering, contextual controls and scroll/composer improvements. Main JS 511.02 kB minified versus 504.70 kB, no measured latency claim. Linux, physical mobile and external providers unverified. OBS-007 only active assignment; scene report viewer only.

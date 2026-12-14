@@ -34,3 +34,6 @@
 
 - D025: Owner approves OBS-005 merge, PR #5 at 7cd0d007a39f932df36199f0774724dbcdd5c4c0. Reported 308 Windows passes. Preserve immutable save and separate guarded apply; watch bundle size.
 - D026: Owner authorizes OBS-006 only: safe chat presentation and existing action ergonomics, no prompt or world state changes. Record ecosystem ideas as future reference; no third-party code import, new dependencies without separate approval, or scope expansion. Sanitized task publication authorized; merge separately approved.
+
+- D027: Owner approves OBS-006 merge, PR #6 at 8b57c3b384bbba9d0befd61fba88028a67877ba4. Reported 324 Windows passes. Conservative Markdown subset and bundle warning accepted; no full Markdown compatibility claim.
+- D028: Owner authorizes OBS-007 only, read-only active branch report viewer using existing parser and per-message stored contract. One eligible accepted report at a time, no implicit history merge, no canonical state or hidden inference. Older report clearly labeled with age and provenance; private/internal knowledge not promoted into a public world report. Sanitized task publication authorized; merge separately approved.
