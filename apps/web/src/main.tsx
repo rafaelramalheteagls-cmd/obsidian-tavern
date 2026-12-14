@@ -195,6 +195,8 @@ function App(){
   }
   const connectionTitle=language==='en'?'API Connections':'Conexões de API'
   const [chats,setChats]=useState<ChatItem[]>([])
+  const refreshSequence=useRef(0)
+  const [viewStatus,setViewStatus]=useState<'loading'|'ready'|'failed'>('loading')
   const [view,setView]=useState<View>()
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
@@ -243,7 +245,7 @@ function App(){
   const locked=!!run||reviewing
   const profileSwitchBlocked=locked||!!review||selectingProfile||presetWork!=='idle'
   const archived=!!view?.session?.archived
-  const generationLocked=locked||archived||connectionSync!=='ready'||presetWork!=='idle'
+  const generationLocked=locked||viewStatus==='loading'||archived||connectionSync!=='ready'||presetWork!=='idle'
   const configuration=view?.session?.configuration.id
   const messageActionReason=archived?tr('Archived campaign · Read-only','Campanha arquivada · Somente leitura'):
     locked?tr('Wait for the current generation or review.','Aguarde a geração ou revisão atual.'):
@@ -311,8 +313,6 @@ function App(){
     if(code==='unauthorized')setBlocked(true)
     setMessage(labels[code]??(remote?tr('Request refused. Check the profile and review again.','Solicitação recusada. Confira o perfil e revise novamente.'):t.fail))
   }
-  const refreshSequence=useRef(0)
-  const [viewStatus,setViewStatus]=useState<'loading'|'ready'|'failed'>('loading')
   async function refresh(branch:string){
     const sequence=++refreshSequence.current
     setViewStatus('loading')
@@ -452,10 +452,16 @@ function App(){
   },[route,reviewing,language,view?.guard.branch,dialog])
   async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content=''){
     if(!view||generationLocked)return
+    const sequence=refreshSequence.current
     try {
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
+      if(sequence!==refreshSequence.current)return
       await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'));close()
-    }catch(e){report(e);await refresh(view.guard.branch)}
+    }catch(e){
+      if(sequence!==refreshSequence.current)return
+      report(e)
+      await refresh(view.guard.branch)
+    }
   }
   function showBlocked(error:unknown){
     if(error instanceof RequestError&&error.inspection?.status==='blocked'){

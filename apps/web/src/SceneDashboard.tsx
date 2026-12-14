@@ -59,6 +59,7 @@ export default function SceneDashboard({view,prefs,branch,t,busy}:{
     {source&&<div key={source.message}>
       <details className="sceneSource">
         <summary>{t('Report source','Origem do relatório')}</summary>
+        <p>{t('Valid OMP structure','Estrutura OMP válida')}</p>
         <dl>
           <div><dt>{t('Selected branch','Ramificação selecionada')}</dt><dd>{source.branch}</dd></div>
           <div><dt>{t('Message revision','Revisão da mensagem')}</dt><dd>{source.message}</dd></div>

@@ -56,6 +56,9 @@ describe('accepted scene projection',()=>{
     expect(project(row(report.replace(closing,''),{...loomContract,worldEnd:'adaptive'}))).toEqual({reason:'uncertain'})
     expect(project(row(report.replace('</obs_nexus>',''))).source).toBeUndefined()
   })
+  it('requires the closing world even if a non-sequenced parser accepts the opening',()=>{
+    expect(project(row(opening,{...world,worldEnd:'required',sequence:false}))).toEqual({reason:'incomplete'})
+  })
   it('rejects internal-only and diegetic-only reports and malformed wrappers',()=>{
     const optional={...world,opening:'off' as const,trackers:['obs-T02']}
     expect(project(row(['<obs_nexus>',minds,'</obs_nexus>'].join('\n'),optional))).toEqual({reason:'absent'})

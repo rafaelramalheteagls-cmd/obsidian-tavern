@@ -46,7 +46,10 @@ function readReport(message:Message):SceneGroup[]|Absence{
     }
     groups.push(...footer.values())
   }
-  return groups.length?groups:'absent'
+  if(!groups.length)return 'absent'
+  if(omp.opening==='required'&&!groups.some(group=>group.placement==='opening'))return 'incomplete'
+  if(omp.worldEnd==='required'&&!groups.some(group=>group.placement==='closing'))return 'incomplete'
+  return groups
 }
 
 // A new View replaces the entire ancestry. Never walk candidates or other swipes.
