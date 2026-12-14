@@ -1,0 +1,32 @@
+.sceneDashboard {
+  flex:none;
+  margin:0 0 16px;
+  font-size:13px;
+  line-height:1.48;
+  overflow-wrap:anywhere;
+}
+.sceneDashboard summary {
+  min-height:44px;
+  cursor:pointer;
+  color:#efd1ac;
+  padding:12px 4px;
+  font-weight:600;
+}
+.sceneDashboard summary:focus-visible {outline:2px solid var(--gold);outline-offset:1px;border-radius:5px}
+.sceneDashboard summary::marker {color:#c38d68}
+.sceneDashboard>summary {font:600 18px Georgia,serif;padding:8px 0;color:#f7e4d3}
+.sceneDashboard p {margin:0 0 8px;color:#cbc2bb}
+.sceneSummary {background:#2a2422;border-left:3px solid #c8885e;border-radius:3px 9px 9px 3px;padding:10px 12px}
+.sceneSummary strong {color:var(--gold);font-size:14px}
+.sceneSummary p {margin:3px 0 0}
+.sceneSource summary {color:#c9bfba;font-weight:400}
+.sceneSource dd {font:12px/1.5 monospace}
+.sceneCategory {border-top:1px solid #433834}
+.sceneCategory[open] {background:#231f20;border-radius:9px;border:1px solid #604534;margin-bottom:8px;padding:0 9px}
+.sceneCategory summary small {margin-inline-start:8px;color:#d6bfaf;font-size:12px}
+.sceneRecord {padding:0 4px 10px}
+.sceneRecord+.sceneRecord {padding-top:10px;border-top:1px solid #594338}
+.sceneRecord dl.ompFields {grid-template-columns:minmax(0,1fr);gap:7px}
+.sceneRecord dl.ompFields div {padding:0;border:0}
+.sceneRecord dl.ompFields dt {color:#c5a890}
+.sceneRecord dl.ompFields dd {margin:0;white-space:pre-wrap;font-size:13px}

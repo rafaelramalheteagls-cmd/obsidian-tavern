@@ -21,6 +21,7 @@ import {MessageActions} from './MessageActions.tsx'
 import './style.css'
 
 const key=()=>crypto.randomUUID()
+const SceneDashboard=lazy(()=>import('./SceneDashboard.tsx'))
 const StructuredResponse=lazy(()=>import('./OmpResponse.tsx'))
 const InspectorPro=lazy(()=>import('./InspectorPro.tsx'))
 const QuickGeneration=lazy(()=>import('./QuickGeneration.tsx'))
@@ -194,6 +195,8 @@ function App(){
   }
   const connectionTitle=language==='en'?'API Connections':'Conexões de API'
   const [chats,setChats]=useState<ChatItem[]>([])
+  const refreshSequence=useRef(0)
+  const [viewStatus,setViewStatus]=useState<'loading'|'ready'|'failed'>('loading')
   const [view,setView]=useState<View>()
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
@@ -242,7 +245,7 @@ function App(){
   const locked=!!run||reviewing
   const profileSwitchBlocked=locked||!!review||selectingProfile||presetWork!=='idle'
   const archived=!!view?.session?.archived
-  const generationLocked=locked||archived||connectionSync!=='ready'||presetWork!=='idle'
+  const generationLocked=locked||viewStatus==='loading'||archived||connectionSync!=='ready'||presetWork!=='idle'
   const configuration=view?.session?.configuration.id
   const messageActionReason=archived?tr('Archived campaign · Read-only','Campanha arquivada · Somente leitura'):
     locked?tr('Wait for the current generation or review.','Aguarde a geração ou revisão atual.'):
@@ -311,10 +314,20 @@ function App(){
     setMessage(labels[code]??(remote?tr('Request refused. Check the profile and review again.','Solicitação recusada. Confira o perfil e revise novamente.'):t.fail))
   }
   async function refresh(branch:string){
-    const [items,v]=await Promise.all([api<ChatItem[]>('chats'),api<View>('chats/'+branch)])
-    setChats(items);setView(v)
-    localStorage.setItem('branch',branch)
-    return v
+    const sequence=++refreshSequence.current
+    setViewStatus('loading')
+    try{
+      const [items,v]=await Promise.all([api<ChatItem[]>('chats'),api<View>('chats/'+branch)])
+      if(sequence!==refreshSequence.current)return
+      setChats(items);setView(v)
+      localStorage.setItem('branch',branch)
+      setViewStatus('ready')
+      return v
+    }catch(error){
+      if(sequence!==refreshSequence.current)return
+      setViewStatus('failed')
+      throw error
+    }
   }
   async function change(branch:string,preserveDraft=false) {
     if(presetWorkNow.current!=='idle')return
@@ -439,10 +452,16 @@ function App(){
   },[route,reviewing,language,view?.guard.branch,dialog])
   async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content=''){
     if(!view||generationLocked)return
+    const sequence=refreshSequence.current
     try {
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
+      if(sequence!==refreshSequence.current)return
       await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'));close()
-    }catch(e){report(e);await refresh(view.guard.branch)}
+    }catch(e){
+      if(sequence!==refreshSequence.current)return
+      report(e)
+      await refresh(view.guard.branch)
+    }
   }
   function showBlocked(error:unknown){
     if(error instanceof RequestError&&error.inspection?.status==='blocked'){
@@ -543,7 +562,7 @@ function App(){
       setExposed('');setDrafting(false)
       try{
         const saved=await refresh(view.guard.branch)
-        if(recoverDraft&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
+        if(recoverDraft&&saved&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
         if(remote){applyCatalog(await api<Catalog>('connections'));await refreshAccess()}
       }catch(e){report(e)}
       controller.current=null;setContinuing(undefined);setPending('');setPreview('');setOmpPreview(undefined);setRun('')
@@ -854,6 +873,8 @@ function App(){
       setQuick(false);setQuickData(undefined);setBudgetSummary(null)
       setFailed(undefined);setCompletedAttempt(undefined)
     }
+    refreshSequence.current++
+    setViewStatus('ready')
     setView(next)
   }
   function closePresets(){
@@ -1109,7 +1130,11 @@ function App(){
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         <div className="composer">
           <textarea ref={input} aria-label={t.input} aria-describedby="composer-shortcuts" dir="auto" placeholder={t.input}
-            rows={2} maxLength={8000} disabled={generationLocked} value={text} onChange={e=>setText(e.target.value)}
+            rows={2} maxLength={8000} disabled={generationLocked} value={text} onChange={e=>{
+              // An input event can precede the scroll event in the same frame.
+              if(feed.current)rememberChatScroll(feed.current)
+              setText(e.target.value)
+            }}
             onCompositionStart={()=>{composing.current=true}} onCompositionEnd={()=>{composing.current=false}}
             onBlur={()=>{composing.current=false}} onKeyDown={e=>{
               if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
@@ -1133,6 +1158,13 @@ function App(){
       <div className="detailHeading"><Icon name="details"/><h2>{detailsTitle}</h2>
         <button ref={detailsClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
+      {route==='chat'&&detailsDrawer&&(viewStatus==='ready'?
+        <Suspense fallback={<p role="status">{tr('Loading scene...','Carregando cena...')}</p>}>
+          <SceneDashboard key={view.guard.branch} view={view} prefs={prefs} t={tr} busy={!!run}
+            branch={current&&(branchName(current)||t.main)||view.guard.branch}/>
+        </Suspense>:
+        <p role="status">{viewStatus==='loading'?tr('Loading scene...','Carregando cena...'):
+          tr('Scene unavailable. Reopen the conversation.','Cena indisponível. Reabra a conversa.')}</p>)}
       {route==='engine'?<dl>
         <div><dt>{tr('Engine view','Área do motor')}</dt><dd>{engineContext?.view}</dd></div>
         {engineContext?.preset&&<><div><dt>{tr('Preset','Preset')}</dt><dd>{engineContext.preset}</dd></div>
