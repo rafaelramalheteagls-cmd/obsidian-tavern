@@ -1,5 +1,5 @@
-import {scan,validWord,draftLimit,maxIssues,type Check,type Word,type Locale} from '@tavern/contracts'
-export {scan,validWord,draftLimit,maxIssues,checkInput,lookup,keyOf,wordLimit,locales,type Check,type Word,type Locale} from '@tavern/contracts'
+import {scan,validWord,draftLimit,maxIssues,type Check,type Word,type Locale} from '@tavern/contracts/writing'
+export {scan,validWord,draftLimit,maxIssues,checkInput,lookup,keyOf,wordLimit,locales,type Check,type Word,type Locale} from '@tavern/contracts/writing'
 export type Correction=Word & {category:'spelling';source:'nspell';alternatives:string[]}
 export type Result={issues:Correction[];skipped:boolean;limited:boolean}
 export interface WritingAdapter {

@@ -26,3 +26,8 @@
   .writingPreviews pre{max-height:13dvh;padding:8px}
   .writingHeader{padding:6px 14px}
 }
+
+.grammarReview{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border:1px solid var(--edge);padding:12px;border-radius:12px}
+.grammarReview pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:18dvh;padding:8px;margin:0;font-size:14px}
+.grammarReview pre:focus-visible{outline:2px solid var(--gold)}
+.grammarReview button{justify-self:start}

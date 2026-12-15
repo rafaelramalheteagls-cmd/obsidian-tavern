@@ -1,3 +1,4 @@
+import type {Catalog,GrammarInput} from '@tavern/contracts'
 import {lazy,Suspense,useLayoutEffect,useRef,useState,type RefObject} from 'react'
 
 const Assistant=lazy(()=>import('./WritingAssistant.tsx').catch(()=>({
@@ -5,13 +6,14 @@ const Assistant=lazy(()=>import('./WritingAssistant.tsx').catch(()=>({
 })))
 type Translate=(en:string,pt:string)=>string
 type Snapshot={text:string;start:number;end:number;top:number}
-type Props={text:string;input:RefObject<HTMLTextAreaElement|null>;composing:RefObject<boolean>
+export type WritingContext={catalog:Catalog;context:Pick<GrammarInput,'guard'|'session'|'configuration'>|undefined}
+type Props=WritingContext & {text:string;input:RefObject<HTMLTextAreaElement|null>;composing:RefObject<boolean>
   disabled:boolean;t:Translate;change:(value:string)=>void}
 
 // Keyed to the current narrative guard, session and configuration in Tavern.
-export function WritingControl({text,input,composing,disabled,t,change}:Props){
+export function WritingControl({text,input,composing,disabled,t,change,catalog,context}:Props){
   const [original,setOriginal]=useState<Snapshot>()
-  const [undo,setUndo]=useState<{before:Snapshot;after:string}>()
+  const [undo,setUndo]=useState<{before:Snapshot;after:string;grammar:boolean}>()
   const modal=useRef<HTMLDialogElement>(null)
   const restore=useRef<Snapshot|null>(null)
   const visible=!!original&&!disabled&&original.text===text
@@ -43,12 +45,12 @@ export function WritingControl({text,input,composing,disabled,t,change}:Props){
     if(!el||!current()||!text.trim())return
     setOriginal({text,start:el.selectionStart,end:el.selectionEnd,top:el.scrollTop})
   }
-  function close(next?:string){
+  function close(next?:string,grammar=false){
     setOriginal(undefined)
     if(!original||!current()||original.text!==text)return
     restore.current=original
     if(next!==undefined&&next!==text&&next.length<=8000){
-      setUndo({before:original,after:next})
+      setUndo({before:original,after:next,grammar})
       // Keep a caret at the end there even if the last word changed length.
       const adjust=(i:number)=>i===text.length?next.length:Math.min(i,next.length)
       restore.current={...original,text:next,start:adjust(original.start),end:adjust(original.end)}
@@ -57,19 +59,19 @@ export function WritingControl({text,input,composing,disabled,t,change}:Props){
   }
   return <>
     {text.trim()&&<button type="button" className="outline writingOpen" aria-haspopup="dialog"
-      disabled={blocked} onClick={open} title={title} aria-label={title}>{t('Spelling','Ortografia')}</button>}
+      disabled={blocked} onClick={open} title={title} aria-label={title}>{t('Writing','Escrita')}</button>}
     {undo&&undo.after===text&&<button type="button" className="writingOpen" disabled={blocked} onClick={()=>{
       if(!current())return
       restore.current=undo.before
       change(undo.before.text)
       setUndo(undefined)
-    }}>{t('Undo spelling','Desfazer correção')}</button>}
+    }}>{undo.grammar?t('Undo grammar','Desfazer gramática'):t('Undo spelling','Desfazer correção')}</button>}
     {visible&&<dialog className="writingModal" ref={modal} aria-labelledby="writingTitle"
       onCancel={event=>{event.preventDefault();close()}}>
       <div className="writingHeader"><h2 id="writingTitle">{title}</h2>
         <button type="button" onClick={()=>close()}>{t('Cancel','Cancelar')}</button></div>
       <Suspense fallback={<p role="status">{t('Opening…','Abrindo…')}</p>}>
-        <Assistant text={original.text} t={t} apply={close}/>
+        <Assistant text={original.text} t={t} apply={close} catalog={catalog} context={context} current={current}/>
       </Suspense>
     </dialog>}
   </>

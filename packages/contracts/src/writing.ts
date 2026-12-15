@@ -84,9 +84,18 @@ export type GrammarOutcome={
 
 // Only complete consecutive Latin words separated by ordinary spaces can
 // participate. Keep a mapping to the original string, never normalized text.
+function protectedWord(names:Set<string>,word:string){
+  const value=keyOf(word)
+  return names.has(value)||value.split(/['-]/).some(piece=>names.has(piece))||
+    (value.endsWith("'s")&&names.has(value.slice(0,-2)))
+}
+
 export function grammarRuns(input:Check){
   const runs:Word[]=[]
-  for(const word of scan(input).words){
+  const words=scan(input).words
+  const names=new Set(input.dictionary.map(keyOf))
+  for(const word of words){
+    if(protectedWord(names,word.original))continue
     const last=runs.at(-1)
     if(last&&input.text.slice(last.end,word.start)===' '){
       last.end=word.end
@@ -107,7 +116,7 @@ export function grammarEdits(input:Check,items:readonly {original:string;replace
         (end===r.end||input.text[end]===' ')))throw Error('invalid')
     for(const phrase of [original,replacement]){
       const words=phrase.split(' ')
-      if(phrase.length>120||words.length>12||words.some(word=>!validWord(word)||protectedNames.has(keyOf(word))))throw Error('invalid')
+      if(phrase.length>120||words.length>12||words.some(word=>!validWord(word)||protectedWord(protectedNames,word)))throw Error('invalid')
     }
     return {start,end,original,replacement}
   }).sort((a,b)=>a.start-b.start)

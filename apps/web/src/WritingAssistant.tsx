@@ -1,16 +1,19 @@
 import {useLayoutEffect,useRef,useState} from 'react'
 import {localWriting} from './writing-adapter.ts'
 import {correct,keyOf,validWord,wordLimit,type Check,type Locale,type Result} from './spelling.ts'
+import type {WritingContext} from './WritingControl.tsx'
+import {GrammarPanel} from './GrammarPanel.tsx'
 import './writing.css'
 
 // Explicit exceptions only. No browser storage, implicit learning or history.
 const protectedWords:Record<Locale,string[]>={'en-US':[],'en-GB':[],'pt-BR':[]}
 let selected:Locale|undefined
 type Review={input:Check;result:Result}
-type Props={text:string;t:(en:string,pt:string)=>string;apply:(text:string)=>void}
+type Props=WritingContext & {current:()=>boolean;text:string;t:(en:string,pt:string)=>string;apply:(text:string,grammar?:boolean)=>void}
 type Decision={value:string;state:'pending'|'accepted'|'rejected'|'ignored'}
 
-export default function WritingAssistant({text,t,apply}:Props){
+export default function WritingAssistant({text,t,apply,catalog,context,current}:Props){
+  const [ai,setAi]=useState(false)
   const [locale,setLocale]=useState<Locale>(selected??(document.documentElement.lang==='pt-BR'?'pt-BR':'en-US'))
   const [word,setWord]=useState('')
   const [busy,setBusy]=useState(false)
@@ -81,7 +84,11 @@ export default function WritingAssistant({text,t,apply}:Props){
   }
   const pending=remaining.some(({start,alternatives})=>alternatives.length&&(!choices[start]||choices[start]?.state==='pending'))
   return <div className="writingBody">
-    <p>{t('Local spelling only. Names may be flagged. Grammar is not checked.','Apenas ortografia local. Nomes podem ser sinalizados. A gramática não é verificada.')}</p>
+    <div className="writingLine" role="group" aria-label={t('Writing mode','Modo de escrita')}>
+      <button aria-pressed={!ai} onClick={()=>{if(ai){reset();setAi(false)}}}>{t('Local spelling','Ortografia local')}</button>
+      <button aria-pressed={ai} onClick={()=>{if(!ai){reset();setAi(true)}}}>{t('AI grammar','Gramática com IA')}</button>
+    </div>
+    {!ai&&<p>{t('Local spelling only. Names may be flagged. Grammar is not checked.','Apenas ortografia local. Nomes podem ser sinalizados. A gramática não é verificada.')}</p>}
     <div className="writingLine">
       <select aria-label={t('Spelling language','Idioma da verificação')} value={locale} onChange={e=>{
         reset();setWord('');selected=e.target.value as Locale;setLocale(selected)
@@ -90,7 +97,7 @@ export default function WritingAssistant({text,t,apply}:Props){
         <option value="en-US">English (US)</option>
         <option value="en-GB">English (UK)</option>
       </select>
-      <button className="primary" disabled={busy} onClick={()=>void check()}>{t('Check spelling','Verificar ortografia')}</button>
+      {!ai&&<button className="primary" disabled={busy} onClick={()=>void check()}>{t('Check spelling','Verificar ortografia')}</button>}
       {busy&&<button onClick={reset}>{t('Stop check','Parar verificação')}</button>}
     </div>
     <details className="writingWords">
@@ -105,6 +112,7 @@ export default function WritingAssistant({text,t,apply}:Props){
       <div className="writingLine">{dictionary.map(name=><button key={name} className="outline"
         onClick={()=>update(dictionary.filter(w=>w!==name))}>{t('Remove','Remover')} {name}</button>)}</div>
     </details>
+    {ai?<GrammarPanel key={JSON.stringify([locale,dictionary,catalog])} {...{text,t,locale,dictionary,context,catalog,current}} apply={next=>apply(next,true)}/>:<>
     <div className="writingPreviews">
       <div><strong>{t('Original','Original')}</strong><pre dir="auto" tabIndex={0}>{text}</pre></div>
       {review&&<div><strong>{t('Corrected preview','Prévia corrigida')}</strong><pre dir="auto" tabIndex={0}>{preview??'—'}</pre></div>}
@@ -150,5 +158,6 @@ export default function WritingAssistant({text,t,apply}:Props){
       <button className="primary" disabled={invalid||!accepted.size||preview===text}
         onClick={()=>{if(preview!==undefined&&review.input.text===text)apply(preview)}}>{t('Apply to draft','Aplicar ao rascunho')}</button>
     </div>}
+    </>}
   </div>
 }

@@ -3,7 +3,9 @@ import {randomUUID} from 'node:crypto'
 import {Readable} from 'node:stream'
 import {mkdtempSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {defaults,grammarRuns,type GrammarInput,type View} from '@tavern/contracts'
+import {request} from 'node:http'
+import {ModelLibrary} from './src/models.ts'
+import {defaults,modelDefaults,grammarRuns,type GrammarInput,type View} from '@tavern/contracts'
 import {MemoryRepository} from '@tavern/database'
 import {ProductionGateway,FakeGateway,projectRequest} from '@tavern/provider-gateway'
 import {GrammarService,parseCorrections} from './src/grammar.ts'
@@ -63,6 +65,7 @@ beforeEach(()=>{
 test('resolves exact whole phrases across Unicode and rejects the entire unsafe response',()=>{
   const {input}=setup()
   expect(grammarRuns(input).map(x=>x.original)).toEqual(['She do not','know','They is here'])
+  expect(grammarRuns({...input,text:"Aeltharyn’s bell Aeltharyn-blue"}).map(x=>x.original)).toEqual(['bell'])
   const edits=parseCorrections(input,valid)
   expect(edits[0]?.start).toBe(5)
   for(const edit of ['She','Secret fields','Aeltharyn','She do not** know','hey','🙂','e','code','secret','hidden','visit','é','سلام','\ud800']){
@@ -174,7 +177,7 @@ async function paired(){
     const {key}=await res.json()
     return {key,input:f.input,consent:'confirmed-free'}
   }
-  return {...f,host,api,grammar,review}
+  return {...f,host,api,grammar,review,headers}
 }
 test('paired grammar uses only the reviewed dedicated profile and leaves RP access and story intact',async()=>{
   const {input,repo,host,api,grammar,review,rp,profiles}=await paired()
@@ -252,4 +255,59 @@ test.each(['cancel','disconnect','shutdown'])('paired busy gate and %s abort onl
     if(scenario!=='shutdown')expect((await grammar('review',input)).ok).toBe(true)
     expect(io.request).toHaveBeenCalledTimes(1)
   }finally{await host.close()}
+})
+
+test('wrong Host, expired or renewed sessions cannot consume an auxiliary approval',async()=>{
+  const {headers,host,input,review,api,grammar}=await paired()
+  try{
+    const status=await new Promise<number|undefined>((resolve,reject)=>{
+      const req=request(host.origin+'/api/writing/grammar/review',{method:'POST',headers:{...headers,host:'other.invalid'}},res=>{
+        res.resume()
+        resolve(res.statusCode)
+      })
+      req.once('error',reject)
+      req.end(JSON.stringify(input))
+    })
+    expect(status).toBe(403)
+    const previous=await review()
+    const renewed=await api('renew',{})
+    headers.cookie=renewed.headers.get('set-cookie')!.split(';')[0]!
+    headers['x-csrf']=(await renewed.json()).csrf
+    expect((await grammar('confirm',previous)).ok).toBe(false)
+    expect(io.lookup).not.toHaveBeenCalled()
+  }finally{await host.close()}
+})
+
+test('connection model ceilings and separate reasoning count against the one-shot budget',()=>{
+  const f=setup()
+  const models=new ModelLibrary(f.root,f.app)
+  const service=new GrammarService(f.root,f.profiles,f.repo,new FakeGateway(),()=>false,models)
+  function bind(reasoningReserve:number){
+    const model=models.save({id:randomUUID(),expected:null,fields:{...modelDefaults(),name:'Quill',model:f.p.model,
+      maxOutput:256,reasoning:'available',reasoningAccounting:'separate',reasoningReserve}})
+    f.profiles.save({...f.p,modelProfile:{id:model.id,revision:model.revision}})
+  }
+  bind(900)
+  const approval=service.review(f.actor,f.input)
+  expect(approval).toMatchObject({output:256,reasoning:900,reserved:approval.input+256+900})
+  bind(3700)
+  expect(()=>service.review(f.actor,f.input)).toThrow('context-overflow')
+  expect(io.lookup).not.toHaveBeenCalled()
+})
+test('ongoing narrative and unresolved candidates block review, scoped abort checks the paired owner',async()=>{
+  const f=setup()
+  simulate('hold')
+  const ticket=f.review(),cancel={key:ticket.key,operation:f.input.operation}
+  const pending=f.confirm(ticket)
+  await vi.waitFor(()=>expect(io.request).toHaveBeenCalledTimes(1))
+  f.service.cancel({...f.actor,owner:'other'},cancel)
+  expect(io.request.mock.calls[0]![0].signal.aborted).toBe(false)
+  f.service.cancel(f.actor,cancel)
+  expect(await pending).toMatchObject({error:'cancelled',requests:1})
+  const id=f.app.execute('fixture',{op:'begin',guard:f.input.guard,mode:'normal',text:'New turn',key:'turn'})
+  f.input.guard=f.app.view(f.input.guard.branch).guard
+  expect(f.review).toThrow('session-busy')
+  f.app.finish('fixture',id,'Synthetic reply','stop')
+  f.input.guard=f.app.view(f.input.guard.branch).guard
+  expect(f.review).toThrow('session-busy')
 })
