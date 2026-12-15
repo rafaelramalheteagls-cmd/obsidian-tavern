@@ -546,6 +546,7 @@ test('keeps the draft recoverable when preflight and ambiguous-save reads fail',
   })
   await save.click()
   await expect(dialog.getByRole('alert')).toContainText('The save could not be confirmed.')
+  await expect(page.locator('.tavernToolStrip button[aria-label="Search library"]')).toBeDisabled()
   await expect(output).toHaveValue('999')
   await expect(save).toBeDisabled()
   await page.unroute('**/api/connections')

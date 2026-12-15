@@ -1,6 +1,7 @@
 dialog.libraryFinder {
   width:min(680px,calc(100vw - 24px));
   max-width:none;
+  margin:4dvh auto auto;
   max-height:94dvh;
   background:#1b1c22;
   border-color:#51443d;

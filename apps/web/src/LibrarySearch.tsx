@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {CharacterEditor,CharacterLibrary,Chronicles,EngineEditor,EngineLibraryItem,PersonaEditor,PersonaLibrary} from '@tavern/contracts'
 import {api} from './api.ts'
-import {assetUrl} from './CharacterEditor.tsx'
+import {assetUrl,kindLabel} from './CharacterEditor.tsx'
 import {Icon} from './icons.tsx'
 import {characters,personas,presets,chronicles,sources,kinds,prepareRows,searchRows,queryLimit,
   type SearchRow,type Kind,type Source} from './library-search.ts'
@@ -18,7 +18,10 @@ export type SearchDestination=
 type Catalog=Partial<Record<Source,SearchRow[]|'failed'>>
 async function read(source:Source,t:Translator){
   switch(source){
-    case 'characters':return characters(await api<CharacterLibrary>('characters'))
+    case 'characters':{
+      const data=await api<CharacterLibrary>('characters')
+      return characters(data,kind=>kindLabel(kind,t))
+    }
     case 'personas':return personas(await api<PersonaLibrary>('personas'))
     case 'engine':return presets(await api<EngineLibraryItem[]>('engine'))
     case 'chronicles':return chronicles(await api<Chronicles>('chronicles'),t)
@@ -124,14 +127,14 @@ export default function LibrarySearch({t,branch,session,close,choose}:{
         <button className="icon" aria-label={t('Refresh library','Atualizar biblioteca')} disabled={opening} onClick={refresh}><Icon name="refresh"/></button>
         <button className="icon" aria-label={t('Close','Fechar')} onClick={close}><Icon name="close"/></button>
       </div>
-      <label className="finderField"><Icon name="search"/>
+      <div className="finderField"><Icon name="search"/>
         <input ref={field} aria-label={title} placeholder={t('Name, tag, collection or ID','Nome, etiqueta, coleção ou ID')}
           value={query} autoComplete="off" spellCheck={false} maxLength={queryLimit} dir="auto"
           onChange={event=>{setQuery(event.target.value);setPage(0)}}/>
         {query&&<button className="icon" aria-label={t('Clear search','Limpar busca')} onClick={()=>{
           setQuery('');setPage(0);field.current?.focus()
         }}><Icon name="close"/></button>}
-      </label>
+      </div>
       <div className="finderFilters">
         <select aria-label={t('Category','Categoria')} value={category} onChange={event=>{
           setCategory(event.target.value as Kind|'all');setPage(0)
@@ -168,6 +171,7 @@ export default function LibrarySearch({t,branch,session,close,choose}:{
                 {active&&' · '+t('Current','Atual')}</span>
               <bdi>{item.name}</bdi>
               {!!item.labels.length&&<small dir="auto">{item.labels.join(' · ')}</small>}
+              {item.kind==='session'&&<small>{t('Resume main branch','Retomar ramificação principal')}</small>}
               {item.kind==='preset'&&<small>{t('Open saved revision without applying','Abrir revisão salva sem aplicar')}</small>}
             </span><Icon name="right"/>
           </button>

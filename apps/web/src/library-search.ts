@@ -16,10 +16,10 @@ export type SearchRow=Destination & {
   description?:string;terms?:string[]
 }
 
-export function characters(data:CharacterLibrary):SearchRow[]{
+export function characters(data:CharacterLibrary,label:(kind:CharacterLibrary['characters'][number]['kind'])=>string=kind=>kind):SearchRow[]{
   const collections=new Map(data.collections.map(item=>[item.id,item.name]))
   return data.characters.map(({id,name,revision,number,archived,tags,avatar,description,collections:ids,kind})=>({
-    kind:'character',id,name,revision,number,archived,avatar,description,terms:[kind],
+    kind:'character',id,name,revision,number,archived,avatar,description,terms:[kind,label(kind)],
     labels:[...tags,...ids.flatMap(key=>collections.get(key)??[])]
   }))
 }
@@ -64,7 +64,7 @@ export function prepareRows(items:SearchRow[]){
   const collisions=new Set<string>()
   const rows=items.map(item=>{
     const name=fold(item.name)
-    const fields=[item.id,...item.labels,...item.terms??[],item.description??'']
+    const fields=[item.id,...item.labels,...(item.terms??[]),item.description??'']
     if('revision' in item)fields.push(item.revision)
     if('session' in item)fields.push(item.session,item.campaign)
     const short=item.id.slice(0,8)
