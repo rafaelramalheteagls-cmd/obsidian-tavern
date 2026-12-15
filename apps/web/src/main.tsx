@@ -20,6 +20,8 @@ import {NarrativeText} from './NarrativeText.tsx'
 import {MessageActions} from './MessageActions.tsx'
 import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
+import {applied,classic,paletteStyle} from './appearance.ts'
+import './palette.css'
 
 const LibrarySearch=lazy(()=>import('./LibrarySearch.tsx'))
 
@@ -51,7 +53,7 @@ function Modal({title,close,children,workspace=false,busy=false,className}:{titl
   </dialog>
 }
 function App(){
-  const {prefs,update,reset,load:loadWorkspace}=useWorkspacePreferences()
+  const {prefs,update,reset,commit,status:workspaceStatus,load:loadWorkspace}=useWorkspacePreferences()
   const language=prefs.language
   const setLanguage=(value:string)=>update('language',value==='pt-BR'?'pt-BR':'en')
   const t=language==='en'?en:pt
@@ -939,7 +941,8 @@ function App(){
     })
   }
   function openNew(){setTitle('');setPresetFree(false);setDialog('new')}
-  return <div className="shell" data-mode={mode} data-menu={menu} data-details={detailsDrawer}
+  const colors=applied(prefs)
+  return <div className="shell" style={paletteStyle(colors)} data-toned={colors!==classic.palette} data-mode={mode} data-menu={menu} data-details={detailsDrawer}
     data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
     data-left-width={prefs.left} data-right-width={prefs.right} data-narrative={prefs.narrative}
     data-font={prefs.narrativeFont} data-font-size={prefs.narrativeSize} data-line-height={prefs.narrativeSpacing}
@@ -982,7 +985,7 @@ function App(){
           clearSelectionContext()
           if(view)void refresh(view.guard.branch).catch(report)
         }}/></Suspense>}
-      personalSettings={<WorkspaceSettings prefs={prefs} update={update} reset={reset} t={tr} language={language} setLanguage={setLanguage}/>}/></Suspense>:
+      personalSettings={<WorkspaceSettings commit={commit} status={workspaceStatus} dirtyChanged={dirtyChanged} prefs={prefs} update={update} reset={reset} t={tr} language={language} setLanguage={setLanguage}/>}/></Suspense>:
     route==='engine'?<Suspense fallback={<p role="status">{tr('Loading Obsidian Engine…','Carregando Obsidian Engine…')}</p>}>
       <EngineWorkspace key={destinationKey} initialEditor={searchTarget?.route==='engine'?searchTarget.editor:undefined} t={tr} initialPreset={studioPreset} toolbar={<>{navigationControls}{viewControls}</>}
         canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} contextChanged={setEngineContext}/></Suspense>:

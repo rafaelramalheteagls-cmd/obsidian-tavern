@@ -1,0 +1,46 @@
+/* The Classic shell keeps its original surface hierarchy. Other palettes replace
+   the fixed dark paints, including lazily loaded dialogs and tracker panels. */
+.shell[data-toned=true] {
+  --surface:var(--ink-panel);--edge:var(--ink-border);--gold:var(--ink-accent);--muted:var(--ink-muted);
+  --tint:color-mix(in srgb,var(--gold) 13%,var(--surface));
+  background:var(--ink-background);color:var(--ink-foreground)
+}
+.shell[data-toned=true] :where(*):not(:where(.scene,.scene *,.previewCover,.inkStudio,.inkStudio *,img,svg,svg *,i,meter,progress,input[type=checkbox],input[type=radio],.scrim)){
+  color:inherit!important;background-color:transparent!important;border-color:var(--edge)!important;
+  scrollbar-color:var(--edge) transparent
+}
+.shell[data-toned=true] :is(aside,main>header,.panel,dialog:not(.inkStudio),.settingsSections,.tavernToolStrip,.composer,.composerRow,
+  .characterCard,.campaignCard,.personaCard,.modelPanel,.presetCard,.ompWorld,.ompNexus,.ompObject,.ompUnparsed,.ompDiagnostics,
+  .messageActionPanel,.candidate,.quickPanel,.inspectorTabs,.modalBody,.finderBody,.editor>[role=status],.modePill,.studioPanel){
+  background:var(--surface)!important;color:var(--ink-foreground)!important
+}
+.shell[data-toned=true] :is(input:not([type=checkbox],[type=radio]),textarea,select,option,pre,code,.finderField,.previewNarrative,.ledger,.block,.feed):not(.inkStudio *){
+  background:var(--ink-background)!important;color:var(--ink-foreground)!important
+}
+.shell[data-toned=true] :is(button,a,summary,select,input,textarea):focus-visible{outline:2px solid var(--gold)}
+.shell[data-toned=true] :is(.brand,h3,.ompFields dt,summary,.finderMeta,.settingsSections button,.messageHeader button):not(.inkStudio *){
+  color:var(--gold)!important
+}
+.shell[data-toned=true] :is(small,.eyebrow,.hint,.count,.ompMuted,.finderStatus):not(.scene *,.inkStudio *){
+  color:var(--muted)!important
+}
+.shell[data-toned=true] :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
+.shell[data-toned=true] :is(.avatar,.finderIcon,button[aria-current],a[aria-current],button[aria-pressed=true],.outline,
+  button:hover:not(:disabled),a:hover):not(.inkStudio *){
+  color:var(--gold)!important;background:var(--tint)!important
+}
+.shell[data-toned=true] button:is(.new,.primary,.send):not(.inkStudio *){
+  background:var(--gold)!important;color:var(--ink-on-accent)!important
+}
+.shell[data-toned=true] :is(.scene,.scene *){--gold:#efbc8e;color:#fff1df}
+.shell[data-toned=true] dialog::backdrop{background:#07080da8}
+.shell[data-toned=true] .finderRow:focus-visible{outline-offset:-3px}
+.shell .row h3,.shell[data-toned=true] .row h3{color:var(--ink-speaker)!important}
+.shell .row .user+div h3{color:var(--ink-player)!important}
+.shell .row .narrativeText,.shell .previewNarrative .prose{color:var(--ink-narration)!important}
+.shell .row .user+div .narrativeText{color:var(--ink-player)!important}
+.shell .narrativeText em{color:var(--ink-italic)!important}
+.shell .narrativeText strong{color:var(--ink-bold)!important}
+.shell .narrativeText .narrativeDialogue{color:var(--ink-dialogue)!important}
+.appearanceLaunch{display:flex;align-items:center;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
+.appearanceLaunch button{padding:10px 14px;min-height:44px}

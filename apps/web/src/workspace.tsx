@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {lazy,Suspense,useRef,useState,type ReactNode} from 'react'
 import {Icon} from './icons.tsx'
 import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defaults,workspaceLayoutDefaults as layoutDefaults,workspacePreferences,type WorkspacePreferences as Preferences} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -33,7 +33,8 @@ export function ShellSwitch({mode,onTavern,onStudio,t,generating,disabled}:{
 
 const widthSteps={left:[216,248,280,312],right:[232,264,296,328]} as const
 type Side=keyof typeof widthSteps
-import {applyProfile,initialLibrary,type AppearanceChange} from './appearance.ts'
+import {applyProfile,builtins,initialLibrary,type AppearanceChange} from './appearance.ts'
+const AppearanceStudio=lazy(()=>import('./AppearanceStudio.tsx'))
 type PreferenceUpdate=<K extends keyof Preferences>(key:K,value:Preferences[K])=>void
 const storageKey='tavern.workspace.v1'
 function readPreferences():Preferences {
@@ -166,10 +167,15 @@ export function PrimaryRoutes({route,choose,t,locked}:{
   </div>
 }
 
-export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage}:{
+export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,commit,status,dirtyChanged}:{
+  commit:(change:AppearanceChange)=>Promise<boolean>;status:SaveState;dirtyChanged:(value:boolean)=>void
   prefs:Preferences;update:PreferenceUpdate;reset:(section:'appearance'|'workspace')=>void
   t:Translator;language:string;setLanguage:(value:string)=>void
 }):ReactNode {
+  const [studio,setStudio]=useState(false)
+  const trigger=useRef<HTMLButtonElement>(null)
+  const library=prefs.appearance??initialLibrary
+  const active=[...builtins,...library.profiles].find(item=>item.id===library.active)
   const choice=<K extends 'narrative'|'narrativeFont'|'narrativeSize'|'narrativeSpacing'|'ompDensity'|'ompDiegetic'>(
     key:K,label:string,values:readonly Preferences[K][],labels:readonly string[]
   )=><label>{label}<select aria-label={label} value={prefs[key]} onChange={event=>update(key,event.target.value as Preferences[K])}>
@@ -181,6 +187,20 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage}:{
   return <>
     <section id="settings-appearance" tabIndex={-1} className="panel personalSetting">
       <h3>{t('Appearance','Aparência')}</h3>
+      <div className="appearanceLaunch">
+        <button ref={trigger} className="primary" aria-haspopup="dialog" onClick={()=>setStudio(true)}>
+          <Icon name="sliders"/>{t('Appearance Studio','Estúdio de aparência')}</button>
+        <span>{active?.name}</span>
+      </div>
+      {studio&&<Suspense fallback={<p>{t('Loading…','Carregando…')}</p>}>
+        <AppearanceStudio prefs={prefs} commit={commit} t={t} dirtyChanged={dirtyChanged}
+          close={()=>{setStudio(false);requestAnimationFrame(()=>trigger.current?.focus())}}/>
+      </Suspense>}
+      <p>{t('Reading changes save immediately without editing a profile. Reset restores Classic and reading defaults. Structured responses stay separate.',
+        'A leitura é salva de imediato sem editar o perfil. Restaurar recupera Classic e os padrões de leitura. Respostas estruturadas ficam separadas.')}</p>
+      {status==='failed'||status==='conflict'?<p role="alert">{status==='failed'?t('Workspace save unavailable or unconfirmed.','Não foi possível confirmar o salvamento.'):
+        t('Preferences changed or could not load. Reload before saving.','Preferências alteradas ou indisponíveis. Recarregue antes de salvar.')}</p>:
+        status==='saving'&&<p>{t('Saving…','Salvando…')}</p>}
       <div className="fields">
         {choice('narrativeFont',t('Narrative font','Fonte da narrativa'),narrativeFonts,
           [t('Serif','Com serifa'),t('Sans serif','Sem serifa'),t('Monospace','Monoespaçada')])}
