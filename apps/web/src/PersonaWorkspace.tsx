@@ -125,14 +125,15 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
   </div>
 }
 
-export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged}:{
+export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initial}:{
+  initial?:PersonaEditor|undefined
   t:Translator;language:string;toolbar:ReactNode;canLeave:()=>boolean;dirtyChanged:(value:boolean)=>void
 }){
   const [library,setLibrary]=useState(empty)
-  const [editor,setEditor]=useState<PersonaEditor|null|undefined>(undefined)
+  const [editor,setEditor]=useState<PersonaEditor|null|undefined>(initial)
   const [query,setQuery]=useState('')
   const [tag,setTag]=useState('')
-  const [archived,setArchived]=useState(false)
+  const [archived,setArchived]=useState(initial?.persona.archived??false)
   const [loading,setLoading]=useState(true)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')

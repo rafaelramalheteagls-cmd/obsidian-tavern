@@ -764,3 +764,10 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
   .composer textarea{min-height:44px}
   .composerRow .draft{text-align:start}
 }
+
+.libraryTrigger{flex:none;justify-content:flex-start;gap:11px;padding:9px 10px;margin-bottom:10px;min-height:44px;background:#22232a;border:1px solid #383942;color:#e6dcd2;text-align:start}
+.libraryTrigger svg{color:var(--gold)}
+@media(min-width:901px){
+  .shell[data-mode="studio"][data-left="false"] .libraryTrigger{justify-content:center}
+  .shell[data-mode="studio"][data-left="false"] .libraryTrigger span{display:none}
+}

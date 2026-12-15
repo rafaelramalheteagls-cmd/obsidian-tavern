@@ -10,20 +10,21 @@ const empty:LibraryData={characters:[],collections:[]}
 const viewKey='tavern.characters.layout'
 type LibraryView='grid'|'list'
 type Operation='archive'|'restore'|'favorite'|'unfavorite'|'duplicate'|'collect'|'uncollect'
-export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPlay}:{
+export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPlay,initial}:{
+  initial?:EditorData|undefined
   t:Translator;language:string;toolbar:ReactNode;canLeave:()=>boolean
   dirtyChanged:(value:boolean)=>void;onPlay:(branch:string)=>Promise<void>
 }){
   const [library,setLibrary]=useState<LibraryData>(empty)
   const [loading,setLoading]=useState(true)
   const [transfer,setTransfer]=useState<{character?:CharacterCard}>()
-  const [editor,setEditor]=useState<EditorData|null|undefined>(undefined)
+  const [editor,setEditor]=useState<EditorData|null|undefined>(initial)
   const [view,setView]=useState<LibraryView>(()=>localStorage.getItem(viewKey)==='list'?'list':'grid')
   const [search,setSearch]=useState('')
   const [kind,setKind]=useState('')
   const [tag,setTag]=useState('')
   const [collection,setCollection]=useState('')
-  const [group,setGroup]=useState('active')
+  const [group,setGroup]=useState(initial?.character.archived?'archived':'active')
   const [sort,setSort]=useState('updated')
   const [selection,setSelection]=useState<string[]>([])
   const [targetCollection,setTargetCollection]=useState('')
