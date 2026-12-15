@@ -25,3 +25,5 @@ OBS-002.1.1 reviewed and owner-approved merge completed. OBS-002.2.1 authorized;
 OBS-008 merged with owner approval; OBS-009 authorized. Review exact published head, preference migration/persistence, safe dialogue rendering and evidence after notification. No automatic polling.
 
 OBS-009 merged; OBS-010 prepared during quota pause. On owner resumption, confirm explicit narrow dependency and local paired endpoint approval, then dispatch feasibility-first task. Review actual evidence and exact SHA. No automated polling or execution.
+
+OBS-010.1 active after manual owner resumption. Review dependency and dictionary license provenance, actual multilingual engine quality, cancellation/offset/protected span handling and offline evidence; no auxiliary AI until separately authorized. Android packaging after Phase 6. No polling.
