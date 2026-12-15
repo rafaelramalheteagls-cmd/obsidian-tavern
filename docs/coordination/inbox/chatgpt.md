@@ -31,3 +31,5 @@ OBS-010.1 active after manual owner resumption. Review dependency and dictionary
 OBS-010.1 merged; OBS-010.2 authorized. Review exact permit/credential/profile/body binding and restricted-root security, cancellation, accounting, grammar response validation and actual offline evidence. No polling or live tests.
 
 OBS-010.2 merged after complementary HTTP/transport/security-test static review. OBS-010.3 prepared, execution deferred until owner manually resumes. Recheck official refs, approve final scope and dispatch only then. Review protected context projection, task-specific permit isolation, strict validation, dictionary persistence and offline evidence. No automatic polling or live calls.
+
+OBS-OPT-001 owner approved coordinator-only optimization. Verify tooling and actual refs, disclose local validation limits. Next OBS-010.3 stays PREPARED until owner resumes; short dispatch, record private metrics only outside repository. No polling.

@@ -31,3 +31,5 @@ OBS-009 merged. OBS-010.1 Local Writing Engine authorized, OBS-010.2 Auxiliary A
 2026-12-15 current dispatch: OBS-010.1 merged at 07943df0511312811aad720b11deeb3cf37bd08f; OBS-010.2 Auxiliary AI Gateway authorized as a narrow grammar-only first operation, with individual request review and authorization. OBS-010.3 Advanced Writing Tools planned separately, then OBS-011/012 and Phase 4. Phase 6.5 and Phase 8 plans unchanged. No native packaging or live verification now.
 
 2026-12-15 current checkpoint: OBS-010.2 merged at ed3b72649c25ecf6439b3679bba607a998590e1c. OBS-010.3 prepared during quota pause, execution awaits manual owner resumption. Proposed learning explanations, natural writing and draft translation, context-preserving protected projection, persistent locale dictionary, streamlined individual approval. No persistent auxiliary authorization or automatic inference. OBS-011/012 and phases 4–9 unchanged, native Android/Desktop after Phase 6.
+
+OBS-OPT-001 coordinator-only development tooling checkpoint before OBS-010.3; no change to product phase sequence. See LEAN_WORKFLOW.md and CURRENT_STATE.md; no automatic resume.

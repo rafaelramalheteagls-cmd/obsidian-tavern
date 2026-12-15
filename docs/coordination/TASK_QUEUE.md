@@ -55,3 +55,8 @@ MERGED via PR #11 at ed3b72649c25ecf6439b3679bba607a998590e1c. Branch feature/ob
 
 ## OBS-010.3 — Advanced Writing Tools
 PREPARED during owner quota pause, not active. Branch feature/obs-010.3-advanced-writing. See [proposed specification](tasks/OBS-010.3.md). Preserve local spelling default and one-shot exact-body authorization; improve linguistic context and safe edits, optional learning explanations, natural writing, translation and persistent locale dictionary. Separate manual owner authorization required before implementation. No persistent AI grants, live calls or subsequent task.
+
+## OBS-OPT-001 — Development Token Optimization
+Owner-approved coordinator-only workflow/tooling optimization. Protocol v3.2, CURRENT_STATE, short dispatch, bounded verification summaries and private usage template. No product runtime changes, no Codex invocation. OBS-010.3 remains PREPARED until owner manually authorizes. Tooling integration requires local validation; no regression claim from documentation work.
+
+OBS-OPT-001 helper syntax and 16 synthetic harness checks passed (Linux Node 22.16.0); actual Windows/pnpm/reporter validation outstanding. No application or dependency changes. Coordinator integration approved as part of owner-approved workflow optimization, no dispatch of OBS-010.3.
