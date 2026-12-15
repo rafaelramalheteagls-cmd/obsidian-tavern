@@ -20,3 +20,5 @@ OBS-001 and OBS-003 through OBS-007 integrated; OBS-008 prepared at 5b79f542dac2
 - Phase 5 World Engine and Phase 6 Memory Engine: deterministic reversible world state, optional modes, NPC knowledge boundaries, provenance-aware automatic memory and Memory Studio unified with manual memory.
 - Later: visual timeline, bookmarks, private notes, director controls, content search, story export, multimedia and isolated extension SDK. Placement to be decided; no blanket authorization.
 See ECOSYSTEM_RESEARCH.md second pass for candidate references and design constraints. No new implementation beyond existing OBS-008 authorization.
+
+Current execution update: OBS-008 merged at cd17a47eec1d5d53b633e27fb2cffa49aeab0b24; OBS-009 Appearance Studio is the only authorized task. OBS-010 Writing Assistant, OBS-011 Manual Chat Memory and OBS-012 Final Polish remain planned. See tasks/OBS-009.md for the approved implementation boundaries; earlier quota-pause notes are historical.
