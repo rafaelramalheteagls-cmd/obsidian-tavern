@@ -143,7 +143,7 @@ export default function OmpResponse({text,contract,streaming,projection,prefs,t}
         {t('Receiving structured block…','Recebendo bloco estruturado…')}</div>
       if(node.kind==='prose'){
         const prose=text.slice(node.span.start,node.span.end)
-        return prose.trim()?<NarrativeText key={key} text={prose} streaming={!!streaming&&index===parsed.elements.length-1}/>:null
+        return prose.trim()?<NarrativeText key={key} text={prose} colorQuotes={!streaming&&!prefs.ompRaw} streaming={!!streaming&&index===parsed.elements.length-1}/>:null
       }
       if(node.kind==='nexus')return <Nexus key={key} node={node} prefs={prefs} text={text} t={t}/>
       if(node.kind==='tracker'){

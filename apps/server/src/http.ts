@@ -151,7 +151,12 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     }
     if(workspacePath){
       api.get('/workspace/preferences',async()=>workspace)
-      api.post('/workspace/preferences',async req=>saveWorkspace(workspacePath,workspacePreferences.parse(req.body)))
+      api.post('/workspace/preferences',async req=>{
+        const next=workspacePreferences.parse(req.body)
+        // A legacy full-preference write has no knowledge of the profile library.
+        if(!next.appearance&&workspace?.appearance)next.appearance=workspace.appearance
+        return saveWorkspace(workspacePath,next)
+      })
     }
     api.post('/renew',async(req,res)=>{
       live?.clear()

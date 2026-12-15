@@ -1,4 +1,4 @@
-export type InlineText={kind:'text'|'emphasis'|'strong'|'code';text:string}
+export type InlineText={kind:'text'|'emphasis'|'strong'|'code';text:string;dialogue?:true}
 export type NarrativeBlock=
   |{kind:'paragraph'|'quote';lines:InlineText[][]}
   |{kind:'heading';level:number;line:InlineText[]}
@@ -44,6 +44,57 @@ function inline(line:string,budget:{remaining:number}):InlineText[]{
   return output
 }
 
+const pairs:Readonly<Record<string,string>>={'"':'"','“':'”','«':'»','„':'“'}
+const delimiters=new Set([...Object.keys(pairs),...Object.values(pairs)])
+
+// A single line, already parsed for Markdown. Never pair across a code run.
+// Mismatched or nested delimiters leave the ambiguous run uncolored.
+function dialogue(parts:InlineText[],budget:{remaining:number}){
+  const result:InlineText[]=[]
+  let run:InlineText[]=[]
+  function flush(){
+    if(!run.length)return
+    const text=run.map(p=>p.text).join('')
+    const ranges:number[]=[]
+    let start=-1,close=''
+    for(let i=0;i<text.length;i++){
+      const ch=text[i]!
+      if(!delimiters.has(ch)||text[i-1]==='\\')continue
+      if(start===-1){
+        if(!pairs[ch]||ch==='"'&&/[\p{L}\p{N}]/u.test(text[i-1]??''))return result.push(...run)
+        start=i
+        close=pairs[ch]!
+      }else{
+        if(ch!==close||ch==='"'&&/[\p{L}\p{N}]/u.test(text[i+1]??''))return result.push(...run)
+        if(text.slice(start+1,i).trim())ranges.push(start,i+1)
+        start=-1
+      }
+    }
+    if(!ranges.length)return result.push(...run)
+    budget.remaining-=ranges.length/2
+    if(budget.remaining<0)return
+    let at=0,edge=0
+    for(const part of run){
+      const end=at+part.text.length
+      let offset=0
+      while(at<end){
+        while(at===ranges[edge])edge++
+        const length=Math.min(end,ranges[edge]??end)-at
+        const piece={...part,text:part.text.slice(offset,offset+length)}
+        result.push(edge%2?{...piece,dialogue:true}:piece)
+        offset+=length
+        at+=length
+      }
+    }
+  }
+  for(const part of parts){
+    if(part.kind==='code'){flush();run=[];result.push(part)}
+    else run.push(part)
+  }
+  flush()
+  return result
+}
+
 function blockStart(line:string){
   return !line.trim()||heading.test(line)||quote.test(line)||item.test(line)||fence.test(line)
 }
@@ -53,7 +104,7 @@ function fencedEnd(line:string,length:number){
   return end>=length&&/^[ \t]*$/.test(line.slice(end))
 }
 
-export function parseNarrative(text:string):NarrativeBlock[]{
+export function parseNarrative(text:string,colorQuotes=true):NarrativeBlock[]{
   const plain=():NarrativeBlock[]=>[{kind:'literal',text}]
   // A tag resembling the structured protocol belongs to its parser or to raw text.
   if(text.length>maxCharacters||/<\/?obs_/i.test(text))return plain()
@@ -104,9 +155,15 @@ export function parseNarrative(text:string):NarrativeBlock[]{
       blocks.push({kind:'list',ordered,items})
       budget.remaining-=items.length
     }else{
-      const content=[inline(line,budget)]
+      function prose(value:string){
+        const parts=inline(value,budget)
+        if(!colorQuotes||markup.test(value)||/(?:https?:\/\/|www\.|javascript:|data:)|[<>]/i.test(value)||
+          parts.some(p=>p.kind!=='code'&&/[\x60*]|(?:^|\s)_|_(?:$|\s)/.test(p.text)))return parts
+        return dialogue(parts,budget)
+      }
+      const content=[prose(line)]
       position++
-      while(position<lines.length&&!blockStart(lines[position]!))content.push(inline(lines[position++]!,budget))
+      while(position<lines.length&&!blockStart(lines[position]!))content.push(prose(lines[position++]!))
       blocks.push({kind:'paragraph',lines:content})
     }
     if(budget.remaining<0)return plain()

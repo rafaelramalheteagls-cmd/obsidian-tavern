@@ -1,4 +1,5 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {lazy,Suspense,useRef,useState,type ReactNode} from 'react'
+import {applyProfile,builtins,initialLibrary,type AppearanceChange} from './appearance.ts'
 import {Icon} from './icons.tsx'
 import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defaults,workspaceLayoutDefaults as layoutDefaults,workspacePreferences,type WorkspacePreferences as Preferences} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -33,10 +34,7 @@ export function ShellSwitch({mode,onTavern,onStudio,t,generating,disabled}:{
 
 const widthSteps={left:[216,248,280,312],right:[232,264,296,328]} as const
 type Side=keyof typeof widthSteps
-const appearanceDefaults={narrative:defaults.narrative,narrativeFont:defaults.narrativeFont,narrativeSize:defaults.narrativeSize,
-  narrativeSpacing:defaults.narrativeSpacing,showAvatars:defaults.showAvatars,showCampaignCovers:defaults.showCampaignCovers,
-  ompRendering:defaults.ompRendering,ompRaw:defaults.ompRaw,ompNexusOpen:defaults.ompNexusOpen,
-  ompHidden:defaults.ompHidden,ompDensity:defaults.ompDensity,ompDiegetic:defaults.ompDiegetic}
+const AppearanceStudio=lazy(()=>import('./AppearanceStudio.tsx'))
 type PreferenceUpdate=<K extends keyof Preferences>(key:K,value:Preferences[K])=>void
 const storageKey='tavern.workspace.v1'
 function readPreferences():Preferences {
@@ -47,31 +45,82 @@ function readPreferences():Preferences {
     return parsed.success?parsed.data:{...defaults,language}
   } catch {return {...defaults}}
 }
+type SaveState='idle'|'saving'|'failed'|'conflict'|'saved'
+const path='workspace/preferences'
+const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
+async function snapshot(){
+  const raw=await api<unknown>(path)
+  return raw===null?null:workspacePreferences.parse(raw)
+}
+
 export function useWorkspacePreferences(){
   const [prefs,setPrefs]=useState(readPreferences)
-  const initial=useRef<Preferences|null>(null)
+  const current=useRef(prefs)
+  const acknowledged=useRef<Preferences|null|undefined>(undefined)
+  const [status,setStatus]=useState<SaveState>('idle')
   const queue=useRef(Promise.resolve())
+  const ticket=useRef(0)
+  const immediate=useRef(new Map<string,number>())
+  function publish(value:Preferences){
+    current.current=value
+    setPrefs(value)
+    try{localStorage.setItem(storageKey,JSON.stringify(value))}catch{/* Server remains authoritative. */}
+  }
   async function load(){
-    const saved=await api<Preferences|null>('workspace/preferences').catch(()=>null)
-    setPrefs(before=>{
-      initial.current=saved??before
-      return initial.current
-    })
+    try{
+      const saved=await snapshot()
+      acknowledged.current=saved
+      publish(saved??current.current)
+    }catch{setStatus('failed')}
   }
-  useEffect(()=>{
-    try{localStorage.setItem(storageKey,JSON.stringify(prefs))}catch{/* Keep the in-memory preferences. */}
-    if(!initial.current||initial.current===prefs)return
-    queue.current=queue.current.then(async()=>{
-      await api('workspace/preferences',prefs).catch(()=>{})
+  // UI toggles remain immediate. Explicit profile changes become visible only on acknowledgement.
+  // Build each full request inside the queue and only publish the fields it owns.
+  function enqueue(change:Partial<Preferences>,explicit=false){
+    const sequence=++ticket.current
+    const fallback=current.current
+    if(!explicit){
+      for(const key of Object.keys(change))immediate.current.set(key,sequence)
+      publish({...current.current,...change})
+    }
+    setStatus('saving')
+    const result=queue.current.then(async()=>{
+      const latest=await snapshot()
+      const previous=acknowledged.current
+      if(!same(latest,previous)){
+        // A prior POST may have landed even if the acknowledgement was lost.
+        if(previous===undefined||!latest||!same(workspacePreferences.parse({...(previous??fallback),...change}),latest)){
+          if(ticket.current===sequence)setStatus('conflict')
+          return false
+        }
+      }
+      const next=workspacePreferences.parse({...(latest??fallback),...change})
+      if(!same(next,latest)){
+        const accepted=workspacePreferences.parse(await api(path,next))
+        if(!same(accepted,next))throw Error('unconfirmed')
+      }
+      acknowledged.current=next
+      if(explicit){
+        const fields=Object.entries(change).filter(([key])=>(immediate.current.get(key)??0)<sequence)
+        publish(workspacePreferences.parse({...current.current,...Object.fromEntries(fields)}))
+      }
+      if(ticket.current===sequence)setStatus(same(workspacePreferences.parse(current.current),next)?'saved':'failed')
+      return true
+    }).catch(()=>{
+      if(ticket.current===sequence)setStatus('failed')
+      return false
     })
-  },[prefs])
+    queue.current=result.then(()=>{})
+    return result
+  }
   function update<K extends keyof Preferences>(key:K,value:Preferences[K]){
-    setPrefs(before=>before[key]===value?before:{...before,[key]:value})
+    if(current.current[key]!==value)void enqueue({[key]:value})
   }
+  function commit(change:AppearanceChange){return enqueue(change,true)}
   function reset(section:'appearance'|'workspace'){
-    setPrefs(before=>({...before,...(section==='appearance'?appearanceDefaults:layoutDefaults)}))
+    if(section==='appearance')void commit(applyProfile(current.current.appearance??initialLibrary,'classic'))
+    else void enqueue(layoutDefaults)
   }
-  return {prefs,update,load,reset}
+  return {prefs,update,load,reset,commit,status}
 }
 
 export function PanelResize({side,value,onChange,label,controls}:{
@@ -125,10 +174,15 @@ export function PrimaryRoutes({route,choose,t,locked}:{
   </div>
 }
 
-export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage}:{
+export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,commit,status,dirtyChanged}:{
+  commit:(change:AppearanceChange)=>Promise<boolean>;status:SaveState;dirtyChanged:(value:boolean)=>void
   prefs:Preferences;update:PreferenceUpdate;reset:(section:'appearance'|'workspace')=>void
   t:Translator;language:string;setLanguage:(value:string)=>void
 }):ReactNode {
+  const [studio,setStudio]=useState(false)
+  const trigger=useRef<HTMLButtonElement>(null)
+  const library=prefs.appearance??initialLibrary
+  const active=[...builtins,...library.profiles].find(item=>item.id===library.active)
   const choice=<K extends 'narrative'|'narrativeFont'|'narrativeSize'|'narrativeSpacing'|'ompDensity'|'ompDiegetic'>(
     key:K,label:string,values:readonly Preferences[K][],labels:readonly string[]
   )=><label>{label}<select aria-label={label} value={prefs[key]} onChange={event=>update(key,event.target.value as Preferences[K])}>
@@ -140,6 +194,20 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage}:{
   return <>
     <section id="settings-appearance" tabIndex={-1} className="panel personalSetting">
       <h3>{t('Appearance','Aparência')}</h3>
+      <div className="appearanceLaunch">
+        <button ref={trigger} className="primary" aria-haspopup="dialog" onClick={()=>setStudio(true)}>
+          <Icon name="sliders"/>{t('Appearance Studio','Estúdio de aparência')}</button>
+        <span>{active?.name}</span>
+      </div>
+      {studio&&<Suspense fallback={<p>{t('Loading…','Carregando…')}</p>}>
+        <AppearanceStudio prefs={prefs} commit={commit} t={t} dirtyChanged={dirtyChanged}
+          close={()=>{setStudio(false);requestAnimationFrame(()=>trigger.current?.focus())}}/>
+      </Suspense>}
+      <p>{t('Reading changes save immediately without editing a profile. Reset restores Classic and reading defaults. Structured responses stay separate.',
+        'A leitura é salva de imediato sem editar o perfil. Restaurar recupera Classic e os padrões de leitura. Respostas estruturadas ficam separadas.')}</p>
+      {status==='failed'||status==='conflict'?<p role="alert">{status==='failed'?t('Workspace save unavailable or unconfirmed.','Não foi possível confirmar o salvamento.'):
+        t('Preferences changed or could not load. Reload before saving.','Preferências alteradas ou indisponíveis. Recarregue antes de salvar.')}</p>:
+        status==='saving'&&<p>{t('Saving…','Salvando…')}</p>}
       <div className="fields">
         {choice('narrativeFont',t('Narrative font','Fonte da narrativa'),narrativeFonts,
           [t('Serif','Com serifa'),t('Sans serif','Sem serifa'),t('Monospace','Monoespaçada')])}

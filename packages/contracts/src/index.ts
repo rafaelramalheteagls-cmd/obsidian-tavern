@@ -129,7 +129,39 @@ export type AccessState = {scope:Access|null; reason:AccessReason|null}
 export const narrativeFonts=['serif','sans','mono'] as const
 export const narrativeSizes=['small','default','large','extra-large'] as const
 export const narrativeSpacing=['compact','default','relaxed'] as const
+const hexColor=z.string().regex(/^#[0-9a-fA-F]{6}$/)
+export const appearancePalette=z.strictObject({
+  narration:hexColor,dialogue:hexColor,italic:hexColor,bold:hexColor,player:hexColor,speaker:hexColor,
+  background:hexColor,panel:hexColor,accent:hexColor,border:hexColor,foreground:hexColor,muted:hexColor
+})
+export type Palette=z.infer<typeof appearancePalette>
+export const readingStyle=z.strictObject({
+  narrative:z.enum(['narrow','standard','wide']),narrativeFont:z.enum(narrativeFonts),narrativeSize:z.enum(narrativeSizes),
+  narrativeSpacing:z.enum(narrativeSpacing),showAvatars:z.boolean(),showCampaignCovers:z.boolean()
+})
+export type ReadingStyle=z.infer<typeof readingStyle>
+export const appearanceFile=z.strictObject({
+  version:z.literal(1),
+  name:z.string().min(1).max(40).regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]*$/u)
+    .refine(value=>value===value.trim()&&!/^(?:sk-|gh[pousr]_|github_pat_|bearer |nvapi-|api[_ -]?key)/i.test(value)),
+  palette:appearancePalette,reading:readingStyle
+})
+export type AppearanceFile=z.infer<typeof appearanceFile>
+export const themeIds=['classic','midnight','parchment','arcane'] as const
+export const profileLimit=16
+export const appearanceLibrary=z.strictObject({
+  profiles:z.array(appearanceFile.extend({id:z.uuid()})).max(profileLimit),
+  active:z.union([z.enum(themeIds),z.uuid()]),
+  // Applying a custom profile snapshots its colors. Later edits require an explicit apply.
+  applied:appearancePalette.optional()
+}).refine(({profiles,active,applied})=>{
+  const ids=new Set(profiles.map(p=>p.id))
+  const builtin=themeIds.some(id=>id===active)
+  return ids.size===profiles.length&&(builtin?!applied:ids.has(active)&&!!applied)
+})
+export type AppearanceLibrary=z.infer<typeof appearanceLibrary>
 export const workspacePreferences=z.strictObject({
+  appearance:appearanceLibrary.optional(),
   left:z.int().min(0).max(3),right:z.int().min(0).max(3),
   leftOpen:z.boolean(),rightOpen:z.boolean(),focus:z.boolean(),
   narrative:z.enum(['narrow','standard','wide']),accessExpanded:z.boolean(),language:locale,
