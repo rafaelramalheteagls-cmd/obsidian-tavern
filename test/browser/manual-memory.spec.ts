@@ -135,6 +135,7 @@ for(const form of ['desktop','mobile'] as const)for(const locale of ['en','pt-BR
       await expect(editor()).toHaveValue('')
       await expect(toggle()).not.toBeChecked()
     }finally{
+      await context.close()
       await host.close()
       rmSync(root,{recursive:true,force:true})
     }
