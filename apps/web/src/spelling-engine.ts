@@ -19,7 +19,15 @@ function portuguese(aff:string,dic:string,words:Set<string>){
   function endings(word:string){
     for(let i=0;i<=word.length;i++){
       const remove=suffix.get(word.slice(i))
-      if(remove)for(const value of remove)roots.add(word.slice(0,i)+value)
+      if(remove)for(const value of remove){
+        const stem=word.slice(0,i)
+        roots.add(stem+value)
+        // A dropped vowel at the stem boundary otherwise hides the very
+        // inflection being sought. Expand candidates, never emit our own edits.
+        if(value&&i>=3&&word.length-i>=2){
+          for(const vowel of 'aeiou')roots.add(stem+vowel+value)
+        }
+      }
     }
   }
   for(const word of words){

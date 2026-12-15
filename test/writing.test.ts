@@ -14,6 +14,7 @@ function run(input:Check){
 }
 
 it('checks real VERO accents, decomposed lookups and inflected forms',()=>{
+  expect(run(draft('viajnte','pt-BR')).issues[0]?.alternatives[0]).toBe('viajante')
   const result=run(draft('viajantes chegaram atravessávamos coração ônibus voce coracao viajnte','pt-BR'))
   expect(result.issues.map(i=>[i.original,i.alternatives[0]])).toEqual([['voce','você'],['coracao','coração'],['viajnte','viajante']])
 })

@@ -1,0 +1,76 @@
+import {lazy,Suspense,useLayoutEffect,useRef,useState,type RefObject} from 'react'
+
+const Assistant=lazy(()=>import('./WritingAssistant.tsx').catch(()=>({
+  default:({t}:{t:Translate})=><p role="alert">{t('Could not load local spelling. Reload Tavern to try again.','Falha ao carregar a ortografia local. Recarregue a página para tentar de novo.')}</p>
+})))
+type Translate=(en:string,pt:string)=>string
+type Snapshot={text:string;start:number;end:number;top:number}
+type Props={text:string;input:RefObject<HTMLTextAreaElement|null>;composing:RefObject<boolean>
+  disabled:boolean;t:Translate;change:(value:string)=>void}
+
+// Keyed to the current narrative guard, session and configuration in Tavern.
+export function WritingControl({text,input,composing,disabled,t,change}:Props){
+  const [original,setOriginal]=useState<Snapshot>()
+  const [undo,setUndo]=useState<{before:Snapshot;after:string}>()
+  const modal=useRef<HTMLDialogElement>(null)
+  const restore=useRef<Snapshot|null>(null)
+  const visible=!!original&&!disabled&&original.text===text
+  const title=t('Writing Assistant','Assistente de escrita')
+  const blocked=disabled||composing.current||!text.trim()
+  useLayoutEffect(()=>{
+    if(undo&&(disabled||undo.after!==text))setUndo(undefined)
+    if(!visible&&original)setOriginal(undefined)
+    const next=restore.current
+    restore.current=null
+    const el=input.current
+    if(next&&el&&!disabled&&text===next.text&&el.value===text){
+      el.focus({preventScroll:true})
+      el.setSelectionRange(next.start,next.end)
+      el.scrollTop=next.top
+    }
+  })
+  useLayoutEffect(()=>{
+    if(!visible)return
+    const el=modal.current!
+    el.showModal()
+    return ()=>el.close()
+  },[visible])
+  function current(){
+    return !disabled&&!composing.current&&input.current?.value===text
+  }
+  function open(){
+    const el=input.current
+    if(!el||!current()||!text.trim())return
+    setOriginal({text,start:el.selectionStart,end:el.selectionEnd,top:el.scrollTop})
+  }
+  function close(next?:string){
+    setOriginal(undefined)
+    if(!original||!current()||original.text!==text)return
+    restore.current=original
+    if(next!==undefined&&next!==text&&next.length<=8000){
+      setUndo({before:original,after:next})
+      // Keep a caret at the end there even if the last word changed length.
+      const adjust=(i:number)=>i===text.length?next.length:Math.min(i,next.length)
+      restore.current={...original,text:next,start:adjust(original.start),end:adjust(original.end)}
+      change(next)
+    }
+  }
+  return <>
+    {text.trim()&&<button type="button" className="outline writingOpen" aria-haspopup="dialog"
+      disabled={blocked} onClick={open} title={title} aria-label={title}>{t('Spelling','Ortografia')}</button>}
+    {undo&&undo.after===text&&<button type="button" className="writingOpen" disabled={blocked} onClick={()=>{
+      if(!current())return
+      restore.current=undo.before
+      change(undo.before.text)
+      setUndo(undefined)
+    }}>{t('Undo spelling','Desfazer correção')}</button>}
+    {visible&&<dialog className="writingModal" ref={modal} aria-labelledby="writingTitle"
+      onCancel={event=>{event.preventDefault();close()}}>
+      <div className="writingHeader"><h2 id="writingTitle">{title}</h2>
+        <button type="button" onClick={()=>close()}>{t('Cancel','Cancelar')}</button></div>
+      <Suspense fallback={<p role="status">{t('Opening…','Abrindo…')}</p>}>
+        <Assistant text={original.text} t={t} apply={close}/>
+      </Suspense>
+    </dialog>}
+  </>
+}
