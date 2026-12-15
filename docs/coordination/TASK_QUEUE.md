@@ -1,5 +1,5 @@
 # Task queue
-OBS-000 verified. OBS-002.1 and OBS-002.1.1 integrated experimentally. OBS-001, OBS-003, OBS-004, OBS-005, OBS-006, OBS-007 and OBS-008 and OBS-009 MERGED; OBS-010.1 MERGED; OBS-010.2 MERGED; OBS-010.3 PREPARED, deferred. No live calls.
+OBS-000 verified. OBS-002.1 and OBS-002.1.1 integrated experimentally. OBS-001, OBS-003, OBS-004, OBS-005, OBS-006, OBS-007 and OBS-008 and OBS-009 MERGED; OBS-010.1 MERGED; OBS-010.2 MERGED; OBS-010.3 AUTHORIZED. No live calls.
 ## OBS-001 — Phase 3.9.2 Cross-platform Stability
 MERGED 2026-12-14 via PR #2 at b8890ed6df994e0565f3dce21f13d52f10f4d36d. Windows validation passed; Linux remains open. Lead Codex; reviewer ChatGPT. See [task specification](tasks/OBS-001.md). Reconcile public snapshot with local validated baseline; inspect Linux audit hypotheses. Reproduce stream cancellation/timeout race with offline fixtures; ensure idempotent close, backpressure and listener cleanup. Verify default loopback pairing, explicit hosted mode only if needed, platform-specific DPAPI tests and real local vault tests, preference race. Keep security and existing assertions. Report Windows/Linux checks, skipped checks and exact counts; no live calls. Do not undertake large database refactor.
 ## OBS-002 — Phase 3.10 Tavern Experience Redesign
@@ -45,7 +45,7 @@ OBS-010 Writing Assistant; OBS-011 Manual Chat Memory; OBS-012 Final Polish. Eac
 MERGED via PR #9 at c310c0a9b891abcede13560006f920d41956eb93. Official branch feature/obs-009-appearance-studio. See [specification](tasks/OBS-009.md). Validated visual profiles, independent narrative colors, safe quote styling, preview, persistence and bounded import/export. Only narrowly necessary workspace preference/asset lifecycle changes permitted; no generation semantics or subsequent task.
 
 ## OBS-010 — Writing Assistant (Phase 3.10.7)
-Parent task split into three slices; see [revised specification](tasks/OBS-010.md). OBS-010.1 merged; 010.2 auxiliary AI merged; 010.3 prepared, requires manual resumption. OBS-011/012 remain planned.
+Parent task split into three slices; see [revised specification](tasks/OBS-010.md). OBS-010.1 merged; 010.2 auxiliary AI merged; 010.3 authorized. OBS-011/012 remain planned.
 
 ## OBS-010.1 — Local Writing Engine
 MERGED via PR #10 at 07943df0511312811aad720b11deeb3cf37bd08f. See [task](tasks/OBS-010.1.md). Feasibility-first pinned nspell + PT-BR/EN dictionaries; browser-local worker under unchanged CSP preferred. Narrow same-origin host fallback only if necessary and documented. No remote inference or auxiliary gateway changes.
@@ -54,9 +54,11 @@ MERGED via PR #10 at 07943df0511312811aad720b11deeb3cf37bd08f. See [task](tasks/
 MERGED via PR #11 at ed3b72649c25ecf6439b3679bba607a998590e1c. Branch feature/obs-010.2-auxiliary-ai. See [binding specification](tasks/OBS-010.2.md). One typed grammar-correction operation, per-request review/consent, dedicated or current saved profile without changing RP selection, existing secure transport with separate exact-body permit. Synthetic offline verification only. No later task or general-purpose prompt endpoint.
 
 ## OBS-010.3 — Advanced Writing Tools
-PREPARED during owner quota pause, not active. Branch feature/obs-010.3-advanced-writing. See [proposed specification](tasks/OBS-010.3.md). Preserve local spelling default and one-shot exact-body authorization; improve linguistic context and safe edits, optional learning explanations, natural writing, translation and persistent locale dictionary. Separate manual owner authorization required before implementation. No persistent AI grants, live calls or subsequent task.
+AUTHORIZED 2026-12-15, owner manually resumed. Branch feature/obs-010.3-advanced-writing. See [binding specification](tasks/OBS-010.3.md). Preserve local spelling default and one-shot exact-body authorization; improve linguistic context and safe edits, optional learning explanations, natural writing, translation and persistent locale dictionary. Only active runtime task. No persistent AI grants, live calls or subsequent task.
 
 ## OBS-OPT-001 — Development Token Optimization
-Owner-approved coordinator-only workflow/tooling optimization. Protocol v3.2, CURRENT_STATE, short dispatch, bounded verification summaries and private usage template. No product runtime changes, no Codex invocation. OBS-010.3 remains PREPARED until owner manually authorizes. Tooling integration requires local validation; no regression claim from documentation work.
+Owner-approved coordinator-only workflow/tooling optimization. Protocol v3.2, CURRENT_STATE, short dispatch, bounded verification summaries and private usage template. No product runtime changes, no Codex invocation. At optimization integration OBS-010.3 remained PREPARED; current dispatch below supersedes pause. Tooling integration requires local validation; no regression claim from documentation work.
 
 OBS-OPT-001 helper syntax and 16 synthetic harness checks passed (Linux Node 22.16.0); actual Windows/pnpm/reporter validation outstanding. No application or dependency changes. Coordinator integration approved as part of owner-approved workflow optimization, no dispatch of OBS-010.3.
+
+Current dispatch: OBS-OPT-001 merged via PR #12 at d821d5877ab76b25c7916e270f037f72bba8cafc; OBS-010.3 only AUTHORIZED. No live inference, new dependencies or subsequent task. Helper Windows validation pending, canonical fallback retained.
