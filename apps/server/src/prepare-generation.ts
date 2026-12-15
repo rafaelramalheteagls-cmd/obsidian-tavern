@@ -1,6 +1,6 @@
 import type {Start} from '@tavern/contracts'
-import {ensure,matches,type CompilationProvenance,type ModelPlanProvenance} from '@tavern/core'
-import {Narrative,type Command} from './index.ts'
+import {ensure,matches,type CompilationProvenance,type ManualMemoryPlan,type ModelPlanProvenance} from '@tavern/core'
+import {Narrative,hash,type Command} from './index.ts'
 import {plan,type PromptPlan} from './planner.ts'
 import type {PlanSettings} from './bound-planner.ts'
 
@@ -10,6 +10,9 @@ export class CompilationBlocked extends Error {
 export function requireDispatchable(inspection:PromptPlan,expected?:string){
   if('dispatchEligible' in inspection&&!inspection.dispatchEligible)throw new CompilationBlocked(inspection)
   ensure(!expected||expected===inspection.digest,'stale')
+}
+export function memoryPayload(plan:PromptPlan){
+  return hash([plan.mode,plan.budget.output,plan.messages])
 }
 
 export function prepareGeneration(app:Narrative,owner:string,command:Start,settings:PlanSettings,
@@ -32,9 +35,11 @@ export function prepareGeneration(app:Narrative,owner:string,command:Start,setti
       command.mode==='continue'&&!command.completeTrackers,'stale')
   }
   // Explicitly capture the current configuration even if a legacy client omitted it.
-  const create=(compilation?:CompilationProvenance,modelPlan?:ModelPlanProvenance):Command=>resume?{op:'resume',key:command.key,attempt:resume,guard:command.guard,
+  const create=(compilation?:CompilationProvenance,modelPlan?:ModelPlanProvenance,manualMemoryPlan?:ManualMemoryPlan):Command=>resume?{op:'resume',key:command.key,attempt:resume,guard:command.guard,
+    ...(manualMemoryPlan?{manualMemoryPlan}:{}),
     ...(configuration?{configuration}:{}),...(compilation?{compilation}:{}),...(modelPlan?{modelPlan}:{})}:{
     op:'begin',key:command.key,guard:command.guard,mode:command.mode,text:command.text,...(command.retryTurn?{retryTurn:command.retryTurn}:{}),
+    ...(manualMemoryPlan?{manualMemoryPlan}:{}),
     ...(command.completeTrackers?{completeTrackers:true}:{}),
     ...(profile?{profile}:{}),...(configuration?{configuration}:{}),...(compilation?{compilation}:{}),...(modelPlan?{modelPlan}:{})
   }
@@ -42,10 +47,11 @@ export function prepareGeneration(app:Narrative,owner:string,command:Start,setti
   const context=draft.context(owner,attempt)
   const effective=settings.resolve?.(context)??settings
   const inspection=plan(context,effective.contextLimit,effective.output,effective.estimator,effective)
-  if('provenance' in inspection||inspection.modelPlan)for(const message of inspection.messages)Object.freeze(message)
+  const memoryPlan=context.manualMemory?.reason==='included'?{digest:inspection.digest,payload:memoryPayload(inspection)}:undefined
+  if('provenance' in inspection||inspection.modelPlan||memoryPlan)for(const message of inspection.messages)Object.freeze(message)
   Object.freeze(inspection.messages)
   Object.freeze(inspection.budget)
   Object.freeze(inspection)
   return {inspection,settings:effective,context,command:create('provenance' in inspection?inspection.provenance:undefined,
-    'modelPlan' in inspection?inspection.modelPlan:undefined)}
+    'modelPlan' in inspection?inspection.modelPlan:undefined,memoryPlan)}
 }

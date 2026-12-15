@@ -1,0 +1,24 @@
+.manualMemory {
+  border-block: 1px solid var(--edge);
+  padding-block: 14px;
+  margin-block: 10px;
+}
+.manualMemory h3 { margin: 0 0 8px; }
+.manualMemory p { margin: 6px 0; color: var(--muted); overflow-wrap: anywhere; }
+.manualMemory textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+  padding: 8px;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  resize: vertical;
+}
+.manualMemory .memoryToggle { display: flex; align-items: flex-start; gap: 8px; margin-block: 10px; }
+.manualMemory .memoryToggle input { width: 16px; height: 16px; flex: none; margin: 3px 0 0; accent-color: var(--gold); }
+.manualMemory .memoryActions { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 10px; }
+.manualMemory .memoryActions .outline { padding-inline: 10px; }
+.manualMemory .memoryNotice { color: var(--gold); }

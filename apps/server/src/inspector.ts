@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import type {AttemptChoice,AttemptInspection,ComparisonRequest,ComparisonResult,Inspection,InspectionDifference,InspectionOptions,InspectorContext} from '@tavern/contracts'
-import {ensure,matches,parseOmp,type Attempt,type SessionConfiguration,type State} from '@tavern/core'
+import {ensure,manualMemoryMetadata,matches,parseOmp,resolveManualMemory,type Attempt,type SessionConfiguration,type State} from '@tavern/core'
 import {resolvePresetPlan,strictBudget} from '@tavern/prompt-engine'
 import {Narrative,hash} from './index.ts'
 import {historicalOmp} from './omp-history.ts'
@@ -220,7 +220,9 @@ export class InspectorHistory{
       localRepair&&attempt.compilation?.binding.strategy==='native'?response?.slice(attempt.prefix.length):undefined)
     const parsed=omp&&response!==undefined?parseOmp(response,omp):undefined
     const structure=retained?.structure??(parsed?{structure:parsed.structure,diagnostics:parsed.diagnostics,uncertainty:parsed.uncertainty}:undefined)
-    return {attempt:choice,context,...(plan?{binding:plan.binding}:{}),...(model||plan?{digest:model?.digest??plan!.planDigest}:{}),
+    const memory=resolveManualMemory(state,config,attempt.branch,attempt.base,attempt.mode,attempt.completeTrackers)
+    const digest=model?.digest??plan?.planDigest??attempt.manualMemoryPlan?.digest
+    return {attempt:choice,context,...manualMemoryMetadata(memory),...(plan?{binding:plan.binding}:{}),...(digest?{digest}:{}),
       ...(model?{modelRevision:model.profile.revision,budget:model.budget,effectiveModel:model.effective}:{}),
       ...(omp?{omp}:{}),...(structure?{structure}:{}),...(recovery?{recovery}:{}),...(visible!==undefined?{visibleResponse:visible}:{}),
       responseAvailability:visible?.trim()?'retained':retained?.transport.visible===false?

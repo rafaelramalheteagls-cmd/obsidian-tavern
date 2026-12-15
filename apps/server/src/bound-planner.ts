@@ -5,6 +5,7 @@ import {activate} from '@tavern/lore-engine'
 import {compileBound,type ContextProjection} from '@tavern/prompt-engine'
 import {projectRequest} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
+import {manualMemoryMetadata} from '@tavern/core'
 
 export type PlanSettings={
   readonly contextLimit:number;readonly output:number;readonly estimator:TokenEstimator
@@ -75,6 +76,7 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     ...(settings.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling}),
     ...(settings.budgetConfig?{budgetConfig:settings.budgetConfig}:{}),
     historyIds:[...(mode!=='impersonate'&&greeting?.trim()?['opening/'+configuration.id]:[]),...history.map(item=>item.id)],
+    ...(context.manualMemory?{manualMemory:context.manualMemory}:{}),
     ...(context.prefixContract?{prefixContract:context.prefixContract}:{}),
     ...(context.trackerRepair?{trackerRepair:context.trackerRepair}:{})})
   const pinned={story:context.story,base:context.base,...context.guard,operation:context.operation,
@@ -85,10 +87,12 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   const eligible=result.status==='compiled'&&!settings.problems?.length
   const messages=eligible?result.messages:[]
   const policy='preset-3.7'
+  const memory=manualMemoryMetadata(context.manualMemory)
   const digest=hash([policy,pinned,binding,context.coins,mode,result.trigger,effectiveSettings,settings.model??null,
     messages,result.diagnostics,result.trace,result.macroEvents,result.contracts,result.continueSeparator,result.omp??null,
-    result.ompContinuation??null,history.map(item=>item.id),hash(prefix),result.ledger,result.projectedRoles,settings.effective??null])
-  return {...result,messages,status:eligible?'compiled' as const:'blocked' as const,dispatchEligible:eligible,digest,policy,binding,
+    result.ompContinuation??null,history.map(item=>item.id),hash(prefix),result.ledger,result.projectedRoles,settings.effective??null,
+    ...(context.manualMemory?[memory]:[])])
+  return {...result,...memory,messages,status:eligible?'compiled' as const:'blocked' as const,dispatchEligible:eligible,digest,policy,binding,
     ...modelArtifact(settings,result.ledger,digest,configuration.id),
     lore:lore.map(({id,reason})=>({id,reason})),assets:cast.version,
     provenance:{binding,policy,trigger:result.trigger,effectiveSettings,...(settings.model?{model:settings.model}:{}),planDigest:digest,context:pinned,

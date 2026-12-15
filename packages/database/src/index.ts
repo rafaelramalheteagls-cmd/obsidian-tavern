@@ -4,6 +4,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
+import {validManualMemoryText} from '@tavern/core'
 
 type Table = keyof State
 const tables = Object.keys(emptyState()) as Table[]
@@ -36,6 +37,14 @@ function validate(old: State, s: State) {
     const prior=config.prior?s.sessionConfigurations[config.prior]:undefined
     ensure(config.prior===null?config.number===1:
       prior?.session===config.session&&config.number===prior.number+1,'invalid-configuration-lineage')
+    if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){
+      const memory=config.manualMemory
+      ensure(prior&&memory&&typeof memory==='object'&&Object.keys(memory).length===4&&
+        typeof memory.branch==='string'&&Object.hasOwn(s.branches,memory.branch)&&s.branches[memory.branch]?.story===config.session&&
+        typeof memory.anchor==='string'&&Object.hasOwn(s.revisions,memory.anchor)&&s.revisions[memory.anchor]?.story===config.session&&
+        validManualMemoryText(memory.text)&&typeof memory.enabled==='boolean'&&(!memory.enabled||!!memory.text.trim()),
+        'invalid-manual-memory')
+    }
   }
   for (const [id, r] of Object.entries(s.revisions)) {
     const snap = s.snapshots[id]
@@ -69,7 +78,13 @@ function validate(old: State, s: State) {
       a.modelPlan.profile.id===a.modelPlan.effective.profile.id&&a.modelPlan.profile.revision===a.modelPlan.effective.profile.revision&&
       (!a.compilation||a.compilation.planDigest===a.modelPlan.digest&&a.compilation.model?.revision===a.modelPlan.profile.revision),
       'invalid-attempt-configuration')
-    if(prior)ensure(prior.configuration===a.configuration&&encode(prior.compilation)===encode(a.compilation)&&
+    if(a.manualMemoryPlan!==undefined){
+      const memory=a.manualMemoryPlan
+      ensure(a.configuration&&memory&&Object.keys(memory).length===2&&typeof memory.digest==='string'&&typeof memory.payload==='string'&&
+        /^[a-f0-9]{64}$/.test(memory.digest)&&/^[a-f0-9]{64}$/.test(memory.payload)&&
+        (!a.compilation||a.compilation.planDigest===memory.digest)&&(!a.modelPlan||a.modelPlan.digest===memory.digest),'invalid-attempt-configuration')
+    }
+    if(prior)ensure(prior.configuration===a.configuration&&encode(prior.manualMemoryPlan)===encode(a.manualMemoryPlan)&&encode(prior.compilation)===encode(a.compilation)&&
       encode(prior.modelPlan)===encode(a.modelPlan),'immutable-attempt-configuration')
     if (prior && ['accepted','cancelled','failed','discarded','stale','interrupted'].includes(prior.status)) {
       ensure(encode(prior) === encode(a) && encode(old.candidates[id]) === encode(s.candidates[id]), 'terminal-attempt')

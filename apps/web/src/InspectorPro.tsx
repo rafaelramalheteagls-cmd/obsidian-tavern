@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import type {AttemptInspection,Inspection,Review,Start,View} from '@tavern/contracts'
 import {BudgetDetails} from './BudgetDetails.tsx'
 import {CompilationStatus,diagnosticText} from './CompilationStatus.tsx'
-import {Activation,Diagnostics,Fingerprint,MacroTrace,MessageViews,modeName,type MessageMode} from './InspectorSections.tsx'
+import {Activation,Diagnostics,Fingerprint,MacroTrace,MemoryProvenance,MessageViews,modeName,type MessageMode} from './InspectorSections.tsx'
 import {Comparison,ExportPanel,History,OmpDetails} from './InspectorEvidence.tsx'
 import type {Translator} from './workspace.tsx'
 import './inspector.css'
@@ -129,11 +129,12 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
             <p>{budget.input} / {budget.contextLimit} {t('tokens','tokens')}</p>
           </div>}
           <dl className="inspectFacts">{stats.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          {current.manualMemory&&<MemoryProvenance memory={current.manualMemory} t={t}/>}
           <Fingerprint label="SHA-256" value={current.digest} t={t} copy={copy}/>
           {historical?<p>{t('This is retained application evidence. Check attempt history for recorded transport or usage.',
             'Esta é uma evidência retida pelo aplicativo. Consulte a tentativa para ver transporte ou uso registrado.')}</p>:
             <p>{t('A preview provides no evidence of provider receipt.','Uma prévia não comprova recebimento pelo provedor.')}</p>}
-          {!review&&!retained&&(binding||current.effectiveModel)&&<form className="compileOperation" onSubmit={event=>{
+          {!review&&!retained&&(binding||current.effectiveModel||current.manualMemory)&&<form className="compileOperation" onSubmit={event=>{
             event.preventDefault()
             const choice=String(new FormData(event.currentTarget).get('mode')) as Start['mode']
             if((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')==='activation')activate(choice)

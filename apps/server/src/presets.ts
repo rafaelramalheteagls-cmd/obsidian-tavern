@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {decodeObsidianPreset} from '@tavern/compatibility'
-import {bindingMatches,ensure,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository} from '@tavern/core'
+import {bindingMatches,ensure,nextConfiguration,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository} from '@tavern/core'
 
 /** Host-only persistence. Import never changes any session or provider settings. */
 export class PresetLibrary {
@@ -36,7 +36,7 @@ export class PresetLibrary {
       if(preset)ensure(bindingMatches(preset,this.repository.readPresets?.().presetRevisions[preset.revision]),'invalid-preset-binding')
       if(JSON.stringify(current.preset)===JSON.stringify(preset))return current.id
       const id=this.nextId()
-      state.sessionConfigurations[id]={...current,id,prior:current.id,number:current.number+1,created:this.now(),preset}
+      state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now()),preset}
       session.configuration=id
       return id
     })

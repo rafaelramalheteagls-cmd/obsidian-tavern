@@ -25,6 +25,7 @@ export const start = z.strictObject({
   (!command.completeTrackers||(command.mode==='continue'&&command.text==='')))
 export const stop = z.strictObject({ attempt:id })
 export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?:PersonaSpeaker|null;
+  manualMemory?:ManualMemoryView
   guard:z.infer<typeof guard>; coins:number
   history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};omp?:OmpContract;
     repair?:{automatic:boolean;originalText:string}}[]
@@ -39,6 +40,7 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
 }
 export type ChatItem = {branch:string; title:string; branchName:string; created:number}
 export type Inspection = {
+  manualMemory?:ManualMemoryProvenance
   messages:{role:string;content:string}[]
   trace:{id:string;reason:string;cost:number;position:number|null;depth:number|null;module?:string;source?:string;
     sourceRole?:'user'|'system'|'assistant'|null;effectiveRole?:'user'|'system'|'assistant'|null;placement?:'relative'|'depth';
@@ -270,6 +272,14 @@ export const sessionUpdate=z.strictObject({
   provider:z.uuid().nullable(),characterRevision:z.uuid().nullable(),personaRevision:z.uuid().nullable().optional()
 })
 export const sessionResume=z.strictObject({id,branch:id})
+export const manualMemorySave=z.strictObject({guard,session:id,expectedConfiguration:id,text:z.string(),enabled:z.boolean(),
+  reanchor:z.literal(true).optional()})
+export const manualMemoryEstimate=manualMemorySave.pick({guard:true,expectedConfiguration:true,text:true})
+export type ManualMemorySave=z.infer<typeof manualMemorySave>
+export type ManualMemoryProvenance={revision:string;anchor:string;
+  reason:'included'|'empty'|'disabled'|'anchor-excluded'|'impersonate'|'tracker-repair'}
+export type ManualMemoryView={text:string;enabled:boolean;revision:string;anchor:string;anchorExcluded:boolean;replacementExcluded:boolean}
+export type ManualMemoryReceipt={configuration:SessionVersion;memory:ManualMemoryView}
 export type CampaignCard=z.infer<typeof campaignSave> & {id:string;archived:boolean;recent:number;sessionCount:number}
 export type SessionVersion={
   preset?:import('./engine.ts').EngineBinding|null;

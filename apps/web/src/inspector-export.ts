@@ -1,4 +1,4 @@
-import type {AttemptInspection,Inspection} from '@tavern/contracts'
+import type {AttemptInspection,Inspection,InspectorSource} from '@tavern/contracts'
 
 export function redactCopiedText(text:string){
   return text
@@ -6,6 +6,10 @@ export function redactCopiedText(text:string){
     .replace(/\bBearer[ \t]+[A-Za-z0-9._~+/=-]{8,}/gi,'Bearer [redacted]')
     .replace(/\b(?:bn-|sk-|nvapi-|hf_|gh[pousr]_)[A-Za-z0-9_-]{8,}\b/g,'[redacted]')
     .replace(/\b(api[_ -]?key|authorization|access[_ -]?token)([ \t]*[:=][ \t]*)(["']?)[^\s"'<>]{8,}/gi,'$1$2$3[redacted]')
+}
+
+export function copyablePromptText(text:string,sources:readonly InspectorSource[]=[]){
+  return sources.some(source=>source.id==='context/manual-memory'&&source.category==='state')?'[Manual memory omitted]':redactCopiedText(text)
 }
 
 function identifier(value:unknown){
@@ -96,11 +100,13 @@ export function safeInspectorExport(inspection?:Inspection,history?:AttemptInspe
 
 export function visibleInspectorExport(inspection:Inspection,history?:AttemptInspection){
   const plan=history?history.inspection:inspection
-  const clean=(messages:readonly {role:string;content:string}[])=>messages.map(({role,content})=>({role,content:redactCopiedText(content)}))
+  const clean=(messages:readonly {role:string;content:string}[],sources?:InspectorSource[][])=>
+    messages.map(({role,content},index)=>({role,content:copyablePromptText(content,sources?.[index])}))
   const result=JSON.stringify({schemaVersion:1,diagnostics:JSON.parse(safeInspectorExport(inspection,history)),
     responseAvailability:history?.responseAvailability??'preview',
-    canonical:plan?clean(plan.pro?.canonical??plan.messages):null,
-    projected:plan?clean(plan.messages.map((message,index)=>({...message,role:plan.pro?.request?.roles[index]??message.role}))):null,
+    canonical:plan?clean(plan.pro?.canonical??plan.messages,plan.pro?.canonicalSources):null,
+    projected:plan?clean(plan.messages.map((message,index)=>({...message,role:plan.pro?.request?.roles[index]??message.role})),
+      plan.pro?.projectedSources):null,
     visibleResponse:history?.visibleResponse===undefined?null:redactCopiedText(history.visibleResponse)},null,2)
   if(new TextEncoder().encode(result).length>1024*1024)throw Error('inspector-export-limit')
   return result

@@ -1,5 +1,6 @@
 import type {Campaign,Session,SessionConfiguration} from './chronicles.ts'
 export {adoptChronicle,ensureUnfiled,unfiledCampaign} from './chronicles.ts'
+export {manualMemoryAt,manualMemoryMetadata,resolveManualMemory,validManualMemoryText,manualMemoryLimit,nextConfiguration} from './chronicles.ts'
 export type {Campaign,Session,SessionConfiguration,Opening} from './chronicles.ts'
 import type {CharacterRepository} from './characters.ts'
 import type {CompilationProvenance,PresetRepository} from './presets.ts'
@@ -33,11 +34,13 @@ export type Revision = Readonly<{
   automaticRepair?:true
 }>
 export type Snapshot = Readonly<{ revision: string; coins: number; reducer: 1; digest: string }>
+export type ManualMemoryPlan=Readonly<{digest:string;payload:string}>
 export type Attempt = Guard & {
   id: string; owner: string; mode: Mode; base: string; target: string | null
   status: 'running' | 'ready' | 'partial' | 'draft' | 'cancelled' | 'accepted' | 'failed' | 'discarded' | 'stale' | 'interrupted'
   resumedFrom?: string; configuration?:string; compilation?:CompilationProvenance; modelPlan?:ModelPlanProvenance; prefix: string; reason: string; profile: string; created: number
   completeTrackers?:true; trackerRecoveryRaw?:string; trackerRecoveryRewrapped?:true
+  manualMemoryPlan?:ManualMemoryPlan
 }
 export type Candidate = { attempt: string; text: string; revision: string | null }
 export type Job = Guard & { id: string; source: string; status: 'pending' | 'published' | 'stale' }

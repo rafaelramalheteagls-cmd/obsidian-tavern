@@ -30,6 +30,7 @@ const labels:Record<string,[string,string]>={
   'unsupported-marker-placement':['Context markers require relative placement and an empty template.','Marcadores de contexto exigem posição relativa e modelo vazio.'],
   'context-overflow':['The plan exceeds the available input or output budget. Reduce enabled content or adjust the approved limits.',
     'O plano ultrapassa o orçamento de entrada ou saída. Reduza o conteúdo ativo ou ajuste os limites aprovados.'],
+  'manual-memory-overflow':['Shorten or disable Manual memory before sending.','Encurte ou desative a memória manual antes de enviar.'],
   'empty-prompt':['The selected modules and context produced no messages.','Os módulos e o contexto selecionados não produziram mensagens.'],
   'message-limit':['A message or the message count exceeds the provider-independent limit.','Uma mensagem ou a quantidade de mensagens ultrapassa o limite.']
 }

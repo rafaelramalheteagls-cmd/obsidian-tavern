@@ -1,6 +1,6 @@
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision } from '@tavern/contracts'
+import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,ManualMemoryReceipt } from '@tavern/contracts'
 import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
@@ -28,6 +28,7 @@ const LibrarySearch=lazy(()=>import('./LibrarySearch.tsx'))
 
 const key=()=>crypto.randomUUID()
 const SceneDashboard=lazy(()=>import('./SceneDashboard.tsx'))
+const ManualMemory=lazy(()=>import('./ManualMemory.tsx'))
 const StructuredResponse=lazy(()=>import('./OmpResponse.tsx'))
 const InspectorPro=lazy(()=>import('./InspectorPro.tsx'))
 const QuickGeneration=lazy(()=>import('./QuickGeneration.tsx'))
@@ -194,6 +195,7 @@ function App(){
       tr('Reconnect in API Connections before sending.','Reconecte em Conexões de API antes de enviar.'),
     'credential-unavailable':tr('Check the saved credential.','Verifique a credencial salva.'),
     'compilation-blocked':tr('Compilation blocked. Check the Prompt Inspector.','Compilação bloqueada. Confira o Inspetor de prompt.'),
+    'manual-memory-overflow':tr('Shorten or disable Manual memory before sending.','Encurte ou desative a memória manual antes de enviar.'),
     'reasoning-only':tr('No visible narrative received.','Nenhuma narrativa visível recebida.'),
     'rate-limit':tr('Provider rate limit reached','Limite de requisições atingido'),
     tls:tr('TLS verification failed. Check the saved provider URL.','A verificação TLS falhou. Confira a URL salva do provedor.'),
@@ -208,6 +210,11 @@ function App(){
   const refreshSequence=useRef(0)
   const [viewStatus,setViewStatus]=useState<'loading'|'ready'|'failed'>('loading')
   const [view,setView]=useState<View>()
+  const memoryDirty=useRef(false)
+  const memorySavingNow=useRef(false)
+  const [memorySaving,setMemorySaving]=useState(false)
+  const markMemoryDirty=useCallback((value:boolean)=>{memoryDirty.current=value},[])
+  const markMemorySaving=useCallback((value:boolean)=>{memorySavingNow.current=value;setMemorySaving(value)},[])
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
@@ -254,7 +261,7 @@ function App(){
   const continuationBlocked=view?.ompContinue==='ambiguous'||view?.ompContinue==='structurally-complete'
   const choices=view?.alternatives??[]
   const index=choices.indexOf(view?.guard.head??'')
-  const locked=!!run||reviewing
+  const locked=!!run||reviewing||memorySaving
   const profileSwitchBlocked=locked||!!review||selectingProfile||presetWork!=='idle'
   const archived=!!view?.session?.archived
   const generationLocked=locked||viewStatus==='loading'||archived||connectionSync!=='ready'||presetWork!=='idle'
@@ -265,12 +272,17 @@ function App(){
   function canLeaveLibrary(){
     return !libraryDirty.current&&!presetsDirty.current||window.confirm(tr('Discard unsaved changes?','Descartar alterações não salvas?'))
   }
+  function canLeaveMemory(){
+    return !memorySavingNow.current&&(!memoryDirty.current||window.confirm(tr('Discard unsaved memory edits?',
+      'Descartar as edições não salvas da memória?')))
+  }
   function rememberChatScroll(el:HTMLDivElement){
     if(view)chatScroll.current={branch:view.guard.branch,top:el.scrollTop,
       follow:el.scrollHeight-el.scrollTop-el.clientHeight<120}
   }
   function navigate(next:Route,confirmed=false){
-    if(reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||(!confirmed&&next!==route&&!canLeaveLibrary()))return false
+    if(reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||
+      (!confirmed&&next!==route&&(!canLeaveLibrary()||!canLeaveMemory())))return false
     if(next!==route)setSearchTarget(undefined)
     if(route==='chat'&&next!=='chat'&&feed.current){
       rememberChatScroll(feed.current)
@@ -346,14 +358,16 @@ function App(){
     setMenu(false);setMessageMenu(undefined);setMessage('');setFailed(undefined);setCompletedAttempt(undefined);setInspection(undefined);setLastPlan(false);setQuick(false)
     if(!preserveDraft)setText('')
   }
-  async function change(branch:string,preserveDraft=false) {
+  async function change(branch:string,preserveDraft=false,memoryChecked=false) {
     if(presetWorkNow.current!=='idle')return
+    if(branch!==view?.guard.branch&&!memoryChecked&&!canLeaveMemory())return
     clearChat(preserveDraft)
     try {await refresh(branch)}catch(e){report(e)}
   }
   async function create(value:string,sample=false,withoutPreset=false){
+    if(!canLeaveMemory())return
     const {branch}=await api<{branch:string}>('chats',{key:key(),title:value,...(sample?{sample:true}:{}),...(withoutPreset?{presetFree:true}:{})})
-    await change(branch)
+    await change(branch,false,true)
     navigate('chat')
     close()
     requestAnimationFrame(()=>input.current?.focus())
@@ -433,7 +447,9 @@ function App(){
   useEffect(()=>{
     if(menu)navClose.current?.focus()
     if(detailsDrawer)detailsClose.current?.focus()
-    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]')&&(menu||detailsDrawer))closeDrawer()}
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'&&!event.isComposing&&!document.querySelector('dialog[open]')&&(menu||detailsDrawer))closeDrawer()
+    }
     const width=matchMedia('(max-width: 900px)')
     const closeOnDesktop=()=>{if(mode==='studio'&&!width.matches){setMenu(false);setDetailsDrawer(false)}}
     window.addEventListener('keydown',escape)
@@ -447,7 +463,7 @@ function App(){
     const pop=()=>{
       const next=readRoute()
       if(next===route)return
-      if(resumingSearch.current||reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||!canLeaveLibrary()){history.replaceState(null,'','#'+route);return}
+      if(resumingSearch.current||reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||!canLeaveLibrary()||!canLeaveMemory()){history.replaceState(null,'','#'+route);return}
       if(route==='chat'&&next!=='chat'&&feed.current){
         rememberChatScroll(feed.current)
       }
@@ -462,7 +478,7 @@ function App(){
       setMenu(false)
       setDetailsDrawer(false)
     }
-    const unload=(event:BeforeUnloadEvent)=>{if(libraryDirty.current||presetsDirty.current||presetWorkNow.current==='writing')event.preventDefault()}
+    const unload=(event:BeforeUnloadEvent)=>{if(libraryDirty.current||presetsDirty.current||memoryDirty.current||memorySavingNow.current||presetWorkNow.current==='writing')event.preventDefault()}
     window.addEventListener('beforeunload',unload)
     window.addEventListener('popstate',pop)
     window.addEventListener('hashchange',pop)
@@ -470,11 +486,12 @@ function App(){
   },[route,reviewing,language,view?.guard.branch,dialog])
   async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content=''){
     if(!view||generationLocked)return
+    if((op==='edit'||op==='fork')&&!canLeaveMemory())return
     const sequence=refreshSequence.current
     try {
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
       if(sequence!==refreshSequence.current)return
-      await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'));close()
+      await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'),true);close()
     }catch(e){
       if(sequence!==refreshSequence.current)return
       report(e)
@@ -484,6 +501,7 @@ function App(){
   function showBlocked(error:unknown){
     if(error instanceof RequestError&&error.inspection?.status==='blocked'){
       setReview(undefined);setInspection(error.inspection);setLastPlan(false);setDialog('prompt')
+      if(error.inspection.diagnostics?.some(item=>item.code==='manual-memory-overflow'))setMessage(labels['manual-memory-overflow']!)
     }
   }
   async function prepare(retryTurn?:string){
@@ -895,6 +913,13 @@ function App(){
     setViewStatus('ready')
     setView(next)
   }
+  function acceptMemory(branch:string,receipt:ManualMemoryReceipt){
+    inspectedDraft.current=undefined
+    setInspection(undefined);setLastPlan(false);setQuick(false);setQuickData(undefined)
+    setView(current=>current?.guard.branch===branch&&current.session&&
+      current.session.configuration.number<=receipt.configuration.number?{...current,manualMemory:receipt.memory,
+        session:{...current.session,configuration:receipt.configuration}}:current)
+  }
   function closePresets(){
     if(presetWorkNow.current==='writing'||!canLeaveLibrary())return
     presetsDirty.current=false
@@ -918,7 +943,7 @@ function App(){
   }
   async function chooseSearch(target:SearchDestination){
     if(searchBlocked||presetWorkNow.current!=='idle'||sync.current!=='ready'||controller.current||resumingSearch.current)return
-    if(!canLeaveLibrary())return
+    if(!canLeaveLibrary()||!canLeaveMemory())return
     if(route==='settings'&&!window.confirm(tr('Leave settings? Unsaved edits will be lost.',
       'Sair das configurações? Alterações não salvas serão perdidas.')))return
     if(target.route==='chat'){
@@ -1228,6 +1253,11 @@ function App(){
       <div className="detailHeading"><Icon name="details"/><h2>{detailsTitle}</h2>
         <button ref={detailsClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
+      {route==='chat'&&view.session&&(detailsDrawer||memoryDirty.current||memorySaving)&&
+        <Suspense fallback={null}><ManualMemory key={view.guard.branch} view={{...view,session:view.session}}
+          branch={current&&(branchName(current)||t.main)||view.guard.branch} t={tr} hidden={!detailsDrawer}
+          blocked={generationLocked||viewStatus!=='ready'||!!review||!!view.candidate} dirty={markMemoryDirty} saving={markMemorySaving}
+          acknowledge={receipt=>acceptMemory(view.guard.branch,receipt)} reload={()=>refresh(view.guard.branch)}/></Suspense>}
       {route==='chat'&&detailsDrawer&&(viewStatus==='ready'?
         <Suspense fallback={<p role="status">{tr('Loading scene...','Carregando cena...')}</p>}>
           <SceneDashboard key={view.guard.branch} view={view} prefs={prefs} t={tr} busy={!!run}

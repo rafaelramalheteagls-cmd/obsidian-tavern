@@ -1,4 +1,5 @@
 import { ensure, fallback, type TokenEstimator, type Mode, type Message, type Revision } from '@tavern/core'
+import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manual-memory.ts'
 
 export type Block = {
   id:string; template:string; role:Message['role']; place:'before'|'depth'|'tail'
@@ -8,6 +9,8 @@ export type Request = {
   estimator?:TokenEstimator; modules:readonly Block[]; order:readonly string[]; values:Readonly<Record<string,string>>
   history:readonly Revision[]; mode:Mode; prefix:string; contextLimit:number; output:number; margin:number
   retainAll?:boolean
+  manualMemory?:ManualMemoryInput
+  inputCeiling?:number
 }
 type Unit = Message & {id:string; place:Block['place']|'history'; index:number; depth:number; order:number; priority:number; required:boolean}
 type Trace = {id:string; reason:string; cost:number; position:number|null; depth:number|null}
@@ -27,7 +30,7 @@ export function expand(template:string, values:Request['values']) {
 export function compile(r:Request) {
   ensure([r.contextLimit,r.output,r.margin].every(n=>Number.isSafeInteger(n) && n>=0) && r.output>0,'invalid-budget')
   const counter=r.estimator??fallback
-  const remaining = r.contextLimit-r.output-r.margin
+  const remaining = Math.min(r.contextLimit-r.output-r.margin,r.inputCeiling??Infinity)
   const definitions = new Map(r.modules.map(m=>[m.id,m]))
   ensure(definitions.size === r.modules.length && definitions.size <= 128 &&
     r.order.length === definitions.size && new Set(r.order).size === definitions.size,'invalid-order')
@@ -38,6 +41,9 @@ export function compile(r:Request) {
     trace.set(u.id,{id:u.id,cost:counter.message(u),reason:'included',position:null,depth:u.place==='depth'?u.depth:null})
     units.push(u)
   }
+  const memory=r.manualMemory&&manualMemoryMessage(r.manualMemory)
+  if(memory)add({...memory,id:manualMemoryId,place:'before',index:-1,depth:0,order:0,priority:0,required:true})
+  else if(r.manualMemory)trace.set(manualMemoryId,{id:manualMemoryId,reason:r.manualMemory.reason,cost:0,position:null,depth:null})
   r.order.forEach((id,index)=>{
     const m = definitions.get(id)
     ensure(m,'missing-module')
@@ -65,7 +71,7 @@ export function compile(r:Request) {
     // Only the built-in estimator guarantees additive per-message costs.
     cost = counter===fallback ? cost-trace.get(unit.id)!.cost : counter.input(units.filter(x=>!omitted.has(x.id)))
   }
-  ensure(r.retainAll||cost<=remaining,'context-overflow')
+  ensure(memory||r.retainAll||cost<=remaining,'context-overflow')
   const group = (place:Unit['place'])=>units.filter(u=>u.place===place && !omitted.has(u.id))
   const history = group('history')
   const injections = group('depth').sort((a,b)=>a.order-b.order || a.index-b.index)
@@ -79,12 +85,13 @@ export function compile(r:Request) {
     if (history[i]) ordered.push(history[i]!)
   }
   ordered.push(...group('tail'))
+  const blocked=!!memory&&!r.retainAll&&cost>remaining
   const messages = ordered.map(({id,role,content},position)=>{
-    trace.get(id)!.position = position
+    if(!blocked)trace.get(id)!.position = position
     return {role,content}
   })
   ensure(counter.input(messages) === cost,'ledger-mismatch')
-  return {messages,trace:[...trace.values()],mode:r.mode,
+  return {messages:blocked?[]:messages,trace:[...trace.values()],mode:r.mode,...(blocked?{memoryOverflow:true as const}:{}),
     budget:{input:cost,contextLimit:r.contextLimit,output:r.output,margin:r.margin,counter:counter.id}}
 }
 
@@ -95,4 +102,5 @@ export {allocateBudget,historyBudgetUnits,strictBudget,type BudgetUnit} from './
 
 
 export {compileBound,contextSlots} from './bound.ts'
+export {manualMemoryId} from './manual-memory.ts'
 export type {BoundResult,BoundTrace,BoundDiagnostic,ContextProjection,ContextSlot} from './bound.ts'
