@@ -92,7 +92,9 @@ test('no narrative or grammar permit can cross operations, change the body or re
   const signal=new AbortController().signal
   const gateway=new ProductionGateway(p,io.unlock,permit)
   const chat=new ProductionGateway(p,io.unlock,{...permit,operation:'chat'})
+  const translation=new ProductionGateway(p,io.unlock,{...permit,operation:'writing-translation'})
   for(const events of [gateway.generate(request,signal),chat.grammar(request,signal),
+    translation.grammar(request,signal,'writing-natural'),translation.grammar(request,signal),
     gateway.grammar({...request,output:32},signal),gateway.grammar(request,signal)]){
     let last
     for await(const event of events)last=event
@@ -130,6 +132,65 @@ test('checks actor, operation, binding, consent, expiry, draft, configuration an
   f.app.execute('fixture',{op:'begin',guard:input.guard,mode:'normal',text:'new turn',key:'next'})
   await expect(confirm(branch)).rejects.toThrow()
   expect(io.lookup).not.toHaveBeenCalled()
+})
+
+test('advanced reviews bind exact language and mode, and send only projected prose once',async()=>{
+  const f=setup()
+  const input={...f.input,operation:'writing-translation',sourceLanguage:'pt-BR',targetLanguage:'en',
+    text:'Aeltharyn chegou cedo!\r\n{{private macro}}\r\nOutra pessoa saiu.'}
+  const confirm=(changes:object={})=>{
+    const review=f.service.review(f.actor,input)
+    return f.confirm({input:{...input,...changes},key:review.key,consent:'confirmed-free'})
+  }
+  for(const changes of [{sourceLanguage:'en',targetLanguage:'pt-BR'},{targetLanguage:'pt-BR'},
+    {operation:'writing-natural',sourceLanguage:undefined,targetLanguage:undefined}]){
+    await expect(confirm(changes)).rejects.toThrow()
+  }
+  expect(io.request).not.toHaveBeenCalled()
+  const review=f.service.review(f.actor,input)
+  expect(JSON.parse(review.payload)).toEqual({sourceLanguage:'pt-BR',targetLanguage:'en',blocks:[
+    {id:1,text:'[[TAVERN_1]] chegou cedo!'},{id:2,text:'Outra pessoa saiu.'}
+  ]})
+  const proposal={block:1,original:'[[TAVERN_1]] chegou cedo!',replacement:'[[TAVERN_1]] arrived early!'}
+  simulate(JSON.stringify({proposals:[proposal]}))
+  const request={input,key:review.key,consent:'confirmed-free'}
+  const state=f.repo.read()
+  await expect(f.confirm(request)).resolves.toMatchObject({proposals:[proposal],requests:1})
+  await expect(f.confirm(request)).rejects.toThrow('authorization-required')
+  expect(io.request).toHaveBeenCalledTimes(1)
+  const transmitted=io.request.mock.results[0]!.value.body
+  expect(transmitted).toBe(review.requestBody)
+  const wire=JSON.parse(transmitted)
+  expect(wire.messages[1].content).toBe(review.payload)
+  expect(JSON.stringify(wire)).not.toMatch(/Aeltharyn|private macro|Private story/)
+  expect(f.repo.read()).toEqual(state)
+  expect(f.profiles.catalog().selected).toBe(f.rp.id)
+})
+
+test('parses mode-specific output and rejects malformed learning, block markers and partial output',async()=>{
+  const f=setup()
+  const correction={block:1,original:'They is',replacement:'They are'}
+  const prose={...f.input,text:'They is here, Aeltharyn.'}
+  const learning={...prose,operation:'writing-learning',explanationLanguage:'pt-BR'}
+  const natural={...prose,operation:'writing-natural'}
+  const contextual={...prose,operation:'writing-context-grammar'}
+  const labeled={...correction,explanation:'O sujeito está no plural.'}
+  const proposal={block:1,original:'They is here, [[TAVERN_1]].',replacement:'They are already here, [[TAVERN_1]].'}
+  for(const [input,body,expected,finish] of [
+    [learning,{corrections:[labeled]},{proposals:[labeled]},'stop'],
+    [learning,{corrections:[correction]},{error:'invalid-response'},'stop'],
+    [learning,{corrections:[{...labeled,explanation:'<script>bad</script>'}]},{error:'invalid-response'},'stop'],
+    [contextual,{corrections:[labeled]},{error:'invalid-response'},'stop'],
+    [contextual,{corrections:[correction]},{proposals:[correction]},'stop'],
+    [natural,{proposals:[proposal]},{proposals:[proposal]},'stop'],
+    [natural,{proposals:[{...proposal,replacement:'They are already here.'}]},{error:'invalid-response'},'stop'],
+    [natural,{proposals:[proposal]},{error:'context-overflow'},'length']
+  ] as const){
+    simulate(JSON.stringify(body),finish)
+    const review=f.service.review(f.actor,input)
+    await expect(f.confirm({input,key:review.key,consent:'confirmed-free'})).resolves.toMatchObject(expected)
+  }
+  expect(io.request).toHaveBeenCalledTimes(8)
 })
 test.each(['owner-validation.json','owner-validation.lock','first-nim-attempt.lock','second-nim-streaming.lock'])(
   'refuses restricted roots even if %s appears after review',async file=>{

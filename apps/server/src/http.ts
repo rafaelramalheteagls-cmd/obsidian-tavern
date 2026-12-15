@@ -157,8 +157,9 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       api.get('/workspace/preferences',async()=>workspace)
       api.post('/workspace/preferences',async req=>{
         const next=workspacePreferences.parse(req.body)
-        // A legacy full-preference write has no knowledge of the profile library.
+        // Legacy full-preference writes omit fields they cannot manage.
         if(!next.appearance&&workspace?.appearance)next.appearance=workspace.appearance
+        if(!next.writingDictionary&&workspace?.writingDictionary)next.writingDictionary=workspace.writingDictionary
         return saveWorkspace(workspacePath,next)
       })
     }

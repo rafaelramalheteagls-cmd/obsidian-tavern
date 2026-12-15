@@ -3,6 +3,7 @@ import type {OmpContract,OmpContinuation} from './omp.ts'
 import {modelReference,parameters} from './models.ts'
 import type {BudgetLedger,EffectiveModel,ModelSession} from './models.ts'
 import type {InspectorArtifact,InspectorProjection} from './inspector.ts'
+import {keyOf,validWord,wordLimit} from './writing.ts'
 export * from './models.ts'
 export * from './inspector.ts'
 
@@ -160,8 +161,13 @@ export const appearanceLibrary=z.strictObject({
   return ids.size===profiles.length&&(builtin?!applied:ids.has(active)&&!!applied)
 })
 export type AppearanceLibrary=z.infer<typeof appearanceLibrary>
+const protectedWordList=z.array(z.string().refine(validWord)).max(wordLimit)
+  .refine(words=>new Set(words.map(keyOf)).size===words.length)
+const writingDictionary=z.strictObject({'pt-BR':protectedWordList,'en-US':protectedWordList,'en-GB':protectedWordList})
+export type WritingDictionary=z.infer<typeof writingDictionary>
 export const workspacePreferences=z.strictObject({
   appearance:appearanceLibrary.optional(),
+  writingDictionary:writingDictionary.optional(),
   left:z.int().min(0).max(3),right:z.int().min(0).max(3),
   leftOpen:z.boolean(),rightOpen:z.boolean(),focus:z.boolean(),
   narrative:z.enum(['narrow','standard','wide']),accessExpanded:z.boolean(),language:locale,
@@ -312,10 +318,31 @@ export const grammarInput=z.strictObject({
   guard,session:id,configuration:id,text:z.string().min(1).max(8000).regex(/^[^\uD800-\uDFFF]+$/u),
   locale:z.enum(['pt-BR','en-US','en-GB']),dictionary:z.array(z.string().min(1).max(48)).max(100)
 })
+const aiLanguage=z.enum(['pt-BR','en'])
+export const writingInput=z.discriminatedUnion('operation',[
+  grammarInput,
+  grammarInput.extend({operation:z.literal('writing-context-grammar')}),
+  grammarInput.extend({operation:z.literal('writing-learning'),explanationLanguage:aiLanguage}),
+  grammarInput.extend({operation:z.literal('writing-natural')}),
+  grammarInput.extend({operation:z.literal('writing-translation'),sourceLanguage:aiLanguage,targetLanguage:aiLanguage})
+]).refine(input=>input.operation!=='writing-translation'||input.sourceLanguage!==input.targetLanguage)
+export type WritingInput=z.infer<typeof writingInput>
+const writingOperation=z.enum(['writing-grammar','writing-context-grammar','writing-learning','writing-natural','writing-translation'])
 export const grammarConfirm=z.strictObject({
-  input:grammarInput,key:z.uuid(),consent:billingConsent
+  input:writingInput,key:z.uuid(),consent:billingConsent
 })
-export const grammarCancel=z.strictObject({operation:grammarOperation,key:z.uuid()})
+export const grammarCancel=z.strictObject({operation:writingOperation,key:z.uuid()})
 export const grammarResponse=z.strictObject({corrections:z.array(z.strictObject({
   original:z.string().min(1).max(120),replacement:z.string().min(1).max(120)
+})).max(16)})
+const anchoredCorrection=z.strictObject({
+  block:z.int().positive(),original:z.string().min(1).max(120),replacement:z.string().min(1).max(120)
+})
+export const contextualResponse=z.strictObject({corrections:z.array(anchoredCorrection).max(16)})
+export const learningResponse=z.strictObject({corrections:z.array(anchoredCorrection.extend({
+  explanation:z.string().min(1).max(240).refine(text=>text===text.trim()&&
+    /^[\p{Script=Latin}\p{M}0-9 .,!?;:…“”‘’'"—–()-]+$/u.test(text)&&/\p{Script=Latin}/u.test(text))
+})).max(16)})
+export const blockResponse=z.strictObject({proposals:z.array(z.strictObject({
+  block:z.int().positive(),original:z.string().min(1).max(600),replacement:z.string().min(1).max(600)
 })).max(16)})

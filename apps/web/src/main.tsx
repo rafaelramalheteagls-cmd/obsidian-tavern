@@ -54,7 +54,7 @@ function Modal({title,close,children,workspace=false,busy=false,className}:{titl
   </dialog>
 }
 function App(){
-  const {prefs,update,reset,commit,status:workspaceStatus,load:loadWorkspace}=useWorkspacePreferences()
+  const {prefs,update,reset,commit,status:workspaceStatus,load:loadWorkspace,saveDictionary}=useWorkspacePreferences()
   const language=prefs.language
   const setLanguage=(value:string)=>update('language',value==='pt-BR'?'pt-BR':'en')
   const t=language==='en'?en:pt
@@ -1207,6 +1207,7 @@ function App(){
             <button title={denied('impersonate')} disabled={generationLocked||!allowed('impersonate')||!!text} className="draft" onClick={()=>void send('impersonate')}><Icon name="spark"/>{draftLabel}</button>
             <WritingControl key={JSON.stringify([view.guard.branch,view.guard.epoch,view.guard.head,view.session?.id,configuration])}
               text={text} input={input} composing={composing} t={tr} catalog={catalog}
+              savedDictionary={prefs.writingDictionary} saveDictionary={saveDictionary}
               context={view.session?{guard:view.guard,session:view.session.id,configuration:view.session.configuration.id}:undefined}
               disabled={ime||generationLocked||!!review||!!view.candidate||viewStatus!=='ready'||!!dialog||selectingProfile}
               change={value=>{if(feed.current)rememberChatScroll(feed.current);setText(value)}}/>

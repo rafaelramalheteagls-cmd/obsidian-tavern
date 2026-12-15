@@ -1,5 +1,5 @@
 import type { Connection } from '@tavern/contracts'
-import { ProductionGateway, type Permit } from '@tavern/provider-gateway'
+import { ProductionGateway,isWritingOperation,type Permit } from '@tavern/provider-gateway'
 import { ensure,type TokenEstimator } from '@tavern/core'
 import { Profiles } from './profiles.ts'
 import { unlock } from './vault.ts'
@@ -31,7 +31,7 @@ export function productionGrammar(root:string,permit:import('@tavern/provider-ga
   effective:Connection,verify:()=>void,counter:TokenEstimator){
   const profiles=new Profiles(root)
   const saved=()=>{
-    ensure(permit.operation==='writing-grammar'&&permit.expires>Date.now()&&permit.bodyHash,'authorization-required')
+    ensure(isWritingOperation(permit.operation)&&permit.expires>Date.now()&&permit.bodyHash,'authorization-required')
     const profile=profiles.catalog().profiles.find(item=>item.id===permit.profileId)
     ensure(profile&&profile.model===permit.model&&profile.base===permit.base,'stale')
     verify()
