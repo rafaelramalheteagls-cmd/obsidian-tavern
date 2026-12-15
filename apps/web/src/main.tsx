@@ -1206,7 +1206,8 @@ function App(){
           <div className="composerRow">
             <button title={denied('impersonate')} disabled={generationLocked||!allowed('impersonate')||!!text} className="draft" onClick={()=>void send('impersonate')}><Icon name="spark"/>{draftLabel}</button>
             <WritingControl key={JSON.stringify([view.guard.branch,view.guard.epoch,view.guard.head,view.session?.id,configuration])}
-              text={text} input={input} composing={composing} t={tr}
+              text={text} input={input} composing={composing} t={tr} catalog={catalog}
+              context={view.session?{guard:view.guard,session:view.session.id,configuration:view.session.configuration.id}:undefined}
               disabled={ime||generationLocked||!!review||!!view.candidate||viewStatus!=='ready'||!!dialog||selectingProfile}
               change={value=>{if(feed.current)rememberChatScroll(feed.current);setText(value)}}/>
             {run?<button className="primary stop" onClick={()=>{

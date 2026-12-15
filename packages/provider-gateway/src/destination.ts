@@ -27,7 +27,9 @@ export function publicAddress(addresses:string[]) {
 }
 export type Milestone='dnsStart'|'dnsResolved'|'tcpConnected'|'tlsSecure'|'bodyWritten'|'headers'|'firstBodyByte'|'firstSse'|'doneMarker'
 export type Observe=(event:Milestone)=>void
-export type Permit = Readonly<{base:string;profileId:string;model:string;operation:'models'|'test'|'chat';expires:number;bodyHash?:string;transient?:boolean}>
+type DestinationGrant={base:string;profileId:string;model:string;expires:number}
+export type Permit = Readonly<DestinationGrant & {operation:'models'|'test'|'chat';bodyHash?:string;transient?:boolean}>
+export type GrammarPermit = Readonly<DestinationGrant & {operation:'writing-grammar';bodyHash:string;transient?:false}>
 export async function remoteRequest(base:string,path:'/models'|'/chat/completions',key:string|null,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe) {
   const url=destination(base)
   signal.throwIfAborted()

@@ -24,3 +24,26 @@ export function production(root:string,permit:Permit,check?:(p:Connection)=>void
     return unlock(root,snapshot)
   },permit,counter)
 }
+
+// A separate constructor keeps the selected-profile rule above unconditional.
+// Recheck even keyless bindings and recheck after DNS before opening a socket.
+export function productionGrammar(root:string,permit:import('@tavern/provider-gateway').GrammarPermit,
+  effective:Connection,verify:()=>void,counter:TokenEstimator){
+  const profiles=new Profiles(root)
+  const saved=()=>{
+    ensure(permit.operation==='writing-grammar'&&permit.expires>Date.now()&&permit.bodyHash,'authorization-required')
+    const profile=profiles.catalog().profiles.find(item=>item.id===permit.profileId)
+    ensure(profile&&profile.model===permit.model&&profile.base===permit.base,'stale')
+    verify()
+    return profile
+  }
+  const initial=saved()
+  ensure(effective.id===initial.id&&effective.model===initial.model&&effective.base===initial.base&&
+    effective.auth===initial.auth&&effective.contextLimit<=initial.contextLimit&&effective.maxOutput<=initial.maxOutput&&
+    effective.timeoutMs<=initial.timeoutMs&&effective.supported.every(k=>initial.supported.includes(k)),'stale')
+  return new ProductionGateway(effective,()=>{
+    const current=saved()
+    if(current.auth==='keyless'||current.auth==='optional'&&!current.provisioned)return null
+    return unlock(root,current)
+  },permit,counter,event=>{if(event==='dnsResolved')saved()})
+}

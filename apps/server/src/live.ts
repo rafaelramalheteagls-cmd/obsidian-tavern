@@ -28,6 +28,7 @@ export class LiveReviews {
     const path=join(root,'owner-validation.json')
     if(existsSync(path))this.scope=JSON.parse(readFileSync(path,'utf8'))
   }
+  get awaitingApproval(){return !!this.pending&&this.pending.expires>this.now()}
   clear(){this.pending=undefined}
   dismiss(owner:string,input:unknown){
     const {key,revision}=approval.parse(input)

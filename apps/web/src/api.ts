@@ -12,9 +12,9 @@ async function checked(r:Response) {
   }
   return r
 }
-export async function api<T>(path:string,body?:unknown):Promise<T> {
+export async function api<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T> {
   const response = await checked(await fetch('/api/'+path,body===undefined?{}:
-    {method:'POST',headers:headers(),body:JSON.stringify(body)}))
+    {method:'POST',headers:headers(),body:JSON.stringify(body),...(signal?{signal}:{})}))
   return response.json()
 }
 export async function pair() {
