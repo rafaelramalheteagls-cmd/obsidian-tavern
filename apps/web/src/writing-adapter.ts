@@ -1,6 +1,7 @@
-import {checkInput,validate,type WritingAdapter} from './spelling.ts'
+import {checkInput,locales,validate,type WritingAdapter} from './spelling.ts'
 
 export const localWriting:WritingAdapter={
+  languages:locales,
   capabilities:['spelling'],
   async check(input,signal){
     checkInput(input)

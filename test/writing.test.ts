@@ -26,7 +26,7 @@ it('uses different SCOWL dialects without claiming grammar support',()=>{
 it('protects whole opaque structures and locale words, including multiline RP syntax',()=>{
   const tick=String.fromCharCode(96)
   const text=['/send lantren','  /roll lantren','    lantren','{{macro','lantren','}}',
-    '<obs_world>','Place: lantren','</obs_world>',tick.repeat(3)+'js','lantren',tick.repeat(3),
+    '<obs_world>','Place: lantren','</obs_world><obs_time>','Bell: lantren','</obs_time>', 'lantren.invalid',tick.repeat(3)+'js','lantren',tick.repeat(3),
     tick+'inline','lantren'+tick,'[lantren](https://example.invalid)','www.invalid/lantren',
     'AELTHARYN half-elf **lantren**','~~~','lantren'].join('\r\n')
   const result=run(draft(text,'en-US',['Aeltharyn']))

@@ -872,3 +872,47 @@ test('local spelling disposes stale workers on stop, close and navigation and re
   expect(f.calls).toEqual([])
   expect(f.outside).toEqual([])
 })
+
+test('local spelling enforces the real deadline and the composer limit and discards results after draft changes',async({page,f,context})=>{
+  await choose(page,'Lantern Dispatch')
+  const writes=observeWrites(page)
+  const modal=spelling(page)
+  const composer=input(page)
+  const held=gate()
+  let loads=0
+  await context.route('**/spelling/en-US.dic',async route=>{
+    if(++loads===1)await held.promise
+    await route.continue().catch(()=>{})
+  })
+  const draft='knigt '+('the '.repeat(1998))+'  '
+  expect(draft.length).toBe(8000)
+  await composer.fill(draft)
+  await assistant(page).click()
+  const closed=page.waitForEvent('worker',{timeout:8000}).then(worker=>worker.waitForEvent('close',{timeout:15000}))
+  try{
+    await checkWords(page)
+    await expect(modal.getByRole('alert')).toContainText('timed out',{timeout:15000})
+    await closed
+    expect(loads).toBe(1)
+  }finally{held.resolve()}
+  await checkWords(page)
+  await button(page,'Accept all pending').click()
+  await expect(modal.getByRole('alert')).toContainText('8,000')
+  await expect(button(page,'Apply to draft')).toBeDisabled()
+  await button(page,'Cancel').click()
+  expect(await composer.inputValue()).toBe(draft)
+  await composer.fill('lantren')
+  await assistant(page).click()
+  await checkWords(page)
+  // Simulate a controlled input update from outside the modal.
+  await composer.evaluate(el=>{
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(el,'newer draft')
+    el.dispatchEvent(new InputEvent('input',{bubbles:true}))
+  })
+  await expect(modal).toHaveCount(0)
+  await expect(composer).toHaveValue('newer draft')
+  await expect(button(page,'Undo spelling')).toHaveCount(0)
+  expect(writes).toEqual([])
+  expect(f.calls).toEqual([])
+  expect(f.outside).toEqual([])
+})
