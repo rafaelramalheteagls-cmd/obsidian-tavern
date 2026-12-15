@@ -1,7 +1,7 @@
 import {useMemo,useState} from 'react'
 import type {Inspection,InspectorMessage,InspectorSource} from '@tavern/contracts'
 import {diagnosticText} from './CompilationStatus.tsx'
-import {redactCopiedText} from './inspector-export.ts'
+import {copyablePromptText,redactCopiedText} from './inspector-export.ts'
 import type {Translator} from './workspace.tsx'
 
 type Row=Inspection['trace'][number]
@@ -23,10 +23,17 @@ const reasons:Record<string,[string,string]>={
   conflict:['Suppressed by conflict','Suprimido por conflito'],dependency:['Required dependency inactive','Dependência obrigatória inativa'],
   empty:['Empty','Vazio'],unavailable:['Unavailable','Indisponível'],'macro-only':['Macro-only module','Módulo somente de macro'],
   'impersonate-context':['Excluded from player draft','Excluído do rascunho do jogador'],
-  'implicit-history':['History anchor','Âncora de histórico']
+  'implicit-history':['History anchor','Âncora de histórico'],
+  'anchor-excluded':['Anchor outside the generation history','Âncora fora do histórico da geração'],
+  impersonate:['Excluded from player draft','Excluída do rascunho do jogador'],
+  'tracker-repair':['Excluded from tracker repair','Excluída do reparo de rastreadores']
 }
 export const categoryName=(value:string,t:Translator)=>categories[value]?t(...categories[value]!):value
 export const reasonName=(value:string,t:Translator)=>reasons[value]?t(...reasons[value]!):value
+export function MemoryProvenance({memory,t}:{memory:NonNullable<Inspection['manualMemory']>;t:Translator}){
+  return <p>{t('Manual memory','Memória manual')} · {reasonName(memory.reason,t)}<br/>
+    {t('Revision','Revisão')} <code>{memory.revision}</code><br/>{t('Anchor','Âncora')} <code>{memory.anchor}</code></p>
+}
 export function roleName(role:string,t:Translator){
   return role==='system'?t('System','Sistema'):role==='developer'?t('Developer','Desenvolvedor'):
     role==='user'?t('User','Usuário'):t('Assistant','Assistente')
@@ -138,10 +145,13 @@ export function MessageViews({inspection,t,query,mode,setMode,copy}:{inspection:
     {!canCopy?<p>{t('No exact message sequence is available for this artifact.','Este artefato não inclui uma sequência exata de mensagens.')}</p>:<>
       <div className="inspectCopyTools">
         <p>{t('Copies include visible narrative and redact recognized key patterns.','As cópias incluem a narrativa visível e ocultam padrões reconhecidos de chaves.')}</p>
-        <button className="outline" type="button" onClick={()=>copy(JSON.stringify(canonical.map(message=>({...message,content:redactCopiedText(message.content)})),null,2))}>{t('Copy compiled message array','Copiar lista de mensagens compiladas')}</button>
+        {inspection.manualMemory?.reason==='included'&&<p>{t('Copies omit messages containing manual memory.','As cópias omitem mensagens que contêm memória manual.')}</p>}
+        <button className="outline" type="button" onClick={()=>copy(JSON.stringify(canonical.map((message,index)=>
+          ({...message,content:copyablePromptText(message.content,pro?.canonicalSources?.[index])})),null,2))}>
+          {t('Copy compiled message array','Copiar lista de mensagens compiladas')}</button>
         {request&&<button className="outline" type="button" onClick={()=>copy(JSON.stringify({
           ...Object.fromEntries(Object.entries(request.parameters).map(([key,value])=>[key,typeof value==='string'?redactCopiedText(value):value])),
-          messages:projected.map(message=>({...message,content:redactCopiedText(message.content)}))
+          messages:projected.map((message,index)=>({...message,content:copyablePromptText(message.content,pro?.projectedSources?.[index])}))
         },null,2))}>
           {t('Copy redacted projected request','Copiar solicitação projetada sem segredos')}</button>}
       </div>
@@ -183,7 +193,7 @@ function MessageCard({item,index,sources,modules,cost,copy,t,open}:{item:Inspect
         {row?.placement?' · '+row.placement:''}{row?.depth!==undefined&&row.depth!==null?' · '+t('Depth','Profundidade')+' '+row.depth:''}</div>
     })}</div>}
     <p className="inspectMessageText" dir="auto">{item.content}</p>
-    <button className="outline" type="button" onClick={()=>copy(redactCopiedText(item.content))}>{t('Copy message','Copiar mensagem')} {index+1}</button>
+    <button className="outline" type="button" onClick={()=>copy(copyablePromptText(item.content,sources))}>{t('Copy message','Copiar mensagem')} {index+1}</button>
   </details>
 }
 export function Activation({inspection,t,query,jump}:{inspection:Inspection;t:Translator;query:string;jump:(position:number)=>void}){

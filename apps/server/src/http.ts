@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import {GrammarService} from './grammar.ts'
 import { OwnerAccess } from './access.ts'
-import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,
+import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
-import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,type Gateway,type Repository } from '@tavern/core'
+import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import {retryableTurn} from '@tavern/chat-engine'
 import { retrieve } from '@tavern/memory-engine'
 import { existsSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
@@ -21,7 +21,7 @@ import {gatewaySettings,profileSettings} from './bound-planner.ts'
 import {CompilationBlocked,prepareGeneration,requireDispatchable} from './prepare-generation.ts'
 
 import { LiveReviews } from './live.ts'
-import {ChronicleService,historicalSpeakers,summarizeSession} from './chronicles.ts'
+import {ChronicleService,historicalSpeakers,manualMemoryView,summarizeSession} from './chronicles.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {classifyOmpContinuation,missingNexusPlan,nexusEvidence,parseOmp,rewrapNexusContinuity} from '@tavern/core'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
@@ -310,6 +310,22 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       return result
     })
     api.post('/sessions/resume',async req=>chronicles.resume(req.body))
+    api.post('/sessions/manual-memory',{bodyLimit:64*1024},async req=>{
+      const result=chronicles.saveMemory(req.body)
+      lastPlans.delete(session(req).owner)
+      return result
+    })
+    api.post('/sessions/manual-memory/estimate',{bodyLimit:64*1024},async req=>{
+      const {guard,expectedConfiguration,text}=manualMemoryEstimate.parse(req.body)
+      const view=app.view(guard.branch)
+      ensure(matches(view.guard,guard)&&view.configuration?.id===expectedConfiguration,'stale')
+      ensure(validManualMemoryText(text),'invalid-text')
+      const {settings}=inspectionSettings()
+      const context={...view,actor:'guide',operation:'normal' as const,mode:'normal' as const,compilation:undefined,
+        base:guard.head,prefix:'',resumed:false,memories:[]}
+      const estimator=(settings.resolve?.(context)??settings).estimator
+      return {tokens:estimator.output(text)}
+    })
     api.get('/chats',async()=>{
       const s=repo.read()
       return Object.values(s.branches).map((b):ChatItem=>({
@@ -356,6 +372,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const persona=v.persona?{name:v.persona.revision.fields.name,avatar:v.persona.revision.fields.avatar,
         revision:v.persona.revision.number,source:v.persona.source}:v.persona
       const info=summarizeSession(state,req.params.branch)
+      const memory=manualMemoryView(state,v.configuration,state.branches[v.guard.branch]!)
       const {messages,openingSpeaker}=historicalSpeakers(repo,state,v.history,info)
       const history=messages.map((message,index)=>{
         const revision=v.history[index]
@@ -379,6 +396,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const ompContinue=tail&&current?.sequence?(prior&&!sameOmpShape(prior,current)?'ambiguous':
         classifyOmpContinuation(tail.text,current)):undefined
       return {...(info?{session:{...info,...(openingSpeaker?{openingSpeaker}:{})}}:{}),
+        ...(memory?{manualMemory:memory}:{}),
         ...(persona!==undefined?{persona}:{}),...(character?{character}:{}),...(candidate?{candidate}:{}),
         ...(ompContinue?{ompContinue}:{}),...(canRepair?{repairNexus:'continuity-wrappers' as const}:
           canComplete?{repairNexus:'missing-nexus' as const,...(canComplete.category?{repairCategory:canComplete.category}:{})}:{}),
@@ -397,11 +415,15 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     function localInspection(b:string,owner:string){
       const v=app.view(b)
       const recent=lastPlans.get(owner)
-      if(recent?.branch===b && recent.epoch===v.guard.epoch) return {...recent.plan,last:true,attempt:recent.attempt}
+      if(recent?.branch===b&&recent.epoch===v.guard.epoch&&recent.plan.pro.context.configuration===(v.configuration?.id??null))
+        return {...recent.plan,last:true,attempt:recent.attempt}
       const {target,settings}=inspectionSettings()
+      const state=repo.read()
+      const memory=resolveManualMemory(state,v.configuration,b,v.guard.head,'normal')
       const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',history:v.history,character:v.character,persona:v.persona,
         preset:v.preset,configuration:v.configuration,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
-        memories:retrieve(repo.read(),v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
+        ...(memory?{manualMemory:memory}:{}),
+        memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
       const resolved=settings.resolve?.(context)??settings
       const result=plan(context,resolved.contextLimit,resolved.output,resolved.estimator,resolved)
       return {...inspectArtifact(result,context,resolved,target,'preview'),last:false}
@@ -434,14 +456,17 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     api.get<{Params:{branch:string}}>('/budget/:branch',async req=>{
       const v=app.view(id.parse(req.params.branch))
       const recent=lastPlans.get(session(req).owner)
-      if(recent?.branch===v.guard.branch&&recent.epoch===v.guard.epoch)return recent.plan.budget
+      if(recent?.branch===v.guard.branch&&recent.epoch===v.guard.epoch&&
+        recent.plan.pro.context.configuration===(v.configuration?.id??null))return recent.plan.budget
       const catalog=profiles?.catalog()
       const selected=catalog?.profiles.find(p=>p.id===catalog.selected)
-      if(!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile)return null
+      const state=repo.read()
+      const manualMemory=resolveManualMemory(state,v.configuration,v.guard.branch,v.guard.head,'normal')
+      if(!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included')return null
       const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
       return plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',history:v.history,character:v.character,persona:v.persona,
         preset:v.preset,configuration:v.configuration,operation:'normal',mode:'normal',compilation:undefined,
-        memories:retrieve(repo.read(),v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
+        ...(manualMemory?{manualMemory}:{}),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
         settings.contextLimit,settings.output,settings.estimator,settings).budget
     })
     api.post('/candidate',async req=>{
@@ -504,14 +529,15 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const resume=approved?.chat?.resume
       const story=state.branches[command.guard.branch]?.story
       const configuration=story?state.sessions[story]?.configuration:undefined
-      if(prior&&(state.attempts[attempt]?.compilation||state.attempts[attempt]?.modelPlan)){
+      if(prior&&(state.attempts[attempt]?.compilation||state.attempts[attempt]?.modelPlan||state.attempts[attempt]?.manualMemoryPlan)){
         ensure(state.attempts[attempt]?.owner===owner,'key-conflict')
         return res.code(409).send({code:'duplicate'})
       }
       if(!prior)ensure(![...active.values()].some(run=>run.owner===owner),'session-busy')
       const sessionConfiguration=configuration?state.sessionConfigurations[configuration]:undefined
+      const enabledMemory=manualMemoryAt(state,sessionConfiguration,command.guard.branch)?.enabled
       const prepared=approved?.prepared??(()=>{
-        if(prior||!command.inspectionDigest&&!sessionConfiguration?.preset&&!sessionConfiguration?.model)return undefined
+        if(prior||!command.inspectionDigest&&!sessionConfiguration?.preset&&!sessionConfiguration?.model&&!enabledMemory)return undefined
         const staged=prepareGeneration(app,owner,command,modelSettings(gatewaySettings(gateway),models,undefined,tokenizers))
         return {...staged,inspection:inspectArtifact(staged.inspection,staged.context,staged.settings,{gateway},attempt)}
       })()

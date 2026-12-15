@@ -4,7 +4,7 @@ import type {OmpContract} from '@tavern/contracts/omp'
 import {api} from './api.ts'
 import {diagnosticText} from './CompilationStatus.tsx'
 import {BudgetDetails} from './BudgetDetails.tsx'
-import {categoryName,Fingerprint,modeName,reasonName,roleName,type Copy} from './InspectorSections.tsx'
+import {categoryName,Fingerprint,MemoryProvenance,modeName,reasonName,roleName,type Copy} from './InspectorSections.tsx'
 import {diagnosticName,schemaName} from './omp-copy.ts'
 import {safeInspectorExport,visibleInspectorExport} from './inspector-export.ts'
 import {AttemptDetails} from './AttemptDetails.tsx'
@@ -196,6 +196,7 @@ export function History({view,t,copy,choose,show,initial,viewedDigest}:{view:Vie
         <div><dt>{t('Provider / model','Provedor / modelo')}</dt><dd>{value.context.provider} · {value.context.model||'—'}</dd></div>
         <div><dt>{t('Session configuration','Configuração da sessão')}</dt><dd><code>{value.context.configuration??'—'}</code></dd></div>
       </dl>
+      {value.manualMemory&&<MemoryProvenance memory={value.manualMemory} t={t}/>}
       {value.digest&&<Fingerprint label="SHA-256" value={value.digest} t={t} copy={copy}/>}
       {value.inspection?<button className="outline" type="button" onClick={()=>show(value.inspection!)}>{t('View exact retained artifact','Ver artefato exato retido')}</button>:
         <p>{t('Exact historical messages and request body are unavailable.','As mensagens e o corpo exatos da solicitação anterior estão indisponíveis.')}</p>}

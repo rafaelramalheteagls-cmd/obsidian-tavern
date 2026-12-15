@@ -1,4 +1,4 @@
-import type {State,Story} from './index.ts'
+import {pathTo,type State,type Story,type Mode} from './index.ts'
 import type {PersonaBinding} from './personas.ts'
 import type {PresetBinding} from './presets.ts'
 import type {SessionModel} from './models.ts'
@@ -17,8 +17,44 @@ export type Opening={kind:'original'|'empty'}|{kind:'first'|'alternate';text:str
 export type SessionConfiguration={
   id:string;session:string;number:number;prior:string|null;created:number
   characterRevision:string|null;persona?:PersonaBinding|null;opening:Opening;preset?:PresetBinding|null;model?:SessionModel|null
+  manualMemory?:ManualMemoryChange
 }
 
+export type ManualMemoryChange={branch:string;anchor:string;text:string;enabled:boolean}
+export const manualMemoryLimit=8000
+export function validManualMemoryText(text:unknown):text is string{
+  return typeof text==='string'&&text.length<=manualMemoryLimit&&!/\p{Surrogate}/u.test(text)
+}
+
+/** Each configuration stores only its own change. A clear shadows earlier revisions. */
+export function nextConfiguration(current:SessionConfiguration,id:string,created:number):SessionConfiguration{
+  const {manualMemory:_change,...fields}=current
+  return {...fields,id,prior:current.id,number:current.number+1,created}
+}
+
+export function manualMemoryAt(state:State,configuration:SessionConfiguration|undefined,branch:string){
+  const session=state.branches[branch]?.story
+  for(let current=configuration;current&&current.session===session;current=current.prior?state.sessionConfigurations[current.prior]:undefined){
+    if(current.manualMemory?.branch===branch)return {...current.manualMemory,revision:current.id}
+  }
+}
+
+export function resolveManualMemory(state:State,configuration:SessionConfiguration|undefined,branch:string,base:string,
+  mode:Mode,repair=false){
+  const entry=manualMemoryAt(state,configuration,branch)
+  if(!entry)return undefined
+  const {anchor,revision,text,enabled}=entry
+  const reason:'tracker-repair'|'impersonate'|'empty'|'disabled'|'included'|'anchor-excluded'=
+    repair?'tracker-repair':mode==='impersonate'?'impersonate':!text?'empty':!enabled?'disabled':
+    pathTo(state,base).some(item=>item.id===anchor)?'included':'anchor-excluded'
+  return {anchor,revision,reason,...(reason==='included'?{text}:{})}
+}
+
+export function manualMemoryMetadata(memory:ReturnType<typeof resolveManualMemory>){
+  if(!memory)return {}
+  const {revision,anchor,reason}=memory
+  return {manualMemory:{revision,anchor,reason}}
+}
 
 export function ensureUnfiled(state:State,at:number){
   return state.campaigns[unfiledCampaign]??={

@@ -3,6 +3,7 @@ import {resolvePresetPlan} from './preset-plan.ts'
 import {macroRuntime,type MacroEvent,type MacroIdentity} from './macros.ts'
 import {ompContract,sameOmpShape} from './omp-contract.ts'
 import {allocateBudget,historyBudgetUnits,type BudgetUnit} from './budget.ts'
+import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manual-memory.ts'
 
 export const contextSlots=['worldInfoBefore','personaDescription','charDescription','charPersonality','scenario',
   'worldInfoAfter','dialogueExamples','chatHistory'] as const
@@ -33,6 +34,7 @@ type Request={
   readonly prefixContract?:OmpContract
   readonly trackerRepair?:NexusRecoveryPlan
   readonly historyIds?:readonly string[];readonly budgetConfig?:BudgetConfig
+  readonly manualMemory?:ManualMemoryInput
 }
 
 /** Shared macro materialization and placement for the two preset activation strategies. */
@@ -216,6 +218,14 @@ export function compileBound(request:Request):BoundResult {
       sourceRole:'assistant',effectiveRole:'assistant'}
     trace.push(line);emit(line,{role:'assistant',content:wirePrefix})
   }
+  const memory=request.manualMemory&&manualMemoryMessage(request.manualMemory)
+  if(request.manualMemory){
+    let id=manualMemoryId
+    while(definitions.has(id))id+='/context'
+    const line:BoundTrace={id,source:'manual-memory',category:'state',reason:request.manualMemory.reason,cost:0,position:null,depth:null}
+    trace.push(line)
+    if(memory)emit(line,memory,{id:manualMemoryId,category:'state'})
+  }
   for(const block of relative){
     if(block.line!==anchor){for(const message of block.messages)emit(block.line,message);continue}
     let next=0
@@ -248,7 +258,7 @@ export function compileBound(request:Request):BoundResult {
   if(!budget.messages.length)report('empty-prompt','blocked')
   if(messages.length>2048||budget.messages.some(message=>message.content.length>32000))report('message-limit','blocked')
   if(![contextLimit,output,margin].every(value=>Number.isSafeInteger(value)&&value>=0)||output<1||
-    budget.ledger.overflow)report('context-overflow','blocked')
+    budget.ledger.overflow)report(memory?'manual-memory-overflow':'context-overflow','blocked')
   const blocked=diagnostics.some(item=>item.severity==='blocked')
   if(blocked)for(const line of trace){line.position=null;delete line.positions}
   return {messages:blocked?[]:budget.messages,trace,mode,trigger:activation.trigger,status:blocked?'blocked':'compiled',

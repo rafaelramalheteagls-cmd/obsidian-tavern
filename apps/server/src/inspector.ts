@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import type {AttemptChoice,AttemptInspection,ComparisonRequest,ComparisonResult,Inspection,InspectionDifference,InspectionOptions,InspectorContext} from '@tavern/contracts'
-import {ensure,matches,parseOmp,type Attempt,type SessionConfiguration,type State} from '@tavern/core'
+import {ensure,manualMemoryMetadata,matches,parseOmp,resolveManualMemory,type Attempt,type SessionConfiguration,type State} from '@tavern/core'
 import {resolvePresetPlan,strictBudget} from '@tavern/prompt-engine'
 import {Narrative,hash} from './index.ts'
 import {historicalOmp} from './omp-history.ts'
@@ -199,9 +199,13 @@ export class InspectorHistory{
     const config:SessionConfiguration|undefined=attempt.configuration?state.sessionConfigurations[attempt.configuration]:undefined
     const presets=app.repo.readPresets?.()
     const storedRevision=plan?.binding.revision?presets?.presetRevisions[plan.binding.revision]:undefined
+    const memory=resolveManualMemory(state,config,attempt.branch,attempt.base,attempt.mode,attempt.completeTrackers)
+    const sameBranch=attempt.branch===branch
     const recorded=this.cache.get(id)
     const retained=recorded?.owner===owner?recorded:undefined
-    const context=retained?.inspection?.pro?.context??{
+    // A fork can inspect shared narrative history but does not acquire the source branch's memory.
+    const exact=sameBranch||memory?.reason!=='included'?retained?.inspection:undefined
+    const context=exact?.pro?.context??{
       session:state.branches[attempt.branch]!.story,branch:attempt.branch,configuration:attempt.configuration??null,
       character:plan?.context?.character??config?.characterRevision??null,persona:plan?.context?.persona??config?.persona?.revision??null,
       ...(storedRevision?.name?{presetName:storedRevision.name}:{}),provider:attempt.profile,
@@ -220,12 +224,13 @@ export class InspectorHistory{
       localRepair&&attempt.compilation?.binding.strategy==='native'?response?.slice(attempt.prefix.length):undefined)
     const parsed=omp&&response!==undefined?parseOmp(response,omp):undefined
     const structure=retained?.structure??(parsed?{structure:parsed.structure,diagnostics:parsed.diagnostics,uncertainty:parsed.uncertainty}:undefined)
-    return {attempt:choice,context,...(plan?{binding:plan.binding}:{}),...(model||plan?{digest:model?.digest??plan!.planDigest}:{}),
+    const digest=model?.digest??plan?.planDigest??attempt.manualMemoryPlan?.digest
+    return {attempt:choice,context,...(sameBranch?manualMemoryMetadata(memory):{}),...(plan?{binding:plan.binding}:{}),...(digest?{digest}:{}),
       ...(model?{modelRevision:model.profile.revision,budget:model.budget,effectiveModel:model.effective}:{}),
       ...(omp?{omp}:{}),...(structure?{structure}:{}),...(recovery?{recovery}:{}),...(visible!==undefined?{visibleResponse:visible}:{}),
       responseAvailability:visible?.trim()?'retained':retained?.transport.visible===false?
         'no-visible-response':'expired-or-unavailable',...(retained?{
-        transport:retained.transport,...(retained.inspection?{inspection:retained.inspection}:{}),...(retained.usage?{usage:retained.usage}:{})
+        transport:retained.transport,...(exact?{inspection:exact}:{}),...(retained.usage?{usage:retained.usage}:{})
       }:{})}
   }
 }

@@ -178,3 +178,9 @@ Allow explicit completion of one deterministically located missing category, and
 ## 2026-12-15 · Local draft spelling (OBS-010.1)
 
 Use a disposable browser worker with nspell and separate local VERO and SCOWL dictionaries. The feasibility probe ruled out eager expansion of the full Brazilian Portuguese dictionary. Select relevant affix roots for this draft at runtime and disclose reduced suggestion coverage. Accept cold starts in exchange for releasing the draft and vocabulary after each check. Keep protected words in tab memory. No host proofreading API, provider or preference writes. [Measurements and redistribution terms](coordination/reports/codex/OBS-010.1-report.md)
+
+## 2026-12-15 · Manual chat memory (OBS-011)
+
+Store one optional branch-scoped memory change per immutable session configuration. Resolve the latest change for that branch along the pinned configuration lineage. Each save adds at most one 8,000 UTF-16-unit text value. Disable and clear append revisions, so earlier values remain in the local database and backups under existing configuration retention and recovery rules. SQLite needs no schema migration.
+
+Compile an eligible entry as a single literal state block outside history placement and the Continue prefix. The request retains it within the existing budget or compilation blocks before dispatch. Save checks the session configuration and branch guard in one transaction. Preparation binds the configuration and actual operation base to the inspected memory provenance and verifies the prepared payload at dispatch. The Prompt Inspector keeps local visibility and omits memory-bearing message content from copy and export.

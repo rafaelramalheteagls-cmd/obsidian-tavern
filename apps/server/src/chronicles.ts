@@ -1,8 +1,18 @@
 import {randomUUID} from 'node:crypto'
-import {campaignArchive,campaignSave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type SessionSummary,type SessionVersion} from '@tavern/contracts'
+import {campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
 import {ompSource} from './omp-history.ts'
+import {manualMemoryAt,matches,nextConfiguration,pathTo,validManualMemoryText,type Branch} from '@tavern/core'
+
+export function manualMemoryView(state:State,config:SessionConfiguration|undefined,branch:Branch):ManualMemoryView|undefined{
+  const entry=manualMemoryAt(state,config,branch.branch)
+  if(!entry)return undefined
+  const {text,enabled,revision,anchor}=entry
+  const anchorExcluded=!!text&&!pathTo(state,branch.head).some(item=>item.id===anchor)
+  const replacementExcluded=!!text&&state.revisions[branch.head]?.role==='assistant'&&(anchorExcluded||anchor===branch.head)
+  return {text,enabled,revision,anchor,anchorExcluded,replacementExcluded}
+}
 
 export function sessionVersion(config:SessionConfiguration):SessionVersion {
   return {id:config.id,number:config.number,created:config.created,characterRevision:config.characterRevision,
@@ -183,7 +193,7 @@ export class ChronicleService {
         const priorGreeting=current.opening.kind==='original'?this.character(current.characterRevision)?.fields.firstMessage:undefined
         const opening:Opening=current.opening.kind!=='original'?current.opening:priorGreeting?.trim()?
           {kind:'first',index:0,text:priorGreeting}:{kind:'empty'}
-        state.sessionConfigurations[id]={...current,id,prior:current.id,number:current.number+1,created:this.now(),opening,
+        state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now()),opening,
           characterRevision:request.characterRevision,...(personaChanged?{persona}:{})}
         session.configuration=id
       }
@@ -191,6 +201,28 @@ export class ChronicleService {
       session.provider=request.provider
       session.campaign=target.id
       return {id:session.id,configuration:session.configuration}
+    })
+  }
+  saveMemory(input:unknown):ManualMemoryReceipt{
+    const request=manualMemorySave.parse(input)
+    const {guard,text,enabled,reanchor}=request
+    ensure(validManualMemoryText(text)&&(!enabled||!!text.trim()),'invalid-text')
+    return this.repo.write(state=>{
+      const branch=state.branches[guard.branch],session=state.sessions[request.session]
+      ensure(session&&branch?.story===session.id&&matches(branch,guard)&&session.configuration===request.expectedConfiguration,'stale')
+      ensure(!state.campaigns[session.campaign]!.archived,'campaign-archived')
+      this.requireIdle(state,session.id)
+      ensure(!Object.values(state.attempts).some(attempt=>matches(branch,attempt)&&
+        (attempt.status==='ready'||attempt.status==='partial')),'session-busy')
+      const current=state.sessionConfigurations[session.configuration]!
+      const previous=manualMemoryView(state,current,branch)
+      ensure(!text||!previous?.anchorExcluded||reanchor||text===previous.text,'memory-reanchor-required')
+      const anchor=text&&text===previous?.text&&!reanchor?previous.anchor:branch.head
+      const id=this.nextId()
+      const config={...nextConfiguration(current,id,this.now()),manualMemory:{branch:branch.branch,anchor,text,enabled}}
+      state.sessionConfigurations[id]=config
+      session.configuration=id
+      return {configuration:sessionVersion(config),memory:manualMemoryView(state,config,branch)!}
     })
   }
   resume(input:unknown){

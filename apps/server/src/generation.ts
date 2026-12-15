@@ -2,7 +2,7 @@ import { ensure, fallback, matches } from '@tavern/core'
 import type { Finish, Gateway, TokenEstimator, Usage } from '@tavern/core'
 import type { Narrative } from './index.ts'
 import { isBoundPlan,plan, type PromptPlan } from './planner.ts'
-import {requireDispatchable} from './prepare-generation.ts'
+import {memoryPayload,requireDispatchable} from './prepare-generation.ts'
 import {completionFor} from './inspection-artifact.ts'
 
 // Only narrative crosses the preview port. Opted-in signals have an independent transient channel.
@@ -15,6 +15,8 @@ export async function generate(app:Narrative,gateway:Gateway,owner:string,id:str
   try {
     compiled=prepared??plan(draft,gateway.capabilities.contextLimit,gateway.responseTokens??512,gateway.estimator??fallback)
     requireDispatchable(compiled)
+    if(draft.manualMemory?.reason==='included')ensure(prepared&&draft.manualMemoryPlan?.digest===compiled.digest&&
+      draft.manualMemoryPlan.payload===memoryPayload(compiled),'stale')
     const model='modelPlan' in compiled?compiled.modelPlan:undefined
     if(model)ensure(prepared&&draft.modelPlan?.digest===compiled.digest&&draft.configuration?.id===model.configuration&&
       gateway.capabilities.model===model.effective.settings.model&&compiled.budget.contextLimit<=gateway.capabilities.contextLimit&&

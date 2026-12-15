@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {existsSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {bindSessionModel,modelFields,modelReference,modelSampling,parameters,saveModel,type Connection,type ModelFields,type Models,type ModelRevision} from '@tavern/contracts'
-import {ensure,fallback,type ModelRef,type TokenEstimator,type JsonRecord} from '@tavern/core'
+import {ensure,fallback,nextConfiguration,type ModelRef,type TokenEstimator,type JsonRecord} from '@tavern/core'
 import type {Narrative} from './index.ts'
 import {hash} from './index.ts'
 import type {PlanSettings} from './bound-planner.ts'
@@ -49,7 +49,7 @@ export class ModelLibrary {
       const previous=state.sessionConfigurations[configuration]!
       if(JSON.stringify(previous.model??null)===JSON.stringify(model))return previous.id
       const id=this.next()
-      state.sessionConfigurations[id]={...previous,id,prior:previous.id,number:previous.number+1,created:this.now(),model}
+      state.sessionConfigurations[id]={...nextConfiguration(previous,id,this.now()),model}
       session.configuration=id
       return id
     })

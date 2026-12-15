@@ -243,6 +243,9 @@ async function paired(){
 test('paired grammar uses only the reviewed dedicated profile and leaves RP access and story intact',async()=>{
   const {input,repo,host,api,grammar,review,rp,profiles}=await paired()
   try{
+    const memory=await (await api('sessions/manual-memory',{guard:input.guard,session:input.session,
+      expectedConfiguration:input.configuration,text:'MEMORY-EXCLUDED-FROM-WRITING-23',enabled:true})).json()
+    input.configuration=memory.configuration.id
     for(const header of [{cookie:''},{origin:'https://wrong.invalid'},{'x-csrf':'bad'}] as Record<string,string>[]){
       expect((await grammar('review',input,header)).ok).toBe(false)
     }
@@ -264,6 +267,7 @@ test('paired grammar uses only the reviewed dedicated profile and leaves RP acce
     expect(io.request).toHaveBeenCalledTimes(1)
     expect(io.request.mock.calls[0]![0]).toMatchObject({servername:'writing.example.invalid',path:'/v1/chat/completions',rejectUnauthorized:true})
     const wire=JSON.parse(io.request.mock.results[0]!.value.body)
+    expect(JSON.stringify(wire)).not.toContain('MEMORY-EXCLUDED-FROM-WRITING-23')
     expect(wire).toEqual({model:'fiction',max_tokens:512,stream:false,messages:[
       {role:'system',content:expect.stringMatching(/^Tavern grammar v1/)},
       {role:'user',content:JSON.stringify({locale:'en-US',fragments:['She do not','know','They is here']})}]})

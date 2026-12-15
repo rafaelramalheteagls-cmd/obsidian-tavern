@@ -10,6 +10,8 @@ import { Profiles } from './src/profiles.ts'
 import { LiveReviews } from './src/live.ts'
 import { Narrative,hash } from './src/index.ts'
 import { FakeGateway } from '@tavern/provider-gateway'
+import {ChronicleService} from './src/chronicles.ts'
+import {generate} from './src/generation.ts'
 
 const io=vi.hoisted(()=>({request:vi.fn(),unlock:vi.fn()}))
 vi.mock('node:dns/promises',()=>({lookup:async()=>[{address:'8.8.8.8'}]}))
@@ -44,6 +46,41 @@ test('review refuses changed branch, profile, session, expired or mismatched app
   app.execute('a',{op:'begin',key:'another',mode:'normal',text:'Different',guard:app.view(branch).guard})
   expect(()=>live.consume('a',item,'chat')).toThrow('stale')
   expect(io.request).not.toHaveBeenCalled()
+})
+test('memory changes invalidate review and the legacy live adapter sends the exact newly reviewed body',async()=>{
+  io.request.mockReset()
+  const dir=root(),profiles=new Profiles(dir),p={...profile(),auth:'keyless' as const}
+  profiles.save(p);profiles.select(p.id)
+  const app=new Narrative(new MemoryRepository(),Date.now)
+  const branch=app.createSession('owner',{key:'manual-memory-review',title:'Synthetic',presetFree:true})
+  const chronicles=new ChronicleService(app,()=>false,()=>false)
+  const live=new LiveReviews(dir,profiles,app,new FakeGateway())
+  const save=(text:string)=>{
+    const view=app.view(branch)
+    chronicles.saveMemory({session:branch,guard:view.guard,expectedConfiguration:view.configuration!.id,text,enabled:true})
+  }
+  const review=()=>live.review('owner',{profileId:p.id,command:{
+    key:randomUUID(),mode:'normal',text:'Where is the lamp?',guard:app.view(branch).guard}})
+  save('The lamp is green.')
+  const old=review()
+  save('The lamp is blue.\r\n{{char}}')
+  expect(()=>live.consume('owner',{key:old.key,revision:old.revision},'chat')).toThrow('stale')
+  expect(io.request).not.toHaveBeenCalled()
+  const latest=review()
+  const confirmed=live.consume('owner',{key:latest.key,revision:latest.revision},'chat')
+  expect(confirmed.prepared!.inspection.digest).toBe(latest.inspection.digest)
+  let body:unknown
+  io.request.mockImplementation((_options,reply)=>({once(){},on(){},end(value:string){
+    body=JSON.parse(value)
+    const frame={choices:[{index:0,delta:{content:'The lamp shines.'},finish_reason:'stop'}]}
+    reply(Object.assign(Readable.from(['data: '+JSON.stringify(frame)+'\n\ndata: [DONE]\n\n']),{headers:{},statusCode:200}))
+  }}))
+  const attempt=app.execute('owner',confirmed.prepared!.command)
+  await generate(app,confirmed.gateway,'owner',attempt,new AbortController().signal,async()=>{},true,undefined,confirmed.prepared!.inspection)
+  expect(io.request).toHaveBeenCalledTimes(1)
+  expect(hash(body)).toBe(latest.bodyHash)
+  expect(body).toMatchObject({messages:latest.inspection.messages})
+  expect(latest.inspection.messages[0]!.content).toContain('The lamp is blue.\r\n{{char}}')
 })
 test.each(['stop','cancel-before','cancel-during','timeout','length','interrupted','echo','discover'])(
   'paired interactive production flow with simulated HTTPS %s',async scenario=>{

@@ -35,7 +35,7 @@ const activeInfo = (page: import('@playwright/test').Page) => page.evaluate(() =
   })
 })
 
-test('OBS-002.1.1 probe: drawer keyboard behavior keeps focus out of inert background and restores it', async ({ page }) => {
+test('OBS-002.1.1 probe: drawer keyboard behavior keeps focus out of inert background and restores it', async ({ page, context }) => {
   test.setTimeout(60000)
   const dir = mkdtempSync(join(tmpdir(), 'tavern-probe-drawer-'))
   const repo = new SqliteRepository(join(dir, 'probe.sqlite'), undefined, true)
@@ -101,6 +101,8 @@ test('OBS-002.1.1 probe: drawer keyboard behavior keeps focus out of inert backg
     await expect(nav).toBeHidden()
     expect(errors).toEqual([])
   } finally {
+    // Disconnect the browser before draining the paired server's loopback connections.
+    await context.close()
     await host.close()
     rmSync(dir, { recursive: true, force: true })
   }
