@@ -949,8 +949,8 @@ function App(){
       <div className="brand"><Brand/><span>Obsidian Tavern</span>
         <button ref={navClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={t.close} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
-      <button className="libraryTrigger" disabled={searchBlocked} aria-label={searchTitle} title={searchTitle}
-        aria-haspopup="dialog" onClick={event=>showSearch(event.currentTarget)}><Icon name="search"/><span>{searchTitle}</span></button>
+      {mode==='studio'&&<button className="libraryTrigger" disabled={searchBlocked} aria-label={searchTitle} title={searchTitle}
+        aria-haspopup="dialog" onClick={event=>showSearch(event.currentTarget)}><Icon name="search"/><span>{searchTitle}</span></button>}
       <PrimaryRoutes route={route} choose={next=>{if(next==='chronicles')openCampaign();else navigate(next)}} t={tr} locked={reviewing}/>
       <div className="chronicleNav">
       <button disabled={locked} className="new" onClick={()=>{if(navigate('chat'))openNew()}}><Icon name="plus"/>{t.newChat}</button>
