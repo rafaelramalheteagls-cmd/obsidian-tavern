@@ -1,0 +1,43 @@
+dialog.libraryFinder {
+  width:min(680px,calc(100vw - 24px));
+  max-width:none;
+  margin:4dvh auto auto;
+  max-height:94dvh;
+  background:#1b1c22;
+  border-color:#51443d;
+  box-shadow:0 22px 90px #0008;
+}
+.finderBody {padding:22px;display:flex;flex-direction:column;max-height:92dvh;gap:12px}
+.finderTitle,.finderField,.finderFilters,.finderStatus,.finderFailure,.finderPages {display:flex;gap:10px;align-items:center}
+.finderTitle h2 {font:25px Georgia,serif;color:#fae7d8;flex:1}
+.libraryFinder .icon {width:44px;height:44px;flex:none}
+.finderField {background:#121318;border:1px solid #4c4850;border-radius:10px;padding:0 10px 0 14px;color:var(--gold)}
+.finderField:focus-within {border-color:var(--gold);box-shadow:0 0 0 2px #efbc8e22}
+.finderField input {min-width:0;width:100%;height:46px;margin:0;padding:0;background:transparent;outline:none;border:0;color:#f5ece5}
+.finderFilters select {background:#272830;border:1px solid #43434c;border-radius:9px;min-width:0;min-height:44px;padding:7px;color:#e5ded7;flex:1}
+.finderFilters select:first-child {flex:1.6}
+.finderStatus,.finderFailure {font-size:13px;justify-content:space-between;flex-wrap:wrap;color:var(--muted)}
+.finderFailure {border:1px solid #785640;padding:10px 12px;border-radius:10px;color:#ffcea2}
+.finderFailure button {min-height:44px}
+.finderResults {min-height:70px;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--edge)}
+.finderResults>p {text-align:center;margin:24px 0;color:#cbc4c3}
+.finderRow {width:100%;display:flex;justify-content:flex-start;text-align:start;gap:14px;padding:14px 10px;line-height:1.45}
+.finderRow:focus-visible {outline-offset:-3px}
+.finderRow+.finderRow {border-top:1px solid #303038}
+.finderIcon {display:grid;place-items:center;width:42px;height:42px;background:#382e2a;color:var(--gold);border-radius:12px;flex:none;overflow:hidden}
+.finderIcon img {width:100%;height:100%;object-fit:cover}
+.finderText {display:grid;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere;white-space:normal}
+.finderText>bdi {font-size:16px;color:#f7ede7}
+.finderText small {font-weight:400;color:#bfbac4;font-size:13px}
+.finderMeta {font-size:12px;color:var(--gold)}
+.finderRow>svg {color:#96939d}
+.finderPages {justify-content:center;color:#d5c5b9;font-variant-numeric:tabular-nums}
+@media(max-width:520px){
+  .finderBody {padding:14px;gap:9px}
+  .finderTitle h2 {font-size:21px}
+  .finderRow {padding:12px 4px;gap:9px}
+  .finderIcon {width:34px;height:34px}
+  .finderField input {font-size:16px}
+  .finderFilters select {font-size:13px}
+  .finderField {padding-inline:8px;gap:6px}
+}

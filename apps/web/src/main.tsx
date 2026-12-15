@@ -18,7 +18,10 @@ import {connectionSettings,sameConnectionSettings,saveConnectionSettings,type Sa
 import {sameBinding} from './preset-settings.ts'
 import {NarrativeText} from './NarrativeText.tsx'
 import {MessageActions} from './MessageActions.tsx'
+import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
+
+const LibrarySearch=lazy(()=>import('./LibrarySearch.tsx'))
 
 const key=()=>crypto.randomUUID()
 const SceneDashboard=lazy(()=>import('./SceneDashboard.tsx'))
@@ -57,6 +60,10 @@ function App(){
   const mode=route==='chat'?'tavern':'studio'
   const [campaignId,setCampaignId]=useState<string>()
   const [settingsSection,setSettingsSection]=useState<'generation'|'models'>()
+  const [searchTarget,setSearchTarget]=useState<SearchDestination>()
+  const [destinationKey,setDestinationKey]=useState(0)
+  const searchTrigger=useRef<HTMLButtonElement|null>(null)
+  const resumingSearch=useRef(false)
   const [studioPreset,setStudioPreset]=useState<EngineRevision>()
   const [presetWork,setPresetWork]=useState<'idle'|'writing'|'unverified'>('idle')
   const presetWorkNow=useRef(presetWork)
@@ -201,7 +208,7 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|null>(null)
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
   const generationTitle=tr('Generation parameters','Parâmetros de geração')
   const selectingProfile=connectionSync==='selecting'
@@ -257,8 +264,9 @@ function App(){
     if(view)chatScroll.current={branch:view.guard.branch,top:el.scrollTop,
       follow:el.scrollHeight-el.scrollTop-el.clientHeight<120}
   }
-  function navigate(next:Route){
-    if(reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||(next!==route&&!canLeaveLibrary()))return false
+  function navigate(next:Route,confirmed=false){
+    if(reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||(!confirmed&&next!==route&&!canLeaveLibrary()))return false
+    if(next!==route)setSearchTarget(undefined)
     if(route==='chat'&&next!=='chat'&&feed.current){
       rememberChatScroll(feed.current)
     }
@@ -329,10 +337,13 @@ function App(){
       throw error
     }
   }
-  async function change(branch:string,preserveDraft=false) {
-    if(presetWorkNow.current!=='idle')return
+  function clearChat(preserveDraft:boolean){
     setMenu(false);setMessageMenu(undefined);setMessage('');setFailed(undefined);setCompletedAttempt(undefined);setInspection(undefined);setLastPlan(false);setQuick(false)
     if(!preserveDraft)setText('')
+  }
+  async function change(branch:string,preserveDraft=false) {
+    if(presetWorkNow.current!=='idle')return
+    clearChat(preserveDraft)
     try {await refresh(branch)}catch(e){report(e)}
   }
   async function create(value:string,sample=false,withoutPreset=false){
@@ -417,7 +428,7 @@ function App(){
   useEffect(()=>{
     if(menu)navClose.current?.focus()
     if(detailsDrawer)detailsClose.current?.focus()
-    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&(menu||detailsDrawer))closeDrawer()}
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]')&&(menu||detailsDrawer))closeDrawer()}
     const width=matchMedia('(max-width: 900px)')
     const closeOnDesktop=()=>{if(mode==='studio'&&!width.matches){setMenu(false);setDetailsDrawer(false)}}
     window.addEventListener('keydown',escape)
@@ -431,10 +442,12 @@ function App(){
     const pop=()=>{
       const next=readRoute()
       if(next===route)return
-      if(reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||!canLeaveLibrary()){history.replaceState(null,'','#'+route);return}
+      if(resumingSearch.current||reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||!canLeaveLibrary()){history.replaceState(null,'','#'+route);return}
       if(route==='chat'&&next!=='chat'&&feed.current){
         rememberChatScroll(feed.current)
       }
+      if(dialog==='search')setDialog(null)
+      setSearchTarget(undefined)
       if(next!=='chat')setLastStudioRoute(next)
       if(next==='settings')setSettingsSection(undefined)
       if(next==='engine')setStudioPreset(undefined)
@@ -886,6 +899,45 @@ function App(){
     connectionRevision.current++
     setDialog('presets')
   }
+  const searchTitle=tr('Search library','Buscar na biblioteca')
+  const searchBlocked=profileSwitchBlocked||connectionSync!=='ready'||viewStatus==='loading'||!!view.candidate
+  function showSearch(trigger:HTMLButtonElement){
+    if(searchBlocked||dialog)return
+    searchTrigger.current=trigger
+    setDialog('search')
+  }
+  function dismissSearch(){
+    if(resumingSearch.current)return
+    setDialog(null)
+    requestAnimationFrame(()=>searchTrigger.current?.focus({preventScroll:true}))
+  }
+  async function chooseSearch(target:SearchDestination){
+    if(searchBlocked||presetWorkNow.current!=='idle'||sync.current!=='ready'||controller.current||resumingSearch.current)return
+    if(!canLeaveLibrary())return
+    if(route==='settings'&&!window.confirm(tr('Leave settings? Unsaved edits will be lost.',
+      'Sair das configurações? Alterações não salvas serão perdidas.')))return
+    if(target.route==='chat'){
+      const switching=target.branch!==view?.guard.branch
+      if(switching&&text&&!window.confirm(tr('Discard the unsent draft and switch conversations?',
+        'Descartar o rascunho não enviado e mudar de conversa?')))return
+      resumingSearch.current=true
+      try{
+        const result=await api<{branch:string}>('sessions/resume',{id:target.session,branch:target.branch})
+        if(result.branch!==target.branch||!await refresh(result.branch))throw Error('stale')
+        if(switching)clearChat(false)
+      }finally{resumingSearch.current=false}
+    }
+    if(!navigate(target.route,true))return
+    if(target.route==='chronicles')setCampaignId(target.campaign)
+    setSearchTarget(target)
+    setDestinationKey(previous=>previous+1)
+    setDialog(null)
+    requestAnimationFrame(()=>{
+      const heading=document.querySelector<HTMLElement>('.workspaceCenter main>header h1')
+      heading?.setAttribute('tabindex','-1')
+      heading?.focus({preventScroll:true})
+    })
+  }
   function openNew(){setTitle('');setPresetFree(false);setDialog('new')}
   return <div className="shell" data-mode={mode} data-menu={menu} data-details={detailsDrawer}
     data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
@@ -897,6 +949,8 @@ function App(){
       <div className="brand"><Brand/><span>Obsidian Tavern</span>
         <button ref={navClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={t.close} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
+      {mode==='studio'&&<button className="libraryTrigger" disabled={searchBlocked} aria-label={searchTitle} title={searchTitle}
+        aria-haspopup="dialog" onClick={event=>showSearch(event.currentTarget)}><Icon name="search"/><span>{searchTitle}</span></button>}
       <PrimaryRoutes route={route} choose={next=>{if(next==='chronicles')openCampaign();else navigate(next)}} t={tr} locked={reviewing}/>
       <div className="chronicleNav">
       <button disabled={locked} className="new" onClick={()=>{if(navigate('chat'))openNew()}}><Icon name="plus"/>{t.newChat}</button>
@@ -930,15 +984,15 @@ function App(){
         }}/></Suspense>}
       personalSettings={<WorkspaceSettings prefs={prefs} update={update} reset={reset} t={tr} language={language} setLanguage={setLanguage}/>}/></Suspense>:
     route==='engine'?<Suspense fallback={<p role="status">{tr('Loading Obsidian Engine…','Carregando Obsidian Engine…')}</p>}>
-      <EngineWorkspace t={tr} initialPreset={studioPreset} toolbar={<>{navigationControls}{viewControls}</>}
+      <EngineWorkspace key={destinationKey} initialEditor={searchTarget?.route==='engine'?searchTarget.editor:undefined} t={tr} initialPreset={studioPreset} toolbar={<>{navigationControls}{viewControls}</>}
         canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} contextChanged={setEngineContext}/></Suspense>:
-    route==='personas'?<PersonaWorkspace t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
+    route==='personas'?<PersonaWorkspace key={destinationKey} initial={searchTarget?.route==='personas'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
       canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}/>:
-    route==='characters'?<CharacterLibrary t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
+    route==='characters'?<CharacterLibrary key={destinationKey} initial={searchTarget?.route==='characters'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
       canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} onPlay={async branch=>{
         if(navigate('chat'))await change(branch)
       }}/>:route==='home'||route==='chronicles'?<ChronicleWorkspace
-      key={route} home={route==='home'} toolbar={<>{navigationControls}{viewControls}</>} t={tr} language={language} catalog={catalog}
+      key={route+destinationKey} home={route==='home'} toolbar={<>{navigationControls}{viewControls}</>} t={tr} language={language} catalog={catalog}
       campaignId={route==='home'?undefined:campaignId} setCampaign={openCampaign} onResume={(id,branch)=>void resumeSession(id,branch)}
       current={current?{title:current.title,messages:messages.length}:undefined} onQuickResume={backToChat}
       onQuickNew={openNew} dirtyChanged={dirtyChanged} canLeave={canLeaveLibrary}/>:
@@ -960,6 +1014,10 @@ function App(){
           <Icon name="globe"/>
           <span className="quickProfileName truncate">{profile?profile.name:t.online}</span>
           {profile&&<span className="quickProfileModel truncate">{profile.model||tr('No model ID','Sem ID do modelo')}</span>}
+        </button>
+        <button type="button" className="toolButton" disabled={searchBlocked} aria-haspopup="dialog"
+          aria-label={searchTitle} title={searchTitle} onClick={event=>showSearch(event.currentTarget)}>
+          <Icon name="search"/><span>{tr('Search','Buscar')}</span>
         </button>
         <button type="button" ref={parametersTrigger} className="toolButton quickGenerationTrigger"
           disabled={profileSwitchBlocked||connectionSync!=='ready'} aria-haspopup="dialog" aria-expanded={dialog==='generation'}
@@ -1199,6 +1257,9 @@ function App(){
         {profile&&<div><dt>{tr('Provider profile','Perfil do provedor')}</dt><dd>{profile.name}<small>{profile.model}</small></dd></div>}
       </dl>}
     </aside>
+    {dialog==='search'&&<Suspense fallback={<p role="status">{tr('Loading search…','Carregando busca…')}</p>}>
+      <LibrarySearch t={tr} branch={view.guard.branch} session={view.session?.id} close={dismissSearch} choose={chooseSearch}/>
+    </Suspense>}
     {dialog==='new'&&<Modal title={t.newChat} close={close}><form onSubmit={e=>{e.preventDefault();void create(title,false,presetFree).catch(report)}}>
       <label>{t.name}<input required autoFocus maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>
       {roleplayDefault&&<><p>{tr('New-chat preset','Preset da nova conversa')} · {roleplayDefault.name}</p>

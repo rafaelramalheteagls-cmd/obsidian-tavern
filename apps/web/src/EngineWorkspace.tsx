@@ -14,7 +14,8 @@ const labels:Record<Section,[string,string]>={
   modules:['Module Manager','Gerenciador de módulos'],advanced:['Advanced Protocols','Protocolos avançados'],history:['Revision History','Histórico de revisões']
 }
 
-export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,initialPreset}:{
+export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,initialPreset,initialEditor}:{
+  initialEditor?:EngineEditor|undefined
   t:Translator;toolbar:ReactNode;initialPreset:EngineRevision|undefined;canLeave:()=>boolean;dirtyChanged:(dirty:boolean)=>void;contextChanged:(value:EngineContext)=>void
 }){
   const [section,setSection]=useState<Section>('library')
@@ -46,7 +47,9 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
   useEffect(()=>{
     void (async()=>{
       setItems(await api<EngineLibraryItem[]>('engine'))
-      if(initialPreset){
+      if(initialEditor){
+        show(initialEditor);setShowArchived(initialEditor.archived);setSection('modules')
+      }else if(initialPreset){
         const result=await api<EngineEditor>('engine/editor?'+new URLSearchParams(initialPreset))
         show(result);setShowArchived(result.archived);setSection('modules')
       }
