@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision } from '@tavern/contracts'
 import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
+import {WritingControl} from './WritingControl.tsx'
 import { Icon, Brand } from './icons.tsx'
 import { en, pt } from './copy.ts'
 import type {EngineContext} from './EngineWorkspace.tsx'
@@ -237,6 +238,8 @@ function App(){
   const [messageMenu,setMessageMenu]=useState<string>()
   const messageReturn=useRef<HTMLButtonElement|null>(null)
   const composing=useRef(false)
+  const [ime,setIme]=useState(false)
+  function composition(active:boolean){composing.current=active;setIme(active)}
   const [budgetSummary,setBudgetSummary]=useState<Inspection['budget']|null>(null)
   const [quick,setQuick]=useState(false)
   const [quickData,setQuickData]=useState<{budget:Inspection['budget'];last:boolean;status:string;messages:number;diagnostics:number;remaining?:number;reasoning?:number}>()
@@ -1191,17 +1194,21 @@ function App(){
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         <div className="composer">
           <textarea ref={input} aria-label={t.input} aria-describedby="composer-shortcuts" dir="auto" placeholder={t.input}
-            rows={2} maxLength={8000} disabled={generationLocked} value={text} onChange={e=>{
+            rows={2} maxLength={8000} spellCheck={false} disabled={generationLocked} value={text} onChange={e=>{
               // An input event can precede the scroll event in the same frame.
               if(feed.current)rememberChatScroll(feed.current)
               setText(e.target.value)
             }}
-            onCompositionStart={()=>{composing.current=true}} onCompositionEnd={()=>{composing.current=false}}
-            onBlur={()=>{composing.current=false}} onKeyDown={e=>{
+            onCompositionStart={()=>composition(true)} onCompositionEnd={()=>composition(false)}
+            onBlur={()=>composition(false)} onKeyDown={e=>{
               if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
             }}/>
           <div className="composerRow">
             <button title={denied('impersonate')} disabled={generationLocked||!allowed('impersonate')||!!text} className="draft" onClick={()=>void send('impersonate')}><Icon name="spark"/>{draftLabel}</button>
+            <WritingControl key={JSON.stringify([view.guard.branch,view.guard.epoch,view.guard.head,view.session?.id,configuration])}
+              text={text} input={input} composing={composing} t={tr}
+              disabled={ime||generationLocked||!!review||!!view.candidate||viewStatus!=='ready'||!!dialog||selectingProfile}
+              change={value=>{if(feed.current)rememberChatScroll(feed.current);setText(value)}}/>
             {run?<button className="primary stop" onClick={()=>{
               const current=controller.current
               void api('cancel',{attempt:run}).catch(()=>current?.abort())

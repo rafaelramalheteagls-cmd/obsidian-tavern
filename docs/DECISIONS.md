@@ -174,3 +174,7 @@ Show connection state in the chat header and keep optional limits and per-messag
 Use a separate 4 MiB SSE envelope limit because per-event metadata can exhaust 1 MiB during an ordinary stream. Keep 1 MiB for JSON, keep the frame, event, response-content and deadline bounds, and retain safe visible partials for explicit review. A bound failure continues to prevent automatic publication.
 
 Allow explicit completion of one deterministically located missing category, and validate the whole assembled response. A bounded wrapper correction can separate otherwise valid Continuity records. Keep the provider-visible patch, preserve the previous revision and decline repair when it would leave duplicate exact facts. [Phase 3.9 report](PHASE_3_9_RELIABILITY_POLISH_REPORT.md)
+
+## 2026-12-15 · Local draft spelling (OBS-010.1)
+
+Use a disposable browser worker with nspell and separate local VERO and SCOWL dictionaries. The feasibility probe ruled out eager expansion of the full Brazilian Portuguese dictionary. Select relevant affix roots for this draft at runtime and disclose reduced suggestion coverage. Accept cold starts in exchange for releasing the draft and vocabulary after each check. Keep protected words in tab memory. No host proofreading API, provider or preference writes. [Measurements and redistribution terms](coordination/reports/codex/OBS-010.1-report.md)

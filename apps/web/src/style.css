@@ -771,3 +771,18 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
   .shell[data-mode="studio"][data-left="false"] .libraryTrigger{justify-content:center}
   .shell[data-mode="studio"][data-left="false"] .libraryTrigger span{display:none}
 }
+
+.composerRow:has(.writingOpen){flex-wrap:wrap}
+.composerRow .writingOpen{color:var(--gold);font-size:13px;padding:7px 10px}
+.composerRow .primary{margin-inline-start:auto}
+dialog.writingModal{width:min(790px,96vw);max-height:94dvh;overscroll-behavior:contain}
+.writingHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 20px;border-bottom:1px solid var(--edge)}
+.writingHeader h2{font:600 21px Georgia,serif}
+.writingHeader button{min-height:44px;padding:6px 8px}
+.writingModal>p{padding:16px}
+@media(max-width:600px){
+  .composerRow:has(.writingOpen) .draft{max-width:31%;padding:2px;overflow-wrap:anywhere}
+  .composerRow:has(.writingOpen) .draft svg{display:none}
+  .composerRow .writingOpen{padding:5px 7px}
+  .composerRow .writingOpen+.writingOpen{order:1;width:100%}
+}
