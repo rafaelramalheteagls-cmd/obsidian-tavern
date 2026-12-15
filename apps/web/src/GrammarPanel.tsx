@@ -167,6 +167,10 @@ export function GrammarPanel({mode,text,t,locale,dictionary,context,catalog,curr
       <p>{t('Expires','Expira')} {new Date(review.expires).toLocaleTimeString()} · {review.timeoutMs/1000} s</p>
       <strong>{t('Excerpts for the provider','Trechos para o provedor')}</strong>
       <pre dir="auto" tabIndex={0}>{review.payload}</pre>
+      <details>
+        <summary>{t('Exact request body','Corpo exato da solicitação')}</summary>
+        <pre dir="auto" tabIndex={0}>{review.requestBody}</pre>
+      </details>
       {!busy&&<button className="primary" onClick={()=>void run(ticket)}>{billing==='free'?
         t('I confirm free use · Send once','Confirmo uso gratuito · Enviar uma vez'):
         t('Approve charges · Send once','Aceitar cobranças · Enviar uma vez')}</button>}

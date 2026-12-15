@@ -50,7 +50,7 @@ test('restores original names and rejects changed or repositioned markers in blo
     'She spoke with [[TAVERN_2]].','[[TAVERN_2]] spoke with [[TAVERN_1]].',
     '[[TAVERN_1]] [[TAVERN_1]] spoke with [[TAVERN_2]].','[[TAVERN_01]] spoke with [[TAVERN_2]].',
     'A[[TAVERN_1]] spoke with [[TAVERN_2]].','[[TAVERN_1]] spoke with [[TAVERN_2]]. Bruma.',
-    '[[TAVERN_1]] spoke with [[TAVERN_2]]. <code>'
+    '[[TAVERN_1]] spoke with [[TAVERN_2]]. <code>','[[TAVERN_1]], [[TAVERN_2]].'
   ])expect(()=>writingEdits(input,[{block:1,original,replacement:invalid}],true)).toThrow('invalid')
 })
 

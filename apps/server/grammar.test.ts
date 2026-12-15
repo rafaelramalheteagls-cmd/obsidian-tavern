@@ -158,7 +158,9 @@ test('advanced reviews bind exact language and mode, and send only projected pro
   await expect(f.confirm(request)).resolves.toMatchObject({proposals:[proposal],requests:1})
   await expect(f.confirm(request)).rejects.toThrow('authorization-required')
   expect(io.request).toHaveBeenCalledTimes(1)
-  const wire=JSON.parse(io.request.mock.results[0]!.value.body)
+  const transmitted=io.request.mock.results[0]!.value.body
+  expect(transmitted).toBe(review.requestBody)
+  const wire=JSON.parse(transmitted)
   expect(wire.messages[1].content).toBe(review.payload)
   expect(JSON.stringify(wire)).not.toMatch(/Aeltharyn|private macro|Private story/)
   expect(f.repo.read()).toEqual(state)
@@ -182,7 +184,7 @@ test('parses mode-specific output and rejects malformed learning, block markers 
     [contextual,{corrections:[correction]},{proposals:[correction]},'stop'],
     [natural,{proposals:[proposal]},{proposals:[proposal]},'stop'],
     [natural,{proposals:[{...proposal,replacement:'They are already here.'}]},{error:'invalid-response'},'stop'],
-    [natural,{proposals:[proposal]},{error:'incomplete'},'length']
+    [natural,{proposals:[proposal]},{error:'context-overflow'},'length']
   ] as const){
     simulate(JSON.stringify(body),finish)
     const review=f.service.review(f.actor,input)

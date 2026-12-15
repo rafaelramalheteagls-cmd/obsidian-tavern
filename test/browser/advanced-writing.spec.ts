@@ -43,6 +43,7 @@ for(const pt of [false,true])test('advanced draft tools and acknowledged diction
   const button=(en:string,br:string)=>page.getByRole('button',{name:t(en,br),exact:true})
   const open=()=>button('Writing Assistant','Assistente de escrita').click()
   let encoded=''
+  let exactBody=''
   const name='Aeltharyn'
   const original=t('She do not know','Ela não sabem')
   const corrected=t('She does not know','Ela não sabe')
@@ -67,15 +68,21 @@ for(const pt of [false,true])test('advanced draft tools and acknowledged diction
     await modal.getByLabel(t('Writing connection','Conexão de escrita')).selectOption(id)
     await modal.getByLabel(t('Billing','Cobrança')).selectOption('free')
     await button('Review request','Revisar solicitação').click()
-    const payload=modal.locator('.grammarReview pre')
+    const payload=modal.locator('.grammarReview > pre')
     await expect(payload).toContainText(protectedLine)
     await expect(payload).not.toContainText(name)
     await expect(payload).not.toContainText('synthetic macro')
     encoded=(await payload.textContent())!
+    const exact=modal.locator('.grammarReview details')
+    await exact.locator('summary').click()
+    await expect(exact.locator('pre')).toBeVisible()
+    exactBody=(await exact.locator('pre').textContent())!
+    await exact.locator('summary').click()
   }
   async function send(n:number){
     await button('I confirm free use · Send once','Confirmo uso gratuito · Enviar uma vez').click()
     await expect.poll(()=>calls.length).toBe(n)
+    expect(calls[n-1]).toBe(exactBody)
     expect(JSON.parse(calls[n-1]!).messages[1].content).toBe(encoded)
   }
   async function saveName(){

@@ -127,10 +127,11 @@ export class GrammarService {
     // Do not inherit creative sampling or enable optional reasoning controls.
     const effective={...p,timeoutMs,contextLimit,maxOutput:output,streaming:false,supported:[],custom:{}}
     const mock=loop&&this.local instanceof LoopbackGateway?this.local:null
-    const bodyHash=hash(mock?mock.wire(request):projectRequest(effective,request))
+    const body=mock?mock.wire(request):projectRequest(effective,request)
+    const bodyHash=hash(body)
     const binding=hash([input,p,credential,model,catalog.selected,estimate,reserved,bodyHash])
     return {binding,bodyHash,mock,effective,request,counter,summary:{input:estimate,output,reasoning,reserved,timeoutMs,
-      fragments,payload,model:p.model,name:p.name,destination:p.base+'/chat/completions'}}
+      fragments,payload,requestBody:JSON.stringify(body),model:p.model,name:p.name,destination:p.base+'/chat/completions'}}
   }
   review(actor:Actor,raw:unknown):GrammarReview{
     ensure(!this.busy&&actor.expires>this.now(),'session-busy')
@@ -166,7 +167,7 @@ export class GrammarService {
     // Reservation is final, including cancellations and transport errors.
     this.running={actor,key,operation,controller}
     const accounting:WritingAccounting={requests:1,reserved:summary.reserved,usage:null}
-    let text='',stopped=false,completed=false,seenUsage=false
+    let text='',stopped=false,outputCapped=false,completed=false,seenUsage=false
     try{
       const events='grammar' in gateway?gateway.grammar(request,combined,operation):gateway.generate(request,combined)
       for await(const event of events){
@@ -180,16 +181,20 @@ export class GrammarService {
           ensure(!stopped&&event.choice===0&&text.length+event.text.length<=16384,'invalid')
           text+=event.text
         }
-        if(event.type==='choiceEnd')stopped=event.choice===0&&event.reason==='stop'
+        if(event.type==='choiceEnd'){
+          stopped=event.choice===0&&event.reason==='stop'
+          outputCapped=event.choice===0&&event.reason==='length'
+        }
         if(event.type==='completed')completed=true
       }
+      if(outputCapped&&(operation==='writing-natural'||operation==='writing-translation'))throw Error('context-overflow')
       ensure(!combined.aborted&&completed&&stopped&&gateway.delivery?.termination==='json'&&gateway.delivery.httpStatus===200,'incomplete')
       ensure(ticket.binding===this.plan(input).binding,'stale')
       return {...accounting,...parseWriting(input,text)}
     }catch(error){
       const code=error instanceof Error?error.message:''
       return {...accounting,error:timeout.aborted?'timeout':combined.aborted?'cancelled':
-        ['timeout','cancelled','reasoning-only','empty','incomplete','stale','rate-limit','quota','permission','upstream',
+        ['timeout','cancelled','reasoning-only','empty','incomplete','context-overflow','stale','rate-limit','quota','permission','upstream',
           'network','tls','dns','redirect','authorization-required','credential-unavailable'].includes(code)?code:'invalid-response'}
     }finally{
       controller.abort()

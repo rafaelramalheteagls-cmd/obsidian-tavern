@@ -82,7 +82,7 @@ export type WritingOperation='writing-grammar'|'writing-context-grammar'|'writin
 export type GrammarReview={
   operation:WritingOperation;key:string;expires:number;name:string;model:string;destination:string
   input:number;output:number;reasoning:number;reserved:number;timeoutMs:number;fragments:string[]
-  payload:string
+  payload:string;requestBody:string
 }
 export type GrammarEdit=Word & {replacement:string}
 export type WritingAccounting={
@@ -219,7 +219,7 @@ export function writingEdits(input:Check,items:readonly WritingProposal[],wholeB
     if(wholeBlock){
       if(original!==source.text||replacement.length>blockLimit)throw Error('invalid')
       const restored=restore(replacement,source,names)
-      if(restored===source.original||!/\p{Script=Latin}/u.test(restored))throw Error('invalid')
+      if(restored===source.original||!/\p{Script=Latin}/u.test(replacement.replace(markerPattern,'')))throw Error('invalid')
       return {start:source.start,end:source.start+source.original.length,original:source.original,replacement:restored}
     }
     const offset=source.text.indexOf(original),end=offset+original.length
