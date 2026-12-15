@@ -1,7 +1,7 @@
 // Development-only, no external dependencies. Raw reports stay in ignored .tmp.
 import {spawnSync} from 'node:child_process'
 import {mkdirSync,openSync,closeSync,readFileSync,writeFileSync,existsSync,statSync,realpathSync,renameSync} from 'node:fs'
-import {resolve,relative,isAbsolute,extname,dirname,sep} from 'node:path'
+import {resolve,relative,isAbsolute,extname,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {randomUUID} from 'node:crypto'
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -22,7 +22,7 @@ function counts(kind,path){
   if(!data)return null
   const vals=kind==='unit'?[data.numPassedTests,data.numFailedTests,data.numPendingTests,data.numTodoTests]:
     [data.stats?.expected,data.stats?.unexpected,data.stats?.skipped,data.stats?.flaky]
-  if(!vals.every(n=>Number.isSafeInteger(n)&&n>=0))return null
+  if(!vals.every(n=>Number.isSafeInteger(n)&&n>=0)||!vals.some(n=>n>0))return null
   return kind==='unit'?{passed:vals[0],failed:vals[1],skipped:vals[2],todo:vals[3]}:
     {expected:vals[0],unexpected:vals[1],skipped:vals[2],flaky:vals[3]}
 }
@@ -78,7 +78,7 @@ function main(){
   const head=git.status===0&&/^[a-f0-9]{40}\s*$/.test(git.stdout)?git.stdout.trim():null
   const dirty=spawnSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8',windowsHide:true})
   const result={mode,head,dirty:dirty.status===0?!!dirty.stdout.trim():null,run:id,steps:[],status:'passed'}
-  let failed=false
+  let failed=false,reviewRequired=false
   for(const {kind,files=[]} of steps){
     if(failed){result.steps.push({kind,status:'not-run'});continue}
     const report=resolve(dir,kind+'.json'),log=resolve(dir,kind+'.log')
@@ -94,19 +94,21 @@ function main(){
     const failures=kind==='unit'?measured?.failed:kind==='browser'?measured?.unexpected:0
     const passed=child.status===0&&!child.error&&!incomplete&&!failures
     failed=!passed
-    const step={kind,status:passed?'passed':'failed',exitCode:child.status,signal:child.signal,elapsedMs:Date.now()-start,
-      ...(measured!==undefined?{counts:measured}:{}),log:kind+'.log'}
-    if(measured&&(measured.skipped||measured.todo||measured.flaky))step.reviewRequired=true
+    const needsReview=!!(measured&&(measured.skipped||measured.todo||measured.flaky))
+    reviewRequired ||= needsReview
+    const step={kind,status:!passed?'failed':needsReview?'needs-review':'passed',exitCode:child.status,signal:child.signal,elapsedMs:Date.now()-start,
+      ...(files.length?{files}:{}),...(measured!==undefined?{counts:measured}:{}),log:kind+'.log'}
+    if(needsReview)step.reviewRequired=true
     result.steps.push(step)
     console.log(JSON.stringify(step))
   }
-  result.status=failed?'failed':'passed'
+  result.status=failed?'failed':reviewRequired?'needs-review':'passed'
   const contents=JSON.stringify(result,null,2)+'\n'
   writeFileSync(resolve(dir,'summary.json'),contents,{mode:0o600})
   const tmp=resolve(base,id+'.json')
   writeFileSync(tmp,contents,{flag:'wx',mode:0o600})
   renameSync(tmp,resolve(base,'latest.json'))
   console.log('Local logs: .tmp/verification/'+id+' (do not publish)')
-  if(failed)process.exitCode=1
+  if(failed||reviewRequired)process.exitCode=1
 }
 try{main()}catch(error){console.error('Verification helper: '+(error instanceof Error?error.message:'failed'));process.exitCode=1}

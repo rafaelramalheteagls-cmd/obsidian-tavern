@@ -58,3 +58,5 @@ PREPARED during owner quota pause, not active. Branch feature/obs-010.3-advanced
 
 ## OBS-OPT-001 — Development Token Optimization
 Owner-approved coordinator-only workflow/tooling optimization. Protocol v3.2, CURRENT_STATE, short dispatch, bounded verification summaries and private usage template. No product runtime changes, no Codex invocation. OBS-010.3 remains PREPARED until owner manually authorizes. Tooling integration requires local validation; no regression claim from documentation work.
+
+OBS-OPT-001 helper syntax and 16 synthetic harness checks passed (Linux Node 22.16.0); actual Windows/pnpm/reporter validation outstanding. No application or dependency changes. Coordinator integration approved as part of owner-approved workflow optimization, no dispatch of OBS-010.3.
