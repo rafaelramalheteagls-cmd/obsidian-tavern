@@ -1,2 +1,2 @@
 # Codex inbox
-OBS-011 AUTHORIZED 2026-12-15. Branch feature/obs-011-manual-memory. Read AGENTS.md, CURRENT_STATE.md and tasks/OBS-011.md. Use permanent isolated development checkout, one branch, fresh conversation; no external worktree/reinstall without need and approval. Lean v3.3. Focused then full regression, no live calls, dependencies, automatic memory or subsequent task. Stop REVIEW_READY/BLOCKED/PAUSED_QUOTA; no self-merge.
+No active implementation. OBS-011 merged. OBS-012 PREPARED, await separate owner dispatch. Branch feature/obs-012-final-polish. Lean v3.4 permanent checkout, fresh session, targeted symbol/range reads, focused failure recovery and full final regression. No live calls, dependency, subsequent phase or self-merge.

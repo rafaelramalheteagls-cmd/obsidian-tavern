@@ -37,3 +37,5 @@ OBS-OPT-001 coordinator-only development tooling checkpoint before OBS-010.3; no
 Current dispatch: OBS-010.3 AUTHORIZED after owner resumption; OBS-OPT-001 merged. OBS-011/012 and later phases remain deferred.
 
 Current dispatch: OBS-010.3 merged via PR #13. OBS-011 Manual Chat Memory AUTHORIZED under Lean v3.3. OBS-012 and Phase 4+ deferred. Manual memory is not automatic memory or world state; branch/anchor-safe user-authored context, immutable pinning, explicit budget. Full Memory Studio remains Phase 6.
+
+Current checkpoint: OBS-011 merged PR #14. OBS-012 Final Polish PREPARED under Lean v3.4, awaits owner dispatch. Phase 4+ unchanged and separately authorized. Measure product performance, accessibility and regression reliability rather than add features.

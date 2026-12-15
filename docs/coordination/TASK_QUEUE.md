@@ -64,4 +64,7 @@ OBS-OPT-001 helper syntax and 16 synthetic harness checks passed (Linux Node 22.
 Current dispatch: OBS-OPT-001 merged via PR #12 at d821d5877ab76b25c7916e270f037f72bba8cafc; OBS-010.3 only AUTHORIZED. No live inference, new dependencies or subsequent task. Helper Windows validation pending, canonical fallback retained.
 
 ## OBS-011 — Manual Chat Memory (Phase 3.10.8)
-AUTHORIZED 2026-12-15 after OBS-010.3 integration. Branch feature/obs-011-manual-memory. See [binding specification](tasks/OBS-011.md). Branch-local, user-authored, revision-pinned context with deterministic eligibility, explicit save/enable and budget visibility. No automatic extraction, auxiliary calls or later task. Permanent checkout per v3.3; Windows helper validation reported and owner quick check passed. Earlier dispatch lines historical.
+MERGED via PR #14 at 66c1f8bff6068dbe71ee6b854eb07c2ca9814483. Branch feature/obs-011-manual-memory. See [binding specification](tasks/OBS-011.md). Branch-local, user-authored, revision-pinned context with deterministic eligibility, explicit save/enable and budget visibility. No automatic extraction, auxiliary calls or later task. Permanent checkout per v3.3; Windows helper validation reported and owner quick check passed. Earlier dispatch lines historical.
+
+## OBS-012 — Final Polish (Phase 3.10.9)
+PREPARED, not authorized for execution. Branch feature/obs-012-final-polish. See [specification](tasks/OBS-012.md). Measure startup, memory, bundle and UI responsiveness; address demonstrated accessibility/usability/performance and test reliability issues only within bounded scope. No new feature, live inference, dependency or Phase 4. OBS-011 merged; earlier dispatch notes historical. Lean v3.4 applies. Await owner dispatch.
