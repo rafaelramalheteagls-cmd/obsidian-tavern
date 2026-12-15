@@ -22,3 +22,5 @@ OBS-001 and OBS-003 through OBS-007 integrated; OBS-008 prepared at 5b79f542dac2
 See ECOSYSTEM_RESEARCH.md second pass for candidate references and design constraints. No new implementation beyond existing OBS-008 authorization.
 
 Current execution update: OBS-008 merged at cd17a47eec1d5d53b633e27fb2cffa49aeab0b24; OBS-009 Appearance Studio is the only authorized task. OBS-010 Writing Assistant, OBS-011 Manual Chat Memory and OBS-012 Final Polish remain planned. See tasks/OBS-009.md for the approved implementation boundaries; earlier quota-pause notes are historical.
+
+Current execution update: OBS-009 merged at c310c0a9b891abcede13560006f920d41956eb93; OBS-010 prepared, paused until owner manually resumes and approves exact dependency/endpoint scope. OBS-011 and OBS-012 remain planned. See tasks/OBS-010.md. Background asset lifecycle, campaign appearance bindings and optional visual geometry remain future items.

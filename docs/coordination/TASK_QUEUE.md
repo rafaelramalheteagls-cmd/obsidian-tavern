@@ -1,5 +1,5 @@
 # Task queue
-OBS-000 verified. OBS-002.1 and OBS-002.1.1 integrated experimentally. OBS-001, OBS-003, OBS-004, OBS-005, OBS-006, OBS-007 and OBS-008 MERGED; OBS-009 AUTHORIZED for Codex. No live calls.
+OBS-000 verified. OBS-002.1 and OBS-002.1.1 integrated experimentally. OBS-001, OBS-003, OBS-004, OBS-005, OBS-006, OBS-007 and OBS-008 and OBS-009 MERGED; OBS-010 PREPARED, deferred. No live calls.
 ## OBS-001 — Phase 3.9.2 Cross-platform Stability
 MERGED 2026-12-14 via PR #2 at b8890ed6df994e0565f3dce21f13d52f10f4d36d. Windows validation passed; Linux remains open. Lead Codex; reviewer ChatGPT. See [task specification](tasks/OBS-001.md). Reconcile public snapshot with local validated baseline; inspect Linux audit hypotheses. Reproduce stream cancellation/timeout race with offline fixtures; ensure idempotent close, backpressure and listener cleanup. Verify default loopback pairing, explicit hosted mode only if needed, platform-specific DPAPI tests and real local vault tests, preference race. Keep security and existing assertions. Report Windows/Linux checks, skipped checks and exact counts; no live calls. Do not undertake large database refactor.
 ## OBS-002 — Phase 3.10 Tavern Experience Redesign
@@ -18,7 +18,7 @@ MERGED experimentally at 3bb1f10e6176f19d5b6e5e76ce61e05c62d604ec via experiment
 REVIEWED experimental delivery with unresolved reliability issues; superseded for official integration by OBS-003. No active Gemini implementation. Read [specification](tasks/OBS-002.2.1.md). Other quick configuration slices (OBS-002.2.2 generation parameters; OBS-002.2.3 presets/modules) remain PROPOSED. OpenCode awaits separate regression assignment. Codex Cloud remains deferred; OBS-001 merged.
 
 ## Current dispatch — 2026-12-14
-OBS-001, OBS-003, OBS-004, OBS-005, OBS-006, OBS-007 and OBS-008 merged; OBS-009 is the only active assignment. OBS-002.2.1 experimental delivery 122afb251d72f5e1ddefb248e07d8d63fe7e2ac2 reviewed with unresolved partial-selection failure and scroll probe issues. Reliability corrections and selective UI integration completed in OBS-003. No Ordewell execution. OpenCode reserve; Gemini test/prototype only. No Phase 4 or live calls.
+OBS-001, OBS-003, OBS-004, OBS-005, OBS-006, OBS-007 and OBS-008 merged; OBS-009 merged; OBS-010 prepared, execution deferred. OBS-002.2.1 experimental delivery 122afb251d72f5e1ddefb248e07d8d63fe7e2ac2 reviewed with unresolved partial-selection failure and scroll probe issues. Reliability corrections and selective UI integration completed in OBS-003. No Ordewell execution. OpenCode reserve; Gemini test/prototype only. No Phase 4 or live calls.
 
 ## OBS-003 — Official UI Consolidation
 MERGED 2026-12-14 via PR #3 at 2a5cd76bd93d644cfb2d09e112fcb87360f77d24. See [task specification](tasks/OBS-003.md). Integrate Application Shell, regression tests and Quick Connection, repair demonstrated reliability issues. No further feature slices or Phase 4. Linux remains an explicit pending validation item, not a completed certification.
@@ -39,7 +39,10 @@ MERGED 2026-12-14 via PR #7 at 33a17c92d18c6779426a961d8b07fb4a33e0984c. See [sp
 MERGED via PR #8 at cd17a47eec1d5d53b633e27fb2cffa49aeab0b24 after owner resumed Codex. Official branch feature/obs-008-search-navigation. See [specification](tasks/OBS-008.md). Local metadata search and exact navigation using existing libraries and APIs, no semantic retrieval or new index. No other implementation authorized.
 
 ## Planned backlog — not dispatched
-OBS-010 Writing Assistant; OBS-011 Manual Chat Memory; OBS-012 Final Polish. Each requires separate authorization. See ROADMAP.md and ECOSYSTEM_RESEARCH.md. OBS-009 authorized below.
+OBS-010 Writing Assistant; OBS-011 Manual Chat Memory; OBS-012 Final Polish. Each requires separate authorization. See ROADMAP.md and ECOSYSTEM_RESEARCH.md. OBS-009 integrated; OBS-010 prepared below.
 
 ## OBS-009 — Appearance Studio (Phase 3.10.6)
-AUTHORIZED by owner after OBS-008 merge. Codex only; official branch feature/obs-009-appearance-studio. See [specification](tasks/OBS-009.md). Validated visual profiles, independent narrative colors, safe quote styling, preview, persistence and bounded import/export. Only narrowly necessary workspace preference/asset lifecycle changes permitted; no generation semantics or subsequent task.
+MERGED via PR #9 at c310c0a9b891abcede13560006f920d41956eb93. Official branch feature/obs-009-appearance-studio. See [specification](tasks/OBS-009.md). Validated visual profiles, independent narrative colors, safe quote styling, preview, persistence and bounded import/export. Only narrowly necessary workspace preference/asset lifecycle changes permitted; no generation semantics or subsequent task.
+
+## OBS-010 — Writing Assistant (Phase 3.10.7)
+PREPARED for owner review and manual resumption after quota renewal. See [specification](tasks/OBS-010.md). No active implementation. Local English proofreading candidate Harper, feasibility first. Dependency installation and new endpoint require explicit owner approval before execution; no CSP relaxation or live inference. OBS-011/012 remain planned.

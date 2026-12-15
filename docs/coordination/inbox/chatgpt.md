@@ -23,3 +23,5 @@ OBS-002.1.1 reviewed and owner-approved merge completed. OBS-002.2.1 authorized;
 2026-12-14: OBS-007 merged with owner approval. OBS-008 prepared; execution deferred until owner resumes after quota renewal. Review task diff and evidence after notification. No automatic polling.
 
 OBS-008 merged with owner approval; OBS-009 authorized. Review exact published head, preference migration/persistence, safe dialogue rendering and evidence after notification. No automatic polling.
+
+OBS-009 merged; OBS-010 prepared during quota pause. On owner resumption, confirm explicit narrow dependency and local paired endpoint approval, then dispatch feasibility-first task. Review actual evidence and exact SHA. No automated polling or execution.
