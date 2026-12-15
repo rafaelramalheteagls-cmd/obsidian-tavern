@@ -20,7 +20,7 @@ import {NarrativeText} from './NarrativeText.tsx'
 import {MessageActions} from './MessageActions.tsx'
 import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
-import {applied,classic,paletteStyle} from './appearance.ts'
+import {applied,classicSurfaces,paletteStyle} from './appearance.ts'
 import './palette.css'
 
 const LibrarySearch=lazy(()=>import('./LibrarySearch.tsx'))
@@ -942,7 +942,7 @@ function App(){
   }
   function openNew(){setTitle('');setPresetFree(false);setDialog('new')}
   const colors=applied(prefs)
-  return <div className="shell" style={paletteStyle(colors)} data-toned={colors!==classic.palette} data-mode={mode} data-menu={menu} data-details={detailsDrawer}
+  return <div className="shell" style={paletteStyle(colors)} data-toned={!classicSurfaces(colors)} data-mode={mode} data-menu={menu} data-details={detailsDrawer}
     data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
     data-left-width={prefs.left} data-right-width={prefs.right} data-narrative={prefs.narrative}
     data-font={prefs.narrativeFont} data-font-size={prefs.narrativeSize} data-line-height={prefs.narrativeSpacing}

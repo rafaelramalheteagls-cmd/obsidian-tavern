@@ -25,6 +25,9 @@ export function applied(prefs:WorkspacePreferences){
   const library=prefs.appearance??initialLibrary
   return library.applied??builtins.find(item=>item.id===library.active)!.palette
 }
+export function classicSurfaces(palette:Palette){
+  return colorKeys.slice(6).every(key=>palette[key]===classic.palette[key])
+}
 export function luminance(hex:string){
   const channel=(start:number)=>{
     const v=parseInt(hex.slice(start,start+2),16)/255

@@ -167,6 +167,8 @@ export default function AppearanceStudio({prefs,t,close,commit,dirtyChanged}:{
                   'Use de 1 a 40 letras, números, espaços, sublinhados ou hífens. Comece com letra ou número.')}</p>}
               <h3>{t('Text colors','Cores do texto')}</h3>
               <div className="inkGrid">{colorKeys.slice(0,6).map(color)}</div>
+              <p>{t('Dialogue highlights matched quotes, including bold and italic text. It does not identify speakers.',
+                'Diálogo destaca trechos entre aspas, inclusive em negrito e itálico. Não identifica quem fala.')}</p>
               <details><summary>{t('Advanced · Interface','Avançado · Interface')}</summary>
                 <div className="inkGrid">{colorKeys.slice(6).map(color)}</div>
               </details>
@@ -215,7 +217,7 @@ export default function AppearanceStudio({prefs,t,close,commit,dirtyChanged}:{
       <div className="inkFooter">
         <div aria-live="polite">{busy?t('Working…','Aguarde…'):error?<span role="alert">{error}</span>:
           invalid?<span role="alert">{t('Use #RRGGBB.','Use #RRGGBB.')}</span>:
-          low.length?<span role="alert">{t('Low contrast','Contraste baixo')} · {low.map(key=>label[key]).join(', ')}. {unsafeUi&&t('Adjust interface colors.','Ajuste as cores da interface.')}</span>:
+          low.length?<span role="alert">{notice} {t('Low contrast','Contraste baixo')} · {low.map(key=>label[key]).join(', ')}. {unsafeUi&&t('Adjust interface colors.','Ajuste as cores da interface.')}</span>:
           notice||(draft?t('Save first, then apply.','Salve e depois aplique.'):t('Preview only until applied.','Apenas prévia até aplicar.'))}</div>
         {draft?<><button className="outline" disabled={busy} onClick={cancel}>{t('Cancel','Cancelar')}</button>
           <button className="primary" disabled={busy||invalid||!validName||collision||unsafeUi} onClick={()=>

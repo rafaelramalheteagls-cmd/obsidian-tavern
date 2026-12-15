@@ -52,3 +52,32 @@ test('built-in palettes provide readable text and accent on both surfaces',()=>{
     for(const surface of [palette.background,palette.panel])expect(contrast(hex,surface)).toBeGreaterThanOrEqual(4.5)
   }
 })
+
+test('the paired file endpoint preserves profiles across legacy writes and rejects invalid replacements',async()=>{
+  const {openLocal}=await import('../apps/server/src/http.ts')
+  const {MemoryRepository}=await import('../packages/database/src/index.ts')
+  const {join}=await import('node:path')
+  const {mkdtempSync,readFileSync,writeFileSync}=await import('node:fs')
+  const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'appearance-'))
+  const file=join(root,'workspace-preferences.json')
+  const old={...workspaceDefaults,language:'pt-BR',autoRepairNexus:false,left:2,ompHidden:['obs-T03']}
+  writeFileSync(file,JSON.stringify(old))
+  const host=await openLocal(new MemoryRepository(),undefined,false,root)
+  try{
+    const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
+    const local=(path:string,data?:unknown)=>fetch(host.origin+'/api/'+path,{headers,
+      ...(data===undefined?{}:{method:'POST',body:JSON.stringify(data)})})
+    const paired=await local('pair',{code:host.link.split('=')[1]})
+    headers.cookie=paired.headers.get('set-cookie')!.split(';')[0]!
+    headers['x-csrf']=(await (await local('session')).json()).csrf
+    const path='workspace/preferences'
+    expect(await (await local(path)).json()).toEqual(old)
+    const next={...old,appearance:saved}
+    expect(await (await local(path,next)).json()).toEqual(next)
+    expect(await (await local(path,{...old,left:1})).json()).toEqual({...next,left:1})
+    const prior=readFileSync(file,'utf8')
+    expect((await local(path,{...old,appearance:{...saved,active:'unknown'}})).ok).toBe(false)
+    expect(readFileSync(file,'utf8')).toBe(prior)
+    expect(JSON.parse(prior)).toEqual({...next,left:1})
+  }finally{await host.close()}
+})

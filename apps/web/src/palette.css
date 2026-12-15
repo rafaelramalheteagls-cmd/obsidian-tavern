@@ -11,14 +11,14 @@
 }
 .shell[data-toned=true] :is(aside,main>header,.panel,dialog:not(.inkStudio),.settingsSections,.tavernToolStrip,.composer,.composerRow,
   .characterCard,.campaignCard,.personaCard,.modelPanel,.presetCard,.ompWorld,.ompNexus,.ompObject,.ompUnparsed,.ompDiagnostics,
-  .messageActionPanel,.candidate,.quickPanel,.inspectorTabs,.modalBody,.finderBody,.editor>[role=status],.modePill,.studioPanel){
+  .messageActionPanel,.candidate,.quickPanel,.inspectorTabs,.modalBody,.finderBody,.inspectSearch,.editor>[role=status],.modePill,.studioPanel){
   background:var(--surface)!important;color:var(--ink-foreground)!important
 }
 .shell[data-toned=true] :is(input:not([type=checkbox],[type=radio]),textarea,select,option,pre,code,.finderField,.previewNarrative,.ledger,.block,.feed):not(.inkStudio *){
   background:var(--ink-background)!important;color:var(--ink-foreground)!important
 }
 .shell[data-toned=true] :is(button,a,summary,select,input,textarea):focus-visible{outline:2px solid var(--gold)}
-.shell[data-toned=true] :is(.brand,h3,.ompFields dt,summary,.finderMeta,.settingsSections button,.messageHeader button):not(.inkStudio *){
+.shell[data-toned=true] :is(.brand,.ompFields dt,summary,.finderMeta,.settingsSections button,.messageHeader button):not(.inkStudio *){
   color:var(--gold)!important
 }
 .shell[data-toned=true] :is(small,.eyebrow,.hint,.count,.ompMuted,.finderStatus):not(.scene *,.inkStudio *){
@@ -36,7 +36,11 @@
 .shell[data-toned=true] dialog::backdrop{background:#07080da8}
 .shell[data-toned=true] .finderRow:focus-visible{outline-offset:-3px}
 .shell .row h3,.shell[data-toned=true] .row h3{color:var(--ink-speaker)!important}
-.shell .row .user+div h3{color:var(--ink-player)!important}
+.shell[data-toned=true] :is(.characterArtwork,.characterPortrait){background:var(--tint)!important;color:var(--gold)!important}
+.shell[data-toned=true] .finderField input:focus-visible{outline:none}
+.shell[data-toned=true] .finderField:focus-within{outline:2px solid var(--gold);outline-offset:1px}
+.shell[data-toned=true] .finderRow{border-radius:0}
+.shell .inkStudio .inkTitle .icon{color:var(--ink-foreground)}
 .shell .row .narrativeText,.shell .previewNarrative .prose{color:var(--ink-narration)!important}
 .shell .row .user+div .narrativeText{color:var(--ink-player)!important}
 .shell .narrativeText em{color:var(--ink-italic)!important}

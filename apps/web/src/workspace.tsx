@@ -1,4 +1,5 @@
 import {lazy,Suspense,useRef,useState,type ReactNode} from 'react'
+import {applyProfile,builtins,initialLibrary,type AppearanceChange} from './appearance.ts'
 import {Icon} from './icons.tsx'
 import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defaults,workspaceLayoutDefaults as layoutDefaults,workspacePreferences,type WorkspacePreferences as Preferences} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -33,7 +34,6 @@ export function ShellSwitch({mode,onTavern,onStudio,t,generating,disabled}:{
 
 const widthSteps={left:[216,248,280,312],right:[232,264,296,328]} as const
 type Side=keyof typeof widthSteps
-import {applyProfile,builtins,initialLibrary,type AppearanceChange} from './appearance.ts'
 const AppearanceStudio=lazy(()=>import('./AppearanceStudio.tsx'))
 type PreferenceUpdate=<K extends keyof Preferences>(key:K,value:Preferences[K])=>void
 const storageKey='tavern.workspace.v1'
@@ -60,6 +60,7 @@ export function useWorkspacePreferences(){
   const [status,setStatus]=useState<SaveState>('idle')
   const queue=useRef(Promise.resolve())
   const ticket=useRef(0)
+  const immediate=useRef(new Map<string,number>())
   function publish(value:Preferences){
     current.current=value
     setPrefs(value)
@@ -77,7 +78,10 @@ export function useWorkspacePreferences(){
   function enqueue(change:Partial<Preferences>,explicit=false){
     const sequence=++ticket.current
     const fallback=current.current
-    if(!explicit)publish({...current.current,...change})
+    if(!explicit){
+      for(const key of Object.keys(change))immediate.current.set(key,sequence)
+      publish({...current.current,...change})
+    }
     setStatus('saving')
     const result=queue.current.then(async()=>{
       const latest=await snapshot()
@@ -95,7 +99,10 @@ export function useWorkspacePreferences(){
         if(!same(accepted,next))throw Error('unconfirmed')
       }
       acknowledged.current=next
-      if(explicit)publish({...current.current,...change})
+      if(explicit){
+        const fields=Object.entries(change).filter(([key])=>(immediate.current.get(key)??0)<sequence)
+        publish(workspacePreferences.parse({...current.current,...Object.fromEntries(fields)}))
+      }
       if(ticket.current===sequence)setStatus(same(workspacePreferences.parse(current.current),next)?'saved':'failed')
       return true
     }).catch(()=>{
