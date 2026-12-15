@@ -13,7 +13,12 @@
     "benchmark": "node --import tsx --import ./test/child-guard.ts scripts/benchmark.mts",
     "licenses": "node scripts/licenses.mjs",
     "build": "vite build apps/web",
-    "start": "node --import tsx apps/server/src/main.ts"
+    "start": "node --import tsx apps/server/src/main.ts",
+    "verify:quick": "node scripts/verify.mjs quick",
+    "verify:focused": "node scripts/verify.mjs focused",
+    "verify:full": "node scripts/verify.mjs full",
+    "verify:evidence": "node scripts/verify.mjs evidence",
+    "verify:report": "node scripts/verify.mjs report"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
