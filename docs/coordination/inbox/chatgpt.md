@@ -29,3 +29,5 @@ OBS-009 merged; OBS-010 prepared during quota pause. On owner resumption, confir
 OBS-010.1 active after manual owner resumption. Review dependency and dictionary license provenance, actual multilingual engine quality, cancellation/offset/protected span handling and offline evidence; no auxiliary AI until separately authorized. Android packaging after Phase 6. No polling.
 
 OBS-010.1 merged; OBS-010.2 authorized. Review exact permit/credential/profile/body binding and restricted-root security, cancellation, accounting, grammar response validation and actual offline evidence. No polling or live tests.
+
+OBS-010.2 merged after complementary HTTP/transport/security-test static review. OBS-010.3 prepared, execution deferred until owner manually resumes. Recheck official refs, approve final scope and dispatch only then. Review protected context projection, task-specific permit isolation, strict validation, dictionary persistence and offline evidence. No automatic polling or live calls.
