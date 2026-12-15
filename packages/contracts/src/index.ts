@@ -304,3 +304,18 @@ export type CardExportPreview={ticket:string;filename:string;character:string;wa
 
 
 export * from './engine.ts'
+
+export * from './writing.ts'
+const grammarOperation=z.literal('writing-grammar')
+export const grammarInput=z.strictObject({
+  operation:grammarOperation,profileId:z.uuid(),billing:z.enum(['free','paid']),
+  guard,session:id,configuration:id,text:z.string().min(1).max(8000).regex(/^[^\uD800-\uDFFF]+$/u),
+  locale:z.enum(['pt-BR','en-US','en-GB']),dictionary:z.array(z.string().min(1).max(48)).max(100)
+})
+export const grammarConfirm=z.strictObject({
+  input:grammarInput,key:z.uuid(),consent:billingConsent
+})
+export const grammarCancel=z.strictObject({operation:grammarOperation,key:z.uuid()})
+export const grammarResponse=z.strictObject({corrections:z.array(z.strictObject({
+  original:z.string().min(1).max(120),replacement:z.string().min(1).max(120)
+})).max(16)})

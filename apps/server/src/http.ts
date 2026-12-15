@@ -3,6 +3,7 @@ import staticFiles from '@fastify/static'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
+import {GrammarService} from './grammar.ts'
 import { OwnerAccess } from './access.ts'
 import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
@@ -92,6 +93,9 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     } catch { /* Local diagnostics must not affect generation. */ }
   }
   const active = new Map<string,{controller:AbortController;owner:string}>()
+  let checkingConnection=0
+  const grammar=dataRoot&&profiles&&live?new GrammarService(dataRoot,profiles,repo,gateway,
+    ()=>!!active.size||live.awaitingApproval||!!checkingConnection,models,tokenizers):undefined
   const session = (req:FastifyRequest) => {
     const token=req.headers.cookie?.match(/(?:^|;\s*)ot=([a-f0-9]{48})(?:;|$)/)?.[1]
     const s=token && sessions.get(token)
@@ -100,7 +104,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   }
   server.setErrorHandler((err,_req,res)=>{
     const message=err instanceof Error ? err.message : ''
-    const code=['compilation-blocked',...engineErrors,'card-json','card-json-size','card-json-complexity','card-json-key','card-json-duplicate','card-shape','card-lorebook','card-format','card-version','card-file-size','card-png','card-png-crc','card-png-metadata','card-png-duplicate','card-png-missing','card-v2-recovery','card-base64','card-animation','card-stage-full','card-stage-expired','card-target-mismatch','stale','key-conflict','unauthorized','forbidden','unknown-branch','context-overflow','invalid-balance','invalid-text','destination','delete-credential-first','authorization-required','credential-unavailable','credential-storage','model-required','budget-exhausted','operation-not-authorized','timeout','rate-limit','quota','permission','upstream','network','tls','dns','redirect','empty','protocol','unknown-character','unknown-character-revision','character-too-large','archived-character','unknown-collection','collection-name-taken','too-many-collections','asset-size','asset-dimensions','asset-in-use','asset-busy','unknown-asset','unsafe-asset-path','animated-image','invalid-image','unknown-persona','unknown-persona-revision','archived-persona','campaign-unavailable','campaign-archived','session-busy','invalid-session','invalid-opening','invalid-character-binding','invalid-persona-binding','unknown-profile','invalid-campaign-character'].includes(message)?message:'invalid-request'
+    const code=['compilation-blocked','no-prose','unsupported',...engineErrors,'card-json','card-json-size','card-json-complexity','card-json-key','card-json-duplicate','card-shape','card-lorebook','card-format','card-version','card-file-size','card-png','card-png-crc','card-png-metadata','card-png-duplicate','card-png-missing','card-v2-recovery','card-base64','card-animation','card-stage-full','card-stage-expired','card-target-mismatch','stale','key-conflict','unauthorized','forbidden','unknown-branch','context-overflow','invalid-balance','invalid-text','destination','delete-credential-first','authorization-required','credential-unavailable','credential-storage','model-required','budget-exhausted','operation-not-authorized','timeout','rate-limit','quota','permission','upstream','network','tls','dns','redirect','empty','protocol','unknown-character','unknown-character-revision','character-too-large','archived-character','unknown-collection','collection-name-taken','too-many-collections','asset-size','asset-dimensions','asset-in-use','asset-busy','unknown-asset','unsafe-asset-path','animated-image','invalid-image','unknown-persona','unknown-persona-revision','archived-persona','campaign-unavailable','campaign-archived','session-busy','invalid-session','invalid-opening','invalid-character-binding','invalid-persona-binding','unknown-profile','invalid-campaign-character'].includes(message)?message:'invalid-request'
     res.code(typeof err==='object'&&err!==null&&'statusCode' in err&&err.statusCode===413?413:code==='unauthorized'?401:code==='forbidden'?403:['stale','key-conflict'].includes(code)?409:400).send({code,...(err instanceof CompilationBlocked?{inspection:err.inspection}:{})})
   })
   server.addHook('onRequest',async(req,res)=>{
@@ -160,6 +164,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     }
     api.post('/renew',async(req,res)=>{
       live?.clear()
+      grammar?.close()
       const old=session(req)
       const token=secret(), csrf=secret()
       for(const [k,v] of sessions) if(v===old) sessions.delete(k)
@@ -167,6 +172,27 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       res.header('set-cookie','ot='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200')
       return {csrf}
     })
+    if(grammar){
+      api.post('/writing/grammar/review',async req=>grammar.review(session(req),req.body))
+      api.post('/writing/grammar/cancel',async req=>grammar.cancel(session(req),req.body))
+      api.post('/writing/grammar/confirm',async(req,res)=>{
+        const connection=new AbortController()
+        const disconnect=()=>connection.abort()
+        res.raw.once('close',disconnect)
+        try{
+          ensure(!res.raw.destroyed,'forbidden')
+          return await grammar.confirm(session(req),req.body,connection.signal)
+        }finally{res.raw.removeListener('close',disconnect)}
+      })
+      api.addHook('preHandler',async req=>{
+        const path=req.url.split('?')[0]!
+        if(req.method!=='POST'||!['/api/live/review','/api/live/models/review','/api/live/models/confirm',
+          '/api/connections/test/review','/api/connections/test/confirm','/api/connections','/api/connections/select',
+          '/api/connections/credential','/api/generate','/api/live/direct','/api/live/send'].includes(path))return
+        ensure(!grammar.busy,'session-busy')
+        grammar.invalidate()
+      })
+    }
     if(profiles && live && access && dataRoot) {
       api.get('/access/status',async req=>access.describe(session(req).owner))
       api.get('/access',async req=>access.status(session(req).owner))
@@ -203,13 +229,15 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       api.post('/live/models/review',async req=>live.models(session(req).owner,id.parse(req.body)))
       api.post('/live/models/confirm',async req=>{
         const {gateway}=live.consume(session(req).owner,req.body,'models')
-        return gateway.discoverModels(new AbortController().signal)
+        checkingConnection++
+        try{return await gateway.discoverModels(new AbortController().signal)}finally{checkingConnection--}
       })
       api.post('/connections/test/review',async req=>live.test(session(req).owner,id.parse(req.body)))
       api.post('/connections/test/confirm',async req=>{
         const {testConnection}=live.consume(session(req).owner,req.body,'test')
         ensure(testConnection,'authorization-required')
-        return testConnection(new AbortController().signal)
+        checkingConnection++
+        try{return await testConnection(new AbortController().signal)}finally{checkingConnection--}
       })
       api.post('/connections/models',async req=>{
         ensure(req.body==='demo' && gateway instanceof FakeGateway,'authorization-required')
@@ -441,6 +469,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     if(live) api.post('/live/send',(req,res)=>dispatch(req,res,true))
     if(live && access)api.post('/live/direct',(req,res)=>dispatch(req,res,true,true))
     async function dispatch(req:FastifyRequest,res:FastifyReply,supervised:boolean,direct=false) {
+      ensure(!grammar?.busy,'session-busy')
       const owner=session(req).owner
       ensure(supervised || !profiles || profiles.catalog().selected==='demo','authorization-required')
       const requested=direct?directRequest.parse(req.body):null
@@ -605,6 +634,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const origin=await server.listen({host:'127.0.0.1',port:0})
   let closing:Promise<void>|undefined
   async function close(){
+    grammar?.close()
     for(const {controller} of active.values()) controller.abort()
     await server.close()
     lastPlans.clear()
