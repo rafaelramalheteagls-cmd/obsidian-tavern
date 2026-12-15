@@ -78,14 +78,18 @@ export type GrammarInput=Check & {
   operation:'writing-grammar';profileId:string;billing:'free'|'paid'
   guard:{branch:string;head:string;epoch:number};session:string;configuration:string
 }
+export type WritingOperation='writing-grammar'|'writing-context-grammar'|'writing-learning'|'writing-natural'|'writing-translation'
 export type GrammarReview={
-  operation:'writing-grammar';key:string;expires:number;name:string;model:string;destination:string
+  operation:WritingOperation;key:string;expires:number;name:string;model:string;destination:string
   input:number;output:number;reasoning:number;reserved:number;timeoutMs:number;fragments:string[]
+  payload:string
 }
 export type GrammarEdit=Word & {replacement:string}
-export type GrammarOutcome={
+export type WritingAccounting={
   requests:1;reserved:number;usage:{input:number;output:number;total:number}|null
-} & ({error:string}|{edits:GrammarEdit[]})
+}
+export type GrammarOutcome=WritingAccounting & ({error:string}|{edits:GrammarEdit[]})
+export type WritingOutcome=GrammarOutcome | (WritingAccounting & {proposals:WritingProposal[]})
 
 // Only complete consecutive Latin words separated by ordinary spaces can
 // participate. Keep a mapping to the original string, never normalized text.
@@ -161,7 +165,7 @@ function prose(text:string,names:Set<string>,allowProtected:boolean){
 }
 
 function project(input:Check){
-  if(!input.text.isWellFormed())throw Error('invalid')
+  if(/[\uD800-\uDFFF]/u.test(input.text))throw Error('invalid')
   const names=new Set(input.dictionary.map(keyOf))
   const blocks:ProseBlock[]=[]
   scanProse(input,(line,offset)=>{

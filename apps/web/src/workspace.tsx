@@ -1,7 +1,7 @@
 import {lazy,Suspense,useRef,useState,type ReactNode} from 'react'
 import {applyProfile,builtins,initialLibrary,type AppearanceChange} from './appearance.ts'
 import {Icon} from './icons.tsx'
-import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defaults,workspaceLayoutDefaults as layoutDefaults,workspacePreferences,type WorkspacePreferences as Preferences} from '@tavern/contracts'
+import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defaults,workspaceLayoutDefaults as layoutDefaults,workspacePreferences,type WorkspacePreferences as Preferences,type WritingDictionary,type Locale} from '@tavern/contracts'
 import {api} from './api.ts'
 import {schemaName,trackerIds} from './omp-copy.ts'
 
@@ -37,12 +37,13 @@ type Side=keyof typeof widthSteps
 const AppearanceStudio=lazy(()=>import('./AppearanceStudio.tsx'))
 type PreferenceUpdate=<K extends keyof Preferences>(key:K,value:Preferences[K])=>void
 const storageKey='tavern.workspace.v1'
+function withoutDictionary({writingDictionary,...prefs}:Preferences){return prefs}
 function readPreferences():Preferences {
   try {
     const language=localStorage.getItem('locale')==='pt-BR'?'pt-BR':'en'
     const saved=JSON.parse(localStorage.getItem(storageKey)??'{}')
     const parsed=workspacePreferences.safeParse({...defaults,language,...saved})
-    return parsed.success?parsed.data:{...defaults,language}
+    return parsed.success?withoutDictionary(parsed.data):{...defaults,language}
   } catch {return {...defaults}}
 }
 type SaveState='idle'|'saving'|'failed'|'conflict'|'saved'
@@ -64,7 +65,7 @@ export function useWorkspacePreferences(){
   function publish(value:Preferences){
     current.current=value
     setPrefs(value)
-    try{localStorage.setItem(storageKey,JSON.stringify(value))}catch{/* Server remains authoritative. */}
+    try{localStorage.setItem(storageKey,JSON.stringify(withoutDictionary(value)))}catch{/* Server remains authoritative. */}
   }
   async function load(){
     try{
@@ -95,7 +96,8 @@ export function useWorkspacePreferences(){
       }
       const next=workspacePreferences.parse({...(latest??fallback),...change})
       if(!same(next,latest)){
-        const accepted=workspacePreferences.parse(await api(path,next))
+        const body=change.writingDictionary?next:withoutDictionary(next)
+        const accepted=workspacePreferences.parse(await api(path,body))
         if(!same(accepted,next))throw Error('unconfirmed')
       }
       acknowledged.current=next
@@ -116,11 +118,15 @@ export function useWorkspacePreferences(){
     if(current.current[key]!==value)void enqueue({[key]:value})
   }
   function commit(change:AppearanceChange){return enqueue(change,true)}
+  function saveDictionary(locale:Locale,words:string[]){
+    const saved:WritingDictionary=current.current.writingDictionary??{'pt-BR':[],'en-US':[],'en-GB':[]}
+    return enqueue({writingDictionary:{...saved,[locale]:words}},true)
+  }
   function reset(section:'appearance'|'workspace'){
     if(section==='appearance')void commit(applyProfile(current.current.appearance??initialLibrary,'classic'))
     else void enqueue(layoutDefaults)
   }
-  return {prefs,update,load,reset,commit,status}
+  return {prefs,update,load,reset,commit,status,saveDictionary}
 }
 
 export function PanelResize({side,value,onChange,label,controls}:{

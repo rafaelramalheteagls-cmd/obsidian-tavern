@@ -1,27 +1,34 @@
 import {useLayoutEffect,useRef,useState} from 'react'
 import {localWriting} from './writing-adapter.ts'
 import {correct,keyOf,validWord,wordLimit,type Check,type Locale,type Result} from './spelling.ts'
-import type {WritingContext} from './WritingControl.tsx'
-import {GrammarPanel} from './GrammarPanel.tsx'
+import type {DictionaryContext,WritingContext} from './WritingControl.tsx'
+import {GrammarPanel,type AiMode} from './GrammarPanel.tsx'
 import './writing.css'
 
 // Explicit exceptions only. No browser storage, implicit learning or history.
 const protectedWords:Record<Locale,string[]>={'en-US':[],'en-GB':[],'pt-BR':[]}
 let selected:Locale|undefined
 type Review={input:Check;result:Result}
-type Props=WritingContext & {current:()=>boolean;text:string;t:(en:string,pt:string)=>string;apply:(text:string,grammar?:boolean)=>void}
+type Props=WritingContext & DictionaryContext & {
+  current:()=>boolean;text:string;t:(en:string,pt:string)=>string;apply:(text:string,tool?:'spelling'|'grammar'|'writing')=>void
+}
 type Decision={value:string;state:'pending'|'accepted'|'rejected'|'ignored'}
 
-export default function WritingAssistant({text,t,apply,catalog,context,current}:Props){
-  const [ai,setAi]=useState(false)
+export default function WritingAssistant({text,t,apply,catalog,context,current,savedDictionary,saveDictionary}:Props){
+  const [mode,setMode]=useState<'local'|AiMode>('local')
+  const ai=mode!=='local'
   const [locale,setLocale]=useState<Locale>(selected??(document.documentElement.lang==='pt-BR'?'pt-BR':'en-US'))
   const [word,setWord]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [review,setReview]=useState<Review>()
   const [choices,setChoices]=useState<Record<number,Decision>>({})
+  const [saving,setSaving]=useState<'idle'|'saving'|'saved'|'failed'>('idle')
   const active=useRef<AbortController|null>(null)
-  const dictionary=protectedWords[locale]
+  const temporary=protectedWords[locale]
+  const saved=savedDictionary?.[locale]??[]
+  const savedKeys=new Set(saved.map(keyOf))
+  const dictionary=[...saved,...temporary.filter(value=>!savedKeys.has(keyOf(value)))]
   const issues=review?.result.issues??[]
   const remaining=issues.filter(i=>choices[i.start]?.state!=='ignored')
   const accepted=new Map<number,string>()
@@ -36,6 +43,8 @@ export default function WritingAssistant({text,t,apply,catalog,context,current}:
   const invalid=!!review&&preview===undefined
   const addable=(value:string)=>validWord(value)&&dictionary.length<wordLimit&&
     !dictionary.some(w=>keyOf(w)===keyOf(value))
+  const canSave=validWord(word)&&!savedKeys.has(keyOf(word))&&
+    (addable(word)||dictionary.some(w=>keyOf(w)===keyOf(word)))&&saved.length<wordLimit
 
   function stop(){
     active.current?.abort()
@@ -54,6 +63,13 @@ export default function WritingAssistant({text,t,apply,catalog,context,current}:
     reset()
     setWord('')
     setError(t('Word list changed. Check again to refresh suggestions.','Lista alterada. Verifique novamente para atualizar as sugestões.'))
+  }
+  async function persist(words:string[]){
+    reset()
+    setSaving('saving')
+    const accepted=await saveDictionary(locale,words)
+    setSaving(accepted?'saved':'failed')
+    if(accepted)setWord('')
   }
   async function check(){
     reset()
@@ -85,34 +101,52 @@ export default function WritingAssistant({text,t,apply,catalog,context,current}:
   const pending=remaining.some(({start,alternatives})=>alternatives.length&&(!choices[start]||choices[start]?.state==='pending'))
   return <div className="writingBody">
     <div className="writingLine" role="group" aria-label={t('Writing mode','Modo de escrita')}>
-      <button aria-pressed={!ai} onClick={()=>{if(ai){reset();setAi(false)}}}>{t('Local spelling','Ortografia local')}</button>
-      <button aria-pressed={ai} onClick={()=>{if(!ai){reset();setAi(true)}}}>{t('AI grammar','Gramática com IA')}</button>
+      {([
+        ['local',t('Local spelling','Ortografia local')],['grammar',t('AI grammar','Gramática com IA')],
+        ['learning',t('Learning','Aprendizado')],['natural',t('Natural writing','Escrita natural')],
+        ['translation',t('Translation','Tradução')]
+      ] as const).map(([value,label])=><button key={value} disabled={saving==='saving'} aria-pressed={mode===value}
+        onClick={()=>{if(mode!==value){reset();setMode(value)}}}>{label}</button>)}
     </div>
     {!ai&&<p>{t('Local spelling only. Names may be flagged. Grammar is not checked.','Apenas ortografia local. Nomes podem ser sinalizados. A gramática não é verificada.')}</p>}
     <div className="writingLine">
-      <select aria-label={t('Spelling language','Idioma da verificação')} value={locale} onChange={e=>{
-        reset();setWord('');selected=e.target.value as Locale;setLocale(selected)
+      <select aria-label={ai?t('Protected word locale','Idioma das palavras protegidas'):t('Spelling language','Idioma da verificação')}
+        value={locale} disabled={saving==='saving'} onChange={e=>{
+        reset();setSaving('idle');setWord('');selected=e.target.value as Locale;setLocale(selected)
       }}>
         <option value="pt-BR">Português (Brasil)</option>
         <option value="en-US">English (US)</option>
         <option value="en-GB">English (UK)</option>
       </select>
-      {!ai&&<button className="primary" disabled={busy} onClick={()=>void check()}>{t('Check spelling','Verificar ortografia')}</button>}
+      {!ai&&<button className="primary" disabled={busy||saving==='saving'||dictionary.length>wordLimit}
+        onClick={()=>void check()}>{t('Check spelling','Verificar ortografia')}</button>}
       {busy&&<button onClick={reset}>{t('Stop check','Parar verificação')}</button>}
     </div>
     <details className="writingWords">
       <summary>{t('Protected words','Palavras protegidas')} · {locale} · {dictionary.length}/{wordLimit}</summary>
-      <p>{t('Only in this tab until reload. Changing the list clears this review.','Só nesta aba até recarregar. Alterar a lista limpa esta revisão.')}</p>
+      <p>{t('Add protects a word in this tab. Save to workspace keeps it after reload.',
+        'Adicionar protege uma palavra nesta aba. Salvar no espaço de trabalho mantém a palavra após recarregar.')}</p>
       <div className="writingLine">
-        <input value={word} maxLength={48} spellCheck={false} autoComplete="off" aria-label={t('Protect a word','Proteger palavra')}
+        <input value={word} disabled={saving==='saving'} maxLength={48} spellCheck={false} autoComplete="off" aria-label={t('Protect a word','Proteger palavra')}
           placeholder={t('One name or word','Um nome ou palavra')} onChange={e=>setWord(e.target.value)}/>
-        <button className="outline" disabled={!addable(word)} onClick={()=>update([...dictionary,word])}>{t('Add','Adicionar')}</button>
+        <button className="outline" disabled={saving==='saving'||!addable(word)} onClick={()=>update([...temporary,word])}>{t('Add','Adicionar')}</button>
+        <button className="outline" disabled={saving==='saving'||!canSave}
+          onClick={()=>void persist([...saved,word])}>{t('Save to workspace','Salvar no espaço de trabalho')}</button>
       </div>
-      {word&&!addable(word)&&<p>{t('Use one new Latin word, up to 48 characters, with space in the list.','Use uma palavra nova em alfabeto latino de até 48 caracteres, com espaço na lista.')}</p>}
-      <div className="writingLine">{dictionary.map(name=><button key={name} className="outline"
-        onClick={()=>update(dictionary.filter(w=>w!==name))}>{t('Remove','Remover')} {name}</button>)}</div>
+      {word&&!addable(word)&&!canSave&&<p>{t('Use one new Latin word, up to 48 characters, with space in the list.',
+        'Use uma palavra nova em alfabeto latino de até 48 caracteres, com espaço na lista.')}</p>}
+      <div className="writingLine">{temporary.map(name=><button key={name} className="outline" disabled={saving==='saving'}
+        onClick={()=>update(temporary.filter(w=>w!==name))}>{t('Remove','Remover')} {name}</button>)}
+        {saved.map(name=><button key={'saved:'+name} className="outline" disabled={saving==='saving'}
+          onClick={()=>void persist(saved.filter(w=>w!==name))}>{t('Remove saved word','Remover palavra salva')} {name}</button>)}</div>
+      {saving==='saving'&&<p role="status">{t('Saving protected words…','Salvando palavras protegidas…')}</p>}
+      {saving==='saved'&&<p role="status">{t('Protected words saved.','Palavras protegidas salvas.')}</p>}
+      {saving==='failed'&&<p role="alert">{t('Could not confirm the save. Reload if the workspace changed elsewhere.',
+        'Não foi possível confirmar o salvamento. Recarregue se o espaço de trabalho foi alterado em outra aba.')}</p>}
+      {dictionary.length>wordLimit&&<p role="alert">{t('Remove a protected word to return to the list limit.','Remova uma palavra protegida para voltar ao limite da lista.')}</p>}
     </details>
-    {ai?<GrammarPanel key={JSON.stringify([locale,dictionary,catalog])} {...{text,t,locale,dictionary,context,catalog,current}} apply={next=>apply(next,true)}/>:<>
+    {ai?(saving!=='saving'&&dictionary.length<=wordLimit&&<GrammarPanel key={JSON.stringify([mode,locale,dictionary,catalog])}
+      {...{mode,text,t,locale,dictionary,context,catalog,current}} apply={next=>apply(next,mode==='grammar'?'grammar':'writing')}/>):<>
     <div className="writingPreviews">
       <div><strong>{t('Original','Original')}</strong><pre dir="auto" tabIndex={0}>{text}</pre></div>
       {review&&<div><strong>{t('Corrected preview','Prévia corrigida')}</strong><pre dir="auto" tabIndex={0}>{preview??'—'}</pre></div>}
@@ -145,7 +179,7 @@ export default function WritingAssistant({text,t,apply,catalog,context,current}:
           {value&&<button aria-pressed={state==='accepted'} onClick={()=>choose('accepted')}>{t('Accept','Aceitar')}</button>}
           <button aria-pressed={state==='rejected'} onClick={()=>choose('rejected')}>{t('Reject','Rejeitar')}</button>
           <button onClick={()=>choose('ignored')}>{t('Ignore once','Ignorar uma vez')}</button>
-          <button disabled={!addable(original)} onClick={()=>update([...dictionary,original])}>{t('Protect word','Proteger palavra')}</button>
+          <button disabled={!addable(original)} onClick={()=>update([...temporary,original])}>{t('Protect word','Proteger palavra')}</button>
         </div>
       </div>
     })}

@@ -29,7 +29,12 @@ export type Milestone='dnsStart'|'dnsResolved'|'tcpConnected'|'tlsSecure'|'bodyW
 export type Observe=(event:Milestone)=>void
 type DestinationGrant={base:string;profileId:string;model:string;expires:number}
 export type Permit = Readonly<DestinationGrant & {operation:'models'|'test'|'chat';bodyHash?:string;transient?:boolean}>
-export type GrammarPermit = Readonly<DestinationGrant & {operation:'writing-grammar';bodyHash:string;transient?:false}>
+const writingOperations=['writing-grammar','writing-context-grammar','writing-learning','writing-natural','writing-translation'] as const
+export type WritingOperation=typeof writingOperations[number]
+export function isWritingOperation(operation:unknown):operation is WritingOperation{
+  return writingOperations.some(value=>value===operation)
+}
+export type GrammarPermit = Readonly<DestinationGrant & {operation:WritingOperation;bodyHash:string;transient?:false}>
 export async function remoteRequest(base:string,path:'/models'|'/chat/completions',key:string|null,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe) {
   const url=destination(base)
   signal.throwIfAborted()

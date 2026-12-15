@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import { destination,remoteRequest,type Observe,type GrammarPermit,type Permit } from './destination.ts'
+import { destination,isWritingOperation,remoteRequest,type Observe,type GrammarPermit,type Permit,type WritingOperation } from './destination.ts'
 import { ensure, fallback, projectRoles,type TokenEstimator, type Completion, type Finish, type Gateway, type Progress, type ProviderEvent, type ProviderDelivery } from '@tavern/core'
 
 const cap = (model:string,maxChoices:number) => Object.freeze({model, maxChoices, contextLimit:8192, maxOutput:1024, streaming:true})
@@ -365,7 +365,7 @@ abstract class Compatible extends Base {
   }
 }
 
-export { destination, publicAddress, type GrammarPermit, type Permit, type Milestone } from './destination.ts'
+export { destination, isWritingOperation, publicAddress, type GrammarPermit, type Permit, type Milestone } from './destination.ts'
 
 export type MockProfile = { base:string; approvedPort:number; syntheticKey:string; timeoutMs?:number; now?:()=>number; policy?:StreamPolicy }
 export class LoopbackGateway extends Compatible {
@@ -428,7 +428,7 @@ export class ProductionGateway extends Compatible {
   get transport(){return {attempts:this.#attempts,httpStatus:this.#httpStatus}}
   readonly #profile:RemoteProfile
   #permit:Permit|GrammarPermit|undefined
-  readonly #grammar=new WeakSet<Completion>()
+  readonly #grammar=new WeakMap<Completion,WritingOperation>()
   readonly #resolve:()=>string|null
   constructor(p:RemoteProfile,resolve:()=>string|null,permit?:Permit|GrammarPermit,override:TokenEstimator=fallback,mark?:Observe) {
     super(Date.now,p.timeoutMs)
@@ -444,25 +444,25 @@ export class ProductionGateway extends Compatible {
     this.mark=mark
   }
   // The grammar operation reuses completion framing, never a narrative Mode grant.
-  grammar(request:Completion,signal:AbortSignal){
+  grammar(request:Completion,signal:AbortSignal,operation:WritingOperation='writing-grammar'){
     const copy=structuredClone(request)
-    this.#grammar.add(copy)
+    this.#grammar.set(copy,operation)
     return super.generate(copy,signal)
   }
   protected payload(r:Completion){
-    const grammar=this.#grammar.has(r)
-    ensure(grammar===(this.#permit?.operation==='writing-grammar'),'authorization-required')
-    if(grammar)ensure(!r.stream&&(r.choices??1)===1&&r.output<=1024&&!!this.#permit?.bodyHash,'authorization-required')
+    const operation=this.#permit?.operation,writing=this.#grammar.get(r)
+    ensure(writing===(isWritingOperation(operation)?operation:undefined),'authorization-required')
+    if(writing)ensure(!r.stream&&(r.choices??1)===1&&r.output<=1024&&!!this.#permit?.bodyHash,'authorization-required')
     return projectRequest(this.#profile,r)
   }
   protected async open(path:Path,signal:AbortSignal,body?:object,test=false) {
     const p=this.#profile,grant=this.#permit
     ensure(grant && grant.expires>this.now() && grant.profileId===p.id && grant.model===p.model &&
       grant.base===p.base && (path==='/models'?(test?grant.operation==='test':p.discovery&&grant.operation==='models'):
-        !!p.model&&(grant.operation==='chat'||grant.operation==='writing-grammar'&&!!grant.bodyHash)),'authorization-required')
+        !!p.model&&(grant.operation==='chat'||isWritingOperation(grant.operation)&&!!grant.bodyHash)),'authorization-required')
     this.#permit=undefined
     if(grant.bodyHash) ensure(body && createHash('sha256').update(JSON.stringify(body)).digest('hex')===grant.bodyHash,'authorization-required')
-    const key=p.auth==='keyless'&&grant.operation!=='writing-grammar'?null:this.#resolve()
+    const key=p.auth==='keyless'&&!isWritingOperation(grant.operation)?null:this.#resolve()
     ensure(key===null ? p.auth==='optional'||p.auth==='keyless' : /^[!-~]{8,1024}$/.test(key),'credential-unavailable')
     const response=await remoteRequest(p.base,path,key,signal,body,status=>{
       if(status===null) this.#attempts++

@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest'
 import {writingBlocks,writingEdits,type Check} from '../packages/contracts/src/writing.ts'
+import {workspaceDefaults,workspacePreferences} from '../packages/contracts/src/index.ts'
 
 const draft=(text:string):Check=>({text,locale:'pt-BR',dictionary:['Líria','Bruma']})
 
@@ -51,4 +52,15 @@ test('restores original names and rejects changed or repositioned markers in blo
     'A[[TAVERN_1]] spoke with [[TAVERN_2]].','[[TAVERN_1]] spoke with [[TAVERN_2]]. Bruma.',
     '[[TAVERN_1]] spoke with [[TAVERN_2]]. <code>'
   ])expect(()=>writingEdits(input,[{block:1,original,replacement:invalid}],true)).toThrow('invalid')
+})
+
+test('workspace dictionary preserves legacy preferences and rejects invalid locale lists',()=>{
+  const dictionary={'pt-BR':['Líria'],'en-US':['Aeltharyn'],'en-GB':[]}
+  expect(workspacePreferences.parse(workspaceDefaults)).not.toHaveProperty('writingDictionary')
+  expect(workspacePreferences.parse({...workspaceDefaults,writingDictionary:dictionary}).writingDictionary).toEqual(dictionary)
+  for(const candidate of [
+    {...dictionary,language:['word']}, {...dictionary,'pt-BR':['Líria','LI\u0301RIA']},
+    {...dictionary,'en-US':['two words']},{...dictionary,'en-US':['x'.repeat(49)]},
+    {...dictionary,'en-US':Array.from({length:101},(_,i)=>'X'+String.fromCharCode(0x100+i))}
+  ])expect(workspacePreferences.safeParse({...workspaceDefaults,writingDictionary:candidate}).success).toBe(false)
 })
