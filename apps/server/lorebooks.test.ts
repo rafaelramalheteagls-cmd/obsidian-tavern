@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {MemoryRepository,SqliteRepository,restore} from '@tavern/database'
 import {decodeWorldInfo} from '@tavern/compatibility'
+import {simulateLore} from '@tavern/lore-engine'
 import * as compatibility from '@tavern/compatibility'
 import {type CharacterFields} from '@tavern/core'
 import {LorebookStudio} from './src/lorebooks.ts'
@@ -286,4 +287,22 @@ test('SQLite verifies pins against immutable book ownership in writes and restor
   raw.prepare('UPDATE sessionConfigurations SET data=? WHERE id=?').run(JSON.stringify({...data,lorebooks:[{book:one.summary.id,revision:two.revision}]}),bound.revision)
   raw.close()
   expect(()=>restore(backup,join(dir,'invalid.sqlite'))).toThrow('invalid-lorebook-binding')
+})
+
+test('preset-free preparation keeps pinned constant lore inert after read-only simulation',()=>{
+  const repo=new MemoryRepository(),studio=new LorebookStudio(repo),app=new Narrative(repo,Date.now)
+  const branch=app.createSession('owner',{key:'inert',title:'Offline',presetFree:true})
+  const saved=studio.save({name:'Signals',entries:[{keys:[],constant:true,enabled:true,content:'INERT-SIGNAL'}]})
+  const pins=[{book:saved.summary.id,revision:saved.revision}]
+  const settings=gatewaySettings(captureGateway([]))
+  const preview=()=>prepareGeneration(app,'owner',{key:randomUUID(),guard:app.view(branch).guard,
+    mode:'normal',text:'lantern'},settings).inspection.messages
+  const before=preview()
+  studio.bind({kind:'session',id:branch,expectedRevision:app.view(branch).configuration!.id,pins})
+  const snapshot=repo.readLorebooks(),state=repo.read()
+  expect(simulateLore(snapshot,{pins,budget:100},[]).blocks[0]?.content).toBe('INERT-SIGNAL')
+  expect(repo.readLorebooks()).toEqual(snapshot)
+  expect(repo.read()).toEqual(state)
+  expect(preview()).toEqual(before)
+  expect(JSON.stringify(before)).not.toContain('INERT-SIGNAL')
 })
