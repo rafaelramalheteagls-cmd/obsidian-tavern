@@ -39,3 +39,5 @@ OBS-OPT-001 merged via PR #12. Owner resumed and authorizes OBS-010.3. Review ex
 OBS-010.3 merged PR #13 after partial static review. OBS-011 authorized. Review actual branch/anchor eligibility, immutable pinning, budget/compiler placement in both paths, legacy migration and UI/test evidence on notification. Verify permanent checkout and private consumption comparison separately. No polling.
 
 OBS-011 merged via PR #14 after partial static review. Lean v3.4 and OBS-012 prepared; execution deferred until explicit owner dispatch. Review actual measurements, regression reliability, accessibility, scope and evidence. No automatic polling or private quota publication.
+
+Owner authorizes OBS-012 only. Review actual benchmark measurements, bounded fixes, reliability, scope, evidence and exact published checkpoint on notification. No polling or private quota publication.

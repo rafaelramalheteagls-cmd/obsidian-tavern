@@ -1,2 +1,2 @@
 # Codex inbox
-No active implementation. OBS-011 merged. OBS-012 PREPARED, await separate owner dispatch. Branch feature/obs-012-final-polish. Lean v3.4 permanent checkout, fresh session, targeted symbol/range reads, focused failure recovery and full final regression. No live calls, dependency, subsequent phase or self-merge.
+OBS-012 AUTHORIZED 2026-12-15. Branch feature/obs-012-final-polish. Read AGENTS.md, CURRENT_STATE.md and tasks/OBS-012.md. Permanent isolated checkout, fresh session, targeted reads, measure first, at most three demonstrated fixes, focused failure recovery and full final regression. No live calls, dependencies, subsequent phase or self-merge. Stop REVIEW_READY/BLOCKED/PAUSED_QUOTA.
