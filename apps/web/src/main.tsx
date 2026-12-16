@@ -24,6 +24,7 @@ import './style.css'
 import {applied,classicSurfaces,paletteStyle} from './appearance.ts'
 import './palette.css'
 
+const LorebookStudio=lazy(()=>import('./LorebookStudio.tsx'))
 const LibrarySearch=lazy(()=>import('./LibrarySearch.tsx'))
 
 const key=()=>crypto.randomUUID()
@@ -1074,6 +1075,8 @@ function App(){
     route==='engine'?<Suspense fallback={<p role="status">{tr('Loading Obsidian Engine…','Carregando Obsidian Engine…')}</p>}>
       <EngineWorkspace key={destinationKey} initialEditor={searchTarget?.route==='engine'?searchTarget.editor:undefined} t={tr} initialPreset={studioPreset} toolbar={<>{navigationControls}{viewControls}</>}
         canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} contextChanged={setEngineContext}/></Suspense>:
+    route==='lorebooks'?<Suspense fallback={<p role="status">{tr('Loading Lorebook Studio…','Carregando estúdio de livros de mundo…')}</p>}>
+      <LorebookStudio t={tr} toolbar={<>{navigationControls}{viewControls}</>} canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}/></Suspense>:
     route==='personas'?<PersonaWorkspace key={destinationKey} initial={searchTarget?.route==='personas'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
       canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}/>:
     route==='characters'?<CharacterLibrary key={destinationKey} initial={searchTarget?.route==='characters'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}

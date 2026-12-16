@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { constants, copyFileSync, existsSync } from 'node:fs'
+import {loadLorebooks,lookupLorebook,migrateLorebooks,validateLorebookPins,validateLorebooks,writeLorebooks} from './lorebooks.ts'
+import {emptyLorebooks,type LorebookState} from '@tavern/core'
 import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library.ts'
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
@@ -101,6 +103,7 @@ export class MemoryRepository implements Repository {
   private library = emptyLibrary()
   private personas = emptyPersonas()
   private presets = emptyPresets()
+  private lorebooks = emptyLorebooks()
   private writing = false
   constructor(private fault: Fault = noop) {}
   read() { return structuredClone(this.state) }
@@ -113,6 +116,8 @@ export class MemoryRepository implements Repository {
       ensure(!(result instanceof Promise), 'async-transaction')
       validate(this.state, draft)
       validatePresetBindings(draft,id=>this.presets.presetRevisions[id])
+      for(const config of Object.values(draft.sessionConfigurations))
+        if(!this.state.sessionConfigurations[config.id])validateLorebookPins(config.lorebooks,id=>this.lorebooks.lorebookRevisions[id])
       this.fault('beforeSnapshot')
       this.fault('beforeCommit')
       this.state = structuredClone(draft)
@@ -129,6 +134,8 @@ export class MemoryRepository implements Repository {
       const result=change(draft)
       ensure(!(result instanceof Promise),'async-transaction')
       validateLibrary(this.library,draft)
+      for(const revision of Object.values(draft.characterRevisions))
+        if(!this.library.characterRevisions[revision.id])validateLorebookPins(revision.lorebooks,id=>this.lorebooks.lorebookRevisions[id])
       this.library=structuredClone(draft)
       return result
     }finally{this.writing=false}
@@ -159,6 +166,19 @@ export class MemoryRepository implements Repository {
       return result
     }finally{this.writing=false}
   }
+  readLorebooks(){return structuredClone(this.lorebooks)}
+  writeLorebooks<T>(change:(state:LorebookState)=>T):T{
+    ensure(!this.writing,'nested-transaction')
+    this.writing=true
+    try{
+      const draft=this.readLorebooks()
+      const result=change(draft)
+      ensure(!(result instanceof Promise),'async-transaction')
+      validateLorebooks(this.lorebooks,draft)
+      this.lorebooks=structuredClone(draft)
+      return result
+    }finally{this.writing=false}
+  }
   close() {}
 }
 
@@ -172,8 +192,8 @@ const references: Partial<Record<Table, Record<string, Table>>> = {
 }
 function migrate(db: DatabaseSync) {
   const v = db.prepare('PRAGMA user_version').get()?.user_version
-  ensure(v === 0 || v === 1 || v === 2 || v === 3 || v === 4 || v === 5, 'unsupported-version')
-  if (v === 5) return
+  ensure(v === 0 || v === 1 || v === 2 || v === 3 || v === 4 || v === 5 || v === 6, 'unsupported-version')
+  if (v === 6) return
   if(v===0)ensure(!db.prepare("SELECT name FROM sqlite_master WHERE type='table'").get(), 'unknown-database')
   db.exec('BEGIN IMMEDIATE')
   try {
@@ -204,8 +224,9 @@ function migrate(db: DatabaseSync) {
         for(const [id,data] of Object.entries(state[table]))insert.run(id,encode(data))
       }
     }
-    migratePresets(db)
-    db.exec('PRAGMA user_version=5; COMMIT')
+    if(v<5)migratePresets(db)
+    migrateLorebooks(db)
+    db.exec('PRAGMA user_version=6; COMMIT')
   } catch (error) { db.exec('ROLLBACK'); throw error }
 }
 function load(db: DatabaseSync,previous=false) {
@@ -219,16 +240,21 @@ function load(db: DatabaseSync,previous=false) {
 }
 function verify(db: DatabaseSync,allowPrevious=false) {
   const version=db.prepare('PRAGMA user_version').get()?.user_version
-  ensure(version===5||(allowPrevious&&(version===1||version===2||version===3||version===4)),'unsupported-version')
+  ensure(version===6||(allowPrevious&&(version===1||version===2||version===3||version===4||version===5)),'unsupported-version')
   ensure(db.prepare('PRAGMA integrity_check').get()?.integrity_check === 'ok' && !db.prepare('PRAGMA foreign_key_check').get(), 'integrity')
   const narrative=load(db,Number(version)<4)
   validate(emptyState(),narrative)
-  const presets=version===5?loadPresets(db):emptyPresets()
+  const presets=Number(version)>=5?loadPresets(db):emptyPresets()
+  const lorebooks=version===6?loadLorebooks(db):emptyLorebooks()
+  validateLorebooks(emptyLorebooks(),lorebooks)
+  const lookup=(id:string)=>lorebooks.lorebookRevisions[id]
+  for(const config of Object.values(narrative.sessionConfigurations))validateLorebookPins(config.lorebooks,lookup)
   validatePresets(emptyPresets(),presets)
   validatePresetBindings(narrative,id=>presets.presetRevisions[id])
   if(Number(version)>=2){
     const library=loadLibrary(db)
     validateLibrary(emptyLibrary(),library)
+    for(const revision of Object.values(library.characterRevisions))validateLorebookPins(revision.lorebooks,lookup)
     for(const story of Object.values(narrative.stories))
       ensure(!story.characterRevision||Object.hasOwn(library.characterRevisions,story.characterRevision),'invalid-character-binding')
     for(const config of Object.values(narrative.sessionConfigurations))
@@ -282,6 +308,8 @@ export class SqliteRepository implements Repository {
         }
         return bindings.get(id)
       })
+      for(const config of Object.values(state.sessionConfigurations))
+        if(!old.sessionConfigurations[config.id])validateLorebookPins(config.lorebooks,id=>lookupLorebook(db,id))
       for (const t of tables) {
         if (t === 'snapshots') this.fault('beforeSnapshot')
         for (const [id,value] of Object.entries(state[t])) {
@@ -302,7 +330,11 @@ export class SqliteRepository implements Repository {
   }
   readLibrary(){return loadLibrary(this.db)}
   writeLibrary<T>(change:(draft:LibraryState)=>T):T {
-    return this.writeAggregate(loadLibrary,writeLibrary,change)
+    return this.writeAggregate(loadLibrary,(db,before,after)=>{
+      for(const revision of Object.values(after.characterRevisions))
+        if(!before.characterRevisions[revision.id])validateLorebookPins(revision.lorebooks,id=>lookupLorebook(db,id))
+      writeLibrary(db,before,after)
+    },change)
   }
   readPersonas(){return loadPersonas(this.db)}
   writePersonas<T>(change:(draft:PersonaState)=>T):T {
@@ -311,6 +343,17 @@ export class SqliteRepository implements Repository {
   readPresets(){return loadPresets(this.db)}
   writePresets<T>(change:(draft:PresetState)=>T):T {
     return this.writeAggregate(loadPresets,writePresets,change)
+  }
+  readLorebooks(){
+    this.db.exec('BEGIN')
+    try{
+      const state=loadLorebooks(this.db)
+      this.db.exec('COMMIT')
+      return state
+    }catch(error){this.db.exec('ROLLBACK');throw error}
+  }
+  writeLorebooks<T>(change:(draft:LorebookState)=>T):T{
+    return this.writeAggregate(loadLorebooks,writeLorebooks,change)
   }
   private writeAggregate<S,T>(load:(db:DatabaseSync)=>S,save:(db:DatabaseSync,before:S,after:S)=>void,change:(draft:S)=>T):T {
     const db=this.db

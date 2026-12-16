@@ -5,7 +5,7 @@ import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defa
 import {api} from './api.ts'
 import {schemaName,trackerIds} from './omp-copy.ts'
 
-const routes=['home','chronicles','chat','characters','personas','engine','settings'] as const
+const routes=['home','chronicles','chat','characters','personas','lorebooks','engine','settings'] as const
 export type Route=(typeof routes)[number]
 export type StudioRoute=Exclude<Route,'chat'>
 export type ShellMode='tavern'|'studio'
@@ -165,6 +165,7 @@ export function PrimaryRoutes({route,choose,t,locked}:{
     {route:'chronicles',label:t('Chronicles','Crônicas'),icon:'book'},
     {route:'characters',label:t('Characters','Personagens'),icon:'people'},
     {route:'personas',label:t('Personas','Personas'),icon:'people'},
+    {route:'lorebooks',label:t('Lorebook Studio','Estúdio de livros de mundo'),icon:'book'},
     {route:'engine',label:t('Obsidian Engine','Motor Obsidian'),icon:'spark'},
     {route:'settings',label:t('Settings','Configurações'),icon:'sliders'}
   ] as const

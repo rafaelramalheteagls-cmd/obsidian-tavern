@@ -1,0 +1,283 @@
+import {createHash,randomUUID} from 'node:crypto'
+import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
+import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,
+  type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
+import {ensure,lorebookFileLimit,nextConfiguration,type Json,type Lorebook,type LorebookDiagnostic,type LorebookRepository,
+  type LorebookRevision,type LorebookState,type Repository} from '@tavern/core'
+
+const standalone='sillytavern-1.19.1'
+const lifetime=5*60*1000
+const encoder=new TextEncoder()
+const loss=(item:LorebookDiagnostic)=>item.reason==='private-data-removed'||item.reason==='scripts-removed'
+const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex')
+const normalizeName=(name:string)=>name.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ')
+const head=(book:Lorebook,revision:LorebookRevision):StudioSummary=>({...book,number:revision.number,
+  name:revision.details.name??'',description:(revision.details.description??'').slice(0,360),count:revision.entries.length,dialect:revision.dialect})
+
+function current(state:LorebookState,book:string){
+  const item=state.lorebooks[book]
+  ensure(item,'unknown-lorebook')
+  return item
+}
+function selected(state:LorebookState,book:Lorebook,revision=book.revision){
+  const item=state.lorebookRevisions[revision]
+  ensure(item?.book===book.id,'unknown-lorebook-revision')
+  return item
+}
+function guard(state:LorebookState,target:StudioHead){
+  const book=current(state,target.book)
+  ensure(book.revision===target.expectedRevision&&book.epoch===target.epoch,'stale')
+  return book
+}
+
+function document(revision:LorebookRevision):WorldInfoBook{
+  return {bookId:revision.book,dialect:revision.dialect,executionAllowed:false,details:revision.details,
+    card:revision.card,unmapped:revision.unmapped,diagnostics:[],entries:revision.entries.map(entry=>{
+      const value=entry.value as Omit<WorldInfoEntry,'identity'>
+      return {...value,identity:{bookId:revision.book,entry:{kind:'uid',value:entry.id}}}
+    })}
+}
+
+function editable(entry:WorldInfoEntry,id:string):StudioEditor['entries'][number]{
+  const {settings:{depth,...settings},shared:{comment,constant,selective},keys,secondaryKeys,content,enabled,order,position,role,
+    uid,cardPosition,useRegex,card,unmapped,unmappedExtensions}=entry
+  const placement=position??(cardPosition==='before_char'?'before-character':cardPosition==='after_char'?'after-character':undefined)
+  return {id,keys,secondaryKeys,content,enabled,order,position:placement,role,comment,constant,selective,depth,
+    advanced:{uid,cardPosition,useRegex,card,settings,unmapped,unmappedExtensions}}
+}
+
+function nextUid(used:Set<string>){
+  let value=0
+  while(used.has(String(value)))value++
+  used.add(String(value))
+  return value
+}
+
+function editEntry(entry:StudioEntry,previous:WorldInfoEntry|undefined,dialect:WorldInfoBook['dialect'],used:Set<string>,index:number):WorldInfoEntry{
+  const {comment,constant,selective,depth,keys,secondaryKeys,content,order,enabled,position,role}=entry
+  const base=previous??{identity:{bookId:'studio',entry:{kind:'index',value:index}},keys:[],content:'',
+    shared:{},settings:{},card:{},unmapped:{},unmappedExtensions:{},
+    ...(dialect===standalone?{uid:nextUid(used)}:{}),...(dialect==='card-v3'?{useRegex:false}:{})}
+  const {depth:_depth,...settings}=base.settings
+  const shared={...(comment===undefined?{}:{comment}),...(constant===undefined?{}:{constant}),...(selective===undefined?{}:{selective})}
+  const {position:oldPosition,cardPosition:oldCardPosition,role:_role,order:_order,enabled:_enabled,secondaryKeys:_secondaryKeys,...retained}=base
+  const preferCard=dialect!==standalone&&oldPosition===undefined&&
+    (position==='before-character'||position==='after-character')
+  const cardPosition=preferCard?(position==='before-character'?'before_char':'after_char'):oldPosition===undefined?undefined:oldCardPosition
+  const required=dialect!==standalone
+  return {...retained,keys,content,...(secondaryKeys===undefined?{}:{secondaryKeys}),...(position===undefined||preferCard?{}:{position}),
+    ...(cardPosition===undefined?{}:{cardPosition}),
+    ...(role===undefined?{}:{role}),...(required?{order:order??0,enabled:enabled??false}:{
+      ...(order===undefined?{}:{order}),...(enabled===undefined?{}:{enabled})}),
+    settings:{...settings,...(depth===undefined?{}:{depth})},shared}
+}
+
+type Stage={preview:StudioReview;expires:number;book:WorldInfoBook;source:LorebookRevision['source']}
+
+export class LorebookStudio {
+  private imports=new Map<string,Stage>()
+  static open(repo:Repository){
+    if(repo.readLorebooks&&repo.writeLorebooks)return new LorebookStudio(repo as Repository & LorebookRepository)
+  }
+  constructor(private repo:Repository & LorebookRepository,private now=Date.now){}
+  catalog():StudioCatalog{
+    const state=this.repo.readLorebooks(),library=this.repo.readLibrary?.(),story=this.repo.read()
+    return {books:Object.values(state.lorebooks).map(book=>head(book,selected(state,book))),
+      revisions:Object.fromEntries(Object.values(state.lorebookRevisions).map(item=>[item.id,item.number])),
+      characters:Object.values(library?.characters??{}).filter(card=>!card.archived).map(card=>{
+        const revision=library!.characterRevisions[card.revision]!
+        const origin=revision.source?.origin,format=revision.source?.format
+        return {id:card.id,name:revision.fields.name,revision:revision.id,embedded:revision.fields.lorebook!==null,
+          dialect:format==='v2'||origin==='v2'?'card-v2':format==='v3'||origin==='v3'?'card-v3':null}
+      }),
+      sessions:Object.values(story.sessions).filter(session=>!story.campaigns[session.campaign]?.archived)
+        .map(session=>({id:session.id,name:session.title,revision:session.configuration}))}
+  }
+  read(input:unknown):StudioEditor{
+    const {book:id,revision:key}=lorebookRead.parse(input)
+    const state=this.repo.readLorebooks(),book=current(state,id),revision=selected(state,book,key)
+    const normalized=document(revision)
+    return {summary:head(book,selected(state,book)),revision:revision.id,...revision.details,dialect:revision.dialect,
+      entries:normalized.entries.map((entry,index)=>editable(entry,revision.entries[index]!.id)),
+      advanced:{card:revision.card,unmapped:revision.unmapped,source:revision.source.kind},
+      diagnostics:revision.source.diagnostics,
+      history:Object.values(state.lorebookRevisions).filter(item=>item.book===book.id).sort((a,b)=>b.number-a.number)
+        .map(({id,number})=>({id,number}))}
+  }
+  private revise(state:LorebookState,book:Lorebook,normalized:WorldInfoBook,ids:string[],source:LorebookRevision['source']){
+    const prior=state.lorebookRevisions[book.revision]
+    const id=randomUUID()
+    state.lorebookRevisions[id]={id,book:book.id,prior:prior?.id??null,number:(prior?.number??0)+1,created:this.now(),
+      dialect:normalized.dialect,details:normalized.details,card:normalized.card,unmapped:normalized.unmapped,source,
+      entries:normalized.entries.map(({identity:_,...value},index)=>({id:ids[index]!,value:value as Record<string,Json>}))}
+    book.revision=id
+    if(prior)book.epoch++
+    return book.id
+  }
+  private newBook(state:LorebookState){
+    const book:Lorebook={id:randomUUID(),revision:'',epoch:0,archived:false}
+    state.lorebooks[book.id]=book
+    return book
+  }
+  save(input:unknown){
+    const request=lorebookSave.parse(input)
+    const id=this.repo.writeLorebooks(state=>{
+      const book=request.target?guard(state,request.target):this.newBook(state)
+      ensure(!book.archived,'archived-lorebook')
+      const prior=state.lorebookRevisions[book.revision]
+      const base=prior?document(prior):decodeWorldInfo(encoder.encode('{"entries":{}}'),standalone,book.id)
+      const previous=new Map(prior?.entries.map((item,index)=>[item.id,base.entries[index]!]))
+      const usedUids=new Set(base.entries.filter(item=>item.uid!==undefined).map(item=>String(item.uid)))
+      const seen=new Set<string>(),ids:string[]=[]
+      const entries=request.entries.map((entry,index)=>{
+        const key=entry.id??randomUUID()
+        ensure(!seen.has(key)&&(!entry.id||previous.has(key)),'invalid-lorebook-entry')
+        seen.add(key)
+        ids.push(key)
+        return editEntry(entry,previous.get(key),base.dialect,usedUids,index)
+      })
+      const details={...(request.name===undefined?{}:{name:request.name}),...(request.description===undefined?{}:{description:request.description})}
+      const projection=projectWorldInfo({...base,details,entries},base.dialect)
+      ensure(projection.ok,'invalid-lorebook')
+      ensure(!projection.diagnostics.some(loss),'lorebook-edit-redacted')
+      const canonical=decodeWorldInfo(projection.bytes,base.dialect,book.id)
+      const diagnostics=[...new Map([...(prior?.source.diagnostics.filter(loss)??[]),...canonical.diagnostics]
+        .map(item=>[item.reason+item.path,item])).values()]
+      return this.revise(state,book,canonical,ids,{...(prior?.source??{kind:'native'}),diagnostics})
+    })
+    return this.read({book:id})
+  }
+  revert(input:unknown){
+    const request=lorebookRevert.parse(input)
+    const id=this.repo.writeLorebooks(state=>{
+      const book=guard(state,request)
+      ensure(!book.archived,'archived-lorebook')
+      const revision=selected(state,book,request.revision)
+      if(revision.id===book.revision)return book.id
+      return this.revise(state,book,document(revision),revision.entries.map(item=>item.id),revision.source)
+    })
+    return this.read({book:id})
+  }
+  archive(input:unknown){
+    const request=lorebookArchive.parse(input)
+    this.repo.writeLorebooks(state=>{
+      const book=guard(state,request)
+      if(book.archived!==request.archived){
+        book.archived=request.archived
+        book.epoch++
+      }
+    })
+    return this.read({book:request.book})
+  }
+  stage(owner:string,input:unknown){
+    const {dialect,text}=lorebookImport.parse(input)
+    return this.review(owner,encoder.encode(text),dialect,'json')
+  }
+  extract(owner:string,input:unknown){
+    const {character,revision,dialect}=lorebookExtract.parse(input)
+    const state=this.repo.readLibrary?.(),card=state?.characterRevisions[revision]
+    ensure(state?.characters[character]?.revision===revision,'stale')
+    ensure(card?.character===character&&card.fields.lorebook,'no-embedded-lorebook')
+    const format=card.source?.format,origin=card.source?.origin
+    const sourceDialect=format==='v2'||format==='v3'?format:origin
+    ensure(!sourceDialect||dialect==='card-'+sourceDialect,'invalid-lorebook-dialect')
+    return this.review(owner,encoder.encode(JSON.stringify(card.fields.lorebook)),dialect,'character')
+  }
+  private review(owner:string,bytes:Uint8Array,dialect:WorldInfoBook['dialect'],kind:'json'|'character'){
+    this.imports.delete(owner)
+    ensure(bytes.byteLength<=lorebookFileLimit,'lorebook-file-size')
+    const ticket=randomUUID(),book=decodeWorldInfo(bytes,dialect,ticket)
+    ensure(projectWorldInfo(book,dialect).ok,'invalid-lorebook')
+    const source={kind,digest:digest(bytes),diagnostics:book.diagnostics}
+    const state=this.repo.readLorebooks(),related=new Set(Object.values(state.lorebookRevisions)
+      .filter(revision=>revision.source.digest===source.digest).map(revision=>revision.book))
+    const name=book.details.name??'',normalized=normalizeName(name)
+    const targetCandidates=Object.values(state.lorebooks).flatMap(item=>{
+      const summary=head(item,selected(state,item))
+      return related.has(item.id)||normalized&&normalizeName(summary.name)===normalized?[summary]:[]
+    })
+    for(const [key,value] of this.imports)if(value.expires<=this.now())this.imports.delete(key)
+    ensure(this.imports.size<8,'lorebook-stage-full')
+    const preview={ticket,name,description:(book.details.description??'').slice(0,360),count:book.entries.length,dialect,
+      diagnostics:book.diagnostics,targetCandidates}
+    this.imports.set(owner,{preview,source,book,expires:this.now()+lifetime})
+    return preview
+  }
+  confirm(owner:string,input:unknown){
+    const {ticket,target}=lorebookConfirm.parse(input),stage=this.imports.get(owner)
+    ensure(stage?.preview.ticket===ticket&&stage.expires>this.now(),'lorebook-stage-expired')
+    if(target)ensure(stage.preview.targetCandidates.some(item=>item.id===target.book&&item.revision===target.expectedRevision&&
+      item.epoch===target.epoch),'invalid-lorebook-target')
+    const id=this.repo.writeLorebooks(state=>{
+      const book=target?guard(state,target):this.newBook(state)
+      ensure(!book.archived,'archived-lorebook')
+      const prior=state.lorebookRevisions[book.revision],matched=new Map<string,string>()
+      if(prior?.dialect===stage.book.dialect)for(const entry of prior.entries)
+        if(entry.value.uid!==undefined)matched.set(String(entry.value.uid),entry.id)
+      const ids=stage.book.entries.map(entry=>entry.uid===undefined?randomUUID():matched.get(String(entry.uid))??randomUUID())
+      return this.revise(state,book,stage.book,ids,stage.source)
+    })
+    this.imports.delete(owner)
+    return this.read({book:id})
+  }
+  export(input:unknown):StudioExport{
+    const {book:id,revision:key,dialect,accept}=lorebookExport.parse(input)
+    const state=this.repo.readLorebooks(),revision=selected(state,current(state,id),key)
+    const book=document(revision),diagnostics:LorebookDiagnostic[]=revision.source.diagnostics.filter(loss)
+    const used=new Set(book.entries.filter(item=>item.uid!==undefined).map(item=>String(item.uid)))
+    function supply<T>(value:T|undefined,create:()=>T,index:number,field:string){
+      if(value!==undefined)return value
+      diagnostics.push({path:'/entries/'+index+'/'+field,reason:'target-default'})
+      return create()
+    }
+    if(book.dialect!==dialect)book.entries=book.entries.map((entry,index)=>dialect===standalone?
+      {...entry,uid:supply(entry.uid,()=>nextUid(used),index,'uid')}:
+      {...entry,enabled:supply(entry.enabled,()=>false,index,'enabled'),order:supply(entry.order,()=>0,index,'insertion_order'),
+        ...(dialect==='card-v3'?{useRegex:supply(entry.useRegex,()=>false,index,'use_regex')}:{})})
+    const projection=projectWorldInfo(book,dialect,true)
+    diagnostics.push(...projection.diagnostics)
+    ensure(projection.ok,'invalid-lorebook')
+    return {diagnostics,...(diagnostics.length&&!accept?{}:{text:new TextDecoder().decode(projection.bytes)})}
+  }
+  binding(input:unknown):StudioBinding{
+    const {kind,id}=lorebookTarget.parse(input)
+    if(kind==='character'){
+      const state=this.repo.readLibrary?.(),card=state?.characters[id]
+      ensure(card&&!card.archived,'unknown-character')
+      return {revision:card.revision,pins:state!.characterRevisions[card.revision]!.lorebooks??[]}
+    }
+    const state=this.repo.read(),session=state.sessions[id]
+    ensure(session&&!state.campaigns[session.campaign]?.archived,'invalid-session')
+    return {revision:session.configuration,pins:state.sessionConfigurations[session.configuration]!.lorebooks??[]}
+  }
+  bind(input:unknown):StudioBinding{
+    const {kind,id,expectedRevision,pins}=lorebookBind.parse(input)
+    if(kind==='character'){
+      ensure(this.repo.writeLibrary,'unknown-character')
+      return this.repo.writeLibrary(state=>{
+        const card=state.characters[id]
+        ensure(card&&!card.archived,'unknown-character')
+        ensure(card.revision===expectedRevision,'stale')
+        const current=state.characterRevisions[card.revision]!
+        if(JSON.stringify(current.lorebooks??[])===JSON.stringify(pins))return {revision:current.id,pins}
+        const revision=randomUUID()
+        state.characterRevisions[revision]={...current,id:revision,prior:current.id,number:current.number+1,created:this.now(),lorebooks:pins}
+        card.revision=revision
+        return {revision,pins}
+      })
+    }
+    return this.repo.write(state=>{
+      const session=state.sessions[id]
+      ensure(session&&!state.campaigns[session.campaign]?.archived,'invalid-session')
+      ensure(session.configuration===expectedRevision,'stale')
+      ensure(!Object.values(state.attempts).some(attempt=>state.branches[attempt.branch]?.story===id&&
+        (attempt.status==='running'||attempt.status==='ready'||attempt.status==='partial')),'session-busy')
+      const current=state.sessionConfigurations[session.configuration]!
+      if(JSON.stringify(current.lorebooks??[])===JSON.stringify(pins))return {revision:current.id,pins}
+      const revision=randomUUID()
+      state.sessionConfigurations[revision]={...nextConfiguration(current,revision,this.now()),lorebooks:pins}
+      session.configuration=revision
+      return {revision,pins}
+    })
+  }
+}

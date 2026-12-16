@@ -188,3 +188,9 @@ Compile an eligible entry as a single literal state block outside history placem
 ## 2026-12-16 · Reuse accepted chat history renders (OBS-012)
 
 Reuse the accepted message elements while the view, controls and rendering inputs are stable. The controlled composer still updates immediately, and message actions invoke the current committed handlers so branch and generation guards remain in effect. The browser probe measured the change with the existing built app, pairing flow and a 1,000-message synthetic session. [OBS-012 report](coordination/reports/codex/OBS-012-report.md)
+
+## 2026-12-16 · Lorebook Studio (OBS-013.2)
+
+SQLite schema 6 adds a local library with normalized documents and immutable revisions. Each entry has an internal UUID independent of format IDs and position. An edit or historical revert preserves entry identity. A reviewed replacement matches explicit format IDs within the same dialect and assigns fresh IDs to entries without a match. Separate imports always receive new internal IDs. Archive updates a guarded library record and retains all revisions in the database and backups.
+
+The Studio uses the existing 256 KiB World Info adapter for native standalone authoring, import, extraction and export. Imports require review and confirmation. The server discards the incoming bytes after staging the sanitized model. New entries start with disabled intent and order zero. Exports disclose sanitization and conversion losses, and fill missing fields with documented defaults after review. Character and session revisions each carry their own ordered list of exact library pins. New sessions begin without pins, and session configuration changes retain manual memory through existing lineage. The prompt compiler has no Lorebook Studio input. [Task specification](coordination/tasks/OBS-013.2.md)
