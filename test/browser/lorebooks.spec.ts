@@ -121,6 +121,28 @@ for(const language of ['en','pt-BR'] as const)for(const layout of ['desktop','mo
           await button('Save bindings','Salvar vínculos').click()
           await expect(page.getByText(book+' · Pinned revision 1',{exact:true})).toHaveCount(0)
         }
+        await button('Import and extract','Importar e extrair').click()
+        const retained=label('Tide Chart','Carta de marés')
+        const unsupported=JSON.stringify({name:retained,entries:{7:{uid:7,key:['tide'],content:'Watch the tide.',position:991}}})
+        await page.getByLabel(label('Local JSON file','Arquivo JSON local')).setInputFiles({
+          name:'tides.json',mimeType:'application/json',buffer:Buffer.from(unsupported)
+        })
+        await button('Preview JSON','Prévia do JSON').click()
+        await expect(page.getByText(label('Unsupported rule retained as data','Regra incompatível mantida como dado'))).toBeVisible()
+        await page.getByLabel(label('I reviewed this import and its diagnostics.','Revisei esta importação e seus diagnósticos.')).check()
+        await button('Confirm import','Confirmar importação').click()
+        await expect(page.getByRole('heading',{name:retained})).toBeVisible()
+        await button('tide','tide').click()
+        await page.getByRole('combobox',{name:label('Placement','Posicionamento'),exact:true}).selectOption('at-depth')
+        await button('Save revision','Salvar revisão').click()
+        const rejected=page.getByRole('alert')
+        await expect(rejected).toContainText(label('A placement or role change would overwrite imported metadata.',
+          'Uma alteração de posicionamento ou papel substituiria metadados importados.'))
+        await expect(rejected).toBeFocused()
+        await rejected.scrollIntoViewIfNeeded()
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
+        await expect(page.locator('body')).not.toContainText('pair=')
+        await page.screenshot({path:'test-results/obs-013.2.1/'+layout+'-'+language+'.png',animations:'disabled'})
         expect(alerts).toEqual([])
       }finally{await host.close();rmSync(root,{recursive:true,force:true})}
     })

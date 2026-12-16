@@ -230,6 +230,8 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
     'lorebook-file-size':t('Choose JSON no larger than 256 KiB.','Escolha um JSON de até 256 KiB.'),
     'card-json-size':t('This lorebook exceeds the supported size.','Este livro excede o tamanho permitido.'),
     'lorebook-edit-redacted':t('Remove credential-like data or script fields before saving.','Remova dados semelhantes a credenciais ou campos de script antes de salvar.'),
+    'lorebook-edit-metadata':t('A placement or role change would overwrite imported metadata. Undo that change to save.',
+      'Uma alteração de posicionamento ou papel substituiria metadados importados. Desfaça essa alteração para salvar.'),
     'lorebook-library-full':t('The library has reached its storage limit.','A biblioteca atingiu o limite de armazenamento.'),
     'session-busy':t('Finish or close the current generation before updating bindings.','Conclua ou feche a geração atual antes de atualizar os vínculos.')
   }

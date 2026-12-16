@@ -1,10 +1,11 @@
-import {expect,test} from 'vitest'
+import {expect,test,vi} from 'vitest'
 import {randomUUID} from 'node:crypto'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {MemoryRepository,SqliteRepository,restore} from '@tavern/database'
 import {decodeWorldInfo} from '@tavern/compatibility'
+import * as compatibility from '@tavern/compatibility'
 import {type CharacterFields} from '@tavern/core'
 import {LorebookStudio} from './src/lorebooks.ts'
 import {CharacterLibraryService} from './src/characters.ts'
@@ -28,15 +29,31 @@ test('stable entry IDs, immutable history, concurrent conflicts and archive/rest
   const dir=directory(),file=join(dir,'books.sqlite'),backup=join(dir,'backup.sqlite')
   const firstRepo=new SqliteRepository(file),secondRepo=new SqliteRepository(file)
   const first=new LorebookStudio(firstRepo),second=new LorebookStudio(secondRepo)
-  let book:string,revision:string
+  let book:string,revision:string,initialRevision:string
+  let initialEntries:ReturnType<LorebookStudio['read']>['entries'],editedEntries:typeof initialEntries
   try{
-    const initial=first.save({name:'Almanac',entries:[entry('Beacon'),entry('Pilot')]})
+    const source=first.stage('owner',{dialect,text:JSON.stringify({name:'Almanac',entries:{
+      0:{uid:0,key:['harbor'],content:'Beacon',disable:true,order:0,unknown:{flag:false,marker:'beacon'}},
+      1:{uid:1,key:['harbor'],content:'Pilot',disable:true,order:0,unknown:{offset:0,optional:null,marker:'pilot'}}
+    }})})
+    const initial=first.confirm('owner',{ticket:source.ticket,accept:true})
     book=initial.summary.id
+    initialRevision=initial.revision
     const [one,two]=initial.entries.map(item=>item.id)
+    expect(one).toMatch(/^[a-f0-9-]{36}$/)
+    expect(two).toMatch(/^[a-f0-9-]{36}$/)
+    expect(one).not.toBe(two)
+    initialEntries=[
+      {...entry('Beacon'),id:one!,advanced:{uid:0,unmapped:{unknown:{flag:false,marker:'beacon'}}}},
+      {...entry('Pilot'),id:two!,advanced:{uid:1,unmapped:{unknown:{offset:0,optional:null,marker:'pilot'}}}}
+    ]
+    editedEntries=[initialEntries[1]!,{...initialEntries[0]!,content:'Beacon edited'}]
+    expect(initial.entries).toMatchObject(initialEntries)
     const next=first.save({target:target(initial.summary),name:'New almanac',
       entries:[{...entry('Pilot'),id:two},{...entry('Beacon edited'),id:one}]})
     expect(next.entries.map(item=>item.id)).toEqual([two,one])
     expect(next.entries.map(item=>item.advanced.uid)).toEqual([1,0])
+    expect(next.entries).toMatchObject(editedEntries)
     expect(first.read({book,revision:initial.revision}).entries.map(item=>item.content)).toEqual(['Beacon','Pilot'])
     expect(()=>second.save({target:target(initial.summary),entries:[]})).toThrow('stale')
     expect(()=>second.save({target:target(next.summary),entries:[{...entry('Foreign'),id:randomUUID()}]})).toThrow('invalid-lorebook-entry')
@@ -50,10 +67,61 @@ test('stable entry IDs, immutable history, concurrent conflicts and archive/rest
     expect(()=>firstRepo.writeLorebooks(state=>{state.lorebookRevisions[initial.revision]!.details.name='Rewritten'})).toThrow('immutable')
     firstRepo.backup(backup)
   }finally{secondRepo.close();firstRepo.close()}
-  restore(backup,join(dir,'restored.sqlite'))
-  const reopened=new SqliteRepository(join(dir,'restored.sqlite'))
-  try{expect(new LorebookStudio(reopened).read({book}).revision).toBe(revision)}
-  finally{reopened.close()}
+  const restoredFile=join(dir,'restored.sqlite')
+  restore(backup,restoredFile)
+  for(const database of [file,restoredFile]){
+    const reopened=new SqliteRepository(database)
+    try{
+      const studio=new LorebookStudio(reopened)
+      expect(studio.read({book}).revision).toBe(revision)
+      expect(studio.read({book}).entries).toMatchObject(editedEntries)
+      expect(studio.read({book,revision:initialRevision}).entries).toMatchObject(initialEntries)
+    }finally{reopened.close()}
+  }
+})
+
+test.each([
+  {format:dialect,entries:fixture.entries,field:'position',change:{position:'at-depth'}},
+  {format:dialect,entries:{3:{...fixture.entries[3],role:99}},field:'role',change:{role:'system'}},
+  {format:'card-v2' as const,entries:[{id:3,keys:['harbor'],content:'Beacon',enabled:false,insertion_order:0,
+    position:'unknown',extensions:{}}],field:'position',change:{position:'before-character'}},
+  {format:'card-v3' as const,entries:[{id:3,keys:['harbor'],content:'Beacon',enabled:false,insertion_order:0,
+    use_regex:false,extensions:{position:99}}],field:'extensions/position',change:{position:'at-depth'}}
+])('refuses to overwrite unsupported $format $field during an edit',({format,entries,change})=>{
+  const studio=new LorebookStudio(new MemoryRepository())
+  const staged=studio.stage('owner',{dialect:format,text:JSON.stringify({extensions:{},entries})})
+  const imported=studio.confirm('owner',{ticket:staged.ticket,accept:true})
+  const {advanced,...existing}=imported.entries[0]!
+  expect(()=>studio.save({target:target(imported.summary),entries:[{...existing,...change}]})).toThrow('lorebook-edit-metadata')
+  expect(studio.read({book:imported.summary.id})).toEqual(imported)
+  const saved=studio.save({target:target(imported.summary),entries:[{...existing,content:'Edited'}]})
+  expect(saved.entries[0]).toMatchObject({id:existing.id,content:'Edited',advanced})
+})
+
+test('shows unique decoding and projection diagnostics before confirming an import',()=>{
+  const studio=new LorebookStudio(new MemoryRepository())
+  const actual=compatibility.projectWorldInfo
+  const projection=vi.spyOn(compatibility,'projectWorldInfo').mockImplementationOnce((...args)=>{
+    const result=actual(...args)
+    result.diagnostics.push({path:'/',reason:'private-data-removed'},{path:'/entries/0/depth',reason:'no-target-field'})
+    return result
+  })
+  try{
+    const staged=studio.stage('owner',{dialect,text:JSON.stringify(fixture)})
+    expect(projection).toHaveBeenCalledOnce()
+    expect(staged.diagnostics).toEqual([
+      {path:'/',reason:'private-data-removed'},
+      {path:'/',reason:'scripts-removed'},
+      {path:'/entries/0/position',reason:'unsupported-value'},
+      {path:'/entries/0',reason:'unmapped-fields'},
+      {path:'/',reason:'unmapped-fields'},
+      {path:'/entries/0/depth',reason:'no-target-field'}
+    ])
+    expect(JSON.stringify(staged)).not.toMatch(/FAKE-SCRIPT|NOT-A-REAL-KEY/)
+    expect(studio.catalog().books).toHaveLength(0)
+    const imported=studio.confirm('owner',{ticket:staged.ticket,accept:true})
+    expect(imported.diagnostics).toEqual(staged.diagnostics)
+  }finally{projection.mockRestore()}
 })
 
 test('accepts and migrates v5 backups and rejects corrupted lineage and unsafe normalized metadata at startup and restore',()=>{

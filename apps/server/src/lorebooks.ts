@@ -63,6 +63,9 @@ function editEntry(entry:StudioEntry,previous:WorldInfoEntry|undefined,dialect:W
   const {position:oldPosition,cardPosition:oldCardPosition,role:_role,order:_order,enabled:_enabled,secondaryKeys:_secondaryKeys,...retained}=base
   const preferCard=dialect!==standalone&&oldPosition===undefined&&
     (position==='before-character'||position==='after-character')
+  const unmappedRules=dialect===standalone?base.unmapped:base.unmappedExtensions
+  ensure((position===undefined||!Object.hasOwn(preferCard?base.unmapped:unmappedRules,'position'))&&
+    (role===undefined||!Object.hasOwn(unmappedRules,'role')),'lorebook-edit-metadata')
   const cardPosition=preferCard?(position==='before-character'?'before_char':'after_char'):oldPosition===undefined?undefined:oldCardPosition
   const required=dialect!==standalone
   return {...retained,keys,content,...(secondaryKeys===undefined?{}:{secondaryKeys}),...(position===undefined||preferCard?{}:{position}),
@@ -187,8 +190,11 @@ export class LorebookStudio {
     this.imports.delete(owner)
     ensure(bytes.byteLength<=lorebookFileLimit,'lorebook-file-size')
     const ticket=randomUUID(),book=decodeWorldInfo(bytes,dialect,ticket)
-    ensure(projectWorldInfo(book,dialect).ok,'invalid-lorebook')
-    const source={kind,digest:digest(bytes),diagnostics:book.diagnostics}
+    const projection=projectWorldInfo(book,dialect)
+    ensure(projection.ok,'invalid-lorebook')
+    const diagnostics=[...new Map([...book.diagnostics,...projection.diagnostics]
+      .map(item=>[item.reason+item.path,item])).values()]
+    const source={kind,digest:digest(bytes),diagnostics}
     const state=this.repo.readLorebooks(),related=new Set(Object.values(state.lorebookRevisions)
       .filter(revision=>revision.source.digest===source.digest).map(revision=>revision.book))
     const name=book.details.name??'',normalized=normalizeName(name)
@@ -199,7 +205,7 @@ export class LorebookStudio {
     for(const [key,value] of this.imports)if(value.expires<=this.now())this.imports.delete(key)
     ensure(this.imports.size<8,'lorebook-stage-full')
     const preview={ticket,name,description:(book.details.description??'').slice(0,360),count:book.entries.length,dialect,
-      diagnostics:book.diagnostics,targetCandidates}
+      diagnostics,targetCandidates}
     this.imports.set(owner,{preview,source,book,expires:this.now()+lifetime})
     return preview
   }
