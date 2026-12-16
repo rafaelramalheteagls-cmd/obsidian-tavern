@@ -1,0 +1,1546 @@
+{
+  "dispatch": "23977f21d3363ea7d678f0a1f99b9b35130dbd0f",
+  "verifiedRuntime": "b085d95b61f235d896cd509a316312a71332a70c",
+  "before": {
+    "node": "v24.24.0",
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 5 5600X 6-Core Processor             ",
+    "logicalCpus": 12,
+    "ramBytes": 25687572480,
+    "messages": 1000,
+    "profiles": [
+      {
+        "viewport": {
+          "width": 1920,
+          "height": 1080
+        },
+        "rounds": [
+          {
+            "hostReadyMs": 1560.74,
+            "coldBrowserMs": 780.47,
+            "warmBrowserMs": 630.53,
+            "sessionLoadMs": 425.1,
+            "smallInputMs": [
+              11.8,
+              16.2,
+              16.9,
+              16.1,
+              14.3
+            ],
+            "largeInputMs": [
+              34.6,
+              32.5,
+              25.9,
+              26.2,
+              26.5
+            ],
+            "detailsMs": 220.41,
+            "charactersMs": 137.03,
+            "hostReadyRssBytes": 197844992,
+            "hostLoadedWorkingSetBytes": 207081472,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 129916928
+              },
+              {
+                "type": "renderer",
+                "bytes": 30359552
+              },
+              {
+                "type": "renderer",
+                "bytes": 239980544
+              },
+              {
+                "type": "renderer",
+                "bytes": 68894720
+              },
+              {
+                "type": "GPU",
+                "bytes": 97239040
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33468416
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18874368
+              }
+            ],
+            "rendererJsHeapUsedBytes": 46531112,
+            "browser": "159.0.8154.59"
+          },
+          {
+            "hostReadyMs": 1646.16,
+            "coldBrowserMs": 450.13,
+            "warmBrowserMs": 766.86,
+            "sessionLoadMs": 366.43,
+            "smallInputMs": [
+              152,
+              47.5,
+              9.1,
+              17.1,
+              16.3
+            ],
+            "largeInputMs": [
+              36.1,
+              32.5,
+              25.2,
+              29,
+              25.1
+            ],
+            "detailsMs": 211.82,
+            "charactersMs": 136.84,
+            "hostReadyRssBytes": 198205440,
+            "hostLoadedWorkingSetBytes": 208248832,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 129781760
+              },
+              {
+                "type": "renderer",
+                "bytes": 30396416
+              },
+              {
+                "type": "renderer",
+                "bytes": 238952448
+              },
+              {
+                "type": "renderer",
+                "bytes": 72585216
+              },
+              {
+                "type": "GPU",
+                "bytes": 98947072
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33329152
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18976768
+              }
+            ],
+            "rendererJsHeapUsedBytes": 46325528,
+            "browser": "159.0.8154.59"
+          },
+          {
+            "hostReadyMs": 1715.19,
+            "coldBrowserMs": 522.68,
+            "warmBrowserMs": 873.82,
+            "sessionLoadMs": 354.48,
+            "smallInputMs": [
+              51.3,
+              16.3,
+              16.7,
+              17.8,
+              14.5
+            ],
+            "largeInputMs": [
+              36.4,
+              34.7,
+              26.7,
+              27.1,
+              25.2
+            ],
+            "detailsMs": 217.81,
+            "charactersMs": 130.72,
+            "hostReadyRssBytes": 198926336,
+            "hostLoadedWorkingSetBytes": 207908864,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 129888256
+              },
+              {
+                "type": "renderer",
+                "bytes": 30392320
+              },
+              {
+                "type": "renderer",
+                "bytes": 237981696
+              },
+              {
+                "type": "renderer",
+                "bytes": 69378048
+              },
+              {
+                "type": "GPU",
+                "bytes": 98451456
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33300480
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18874368
+              }
+            ],
+            "rendererJsHeapUsedBytes": 46387568,
+            "browser": "159.0.8154.59"
+          }
+        ]
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "rounds": [
+          {
+            "hostReadyMs": 1749.02,
+            "coldBrowserMs": 354.54,
+            "warmBrowserMs": 792.47,
+            "sessionLoadMs": 364.64,
+            "smallInputMs": [
+              204.2,
+              6.9,
+              19.1,
+              18.8,
+              18.5
+            ],
+            "largeInputMs": [
+              35.4,
+              32.5,
+              26,
+              26.9,
+              26.2
+            ],
+            "detailsMs": 215.5,
+            "charactersMs": 139.78,
+            "hostReadyRssBytes": 195477504,
+            "hostLoadedWorkingSetBytes": 207175680,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 129961984
+              },
+              {
+                "type": "renderer",
+                "bytes": 33218560
+              },
+              {
+                "type": "renderer",
+                "bytes": 236417024
+              },
+              {
+                "type": "renderer",
+                "bytes": 71999488
+              },
+              {
+                "type": "GPU",
+                "bytes": 97574912
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33382400
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18972672
+              }
+            ],
+            "rendererJsHeapUsedBytes": 46365048,
+            "browser": "159.0.8154.59"
+          },
+          {
+            "hostReadyMs": 1517.05,
+            "coldBrowserMs": 415.28,
+            "warmBrowserMs": 854.88,
+            "sessionLoadMs": 353.86,
+            "smallInputMs": [
+              91.8,
+              3.9,
+              18.4,
+              19.4,
+              18.6
+            ],
+            "largeInputMs": [
+              36.5,
+              32.3,
+              23.6,
+              25,
+              25.3
+            ],
+            "detailsMs": 210.3,
+            "charactersMs": 146.81,
+            "hostReadyRssBytes": 199041024,
+            "hostLoadedWorkingSetBytes": 208838656,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 130506752
+              },
+              {
+                "type": "renderer",
+                "bytes": 30969856
+              },
+              {
+                "type": "renderer",
+                "bytes": 240017408
+              },
+              {
+                "type": "renderer",
+                "bytes": 69627904
+              },
+              {
+                "type": "GPU",
+                "bytes": 99069952
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 34062336
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 19529728
+              }
+            ],
+            "rendererJsHeapUsedBytes": 46145792,
+            "browser": "159.0.8154.59"
+          },
+          {
+            "hostReadyMs": 1511.86,
+            "coldBrowserMs": 464.36,
+            "warmBrowserMs": 829.26,
+            "sessionLoadMs": 354.8,
+            "smallInputMs": [
+              54.1,
+              8.8,
+              18.8,
+              19.6,
+              18
+            ],
+            "largeInputMs": [
+              35.5,
+              32.8,
+              24.9,
+              24.4,
+              27.6
+            ],
+            "detailsMs": 212.03,
+            "charactersMs": 136.37,
+            "hostReadyRssBytes": 199340032,
+            "hostLoadedWorkingSetBytes": 208154624,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 129720320
+              },
+              {
+                "type": "renderer",
+                "bytes": 30388224
+              },
+              {
+                "type": "renderer",
+                "bytes": 236449792
+              },
+              {
+                "type": "renderer",
+                "bytes": 69722112
+              },
+              {
+                "type": "GPU",
+                "bytes": 97275904
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33275904
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18935808
+              }
+            ],
+            "rendererJsHeapUsedBytes": 46405860,
+            "browser": "159.0.8154.59"
+          }
+        ]
+      }
+    ],
+    "assets": [
+      {
+        "name": "AppearanceStudio-B-6sCtpk.css",
+        "bytes": 5795,
+        "gzipBytes": 1756
+      },
+      {
+        "name": "AppearanceStudio-D7wO8YDO.js",
+        "bytes": 12510,
+        "gzipBytes": 4830
+      },
+      {
+        "name": "Connections-C-uZaWmB.js",
+        "bytes": 27508,
+        "gzipBytes": 8886
+      },
+      {
+        "name": "EngineModules-C15iAXol.js",
+        "bytes": 35105,
+        "gzipBytes": 10150
+      },
+      {
+        "name": "EngineWorkspace-D60GaS7H.js",
+        "bytes": 11142,
+        "gzipBytes": 3712
+      },
+      {
+        "name": "index-BhRsr1gf.js",
+        "bytes": 532966,
+        "gzipBytes": 158972
+      },
+      {
+        "name": "index-C9qMSqfG.css",
+        "bytes": 65486,
+        "gzipBytes": 15130
+      },
+      {
+        "name": "inspector-export-DkPGND7k.js",
+        "bytes": 6413,
+        "gzipBytes": 2412
+      },
+      {
+        "name": "InspectorPro-CgYPSnjz.js",
+        "bytes": 64089,
+        "gzipBytes": 18943
+      },
+      {
+        "name": "InspectorPro-CZ4_5G5v.css",
+        "bytes": 6930,
+        "gzipBytes": 2188
+      },
+      {
+        "name": "LibrarySearch-DcfTQJ6H.js",
+        "bytes": 9732,
+        "gzipBytes": 3584
+      },
+      {
+        "name": "LibrarySearch-UqX0XCxH.css",
+        "bytes": 2471,
+        "gzipBytes": 1020
+      },
+      {
+        "name": "ManualMemory-BpoHjKgh.css",
+        "bytes": 764,
+        "gzipBytes": 361
+      },
+      {
+        "name": "ManualMemory-CCm8Qb1b.js",
+        "bytes": 6219,
+        "gzipBytes": 2755
+      },
+      {
+        "name": "ModelProfiles--X1C1p-Z.css",
+        "bytes": 829,
+        "gzipBytes": 445
+      },
+      {
+        "name": "ModelProfiles-eZLxylXa.js",
+        "bytes": 15403,
+        "gzipBytes": 5135
+      },
+      {
+        "name": "OmpResponse-C1PGLxe0.js",
+        "bytes": 9340,
+        "gzipBytes": 3329
+      },
+      {
+        "name": "OmpResponse-C7SrLR59.css",
+        "bytes": 6930,
+        "gzipBytes": 2052
+      },
+      {
+        "name": "QuickGeneration-BnHYWII1.js",
+        "bytes": 6699,
+        "gzipBytes": 2625
+      },
+      {
+        "name": "QuickPresets-DtjqkQ5e.js",
+        "bytes": 15136,
+        "gzipBytes": 5136
+      },
+      {
+        "name": "SceneDashboard-CyO3ZDnB.js",
+        "bytes": 6069,
+        "gzipBytes": 2520
+      },
+      {
+        "name": "SceneDashboard-DPR9NPuG.css",
+        "bytes": 1346,
+        "gzipBytes": 595
+      },
+      {
+        "name": "writing.worker-DSWOmwcj.js",
+        "bytes": 13834,
+        "gzipBytes": 5745
+      },
+      {
+        "name": "WritingAssistant-BSnph3h6.css",
+        "bytes": 2465,
+        "gzipBytes": 915
+      },
+      {
+        "name": "WritingAssistant-D44LF5eU.js",
+        "bytes": 20989,
+        "gzipBytes": 7414
+      }
+    ]
+  },
+  "after": {
+    "node": "v24.24.0",
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 5 5600X 6-Core Processor             ",
+    "logicalCpus": 12,
+    "ramBytes": 25687572480,
+    "messages": 1000,
+    "profiles": [
+      {
+        "viewport": {
+          "width": 1920,
+          "height": 1080
+        },
+        "rounds": [
+          {
+            "hostReadyMs": 1586.76,
+            "coldBrowserMs": 521.24,
+            "warmBrowserMs": 865.6,
+            "sessionLoadMs": 325.52,
+            "smallInputMs": [
+              45.2,
+              14,
+              18.7,
+              17.3,
+              18.4
+            ],
+            "largeInputMs": [
+              8.4,
+              19.8,
+              7.6,
+              25.7,
+              9.1
+            ],
+            "detailsMs": 192.24,
+            "charactersMs": 119.28,
+            "hostReadyRssBytes": 198176768,
+            "hostLoadedWorkingSetBytes": 208031744,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 130338816
+              },
+              {
+                "type": "renderer",
+                "bytes": 30400512
+              },
+              {
+                "type": "renderer",
+                "bytes": 214458368
+              },
+              {
+                "type": "renderer",
+                "bytes": 69185536
+              },
+              {
+                "type": "GPU",
+                "bytes": 99246080
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33378304
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18862080
+              }
+            ],
+            "rendererJsHeapUsedBytes": 25263740,
+            "browser": "159.0.8154.59"
+          },
+          {
+            "hostReadyMs": 1520.09,
+            "coldBrowserMs": 470.61,
+            "warmBrowserMs": 840.19,
+            "sessionLoadMs": 406.68,
+            "smallInputMs": [
+              86.5,
+              17.4,
+              16.7,
+              18.9,
+              18.6
+            ],
+            "largeInputMs": [
+              10.5,
+              20.5,
+              22.4,
+              7.1,
+              17.9
+            ],
+            "detailsMs": 267.62,
+            "charactersMs": 131.25,
+            "hostReadyRssBytes": 197984256,
+            "hostLoadedWorkingSetBytes": 207872000,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 130043904
+              },
+              {
+                "type": "renderer",
+                "bytes": 30441472
+              },
+              {
+                "type": "renderer",
+                "bytes": 216186880
+              },
+              {
+                "type": "renderer",
+                "bytes": 71761920
+              },
+              {
+                "type": "GPU",
+                "bytes": 97763328
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33288192
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18882560
+              }
+            ],
+            "rendererJsHeapUsedBytes": 26412600,
+            "browser": "159.0.8154.59"
+          },
+          {
+            "hostReadyMs": 1565.44,
+            "coldBrowserMs": 431.14,
+            "warmBrowserMs": 679.26,
+            "sessionLoadMs": 340.43,
+            "smallInputMs": [
+              146.5,
+              15.6,
+              18.4,
+              19.1,
+              18.9
+            ],
+            "largeInputMs": [
+              8.3,
+              24.2,
+              6.4,
+              6.2,
+              8.6
+            ],
+            "detailsMs": 196.33,
+            "charactersMs": 123.28,
+            "hostReadyRssBytes": 199184384,
+            "hostLoadedWorkingSetBytes": 208134144,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 130596864
+              },
+              {
+                "type": "renderer",
+                "bytes": 30511104
+              },
+              {
+                "type": "renderer",
+                "bytes": 216453120
+              },
+              {
+                "type": "renderer",
+                "bytes": 68964352
+              },
+              {
+                "type": "GPU",
+                "bytes": 98803712
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33386496
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18939904
+              }
+            ],
+            "rendererJsHeapUsedBytes": 25951784,
+            "browser": "159.0.8154.59"
+          }
+        ]
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "rounds": [
+          {
+            "hostReadyMs": 1598.36,
+            "coldBrowserMs": 478.81,
+            "warmBrowserMs": 848.67,
+            "sessionLoadMs": 353.56,
+            "smallInputMs": [
+              132.9,
+              6.3,
+              18.7,
+              17.3,
+              18.2
+            ],
+            "largeInputMs": [
+              7.9,
+              6.4,
+              13.6,
+              7.1,
+              7.9
+            ],
+            "detailsMs": 200.8,
+            "charactersMs": 135.31,
+            "hostReadyRssBytes": 198451200,
+            "hostLoadedWorkingSetBytes": 207974400,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 129953792
+              },
+              {
+                "type": "renderer",
+                "bytes": 33247232
+              },
+              {
+                "type": "renderer",
+                "bytes": 215048192
+              },
+              {
+                "type": "renderer",
+                "bytes": 69218304
+              },
+              {
+                "type": "GPU",
+                "bytes": 99074048
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33583104
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18968576
+              }
+            ],
+            "rendererJsHeapUsedBytes": 25567288,
+            "browser": "159.0.8154.59"
+          },
+          {
+            "hostReadyMs": 1502.34,
+            "coldBrowserMs": 437.6,
+            "warmBrowserMs": 994.68,
+            "sessionLoadMs": 353.97,
+            "smallInputMs": [
+              10.2,
+              18.9,
+              43.5,
+              18.5,
+              18.3
+            ],
+            "largeInputMs": [
+              10.5,
+              7.2,
+              26.9,
+              6.8,
+              6.8
+            ],
+            "detailsMs": 200.12,
+            "charactersMs": 140.52,
+            "hostReadyRssBytes": 198250496,
+            "hostLoadedWorkingSetBytes": 208031744,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 129925120
+              },
+              {
+                "type": "renderer",
+                "bytes": 30425088
+              },
+              {
+                "type": "renderer",
+                "bytes": 215261184
+              },
+              {
+                "type": "renderer",
+                "bytes": 68861952
+              },
+              {
+                "type": "GPU",
+                "bytes": 97161216
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33325056
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 19226624
+              }
+            ],
+            "rendererJsHeapUsedBytes": 25258776,
+            "browser": "159.0.8154.59"
+          },
+          {
+            "hostReadyMs": 1476.94,
+            "coldBrowserMs": 441.84,
+            "warmBrowserMs": 812.69,
+            "sessionLoadMs": 341.24,
+            "smallInputMs": [
+              6.2,
+              77.9,
+              7.1,
+              18.9,
+              19.4
+            ],
+            "largeInputMs": [
+              7,
+              6.2,
+              7.3,
+              6.9,
+              25.3
+            ],
+            "detailsMs": 192.52,
+            "charactersMs": 134.65,
+            "hostReadyRssBytes": 199254016,
+            "hostLoadedWorkingSetBytes": 208424960,
+            "browserWorkingSet": [
+              {
+                "type": "browser",
+                "bytes": 129884160
+              },
+              {
+                "type": "renderer",
+                "bytes": 30441472
+              },
+              {
+                "type": "renderer",
+                "bytes": 215629824
+              },
+              {
+                "type": "renderer",
+                "bytes": 69025792
+              },
+              {
+                "type": "GPU",
+                "bytes": 97402880
+              },
+              {
+                "type": "network.mojom.NetworkService",
+                "bytes": 33513472
+              },
+              {
+                "type": "storage.mojom.StorageService",
+                "bytes": 18911232
+              }
+            ],
+            "rendererJsHeapUsedBytes": 25794548,
+            "browser": "159.0.8154.59"
+          }
+        ]
+      }
+    ],
+    "assets": [
+      {
+        "name": "AppearanceStudio-B-6sCtpk.css",
+        "bytes": 5795,
+        "gzipBytes": 1756
+      },
+      {
+        "name": "AppearanceStudio-BCX89gtH.js",
+        "bytes": 12510,
+        "gzipBytes": 4831
+      },
+      {
+        "name": "Connections-BxNwqHTP.js",
+        "bytes": 27508,
+        "gzipBytes": 8887
+      },
+      {
+        "name": "EngineModules-BM2HJyy5.js",
+        "bytes": 35105,
+        "gzipBytes": 10152
+      },
+      {
+        "name": "EngineWorkspace-DkE8CmSM.js",
+        "bytes": 11142,
+        "gzipBytes": 3714
+      },
+      {
+        "name": "index-C9qMSqfG.css",
+        "bytes": 65486,
+        "gzipBytes": 15130
+      },
+      {
+        "name": "index-CF7Wurtj.js",
+        "bytes": 533458,
+        "gzipBytes": 159087
+      },
+      {
+        "name": "inspector-export-Chgaew8e.js",
+        "bytes": 6413,
+        "gzipBytes": 2413
+      },
+      {
+        "name": "InspectorPro-CvPWFg8_.js",
+        "bytes": 64089,
+        "gzipBytes": 18941
+      },
+      {
+        "name": "InspectorPro-CZ4_5G5v.css",
+        "bytes": 6930,
+        "gzipBytes": 2188
+      },
+      {
+        "name": "LibrarySearch-DA72-0wz.js",
+        "bytes": 9732,
+        "gzipBytes": 3586
+      },
+      {
+        "name": "LibrarySearch-UqX0XCxH.css",
+        "bytes": 2471,
+        "gzipBytes": 1020
+      },
+      {
+        "name": "ManualMemory-BpoHjKgh.css",
+        "bytes": 764,
+        "gzipBytes": 361
+      },
+      {
+        "name": "ManualMemory-CeZTf0pF.js",
+        "bytes": 6219,
+        "gzipBytes": 2757
+      },
+      {
+        "name": "ModelProfiles--X1C1p-Z.css",
+        "bytes": 829,
+        "gzipBytes": 445
+      },
+      {
+        "name": "ModelProfiles-BlG97Yf5.js",
+        "bytes": 15403,
+        "gzipBytes": 5136
+      },
+      {
+        "name": "OmpResponse-C7SrLR59.css",
+        "bytes": 6930,
+        "gzipBytes": 2052
+      },
+      {
+        "name": "OmpResponse-Cq0B7Ec9.js",
+        "bytes": 9340,
+        "gzipBytes": 3330
+      },
+      {
+        "name": "QuickGeneration-Ci-tjWVD.js",
+        "bytes": 6699,
+        "gzipBytes": 2627
+      },
+      {
+        "name": "QuickPresets-CwXHDo65.js",
+        "bytes": 15136,
+        "gzipBytes": 5140
+      },
+      {
+        "name": "SceneDashboard-DPR9NPuG.css",
+        "bytes": 1346,
+        "gzipBytes": 595
+      },
+      {
+        "name": "SceneDashboard-y2QEjtFw.js",
+        "bytes": 6069,
+        "gzipBytes": 2523
+      },
+      {
+        "name": "writing.worker-DSWOmwcj.js",
+        "bytes": 13834,
+        "gzipBytes": 5745
+      },
+      {
+        "name": "WritingAssistant-BSnph3h6.css",
+        "bytes": 2465,
+        "gzipBytes": 915
+      },
+      {
+        "name": "WritingAssistant-BxtmDerU.js",
+        "bytes": 20989,
+        "gzipBytes": 7414
+      }
+    ]
+  },
+  "afterConfirmation": [
+    {
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "rounds": [
+        {
+          "hostReadyMs": 1735.27,
+          "coldBrowserMs": 454.3,
+          "warmBrowserMs": 1129.02,
+          "sessionLoadMs": 392.93,
+          "smallInputMs": [
+            9.5,
+            16.8,
+            18.3,
+            17.4,
+            15.7
+          ],
+          "largeInputMs": [
+            7.9,
+            7.5,
+            24.5,
+            6.3,
+            6.2
+          ],
+          "detailsMs": 213.42,
+          "charactersMs": 166.65,
+          "hostReadyRssBytes": 197005312,
+          "hostLoadedWorkingSetBytes": 207794176,
+          "browserWorkingSet": [
+            {
+              "type": "browser",
+              "bytes": 131764224
+            },
+            {
+              "type": "renderer",
+              "bytes": 30412800
+            },
+            {
+              "type": "renderer",
+              "bytes": 215187456
+            },
+            {
+              "type": "renderer",
+              "bytes": 69341184
+            },
+            {
+              "type": "GPU",
+              "bytes": 98246656
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 33554432
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 18952192
+            }
+          ],
+          "rendererJsHeapUsedBytes": 26433224,
+          "browser": "159.0.8154.59"
+        },
+        {
+          "hostReadyMs": 1809.27,
+          "coldBrowserMs": 434.99,
+          "warmBrowserMs": 792.37,
+          "sessionLoadMs": 395.34,
+          "smallInputMs": [
+            162.1,
+            16,
+            18,
+            18.9,
+            18.6
+          ],
+          "largeInputMs": [
+            11.3,
+            9.3,
+            17.1,
+            20.8,
+            7.6
+          ],
+          "detailsMs": 199.11,
+          "charactersMs": 146.48,
+          "hostReadyRssBytes": 200658944,
+          "hostLoadedWorkingSetBytes": 209670144,
+          "browserWorkingSet": [
+            {
+              "type": "browser",
+              "bytes": 129818624
+            },
+            {
+              "type": "renderer",
+              "bytes": 30400512
+            },
+            {
+              "type": "renderer",
+              "bytes": 215117824
+            },
+            {
+              "type": "renderer",
+              "bytes": 69091328
+            },
+            {
+              "type": "GPU",
+              "bytes": 98824192
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 33226752
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 18923520
+            }
+          ],
+          "rendererJsHeapUsedBytes": 26424616,
+          "browser": "159.0.8154.59"
+        },
+        {
+          "hostReadyMs": 1729.82,
+          "coldBrowserMs": 455.24,
+          "warmBrowserMs": 1220.85,
+          "sessionLoadMs": 393.81,
+          "smallInputMs": [
+            12.1,
+            17.6,
+            16.7,
+            18.1,
+            18.5
+          ],
+          "largeInputMs": [
+            9.8,
+            21.8,
+            9.1,
+            21.6,
+            8.2
+          ],
+          "detailsMs": 216.93,
+          "charactersMs": 154.15,
+          "hostReadyRssBytes": 200605696,
+          "hostLoadedWorkingSetBytes": 210415616,
+          "browserWorkingSet": [
+            {
+              "type": "browser",
+              "bytes": 129916928
+            },
+            {
+              "type": "renderer",
+              "bytes": 30486528
+            },
+            {
+              "type": "renderer",
+              "bytes": 215216128
+            },
+            {
+              "type": "renderer",
+              "bytes": 69447680
+            },
+            {
+              "type": "GPU",
+              "bytes": 98754560
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 33361920
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 19062784
+            }
+          ],
+          "rendererJsHeapUsedBytes": 25716200,
+          "browser": "159.0.8154.59"
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rounds": [
+        {
+          "hostReadyMs": 1624.09,
+          "coldBrowserMs": 437.98,
+          "warmBrowserMs": 864.22,
+          "sessionLoadMs": 340.22,
+          "smallInputMs": [
+            88.9,
+            18,
+            6.9,
+            18,
+            18.4
+          ],
+          "largeInputMs": [
+            6.6,
+            6.6,
+            6.4,
+            6.1,
+            6.8
+          ],
+          "detailsMs": 203.16,
+          "charactersMs": 134.7,
+          "hostReadyRssBytes": 200019968,
+          "hostLoadedWorkingSetBytes": 209076224,
+          "browserWorkingSet": [
+            {
+              "type": "browser",
+              "bytes": 129695744
+            },
+            {
+              "type": "renderer",
+              "bytes": 30392320
+            },
+            {
+              "type": "renderer",
+              "bytes": 215699456
+            },
+            {
+              "type": "renderer",
+              "bytes": 68874240
+            },
+            {
+              "type": "GPU",
+              "bytes": 97562624
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 33345536
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 18915328
+            }
+          ],
+          "rendererJsHeapUsedBytes": 25634772,
+          "browser": "159.0.8154.59"
+        },
+        {
+          "hostReadyMs": 1500.9,
+          "coldBrowserMs": 421.82,
+          "warmBrowserMs": 704.97,
+          "sessionLoadMs": 353.71,
+          "smallInputMs": [
+            227.7,
+            15.5,
+            19.7,
+            18.1,
+            17.8
+          ],
+          "largeInputMs": [
+            9.2,
+            8.7,
+            7.8,
+            8.1,
+            9.1
+          ],
+          "detailsMs": 192.91,
+          "charactersMs": 126.33,
+          "hostReadyRssBytes": 197685248,
+          "hostLoadedWorkingSetBytes": 205369344,
+          "browserWorkingSet": [
+            {
+              "type": "browser",
+              "bytes": 131817472
+            },
+            {
+              "type": "renderer",
+              "bytes": 33280000
+            },
+            {
+              "type": "renderer",
+              "bytes": 215298048
+            },
+            {
+              "type": "renderer",
+              "bytes": 69873664
+            },
+            {
+              "type": "GPU",
+              "bytes": 98398208
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 33374208
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 18882560
+            }
+          ],
+          "rendererJsHeapUsedBytes": 25692480,
+          "browser": "159.0.8154.59"
+        },
+        {
+          "hostReadyMs": 1534.53,
+          "coldBrowserMs": 406.14,
+          "warmBrowserMs": 1057.36,
+          "sessionLoadMs": 381.33,
+          "smallInputMs": [
+            15.9,
+            52.8,
+            8,
+            19.2,
+            17.7
+          ],
+          "largeInputMs": [
+            8.9,
+            15.8,
+            8.4,
+            21.4,
+            9.1
+          ],
+          "detailsMs": 189.74,
+          "charactersMs": 124.82,
+          "hostReadyRssBytes": 200343552,
+          "hostLoadedWorkingSetBytes": 208994304,
+          "browserWorkingSet": [
+            {
+              "type": "browser",
+              "bytes": 130478080
+            },
+            {
+              "type": "renderer",
+              "bytes": 30375936
+            },
+            {
+              "type": "renderer",
+              "bytes": 215916544
+            },
+            {
+              "type": "renderer",
+              "bytes": 69193728
+            },
+            {
+              "type": "GPU",
+              "bytes": 97398784
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 33452032
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 18857984
+            }
+          ],
+          "rendererJsHeapUsedBytes": 25981312,
+          "browser": "159.0.8154.59"
+        }
+      ]
+    }
+  ],
+  "unminifiedAssets": {
+    "before": [
+      {
+        "name": "AppearanceStudio-BgbJHzVm.css",
+        "bytes": 5948
+      },
+      {
+        "name": "AppearanceStudio-U8JOxYEA.js",
+        "bytes": 23172
+      },
+      {
+        "name": "Connections-D-9qsNXm.js",
+        "bytes": 45882
+      },
+      {
+        "name": "EngineModules-BBxZCarr.js",
+        "bytes": 59913
+      },
+      {
+        "name": "EngineWorkspace-BgNeu2XP.js",
+        "bytes": 21270
+      },
+      {
+        "name": "index-CknyLK-x.css",
+        "bytes": 81278
+      },
+      {
+        "name": "index-D8ak0ypM.js",
+        "bytes": 1127222
+      },
+      {
+        "name": "inspector-export-DzgwKiBD.js",
+        "bytes": 10002
+      },
+      {
+        "name": "InspectorPro-CBGvk5DL.css",
+        "bytes": 7126
+      },
+      {
+        "name": "InspectorPro-DpZLUcUx.js",
+        "bytes": 101849
+      },
+      {
+        "name": "LibrarySearch-CGW2vByG.css",
+        "bytes": 2591
+      },
+      {
+        "name": "LibrarySearch-FLbVliBh.js",
+        "bytes": 17139
+      },
+      {
+        "name": "ManualMemory-C3yJUGA4.css",
+        "bytes": 889
+      },
+      {
+        "name": "ManualMemory-DF0B5xFQ.js",
+        "bytes": 10537
+      },
+      {
+        "name": "ModelProfiles-Dj1MQU00.css",
+        "bytes": 852
+      },
+      {
+        "name": "ModelProfiles-Dq993Cas.js",
+        "bytes": 25549
+      },
+      {
+        "name": "OmpResponse-Bay-PbcG.js",
+        "bytes": 16585
+      },
+      {
+        "name": "OmpResponse-BNEwLKAo.css",
+        "bytes": 7094
+      },
+      {
+        "name": "QuickGeneration-DF8eY8xi.js",
+        "bytes": 11142
+      },
+      {
+        "name": "QuickPresets-C7kggN2c.js",
+        "bytes": 27026
+      },
+      {
+        "name": "SceneDashboard-CElVIpl9.css",
+        "bytes": 1419
+      },
+      {
+        "name": "SceneDashboard-DtHixH00.js",
+        "bytes": 9957
+      },
+      {
+        "name": "writing.worker-CqONDjkh.js",
+        "bytes": 32574
+      },
+      {
+        "name": "WritingAssistant-CRcha3NG.css",
+        "bytes": 2510
+      },
+      {
+        "name": "WritingAssistant-DAGj1xoy.js",
+        "bytes": 36073
+      }
+    ],
+    "after": [
+      {
+        "name": "AppearanceStudio-BgbJHzVm.css",
+        "bytes": 5948
+      },
+      {
+        "name": "AppearanceStudio-WinCSH9h.js",
+        "bytes": 23172
+      },
+      {
+        "name": "Connections-BhFQbW-y.js",
+        "bytes": 45882
+      },
+      {
+        "name": "EngineModules-xMvJeFui.js",
+        "bytes": 59913
+      },
+      {
+        "name": "EngineWorkspace-C7xLQaSs.js",
+        "bytes": 21270
+      },
+      {
+        "name": "index-BNZ7kpBQ.js",
+        "bytes": 1127466
+      },
+      {
+        "name": "index-CknyLK-x.css",
+        "bytes": 81278
+      },
+      {
+        "name": "inspector-export-Dt9jFB4v.js",
+        "bytes": 10002
+      },
+      {
+        "name": "InspectorPro-CBGvk5DL.css",
+        "bytes": 7126
+      },
+      {
+        "name": "InspectorPro-CeeimiIB.js",
+        "bytes": 101849
+      },
+      {
+        "name": "LibrarySearch-CcbI59Zw.js",
+        "bytes": 17139
+      },
+      {
+        "name": "LibrarySearch-CGW2vByG.css",
+        "bytes": 2591
+      },
+      {
+        "name": "ManualMemory-C3yJUGA4.css",
+        "bytes": 889
+      },
+      {
+        "name": "ManualMemory-DeBq5kXR.js",
+        "bytes": 10537
+      },
+      {
+        "name": "ModelProfiles-BlviBt94.js",
+        "bytes": 25549
+      },
+      {
+        "name": "ModelProfiles-Dj1MQU00.css",
+        "bytes": 852
+      },
+      {
+        "name": "OmpResponse-BNEwLKAo.css",
+        "bytes": 7094
+      },
+      {
+        "name": "OmpResponse-yoKnq3ml.js",
+        "bytes": 16585
+      },
+      {
+        "name": "QuickGeneration-C0HdvIz3.js",
+        "bytes": 11142
+      },
+      {
+        "name": "QuickPresets-8vxNALfy.js",
+        "bytes": 27026
+      },
+      {
+        "name": "SceneDashboard-BaIrvRbR.js",
+        "bytes": 9957
+      },
+      {
+        "name": "SceneDashboard-CElVIpl9.css",
+        "bytes": 1419
+      },
+      {
+        "name": "writing.worker-CqONDjkh.js",
+        "bytes": 32574
+      },
+      {
+        "name": "WritingAssistant-BbK2qGsQ.js",
+        "bytes": 36073
+      },
+      {
+        "name": "WritingAssistant-CRcha3NG.css",
+        "bytes": 2510
+      }
+    ]
+  }
+}
