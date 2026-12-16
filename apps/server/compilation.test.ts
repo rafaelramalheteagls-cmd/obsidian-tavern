@@ -24,6 +24,15 @@ const markers:Record<ContextSlot,ContextProjection>={worldInfoBefore:empty,perso
   charPersonality:empty,scenario:empty,worldInfoAfter:{state:'unavailable',messages:[]},dialogueExamples:empty,chatHistory:empty}
 const guide=literalPreset()
 const binding={preset:guide.preset,revision:guide.id,order:'main',strategy:'native'} as const
+test('display declarations leave compilation unchanged and active prompt declarations remain blocked',()=>{
+  const rule={id:'visual',scriptName:'test',findRegex:'/rain/g',replaceString:'snow',placement:[2],markdownOnly:true}
+  const withRule=(promptOnly:boolean,disabled:boolean)=>compile({...guide,source:{...guide.source,
+    extensions:{regex_scripts:[{...rule,promptOnly,disabled}]}}},'normal',[],'rain')
+  const baseline=compile(guide,'normal',[],'rain')
+  expect(withRule(false,false)).toEqual(baseline)
+  expect(withRule(true,true)).toEqual(baseline)
+  expect(withRule(true,false).diagnostics).toContainEqual({code:'unsupported-prompt-regex',severity:'blocked'})
+})
 function compile(revision=guide,mode:'normal'|'continue'|'impersonate'|'alternative'='normal',history:readonly Message[]=[],prefix=''){
   return compileBound({revision,binding,mode,markers:{...markers,chatHistory:history.length?{state:'available',messages:history}:empty},
     prefix,contextLimit:4096,output:128,margin:128})

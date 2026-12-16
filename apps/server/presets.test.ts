@@ -2,7 +2,8 @@ import {describe,expect,test} from 'vitest'
 import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
-import {decodeObsidianPreset} from '@tavern/compatibility'
+import {decodeObsidianPreset,projectPresetRegex} from '@tavern/compatibility'
+import {reviewOmpPreset} from '../../test/fixtures/omp-reference.ts'
 import {resolvePresetPlan} from '@tavern/prompt-engine'
 import {presetTrigger,selectPresetBinding,validatePreset,type PresetBinding,type PresetRevision} from '@tavern/core'
 import {MemoryRepository,restore,SqliteRepository} from '@tavern/database'
@@ -33,6 +34,71 @@ const source={
 }
 const bytes=new TextEncoder().encode(JSON.stringify(source))
 const imported=()=>decodeObsidianPreset(bytes,{preset:'fixture',revision:'r1',sha256:'e'.repeat(64)})
+const rule={id:'one',scriptName:'Luz 🌙',findRegex:'/a/b/gu',replaceString:'',trimStrings:['雪'],
+  placement:[2,1],disabled:false,markdownOnly:true,promptOnly:false,runOnEdit:false,
+  minDepth:null,maxDepth:0,substituteRegex:0,future:{ordered:[null,0,false]}}
+function inspect(regex_scripts:unknown,preset='fixture'){
+  const input=JSON.stringify({prompts,prompt_order:source.prompt_order,extensions:{regex_scripts}})
+  return projectPresetRegex(decodeObsidianPreset(new TextEncoder().encode(input),{preset,revision:'r1',sha256:'e'.repeat(64)}))
+}
+
+test('projects detached ordered fields and reimports sanitized source without defaulting omitted intent',()=>{
+  const scripts=[rule,{id:'two',scriptName:'B',findRegex:'(',replaceString:'$1',placement:[3,5,6]}]
+  const result=inspect(scripts)
+  expect(result.diagnostics).toEqual([])
+  expect(result.definitions).toMatchObject([
+    {identity:['fixture','one'],index:0,pattern:'a/b',flags:'gu',enabledIntent:true,executable:false},
+    {identity:['fixture','two'],index:1,pattern:'(',flags:undefined,enabledIntent:undefined,executable:false}])
+  const retained=result.definitions.map(item=>item.source)
+  expect(Object.getPrototypeOf(retained[0]!)).toBeNull()
+  expect(JSON.parse(JSON.stringify(retained))).toStrictEqual(scripts)
+  expect(inspect(retained)).toEqual(result)
+  expect(inspect(retained,'another').definitions[0]?.identity).toEqual(['another','one'])
+})
+
+test('excludes both duplicate identities and reports bad rows at their original positions',()=>{
+  const result=inspect([rule,{id:'one'},null,{...rule,id:' '},{...rule,id:3},{...rule,id:'bad',trimStrings:[1]},
+    {...rule,id:'slashes',findRegex:'/open'},{...rule,id:'last',disabled:true}])
+  expect(result.diagnostics.map(d=>[d.index,d.code])).toEqual([[0,'duplicate-id'],[1,'duplicate-id'],
+    [2,'invalid-id'],[3,'invalid-id'],[4,'invalid-id'],[5,'invalid-fields'],[6,'ambiguous-pattern']])
+  expect(result.definitions).toMatchObject([{index:7,enabledIntent:false,executable:false}])
+  expect(inspect(null).diagnostics).toEqual([{index:null,code:'invalid-container'}])
+  expect(inspect([{...rule,findRegex:'/a\\/g'}]).diagnostics).toEqual([{index:0,code:'ambiguous-pattern'}])
+})
+
+test('keeps unsupported declarations inert without coercion',()=>{
+  const odd={...rule,findRegex:'/x/ggx',promptOnly:true,placement:[0,4,7],minDepth:-1,maxDepth:-2,substituteRegex:8}
+  const result=inspect([odd])
+  expect(result.definitions[0]).toMatchObject({source:odd,executable:false})
+  expect(result.diagnostics.map(d=>d.code)).toEqual(['unsupported-flags','unsupported-placement',
+    'unsupported-substitution','unsupported-depth','dual-scope'])
+})
+
+test('enforces import and aggregate limits and surfaces filtering',()=>{
+  expect(()=>inspect(Array(1025).fill(null))).toThrow('regex-count')
+  expect(()=>inspect([{...rule,findRegex:'a'.repeat(1024*1024)}])).toThrow('card-json-size')
+  expect(()=>inspect([JSON.parse('{"__proto__":{}}')])).toThrow('card-json-key')
+  const result=inspect([{...rule,future:{api_key:'synthetic'}}])
+  expect(result.diagnostics).toEqual([{index:null,code:'filtered-source'}])
+  expect(result.definitions[0]?.source.future).toEqual({})
+})
+
+test.skipIf(!process.env.TAVERN_ENGINE_REFERENCE)('preserves pinned inventory and order without activation',()=>{
+  const {preset,actual}=reviewOmpPreset()
+  expect(actual).toBe(true)
+  const {definitions,diagnostics}=projectPresetRegex(preset)
+  expect(diagnostics.filter(d=>d.index!==null)).toEqual([])
+  expect(definitions).toHaveLength(125)
+  expect(definitions.filter(d=>d.enabledIntent)).toHaveLength(120)
+  expect(definitions.filter(d=>d.source.markdownOnly)).toHaveLength(124)
+  expect(definitions.filter(d=>d.source.promptOnly)).toHaveLength(1)
+  expect(definitions.some(d=>d.executable||d.source.promptOnly&&d.enabledIntent)).toBe(false)
+  const original=JSON.stringify(preset.source.extensions)
+  const extensions=JSON.parse(original)
+  expect(JSON.stringify(definitions.map(d=>d.source))===JSON.stringify(extensions.regex_scripts)).toBe(true)
+  definitions[0]!.source.placement.push(6)
+  expect(JSON.stringify(preset.source.extensions)===original).toBe(true)
+})
 const bind=(revision:PresetRevision,strategy:PresetBinding['strategy']='native'):PresetBinding=>
   ({preset:revision.preset,revision:revision.id,order:'100000',strategy})
 

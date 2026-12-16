@@ -15,3 +15,7 @@ REVIEW_READY · [B.1 report](reports/codex/OBS-013.3B.1-report.md) · [EN/PT-BR 
 B.1 merged at c4f89a96daa2606bb86d3a8569897d1764139e54. [B.2 runtime integration](tasks/OBS-013.3B.2.md) AUTHORIZED on feature/obs-013.3b2-lorebook-runtime, Precision.
 
 B.2 REVIEW_READY · [Runtime report](reports/codex/OBS-013.3B.2-report.md) · [EN/PT-BR evidence](../evidence/obs-013.3b2/INDEX.md). Tested implementation 535c3af1f9b411bfb7a6f015c813d329a56b9b3d. Offline verification passed 420 Vitest and 81 Playwright with zero failures, skips, retries or flaky results. Independent coordinator review next. Runtime lore defaults off and requires explicit consent to the saved session pins.
+
+OBS-013.3B.2 merged via PR #21 at 819477ebc326f3491170df17cd02bdc43a317d7a. Reported baseline 420 Vitest and 81 Playwright passes. This delivers the basic approved OBS-013.4 scope. Advanced lore rules, inheritance and unsupported placements remain deferred.
+
+[OBS-014.1 Regex Compatibility Foundation](tasks/OBS-014.1.md) IN_PROGRESS on feature/obs-014.1-regex-foundation, Precision. Owner authorized implementation, validation, commit and branch publication only. Independent coordinator PR and merge authority follows AGENT_PROTOCOL.
