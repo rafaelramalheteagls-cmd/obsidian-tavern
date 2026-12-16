@@ -9,3 +9,5 @@ Lean v3.5 Adaptive merged via PR #18 at ceed9ccb5b18cee743ba84d1c91b2bbae00d4a9d
 [OBS-013.3A](reports/codex/OBS-013.3A-report.md) merged at 10820fce5776ea77de9f3a2e8eecb27c810a7f0e. Reported baseline 405 Vitest and 73 Playwright.
 
 [OBS-013.3B.1 Lorebook Simulator](tasks/OBS-013.3B.1.md) AUTHORIZED on feature/obs-013.3b1-lorebook-simulator. Precision. Read-only Studio simulation only. Runtime integration and B.2 require separate authorization.
+
+REVIEW_READY · [B.1 report](reports/codex/OBS-013.3B.1-report.md) · [EN/PT-BR evidence](../evidence/obs-013.3b1/INDEX.md). Tested tree committed as 9d414b43db6cfa4b03299f9fa52432746587be29. Full offline verification passed 409 Vitest and 77 Playwright with zero failures, skips, retries or flaky results. Independent coordinator review next.
