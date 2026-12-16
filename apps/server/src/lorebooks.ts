@@ -1,4 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto'
+import {planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
+import {guardOf,matches,pathTo} from '@tavern/core'
+import {loreSimulation,type SimulationResult} from '@tavern/contracts'
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
 import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,
   type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
@@ -86,6 +89,12 @@ export class LorebookStudio {
   catalog():StudioCatalog{
     const state=this.repo.readLorebooks(),library=this.repo.readLibrary?.(),story=this.repo.read()
     return {books:Object.values(state.lorebooks).map(book=>head(book,selected(state,book))),
+      revisionBooks:Object.fromEntries(Object.values(state.lorebookRevisions).map(item=>[item.id,item.book])),
+      branches:Object.values(story.branches).flatMap(branch=>{
+        const session=story.sessions[branch.story]
+        if(!session||story.campaigns[session.campaign]?.archived!==false)return []
+        return [{session:session.id,name:branch.name,guard:guardOf(branch)}]
+      }),
       revisions:Object.fromEntries(Object.values(state.lorebookRevisions).map(item=>[item.id,item.number])),
       characters:Object.values(library?.characters??{}).filter(card=>!card.archived).map(card=>{
         const revision=library!.characterRevisions[card.revision]!
@@ -94,7 +103,39 @@ export class LorebookStudio {
           dialect:format==='v2'||origin==='v2'?'card-v2':format==='v3'||origin==='v3'?'card-v3':null}
       }),
       sessions:Object.values(story.sessions).filter(session=>!story.campaigns[session.campaign]?.archived)
-        .map(session=>({id:session.id,name:session.title,revision:session.configuration}))}
+        .map(session=>({id:session.id,name:session.title,revision:session.configuration,
+          pins:story.sessionConfigurations[session.configuration]!.lorebooks??[]}))}
+  }
+  simulate(input:unknown):SimulationResult{
+    const request=loreSimulation.parse(input),{budget}=request
+    const books=this.repo.readLorebooks()
+    let plan:LorePlan
+    if(request.mode==='synthetic'){
+      plan=simulateLore(books,{budget,pins:request.pins},[],request.text)
+    }else{
+      // Same paired workspace as /chats. Only committed revisions on this path are shared.
+      const state=this.repo.read(),branch=state.branches[request.guard.branch],session=state.sessions[request.session]
+      ensure(branch&&matches(branch,request.guard)&&session&&session.id===request.session&&branch.story===session.id&&
+        state.campaigns[session.campaign]?.archived===false&&session.configuration===request.expectedConfiguration,'stale')
+      const configuration=state.sessionConfigurations[session.configuration]
+      ensure(configuration?.session===session.id&&configuration.id===session.configuration,'stale')
+      const path=pathTo(state,branch.head)
+      ensure(path[0]?.id===state.stories[session.id]?.root&&path.every(item=>item.story===session.id),'stale')
+      ensure(path.length<=129,'lore-plan-limit')
+      const ancestry=path.slice(1).map(item=>{
+        ensure(item.role==='user'||item.role==='assistant','stale')
+        if(item.attempt)ensure(state.attempts[item.attempt]?.status==='accepted','stale')
+        return item.text
+      })
+      plan=planLore(books,{budget,pins:configuration.lorebooks??[]},{ancestry})
+    }
+    const included=plan.blocks.length
+    const numbers=new Map<string,number>()
+    for(const revision of new Set(plan.trace.map(item=>item.revision))){
+      books.lorebookRevisions[revision]!.entries.forEach(({id},index)=>numbers.set(id,index+1))
+    }
+    return {budget,used:plan.used,included,excluded:plan.trace.length-included,
+      trace:plan.trace.map(({pinIndex,...decision})=>({...decision,number:numbers.get(decision.entry)!}))}
   }
   read(input:unknown):StudioEditor{
     const {book:id,revision:key}=lorebookRead.parse(input)

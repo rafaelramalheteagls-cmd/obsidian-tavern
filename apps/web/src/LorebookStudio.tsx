@@ -4,6 +4,7 @@ import {studioDialects,studioPositions,studioRoles,type StudioBinding,type Studi
 import {api,RequestError} from './api.ts'
 import type {Translator} from './workspace.tsx'
 import './lorebook-studio.css'
+import {LoreSimulator} from './LoreSimulator.tsx'
 
 type Props={t:Translator;toolbar:ReactNode;canLeave:()=>boolean;dirtyChanged:(dirty:boolean)=>void;sessionSaved:(id:string)=>Promise<void>}
 type DraftEntry={key:string;value:StudioEntry;advanced?:Record<string,unknown>}
@@ -77,7 +78,7 @@ function Entry({entry,change,t}:{entry:StudioEntry;change:(patch:Partial<StudioE
 
 export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionSaved}:Props){
   const [catalog,setCatalog]=useState<StudioCatalog>()
-  const [panel,setPanel]=useState<'library'|'import'|'bindings'>('library')
+  const [panel,setPanel]=useState<'library'|'import'|'bindings'|'simulate'>('library')
   const [filter,setFilter]=useState('')
   const [archived,setArchived]=useState(false)
   const [editor,setEditor]=useState<StudioEditor>()
@@ -235,7 +236,8 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
     'lorebook-library-full':t('The library has reached its storage limit.','A biblioteca atingiu o limite de armazenamento.'),
     'session-busy':t('Finish or close the current generation before updating bindings.','Conclua ou feche a geração atual antes de atualizar os vínculos.')
   }
-  const panels=[['library',t('Library','Biblioteca')],['import',t('Import and extract','Importar e extrair')],['bindings',t('Bindings','Vínculos')]] as const
+  const panels=[['library',t('Library','Biblioteca')],['import',t('Import and extract','Importar e extrair')],['bindings',t('Bindings','Vínculos')],
+    ['simulate',t('Simulator','Simulador')]] as const
   return <main className="loreStudio">
     <header className="tavernHeader">{toolbar}<h1>{t('Lorebook Studio','Estúdio de livros de mundo')}</h1></header>
     <div className="loreBody">
@@ -246,6 +248,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
       {status&&<p role="status">{status}</p>}
       {!catalog&&!error&&<p role="status">{t('Loading lorebooks…','Carregando livros de mundo…')}</p>}
       {!catalog&&error&&<button type="button" onClick={()=>void run(refresh)}>{t('Retry','Tentar novamente')}</button>}
+      {catalog&&panel==='simulate'&&<LoreSimulator t={t} catalog={catalog} refresh={refresh}/>}
       {catalog&&panel==='library'&&<div className="loreLayout">
         <section className="lorePanel loreList" aria-label={t('Lorebook library','Biblioteca de livros de mundo')}>
           <button className="primary" type="button" onClick={create} disabled={busy}>{t('New lorebook','Novo livro de mundo')}</button>

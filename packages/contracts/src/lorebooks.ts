@@ -26,6 +26,24 @@ export const lorebookExport=z.strictObject({book:key,revision:key,dialect:studio
 export const lorebookTarget=z.strictObject({kind:z.enum(['character','session']),id:targetKey})
 const pin=z.strictObject({book:key,revision:key})
 export const lorebookBind=lorebookTarget.extend({expectedRevision:targetKey,pins:z.array(pin).max(32)})
+export const simulationBudgetLimit=65536
+const budget=z.int().min(0).max(simulationBudgetLimit)
+export const loreSimulation=z.discriminatedUnion('mode',[
+  z.strictObject({mode:z.literal('synthetic'),budget,pins:z.array(pin).min(1).max(32),text:z.string().max(8192)}),
+  z.strictObject({mode:z.literal('branch'),budget,session:targetKey,expectedConfiguration:targetKey,
+    guard:z.strictObject({branch:targetKey,head:targetKey,epoch:z.int().nonnegative()})})
+])
+export type SimulationInput=z.infer<typeof loreSimulation>
+export type SimulationResult={
+  budget:number;used:number;included:number;excluded:number
+  trace:(StudioPin & {entry:string;number:number;order:number;cost:number|null
+    placement:{position:'before-character'|'after-character'|'at-depth';role:'system'|'assistant'|'user';depth:number|null}|null
+    reason:'disabled'|'unsupported'|'no-match'|'selective-mismatch'|'included'|'budget-excluded'
+    unsupported:'placement'|'regex'|'metadata'|'rule'|null
+    evidence:{constant:boolean;selective:boolean;logic:number;caseSensitive:boolean;whole:boolean;scanDepth:number
+      primaryMatched:boolean|null;secondaryMatches:number|null;secondaryCount:number}
+  })[]
+}
 
 export type StudioDialect=z.infer<typeof studioDialect>
 export type StudioEntry=z.infer<typeof entry>
@@ -49,10 +67,12 @@ export type StudioEditor={
   history:{id:string;number:number}[]
 }
 export type StudioCatalog={
+  revisionBooks:Record<string,string>
+  branches:{session:string;name:string;guard:Extract<SimulationInput,{mode:'branch'}>['guard']}[]
   books:StudioSummary[]
   revisions:Record<string,number>
   characters:{id:string;name:string;revision:string;dialect:StudioDialect|null;embedded:boolean}[]
-  sessions:{id:string;name:string;revision:string}[]
+  sessions:{id:string;name:string;revision:string;pins:StudioPin[]}[]
 }
 export type StudioReview={
   ticket:string;name:string;description:string;count:number;dialect:StudioDialect;diagnostics:StudioNotice[]
