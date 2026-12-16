@@ -4,15 +4,19 @@ export const limits=Object.freeze({
   scripts:32,input:16384,pattern:512,replacement:2048,output:16384,totalOutput:65536,
   matches:1024,tokens:64,groups:16,pending:3,deadlineMs:2000
 })
+export const expanded=Object.freeze({...limits,scripts:128,pattern:4608,replacement:11264,
+  output:131072,totalOutput:8388608,patterns:65536,replacements:262144,scan:12582912,
+  trimWork:1048576,requestBytes:786432,replyBytes:819200})
 export type Context={placement:1|2;depth:number;operation:'display'|'edit'}
 export type Exclusion='disabled'|'unknown-intent'|'unsupported-scope'|'prompt-only'|'dual-scope'|
   'unsupported-placement'|'other-placement'|'unsupported-flags'|'unsupported-syntax'|
   'unsupported-substitution'|'unsupported-trim'|'unsupported-replacement'|'depth'|'edit'
 export type Failure='budget-exceeded'|'cancelled'|'timeout'|'internal-failure'|'queue-full'|'invalid-request'
-export type Rule={pattern:string;flags:string;parts:(string|number)[]}
-export type Outcome={reason:'applied'|'no-match'|'unsupported-syntax';matches:number}
+type Part=string|number|{name:string}
+export type Rule={pattern:string;flags:string;parts:Part[];trim?:string[]}
+export type Outcome={reason:'applied'|'no-match'|'unsupported-syntax'|'unsupported-replacement';matches:number}
 export type Reply={text:string;outcomes:Outcome[]}|{failure:'budget-exceeded'|'internal-failure'}
-export type Work={input:string;rules:Rule[]}
+export type Work={input:string;rules:Rule[];expanded?:true}
 
 // Conservative structural screen only. Native syntax validation belongs in the worker.
 function captureCount(pattern:string){
@@ -51,8 +55,35 @@ function tokenize(value:string,captures:number){
   if(parts.length<=limits.tokens)return parts
 }
 
+function expandedParts(value:string){
+  const parts:Part[]=[]
+  let start=0
+  for(let i=0;i<value.length;){
+    if(value[i]!=='$'&&!value.startsWith('{{',i)){i++;continue}
+    if(i>start)parts.push(value.slice(start,i))
+    if(value.startsWith('$$',i)){parts.push('$');i+=2}
+    else if(value.slice(i,i+9).toLowerCase()==='{{match}}'){parts.push(0);i+=9}
+    else if(value.startsWith('$<',i)){
+      const end=value.indexOf('>',i+2)
+      if(end<=i+2||end-i>66)return
+      parts.push({name:value.slice(i+2,end)})
+      i=end+1
+    }else{
+      if(value[i]!=='$')return
+      const digits=/^[0-9]+/u.exec(value.slice(i+1,i+5))?.[0]
+      if(!digits||digits.length>2)return
+      parts.push(Number(digits))
+      i+=digits.length+1
+    }
+    if(parts.length>limits.tokens)return
+    start=i
+  }
+  if(start<value.length)parts.push(value.slice(start))
+  if(parts.length<=limits.tokens)return parts
+}
+
 /** Pure metadata audit. Never compile or match a supplied expression here. */
-export function inspectVisual(definition:RegexDefinition,context:Context):Rule|Exclusion|'budget-exceeded' {
+export function inspectVisual(definition:RegexDefinition,context:Context,v2=false):Rule|Exclusion|'budget-exceeded' {
   const {source:s,pattern,flags,enabledIntent}=definition
   if(s.disabled===true||enabledIntent===false)return 'disabled'
   if(enabledIntent!==true||s.disabled!==false)return 'unknown-intent'
@@ -62,12 +93,25 @@ export function inspectVisual(definition:RegexDefinition,context:Context):Rule|E
     new Set(s.placement).size!==s.placement.length)return 'unsupported-placement'
   if(!s.placement.includes(context.placement))return 'other-placement'
   if(s.substituteRegex!==0)return 'unsupported-substitution'
-  if(s.trimStrings?.length!==0)return 'unsupported-trim'
-  if((s.minDepth!=null&&s.minDepth<0)||(s.maxDepth!=null&&s.maxDepth<0)||
+  if(!s.trimStrings||s.trimStrings.length>(v2?8:0)||
+    s.trimStrings.some(t=>!t||t.length>128||t.includes('{{')))return 'unsupported-trim'
+  if((s.minDepth!=null&&s.minDepth<(v2?-1:0))||(s.maxDepth!=null&&s.maxDepth<0)||
     (s.minDepth!=null&&s.maxDepth!=null&&s.minDepth>s.maxDepth))return 'unsupported-scope'
   if((s.minDepth!=null&&context.depth<s.minDepth)||(s.maxDepth!=null&&context.depth>s.maxDepth))return 'depth'
   if(context.operation==='edit'&&s.runOnEdit!==true)return 'edit'
-  if(pattern.length>limits.pattern||s.replaceString.length>limits.replacement)return 'budget-exceeded'
+  const budget=v2?expanded:limits
+  if(pattern.length>budget.pattern||s.replaceString.length>budget.replacement)return 'budget-exceeded'
+  if(v2){
+    // Conservative ceiling on capture slots, including literal and noncapturing openers.
+    let openers=0
+    for(const char of pattern)if(char==='('&&++openers>96)return 'budget-exceeded'
+    const declared=flags??''
+    if(declared.length>5||/[^gimsu]/u.test(declared)||new Set(declared).size!==declared.length)return 'unsupported-flags'
+    if(!pattern||pattern.includes('{{')||s.findRegex!==(flags===undefined?pattern:'/'+pattern+'/'+flags))
+      return 'unsupported-syntax'
+    const parts=expandedParts(s.replaceString)
+    return parts?{pattern,flags:declared,parts,trim:[...s.trimStrings]}:'unsupported-replacement'
+  }
   if(!flags||flags.length>5||!flags.includes('u')||/[^gimsu]/u.test(flags)||new Set(flags).size!==flags.length)
     return 'unsupported-flags'
   if(!pattern||s.findRegex!=='/'+pattern+'/'+flags||pattern.includes('{{')||pattern.includes('}}'))return 'unsupported-syntax'

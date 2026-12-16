@@ -140,3 +140,84 @@ test.skipIf(!process.env.TAVERN_ENGINE_REFERENCE)('audits pinned metadata withou
   }
   expect(counts).toEqual({'unsupported-syntax':18,'budget-exceeded':44,candidate:1,'unsupported-flags':57,disabled:5})
 })
+
+function expandedRequest(input:string,...patches:Patch[]){
+  return {...request(input,...patches),profile:'synthetic-display-v2'} as const
+}
+
+test('expanded profile uses native bare, flagless, first/global and UTF-16 matching',async()=>{
+  for(const [findRegex,input,expected] of [
+    ['a','aa','ba'],['/a/','aa','ba'],['/a/gi','Aa','bb'],['/^a.b/ms','x\na\nb','x\nb'],
+    ['/(?:)/gu','🌙','b🌙b'],['/(?:)/g','🌙','b\ud83cb\udf19b'],['/./g','🌙','bb'],['/./gu','🌙','b']
+  ] as const){
+    expect(await runDisplay(expandedRequest(input,{findRegex}))).toMatchObject({status:'ok',text:expected})
+  }
+})
+
+test('expanded profile handles lookaround, counted groups, references and ordered literal trims',async()=>{
+  const job=expandedRequest('>aa-aa:22!',{
+    findRegex:'/(?<=>)(?<word>a{2})-\\k<word>:(\\d)\\2(?=!)/g',
+    replaceString:'$<word>.$2.$0.{{MaTcH}}.$$'
+  })
+  expect(await runDisplay(job)).toMatchObject({status:'ok',text:'>aa.2.aa-aa:22.aa-aa:22.$!'})
+  const trimmed=expandedRequest('abcabc',{findRegex:'/(abcabc)(x)?/',trimStrings:['b','ac'],
+    replaceString:'abc$1:$2:{{match}}'})
+  expect((await runDisplay(trimmed)).text).toBe('abc::')
+  expect((await runDisplay(expandedRequest('abc',{findRegex:'/(?<!x)(?:a)(?!d)/',replaceString:'X'}))).text).toBe('Xbc')
+  expect((await runDisplay(expandedRequest('0123456789',{findRegex:'/(0)(1)(2)(3)(4)(5)(6)(7)(8)(9)/',replaceString:'$10$01'}))).text).toBe('90')
+})
+
+test('keeps ambiguous flags, macro behavior and unbound capture references excluded',async()=>{
+  const job=expandedRequest('a',{findRegex:'/a/y'},{findRegex:'/a/gg'},{findRegex:'/(/'},
+    {replaceString:'$<missing>'},{replaceString:'$2'},{replaceString:'{{user}}'},{trimStrings:['{{char}}']},
+    {substituteRegex:2},{disabled:true},{promptOnly:true},{minDepth:-1})
+  const result=await runDisplay(job)
+  expect(result.text).toBe('b')
+  expect(result.trace.map(d=>d.reason)).toEqual(['unsupported-flags','unsupported-flags','unsupported-syntax',
+    'unsupported-replacement','unsupported-replacement','unsupported-replacement','unsupported-trim',
+    'unsupported-substitution','disabled','dual-scope','applied'])
+})
+
+test('processes a deterministic 120-rule chain and bounds aggregate intermediate output',async()=>{
+  const chain=expandedRequest('v0',...Array.from({length:120},(_,i)=>({findRegex:'^v'+i+'$',replaceString:'v'+(i+1)})))
+  const result=await runDisplay(chain)
+  expect(result.text).toBe('v120')
+  expect(result.trace.every(d=>d.matches===1)).toBe(true)
+  expect(await runDisplay(chain)).toEqual(result)
+  const text='a'.repeat(16384)
+  const identity={findRegex:'^a',replaceString:'a'}
+  const grow={findRegex:'/(.+)/',replaceString:'$1'.repeat(8)}
+  const exact=await runDisplay(expandedRequest(text,grow,...Array(63).fill(identity)))
+  expect(exact.status).toBe('ok')
+  expect(exact.text.length).toBe(131072)
+  expect(await runDisplay(expandedRequest(text,grow,...Array(64).fill(identity)))).toMatchObject({status:'budget-exceeded',text})
+  const miss={findRegex:'^z'}
+  expect((await runDisplay(expandedRequest(text,grow,...Array(95).fill(miss)))).status).toBe('ok')
+  expect(await runDisplay(expandedRequest(text,grow,...Array(96).fill(miss)))).toMatchObject({status:'budget-exceeded',text})
+})
+
+test('expanded exact pattern, replacement, request, scan and batch budgets fail closed',async()=>{
+  const text='a'.repeat(16384),pattern='x'.repeat(4608),replacement='z'.repeat(11264)
+  const maxBatch=Array(128).fill({findRegex:'x'.repeat(512),replaceString:'z'.repeat(2048)})
+  const exact=await runDisplay(expandedRequest(text,...maxBatch))
+  expect(exact.status).toBe('ok')
+  expect(exact.trace.filter(d=>d.reason==='no-match')).toHaveLength(128)
+  expect((await runDisplay(expandedRequest(pattern,{findRegex:pattern,replaceString:replacement}))).text).toBe(replacement)
+  for(const patches of [
+    [...maxBatch,{}],[...maxBatch.slice(1),{findRegex:'y'.repeat(513)}],
+    [...maxBatch.slice(1),{replaceString:'z'.repeat(2049)}],
+    [{findRegex:pattern+'x'}],[{replaceString:replacement+'z'}],
+    Array(24).fill({replaceString:'\0'.repeat(10922)}),
+    [{findRegex:'/(.+)/',replaceString:'$1'.repeat(8)+'x'}],
+    [{findRegex:'/(.+)/',trimStrings:Array(8).fill('z'),replaceString:'$1'.repeat(9),placement:[2]}],
+    [{findRegex:'('.repeat(97)}]
+  ]){
+    expect(await runDisplay(expandedRequest(text,...patches))).toMatchObject({status:'budget-exceeded',text})
+  }
+})
+
+test('expanded catastrophic matching rolls back earlier results and frees the child slot',async()=>{
+  const job=expandedRequest('a'.repeat(64)+'!',{findRegex:'!',replaceString:'?'},{findRegex:'/^(a+)+$/'})
+  expect(await runDisplay({...job,deadlineMs:400})).toMatchObject({status:'timeout',text:job.input})
+  expect(await runDisplay(expandedRequest('a',{}))).toMatchObject({status:'ok',text:'b'})
+})
