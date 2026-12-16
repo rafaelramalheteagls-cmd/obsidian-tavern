@@ -47,7 +47,11 @@ test('loads saved preferences before exposing controls, then persists a language
     await expect(page.locator('html')).toHaveAttribute('lang','pt-BR')
   }finally{
     release()
-    await host.close()
+    try {
+      await context.close()
+    } finally {
+      await host.close()
+    }
     rmSync(root,{recursive:true,force:true})
   }
 })
