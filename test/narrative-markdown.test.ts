@@ -1,5 +1,18 @@
 import {expect,test} from 'vitest'
 import {parseNarrative} from '../apps/web/src/narrative-markdown.ts'
+import {projectPresetRegex} from '../packages/compatibility/src/index.ts'
+import {literalPreset} from './fixtures/compilation.ts'
+
+test('inspecting enabled visual intent leaves canonical and rendered text unchanged',()=>{
+  const message={text:'East landing'}
+  const rule={id:'direction',scriptName:'Compass',findRegex:'/East/g',replaceString:'West',
+    placement:[2],markdownOnly:true,disabled:false}
+  const revision={...literalPreset(),source:{extensions:{regex_scripts:[rule]}}}
+  const result=projectPresetRegex(revision)
+  expect(result.definitions[0]).toMatchObject({enabledIntent:true,executable:false})
+  expect(parseNarrative(message.text)).toEqual([{kind:'paragraph',lines:[[{kind:'text',text:'East landing'}]]}])
+  expect(message.text).toBe('East landing')
+})
 
 const tick=String.fromCharCode(96)
 const fence=tick.repeat(3)

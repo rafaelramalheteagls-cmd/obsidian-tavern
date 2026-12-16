@@ -30,7 +30,7 @@ Root AGENTS.md remains authoritative. Preserve the security, privacy, evidence, 
 
 ## 5. Review, handoff and measurement
 
-- Preserve v3.4 lifecycle and owner/coordinator separation. Handoff: task ID, UTC, branch/base/tested/head SHA, status, changes, checks/counts, limitations and next approval. Coordinator independently checks actual diff and evidence; owner alone authorizes merge. No private paths, raw logs, quota/account records, keys or prompts in repository reports.
+- Preserve v3.4 lifecycle and owner/coordinator separation. Handoff: task ID, UTC, branch/base/tested/head SHA, status, changes, checks/counts, limitations and next approval. Under standing owner authorization, ChatGPT as independent coordinator may open PRs and merge successfully reviewed task branches after checking the actual diff and required evidence. Codex may neither open PRs nor merge. This grants no review bypass, scope expansion, force push, permission change or subsequent task. No private paths, raw logs, quota/account records, keys or prompts in repository reports.
 - Outside the repository, compare model+effort, task type/scope, usage window/reset, output and uncached input, cache rate, maximum context, calls/polls/elevations/repeats, active duration, acceptance results and rework. Do not compare different task totals as controlled benchmarks. Prefer quality-adjusted task cost over minimizing token count alone.
 - Initial Precision experiment: one authorized bounded work unit, fresh Astra 6.3 Medium session, manual approvals and existing sandbox, no optional auto-review if owner settings permit. Capture before/after quota snapshots and monitor export. Do not start the next unit if the owner-defined budget or weekly floor is reached; leave an auditable checkpoint.
 

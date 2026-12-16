@@ -245,6 +245,7 @@ export function projectCard(fields:CharacterFields,tags:string[],source:CardSour
 
 
 export {decodeObsidianPreset,obsidianSourceCategories} from './obsidian-preset.ts'
+export {projectPresetRegex,type RegexDefinition,type RegexDiagnostic} from './regex.ts'
 
 export {readJson} from './json.ts'
 export {decodeWorldInfo,projectWorldInfo} from './world-info.ts'
