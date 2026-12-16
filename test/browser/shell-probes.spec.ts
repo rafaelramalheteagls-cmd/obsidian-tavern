@@ -47,13 +47,13 @@ test('OBS-002.1.1 probe: drawer keyboard behavior keeps focus out of inert backg
   try {
     await page.goto(host.link)
 
-    const focusWalk = async (maxTabs: number) => {
+    const focusWalk = async (maxTabs: number, wrapAt?: string) => {
       const seen: string[] = []
       for (let i = 0; i < maxTabs; i++) {
         await page.keyboard.press('Tab')
         const info = JSON.parse(await activeInfo(page))
         seen.push(info.inertCenter ? 'INERT-CENTER' : info.label || info.tag)
-        if (info.inertCenter) break
+        if (info.inertCenter || info.label === wrapAt) break
       }
       return seen
     }
@@ -65,15 +65,22 @@ test('OBS-002.1.1 probe: drawer keyboard behavior keeps focus out of inert backg
     expect(JSON.parse(await activeInfo(page)).label, 'drawer close button receives keyboard focus on open').toBe('Close')
     const navName = await nav.getAttribute('aria-label')
     expect(navName, 'navigation drawer must expose an accessible name').toBeTruthy()
-    const forward = await focusWalk(24)
+    const forward = await focusWalk(48, 'Close')
     expect(forward, 'Tab order must never land inside the inert center while the drawer is open')
       .not.toContain('INERT-CENTER')
-    // Shift+Tab steps back one focus stop and Tab returns; Escape restores focus to the toggle.
+    expect(forward, 'the Studio route participates in keyboard navigation').toContain('Lorebook Studio')
+    expect(forward.at(-1), 'Tab order wraps to the drawer close button').toBe('Close')
+    // Test the reverse/forward round trip inside the drawer, away from browser chrome.
+    await page.keyboard.press('Tab')
+    const nextStop = JSON.parse(await activeInfo(page))
+    expect(nextStop.inertCenter).toBe(false)
+    expect(nextStop.label).not.toBe('Close')
     await page.keyboard.press('Shift+Tab')
     const backwards = JSON.parse(await activeInfo(page))
     expect(backwards.inertCenter, 'Shift+Tab must not enter the inert center either').toBe(false)
+    expect(backwards.label).toBe('Close')
     await page.keyboard.press('Tab')
-    expect(JSON.parse(await activeInfo(page)).label).toBe('Close')
+    expect(JSON.parse(await activeInfo(page))).toEqual(nextStop)
     await page.keyboard.press('Escape')
     await expect(nav).toBeHidden()
     await expect.poll(async()=>JSON.parse(await activeInfo(page)).label,'focus returns to the navigation toggle on Escape').toBe('Open conversations')
