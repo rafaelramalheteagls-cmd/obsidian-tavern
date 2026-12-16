@@ -215,7 +215,7 @@ test('v3 migration wraps old stories in sessions without changing branches, atte
   for(const attempt of Object.values(before.attempts))delete attempt.configuration
   repo.close()
   const old=new DatabaseSync(path)
-  old.exec("DROP TABLE presets; DROP TABLE presetRevisions; DROP TABLE campaigns; DROP TABLE sessions; DROP TABLE sessionConfigurations; UPDATE attempts SET data=json_remove(data,'$.configuration'); PRAGMA user_version=3")
+  old.exec("DROP TABLE lorebooks; DROP TABLE lorebookRevisions; DROP TABLE presets; DROP TABLE presetRevisions; DROP TABLE campaigns; DROP TABLE sessions; DROP TABLE sessionConfigurations; UPDATE attempts SET data=json_remove(data,'$.configuration'); PRAGMA user_version=3")
   old.close()
   const disabled=join(dir,'owner-validation.lock')
   writeFileSync(disabled,'historical lock')

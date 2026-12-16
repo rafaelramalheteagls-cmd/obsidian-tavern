@@ -108,7 +108,7 @@ test('migrates v2 without changing characters or chronicles and restores a v3 pe
   repo.close()
   // The v2 layout has the original narrative and character tables only. This fixture contains no persona records.
   const v2=new DatabaseSync(file)
-  v2.exec('DROP TABLE presets; DROP TABLE presetRevisions; DROP TABLE campaigns; DROP TABLE sessions; DROP TABLE sessionConfigurations; DROP TABLE personas; DROP TABLE personaRevisions; DROP TABLE personaDefaults; PRAGMA user_version=2')
+  v2.exec('DROP TABLE lorebooks; DROP TABLE lorebookRevisions; DROP TABLE presets; DROP TABLE presetRevisions; DROP TABLE campaigns; DROP TABLE sessions; DROP TABLE sessionConfigurations; DROP TABLE personas; DROP TABLE personaRevisions; DROP TABLE personaDefaults; PRAGMA user_version=2')
   v2.close()
   repo=new SqliteRepository(file)
   expect(repo.read()).toEqual(before)
