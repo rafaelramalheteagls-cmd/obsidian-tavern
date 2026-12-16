@@ -54,3 +54,13 @@ Each increment requires review before entry. These gates supersede the earlier g
 | 7 | Laboratory Integration | Approved exchange format and T12 evidence |
 | 8 | Creator Studio | Authoring safety, validation and preview |
 | 9 | Desktop & Mobile Release | Packaged isolation, OS vault, device access, upgrade and distribution review |
+
+## Additional proposed review gates
+
+These backlog items refine the existing phase order; they do not authorize implementation.
+
+- After Phase 4: measure long-history UI render, selection, publish, SQLite and snapshot/replay costs separately at 1k/5k/10k messages. Prioritize virtualization, pagination or incremental snapshots only after profiling, preserving branch isolation and deterministic replay.
+- Phase 5 World Engine: actor-specific knowledge, typed and validated world deltas, provenance, audience rules and branch invalidation.
+- Phase 6 Memory Engine: source-linked, versioned summaries, compaction with provenance, invalidation after edits/rollback, and isolation tests (T11).
+- User experience: progressive disclosure (Writer/Advanced modes over the same engine), guided synthetic onboarding, accessible generation feedback and concise user guide. Schedule after core capabilities stabilize; no duplicate engine.
+- Performance/release: measure workspace code-splitting and real-device behavior; decide licensing and distribution policy before public release or external contribution. Continue reference-only, no upstream code copying.
