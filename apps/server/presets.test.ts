@@ -147,7 +147,7 @@ test('migrates v4 and restores its backup without rewriting existing records or 
   const before=original.read()
   original.close()
   const emulator=new DatabaseSync(file)
-  emulator.exec('DROP TABLE presets; DROP TABLE presetRevisions; PRAGMA user_version=4')
+  emulator.exec('DROP TABLE lorebooks; DROP TABLE lorebookRevisions; DROP TABLE presets; DROP TABLE presetRevisions; PRAGMA user_version=4')
   emulator.close()
   restore(file,restored)
   for(const path of [file,restored]){
@@ -158,7 +158,7 @@ test('migrates v4 and restores its backup without rewriting existing records or 
       expect(migrated.read().sessionConfigurations[story]?.preset).toBeUndefined()
     }finally{migrated.close()}
     const inspector=new DatabaseSync(path,{readOnly:true})
-    try{expect(inspector.prepare('PRAGMA user_version').get()?.user_version).toBe(5)}
+    try{expect(inspector.prepare('PRAGMA user_version').get()?.user_version).toBe(6)}
     finally{inspector.close()}
   }
 })

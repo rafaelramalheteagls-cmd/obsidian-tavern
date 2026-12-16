@@ -1,0 +1,390 @@
+import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
+import {studioDialects,studioPositions,studioRoles,type StudioBinding,type StudioCatalog,type StudioDialect,type StudioEditor,
+  type StudioEntry,type StudioExport,type StudioNotice,type StudioReview,type StudioSummary,type StudioTarget} from '@tavern/contracts'
+import {api,RequestError} from './api.ts'
+import type {Translator} from './workspace.tsx'
+import './lorebook-studio.css'
+
+type Props={t:Translator;toolbar:ReactNode;canLeave:()=>boolean;dirtyChanged:(dirty:boolean)=>void;sessionSaved:(id:string)=>Promise<void>}
+type DraftEntry={key:string;value:StudioEntry;advanced?:Record<string,unknown>}
+type Draft={name?:string|undefined;description?:string|undefined;entries:DraftEntry[]}
+const path='lorebooks/'
+const query=(resource:string,params:Record<string,string>)=>path+resource+'?'+new URLSearchParams(params)
+const title=(name:string|undefined,t:Translator)=>name||t('Untitled lorebook','Livro sem título')
+const format=(dialect:StudioDialect)=>dialect==='sillytavern-1.19.1'?'SillyTavern 1.19.1':dialect==='card-v2'?'Character Card V2':'Character Card V3'
+const entryCount=(count:number,t:Translator)=>count+' '+(count===1?t('entry','entrada'):t('entries','entradas'))
+const target=(book:StudioSummary)=>({book:book.id,expectedRevision:book.revision,epoch:book.epoch})
+const fromEditor=(editor:StudioEditor):Draft=>({name:editor.name,description:editor.description,
+  entries:editor.entries.map(({advanced,...value})=>({key:value.id,value,advanced}))})
+function move<T>(items:T[],index:number,offset:number){
+  const next=[...items],other=index+offset
+  const item=next[index]!
+  next[index]=next[other]!
+  next[other]=item
+  return next
+}
+
+function Format({dialect,set,t}:{dialect:StudioDialect;set:(value:StudioDialect)=>void;t:Translator}){
+  return <label>{t('JSON format','Formato JSON')}<select value={dialect} onChange={event=>set(event.target.value as StudioDialect)}>
+    {studioDialects.map(item=><option key={item} value={item}>{format(item)}</option>)}
+  </select></label>
+}
+function Diagnostics({items,t}:{items:StudioNotice[];t:Translator}){
+  if(!items.length)return null
+  const names:Record<string,string>={
+    'unsupported-value':t('Unsupported rule retained as data','Regra incompatível mantida como dado'),
+    'unmapped-fields':t('Unmapped metadata','Metadados sem mapeamento'),
+    'private-data-removed':t('Private data removed','Dados privados removidos'),
+    'scripts-removed':t('Scripts removed','Scripts removidos'),
+    'no-target-field':t('Field omitted in this format','Campo omitido neste formato'),
+    'required-target-field':t('Required field missing','Campo obrigatório ausente'),
+    'target-default':t('Default supplied for required field','Valor padrão aplicado a campo obrigatório')
+  }
+  return <details open={items.length<=5}><summary>{t('Diagnostics','Diagnósticos')} ({items.length})</summary>
+    <ul className="loreDiagnostics">{items.map(({path,reason},index)=><li key={index}>{names[reason]} <code>{path}</code></li>)}</ul>
+  </details>
+}
+function Metadata({value,t}:{value:Record<string,unknown>;t:Translator}){
+  return <details><summary>{t('Advanced metadata (inert)','Metadados avançados (inativos)')}</summary><pre>{JSON.stringify(value,null,2)}</pre></details>
+}
+function Entry({entry,change,t}:{entry:StudioEntry;change:(patch:Partial<StudioEntry>)=>void;t:Translator}){
+  const flag=(key:'enabled'|'constant'|'selective',label:string)=><label>{label}
+    <select value={entry[key]===undefined?'':String(entry[key])} onChange={event=>change({[key]:event.target.value===''?undefined:event.target.value==='true'})}>
+      <option value="">{t('Unspecified','Não definido')}</option><option value="true">{t('Yes','Sim')}</option><option value="false">{t('No','Não')}</option>
+    </select></label>
+  const number=(key:'order'|'depth',label:string)=><label>{label}<input type="number" step={key==='depth'?1:'any'} min={key==='depth'?0:undefined}
+    value={entry[key]??''} onChange={event=>change({[key]:event.target.value===''?undefined:event.target.valueAsNumber})}/></label>
+  const choices=[t('Before character','Antes do personagem'),t('After character','Depois do personagem'),t('Start of author’s note','Início da nota do autor'),
+    t('End of author’s note','Fim da nota do autor'),t('At depth','Na profundidade'),t('Start of examples','Início dos exemplos'),t('End of examples','Fim dos exemplos')]
+  const roles=[t('System','Sistema'),t('User','Usuário'),t('Assistant','Assistente')]
+  return <>
+    <label>{t('Entry label','Rótulo da entrada')}<input value={entry.comment??''} onChange={event=>change({comment:event.target.value})}/></label>
+    <label>{t('Primary keys, one per line','Chaves primárias, uma por linha')}<textarea rows={2} value={entry.keys.join('\n')}
+      onChange={event=>change({keys:event.target.value?event.target.value.split('\n'):[]})}/></label>
+    <label>{t('Secondary keys, one per line','Chaves secundárias, uma por linha')}<textarea rows={2} value={entry.secondaryKeys?.join('\n')??''}
+      onChange={event=>change({secondaryKeys:event.target.value?event.target.value.split('\n'):[]})}/></label>
+    <label>{t('Content','Conteúdo')}<textarea rows={5} value={entry.content} onChange={event=>change({content:event.target.value})}/></label>
+    <div className="loreFields">{flag('enabled',t('Enable intent','Intenção de habilitar'))}{flag('constant',t('Constant','Constante'))}
+      {flag('selective',t('Selective','Seletiva'))}{number('order',t('Order','Ordem'))}
+      <label>{t('Placement','Posicionamento')}<select value={entry.position??''} onChange={event=>change({position:(event.target.value||undefined) as StudioEntry['position']})}>
+        <option value="">{t('Unspecified','Não definido')}</option>
+        {studioPositions.map((item,index)=><option key={item} value={item}>{choices[index]}</option>)}</select></label>
+      <label>{t('Role','Papel')}<select value={entry.role??''} onChange={event=>change({role:(event.target.value||undefined) as StudioEntry['role']})}>
+        <option value="">{t('Unspecified','Não definido')}</option>{studioRoles.map((item,index)=><option key={item} value={item}>{roles[index]}</option>)}</select></label>
+      {number('depth',t('Depth','Profundidade'))}</div>
+  </>
+}
+
+export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionSaved}:Props){
+  const [catalog,setCatalog]=useState<StudioCatalog>()
+  const [panel,setPanel]=useState<'library'|'import'|'bindings'>('library')
+  const [filter,setFilter]=useState('')
+  const [archived,setArchived]=useState(false)
+  const [editor,setEditor]=useState<StudioEditor>()
+  const [draft,setDraft]=useState<Draft>()
+  const [dirty,setDirty]=useState(false)
+  const [expanded,setExpanded]=useState('')
+  const [file,setFile]=useState<File>()
+  const [cardId,setCardId]=useState('')
+  const [dialect,setDialect]=useState<StudioDialect>('sillytavern-1.19.1')
+  const [review,setReview]=useState<StudioReview>()
+  const [replace,setReplace]=useState('')
+  const [ack,setAck]=useState(false)
+  const [exportDialect,setExportDialect]=useState<StudioDialect>('sillytavern-1.19.1')
+  const [projection,setProjection]=useState<StudioExport>()
+  const [exportAck,setExportAck]=useState(false)
+  const [bindingTarget,setBindingTarget]=useState<StudioTarget>()
+  const [binding,setBinding]=useState<StudioBinding>()
+  const [picking,setPicking]=useState<StudioEditor>()
+  const [pinRevision,setPinRevision]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const [status,setStatus]=useState('')
+  const mounted=useRef(false),working=useRef(false),heading=useRef<HTMLHeadingElement>(null),alert=useRef<HTMLParagraphElement>(null)
+  const focusEditor=useRef(false)
+  const refresh=async()=>setCatalog(await api<StudioCatalog>('lorebooks'))
+  async function run(task:()=>Promise<void>){
+    if(working.current)return
+    working.current=true
+    setBusy(true);setError('');setStatus('')
+    try{await task()}catch(reason){setError(reason instanceof RequestError?reason.message:'invalid-request')}
+    finally{working.current=false;setBusy(false)}
+  }
+  useEffect(()=>{
+    mounted.current=true
+    void run(refresh)
+    return ()=>{mounted.current=false}
+  },[])
+  useLayoutEffect(()=>{
+    dirtyChanged(dirty||!!review||busy)
+    return ()=>dirtyChanged(false)
+  },[dirty,review,busy,dirtyChanged])
+  useLayoutEffect(()=>{if(focusEditor.current&&draft){focusEditor.current=false;heading.current?.focus()}},[draft])
+  useEffect(()=>{if(error)alert.current?.focus()},[error])
+
+  const show=(next:typeof panel)=>{
+    if(next===panel||!canLeave())return
+    setPanel(next);setEditor(undefined);setDraft(undefined);setDirty(false);setReview(undefined);setProjection(undefined)
+    setBindingTarget(undefined);setBinding(undefined);setPicking(undefined);setError('');setStatus('')
+  }
+  const showEditor=(next:StudioEditor)=>{
+    focusEditor.current=true
+    setPanel('library');setEditor(next);setDraft(fromEditor(next));setDirty(false);setExpanded('')
+    setExportDialect(next.dialect);setProjection(undefined);setExportAck(false)
+  }
+  const open=(id:string,revision?:string)=>{
+    if(canLeave())void run(async()=>showEditor(await api<StudioEditor>(query('editor',{book:id,...(revision?{revision}:{})}))))
+  }
+  const create=()=>{
+    if(!canLeave())return
+    focusEditor.current=true
+    setEditor(undefined);setDraft({entries:[]});setDirty(false);setExpanded('');setError('');setStatus('')
+  }
+  const edit=(next:Draft)=>{setDraft(next);setDirty(true);setProjection(undefined)}
+  const save=()=>run(async()=>{
+    if(!draft)return
+    showEditor(await api<StudioEditor>(path+'save',{name:draft.name,description:draft.description,entries:draft.entries.map(item=>item.value),
+      ...(editor?{target:target(editor.summary)}:{})}))
+    setStatus(t('Revision saved.','Revisão salva.'));await refresh()
+  })
+  const revert=()=>run(async()=>{
+    if(!editor||!window.confirm(t('Save this historical content as a new revision?','Salvar este conteúdo histórico como nova revisão?')))return
+    showEditor(await api<StudioEditor>(path+'revert',{...target(editor.summary),revision:editor.revision}))
+    setStatus(t('Revision saved.','Revisão salva.'));await refresh()
+  })
+  const archive=()=>run(async()=>{
+    if(!editor)return
+    showEditor(await api<StudioEditor>(path+'archive',{...target(editor.summary),archived:!editor.summary.archived}))
+    await refresh()
+  })
+  const card=catalog?.characters.find(item=>item.id===cardId)
+  const stage=(source:'file'|'card')=>run(async()=>{
+    setReview(undefined);setReplace('');setAck(false)
+    if(source==='card'&&card){
+      setReview(await api<StudioReview>(path+'extract',{character:card.id,revision:card.revision,dialect:card.dialect??dialect}))
+      return
+    }
+    if(!file||file.size>256*1024)throw new RequestError('lorebook-file-size')
+    let text:string
+    try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
+    catch{throw new RequestError('card-json')}
+    setReview(await api<StudioReview>(path+'import',{text,dialect}))
+  })
+  const confirm=()=>run(async()=>{
+    if(!review||!ack)return
+    const match=review.targetCandidates.find(item=>item.id===replace)
+    showEditor(await api<StudioEditor>(path+'confirm',{ticket:review.ticket,accept:true,...(match?{target:target(match)}:{})}))
+    setReview(undefined);setFile(undefined);setFilter('');setArchived(false)
+    setStatus(t('Import saved.','Importação salva.'));await refresh()
+  })
+  const exportBook=(accept=false)=>run(async()=>{
+    if(!editor)return
+    const next=await api<StudioExport>(path+'export',{book:editor.summary.id,revision:editor.revision,dialect:exportDialect,accept})
+    if(accept&&next.text!==undefined){
+      const url=URL.createObjectURL(new Blob([next.text],{type:'application/json'}))
+      const link=document.createElement('a')
+      link.href=url;link.download='lorebook.json';link.click()
+      setTimeout(()=>URL.revokeObjectURL(url),1000)
+      setProjection(undefined)
+    }else setProjection(next)
+    setExportAck(false)
+  })
+  const chooseTarget=(value:string)=>{
+    if(!canLeave())return
+    setBinding(undefined);setBindingTarget(undefined);setPicking(undefined);setDirty(false)
+    const [kind,id]=value.split(':')
+    if(id&&(kind==='character'||kind==='session'))void run(async()=>{
+      setBinding(await api<StudioBinding>(query('binding',{kind,id})))
+      setBindingTarget({kind,id})
+    })
+  }
+  const changePins=(pins:StudioBinding['pins'])=>{if(binding){setBinding({...binding,pins});setDirty(true)}}
+  const choosePin=(id:string)=>{
+    setPicking(undefined);setPinRevision('')
+    if(id)void run(async()=>{
+      const book=await api<StudioEditor>(query('editor',{book:id}))
+      setPicking(book);setPinRevision(book.revision)
+    })
+  }
+  const pin=()=>{
+    if(!binding||!picking||!pinRevision)return
+    const book=picking.summary.id,next={book,revision:pinRevision}
+    changePins(binding.pins.some(item=>item.book===book)?binding.pins.map(item=>item.book===book?next:item):[...binding.pins,next])
+    setPicking(undefined);setPinRevision('')
+  }
+  const savePins=()=>run(async()=>{
+    if(!binding||!bindingTarget)return
+    const saved=await api<StudioBinding>(path+'binding',{...bindingTarget,expectedRevision:binding.revision,pins:binding.pins})
+    setBinding(saved);setDirty(false);setStatus(t('Bindings saved.','Vínculos salvos.'))
+    if(mounted.current&&bindingTarget.kind==='session'&&saved.revision!==binding.revision)await sessionSaved(bindingTarget.id)
+    if(mounted.current)await refresh()
+  })
+
+  const books=catalog?.books??[]
+  const needle=filter.normalize('NFKC').trim().toLowerCase()
+  const visible=books.filter(item=>item.archived===archived&&(item.name+' '+item.description).normalize('NFKC').toLowerCase().includes(needle))
+  const readOnly=!!editor&&(editor.summary.archived||editor.revision!==editor.summary.revision)
+  const errors:Record<string,string>={
+    stale:t('This item changed in another window. Reload the current version before trying again.','Este item mudou em outra janela. Recarregue a versão atual antes de tentar novamente.'),
+    'lorebook-stage-expired':t('The review expired. Preview the source again.','A revisão expirou. Faça uma nova prévia da fonte.'),
+    'lorebook-file-size':t('Choose JSON no larger than 256 KiB.','Escolha um JSON de até 256 KiB.'),
+    'card-json-size':t('This lorebook exceeds the supported size.','Este livro excede o tamanho permitido.'),
+    'lorebook-edit-redacted':t('Remove credential-like data or script fields before saving.','Remova dados semelhantes a credenciais ou campos de script antes de salvar.'),
+    'lorebook-edit-metadata':t('A placement or role change would overwrite imported metadata. Undo that change to save.',
+      'Uma alteração de posicionamento ou papel substituiria metadados importados. Desfaça essa alteração para salvar.'),
+    'lorebook-library-full':t('The library has reached its storage limit.','A biblioteca atingiu o limite de armazenamento.'),
+    'session-busy':t('Finish or close the current generation before updating bindings.','Conclua ou feche a geração atual antes de atualizar os vínculos.')
+  }
+  const panels=[['library',t('Library','Biblioteca')],['import',t('Import and extract','Importar e extrair')],['bindings',t('Bindings','Vínculos')]] as const
+  return <main className="loreStudio">
+    <header className="tavernHeader">{toolbar}<h1>{t('Lorebook Studio','Estúdio de livros de mundo')}</h1></header>
+    <div className="loreBody">
+      <p>{t('Lorebooks and bindings stay local and inactive.','Livros de mundo e vínculos ficam armazenados localmente e permanecem inativos.')}</p>
+      <nav className="loreActions" aria-label={t('Lorebook tools','Ferramentas dos livros de mundo')}>{panels.map(([item,label])=>
+        <button key={item} className="outline" type="button" disabled={busy} aria-pressed={panel===item} onClick={()=>show(item)}>{label}</button>)}</nav>
+      {error&&<p className="notice" ref={alert} tabIndex={-1} role="alert">{errors[error]??t('Could not complete the request. Check the fields and format.','Não foi possível concluir a solicitação. Verifique os campos e o formato.')}</p>}
+      {status&&<p role="status">{status}</p>}
+      {!catalog&&!error&&<p role="status">{t('Loading lorebooks…','Carregando livros de mundo…')}</p>}
+      {!catalog&&error&&<button type="button" onClick={()=>void run(refresh)}>{t('Retry','Tentar novamente')}</button>}
+      {catalog&&panel==='library'&&<div className="loreLayout">
+        <section className="lorePanel loreList" aria-label={t('Lorebook library','Biblioteca de livros de mundo')}>
+          <button className="primary" type="button" onClick={create} disabled={busy}>{t('New lorebook','Novo livro de mundo')}</button>
+          <label>{t('Search lorebooks','Buscar livros de mundo')}<input type="search" value={filter} onChange={event=>setFilter(event.target.value)}/></label>
+          <label className="loreCheck"><input type="checkbox" checked={archived} onChange={event=>setArchived(event.target.checked)}/>{t('Show archived','Mostrar arquivados')}</label>
+          <ul>{visible.map(item=><li key={item.id}>
+            <button className="outline" type="button" disabled={busy} aria-current={editor?.summary.id===item.id?'true':undefined} onClick={()=>open(item.id)}>{title(item.name,t)}</button>
+            <small>{t('Revision','Revisão')} {item.number} · {entryCount(item.count,t)}</small>{item.description&&<small>{item.description}</small>}
+          </li>)}</ul>
+          {!visible.length&&<p>{t('No matching lorebooks.','Nenhum livro correspondente.')}</p>}
+        </section>
+        {draft&&<section className="lorePanel" aria-labelledby="lore-editor">
+          <h2 id="lore-editor" tabIndex={-1} ref={heading}>{editor?title(editor.name,t):t('New lorebook','Novo livro de mundo')}</h2>
+          {editor&&<div className="loreActions">
+            <label>{t('Revision','Revisão')}<select value={editor.revision} disabled={busy} onChange={event=>open(editor.summary.id,event.target.value)}>
+              {editor.history.map(item=><option key={item.id} value={item.id}>{item.number}{item.id===editor.summary.revision?' · '+t('Current','Atual'):''}</option>)}</select></label>
+            <button className="outline" type="button" disabled={busy} onClick={()=>open(editor.summary.id)}>{t('Reload current','Recarregar atual')}</button>
+            {editor.revision===editor.summary.revision&&<button className="outline" type="button" disabled={busy||dirty} onClick={()=>void archive()}>
+              {editor.summary.archived?t('Restore lorebook','Restaurar livro de mundo'):t('Archive lorebook','Arquivar livro de mundo')}</button>}
+          </div>}
+          {readOnly&&<p>{t('Read-only revision','Revisão somente para leitura')}</p>}
+          {editor&&!editor.summary.archived&&editor.revision!==editor.summary.revision&&
+            <button className="outline" type="button" disabled={busy} onClick={()=>void revert()}>{t('Revert to this revision','Reverter para esta revisão')}</button>}
+          <form onSubmit={event=>{event.preventDefault();void save()}}>
+            <fieldset disabled={busy||readOnly}>
+              <label>{t('Name','Nome')}<input value={draft.name??''} onChange={event=>edit({...draft,name:event.target.value})}/></label>
+              <label>{t('Description','Descrição')}<textarea rows={2} value={draft.description??''} onChange={event=>edit({...draft,description:event.target.value})}/></label>
+            </fieldset>
+            <div className="loreActions"><h3>{t('Entries','Entradas')} ({draft.entries.length})</h3>
+              <button className="outline" type="button" disabled={busy||readOnly||draft.entries.length>=1024} onClick={()=>{
+                const key=crypto.randomUUID()
+                edit({...draft,entries:[...draft.entries,{key,value:{keys:[],content:'',enabled:false,order:0}}]});setExpanded(key)
+              }}>{t('Add entry','Adicionar entrada')}</button></div>
+            <ol className="loreEntries">{draft.entries.map(({key,value,advanced},index)=>{
+              const name=value.comment||value.keys[0]||t('Entry','Entrada')+' '+(index+1)
+              const update=(entries:DraftEntry[])=>edit({...draft,entries})
+              return <li key={key}>
+                <div className="loreActions"><button className="outline loreEntryName" type="button" aria-expanded={expanded===key} aria-controls={'lore-'+key}
+                  onClick={()=>setExpanded(expanded===key?'':key)}>{name}</button>
+                  {!readOnly&&<><button className="outline" type="button" disabled={busy||index===0} aria-label={t('Move up','Mover para cima')+' '+name}
+                    onClick={()=>update(move(draft.entries,index,-1))}>↑</button>
+                    <button className="outline" type="button" disabled={busy||index===draft.entries.length-1} aria-label={t('Move down','Mover para baixo')+' '+name}
+                      onClick={()=>update(move(draft.entries,index,1))}>↓</button>
+                    <button className="outline" type="button" disabled={busy} aria-label={t('Remove','Remover')+' '+name}
+                      onClick={()=>update(draft.entries.filter(item=>item.key!==key))}>{t('Remove','Remover')}</button></>}</div>
+                <div id={'lore-'+key} hidden={expanded!==key}>{expanded===key&&<>
+                  <fieldset disabled={busy||readOnly}><Entry entry={value} t={t} change={patch=>
+                    update(draft.entries.map(item=>item.key===key?{...item,value:{...value,...patch}}:item))}/></fieldset>
+                  {advanced&&<Metadata value={advanced} t={t}/>}</>}</div>
+              </li>
+            })}</ol>
+            {!readOnly&&<div className="loreActions">
+              <button className="primary" type="submit" disabled={busy||!!editor&&!dirty}>{t('Save revision','Salvar revisão')}</button>
+              <button className="outline" type="button" disabled={busy||!!editor&&!dirty} onClick={()=>{
+                setDraft(editor?fromEditor(editor):undefined);setDirty(false);setExpanded('')
+              }}>{t('Cancel edits','Cancelar edições')}</button></div>}
+          </form>
+          {editor&&<><Metadata value={editor.advanced} t={t}/><Diagnostics items={editor.diagnostics} t={t}/>
+            <fieldset className="loreExchange" disabled={busy||dirty}><legend>{t('Export saved revision','Exportar revisão salva')}</legend>
+              <div className="loreActions"><Format dialect={exportDialect} t={t} set={value=>{setExportDialect(value);setProjection(undefined);setExportAck(false)}}/>
+                <button className="outline" type="button" onClick={()=>void exportBook()}>{t('Review export','Revisar exportação')}</button></div>
+              {projection&&<><Diagnostics items={projection.diagnostics} t={t}/>
+                {!!projection.diagnostics.length&&<label className="loreCheck"><input type="checkbox" checked={exportAck}
+                  onChange={event=>setExportAck(event.target.checked)}/>{t('I reviewed the export changes.','Revisei as alterações da exportação.')}</label>}
+                <button className="primary" type="button" disabled={!!projection.diagnostics.length&&!exportAck} onClick={()=>void exportBook(true)}>{t('Download JSON','Baixar JSON')}</button></>}
+            </fieldset></>}
+        </section>}
+      </div>}
+      {catalog&&panel==='import'&&<section className="lorePanel">
+        <h2>{t('Import and extract','Importar e extrair')}</h2>
+        <fieldset disabled={busy}>
+          <div className="loreFields">
+            <label>{t('Local JSON file','Arquivo JSON local')}<input type="file" accept=".json,application/json"
+              onChange={event=>{setFile(event.target.files?.[0]);setReview(undefined)}}/></label>
+            <label>{t('Character with embedded lorebook','Personagem com livro de mundo incorporado')}<select value={cardId}
+              onChange={event=>{setCardId(event.target.value);setReview(undefined)}}>
+              <option value="">{t('Choose a character','Escolher personagem')}</option>
+              {catalog.characters.filter(item=>item.embedded).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+            </select></label>
+            <Format dialect={dialect} t={t} set={value=>{setDialect(value);setReview(undefined)}}/>
+          </div>
+          <div className="loreActions">
+            <button className="outline" type="button" onClick={()=>void stage('file')} disabled={!file}>{t('Preview JSON','Prévia do JSON')}</button>
+            <button className="outline" type="button" onClick={()=>void stage('card')} disabled={!card}>{t('Preview extraction','Prévia da extração')}</button>
+          </div>
+          {review&&<section className="loreExchange">
+            <h3>{title(review.name,t)}</h3><p>{format(review.dialect)} · {entryCount(review.count,t)}</p>
+            {review.description&&<p>{review.description}</p>}
+            <Diagnostics items={review.diagnostics} t={t}/>
+            {review.targetCandidates.length>0&&<label>{t('Matching lorebooks','Livros de mundo correspondentes')}<select value={replace}
+              onChange={event=>{setReplace(event.target.value);setAck(false)}}>
+              <option value="">{t('Create a separate lorebook','Criar outro livro de mundo')}</option>
+              {review.targetCandidates.map(item=><option key={item.id} value={item.id} disabled={item.archived}>{title(item.name,t)} · {t('Replace after revision','Substituir após a revisão')} {item.number}</option>)}
+            </select></label>}
+            <label className="loreCheck"><input type="checkbox" checked={ack} onChange={event=>setAck(event.target.checked)}/>
+              {t('I reviewed this import and its diagnostics.','Revisei esta importação e seus diagnósticos.')}</label>
+            <div className="loreActions">
+              <button className="primary" type="button" disabled={!ack} onClick={()=>void confirm()}>{t('Confirm import','Confirmar importação')}</button>
+              <button className="outline" type="button" onClick={()=>setReview(undefined)}>{t('Cancel import','Cancelar importação')}</button>
+            </div>
+          </section>}
+        </fieldset>
+      </section>}
+      {catalog&&panel==='bindings'&&<section className="lorePanel">
+        <h2>{t('Bindings','Vínculos')}</h2>
+        <p>{t('Pin exact revisions in order. Character bindings stay with that character revision. Sessions have their own bindings.',
+          'Vincule revisões exatas em ordem. Vínculos de personagem ficam nessa revisão. Cada sessão tem os próprios vínculos.')}</p>
+        <fieldset disabled={busy}>
+          <label>{t('Binding target','Destino do vínculo')}<select value={bindingTarget?bindingTarget.kind+':'+bindingTarget.id:''}
+            onChange={event=>chooseTarget(event.target.value)}>
+            <option value="">{t('Choose a character or session','Escolher personagem ou sessão')}</option>
+            <optgroup label={t('Characters','Personagens')}>{catalog.characters.map(item=><option key={item.id} value={'character:'+item.id}>{item.name}</option>)}</optgroup>
+            <optgroup label={t('Sessions','Sessões')}>{catalog.sessions.map(item=><option key={item.id} value={'session:'+item.id}>{item.name}</option>)}</optgroup>
+          </select></label>
+          {binding&&bindingTarget&&<>
+            <ol className="lorePins">{binding.pins.map((item,index)=>{
+              const book=books.find(book=>book.id===item.book),name=title(book?.name,t)
+              return <li className="loreActions" key={item.book}><span>{name} · {t('Pinned revision','Revisão vinculada')} {catalog.revisions[item.revision]??item.revision.slice(0,8)}
+                {book?.archived?' · '+t('Archived','Arquivado'):''}</span>
+                <button className="outline" type="button" disabled={index===0} aria-label={t('Move up','Mover para cima')+' '+name} onClick={()=>changePins(move(binding.pins,index,-1))}>↑</button>
+                <button className="outline" type="button" disabled={index===binding.pins.length-1} aria-label={t('Move down','Mover para baixo')+' '+name}
+                  onClick={()=>changePins(move(binding.pins,index,1))}>↓</button>
+                <button className="outline" type="button" onClick={()=>changePins(binding.pins.filter(pin=>pin.book!==item.book))}>{t('Unbind','Desvincular')} {name}</button></li>
+            })}</ol>
+            <div className="loreActions">
+              <label>{t('Lorebook to pin','Livro de mundo para vincular')}<select value={picking?.summary.id??''} onChange={event=>choosePin(event.target.value)}>
+                <option value="">{t('Choose a lorebook','Escolher livro de mundo')}</option>
+                {books.map(item=><option key={item.id} value={item.id}>{title(item.name,t)}{item.archived?' · '+t('Archived','Arquivado'):''}</option>)}</select></label>
+              {picking&&<><label>{t('Revision to pin','Revisão para vincular')}<select value={pinRevision} onChange={event=>setPinRevision(event.target.value)}>
+                {picking.history.map(item=><option key={item.id} value={item.id}>{item.number}</option>)}</select></label>
+                <button className="outline" type="button" disabled={binding.pins.length>=32&&!binding.pins.some(item=>item.book===picking.summary.id)} onClick={pin}>{t('Set pin','Definir vínculo')}</button></>}
+            </div>
+            <div className="loreActions">
+              <button className="primary" type="button" disabled={!dirty} onClick={()=>void savePins()}>{t('Save bindings','Salvar vínculos')}</button>
+              <button className="outline" type="button" onClick={()=>chooseTarget(bindingTarget.kind+':'+bindingTarget.id)}>{t('Reload bindings','Recarregar vínculos')}</button>
+            </div>
+          </>}
+        </fieldset>
+      </section>}
+    </div>
+  </main>
+}

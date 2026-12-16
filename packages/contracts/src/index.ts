@@ -356,3 +356,4 @@ export const learningResponse=z.strictObject({corrections:z.array(anchoredCorrec
 export const blockResponse=z.strictObject({proposals:z.array(z.strictObject({
   block:z.int().positive(),original:z.string().min(1).max(600),replacement:z.string().min(1).max(600)
 })).max(16)})
+export * from './lorebooks.ts'

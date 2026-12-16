@@ -46,7 +46,7 @@ export class CharacterLibraryService {
     const state=this.repo.readLibrary(),character=this.require(state,id)
     const revision=state.characterRevisions[revisionId??character.revision]
     ensure(revision?.character===id,'unknown-character-revision')
-    const {source,...publicRevision}=revision
+    const {source,lorebooks:_lorebooks,...publicRevision}=revision
     return {character:this.card(state,character,this.plays(state).get(id)??null),
       revision:{...publicRevision,...(source?{source:{format:source.format,container:source.container,warnings:source.warnings}}:{})},
       history:Object.values(state.characterRevisions).filter(r=>r.character===id).sort((a,b)=>b.number-a.number)
@@ -64,7 +64,8 @@ export class CharacterLibraryService {
     const id=this.nextId()
     const metadata=source??prior?.source
     state.characterRevisions[id]={id,character:character.id,prior:prior?.id??null,number:(prior?.number??0)+1,
-      created:this.now(),fields,...(metadata?{source:metadata}:{})}
+      created:this.now(),fields,...(metadata?{source:metadata}:{}),
+      ...(prior?.lorebooks===undefined?{}:{lorebooks:prior.lorebooks})}
     character.revision=id
   }
   save(input:unknown,source?:CardSource){

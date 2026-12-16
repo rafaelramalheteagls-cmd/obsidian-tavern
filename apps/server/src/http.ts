@@ -1,3 +1,4 @@
+import {LorebookStudio} from './lorebooks.ts'
 import Fastify, { type FastifyRequest, type FastifyReply } from 'fastify'
 import staticFiles from '@fastify/static'
 import { randomBytes } from 'node:crypto'
@@ -47,6 +48,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const usedAsset=(id:string)=>!!(library?.usesAsset(id)||personas?.usesAsset(id)||
     Object.values(repo.read().campaigns).some(campaign=>campaign.cover===id))
   const cards=assets&&library?new CardTransfer(library,assets,usedAsset):null
+  const lorebooks=LorebookStudio.open(repo)
   const engine=repo.readPresets&&repo.writePresets?new EngineManager(repo):null
   recover(repo)
   const initial=repo.read()
@@ -104,7 +106,9 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   }
   server.setErrorHandler((err,_req,res)=>{
     const message=err instanceof Error ? err.message : ''
-    const code=['compilation-blocked','no-prose','unsupported',...engineErrors,'card-json','card-json-size','card-json-complexity','card-json-key','card-json-duplicate','card-shape','card-lorebook','card-format','card-version','card-file-size','card-png','card-png-crc','card-png-metadata','card-png-duplicate','card-png-missing','card-v2-recovery','card-base64','card-animation','card-stage-full','card-stage-expired','card-target-mismatch','stale','key-conflict','unauthorized','forbidden','unknown-branch','context-overflow','invalid-balance','invalid-text','destination','delete-credential-first','authorization-required','credential-unavailable','credential-storage','model-required','budget-exhausted','operation-not-authorized','timeout','rate-limit','quota','permission','upstream','network','tls','dns','redirect','empty','protocol','unknown-character','unknown-character-revision','character-too-large','archived-character','unknown-collection','collection-name-taken','too-many-collections','asset-size','asset-dimensions','asset-in-use','asset-busy','unknown-asset','unsafe-asset-path','animated-image','invalid-image','unknown-persona','unknown-persona-revision','archived-persona','campaign-unavailable','campaign-archived','session-busy','invalid-session','invalid-opening','invalid-character-binding','invalid-persona-binding','unknown-profile','invalid-campaign-character'].includes(message)?message:'invalid-request'
+    const code=['unknown-lorebook','unknown-lorebook-revision','invalid-lorebook-entry','invalid-lorebook-binding',
+      'archived-lorebook','lorebook-file-size','lorebook-library-full','lorebook-stage-full','lorebook-stage-expired',
+      'invalid-lorebook-target','lorebook-edit-redacted','lorebook-edit-metadata','no-embedded-lorebook','invalid-lorebook-dialect','compilation-blocked','no-prose','unsupported',...engineErrors,'card-json','card-json-size','card-json-complexity','card-json-key','card-json-duplicate','card-shape','card-lorebook','card-format','card-version','card-file-size','card-png','card-png-crc','card-png-metadata','card-png-duplicate','card-png-missing','card-v2-recovery','card-base64','card-animation','card-stage-full','card-stage-expired','card-target-mismatch','stale','key-conflict','unauthorized','forbidden','unknown-branch','context-overflow','invalid-balance','invalid-text','destination','delete-credential-first','authorization-required','credential-unavailable','credential-storage','model-required','budget-exhausted','operation-not-authorized','timeout','rate-limit','quota','permission','upstream','network','tls','dns','redirect','empty','protocol','unknown-character','unknown-character-revision','character-too-large','archived-character','unknown-collection','collection-name-taken','too-many-collections','asset-size','asset-dimensions','asset-in-use','asset-busy','unknown-asset','unsafe-asset-path','animated-image','invalid-image','unknown-persona','unknown-persona-revision','archived-persona','campaign-unavailable','campaign-archived','session-busy','invalid-session','invalid-opening','invalid-character-binding','invalid-persona-binding','unknown-profile','invalid-campaign-character'].includes(message)?message:'invalid-request'
     res.code(typeof err==='object'&&err!==null&&'statusCode' in err&&err.statusCode===413?413:code==='unauthorized'?401:code==='forbidden'?403:['stale','key-conflict'].includes(code)?409:400).send({code,...(err instanceof CompilationBlocked?{inspection:err.inspection}:{})})
   })
   server.addHook('onRequest',async(req,res)=>{
@@ -139,6 +143,20 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       if(req.method==='POST') ensure(req.headers['x-csrf']===s.csrf,'forbidden')
     })
     api.get('/session',async req=>({csrf:session(req).csrf}))
+    if(lorebooks){
+      const bodyLimit=1600*1024
+      api.get('/lorebooks',async()=>lorebooks.catalog())
+      api.get('/lorebooks/editor',async req=>lorebooks.read(req.query))
+      api.post('/lorebooks/save',{bodyLimit},async req=>lorebooks.save(req.body))
+      api.post('/lorebooks/revert',async req=>lorebooks.revert(req.body))
+      api.post('/lorebooks/archive',async req=>lorebooks.archive(req.body))
+      api.post('/lorebooks/import',{bodyLimit},async req=>lorebooks.stage(session(req).owner,req.body))
+      api.post('/lorebooks/extract',async req=>lorebooks.extract(session(req).owner,req.body))
+      api.post('/lorebooks/confirm',async req=>lorebooks.confirm(session(req).owner,req.body))
+      api.post('/lorebooks/export',async req=>lorebooks.export(req.body))
+      api.get('/lorebooks/binding',async req=>lorebooks.binding(req.query))
+      api.post('/lorebooks/binding',async req=>lorebooks.bind(req.body))
+    }
     if(engine){
       api.get('/engine',async()=>engine.list())
       api.get('/engine/editor',async req=>engine.read(req.query))

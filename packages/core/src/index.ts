@@ -2,6 +2,9 @@ import type {Campaign,Session,SessionConfiguration} from './chronicles.ts'
 export {adoptChronicle,ensureUnfiled,unfiledCampaign} from './chronicles.ts'
 export {manualMemoryAt,manualMemoryMetadata,resolveManualMemory,validManualMemoryText,manualMemoryLimit,nextConfiguration} from './chronicles.ts'
 export type {Campaign,Session,SessionConfiguration,Opening} from './chronicles.ts'
+import type {LorebookRepository} from './lorebooks.ts'
+export * from './lorebooks.ts'
+export {privateJsonKey,privateJsonText,scriptJsonKey} from './portable-json.ts'
 import type {CharacterRepository} from './characters.ts'
 import type {CompilationProvenance,PresetRepository} from './presets.ts'
 export * from './presets.ts'
@@ -53,7 +56,7 @@ export type State = {
   receipts: Record<string, Receipt>; jobs: Record<string, Job>; memories: Record<string, Memory>
   campaigns:Record<string,Campaign>;sessions:Record<string,Session>;sessionConfigurations:Record<string,SessionConfiguration>
 }
-export interface Repository extends Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository> {
+export interface Repository extends Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
   read(): State
   write<T>(change: (draft: State) => T): T
   close(): void

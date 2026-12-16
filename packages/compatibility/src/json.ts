@@ -1,4 +1,4 @@
-import {ensure,type Json} from '@tavern/core'
+import {ensure,privateJsonKey,privateJsonText,scriptJsonKey,type Json} from '@tavern/core'
 
 export const jsonLimit=256*1024
 const maximumDepth=32
@@ -63,21 +63,12 @@ export function object(value:unknown,code='card-shape'):JsonObject {
   return value
 }
 
-const privateKeys=new Set([
-  'privatenotes','private','appdata','localstate','workspace','library','collections','chats','chat','chatmetadata','conversation','conversations','session','sessions',
-  'snapshots','attempts','userpersonas','persona','personas','credentials','credential','credentialref','authorization','proxyauthorization',
-  'apikey','apikeys','keysecret','accesstoken','refreshtoken','authtoken','token','bearertoken','accesskey','privatekey','password','secret','secrets',
-  'headers','xapikey','proxykey','accesstokens','apikeyvalue','bearer','liveaccess','liveauthorization','authorizationgrant','providerauth','providerprofile','providerprofiles','providercredentials',
-  'csrf','pairingcode','reasoning','reasoningcontent','chainofthought','sourceid','assetid','favorite','fav'
-])
-const scriptKeys=new Set(['regexscripts','scripts','script','executable','javascript','lua','commands','shell','autocommands','autorun','jsscripts'])
-const secretText=/(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._~+/-]{8,}|\b(?:sk-(?:proj-)?|nvapi-|gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{12,}|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[?&](?:api[_-]?key|token|access[_-]?token|secret|password)=[^ &#]+|https?:\/\/[^/\s:@]+:[^/\s@]+@)/i
 export function safeTree(input:Json,exporting=false){
   let redacted=false,scriptOmitted=false,nodes=0
   function visit(value:Json,depth:number):Json {
     ensure(depth<=maximumDepth&&++nodes<=maximumNodes,'card-json-complexity')
     if(typeof value==='string'){
-      if(secretText.test(value)){redacted=true;return '[redacted]'}
+      if(privateJsonText(value)){redacted=true;return '[redacted]'}
       return value
     }
     if(typeof value==='number')ensure(Number.isFinite(value),'card-shape')
@@ -85,11 +76,10 @@ export function safeTree(input:Json,exporting=false){
     if(isObject(value)){
       const result=Object.create(null) as JsonObject
       for(const [key,item] of Object.entries(value)){
-        const normalized=key.toLowerCase().replace(/[^a-z0-9]/g,'')
-        if(forbiddenKeys.has(key)||privateKeys.has(normalized)||secretText.test(key)){
+        if(forbiddenKeys.has(key)||privateJsonKey(key)){
           redacted=true;continue
         }
-        if(exporting&&scriptKeys.has(normalized)){scriptOmitted=true;continue}
+        if(exporting&&scriptJsonKey(key)){scriptOmitted=true;continue}
         result[key]=visit(item,depth+1)
       }
       return result

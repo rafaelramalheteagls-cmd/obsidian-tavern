@@ -1,6 +1,7 @@
 import {pathTo,type State,type Story,type Mode} from './index.ts'
 import type {PersonaBinding} from './personas.ts'
 import type {PresetBinding} from './presets.ts'
+import type {LorebookPin} from './lorebooks.ts'
 import type {SessionModel} from './models.ts'
 
 export const unfiledCampaign='unfiled'
@@ -18,6 +19,7 @@ export type SessionConfiguration={
   id:string;session:string;number:number;prior:string|null;created:number
   characterRevision:string|null;persona?:PersonaBinding|null;opening:Opening;preset?:PresetBinding|null;model?:SessionModel|null
   manualMemory?:ManualMemoryChange
+  lorebooks?:LorebookPin[]
 }
 
 export type ManualMemoryChange={branch:string;anchor:string;text:string;enabled:boolean}

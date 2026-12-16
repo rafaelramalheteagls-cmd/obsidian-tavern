@@ -1,3 +1,5 @@
+import type {LorebookPin} from './lorebooks.ts'
+
 export const characterKinds=['character','world','ensemble','narrator'] as const
 export type CharacterKind=(typeof characterKinds)[number]
 export const characterTextFields=[
@@ -31,6 +33,7 @@ export type CharacterRevision={
   created:number
   fields:CharacterFields
   source?:CardSource
+  lorebooks?:LorebookPin[]
 }
 export type Collection={id:string;name:string}
 export type LibraryState={

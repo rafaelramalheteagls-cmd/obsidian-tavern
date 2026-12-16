@@ -24,6 +24,7 @@ import './style.css'
 import {applied,classicSurfaces,paletteStyle} from './appearance.ts'
 import './palette.css'
 
+const LorebookStudio=lazy(()=>import('./LorebookStudio.tsx'))
 const LibrarySearch=lazy(()=>import('./LibrarySearch.tsx'))
 
 const key=()=>crypto.randomUUID()
@@ -956,7 +957,7 @@ function App(){
     setPresetGate('writing')
     return true
   }
-  function acceptPresetView(next:View){
+  function acceptConfigurationView(next:View){
     if(!view||view.guard.branch!==next.guard.branch||view.session?.id!==next.session?.id)return
     if(view.session?.configuration.id!==next.session?.configuration.id){
       freshPresetBranches.current.add(next.guard.branch)
@@ -1074,6 +1075,13 @@ function App(){
     route==='engine'?<Suspense fallback={<p role="status">{tr('Loading Obsidian Engine…','Carregando Obsidian Engine…')}</p>}>
       <EngineWorkspace key={destinationKey} initialEditor={searchTarget?.route==='engine'?searchTarget.editor:undefined} t={tr} initialPreset={studioPreset} toolbar={<>{navigationControls}{viewControls}</>}
         canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} contextChanged={setEngineContext}/></Suspense>:
+    route==='lorebooks'?<Suspense fallback={<p role="status">{tr('Loading Lorebook Studio…','Carregando estúdio de livros de mundo…')}</p>}>
+      <LorebookStudio t={tr} toolbar={<>{navigationControls}{viewControls}</>} canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}
+        sessionSaved={async id=>{
+          if(view.session?.id!==id)return
+          const updated=await refresh(view.guard.branch)
+          if(updated)acceptConfigurationView(updated)
+        }}/></Suspense>:
     route==='personas'?<PersonaWorkspace key={destinationKey} initial={searchTarget?.route==='personas'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
       canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}/>:
     route==='characters'?<CharacterLibrary key={destinationKey} initial={searchTarget?.route==='characters'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
@@ -1340,7 +1348,7 @@ function App(){
       <Suspense fallback={<p role="status">{tr('Loading presets…','Carregando presets…')}</p>}>
         <QuickPresets view={view} t={tr} busy={presetWork==='writing'} unverified={presetWork==='unverified'}
           close={closePresets} dirtyChanged={presetDirtyChanged} begin={beginPresetWork} end={unverified=>setPresetGate(unverified?'unverified':'idle')}
-          acceptView={acceptPresetView} studio={selection=>{if(navigate('engine'))setStudioPreset(selection)}}
+          acceptView={acceptConfigurationView} studio={selection=>{if(navigate('engine'))setStudioPreset(selection)}}
           inspect={()=>{
             if(canLeaveLibrary()){presetsDirty.current=false;close();void inspect(true)}
           }}/>
