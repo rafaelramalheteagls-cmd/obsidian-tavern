@@ -26,6 +26,11 @@ const panel=(page:Page)=>page.locator('.sceneDashboard')
 const toggle=(page:Page)=>page.locator('.detailsToggle:visible')
 const composer=(page:Page)=>page.locator('.composer textarea')
 const rows=(page:Page)=>page.locator('.feed article:has(.messageBody)')
+async function waitForGenerationEnd(page:Page){
+  await expect(page.getByRole('button',{name:/^(Stop|Parar)$/})).toHaveCount(0)
+  // Let the queued composer focus callback run before the next keyboard action.
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve())))
+}
 async function open(page:Page){
   await toggle(page).press('Enter')
   await expect(panel(page)).toBeVisible()
@@ -86,7 +91,7 @@ const test=base.extend<{f:Fixture}>({
     const reply=async(value:string,action='Send',text='What happens at the quay?')=>{
       const response=await ask(action,action==='Send'||action==='Enviar'?text:undefined)
       response.end(frame(value)+end)
-      await expect(button(page,'Stop')).toHaveCount(0)
+      await waitForGenerationEnd(page)
     }
     try{
       await context.route('**/*',route=>{
@@ -193,6 +198,7 @@ test('only projects accepted reports through streaming, partial review and contr
   const partial=await f.ask('New alternative')
   partial.end(frame(west))
   await expect(button(page,'Resume partial')).toBeVisible()
+  await waitForGenerationEnd(page)
   await open(page)
   await expect(scene).toContainText('Silver compass')
   await expect(scene).not.toContainText('Copper lantern')
