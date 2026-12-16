@@ -41,3 +41,5 @@ Current dispatch: OBS-010.3 merged via PR #13. OBS-011 Manual Chat Memory AUTHOR
 Current checkpoint: OBS-011 merged PR #14. OBS-012 Final Polish PREPARED under Lean v3.4, awaits owner dispatch. Phase 4+ unchanged and separately authorized. Measure product performance, accessibility and regression reliability rather than add features.
 
 Current dispatch: OBS-012 Final Polish AUTHORIZED under Lean v3.4. Phase 4 and later remain deferred; separate authorization required.
+
+Current checkpoint: OBS-012 merged via PR #15; planned Phase 3 scope complete. [Phase 4 staged plan](PHASE_4_PLAN.md) begins with OBS-013.1 inert World Info structural foundations, PREPARED pending owner dispatch. Remaining compatibility, context optimization, World/Memory, Android/Desktop, Laboratory, Creator and distribution remain separately authorized. No complete upstream parity or platform readiness claim.

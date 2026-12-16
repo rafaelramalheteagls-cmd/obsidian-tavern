@@ -41,3 +41,5 @@ OBS-010.3 merged PR #13 after partial static review. OBS-011 authorized. Review 
 OBS-011 merged via PR #14 after partial static review. Lean v3.4 and OBS-012 prepared; execution deferred until explicit owner dispatch. Review actual measurements, regression reliability, accessibility, scope and evidence. No automatic polling or private quota publication.
 
 Owner authorizes OBS-012 only. Review actual benchmark measurements, bounded fixes, reliability, scope, evidence and exact published checkpoint on notification. No polling or private quota publication.
+
+OBS-012 merged PR #15. Phase 4 plan and OBS-013.1 prepared; await separate owner execution dispatch. Review structural mappings, bounded parsing, duplicate keys, loss reporting, safe unknowns and inert behavior on notification. Do not infer behavioral parity. No polling or private quota publication.

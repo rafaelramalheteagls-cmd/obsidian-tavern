@@ -1,2 +1,2 @@
 # Codex inbox
-OBS-012 AUTHORIZED 2026-12-15. Branch feature/obs-012-final-polish. Read AGENTS.md, CURRENT_STATE.md and tasks/OBS-012.md. Permanent isolated checkout, fresh session, targeted reads, measure first, at most three demonstrated fixes, focused failure recovery and full final regression. No live calls, dependencies, subsequent phase or self-merge. Stop REVIEW_READY/BLOCKED/PAUSED_QUOTA.
+No active implementation. OBS-012 merged; planned Phase 3 scope complete. OBS-013.1 PREPARED only; await owner dispatch. Branch feature/obs-013.1-lorebook-foundation. Lean v3.4, permanent checkout, fresh session. Pure structural lorebook adapter, no activation/UI/persistence, dependencies, live calls or subsequent task. No self-merge.
