@@ -1,4 +1,10 @@
 .loreStudio { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; container-type: inline-size; }
+.loreSimulation { max-width: 60rem; margin-inline: auto; overflow-wrap: anywhere; }
+.loreSimulation h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.loreSimulation strong, .loreSimulation [role="status"] { color: var(--gold); }
+.loreSimulation .loreFields { align-items: end; }
+.loreSimulation :is(summary, p):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.loreSimulation li { line-height: 1.5; }
 .loreStudio .tavernHeader { flex-wrap: wrap; }
 .loreStudio h1, .loreStudio h2, .loreStudio h3, .loreStudio p { overflow-wrap: anywhere; }
 .loreBody { padding: clamp(.65rem, 2.5vw, 1.5rem); flex: 1; overflow: auto; }

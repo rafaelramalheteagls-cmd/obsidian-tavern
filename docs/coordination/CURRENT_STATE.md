@@ -6,4 +6,8 @@ Architecture: paired local Node/Fastify + React/TS, SQLite, immutable configurat
 OBS-012 main JS 533.46 kB minified; synthetic long chat responsiveness improved, physical devices and real providers unverified. Windows hard-link sandbox preflight and fixture cleanup retained. Full final regression required.
 Lean v3.5 Adaptive merged via PR #18 at ceed9ccb5b18cee743ba84d1c91b2bbae00d4a9d. Local validation: 386 Vitest + 73 Playwright = 459 passes, zero reported failures, skips or flaky results. Coordinator review was static. The earlier intermittent New alternative failure did not recur; its exact cause remains unconfirmed.
 
-Next: [OBS-013.3A Lorebook Activation Engine](tasks/OBS-013.3.md) PREPARED, pending explicit owner dispatch. Branch feature/obs-013.3-lorebook-activation. Precision profile, headless engine and read-only simulator only. OBS-013.3B, runtime activation and UI integration require separate approval.
+[OBS-013.3A](reports/codex/OBS-013.3A-report.md) merged at 10820fce5776ea77de9f3a2e8eecb27c810a7f0e. Reported baseline 405 Vitest and 73 Playwright.
+
+[OBS-013.3B.1 Lorebook Simulator](tasks/OBS-013.3B.1.md) AUTHORIZED on feature/obs-013.3b1-lorebook-simulator. Precision. Read-only Studio simulation only. Runtime integration and B.2 require separate authorization.
+
+REVIEW_READY · [B.1 report](reports/codex/OBS-013.3B.1-report.md) · [EN/PT-BR evidence](../evidence/obs-013.3b1/INDEX.md). Tested tree committed as 9d414b43db6cfa4b03299f9fa52432746587be29. Full offline verification passed 409 Vitest and 77 Playwright with zero failures, skips, retries or flaky results. Independent coordinator review next.
