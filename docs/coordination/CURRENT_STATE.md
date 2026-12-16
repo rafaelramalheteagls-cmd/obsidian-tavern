@@ -22,4 +22,4 @@ OBS-013.3B.2 merged via PR #21 at 819477ebc326f3491170df17cd02bdc43a317d7a. Repo
 
 OBS-014.1 merged via PR #22 at 8a9412c5a56e6a54965fc4589ca3647f85cb1dab. Reported baseline 428 Vitest and 81 Playwright passes.
 
-[OBS-014.2A Isolated Regex Execution Engine](tasks/OBS-014.2A.md) IN_PROGRESS on feature/obs-014.2a-regex-execution-engine, Precision. Host-only synthetic verification. No display integration, activation or prompt changes.
+[OBS-014.2A Isolated Regex Execution Engine](tasks/OBS-014.2A.md) REVIEW_READY on feature/obs-014.2a-regex-execution-engine, Precision. [Report](reports/codex/OBS-014.2A-report.md). Clean tested SHA 52ad929755ddb817dacadc549bc03be0e922f2e9 passed 440 Vitest and 81 Playwright tests with zero failures, skips or retries. Host-only synthetic verification. No display integration, activation or prompt changes. Independent coordinator review next.
