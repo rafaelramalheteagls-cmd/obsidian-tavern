@@ -13,3 +13,5 @@ Lean v3.5 Adaptive merged via PR #18 at ceed9ccb5b18cee743ba84d1c91b2bbae00d4a9d
 REVIEW_READY · [B.1 report](reports/codex/OBS-013.3B.1-report.md) · [EN/PT-BR evidence](../evidence/obs-013.3b1/INDEX.md). Tested tree committed as 9d414b43db6cfa4b03299f9fa52432746587be29. Full offline verification passed 409 Vitest and 77 Playwright with zero failures, skips, retries or flaky results. Independent coordinator review next.
 
 B.1 merged at c4f89a96daa2606bb86d3a8569897d1764139e54. [B.2 runtime integration](tasks/OBS-013.3B.2.md) AUTHORIZED on feature/obs-013.3b2-lorebook-runtime, Precision.
+
+B.2 REVIEW_READY · [Runtime report](reports/codex/OBS-013.3B.2-report.md) · [EN/PT-BR evidence](../evidence/obs-013.3b2/INDEX.md). Tested implementation 535c3af1f9b411bfb7a6f015c813d329a56b9b3d. Offline verification passed 420 Vitest and 81 Playwright with zero failures, skips, retries or flaky results. Independent coordinator review next. Runtime lore defaults off and requires explicit consent to the saved session pins.
