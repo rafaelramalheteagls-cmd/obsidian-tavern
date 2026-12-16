@@ -14,3 +14,4 @@ export function activate(lines:readonly string[], entries:readonly Entry[]=[cros
     return { ...entry, reason }
   })
 }
+export * from './activation.ts'
