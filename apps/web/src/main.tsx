@@ -1,4 +1,4 @@
-import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState,type ComponentProps,type ReactNode } from 'react'
+import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,ManualMemoryReceipt } from '@tavern/contracts'
 import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
@@ -91,7 +91,7 @@ function App(){
   const remote=catalog.selected!=='demo'
   const profile=catalog.profiles.find(p=>p.id===catalog.selected)
   const missingModel=!!profile&&!profile.model
-  const tr=(a:string,b:string)=>language==='en'?a:b
+  const tr=useCallback((a:string,b:string)=>language==='en'?a:b,[language])
   const [access,setAccess]=useState<Access|null>(null)
   const [accessReason,setAccessReason]=useState<AccessState['reason']>('not-enabled')
   const [reviewProfile,setReviewProfile]=useState<string>()
@@ -681,6 +681,63 @@ function App(){
       }
     }catch(e){report(e)}
   }
+  // Reuse the accepted rows during composer and drawer updates. Event handlers
+  // still dispatch through the latest committed render and its branch guards.
+  const messageOperations=useRef({action,send,report})
+  useLayoutEffect(()=>{messageOperations.current={action,send,report}})
+  const reportMessageAction=useCallback((error:unknown)=>messageOperations.current.report(error),[])
+  const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
+  const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
+  const historyRows=useMemo(()=>{
+    if(!view||route!=='chat')return null
+    const choices=view.alternatives
+    return view.history.map(m=><article className="row" key={m.id}>
+      <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
+        m.role==='user'?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
+      <div className="messageBody"><MessageActions
+        speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
+        labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
+          raw:tr('Raw Response','Resposta bruta'),edit:t.edit,fork:t.fork,rollback:t.undo}}
+        actions={{
+          ...(m.role==='assistant'?{
+            copy:()=>{void navigator.clipboard.writeText(m.text).then(()=>setMessage(tr('Copied','Copiado'))).catch(reportMessageAction)},
+            raw:(returnTo:HTMLButtonElement|null)=>{messageReturn.current=returnTo;setRaw(m.text);setDialog('raw')}
+          }:{}),
+          edit:()=>{setEdit({target:m.id,text:m.text});setDialog('edit')},
+          fork:()=>{void messageOperations.current.action('fork',m.id)},
+          ...(m!==tail?{rollback:()=>{void messageOperations.current.action('rollback',m.id)}}:{})
+        }} disabled={generationLocked} rawDisabled={locked} reason={messageActionReason}
+        expanded={messageMenu===m.id} toggle={open=>setMessageMenu(open?m.id:undefined)}/>
+      {m.id===continuing&&run&&ompPreview?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
+        <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
+        m.omp?<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr}/>:
+        <NarrativeText text={m.text} append={m.id===continuing&&run&&preview?
+          <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>}
+      {m.repair&&<div className="alternatives"><small>{m.repair.automatic?tr('Tracker formatting repaired automatically','Formatação dos rastreadores reparada automaticamente'):
+        tr('Tracker formatting repaired locally','Formatação dos rastreadores reparada no dispositivo')}</small>
+        <button disabled={locked} onClick={()=>{setRaw(m.repair!.originalText);setDialog('raw')}}>{tr('View original response','Ver resposta original')}</button></div>}
+      {m===tail && m.role==='assistant' && <div className="alternatives">
+        {choices.length>0&&<div className="pager">
+          <button aria-label={t.prev} disabled={generationLocked||index<=0} onClick={()=>void messageOperations.current.action('select',choices[index-1]!)}><Icon name="left"/></button>
+          <span>{index+1} / {choices.length}</span>
+          <button aria-label={t.next} disabled={generationLocked||index===choices.length-1} onClick={()=>void messageOperations.current.action('select',choices[index+1]!)}><Icon name="right"/></button>
+        </div>}
+        <button title={messageActionReason??regenerateDenied??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!canRegenerate} onClick={()=>void messageOperations.current.send('regenerate')}><Icon name="refresh"/>{tr('Regenerate','Regenerar')}</button>
+        <button title={messageActionReason??alternativeDenied??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!canAlternate} onClick={()=>void messageOperations.current.send('alternative')}><Icon name="swap"/>{t.alt}</button>
+        <button title={messageActionReason??continueDenied??continuationStatus} disabled={generationLocked||!canContinue||continuationBlocked}
+          aria-describedby={continuationStatus?'omp-continue-note':undefined} onClick={()=>void messageOperations.current.send('continue')}><Icon name="arrow"/>{t.more}</button>
+        {view.repairNexus==='continuity-wrappers'&&<button disabled={generationLocked}
+          title={tr('Separate the existing Continuity records into valid wrappers. Keeps the original swipe and uses no inference.','Separa os registros de Continuidade existentes em blocos válidos. Preserva a versão anterior e não usa inferência.')}
+          onClick={()=>void messageOperations.current.action('repair-nexus',m.id)}>{tr('Repair Nexus','Reparar Nexus')}</button>}
+        {view.repairNexus==='missing-nexus'&&<button disabled={generationLocked||!canContinue}
+          title={messageActionReason??continueDenied??tr('Request only the missing trackers. Uses one generation and keeps the original reply.','Solicita apenas os rastreadores ausentes. Usa uma geração e preserva a resposta anterior.')}
+          onClick={()=>void messageOperations.current.send('continue','',undefined,undefined,undefined,true)}>{tr('Complete Trackers','Completar rastreadores')}</button>}
+      </div>}
+      {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note">{view.repairCategory?
+        tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
+      </div></article>)
+  },[view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
+    canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,continuationBlocked,reportMessageAction])
   function branchName(item:ChatItem){
     return ({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]
   }
@@ -1095,51 +1152,7 @@ function App(){
             {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
               <button disabled={generationLocked} onClick={()=>remote?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}
           </div></article>}
-          {messages.map(m=><article className="row" key={m.id}>
-            <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
-              m.role==='user'?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
-            <div className="messageBody"><MessageActions
-              speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
-              labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
-                raw:tr('Raw Response','Resposta bruta'),edit:t.edit,fork:t.fork,rollback:t.undo}}
-              actions={{
-                ...(m.role==='assistant'?{
-                  copy:()=>{void navigator.clipboard.writeText(m.text).then(()=>setMessage(tr('Copied','Copiado'))).catch(report)},
-                  raw:(returnTo:HTMLButtonElement|null)=>{messageReturn.current=returnTo;setRaw(m.text);setDialog('raw')}
-                }:{}),
-                edit:()=>{setEdit({target:m.id,text:m.text});setDialog('edit')},
-                fork:()=>{void action('fork',m.id)},
-                ...(m!==tail?{rollback:()=>{void action('rollback',m.id)}}:{})
-              }} disabled={generationLocked} rawDisabled={locked} reason={messageActionReason}
-              expanded={messageMenu===m.id} toggle={open=>setMessageMenu(open?m.id:undefined)}/>
-            {m.id===continuing&&run&&ompPreview?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
-              <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
-              m.omp?<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr}/>:
-              <NarrativeText text={m.text} append={m.id===continuing&&run&&preview?
-                <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>}
-            {m.repair&&<div className="alternatives"><small>{m.repair.automatic?tr('Tracker formatting repaired automatically','Formatação dos rastreadores reparada automaticamente'):
-              tr('Tracker formatting repaired locally','Formatação dos rastreadores reparada no dispositivo')}</small>
-              <button disabled={locked} onClick={()=>{setRaw(m.repair!.originalText);setDialog('raw')}}>{tr('View original response','Ver resposta original')}</button></div>}
-            {m===tail && m.role==='assistant' && <div className="alternatives">
-              {choices.length>0&&<div className="pager">
-                <button aria-label={t.prev} disabled={generationLocked||index<=0} onClick={()=>void action('select',choices[index-1]!)}><Icon name="left"/></button>
-                <span>{index+1} / {choices.length}</span>
-                <button aria-label={t.next} disabled={generationLocked||index===choices.length-1} onClick={()=>void action('select',choices[index+1]!)}><Icon name="right"/></button>
-              </div>}
-              <button title={messageActionReason??denied('regenerate')??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!allowed('regenerate')} onClick={()=>void send('regenerate')}><Icon name="refresh"/>{tr('Regenerate','Regenerar')}</button>
-              <button title={messageActionReason??denied('alternative')??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!allowed('alternative')} onClick={()=>void send('alternative')}><Icon name="swap"/>{t.alt}</button>
-              <button title={messageActionReason??denied('continue')??continuationStatus} disabled={generationLocked||!allowed('continue')||continuationBlocked}
-                aria-describedby={continuationStatus?'omp-continue-note':undefined} onClick={()=>void send('continue')}><Icon name="arrow"/>{t.more}</button>
-              {view.repairNexus==='continuity-wrappers'&&<button disabled={generationLocked}
-                title={tr('Separate the existing Continuity records into valid wrappers. Keeps the original swipe and uses no inference.','Separa os registros de Continuidade existentes em blocos válidos. Preserva a versão anterior e não usa inferência.')}
-                onClick={()=>void action('repair-nexus',m.id)}>{tr('Repair Nexus','Reparar Nexus')}</button>}
-              {view.repairNexus==='missing-nexus'&&<button disabled={generationLocked||!allowed('continue')}
-                title={messageActionReason??denied('continue')??tr('Request only the missing trackers. Uses one generation and keeps the original reply.','Solicita apenas os rastreadores ausentes. Usa uma geração e preserva a resposta anterior.')}
-                onClick={()=>void send('continue','',undefined,undefined,undefined,true)}>{tr('Complete Trackers','Completar rastreadores')}</button>}
-            </div>}
-            {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note">{view.repairCategory?
-              tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
-            </div></article>)}
+          {historyRows}
           {view.candidate&&!run&&<section className="candidate">
             <div className="eyebrow">{view.candidate.partial?tr('Partial response','Resposta parcial'):tr('Proposed response','Resposta proposta')}</div>
             {view.candidate.omp?<OmpResponse text={view.candidate.text} contract={view.candidate.omp} prefs={prefs} t={tr}/>:

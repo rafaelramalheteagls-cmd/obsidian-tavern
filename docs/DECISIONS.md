@@ -184,3 +184,7 @@ Use a disposable browser worker with nspell and separate local VERO and SCOWL di
 Store one optional branch-scoped memory change per immutable session configuration. Resolve the latest change for that branch along the pinned configuration lineage. Each save adds at most one 8,000 UTF-16-unit text value. Disable and clear append revisions, so earlier values remain in the local database and backups under existing configuration retention and recovery rules. SQLite needs no schema migration.
 
 Compile an eligible entry as a single literal state block outside history placement and the Continue prefix. The request retains it within the existing budget or compilation blocks before dispatch. Save checks the session configuration and branch guard in one transaction. Preparation binds the configuration and actual operation base to the inspected memory provenance and verifies the prepared payload at dispatch. The Prompt Inspector keeps local visibility and omits memory-bearing message content from copy and export.
+
+## 2026-12-16 · Reuse accepted chat history renders (OBS-012)
+
+Reuse the accepted message elements while the view, controls and rendering inputs are stable. The controlled composer still updates immediately, and message actions invoke the current committed handlers so branch and generation guards remain in effect. The browser probe measured the change with the existing built app, pairing flow and a 1,000-message synthetic session. [OBS-012 report](coordination/reports/codex/OBS-012-report.md)
