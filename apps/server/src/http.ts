@@ -1,3 +1,4 @@
+import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
 import Fastify, { type FastifyRequest, type FastifyReply } from 'fastify'
 import staticFiles from '@fastify/static'
@@ -439,7 +440,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const {target,settings}=inspectionSettings()
       const state=repo.read()
       const memory=resolveManualMemory(state,v.configuration,b,v.guard.head,'normal')
-      const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',history:v.history,character:v.character,persona:v.persona,
+      const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',history:v.history,...loreSources(repo,state,v.configuration,v.story,v.history),character:v.character,persona:v.persona,
         preset:v.preset,configuration:v.configuration,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
         ...(memory?{manualMemory:memory}:{}),
         memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
@@ -481,9 +482,9 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const selected=catalog?.profiles.find(p=>p.id===catalog.selected)
       const state=repo.read()
       const manualMemory=resolveManualMemory(state,v.configuration,v.guard.branch,v.guard.head,'normal')
-      if(!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included')return null
+      if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included')return null
       const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
-      return plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',history:v.history,character:v.character,persona:v.persona,
+      return plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',history:v.history,...loreSources(repo,state,v.configuration,v.story,v.history),character:v.character,persona:v.persona,
         preset:v.preset,configuration:v.configuration,operation:'normal',mode:'normal',compilation:undefined,
         ...(manualMemory?{manualMemory}:{}),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
         settings.contextLimit,settings.output,settings.estimator,settings).budget
@@ -548,7 +549,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const resume=approved?.chat?.resume
       const story=state.branches[command.guard.branch]?.story
       const configuration=story?state.sessions[story]?.configuration:undefined
-      if(prior&&(state.attempts[attempt]?.compilation||state.attempts[attempt]?.modelPlan||state.attempts[attempt]?.manualMemoryPlan)){
+      if(prior&&(state.attempts[attempt]?.compilation||state.attempts[attempt]?.modelPlan||state.attempts[attempt]?.lorePlan||state.attempts[attempt]?.manualMemoryPlan)){
         ensure(state.attempts[attempt]?.owner===owner,'key-conflict')
         return res.code(409).send({code:'duplicate'})
       }
@@ -556,7 +557,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const sessionConfiguration=configuration?state.sessionConfigurations[configuration]:undefined
       const enabledMemory=manualMemoryAt(state,sessionConfiguration,command.guard.branch)?.enabled
       const prepared=approved?.prepared??(()=>{
-        if(prior||!command.inspectionDigest&&!sessionConfiguration?.preset&&!sessionConfiguration?.model&&!enabledMemory)return undefined
+        if(prior||!command.inspectionDigest&&!sessionConfiguration?.preset&&!sessionConfiguration?.model&&!enabledMemory&&!sessionConfiguration?.loreConsent)return undefined
         const staged=prepareGeneration(app,owner,command,modelSettings(gatewaySettings(gateway),models,undefined,tokenizers))
         return {...staged,inspection:inspectArtifact(staged.inspection,staged.context,staged.settings,{gateway},attempt)}
       })()

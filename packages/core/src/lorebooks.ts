@@ -6,6 +6,12 @@ export const lorebookBindingLimit=32
 export const lorebookDialects=['sillytavern-1.19.1','card-v2','card-v3'] as const
 export type LorebookDialect=(typeof lorebookDialects)[number]
 export type LorebookPin={book:string;revision:string}
+export type RuntimeLore={
+  consent:string;pins:LorebookPin[];budget:number;used:number
+  decisions:(LorebookPin & {entry:string;match:string;unsupported:string|null;reason:string;final:string;cost:number|null;order:number
+    placement:{position:string;role:string;depth:number|null}|null;position:number|null})[]
+}
+export type LoreProvenance={digest:string;payload:string;runtime:RuntimeLore}
 export type LorebookDiagnostic={
   path:string
   reason:'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'|'target-default'

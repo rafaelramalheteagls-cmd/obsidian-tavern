@@ -22,6 +22,7 @@ export function prepareGeneration(app:Narrative,owner:string,command:Start,setti
   ensure(!Object.hasOwn(snapshot.receipts,'op-'+command.key),'stale')
   const draft=new Narrative({
     read:()=>snapshot,write:mutate=>mutate(snapshot),
+    ...(repo.readLorebooks?{readLorebooks:()=>repo.readLorebooks!()}:{}),
     ...(repo.readLibrary?{readLibrary:()=>repo.readLibrary!()}:{}),
     ...(repo.readPersonas?{readPersonas:()=>repo.readPersonas!()}:{}),
     ...(repo.readPresets?{readPresets:()=>repo.readPresets!()}:{}),close(){}
@@ -29,17 +30,20 @@ export function prepareGeneration(app:Narrative,owner:string,command:Start,setti
   const branch=snapshot.branches[command.guard.branch]
   const configuration=branch&&snapshot.sessions[branch.story]?.configuration
   ensure(branch&&matches(branch,command.guard)&&(!command.configuration||command.configuration===configuration),'stale')
+  const consent=configuration&&snapshot.sessionConfigurations[configuration]?.loreConsent
+  if(consent)ensure(command.configuration===configuration,'stale')
   if(resume){
     const attempt=snapshot.attempts[resume]
-    ensure(attempt&&attempt.profile===profile&&attempt.mode!=='impersonate'&&matches(attempt,command.guard)&&
+    ensure(attempt&&(!consent&&!attempt.lorePlan||attempt.configuration===configuration)&&attempt.profile===profile&&attempt.mode!=='impersonate'&&matches(attempt,command.guard)&&
       command.mode==='continue'&&!command.completeTrackers,'stale')
   }
   // Explicitly capture the current configuration even if a legacy client omitted it.
+  let lorePlan:import('@tavern/core').LoreProvenance|undefined
   const create=(compilation?:CompilationProvenance,modelPlan?:ModelPlanProvenance,manualMemoryPlan?:ManualMemoryPlan):Command=>resume?{op:'resume',key:command.key,attempt:resume,guard:command.guard,
-    ...(manualMemoryPlan?{manualMemoryPlan}:{}),
+    ...(lorePlan?{lorePlan}:{}),...(manualMemoryPlan?{manualMemoryPlan}:{}),
     ...(configuration?{configuration}:{}),...(compilation?{compilation}:{}),...(modelPlan?{modelPlan}:{})}:{
     op:'begin',key:command.key,guard:command.guard,mode:command.mode,text:command.text,...(command.retryTurn?{retryTurn:command.retryTurn}:{}),
-    ...(manualMemoryPlan?{manualMemoryPlan}:{}),
+    ...(lorePlan?{lorePlan}:{}),...(manualMemoryPlan?{manualMemoryPlan}:{}),
     ...(command.completeTrackers?{completeTrackers:true}:{}),
     ...(profile?{profile}:{}),...(configuration?{configuration}:{}),...(compilation?{compilation}:{}),...(modelPlan?{modelPlan}:{})
   }
@@ -48,7 +52,8 @@ export function prepareGeneration(app:Narrative,owner:string,command:Start,setti
   const effective=settings.resolve?.(context)??settings
   const inspection=plan(context,effective.contextLimit,effective.output,effective.estimator,effective)
   const memoryPlan=context.manualMemory?.reason==='included'?{digest:inspection.digest,payload:memoryPayload(inspection)}:undefined
-  if('provenance' in inspection||inspection.modelPlan||memoryPlan)for(const message of inspection.messages)Object.freeze(message)
+  if(inspection.runtimeLore)lorePlan={digest:inspection.digest,payload:hash([memoryPayload(inspection),inspection.runtimeLore]),runtime:inspection.runtimeLore}
+  if(lorePlan||'provenance' in inspection||inspection.modelPlan||memoryPlan)for(const message of inspection.messages)Object.freeze(message)
   Object.freeze(inspection.messages)
   Object.freeze(inspection.budget)
   Object.freeze(inspection)

@@ -72,6 +72,7 @@ export type AttemptTransport={
 }
 export type AttemptInspection={
   attempt:AttemptChoice;context:InspectorContext;binding?:NonNullable<Inspection['binding']>;
+  runtimeLore?:NonNullable<Inspection['runtimeLore']>
   manualMemory?:NonNullable<Inspection['manualMemory']>;
   modelRevision?:string;digest?:string;budget?:Inspection['ledger'];effectiveModel?:NonNullable<Inspection['effectiveModel']>;
   omp?:OmpContract;structure?:Pick<ParsedOmpResponse,'structure'|'diagnostics'|'uncertainty'>;

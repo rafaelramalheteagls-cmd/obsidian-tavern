@@ -1,6 +1,6 @@
 import { ensure, fallback, matches } from '@tavern/core'
 import type { Finish, Gateway, TokenEstimator, Usage } from '@tavern/core'
-import type { Narrative } from './index.ts'
+import {hash,type Narrative } from './index.ts'
 import { isBoundPlan,plan, type PromptPlan } from './planner.ts'
 import {memoryPayload,requireDispatchable} from './prepare-generation.ts'
 import {completionFor} from './inspection-artifact.ts'
@@ -15,6 +15,13 @@ export async function generate(app:Narrative,gateway:Gateway,owner:string,id:str
   try {
     compiled=prepared??plan(draft,gateway.capabilities.contextLimit,gateway.responseTokens??512,gateway.estimator??fallback)
     requireDispatchable(compiled)
+    if(draft.loreInput||compiled.runtimeLore||draft.lorePlan){
+      ensure(prepared&&draft.loreInput&&compiled.runtimeLore&&draft.lorePlan?.digest===compiled.digest&&
+        draft.configuration?.loreConsent===compiled.runtimeLore.consent&&
+        draft.lorePlan.payload===hash([memoryPayload(compiled),compiled.runtimeLore])&&
+        hash(draft.lorePlan.runtime)===hash(compiled.runtimeLore)&&
+        compiled.budget.contextLimit<=gateway.capabilities.contextLimit&&compiled.budget.output<=gateway.capabilities.maxOutput,'stale')
+    }
     if(draft.manualMemory?.reason==='included')ensure(prepared&&draft.manualMemoryPlan?.digest===compiled.digest&&
       draft.manualMemoryPlan.payload===memoryPayload(compiled),'stale')
     const model='modelPlan' in compiled?compiled.modelPlan:undefined

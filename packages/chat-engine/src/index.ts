@@ -96,7 +96,7 @@ export function resume(s:State, id:string, owner:string, next:string, at:number)
   const a = owned(s,id,owner)
   active(s,a)
   ensure(a.status === 'partial' && !s.attempts[next], 'invalid-partial')
-  const {compilation:_previousCompilation,modelPlan:_previousModelPlan,manualMemoryPlan:_previousMemoryPlan,...source}=a
+  const {compilation:_previousCompilation,modelPlan:_previousModelPlan,lorePlan:_previousLore,manualMemoryPlan:_previousMemoryPlan,...source}=a
   s.attempts[next] = {...source,id:next,resumedFrom:id,created:at,prefix:s.candidates[id]!.text,status:'running',reason:''}
   return next
 }

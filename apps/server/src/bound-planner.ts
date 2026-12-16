@@ -1,3 +1,4 @@
+import {runtimePlan} from './runtime-lore.ts'
 import type {Connection} from '@tavern/contracts'
 import {ensure,fallback,type BudgetConfig,type BudgetLedger,type EffectiveModel,type Gateway,type JsonRecord,type Message,type ModelPlanProvenance,type ModelProfileReference,type TokenEstimator} from '@tavern/core'
 import {project} from '@tavern/character-engine'
@@ -62,15 +63,26 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   if(mode!=='impersonate'&&greeting?.trim())accepted.unshift({role:'assistant',content:greeting})
   // The existing built-in lore provider is eligible only for the demo cast on this lineage.
   const lore=fields||mode==='impersonate'?[]:activate(history.map(item=>item.text))
+  const runtime=runtimePlan(context,settings.estimator)
+  const ids=new Map<Message,string>()
+  function world(position:string,legacy:Message[],unavailable:boolean){
+    for(const {id,placement,content} of runtime?.blocks??[]){
+      if(placement.position!==position)continue
+      const message={role:placement.role,content}
+      ids.set(message,id)
+      legacy.push(message)
+    }
+    return source(legacy,unavailable)
+  }
   const markers={
-    worldInfoBefore:source(lore.filter(item=>item.reason==='included').flatMap(item=>text(item.text)),!!fields),
+    worldInfoBefore:world('before-character',lore.filter(item=>item.reason==='included').flatMap(item=>text(item.text)),!!fields),
     personaDescription:source(text(personaText)),
     charDescription:source(text(fields?fields.name+(fields.description.trim()?': '+fields.description:''):cast.char+': '+cast.character)),
     charPersonality:source(text(fields?.personality),!fields),scenario:source(text(fields?.scenario),!fields),
-    worldInfoAfter:source([],true),dialogueExamples:source(text(fields?.exampleDialogue),!fields),
+    worldInfoAfter:world('after-character',[],true),dialogueExamples:source(text(fields?.exampleDialogue),!fields),
     chatHistory:source(accepted)
   }
-  const result=compileBound({revision:preset,binding,mode,markers,prefix,identity:{user:knownPersona?.name??(persona===undefined?cast.user:'the user'),
+  const result=compileBound({runtimeLore:ids,revision:preset,binding,mode,markers,prefix,identity:{user:knownPersona?.name??(persona===undefined?cast.user:'the user'),
     char:fields?.name??cast.char},estimator:settings.estimator,contextLimit:settings.contextLimit,
     output:settings.output,margin:settings.margin??128,...(settings.maxOutput===undefined?{}:{maxOutput:settings.maxOutput}),
     ...(settings.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling}),
@@ -88,11 +100,12 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   const messages=eligible?result.messages:[]
   const policy='preset-3.7'
   const memory=manualMemoryMetadata(context.manualMemory)
+  const activation=runtime?.finish(result.trace.filter(row=>!row.module),!eligible)
   const digest=hash([policy,pinned,binding,context.coins,mode,result.trigger,effectiveSettings,settings.model??null,
     messages,result.diagnostics,result.trace,result.macroEvents,result.contracts,result.continueSeparator,result.omp??null,
     result.ompContinuation??null,history.map(item=>item.id),hash(prefix),result.ledger,result.projectedRoles,settings.effective??null,
-    ...(context.manualMemory?[memory]:[])])
-  return {...result,...memory,messages,status:eligible?'compiled' as const:'blocked' as const,dispatchEligible:eligible,digest,policy,binding,
+    ...(activation?[activation]:[]),...(context.manualMemory?[memory]:[])])
+  return {...result,...activation,...memory,messages,status:eligible?'compiled' as const:'blocked' as const,dispatchEligible:eligible,digest,policy,binding,
     ...modelArtifact(settings,result.ledger,digest,configuration.id),
     lore:lore.map(({id,reason})=>({id,reason})),assets:cast.version,
     provenance:{binding,policy,trigger:result.trigger,effectiveSettings,...(settings.model?{model:settings.model}:{}),planDigest:digest,context:pinned,

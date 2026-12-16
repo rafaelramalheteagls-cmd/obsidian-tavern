@@ -19,6 +19,7 @@ export type SessionConfiguration={
   id:string;session:string;number:number;prior:string|null;created:number
   characterRevision:string|null;persona?:PersonaBinding|null;opening:Opening;preset?:PresetBinding|null;model?:SessionModel|null
   manualMemory?:ManualMemoryChange
+  loreConsent?:string
   lorebooks?:LorebookPin[]
 }
 

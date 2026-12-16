@@ -295,10 +295,12 @@ export class LorebookStudio {
     }
     const state=this.repo.read(),session=state.sessions[id]
     ensure(session&&!state.campaigns[session.campaign]?.archived,'invalid-session')
-    return {revision:session.configuration,pins:state.sessionConfigurations[session.configuration]!.lorebooks??[]}
+    const config=state.sessionConfigurations[session.configuration]!
+    return {revision:session.configuration,pins:config.lorebooks??[],...(config.loreConsent?{runtime:true}:{})}
   }
   bind(input:unknown):StudioBinding{
-    const {kind,id,expectedRevision,pins}=lorebookBind.parse(input)
+    const {kind,id,expectedRevision,pins,runtime}=lorebookBind.parse(input)
+    ensure(runtime===undefined||kind==='session','invalid-lorebook-binding')
     if(kind==='character'){
       ensure(this.repo.writeLibrary,'unknown-character')
       return this.repo.writeLibrary(state=>{
@@ -320,11 +322,15 @@ export class LorebookStudio {
       ensure(!Object.values(state.attempts).some(attempt=>state.branches[attempt.branch]?.story===id&&
         (attempt.status==='running'||attempt.status==='ready'||attempt.status==='partial')),'session-busy')
       const current=state.sessionConfigurations[session.configuration]!
-      if(JSON.stringify(current.lorebooks??[])===JSON.stringify(pins))return {revision:current.id,pins}
+      const same=JSON.stringify(current.lorebooks??[])===JSON.stringify(pins)
+      ensure(runtime===undefined||same&&pins.length>0,'invalid-lorebook-binding')
+      if(same&&(runtime===undefined||runtime===!!current.loreConsent))
+        return {revision:current.id,pins,...(current.loreConsent?{runtime:true}:{})}
       const revision=randomUUID()
-      state.sessionConfigurations[revision]={...nextConfiguration(current,revision,this.now()),lorebooks:pins}
+      const {loreConsent:_previous,...config}=nextConfiguration(current,revision,this.now())
+      state.sessionConfigurations[revision]={...config,lorebooks:pins,...(runtime?{loreConsent:revision}:{})}
       session.configuration=revision
-      return {revision,pins}
+      return {revision,pins,...(runtime?{runtime:true}:{})}
     })
   }
 }
