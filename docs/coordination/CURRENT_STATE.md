@@ -18,4 +18,4 @@ B.2 REVIEW_READY · [Runtime report](reports/codex/OBS-013.3B.2-report.md) · [E
 
 OBS-013.3B.2 merged via PR #21 at 819477ebc326f3491170df17cd02bdc43a317d7a. Reported baseline 420 Vitest and 81 Playwright passes. This delivers the basic approved OBS-013.4 scope. Advanced lore rules, inheritance and unsupported placements remain deferred.
 
-[OBS-014.1 Regex Compatibility Foundation](tasks/OBS-014.1.md) IN_PROGRESS on feature/obs-014.1-regex-foundation, Precision. Owner authorized implementation, validation, commit and branch publication only. Independent coordinator PR and merge authority follows AGENT_PROTOCOL.
+[OBS-014.1 Regex Compatibility Foundation](tasks/OBS-014.1.md) REVIEW_READY on feature/obs-014.1-regex-foundation, Precision. [Report](reports/codex/OBS-014.1-report.md). Clean tested commit 73642dc6306a6506bfe97a6935e5ec6339e2167f passed 428 Vitest and 81 Playwright tests with zero failures, skips or retries. Structural projection only. Independent ChatGPT coordinator review next under AGENT_PROTOCOL. Display and Studio (OBS-014.2) and prompt transformations (OBS-014.3) remain separately gated.
