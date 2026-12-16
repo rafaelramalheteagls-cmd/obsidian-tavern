@@ -106,6 +106,7 @@ for(const language of ['en','pt-BR'] as const)for(const layout of ['desktop','mo
           await button('Save bindings','Salvar vínculos').click()
           await expect(page.getByRole('status')).toContainText('Bindings saved.')
           await expect(page.getByText(book+' · Pinned revision 1',{exact:true})).toBeVisible()
+          await expect(page.getByText('Session configuration',{exact:true}).locator('..').locator('dd')).toHaveText('2')
           await button('Library','Biblioteca').click()
           await button(book,book).click()
           await button('Archive lorebook','Arquivar livro de mundo').click()

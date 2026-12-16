@@ -5,7 +5,7 @@ import {api,RequestError} from './api.ts'
 import type {Translator} from './workspace.tsx'
 import './lorebook-studio.css'
 
-type Props={t:Translator;toolbar:ReactNode;canLeave:()=>boolean;dirtyChanged:(dirty:boolean)=>void}
+type Props={t:Translator;toolbar:ReactNode;canLeave:()=>boolean;dirtyChanged:(dirty:boolean)=>void;sessionSaved:(id:string)=>Promise<void>}
 type DraftEntry={key:string;value:StudioEntry;advanced?:Record<string,unknown>}
 type Draft={name?:string|undefined;description?:string|undefined;entries:DraftEntry[]}
 const path='lorebooks/'
@@ -75,7 +75,7 @@ function Entry({entry,change,t}:{entry:StudioEntry;change:(patch:Partial<StudioE
   </>
 }
 
-export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged}:Props){
+export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionSaved}:Props){
   const [catalog,setCatalog]=useState<StudioCatalog>()
   const [panel,setPanel]=useState<'library'|'import'|'bindings'>('library')
   const [filter,setFilter]=useState('')
@@ -100,7 +100,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged}:Props){
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [status,setStatus]=useState('')
-  const working=useRef(false),heading=useRef<HTMLHeadingElement>(null),alert=useRef<HTMLParagraphElement>(null)
+  const mounted=useRef(false),working=useRef(false),heading=useRef<HTMLHeadingElement>(null),alert=useRef<HTMLParagraphElement>(null)
   const focusEditor=useRef(false)
   const refresh=async()=>setCatalog(await api<StudioCatalog>('lorebooks'))
   async function run(task:()=>Promise<void>){
@@ -110,7 +110,11 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged}:Props){
     try{await task()}catch(reason){setError(reason instanceof RequestError?reason.message:'invalid-request')}
     finally{working.current=false;setBusy(false)}
   }
-  useEffect(()=>{void run(refresh)},[])
+  useEffect(()=>{
+    mounted.current=true
+    void run(refresh)
+    return ()=>{mounted.current=false}
+  },[])
   useLayoutEffect(()=>{
     dirtyChanged(dirty||!!review||busy)
     return ()=>dirtyChanged(false)
@@ -210,8 +214,10 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged}:Props){
   }
   const savePins=()=>run(async()=>{
     if(!binding||!bindingTarget)return
-    setBinding(await api<StudioBinding>(path+'binding',{...bindingTarget,expectedRevision:binding.revision,pins:binding.pins}))
-    setDirty(false);setStatus(t('Bindings saved.','Vínculos salvos.'));await refresh()
+    const saved=await api<StudioBinding>(path+'binding',{...bindingTarget,expectedRevision:binding.revision,pins:binding.pins})
+    setBinding(saved);setDirty(false);setStatus(t('Bindings saved.','Vínculos salvos.'))
+    if(mounted.current&&bindingTarget.kind==='session'&&saved.revision!==binding.revision)await sessionSaved(bindingTarget.id)
+    if(mounted.current)await refresh()
   })
 
   const books=catalog?.books??[]
