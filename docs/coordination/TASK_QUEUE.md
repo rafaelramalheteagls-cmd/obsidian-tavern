@@ -70,4 +70,7 @@ MERGED via PR #14 at 66c1f8bff6068dbe71ee6b854eb07c2ca9814483. Branch feature/ob
 MERGED via PR #15 at 5b6262ed510188e0833d55d02f52c50995d31ad5. Branch feature/obs-012-final-polish. See [specification](tasks/OBS-012.md). Measure startup, memory, bundle and UI responsiveness; address demonstrated accessibility/usability/performance and test reliability issues only within bounded scope. No new feature, live inference, dependency or Phase 4. OBS-011 merged; earlier dispatch notes historical. Lean v3.4 applies. Only active task.
 
 ## OBS-013.1 — World Info structural foundations (Phase 4)
-AUTHORIZED. Branch feature/obs-013.1-lorebook-foundation. See [task](tasks/OBS-013.1.md) and [Phase 4 plan](PHASE_4_PLAN.md). Pure bounded decoding, typed source-scoped entries, diagnostics and structural export/reimport tests for standalone and embedded books. Inert only; no activation, persistence/UI, new dependencies or provider calls. Earlier dispatch lines historical; OBS-013.1 only active task.
+MERGED via PR #16 at c5b8a656712c8c243db45b9b4d1a57e0ced3e45e. Branch feature/obs-013.1-lorebook-foundation. See [task](tasks/OBS-013.1.md) and [Phase 4 plan](PHASE_4_PLAN.md). Pure bounded decoding, typed source-scoped entries, diagnostics and structural export/reimport tests for standalone and embedded books. Inert only; no activation, persistence/UI, new dependencies or provider calls. Earlier dispatch lines historical; OBS-013.1 only active task.
+
+## OBS-013.2 — Lorebook Studio
+PREPARED only; feature/obs-013.2-lorebook-studio. Versioned inert library, editor, staged exchange, explicit revision bindings; see task. No activation or prompt integration. Reference Library setup owner-side pending. Earlier dispatch notes historical; no active task.

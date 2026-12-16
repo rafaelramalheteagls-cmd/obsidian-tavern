@@ -45,3 +45,5 @@ Current dispatch: OBS-012 Final Polish AUTHORIZED under Lean v3.4. Phase 4 and l
 Current checkpoint: OBS-012 merged via PR #15; planned Phase 3 scope complete. [Phase 4 staged plan](PHASE_4_PLAN.md) begins with OBS-013.1 inert World Info structural foundations, PREPARED pending owner dispatch. Remaining compatibility, context optimization, World/Memory, Android/Desktop, Laboratory, Creator and distribution remain separately authorized. No complete upstream parity or platform readiness claim.
 
 Current dispatch: OBS-013.1 World Info structural foundations AUTHORIZED. All later compatibility slices and phases remain separately gated.
+
+Current checkpoint: OBS-013.1 merged PR #16. OBS-013.2 Lorebook Studio PREPARED under Lean v3.4. Reference Library setup pending owner-side. Remaining activation and phases separately authorized.

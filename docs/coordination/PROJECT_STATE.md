@@ -70,3 +70,6 @@ Reviewed fa2988b40f4d04fb087834d61d020e66ef06b3b6 against dispatch 23977f21d3363
 
 ## OBS-013.1 authorized
 Owner resumes after preparation at ff2d2d5600fdfe68bf5c0129314cfc96ee9a5aeb. World Info structural foundations only active. Baseline 423 reported tests. No activation, UI, persistence, prompt integration, dependencies, live inference or subsequent task. Lean v3.4 retained. No Codex execution by coordinator.
+
+## OBS-013.1 integrated; OBS-013.2 prepared
+PR #16 merged at c5b8a656712c8c243db45b9b4d1a57e0ced3e45e. Reviewed b179042b153f54c599d1a8ed3df82955b870f4d0 against b66a34be48eb46001ac2b51dd856f1369a5726d4. 375 Vitest +69 Playwright reported, 21 added, one final full regression, no new dependencies. Static review, no independent execution. Structural adapter inert only. Reference library instructions under ignored .tools/references, no downloads performed by coordinator. OBS-013.2 prepared, no execution authorization.

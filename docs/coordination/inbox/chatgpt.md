@@ -45,3 +45,5 @@ Owner authorizes OBS-012 only. Review actual benchmark measurements, bounded fix
 OBS-012 merged PR #15. Phase 4 plan and OBS-013.1 prepared; await separate owner execution dispatch. Review structural mappings, bounded parsing, duplicate keys, loss reporting, safe unknowns and inert behavior on notification. Do not infer behavioral parity. No polling or private quota publication.
 
 Owner authorizes OBS-013.1 only. Review published exact branch, structural mappings and security limits, reference provenance, semantic reimport/loss diagnostics and actual tests on notification. No polling or private quota publication.
+
+OBS-013.1 merged PR #16. Reference Library and OBS-013.2 prepared. Await owner dispatch; verify persistence/migration, stable IDs, revision binding, security and real UI evidence. No polling or private quota publication.
