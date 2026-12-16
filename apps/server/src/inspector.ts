@@ -112,6 +112,7 @@ export function compareCompilation(app:Narrative,owner:string,input:ComparisonRe
         return {...effective,budgetConfig:{...budget,policy},...(model?{effective:{...model,budget:policy}}:{})}
       }}
       const scratch=new Narrative({read:()=>state,write:mutate=>mutate(state),
+        ...(app.repo.readLorebooks?{readLorebooks:()=>app.repo.readLorebooks!()}:{}),
         ...(presets?{readPresets:()=>presets}:{}),...(library?{readLibrary:()=>library}:{}),
         ...(personas?{readPersonas:()=>personas}:{}),close(){}},()=>0)
       const mode=choice.mode??'normal'
@@ -204,7 +205,7 @@ export class InspectorHistory{
     const recorded=this.cache.get(id)
     const retained=recorded?.owner===owner?recorded:undefined
     // A fork can inspect shared narrative history but does not acquire the source branch's memory.
-    const exact=sameBranch||memory?.reason!=='included'?retained?.inspection:undefined
+    const exact=sameBranch||!attempt.lorePlan&&memory?.reason!=='included'?retained?.inspection:undefined
     const context=exact?.pro?.context??{
       session:state.branches[attempt.branch]!.story,branch:attempt.branch,configuration:attempt.configuration??null,
       character:plan?.context?.character??config?.characterRevision??null,persona:plan?.context?.persona??config?.persona?.revision??null,
@@ -224,8 +225,9 @@ export class InspectorHistory{
       localRepair&&attempt.compilation?.binding.strategy==='native'?response?.slice(attempt.prefix.length):undefined)
     const parsed=omp&&response!==undefined?parseOmp(response,omp):undefined
     const structure=retained?.structure??(parsed?{structure:parsed.structure,diagnostics:parsed.diagnostics,uncertainty:parsed.uncertainty}:undefined)
-    const digest=model?.digest??plan?.planDigest??attempt.manualMemoryPlan?.digest
-    return {attempt:choice,context,...(sameBranch?manualMemoryMetadata(memory):{}),...(plan?{binding:plan.binding}:{}),...(digest?{digest}:{}),
+    const digest=model?.digest??plan?.planDigest??attempt.lorePlan?.digest??attempt.manualMemoryPlan?.digest
+    return {attempt:choice,context,...(sameBranch&&owner===attempt.owner&&attempt.lorePlan?{runtimeLore:attempt.lorePlan.runtime}:{}),
+      ...(sameBranch?manualMemoryMetadata(memory):{}),...(plan?{binding:plan.binding}:{}),...(digest?{digest}:{}),
       ...(model?{modelRevision:model.profile.revision,budget:model.budget,effectiveModel:model.effective}:{}),
       ...(omp?{omp}:{}),...(structure?{structure}:{}),...(recovery?{recovery}:{}),...(visible!==undefined?{visibleResponse:visible}:{}),
       responseAvailability:visible?.trim()?'retained':retained?.transport.visible===false?

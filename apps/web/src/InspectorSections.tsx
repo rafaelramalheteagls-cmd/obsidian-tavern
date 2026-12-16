@@ -30,6 +30,31 @@ const reasons:Record<string,[string,string]>={
 }
 export const categoryName=(value:string,t:Translator)=>categories[value]?t(...categories[value]!):value
 export const reasonName=(value:string,t:Translator)=>reasons[value]?t(...reasons[value]!):value
+export function RuntimeReport({runtime,t}:{runtime:NonNullable<Inspection['runtimeLore']>;t:Translator}){
+  const labels:Record<string,string>={
+    included:t('Included','Incluída'),disabled:t('Disabled','Desativada'),unsupported:t('Unsupported rule','Regra incompatível'),
+    'no-match':t('No match','Sem correspondência'),'selective-mismatch':t('Secondary mismatch','Condição secundária não atendida'),
+    'budget-excluded':t('Lore budget','Orçamento de lore'),'shared-budget':t('Shared budget','Orçamento compartilhado'),
+    'placement-excluded':t('Placement unavailable','Posição indisponível'),blocked:t('Blocked','Bloqueada'),
+    'before-character':t('Before character','Antes do personagem'),'after-character':t('After character','Depois do personagem'),
+    'at-depth':t('Depth','Profundidade'),constant:t('Constant','Constante'),keyword:t('Keyword','Palavra-chave'),
+    system:t('System','Sistema'),assistant:t('Assistant','Assistente'),user:t('User','Usuário')}
+  return <section className="runtimeReport" style={{overflowWrap:'anywhere'}}>
+    <h4>{t('Lore in compiled prompt','Lore no prompt compilado')}</h4>
+    <p>{t('Before shared allocation','Antes da alocação compartilhada')} · {runtime.used} / {runtime.budget} tokens</p>
+    <ol>{runtime.decisions.map(row=>{
+      const p=row.placement
+      return <li key={row.entry}>
+        <strong>{labels[row.final]}{row.position!==null?' #'+(row.position+1):''}</strong>
+        {row.match!=='none'?' · '+labels[row.match]:''}
+        {p?' · '+labels[p.position]+(p.depth===null?'':' '+p.depth)+' · '+labels[p.role]:''}
+        {row.cost!==null?' · '+row.cost+' tokens':''}
+        <details><summary>{t('Revision and entry','Revisão e entrada')} · {row.revision.slice(0,8)}</summary>{row.revision}<br/>{row.entry}</details>
+      </li>
+    })}</ol>
+  </section>
+}
+
 export function MemoryProvenance({memory,t}:{memory:NonNullable<Inspection['manualMemory']>;t:Translator}){
   return <p>{t('Manual memory','Memória manual')} · {reasonName(memory.reason,t)}<br/>
     {t('Revision','Revisão')} <code>{memory.revision}</code><br/>{t('Anchor','Âncora')} <code>{memory.anchor}</code></p>

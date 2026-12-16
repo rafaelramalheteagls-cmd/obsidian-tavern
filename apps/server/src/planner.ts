@@ -1,3 +1,4 @@
+import {runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
@@ -82,11 +83,19 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const actual=specialized?settings!:undefined
   const memory=context.manualMemory
   const provenance=manualMemoryMetadata(memory)
-  const result = compile({modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,
+  const runtime=runtimePlan(context,actual?.estimator??estimator)
+  const length=context.history.length+Number(!!context.prefix)
+  // Adaptive trimming can remove whole turns. Only target boundaries guaranteed to survive it.
+  const policy=actual?.budgetConfig?.policy
+  const mayTrim=policy&&(policy.kind==='history-priority'||policy.kind==='adaptive'&&policy.priorities.includes('history'))
+  const protectedDepth=mayTrim?Math.min(length,policy.protect+Number(!!context.prefix)):length
+  const literal=runtime?.blocks.filter(item=>(item.placement.depth??0)<=protectedDepth)
+    .map(({id,placement,content})=>({id,...placement,content}))
+  const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,
     prefix:context.prefix,contextLimit:actual?.contextLimit??contextLimit,output:actual?.output??output,
     estimator:actual?.estimator??estimator,margin:actual?.margin??128,retainAll:specialized,
     ...(memory?{manualMemory:memory}:{}),
-    ...(memory?.reason==='included'&&settings?.inputCeiling!==undefined?{inputCeiling:settings.inputCeiling}:{})})
+    ...((runtime||memory?.reason==='included')&&settings?.inputCeiling!==undefined?{inputCeiling:settings.inputCeiling}:{})})
   if(actual){
     const historyUnits=historyBudgetUnits(context.history.map(row=>({role:row.role,content:row.text})),context.history.map(row=>'turn/'+row.id))
     const rows=new Map(historyUnits.map(row=>[row.id,row]))
@@ -116,9 +125,10 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       if(projected===undefined)row.reason='budget'
     }
     const messages=diagnostics.length?[]:allocation.messages
+    const activation=runtime?.finish(result.trace,!!diagnostics.length)
     const digest=hash(['model-3.6',actors.version,context.guard,context.base,context.configuration?.id,context.mode,
-      actual.generation,actual.effective,messages,allocation.ledger,allocation.roles,diagnostics,...(memory?[provenance]:[])])
-    return {...result,...provenance,messages,assets:actors.version,lore:lore.map(({id,reason})=>({id,reason})),
+      actual.generation,actual.effective,messages,allocation.ledger,allocation.roles,diagnostics,...(activation?[activation]:[]),...(memory?[provenance]:[])])
+    return {...result,...activation,...provenance,messages,assets:actors.version,lore:lore.map(({id,reason})=>({id,reason})),
       ledger:allocation.ledger,projectedRoles:diagnostics.length?[]:allocation.roles,
       ...(diagnostics.length?{}:{projection:allocation.projection}),
       budget:{...result.budget,input:allocation.ledger.input},digest,status:diagnostics.length?'blocked' as const:'compiled' as const,
@@ -126,11 +136,12 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       ...modelArtifact(actual,allocation.ledger,digest,context.configuration?.id??'')}
   }
   const {memoryOverflow,...native}=result
-  return {...native,...provenance,policy:'native-1',assets:actors.version,lore:lore.map(({id,reason})=>({id,reason})),
+  const activation=runtime?.finish(result.trace,!!memoryOverflow)
+  return {...native,...activation,...provenance,policy:'native-1',assets:actors.version,lore:lore.map(({id,reason})=>({id,reason})),
     dispatchEligible:!memoryOverflow,status:memoryOverflow?'blocked' as const:'compiled' as const,
     diagnostics:memoryOverflow?[{code:'manual-memory-overflow',severity:'blocked' as const}]:[],
     effectiveModel:undefined as EffectiveModel|undefined,modelPlan:undefined as ModelPlanProvenance|undefined,
-    digest:hash(['native-1',actors.version,context.guard,result,...(context.configuration?[context.configuration.id]:[]),
+    digest:hash(['native-1',actors.version,context.guard,result,...(activation?[activation]:[]),...(context.configuration?[context.configuration.id]:[]),
       ...(memory?[context.base,provenance]:[])])}
 }
 

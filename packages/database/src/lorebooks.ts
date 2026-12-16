@@ -18,6 +18,19 @@ export function lookupLorebook(db:DatabaseSync,id:string):LorebookRevision|undef
   const row=db.prepare('SELECT data FROM lorebookRevisions WHERE id=?').get(id)
   return row?JSON.parse(String(row.data)) as LorebookRevision:undefined
 }
+export function validLoreDecision(row:import('@tavern/core').RuntimeLore['decisions'][number]){
+  const p=row?.placement
+  return !!row&&Object.keys(row).length===11&&validId(row.entry)&&Number.isFinite(row.order)&&
+    ['constant','keyword','none'].includes(row.match)&&
+    [null,'placement','regex','metadata','rule'].includes(row.unsupported)&&
+    ['included','disabled','unsupported','no-match','selective-mismatch','budget-excluded'].includes(row.reason)&&
+    (row.final===row.reason||row.final==='placement-excluded'||row.final==='shared-budget')&&
+    (row.cost===null||Number.isSafeInteger(row.cost)&&row.cost>0)&&
+    (p===null||!!p&&Object.keys(p).length===3&&['user','assistant','system'].includes(p.role)&&
+      (p.position==='at-depth'?p.depth!==null&&Number.isSafeInteger(p.depth)&&p.depth>=0&&p.depth<=128:
+        ['before-character','after-character'].includes(p.position)&&p.depth===null))
+}
+
 export function validateLorebookPins(pins:unknown,lookup:(id:string)=>LorebookRevision|undefined){
   if(pins===undefined)return
   ensure(Array.isArray(pins)&&pins.length<=lorebookBindingLimit,'invalid-lorebook-binding')

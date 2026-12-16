@@ -8,6 +8,7 @@ export type Block = {
 export type Request = {
   estimator?:TokenEstimator; modules:readonly Block[]; order:readonly string[]; values:Readonly<Record<string,string>>
   history:readonly Revision[]; mode:Mode; prefix:string; contextLimit:number; output:number; margin:number
+  lore?:readonly (Message & {id:string;position:string;depth:number|null})[]
   retainAll?:boolean
   manualMemory?:ManualMemoryInput
   inputCeiling?:number
@@ -44,7 +45,17 @@ export function compile(r:Request) {
   const memory=r.manualMemory&&manualMemoryMessage(r.manualMemory)
   if(memory)add({...memory,id:manualMemoryId,place:'before',index:-1,depth:0,order:0,priority:0,required:true})
   else if(r.manualMemory)trace.set(manualMemoryId,{id:manualMemoryId,reason:r.manualMemory.reason,cost:0,position:null,depth:null})
+  function inject(position:string){
+    r.lore?.forEach((block,index)=>{
+      if(block.position!==position)return
+      add({role:block.role,content:block.content,id:block.id,place:block.depth===null?'before':'depth',
+        index,depth:block.depth??0,order:100,priority:10,required:false})
+    })
+  }
+  inject('before-character')
+  const lastCard=r.order.findLastIndex(id=>id==='identity'||id.startsWith('card/')&&id!=='card/firstMessage'&&id!=='card/postHistoryInstructions')
   r.order.forEach((id,index)=>{
+    if(index===lastCard+1)inject('after-character')
     const m = definitions.get(id)
     ensure(m,'missing-module')
     const reason = m.enabled === false ? 'disabled' : m.modes?.length && !m.modes.includes(r.mode) ? 'mode' : ''
@@ -56,6 +67,8 @@ export function compile(r:Request) {
     add({id,role:m.role,content:expand(m.template,r.values),index,place:m.place,
       required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0})
   })
+  if(lastCard===r.order.length-1)inject('after-character')
+  inject('at-depth')
   r.history.forEach((m,index)=>add({id:'turn/'+m.id,role:m.role,content:m.text,index,place:'history',
     required:index === r.history.length-1,priority:50,order:0,depth:0}))
   if (r.prefix) add({id:'locked-prefix',role:'assistant',content:r.prefix,place:'history',index:r.history.length,

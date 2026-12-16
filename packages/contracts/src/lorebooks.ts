@@ -25,7 +25,7 @@ export const lorebookConfirm=z.strictObject({ticket:key,accept:z.literal(true),t
 export const lorebookExport=z.strictObject({book:key,revision:key,dialect:studioDialect,accept:z.boolean().optional()})
 export const lorebookTarget=z.strictObject({kind:z.enum(['character','session']),id:targetKey})
 const pin=z.strictObject({book:key,revision:key})
-export const lorebookBind=lorebookTarget.extend({expectedRevision:targetKey,pins:z.array(pin).max(32)})
+export const lorebookBind=lorebookTarget.extend({expectedRevision:targetKey,pins:z.array(pin).max(32),runtime:z.boolean().optional()})
 export const simulationBudgetLimit=65536
 const budget=z.int().min(0).max(simulationBudgetLimit)
 export const loreSimulation=z.discriminatedUnion('mode',[
@@ -79,4 +79,4 @@ export type StudioReview={
   targetCandidates:StudioSummary[]
 }
 export type StudioExport={diagnostics:StudioNotice[];text?:string}
-export type StudioBinding={revision:string;pins:StudioPin[]}
+export type StudioBinding={runtime?:true;revision:string;pins:StudioPin[]}

@@ -43,6 +43,7 @@ export type Attempt = Guard & {
   status: 'running' | 'ready' | 'partial' | 'draft' | 'cancelled' | 'accepted' | 'failed' | 'discarded' | 'stale' | 'interrupted'
   resumedFrom?: string; configuration?:string; compilation?:CompilationProvenance; modelPlan?:ModelPlanProvenance; prefix: string; reason: string; profile: string; created: number
   completeTrackers?:true; trackerRecoveryRaw?:string; trackerRecoveryRewrapped?:true
+  lorePlan?:import('./lorebooks.ts').LoreProvenance
   manualMemoryPlan?:ManualMemoryPlan
 }
 export type Candidate = { attempt: string; text: string; revision: string | null }

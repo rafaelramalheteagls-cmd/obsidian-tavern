@@ -40,6 +40,11 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
 }
 export type ChatItem = {branch:string; title:string; branchName:string; created:number}
 export type Inspection = {
+  runtimeLore?:{
+    consent:string;pins:{book:string;revision:string}[];budget:number;used:number
+    decisions:({book:string;revision:string} & {entry:string;match:string;unsupported:string|null;reason:string;final:string;cost:number|null;order:number
+      placement:{position:string;role:string;depth:number|null}|null;position:number|null})[]
+  }
   manualMemory?:ManualMemoryProvenance
   messages:{role:string;content:string}[]
   trace:{id:string;reason:string;cost:number;position:number|null;depth:number|null;module?:string;source?:string;

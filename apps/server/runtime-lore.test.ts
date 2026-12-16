@@ -1,0 +1,219 @@
+import {expect,test} from 'vitest'
+import {randomUUID} from 'node:crypto'
+import {DatabaseSync} from 'node:sqlite'
+import {mkdtempSync} from 'node:fs'
+import {join} from 'node:path'
+import {MemoryRepository,SqliteRepository,restore} from '@tavern/database'
+import {type Mode,type Message} from '@tavern/core'
+import {LorebookStudio} from './src/lorebooks.ts'
+import {Narrative} from './src/index.ts'
+import {ChronicleService} from './src/chronicles.ts'
+import {prepareGeneration,requireDispatchable} from './src/prepare-generation.ts'
+import {strictBudget} from '@tavern/prompt-engine'
+import {generate} from './src/generation.ts'
+import {gatewaySettings} from './src/bound-planner.ts'
+import {PresetLibrary} from './src/presets.ts'
+import {captureGateway,literalPreset} from '../../test/fixtures/compilation.ts'
+
+const owner='tester',literal='{{user}} {{setvar::port::1}}'
+function fixture(repo:MemoryRepository|SqliteRepository=new MemoryRepository()){
+  const studio=new LorebookStudio(repo),app=new Narrative(repo,Date.now,true)
+  const id=app.createSession(owner,{key:'port',title:'Port',presetFree:true})
+  const target={kind:'session',id}
+  const saved=studio.save({name:'Beacon',entries:[
+    {keys:['signal'],enabled:true,order:80.5,content:literal,role:'assistant'},
+    {keys:['signal'],enabled:true,order:70,content:'after',position:'after-character',role:'user'},
+    {keys:['signal'],enabled:true,order:60,content:'depth',position:'at-depth',depth:1},
+    {keys:['signal'],enabled:true,order:50,content:'unsupported',position:'examples-start'},
+    {keys:['signal'],enabled:true,order:40,content:'x'.repeat(4000)}]})
+  const pins=[{book:saved.summary.id,revision:saved.revision}]
+  const binding=()=>studio.binding(target)
+  const bind=(runtime?:boolean)=>studio.bind({...target,pins,expectedRevision:binding().revision,runtime})
+  const guard=()=>app.view(id).guard
+  const captured:{content:readonly Message[]}[]=[],gateway=captureGateway(captured)
+  const preview=(text='signal',mode:Mode='normal',resume?:string)=>prepareGeneration(app,owner,
+    {key:randomUUID(),guard:guard(),mode,text,configuration:binding().revision},gatewaySettings(gateway),resume?'offline-v1':undefined,resume)
+  return {repo,app,id,studio,saved,target,binding,pins,bind,preview,guard,gateway,captured}
+}
+test('consent is separate, ordered, guarded and survives archive and SQLite restore',async()=>{
+  const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'runtime-'))
+  const repo=new SqliteRepository(join(root,'main.sqlite'))
+  const {studio,saved,target,app,pins,bind,binding,preview,gateway}=fixture(repo)
+  expect(preview().inspection.runtimeLore).toBeUndefined()
+  expect(()=>bind(true)).toThrow('invalid-lorebook-binding')
+  const other=studio.save({name:'Second',entries:[]})
+  pins.push({book:other.summary.id,revision:other.revision})
+  const initial=bind()
+  expect(preview().inspection.runtimeLore).toBeUndefined()
+  bind(true)
+  const prior=preview()
+  expect(()=>studio.bind({...target,expectedRevision:initial.revision,pins,runtime:true})).toThrow('stale')
+  pins.reverse()
+  expect(bind().runtime).toBeUndefined()
+  expect(()=>app.execute(owner,prior.command)).toThrow('stale')
+  bind(true)
+  const updated=studio.save({target:{book:saved.summary.id,expectedRevision:saved.revision,epoch:saved.summary.epoch},entries:[]})
+  studio.archive({book:saved.summary.id,expectedRevision:updated.revision,epoch:updated.summary.epoch,archived:true})
+  const prepared=preview(),attempt=app.execute(owner,prepared.command)
+  expect(()=>bind(false)).toThrow('session-busy')
+  await generate(app,gateway,owner,attempt,new AbortController().signal,async()=>{},true,undefined,prepared.inspection)
+  const backup=join(root,'backup.sqlite'),copy=join(root,'copy.sqlite'),enabled=binding()
+  repo.backup(backup)
+  repo.close()
+  restore(backup,copy)
+  const restored=new SqliteRepository(copy)
+  try{
+    expect(new LorebookStudio(restored).binding(target)).toEqual(enabled)
+    expect(restored.read().attempts[attempt]?.lorePlan?.runtime).toEqual(prepared.inspection.runtimeLore)
+  }finally{restored.close()}
+  const raw=new DatabaseSync(backup)
+  raw.prepare("UPDATE sessionConfigurations SET data=json_set(data,'$.loreConsent','invalid') WHERE id=?").run(enabled.revision)
+  raw.close()
+  expect(()=>restore(backup,join(root,'bad.sqlite'))).toThrow('invalid-lorebook-binding')
+})
+for(const bound of [false,true])test('literal placement, identity and captured dispatch, bound='+bound,async()=>{
+  const {repo,app,id,bind,binding,preview,gateway,captured}=fixture()
+  bind();bind(true)
+  if(bound){
+    const preset=literalPreset(),library=new PresetLibrary(repo)
+    library.save('Local',preset)
+    library.bindSession(id,binding().revision,{preset:preset.preset,revision:preset.id,strategy:'native',order:'main'})
+  }
+  const prepared=preview(),plan=prepared.inspection
+  expect(plan.runtimeLore?.decisions.map(row=>row.final)).toEqual(['included','included',bound?'placement-excluded':'included','placement-excluded','budget-excluded'])
+  expect(plan.messages.filter(row=>row.content===literal)).toEqual([{role:'assistant',content:literal}])
+  const before=plan.messages.findIndex(row=>row.content===literal),after=plan.messages.findIndex(row=>row.content==='after')
+  expect(plan.messages[after]?.role).toBe('user')
+  expect(plan.messages.slice(before+1,after).some(row=>row.role==='system')).toBe(true)
+  if(!bound)expect(plan.messages.slice(-2).map(item=>item.content)).toEqual(['depth','signal'])
+  const again=prepareGeneration(app,owner,{key:prepared.command.key,mode:'normal',text:'signal',configuration:binding().revision,guard:app.view(id).guard},gatewaySettings(gateway))
+  requireDispatchable(again.inspection,plan.digest)
+  const attempt=app.execute(owner,again.command)
+  await generate(app,gateway,owner,attempt,new AbortController().signal,async()=>{},false,undefined,again.inspection)
+  expect(captured).toEqual([{content:plan.messages}])
+  expect(repo.read().attempts[attempt]?.lorePlan?.digest).toBe(plan.digest)
+})
+test('only selected accepted prose enters Continue, alternatives, edits, rollback and partial resume',()=>{
+  const {app,id,bind,preview,guard,binding}=fixture()
+  bind();bind(true)
+  new ChronicleService(app,()=>false,()=>false).saveMemory({session:id,guard:guard(),expectedConfiguration:binding().revision,text:'signal',enabled:true})
+  const active=(mode:Mode='normal',resume?:string)=>preview('',mode,resume).inspection.runtimeLore?.decisions[0]?.final
+  const root=guard().head
+  expect(active()).toBe('no-match')
+  const first=app.execute(owner,preview('safe').command)
+  app.finish(owner,first,'signal','stop')
+  expect(active()).toBe('no-match')
+  app.execute(owner,{key:randomUUID(),op:'accept',attempt:first})
+  const original=guard().head
+  expect(active('continue')).toBe('included')
+  expect(active('alternative')).toBe('no-match')
+  expect(active('regenerate')).toBe('no-match')
+  expect(active('impersonate')).toBeUndefined()
+  const second=app.execute(owner,preview('','alternative').command)
+  app.finish(owner,second,'quiet','stop')
+  app.execute(owner,{key:randomUUID(),op:'accept',attempt:second})
+  expect(active()).toBe('no-match')
+  app.execute(owner,{op:'select',key:randomUUID(),guard:guard(),target:original})
+  expect(active()).toBe('included')
+  app.execute(owner,{op:'edit',key:randomUUID(),guard:guard(),target:original,text:'quiet'})
+  expect(active()).toBe('no-match')
+  const partial=app.execute(owner,preview('safe').command)
+  app.finish(owner,partial,'signal','length')
+  expect(active('continue',partial)).toBe('no-match')
+  app.execute(owner,{op:'discard',key:randomUUID(),attempt:partial})
+  const late=app.execute(owner,preview().command)
+  app.execute(owner,{op:'rollback',key:randomUUID(),guard:guard(),target:root})
+  expect(app.finish(owner,late,'signal','stop')).toBe('stale')
+  expect(active()).toBe('no-match')
+})
+test('oversize sources fail closed, cancellation and mismatched plans cannot dispatch',async()=>{
+  const {app,bind,preview,gateway,captured}=fixture()
+  bind();bind(true)
+  expect(()=>preview('a'.repeat(8193))).toThrow('lore-plan-limit')
+  const prepared=preview(),wrong=preview('quiet')
+  const attempt=app.execute(owner,prepared.command)
+  await expect(generate(app,gateway,owner,attempt,new AbortController().signal,async()=>{},false,undefined,wrong.inspection)).rejects.toThrow('stale')
+  const cancelled=app.execute(owner,preview().command)
+  app.cancel(owner,cancelled)
+  expect(app.finish(owner,cancelled,'signal','stop')).toBe('cancelled')
+  expect(captured).toHaveLength(0)
+})
+
+test('disabled and absent markers exclude admitted entries without fallback injection',()=>{
+  const {app,id,repo,bind,binding,preview}=fixture()
+  bind();bind(true)
+  const preset=literalPreset(),library=new PresetLibrary(repo)
+  const keep=(id:string)=>id!=='worldInfoAfter'
+  library.save('No World Info',{...preset,modules:preset.modules.filter(item=>keep(item.id)),
+    orders:preset.orders.map(order=>({...order,entries:order.entries.filter(item=>keep(item.module)).map(item=>
+      item.module==='worldInfoBefore'?{...item,enabled:false}:item)}))})
+  library.bindSession(id,binding().revision,{preset:preset.preset,revision:preset.id,strategy:'compatibility',order:'main'})
+  const plan=preview().inspection
+  expect(plan.dispatchEligible).toBe(true)
+  expect(plan.runtimeLore?.decisions.slice(0,3).map(item=>item.final)).toEqual(Array(3).fill('placement-excluded'))
+  expect(plan.messages.some(item=>[literal,'after','depth'].includes(item.content))).toBe(false)
+})
+for(const bound of [true,false])test('shared allocation removes lore and preserves required blocks, bound='+bound,()=>{
+  const {repo,app,id,bind,binding,guard,gateway}=fixture()
+  bind();bind(true)
+  if(bound){
+    const preset=literalPreset(),library=new PresetLibrary(repo)
+    library.save('Budget',preset)
+    library.bindSession(id,binding().revision,{preset:preset.preset,revision:preset.id,strategy:'native',order:'main'})
+  }
+  const command={key:randomUUID(),configuration:binding().revision,guard:guard(),mode:'normal' as const,text:'signal'}
+  const settings=gatewaySettings(gateway)
+  const budgetConfig={...strictBudget,policy:{...strictBudget.policy,kind:'adaptive' as const,priorities:['lorebook' as const]}}
+  const full=prepareGeneration(app,owner,command,{...settings,budgetConfig}).inspection
+  const inputCeiling=full.budget.input-1
+  const plan=prepareGeneration(app,owner,command,{...settings,budgetConfig,inputCeiling}).inspection
+  expect(plan.dispatchEligible).toBe(true)
+  expect(plan.budget.input).toBeLessThanOrEqual(inputCeiling)
+  expect(plan.runtimeLore?.decisions[0]).toMatchObject({reason:'included',final:'shared-budget',position:null})
+  expect(plan.messages.some(row=>row.content===literal)).toBe(false)
+  expect(plan.messages.some(row=>row.content==='signal')).toBe(true)
+  expect(()=>requireDispatchable(plan,full.digest)).toThrow('stale')
+})
+test('the suffix retains every depth from 0 to 128 and drops the 129th message',()=>{
+  const {app,studio,target,guard,binding,gateway}=fixture()
+  const entries=Object.fromEntries(Array.from({length:129},(_,scanDepth)=>[scanDepth,
+    {uid:scanDepth,key:['signal'],disable:false,content:'match',order:scanDepth,scanDepth}]))
+  const {ticket}=studio.stage(owner,{dialect:'sillytavern-1.19.1',text:JSON.stringify({entries})})
+  const saved=studio.confirm(owner,{ticket,accept:true})
+  const pins=[{book:saved.summary.id,revision:saved.revision}]
+  studio.bind({...target,pins,expectedRevision:binding().revision})
+  studio.bind({...target,pins,expectedRevision:binding().revision,runtime:true})
+  for(let i=0;i<129;i++){
+    const attempt=app.execute(owner,{key:randomUUID(),op:'begin',mode:'normal',guard:guard(),text:i===1?'signal':'quiet'})
+    app.cancel(owner,attempt)
+  }
+  const preview=(text:string)=>prepareGeneration(app,owner,{key:randomUUID(),configuration:binding().revision,guard:guard(),mode:'normal',text},gatewaySettings(gateway)).inspection
+  const rows=preview('').runtimeLore!.decisions
+  expect(rows[0]).toMatchObject({order:128,final:'included'})
+  expect(rows.slice(1).every(row=>row.final==='no-match')).toBe(true)
+  expect(preview('quiet').runtimeLore!.decisions.every(row=>row.final==='no-match')).toBe(true)
+})
+
+test('retries use the committed input once and require the exact consent configuration',()=>{
+  const {app,bind,preview,guard,binding,gateway}=fixture()
+  bind();bind(true)
+  const first=app.execute(owner,preview().command)
+  app.cancel(owner,first)
+  const command={key:randomUUID(),mode:'normal' as const,guard:guard(),retryTurn:guard().head,text:''}
+  expect(()=>prepareGeneration(app,owner,command,gatewaySettings(gateway))).toThrow('stale')
+  const retry=prepareGeneration(app,owner,{...command,configuration:binding().revision},gatewaySettings(gateway))
+  expect(retry.inspection.messages.filter(item=>item.content==='signal')).toHaveLength(1)
+  expect(retry.inspection.runtimeLore?.decisions[0]?.final).toBe('included')
+  bind(false)
+  expect(()=>app.execute(owner,retry.command)).toThrow('stale')
+  expect(preview().inspection.runtimeLore).toBeUndefined()
+})
+
+test('unverified tracker markup fails closed without echoing it in a diagnostic',()=>{
+  const {app,bind,preview}=fixture()
+  bind();bind(true)
+  const attempt=app.execute(owner,preview('safe').command)
+  app.finish(owner,attempt,'<obs_world>signal</obs_world>','stop')
+  app.execute(owner,{op:'accept',key:randomUUID(),attempt})
+  expect(()=>preview('safe')).toThrow(/^invalid-lore-input$/)
+})

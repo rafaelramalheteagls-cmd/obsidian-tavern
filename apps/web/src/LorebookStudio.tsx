@@ -213,9 +213,9 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
     changePins(binding.pins.some(item=>item.book===book)?binding.pins.map(item=>item.book===book?next:item):[...binding.pins,next])
     setPicking(undefined);setPinRevision('')
   }
-  const savePins=()=>run(async()=>{
+  const savePins=(runtime?:boolean)=>run(async()=>{
     if(!binding||!bindingTarget)return
-    const saved=await api<StudioBinding>(path+'binding',{...bindingTarget,expectedRevision:binding.revision,pins:binding.pins})
+    const saved=await api<StudioBinding>(path+'binding',{...bindingTarget,expectedRevision:binding.revision,pins:binding.pins,runtime})
     setBinding(saved);setDirty(false);setStatus(t('Bindings saved.','Vínculos salvos.'))
     if(mounted.current&&bindingTarget.kind==='session'&&saved.revision!==binding.revision)await sessionSaved(bindingTarget.id)
     if(mounted.current)await refresh()
@@ -241,7 +241,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   return <main className="loreStudio">
     <header className="tavernHeader">{toolbar}<h1>{t('Lorebook Studio','Estúdio de livros de mundo')}</h1></header>
     <div className="loreBody">
-      <p>{t('Lorebooks and bindings stay local and inactive.','Livros de mundo e vínculos ficam armazenados localmente e permanecem inativos.')}</p>
+      <p>{t('Binding alone does not activate lore.','Vincular um livro não ativa a lore.')}</p>
       <nav className="loreActions" aria-label={t('Lorebook tools','Ferramentas dos livros de mundo')}>{panels.map(([item,label])=>
         <button key={item} className="outline" type="button" disabled={busy} aria-pressed={panel===item} onClick={()=>show(item)}>{label}</button>)}</nav>
       {error&&<p className="notice" ref={alert} tabIndex={-1} role="alert">{errors[error]??t('Could not complete the request. Check the fields and format.','Não foi possível concluir a solicitação. Verifique os campos e o formato.')}</p>}
@@ -364,9 +364,18 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
             <optgroup label={t('Sessions','Sessões')}>{catalog.sessions.map(item=><option key={item.id} value={'session:'+item.id}>{item.name}</option>)}</optgroup>
           </select></label>
           {binding&&bindingTarget&&<>
+            {bindingTarget.kind==='session'&&<section className="runtimeConsent">
+              <strong>{t('Runtime lore','Lore na geração')} · {binding.runtime?t('On','Ativada'):t('Off','Desativada')}</strong>
+              <p>{t('Allow these saved revisions in session prompts. Changing pins turns this off. Simulation only estimates inclusion.',
+                'Permita estas revisões salvas nos prompts da sessão. Alterar vínculos desativa a opção. A simulação apenas estima a inclusão.')}</p>
+              <button type="button" className="outline" disabled={dirty||!binding.pins.length} onClick={()=>void savePins(!binding.runtime)}>
+                {binding.runtime?t('Disable runtime lore','Desativar lore na geração'):t('Enable runtime lore','Ativar lore na geração')}
+              </button>
+            </section>}
             <ol className="lorePins">{binding.pins.map((item,index)=>{
               const book=books.find(book=>book.id===item.book),name=title(book?.name,t)
-              return <li className="loreActions" key={item.book}><span>{name} · {t('Pinned revision','Revisão vinculada')} {catalog.revisions[item.revision]??item.revision.slice(0,8)}
+              return <li className="loreActions" key={item.book}><span><span>{name} · {t('Pinned revision','Revisão vinculada')} {catalog.revisions[item.revision]??item.revision.slice(0,8)}</span>
+                <small style={{display:'block',overflowWrap:'anywhere'}}>{item.revision}</small>
                 {book?.archived?' · '+t('Archived','Arquivado'):''}</span>
                 <button className="outline" type="button" disabled={index===0} aria-label={t('Move up','Mover para cima')+' '+name} onClick={()=>changePins(move(binding.pins,index,-1))}>↑</button>
                 <button className="outline" type="button" disabled={index===binding.pins.length-1} aria-label={t('Move down','Mover para baixo')+' '+name}

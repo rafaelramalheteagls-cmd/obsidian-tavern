@@ -1,3 +1,4 @@
+import {loreSources} from './runtime-lore.ts'
 import { createHash } from 'node:crypto'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
 import { adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
@@ -10,9 +11,9 @@ import {resolveManualMemory} from '@tavern/core'
 export type Command = { key:string } & (
   | { op:'create'; title:string; characterRevision?:string; persona?:PersonaBinding|null;presetFree?:true|undefined;
       workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string} }
-  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;manualMemoryPlan?:ManualMemoryPlan }
+  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'accept'|'acceptPartial'|'discard'; attempt:string }
-  | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;manualMemoryPlan?:ManualMemoryPlan }
+  | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'editPartial'; attempt:string; text:string }
   | { op:'fork'|'rollback'|'select'|'repair-nexus'; guard:Guard; target:string }
   | { op:'edit'; guard:Guard; target:string; text:string }
@@ -108,6 +109,7 @@ export class Narrative {
         if(c.compilation)s.attempts[id]!.compilation=c.compilation
         if(c.modelPlan)s.attempts[id]!.modelPlan=c.modelPlan
         if(session){s.attempts[id]!.configuration=session.configuration;session.lastOpened=at}
+        if(c.lorePlan)s.attempts[id]!.lorePlan=c.lorePlan
         if(c.manualMemoryPlan)s.attempts[id]!.manualMemoryPlan=c.manualMemoryPlan
         return result
       }
@@ -125,7 +127,9 @@ export class Narrative {
         const session=this.writable(s,source.branch)
         if(c.guard)chat.active(s,c.guard)
         ensure(!c.configuration||session?.configuration===c.configuration,'stale')
+        ensure(source.configuration===session?.configuration||!source.lorePlan&&!s.sessionConfigurations[session?.configuration??'']?.loreConsent,'stale')
         const result=chat.resume(s,c.attempt,owner,id,at)
+        if(c.lorePlan)s.attempts[id]!.lorePlan=c.lorePlan
         if(c.manualMemoryPlan)s.attempts[id]!.manualMemoryPlan=c.manualMemoryPlan
         if(c.compilation)s.attempts[id]!.compilation=c.compilation
         if(c.modelPlan)s.attempts[id]!.modelPlan=c.modelPlan
@@ -184,7 +188,9 @@ export class Narrative {
     const prefixContract=input.prefix&&source?historicalOmp(source,this.repo.readPresets?.()):undefined
     const trackerRepair=attempt.completeTrackers&&prefixContract?missingNexusPlan(input.prefix,prefixContract):undefined
     const manualMemory=resolveManualMemory(s,configuration,attempt.branch,input.base,input.mode,attempt.completeTrackers)
-    return {...input, ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
+    const scan=attempt.mode==='continue'&&attempt.target?[...input.history,s.revisions[attempt.target]!]:input.history
+    const runtime=loreSources(this.repo,s,configuration,story.id,scan,attempt.mode==='impersonate'||attempt.completeTrackers)
+    return {...input,...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
       ...(manualMemory?{manualMemory}:{}),...(attempt.manualMemoryPlan?{manualMemoryPlan:attempt.manualMemoryPlan}:{}),
       configuration,story:story.id,operation:attempt.mode,compilation:attempt.compilation,preset:this.presetFor(configuration), character:this.characterForStory(story.id,s,configuration),
       persona:this.personaForStory(configuration?configuration.persona:story.persona), resumed:!!attempt.resumedFrom, guard:guardOf(attempt), coins:s.snapshots[input.base]!.coins,

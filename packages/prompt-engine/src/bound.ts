@@ -34,6 +34,7 @@ type Request={
   readonly prefixContract?:OmpContract
   readonly trackerRepair?:NexusRecoveryPlan
   readonly historyIds?:readonly string[];readonly budgetConfig?:BudgetConfig
+  readonly runtimeLore?:ReadonlyMap<Message,string>
   readonly manualMemory?:ManualMemoryInput
 }
 
@@ -227,7 +228,20 @@ export function compileBound(request:Request):BoundResult {
     if(memory)emit(line,memory,{id:manualMemoryId,category:'state'})
   }
   for(const block of relative){
-    if(block.line!==anchor){for(const message of block.messages)emit(block.line,message);continue}
+    if(block.line!==anchor){
+      for(const message of block.messages){
+        const id=request.runtimeLore?.get(message)
+        if(!id){emit(block.line,message);continue}
+        if(definitions.has(id)){reject(block.line,'duplicate-block');continue}
+        const line:BoundTrace={id,source:block.line.source!,effectiveRole:message.role,reason:'included',
+          position:null,depth:null,cost:0}
+        trace.push(line)
+        emit(line,message)
+        block.line.position??=line.position
+        ;(block.line.positions??=[]).push(line.position!)
+      }
+      continue
+    }
     let next=0
     for(let index=0;index<=n;index++){
       while(depth[next]?.boundary===index){const entry=depth[next++]!;emit(entry.line,entry.message)}
