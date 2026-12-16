@@ -247,3 +247,5 @@ export function projectCard(fields:CharacterFields,tags:string[],source:CardSour
 export {decodeObsidianPreset,obsidianSourceCategories} from './obsidian-preset.ts'
 
 export {readJson} from './json.ts'
+export {decodeWorldInfo,projectWorldInfo} from './world-info.ts'
+export type {WorldInfoBook,WorldInfoDiagnostic,WorldInfoDialect,WorldInfoEntry,WorldInfoProjection} from './world-info.ts'
