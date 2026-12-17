@@ -224,3 +224,7 @@ Prompt guards read original source metadata, so replacing the imported array wou
 ## 2026-12-17 · Proposed interface rendering architecture (OBS-014.3B.1)
 
 Reuse the bounded OMP parser, registry and fixed React elements for recognized presentation needs. Keep unsupported source visible as literal text and report compatibility losses. An isolated synthetic fixture evaluates the layout with no packaged entry point. Runtime and HTML activation remain subject to the existing security policy. [Interface rendering proposal](INTERFACE_RENDERING_DESIGN.md)
+
+## 2026-12-17 · Hybrid rendering candidate (OBS-014.3B.2)
+
+Retain narrative and native OMP. Evaluate opaque sandbox documents for passive preset panels, starting with semantic HTML. Author CSS depends on proving compatibility with the unchanged host CSP and zero network access. No dependency or activation approved. [Architecture decision](HYBRID_RENDERING_ARCHITECTURE.md)
