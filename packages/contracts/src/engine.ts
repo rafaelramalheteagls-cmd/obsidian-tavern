@@ -28,9 +28,25 @@ export const engineDraft=z.strictObject({name,modules:z.array(engineModule).min(
 export const engineRevision=z.strictObject({preset:key,revision:key})
 export const engineSave=z.strictObject({base:engineRevision,draft:engineDraft})
 
-// Read-only Studio projection. Deliberately absent from engineDraft and engineSave.
+// A distinct patch path prevents module drafts from replacing source metadata.
+const regexId=z.string().min(1).max(256)
+const regexFields=z.strictObject({
+  name:z.string().max(256),pattern:z.string().min(1).max(4608),flags:z.string().max(5).nullable(),
+  replacement:z.string().max(11264),enabled:z.boolean().nullable(),edit:z.boolean().nullable(),
+  placement:z.array(z.union([z.literal(1),z.literal(2)])).min(1).max(2),
+  min:z.int().min(-1).nullable(),max:z.int().min(0).nullable()
+})
+export const regexSave=z.strictObject({
+  base:engineRevision,remove:z.array(regexId).max(1024),
+  rows:z.array(z.union([
+    z.strictObject({id:regexId,changes:regexFields.partial().optional()}),
+    z.strictObject({copy:regexId,changes:regexFields.partial()}),
+    z.strictObject({create:regexFields})
+  ])).max(1024)
+})
 export type RegexInspection={
   rules:{
+    id:string;authored:boolean;protected:boolean
     index:number;name:string;pattern:string;flags:string|null;replacement:string
     enabled:boolean|null;placement:number[];min:number|null;max:number|null;edit:boolean|null
     displayOnly:boolean;literal:boolean;trims:number

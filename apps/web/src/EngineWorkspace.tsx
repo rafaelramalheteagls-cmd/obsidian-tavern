@@ -38,6 +38,7 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
   const [error,setError]=useState('')
   const [unapplied,setUnapplied]=useState(false)
   const [regexDirty,setRegexDirty]=useState(false)
+  const [regexSaving,setRegexSaving]=useState(false)
   const isDirty=!!draft&&!!editor&&draft!==editor.draft
   const readonly=busy||!!editor&&(editor.archived||editor.head!==editor.base.revision)
   const view=t(...labels[section])
@@ -45,8 +46,8 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
     row.enabled&&draft.modules.find(module=>module.id===row.module)?.kind!=='separator').length
   useEffect(()=>{dirtyChanged(isDirty||unapplied||regexDirty);return()=>dirtyChanged(false)},[isDirty,unapplied,regexDirty,dirtyChanged])
   useEffect(()=>{
-    contextChanged({view,...(editor&&draft?{preset:draft.name,revision:editor.number,scope:order,enabled:enabled??0,dirty:isDirty||unapplied}:{})})
-  },[view,editor,draft?.name,order,enabled,isDirty,unapplied,contextChanged])
+    contextChanged({view,...(editor&&draft?{preset:draft.name,revision:editor.number,scope:order,enabled:enabled??0,dirty:isDirty||unapplied||regexDirty}:{})})
+  },[view,editor,draft?.name,order,enabled,isDirty,unapplied,regexDirty,contextChanged])
   useEffect(()=>{
     void (async()=>{
       setItems(await api<EngineLibraryItem[]>('engine'))
@@ -82,7 +83,7 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
   }
   function choose(next:Section){
     if(section==='regex'&&next!==section&&regexDirty){
-      if(!window.confirm(t('Discard temporary regex edits?','Descartar alterações temporárias de regex?')))return
+      if(!window.confirm(t('Discard unsaved regex edits?','Descartar alterações de regex não salvas?')))return
       setRegexDirty(false)
     }
     if(section==='advanced'&&next!==section&&unapplied){
@@ -108,12 +109,12 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
     <div className="characterScroll engineScroll">
       <div className="engineHero">
         <div className="engineHeroMark"><Icon name="spark"/></div>
-        <div><h2>{view}</h2><p>{section==='regex'?t('Inspect a saved revision or draft temporary rules. No execution or saving.',
-          'Examine uma revisão salva ou crie regras temporárias. Sem execução nem gravação.'):t('Saved bindings enable supported preset compilation. Activation preview shows only module selection.',
+        <div><h2>{view}</h2><p>{section==='regex'?t('Organize rules in a preset revision. Rules stay inactive.',
+          'Organize regras em uma revisão do preset. As regras permanecem inativas.'):t('Saved bindings enable supported preset compilation. Activation preview shows only module selection.',
           'Vínculos salvos permitem compilar presets compatíveis. A prévia de ativação mostra apenas a seleção de módulos.')}</p></div>
       </div>
       <div className="engineTabs" role="navigation" aria-label={t('Engine sections','Seções do motor')}>
-        {sections.map(next=><button className="outline" key={next} aria-current={section===next?'page':undefined} onClick={()=>choose(next)}>{t(...labels[next])}</button>)}
+        {sections.map(next=><button className="outline" key={next} disabled={regexSaving} aria-current={section===next?'page':undefined} onClick={()=>choose(next)}>{t(...labels[next])}</button>)}
       </div>
       {error&&<p className="notice" role="alert">{error}</p>}
       {notice&&section!=='regex'&&<p className="notice" role="status">{notice}</p>}
@@ -156,7 +157,12 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
           void run(()=>saveOperation('confirm',{ticket:imported.ticket,name:importName},t('Preset imported and saved.','Preset importado e salvo.'),false))
         }}/>}
       </>}
-      {section==='regex'&&!busy&&<RegexStudio t={t} editor={editor} dirtyChanged={setRegexDirty}/>}
+      {section==='regex'&&!busy&&<RegexStudio key={editor?.base.revision} t={t} editor={editor} dirtyChanged={setRegexDirty}
+        blocked={isDirty} savingChanged={setRegexSaving} accepted={result=>{
+          setRegexDirty(false);show(result,true)
+          setItems(list=>list.map(item=>item.id===result.base.preset?
+            {...item,name:result.draft.name,number:result.number,revision:result.base.revision,archived:result.archived}:item))
+        }}/>}
       {section!=='regex'&&editor&&draft&&(!imported||section!=='library')&&<section className="panel engineSelection" aria-label={t('Selected preset revision','Revisão selecionada do preset')}>
         <div className="characterHeading">
           <div><h3>{editor.draft.name}</h3><p>{t('Revision','Revisão')} {editor.number} · {editor.archived?

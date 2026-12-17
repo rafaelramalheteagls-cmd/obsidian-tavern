@@ -2,8 +2,9 @@ import {randomUUID} from 'node:crypto'
 import {engineArchive,engineBind,engineConfirm,engineCreate,enginePlan,engineRestore,engineRevision,engineSave,
   type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,type EnginePreview} from '@tavern/contracts'
 import {bindingMatches,ensure,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
-import {obsidianSourceCategories,projectPresetRegex} from '@tavern/compatibility'
-import type {RegexInspection} from '@tavern/contracts'
+import {obsidianSourceCategories} from '@tavern/compatibility'
+import {regexSave} from '@tavern/contracts'
+import {inspectRules,patchRules} from './regex-studio.ts'
 import {resolvePresetPlan} from '@tavern/prompt-engine'
 import {PresetLibrary} from './presets.ts'
 
@@ -13,7 +14,7 @@ const importLifetime=5*60*1000
 const shapeCodes=['preset-limit','duplicate-module','invalid-module','invalid-marker','invalid-role','invalid-trigger',
   'invalid-placement','duplicate-dependency','invalid-dependency','dependency-cycle','duplicate-order','invalid-order',
   'invalid-dependency-order','duplicate-rule','invalid-conflict','invalid-output-contract','invalid-optional-module']
-export const engineErrors=[...shapeCodes,'unknown-preset','archived-preset','preset-stage-expired','preset-stage-full',
+export const engineErrors=[...shapeCodes,'invalid-regex-patch','unknown-preset','archived-preset','preset-stage-expired','preset-stage-full',
   'preset-source-shape','invalid-preset-binding','module-removal','scope-change','invalid-schema-reference']
 
 function snapshot(revision:PresetRevision,name:string):EngineDraft{
@@ -65,15 +66,14 @@ export class EngineManager {
     ensure(allowArchived||!head.archived,'archived-preset')
     return {head,item}
   }
-  inspectRegex(input:unknown):RegexInspection{
-    const {item}=this.find(input)
-    const {definitions,diagnostics}=projectPresetRegex(item)
-    return {diagnostics,rules:definitions.map(({index,pattern,flags,enabledIntent,source:s})=>({
-      index,name:s.scriptName,pattern,flags:flags??null,replacement:s.replaceString,
-      enabled:enabledIntent??null,placement:s.placement,min:s.minDepth??null,max:s.maxDepth??null,
-      edit:s.runOnEdit??null,displayOnly:s.markdownOnly===true&&s.promptOnly===false,
-      literal:s.substituteRegex===0,trims:s.trimStrings?.length??0
-    }))}
+  inspectRegex(input:unknown){
+    return inspectRules(this.find(input).item)
+  }
+  saveRegex(input:unknown){
+    const patch=regexSave.parse(input)
+    const {head,item}=this.current(patch.base)
+    const regexStudio=patchRules(item,patch)
+    return this.publish(head.name,{...item,regexStudio},head,item)
   }
   list(){
     const state=this.state()

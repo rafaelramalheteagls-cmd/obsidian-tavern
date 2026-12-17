@@ -4,6 +4,13 @@
 .regexStudio details p{padding-inline:12px}
 .regexStudio details ul{max-height:12rem;overflow:auto}
 .regexStudio fieldset{min-width:0;border:1px solid var(--edge);border-radius:10px;gap:16px}
+.regexStudio .regexDraft{display:grid;grid-template-columns:minmax(0,1fr);margin:0;padding:0;border:0;gap:12px}
+.regexStudio .regexDraft strong{color:var(--gold);align-self:center;margin-right:auto}
+.regexStudio select[size]{height:auto;padding:4px;overflow-x:hidden}
+.regexStudio option{padding:7px;overflow:hidden;text-overflow:ellipsis}
+.regexStudio .regexLarge textarea{min-height:35vh;resize:vertical}
+.regexStudio .regexLarge label:has(textarea){grid-column:1/-1}
+.regexStudio .regexDraft>div.engineInline{align-items:center}
 .regexFields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
 .regexStudio textarea,.regexStudio pre{font:14px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .regexStudio pre{max-height:12rem;overflow:auto}
