@@ -228,3 +228,7 @@ Reuse the bounded OMP parser, registry and fixed React elements for recognized p
 ## 2026-12-17 · Hybrid rendering candidate (OBS-014.3B.2)
 
 Retain narrative and native OMP. Evaluate opaque sandbox documents for passive preset panels, starting with semantic HTML. Author CSS depends on proving compatibility with the unchanged host CSP and zero network access. No dependency or activation approved. [Architecture decision](HYBRID_RENDERING_ARCHITECTURE.md)
+
+## 2026-12-17 · Passive panel feasibility (OBS-014.3B.3A)
+
+Keep opaque semantic fixtures as the next candidate pending owner approval. Chromium blocked inline CSS and attempted navigation even for a fragment. Require separate review of styled delivery while retaining broad CSS as the goal. [Evidence and proposed pins](HYBRID_RENDERING_FEASIBILITY.md)
