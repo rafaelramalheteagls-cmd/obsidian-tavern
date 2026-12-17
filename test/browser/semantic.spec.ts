@@ -174,9 +174,11 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
         await expect(hosts).toHaveCount(0)
       }
       const rejected='<div onclick="parent.probe=1">click</div>'
-      await show([snapshot('**before**\n'+rejected+'\n<div>after</div>')])
+      await show([snapshot('<system>note</system>\n<ooc>aside</ooc>\n**before**\n'+rejected+'\n<div>after</div>')])
       await expect(hosts).toHaveCount(1)
       await expect(page.locator('.narrativeText strong')).toHaveText('before')
+      await expect(page.locator('.narrativeText').first()).toContainText('<system>note</system>')
+      await expect(page.locator('system, ooc')).toHaveCount(0)
       await expect(page.locator('article pre')).toHaveText(rejected)
       await expect(page.locator('[onclick]')).toHaveCount(0)
       for(const input of hostile){

@@ -3,6 +3,16 @@ import {bytes,candidates,check,fields,limits,receive,serialize,tagName,validateT
 
 const reject=():never=>{throw 'markup'}
 
+function attributes(list:readonly {name:string;value:string}[]){
+  const out:Record<string,string>=Object.create(null)
+  for(const {name,value} of list){
+    const key=name.toLowerCase()
+    check(!Object.hasOwn(out,key))
+    out[key]=value
+  }
+  return out
+}
+
 // The accepted grammar contains no raw text, foreign content or optional ends.
 // Build directly from located tokens so recovery cannot consume surrounding prose.
 function island(input:string,budget:{nodes:number;tokens:number},classes:Map<string,string>){
@@ -25,7 +35,7 @@ function island(input:string,budget:{nodes:number;tokens:number},classes:Map<str
       check(stack.length<limits.depth,'limit')
       check(!t.selfClosing)
       const tag=tagName(t.tagName)
-      const attrs=fields(tag,Object.fromEntries(t.attrs.map(a=>[a.name,a.value])),classes)
+      const attrs=fields(tag,attributes(t.attrs),classes)
       const item={tag,attrs,children:[] as Passive[]}
       if(!stack.length)root=item
       else stack.at(-1)!.children.push(item)
@@ -45,7 +55,7 @@ function island(input:string,budget:{nodes:number;tokens:number},classes:Map<str
 function normalized(node:DefaultTreeAdapterMap['childNode']):Passive {
   if('value' in node)return node.value
   check('tagName' in node&&node.namespaceURI==='http://www.w3.org/1999/xhtml')
-  return {tag:tagName(node.tagName),attrs:Object.fromEntries(node.attrs.map(a=>[a.name,a.value])),
+  return {tag:tagName(node.tagName),attrs:attributes(node.attrs),
     children:node.childNodes.map(normalized)}
 }
 
@@ -63,6 +73,8 @@ export function project(source:string):Result {
       const line=/^[^\r\n]*/.exec(input)![0]
       // A bare role-play marker is prose. Never skip an HTML container.
       if(/^<(?:texto|action|thought|fala|pensamento)>[^<>]*$/i.test(line))continue
+      // Paired markers must occupy one line with no attributes or nested tags.
+      if(/^<(texto|action|thought|fala|pensamento|system|ooc|char|narration)>[^<>]*<\/\1>[ \t]*$/i.test(line))continue
       check(++count<=limits.islands,'limit')
       try{
         const {root,end}=island(input,budget,classes)

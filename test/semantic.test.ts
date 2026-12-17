@@ -62,9 +62,9 @@ it('keeps consent, display identities and late work separate across 100 revoke c
       const late=worker.onmessage
       worker.onmessage({data:project(panel)})
       expect(publish.mock.calls.at(-1)![0]?.original).toBe(original.source)
-      exit()
       controller.select(()=>state,publish)()
       expect(worker.postMessage).toHaveBeenCalledTimes(i+1)
+      exit()
       controller.invalidate()
       const calls=publish.mock.calls.length
       late({data:project(panel)})
@@ -116,8 +116,8 @@ it('keeps all authority local, gates OMP and history, expires, kills and ignores
     const exit=select()
     worker.onmessage({data:project(panel)})
     const first=publish.mock.calls.at(-1)![0]!
-    exit()
     select()()
+    exit()
     expect(worker.postMessage).toHaveBeenCalledTimes(3)
     state={...state,alternative:'other',expires:Date.now()+200}
     select()
@@ -192,10 +192,9 @@ it('refreshes LRU on hits and never shares identical text across sessions or edi
     const base=snapshot(panel)
     function run(i:number,miss:boolean,session='s'){
       worker.postMessage.mockClear()
-      const exit=c.select(()=>({...base,session,revision:String(i)}),vi.fn())
+      c.select(()=>({...base,session,revision:String(i)}),vi.fn())
       expect(worker.postMessage).toHaveBeenCalledTimes(Number(miss))
       if(miss)worker.onmessage({data:project(panel)})
-      exit()
     }
     for(let i=0;i<32;i++)run(i,true)
     run(0,false);run(32,true);run(0,false);run(1,true);run(0,true,'other')
@@ -219,4 +218,152 @@ it('admits visible rows over retained overscan at capacity',()=>{
     expect(offscreen).toHaveBeenLastCalledWith(null)
     expect(visible).toHaveBeenCalledWith(expect.objectContaining({original:'prose'}))
   }finally{signal.abort();vi.unstubAllGlobals()}
+})
+
+function scenario(run:(c:ProjectionWindow,worker:ReturnType<typeof fakeWorker>,signal:AbortController)=>void){
+  vi.useFakeTimers()
+  vi.stubGlobal('window',globalThis)
+  const signal=new AbortController(),worker=fakeWorker()
+  try{run(new ProjectionWindow(signal.signal,()=>worker as unknown as Worker),worker,signal)}
+  finally{signal.abort();vi.unstubAllGlobals();vi.useRealTimers()}
+}
+function fakeWorker(){
+  return {postMessage:vi.fn(),terminate:vi.fn(),onmessage:(_e:{data:unknown})=>{}}
+}
+
+it('bounds both texts and metadata before retaining work or serializing caller data',()=>scenario((c,w)=>{
+  const huge='x'.repeat(2_000_000)
+  const display={kind:'regex' as const,text:panel,authorized:true,combined:true,decisionVersion:'v'}
+  const base={...snapshot(panel),display,toJSON:vi.fn()}
+  for(const change of [{source:huge},{source:'🌙'.repeat(9000)},{display:{...display,text:huge}},
+    {display:{...display,decisionVersion:huge}},{preferences:huge},{path:'é'.repeat(2049)}]){
+    const publish=vi.fn()
+    expect(c.select(()=>({...base,...change}),publish).status).toBe('limit')
+    expect(publish).toHaveBeenCalledWith(null)
+  }
+  expect(c['jobs'].size+c['pending'].length+c['size']+vi.getTimerCount()).toBe(0)
+  expect(w.postMessage).not.toHaveBeenCalled()
+  c.select(()=>base,vi.fn())
+  expect(base.toJSON).not.toHaveBeenCalled()
+  expect(c['active']!.key.fields).not.toContain(panel)
+  expect(c['active']!.key).not.toHaveProperty('toJSON')
+}))
+
+it('charges both texts to the LRU budget and caps live subscriptions',()=>scenario(c=>{
+  const source='x'.repeat(32768),text='y'.repeat(32768)
+  const base=snapshot(source)
+  for(let i=0;i<64;i++){
+    c.select(()=>({...base,revision:String(i),display:{kind:'regex',text,authorized:true,combined:true,decisionVersion:'v'}}),vi.fn())
+    expect(c['size']).toBeLessThanOrEqual(1048576)
+  }
+  expect(c['cache'].size).toBeGreaterThan(0)
+  expect(c['cache'].size).toBeLessThan(16)
+  expect(c['jobs'].size).toBe(64)
+}))
+
+it('returns explicit retry at capacity in both lanes and admits after release',()=>scenario((c,w)=>{
+  const base=snapshot(panel)
+  const exits=Array.from({length:64},(_,i)=>c.select(()=>({...base,revision:String(i)}),vi.fn()))
+  const publish=vi.fn()
+  for(const lane of ['visible','overscan'] as const){
+    expect(c.select(()=>base,publish,lane).status).toBe('retry')
+    expect(publish).toHaveBeenLastCalledWith(null)
+  }
+  expect(c['pending']).toHaveLength(63)
+  exits[0]!()
+  expect(w.terminate).toHaveBeenCalledOnce()
+  expect(c.select(()=>base,publish).status).toBe('admitted')
+  expect(c['jobs'].size).toBe(64)
+}))
+
+it('commits displacement before reentrant selection, cancellation and synchronous abort',()=>scenario((c,w,signal)=>{
+  const base=snapshot(panel),publish=vi.fn()
+  let release:()=>void=()=>{}
+  c.select(()=>base,view=>{
+    if(view)return
+    expect(c.select(()=>base,vi.fn()).status).toBe('retry')
+    release()
+    expect(c.select(()=>base,vi.fn()).status).toBe('admitted')
+    signal.abort()
+    expect(publish).toHaveBeenCalledWith(null)
+  },'overscan')
+  const late=w.onmessage
+  for(let i=0;i<63;i++)release=c.select(()=>({...base,revision:String(i)}),vi.fn())
+  c.select(()=>base,publish)
+  late({data:project(panel)})
+  expect(publish).toHaveBeenCalledExactlyOnceWith(null)
+  expect(c['jobs'].size+c['pending'].length+c['size']).toBe(0)
+}))
+
+it('drains synchronous reentrant results without recursive publication',()=>scenario(c=>{
+  let depth=0,peak=0,count=0
+  const base=snapshot('text')
+  function next(view:View|null){
+    if(!view)return
+    peak=Math.max(peak,++depth)
+    if(++count<64)c.select(()=>base,next)
+    depth--
+  }
+  c.select(()=>base,next)
+  expect([count,peak]).toEqual([64,1])
+}))
+
+it('withdraws shared authority before callbacks and misses on identical reauthorization',()=>scenario((c,w)=>{
+  const base=snapshot(panel),other=vi.fn()
+  let state=base
+  const exit=c.select(()=>state,view=>{
+    if(!view)expect(c['size']).toBe(0)
+  })
+  w.onmessage({data:project(panel)})
+  c.select(()=>Object.fromEntries(Object.entries(base).reverse()) as Snapshot,other)
+  expect(w.postMessage).toHaveBeenCalledOnce()
+  state={...base,html:false}
+  exit()
+  expect(other).toHaveBeenLastCalledWith(null)
+  expect(c['cache'].size).toBe(0)
+  state=base
+  c.select(()=>state,other)
+  expect(w.postMessage).toHaveBeenCalledTimes(2)
+  w.onmessage({data:project(panel)})
+  c.select(()=>({...base,consentGeneration:2}),other)
+  expect(w.postMessage).toHaveBeenCalledTimes(3)
+}))
+
+it('sweeps expired authority before admission even when timers are delayed',()=>scenario((c,w)=>{
+  const base=snapshot(panel),publish=vi.fn()
+  c.select(()=>base,publish)
+  w.onmessage({data:project(panel)})
+  vi.setSystemTime(base.expires+1)
+  c.select(()=>snapshot(panel),vi.fn())
+  expect(publish).toHaveBeenLastCalledWith(null)
+  expect(c['size']).toBe(0)
+  expect(w.postMessage).toHaveBeenCalledTimes(2)
+}))
+
+it('compares regex originals, decisions and projected text exactly at commit',()=>scenario((c,w)=>{
+  const display={kind:'regex' as const,text:panel,authorized:true,combined:true,decisionVersion:'a'}
+  const base={...snapshot('before'),display}
+  for(const change of [{source:'after'},{display:{...display,decisionVersion:'b'}},{display:{...display,text:'edited'}},
+    {session:'other'},{audience:'new'},{alternative:'swipe'},{accepted:false},{omp:true}]){
+    const publish=vi.fn()
+    let state=base
+    c.select(()=>state,publish)
+    state={...base,...change}
+    w.onmessage({data:project(panel)})
+    expect(publish).toHaveBeenCalledExactlyOnceWith(null)
+    expect(c['cache'].size).toBe(0)
+  }
+}))
+
+it('keeps only independently paired RP lines literal beside Markdown and rejected markup',()=>{
+  const prose='**intro**\r\n<system>🌙</system>\n<ooc>(aside)</ooc>\n<char>x</char>\n<narration>y</narration>\n'
+  const source=prose+panel+'\n<div CLASS="a" class="b">bad</div>\n'+panel
+  const parts=project(source) as Part[]
+  expect(parts.map(p=>p.kind)).toEqual(['narrative','panel','narrative','literal','narrative','panel'])
+  expect(parts[0]).toMatchObject({text:prose})
+  expect(parts.map(p=>source.slice(p.start,p.end)).join('')).toBe(source)
+  for(const marker of ['<system>x</ooc>','<char onclick="x">a</char>','<system>\n'+panel+'\n</system>',
+    '<ooc><script>x</script></ooc>','<div class="a" CLASS="b">x</div>']){
+    expect(project(marker)).toBe('markup')
+  }
 })

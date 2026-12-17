@@ -25,3 +25,5 @@ Owner approved experimental [native multi-agent overlay](LEAN_MULTI_AGENT.md) fo
 OBS-014.3B.3C IN_PROGRESS following owner confirmation on the existing feature branch.
 
 OBS-014.3B.3C BLOCKED on the existing feature branch. [Handoff](reports/codex/OBS-014.3B.3C-report.md) and [captures](../evidence/obs-014.3b.3c/INDEX.md). Clean b984fb7 passed 535 unit and 108 browser cases. Independent DNS/socket observation and denial plus manual accessibility review pending. No production activation or merge.
+
+OBS-014.3B.3D.1 IN_PROGRESS on the existing feature branch under the owner-authorized Lean v3.8 overlay.

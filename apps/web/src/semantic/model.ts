@@ -24,7 +24,7 @@ export function tagName(name:string):Tag {
 }
 
 export function fields(tag:Tag,input:Record<string,string>,classes?:Map<string,string>):Fields {
-  const out:Record<string,string>={}
+  const out:Record<string,string>=Object.create(null)
   for(const [key,value] of Object.entries(input)){
     check(typeof value==='string'&&!/[\x00-\x1f]/.test(value))
     check(key!=='style','style')
