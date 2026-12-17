@@ -4,3 +4,7 @@
 - [OBS-014.3B.3A](tasks/OBS-014.3B.3A.md) REVIEW_READY, Lean v3.7, branch feature/obs-014.3b.3a-feasibility from b8a641f. [Feasibility](../HYBRID_RENDERING_FEASIBILITY.md) and [handoff](reports/codex/OBS-014.3B.3A-report.md). Semantic fixtures pending approval. Inline styling blocked under inherited CSP. No dependency or policy change.
 - Automatic experimental local Regex display default off, explicit consent. Native containment deferred. HTML, prompt and general release activation blocked. OpenBot paused.
 - Seven external references recorded; Prompt Organizer reserved for future pipeline research.
+
+
+## Coordinator update
+OBS-014.3B.3A integrated PR #34 at 30a9fdf1c02a3c0c5c4ec6b12b8037211c30159e; reported experiments not independently reproduced. OBS-014.3B.3B AUTHORIZED per [contract](tasks/OBS-014.3B.3B.md), branch feature/obs-014.3b.3b-semantic-renderer from this main update. Exact parse5/entities retrieval and isolated prototype only. Production HTML, CSS policy changes, prompt activation and general release remain blocked. OpenBot paused.
