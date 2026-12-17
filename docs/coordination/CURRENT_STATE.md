@@ -37,3 +37,9 @@ OBS-014.3B.3D.2 BLOCKED. [Handoff](reports/codex/OBS-014.3B.3D.2-report.md). All
 OBS-014.3B.3D.3 IN_PROGRESS under the owner-approved passive experimental gate, Lean v3.8 solo.
 
 OBS-014.3B.3D.3 BLOCKED pending manual screen-reader and native zoom evidence. [Handoff](reports/codex/OBS-014.3B.3D.3-report.md). Clean a487dae passed 546 unit and 109 browser tests. D.2 remains failed and deferred for passive experimentation only. No activation or merge to main.
+
+## Experimental integration and CSS feasibility
+PR #35 merged the passive experiment. The D.3 BLOCKED entry above describes its handoff. Owner confirmation of manual checks is recorded in the PR per B.4A, exact AT version unavailable. D.2 remains FAILED/UNMET and deferred. No production approval.
+[OBS-014.3B.4A](tasks/OBS-014.3B.4A.md) IN_PROGRESS, Lean v3.7 solo on feature/obs-014.3b.4a-css-feasibility from b799ed24a780b914c802f01213f2593cd68c59e2 (dispatch supersedes contract base).
+
+OBS-014.3B.4A READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3B.4A-report.md) and [four captures](../evidence/obs-014.3b.4a/INDEX.md). Clean 49b0b1d passed quick and focused CSS checks. Shadow styling worked, frame inline CSS blocked. B.4B requires separate dispatch. No production activation or merge.
