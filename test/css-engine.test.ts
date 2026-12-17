@@ -47,3 +47,32 @@ it('retains neighboring declarations and bounds repeated rules',()=>{
   expect(s.sheet.match(/opacity/g)).toHaveLength(95)
   expect(s.inline).toEqual([[0,'width','80%',false]])
 })
+it('keeps nested selector specificity and maps attribute tokens across message panels',()=>{
+  const source='<style>@layer base,theme;@layer theme{[id="hero"]{--a:var(--b,var(--c,red));&:has(> [class~=badge]){color:var(--a)}}}</style><div>one</div>\nProse\n<section id="hero"><b class="badge">two</b></section>'
+  const parts=project(source,compile) as Part[]
+  expect(parts[1]).toMatchObject({text:'\nProse\n'})
+  for(const p of [parts[0],parts[2]])expect(p).toMatchObject({styling:{loss:false,sheet:expect.stringContaining('[id="i0"]{--ot-a:var(--ot-b,var(--ot-c,red));&:has(>[class~=c0]){color:var(--ot-a);}}')}})
+  expect(project('<div class="badge">next</div>',compile)).toEqual([expect.not.objectContaining({styling:expect.anything()})])
+})
+it.each([
+  'b{--a:var(--b);--b:var(--a)}',
+  'b{--a:var(--b,var(--c,image-set("/pixel" 1x)))}',
+  'b{--a:var(--b,var(--c,url(/pixel)))}',
+  'b{animation:var(--x)}','b{&:has(:host){color:red}}',
+  'b{&:has(:has(i)){color:red}}','b{&{&{&{&{color:red}}}}}',
+  '@layer x{b{&{--a:src("/pixel")}}}',String.raw`b{&:has(.\78){color:red}}`,
+  'b{'+Array.from({length:9},(_,i)=>'--a'+i+':var(--a'+(i+1)+') var(--a'+(i+1)+');').join('')+'}'
+])('bounds new grammar and rejects resource channels %#',css=>{
+  const s=style(css)
+  expect(s.loss).toBe(true)
+  expect(s.sheet).not.toMatch(/pixel|color:red/)
+})
+it('scopes inline and sheet animation names per panel including lists',()=>{
+  const source='<style>@keyframes glow{to{opacity:1}}div{animation:glow 1s ease,2s glow infinite}</style><div style="animation-name:glow">a</div>\n<div style="animation:1s glow">b</div>'
+  const parts=project(source,compile) as Part[]
+  for(const [i,p] of [parts[0],parts[2]].entries()){
+    if(p?.kind!=='panel')throw Error('panel')
+    expect(p.styling?.sheet.split('ot'+i+'-glow')).toHaveLength(4)
+    expect(p.styling?.inline[0]?.[2]).toContain('ot'+i+'-glow')
+  }
+})

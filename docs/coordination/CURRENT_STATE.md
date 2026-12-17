@@ -47,3 +47,6 @@ OBS-014.3B.4A READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3B.4A-report.md)
 OBS-014.3B.4A integrated PR #36. OBS-014.3B.4B IN_PROGRESS on feature/obs-014.3b.4b-css-engine from 8df8bf299278cd2dbc1419e6a20e8c0f2efcb4e5 per dispatch, Lean v3.7 solo.
 
 OBS-014.3B.4B READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3B.4B-report.md) and [four captures](../evidence/obs-014.3b.4b/INDEX.md). Clean be6b577 passed 573 unit and 111 browser cases. Experimental CSS subset only. D.2 remains deferred. No production activation or merge.
+
+
+PR #37 integrated. OBS-014.3B.5A IN_PROGRESS from 14521947033866f6d462077cfce30273880788ae on feature/obs-014.3b.5a-css-compatibility, Lean v3.7 solo.

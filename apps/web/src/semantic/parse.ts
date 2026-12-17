@@ -16,8 +16,8 @@ function attributes(list:readonly {name:string;value:string}[]){
 
 // Raw style tokens are consumed as data only and never become passive nodes.
 // Build directly from located tokens so recovery cannot consume surrounding prose.
-function island(input:string,budget:{nodes:number;tokens:number},classes:Map<string,string>,compiler?:typeof compile){
-  const blocks:string[]=[],inline:[number,string][]=[],ids=new Map<string,string>()
+function island(input:string,budget:{nodes:number;tokens:number},classes:Map<string,string>,ids:Map<string,string>,compiler?:typeof compile){
+  const blocks:string[]=[],inline:[number,string][]=[]
   let raw=false,index=0
   const token=()=>check(++budget.tokens<=limits.tokens,'limit')
   const node=()=>check(++budget.nodes<=limits.nodes,'limit')
@@ -78,8 +78,7 @@ function island(input:string,budget:{nodes:number;tokens:number},classes:Map<str
   })
   tokenizer.write(input,true)
   check(root&&end&&/^[ \t]*(?:\r|\n|$)/.test(input.slice(end)))
-  const styling=compiler&&(blocks.length||inline.length)?compiler(blocks,inline,classes,ids):undefined
-  return {root,end,styling}
+  return {root,end,blocks,inline}
 }
 
 function normalized(node:DefaultTreeAdapterMap['childNode']):Passive {
@@ -93,6 +92,8 @@ export function project(source:string,compiler?:typeof compile):Result {
   try{
     check(typeof source==='string'&&source.length<=limits.input&&bytes(source)<=limits.input,'limit')
     const parts:Part[]=[],classes=new Map<string,string>(),budget={nodes:0,tokens:0}
+    const ids=new Map<string,string>(),sheets:string[]=[]
+    const panels:{part:number;inline:[number,string][]}[]=[]
     let cursor=0,count=0
     function narrative(end:number){
       if(cursor<end)parts.push({kind:'narrative',start:cursor,end,text:source.slice(cursor,end)})
@@ -107,14 +108,16 @@ export function project(source:string,compiler?:typeof compile):Result {
       if(/^<(texto|action|thought|fala|pensamento|system|ooc|char|narration)>[^<>]*<\/\1>[ \t]*$/i.test(line))continue
       check(++count<=limits.islands,'limit')
       try{
-        const {root,end,styling}=island(input,budget,classes,compiler)
+        const {root,end,blocks,inline}=island(input,budget,classes,ids,compiler)
         check(!/(?:\r|\n)[ \t]*(?:`{3}|~{3})/.test(input.slice(0,end)))
         validateTree(root,{nodes:0})
         const parsed=parseFragment(serialize(root),{onParseError:reject})
         check(parsed.childNodes.length===1&&JSON.stringify(normalized(parsed.childNodes[0]!))===JSON.stringify(root))
         narrative(start)
         cursor=start+end
-        parts.push({kind:'panel',start,end:cursor,root,...(styling?{styling}:{})})
+        sheets.push(...blocks)
+        panels.push({part:parts.length,inline})
+        parts.push({kind:'panel',start,end:cursor,root})
       }catch(error){
         // Independent boundary proof for one simple, complete passive line.
         // No nested markup, quoted delimiters, raw text or parser recovery.
@@ -127,6 +130,12 @@ export function project(source:string,compiler?:typeof compile):Result {
       }
     }
     narrative(source.length)
+    // Resolve selectors only after all balanced panels in this message are known.
+    if(compiler)for(const [index,{part,inline}] of panels.entries()){
+      const p=parts[part]!
+      if(p.kind==='panel'&&(sheets.length||inline.length))
+        parts[part]={...p,styling:compiler(sheets,inline,classes,ids,index)}
+    }
     receive(source,parts,!!compiler)
     return parts
   }catch(error){return error==='limit'||error==='style'?error:'markup'}

@@ -440,3 +440,30 @@ it('invalidates CSS grants synchronously across subsequent selections',()=>scena
   c.select(()=>state,publish)
   expect(w.postMessage).toHaveBeenLastCalledWith(panel)
 }))
+
+it('allows temporary remount but permanently revokes mounted, cached and pending CSS',()=>scenario((c,w)=>{
+  const base=snapshot(panel),cssGrant=c.grantCss(base)!
+  const state={...base,cssGrant},publish=vi.fn()
+  c.select(()=>state,publish)()
+  c.select(()=>state,publish)
+  expect(w.postMessage).toHaveBeenLastCalledWith({source:panel})
+  w.onmessage({data:project(panel)})
+  const sibling=vi.fn()
+  c.select(()=>state,sibling)
+  expect(sibling).toHaveBeenCalledOnce()
+  c.revokeCss(cssGrant)
+  expect(publish).toHaveBeenLastCalledWith(null)
+  expect(sibling).toHaveBeenLastCalledWith(null)
+  c.select(()=>state,publish)()
+  expect(w.postMessage).toHaveBeenLastCalledWith(panel)
+  const fresh=c.grantCss(base)!
+  c.select(()=>({...base,cssGrant:fresh}),publish)
+  expect(w.postMessage).toHaveBeenLastCalledWith({source:panel})
+  const late=w.onmessage
+  c.revokeCss(fresh)
+  publish.mockClear()
+  late({data:project(panel)})
+  expect(publish).not.toHaveBeenCalled()
+  c.select(()=>state,publish)
+  expect(w.postMessage).toHaveBeenLastCalledWith(panel)
+}))
