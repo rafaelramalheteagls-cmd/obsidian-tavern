@@ -1,3 +1,4 @@
+import {RegexConsent} from './regex-consent.ts'
 import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
 import Fastify, { type FastifyRequest, type FastifyReply } from 'fastify'
@@ -40,7 +41,7 @@ import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 const secret = ()=>randomBytes(24).toString('hex')
-type Session = { owner:string; csrf:string; expires:number }
+type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
   tokenizers:readonly LocalTokenizer[]=[]) {
   const profiles=dataRoot ? new Profiles(dataRoot) : undefined
@@ -134,7 +135,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     code=''
     const token=secret()
     access?.pair(hash(token))
-    sessions.set(token,{owner:hash(token),csrf:secret(),expires:Date.now()+12*3600000})
+    sessions.set(token,{owner:hash(token),csrf:secret(),expires:Date.now()+12*3600000,regex:new RegexConsent(repo)})
     res.header('set-cookie','ot='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200')
     onPaired?.()
     return {paired:true}
@@ -174,6 +175,10 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
           try{body=readJson(bytes,bodyLimit)}catch{return done(Error('invalid-request'))}
           done(null,body)
         })
+        simulation.post('/engine/regex/consent',{bodyLimit:4096},async req=>{
+          ensure(req.url==='/api/engine/regex/consent','invalid-request')
+          return session(req).regex.request(req.body)
+        })
         simulation.post('/engine/regex/simulate',{bodyLimit},async(req,res)=>{
           ensure(req.url==='/api/engine/regex/simulate','invalid-request')
           const controller=new AbortController()
@@ -211,7 +216,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const old=session(req)
       const token=secret(), csrf=secret()
       for(const [k,v] of sessions) if(v===old) sessions.delete(k)
-      sessions.set(token,{owner:old.owner,csrf,expires:Date.now()+12*3600000})
+      sessions.set(token,{owner:old.owner,csrf,expires:Date.now()+12*3600000,regex:new RegexConsent(repo)})
       res.header('set-cookie','ot='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200')
       return {csrf}
     })

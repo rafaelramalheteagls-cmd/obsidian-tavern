@@ -9,6 +9,14 @@ export * from './inspector.ts'
 
 export const id = z.string().regex(/^[a-zA-Z0-9-]{1,80}$/)
 export const guard = z.strictObject({ branch: id, head: id, epoch: z.int().nonnegative() })
+export const regexDisplayScope=z.strictObject({
+  session:id,configuration:id,guard,preset:id,revision:id,profile:z.literal('regex-display-v1')
+})
+export const regexDisplayConsent=z.union([
+  z.strictObject({action:z.literal('inspect'),branch:id}),
+  z.strictObject({action:z.enum(['grant','revoke']),scope:regexDisplayScope,expected:z.uuid()})
+])
+export type RegexDisplayScope=z.infer<typeof regexDisplayScope>
 export const policy = z.enum(['disabled', 'transient', 'debug', 'persisted', 'provider-required'])
 export const locale = z.enum(['en', 'pt-BR'])
 

@@ -1,0 +1,126 @@
+import {engineFixture} from '../../test/fixtures/engine-reference.ts'
+import {expect,test,vi} from 'vitest'
+import {MemoryRepository} from '@tavern/database'
+import {move} from '@tavern/core'
+import {Narrative} from './src/index.ts'
+import {EngineManager} from './src/engine.ts'
+import {openLocal} from './src/http.ts'
+import {RegexConsent} from './src/regex-consent.ts'
+import * as service from './src/regex-service.ts'
+
+function setup(){
+  const repo=new MemoryRepository(),engine=new EngineManager(repo),app=new Narrative(repo,()=>42)
+  const initial=engine.create({name:'Harbor'})
+  const create={name:'Light',pattern:'lamp',replacement:'star',flags:'gu',enabled:true,min:null,max:3,placement:[2],edit:false}
+  const {base}=engine.saveRegex({base:initial.base,remove:[],rows:[{create}]})
+  const bind=(target:string,pin:typeof base|null)=>engine.bind({kind:'session',target,
+    expected:app.view(target).configuration!.id,binding:pin&&{...pin,order:engine.read(pin).draft.orders[0]!.id,strategy:'native'}})
+  const branch=app.createSession('owner',{key:'first',title:'Harbor'})
+  bind(branch,base)
+  const consent=new RegexConsent(repo)
+  const inspect=(id=branch)=>consent.request({action:'inspect',branch:id})
+  const change=(view:ReturnType<typeof inspect>,action='grant')=>consent.request({action,scope:view.scope,expected:view.version})
+  return {repo,app,engine,base,bind,branch,inspect,change,consent}
+}
+
+test('dormant display consent never runs rules, changes plans, pins or canonical state, or survives pairing',()=>{
+  const {repo,engine,base,branch,inspect,change}=setup()
+  const preview=()=>engine.preview({base,order:'default',strategy:'native',mode:'normal',group:false})
+  const before=[repo.read(),repo.readPresets(),preview()]
+  const run=vi.spyOn(service,'runDisplay')
+  try{
+    const off=inspect()
+    expect(off).toMatchObject({dormant:true,granted:false,scope:{...base,session:branch,profile:'regex-display-v1'}})
+    const on=change(off)
+    expect(on.granted).toBe(true)
+    expect(inspect()).toEqual(on)
+    expect(new RegexConsent(repo).request({action:'inspect',branch}).granted).toBe(false)
+    const revoked=change(on,'revoke')
+    expect(revoked.granted).toBe(false)
+    expect(()=>change(off)).toThrow('stale')
+    expect(()=>change(on)).toThrow('stale')
+    expect(change(revoked).version).not.toBe(on.version)
+    expect([repo.read(),repo.readPresets(),preview()]).toEqual(before)
+    expect(run).not.toHaveBeenCalled()
+  }finally{run.mockRestore()}
+})
+
+test('rejects foreign scopes, privileges and stale guards and never inherits on forks or other sessions',()=>{
+  const {repo,app,base,branch,bind,inspect,change,consent}=setup()
+  const on=change(inspect()),scope=on.scope!,guard=scope.guard
+  const other=app.createSession('owner',{key:'second',title:'Harbor'})
+  expect(inspect(other).scope).toBeNull()
+  bind(other,base)
+  const fork=app.execute('owner',{op:'fork',key:'fork',guard,target:guard.head})
+  for(const id of [other,fork]){
+    const fresh=inspect(id)
+    expect(fresh.granted).toBe(false)
+    expect(()=>consent.request({action:'grant',expected:on.version,scope:fresh.scope})).toThrow('stale')
+  }
+  for(const patch of [{session:other},{configuration:'foreign'},{preset:'foreign'},{revision:'foreign'},
+    {guard:{...guard,head:'foreign'}},{guard:{...guard,epoch:1}},{profile:'synthetic-display-v2'},{prompt:true}]){
+    expect(()=>consent.request({action:'grant',scope:{...scope,...patch},expected:on.version})).toThrow()
+  }
+  expect(inspect()).toEqual(on)
+  repo.write(state=>move(state,guard,guard.head))
+  expect(()=>change(on)).toThrow('stale')
+  expect(inspect().granted).toBe(false)
+})
+
+test('repinning, saving and importing cannot transfer a grant or move a historical pin',()=>{
+  const {engine,base,branch,bind,inspect,change}=setup()
+  const first=change(inspect())
+  bind(branch,null)
+  bind(branch,base)
+  expect(()=>change(first)).toThrow('stale')
+  expect(inspect().granted).toBe(false)
+  const on=change(inspect()),pins=engine.bindings()
+  const next=engine.saveRegex({base,rows:[],remove:engine.inspectRegex(base).rules.map(rule=>rule.id)})
+  expect(()=>change(on)).toThrow('stale')
+  expect(inspect()).toMatchObject({scope:null,granted:false})
+  expect(engine.bindings()).toEqual(pins)
+  bind(branch,next.base)
+  expect(inspect().granted).toBe(false)
+  change(inspect())
+  const {ticket}=engine.stage('owner',engineFixture)
+  const imported=engine.confirm('owner',{ticket,name:'Imported'})
+  expect(inspect().granted).toBe(true)
+  bind(branch,imported.base)
+  expect(inspect().granted).toBe(false)
+})
+
+test('paired loopback protects consent, rejects ambiguous bodies and serializes competing updates',async()=>{
+  const {repo,branch}=setup()
+  const host=await openLocal(repo,undefined,false)
+  try{
+    const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
+    const post=(body:unknown,path='engine/regex/consent')=>fetch(host.origin+'/api/'+path,
+      {method:'POST',headers,body:typeof body==='string'?body:JSON.stringify(body)})
+    const query={action:'inspect',branch}
+    expect((await post(query)).status).toBe(401)
+    const pair=await post({code:host.link.split('=')[1]},'pair')
+    headers.cookie=pair.headers.get('set-cookie')!.split(';')[0]!
+    expect((await post(query)).status).toBe(403)
+    headers['x-csrf']=(await (await fetch(host.origin+'/api/session',{headers})).json()).csrf
+    const off=await (await post(query)).json()
+    const grant={action:'grant',scope:off.scope,expected:off.version}
+    const csrf=headers['x-csrf']!
+    headers['x-csrf']='wrong'
+    expect((await post(grant)).status).toBe(403)
+    headers['x-csrf']=csrf
+    expect((await post('{"action":"revoke",'+JSON.stringify(grant).slice(1))).status).toBe(400)
+    const responses=await Promise.all([post(grant),post(grant)])
+    expect(responses.map(r=>r.status).sort()).toEqual([200,409])
+    const on=await (await post(query)).json()
+    expect(on.granted).toBe(true)
+    expect((await (await post({...grant,action:'revoke',expected:on.version})).json()).granted).toBe(false)
+    expect((await post(grant)).status).toBe(409)
+    const fresh=await (await post(query)).json()
+    expect((await post({...grant,expected:fresh.version})).status).toBe(200)
+    const renewed=await post({},'renew')
+    expect((await post(query)).status).toBe(401)
+    headers.cookie=renewed.headers.get('set-cookie')!.split(';')[0]!
+    headers['x-csrf']=(await renewed.json()).csrf
+    expect((await (await post(query)).json()).granted).toBe(false)
+  }finally{await host.close()}
+})
