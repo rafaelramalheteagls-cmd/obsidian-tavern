@@ -232,3 +232,7 @@ Retain narrative and native OMP. Evaluate opaque sandbox documents for passive p
 ## 2026-12-17 · Passive panel feasibility (OBS-014.3B.3A)
 
 Keep opaque semantic fixtures as the next candidate pending owner approval. Chromium blocked inline CSS and attempted navigation even for a fragment. Require separate review of styled delivery while retaining broad CSS as the goal. [Evidence and proposed pins](HYBRID_RENDERING_FEASIBILITY.md)
+
+## 2026-12-17 · Semantic islands experiment (OBS-014.3B.3B)
+
+Pin parse5 7.1.2 with entities 4.5.0 for an isolated worker only. Share one checked projection between DOM construction and opaque sandbox experiments. Keep narrative in React. Neither adapter is selected for production. Changes to parser versions require rechecking the tokenizer API, notices, limits and browser equivalence. [Revised scope](coordination/tasks/OBS-014.3B.3B.md)
