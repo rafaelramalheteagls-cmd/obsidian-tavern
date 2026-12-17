@@ -236,3 +236,7 @@ Keep opaque semantic fixtures as the next candidate pending owner approval. Chro
 ## 2026-12-17 · Semantic islands experiment (OBS-014.3B.3B)
 
 Pin parse5 7.1.2 with entities 4.5.0 for an isolated worker only. Share one checked projection between DOM construction and opaque sandbox experiments. Keep narrative in React. Neither adapter is selected for production. Changes to parser versions require rechecking the tokenizer API, notices, limits and browser equivalence. [Revised scope](coordination/tasks/OBS-014.3B.3B.md)
+
+## 2026-12-17 · CSS feasibility (OBS-014.3B.4A)
+
+Use CSSTree 3.1.0 with the locked source-map-js 1.3.0 for the isolated test only. Structural selector and value checks justify its larger measured bundle over PostCSS core. Shadow CSSOM worked under the host CSP. The frame remains semantic-only. No production parser, backend or permanent CSS restrictions selected. [Evidence](evidence/obs-014.3b.4a/INDEX.md)
