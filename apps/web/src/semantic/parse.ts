@@ -59,11 +59,11 @@ export function project(source:string):Result {
     }
     for(const start of candidates(source)){
       if(start<cursor)continue
-      check(++count<=limits.islands,'limit')
       const input=source.slice(start)
-      const line=input.split(/[\r\n]/,1)[0]!
+      const line=/^[^\r\n]*/.exec(input)![0]
       // A bare role-play marker is prose. Never skip an HTML container.
       if(/^<(?:texto|action|thought|fala|pensamento)>[^<>]*$/i.test(line))continue
+      check(++count<=limits.islands,'limit')
       try{
         const {root,end}=island(input,budget,classes)
         check(!/(?:\r|\n)[ \t]*(?:`{3}|~{3})/.test(input.slice(0,end)))
@@ -78,7 +78,7 @@ export function project(source:string):Result {
         // No nested markup, quoted delimiters, raw text or parser recovery.
         if((error!=='markup'&&error!=='style')||
           !/^<(div|p|section|article|meter|progress)(?: +[a-z-]+="[^"<>]*")*>[^<>]*<\/\1> *$/i.test(line)||
-          !input.slice(line.length).trim())throw error
+          !start&&!input.slice(line.length).trim())throw error
         narrative(start)
         cursor=start+line.length
         parts.push({kind:'literal',start,end:cursor,text:line,reason:error})

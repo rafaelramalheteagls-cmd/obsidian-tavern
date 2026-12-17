@@ -21,13 +21,15 @@ async function show(states:Snapshot[],backend:'shadow'|'frame'){
   views=[]
   render(backend)
   const start=performance.now()
+  let loading=true
   await Promise.all(states.map((state,i)=>new Promise<void>(resolve=>{
     exits.push(controller.select(()=>state,view=>{
-      if(view)views[i]=view
+      if(view){views[i]=view;if(!loading)render(backend)}
       else {delete views[i];if(!replacing)render(backend)}
       resolve()
     }))
   })))
+  loading=false
   const parsed=performance.now()
   render(backend)
   const height=document.body.offsetHeight

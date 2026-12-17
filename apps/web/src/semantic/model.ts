@@ -110,9 +110,10 @@ export function* candidates(source:string){
   let fence=''
   for(const match of source.matchAll(/[^\r\n]+/g)){
     const line=match[0].replace(/^ {0,3}/,'')
-    const run=/^(\x60{3,}|~{3,})/.exec(line)?.[0]
+    const content=line.replace(/^(?:(?:>|[-+*]|\d{1,9}[.)])[ \t]+)+/,'')
+    const run=/^(\x60{3,}|~{3,})/.exec(content)?.[0]
     if(fence){
-      if(run?.startsWith(fence)&&!line.slice(run.length).trim())fence=''
+      if(run?.startsWith(fence)&&!content.slice(run.length).trim())fence=''
     }else if(run)fence=run
     else if(/^<[a-z]/i.test(line))yield match.index+match[0].length-line.length
   }

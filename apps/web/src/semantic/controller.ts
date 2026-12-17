@@ -27,20 +27,32 @@ export class ProjectionWindow {
   private size=0
   private active:Job|undefined
   private worker:Worker|undefined
+  private suspended=false
   private watchdog:number|undefined
   constructor(signal:AbortSignal,private create=()=>new Worker(new URL('./worker.ts',import.meta.url),{type:'module'})){
     this.signal=signal
     if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
-      if(document.hidden)this.invalidate()
+      if(document.hidden&&!this.suspended){
+        this.suspended=true
+        this.clearWork()
+        for(const job of [...this.jobs])if(this.jobs.has(job))job.publish(null)
+      }else if(!document.hidden&&this.suspended){
+        this.suspended=false
+        this.pending=[...this.jobs].sort((a,b)=>Number(a.priority==='overscan')-Number(b.priority==='overscan'))
+        this.pump()
+      }
     },{signal})
     signal.addEventListener('abort',this.invalidate,{once:true})
   }
   private signal:AbortSignal
-  invalidate=()=>{
+  private clearWork(){
     this.stop()
     for(const entry of this.cache.values())clearTimeout(entry.expiry)
     this.cache.clear();this.size=0
     this.pending=[]
+  }
+  invalidate=()=>{
+    this.clearWork()
     const jobs=[...this.jobs]
     this.jobs.clear()
     for(const job of jobs){clearTimeout(job.timer);job.publish(null)}
@@ -56,7 +68,12 @@ export class ProjectionWindow {
     if(this.signal.aborted||typeof document!=='undefined'&&document.hidden||!eligible(s)){publish(null);return ()=>{}}
     const source=s.display.kind==='original'?s.source:s.display.text
     // Only eligible rows may enter either lane. Overload is explicit.
+    if(this.jobs.size>=64&&priority==='visible'){
+      const extra=[...this.jobs].find(j=>j.priority==='overscan')
+      if(extra)this.cancel(extra)
+    }
     if(this.jobs.size>=64){publish(null);throw new RangeError('Projection capacity exceeded')}
+    if(this.signal.aborted||this.suspended){publish(null);return ()=>{}}
     const job:Job={read,publish,key:identity(s),source,priority,
       timer:window.setTimeout(()=>this.cancel(job),Math.min(2147483647,s.expires-Date.now()))}
     this.jobs.add(job)
@@ -110,7 +127,7 @@ export class ProjectionWindow {
     this.pump()
   }
   private pump(){
-    if(this.active)return
+    if(this.active||this.suspended)return
     const job=this.pending.shift()
     if(!job||!this.fresh(job))return
     this.active=job
@@ -131,10 +148,10 @@ export class ProjectionWindow {
     }
     try{
       const worker=this.worker??=this.create()
-      worker.onerror=e=>{e.preventDefault();fail('unavailable')}
-      worker.onmessageerror=()=>fail('unavailable')
+      worker.onerror=e=>{e.preventDefault();if(this.worker===worker)fail('unavailable')}
+      worker.onmessageerror=()=>{if(this.worker===worker)fail('unavailable')}
       worker.onmessage=e=>{
-        if(this.active!==job)return
+        if(this.worker!==worker||this.active!==job)return
         let result:Result
         try{result=receive(source,e.data)}catch{return fail('unavailable')}
         this.finish(job,result)

@@ -18,8 +18,14 @@ it('preserves UTF-16 ranges, protected examples, unclosed fences and exact sourc
   }
   expect(project('<div>&lt;script&gt; &amp; **x**</div>')).toMatchObject([{root:{children:['<script> & **x**']}}])
 })
-it.each(hostile.map((s,i)=>[i,s] as const))('denies hostile fixture %i atomically',(_,s)=>{
-  expect(['markup','style']).toContain(project(panel+'\n'+s))
+it.each(hostile.map((s,i)=>[i,s] as const))('denies hostile fixture %i without activating rejected markup',(_,s)=>{
+  const result=project(panel+'\n'+s)
+  if(typeof result==='string')expect(['markup','style']).toContain(result)
+  else{
+    expect(result.map(p=>p.kind)).toEqual(['panel','narrative','literal'])
+    expect(result[2]).toMatchObject({text:s})
+    expect(result[0]).toMatchObject({end:panel.length})
+  }
 })
 
 const rows=(n:number,m:number)=>'<table><tbody>'+('<tr>'+'<td></td>'.repeat(m)+'</tr>').repeat(n)+'</tbody></table>'
@@ -166,9 +172,11 @@ it('prioritizes visible work, drains row thirteen and withdraws only expired or 
     doc.dispatchEvent(new Event('visibilitychange'))
     expect(callbacks[13]).toHaveBeenLastCalledWith(null)
     doc.hidden=false
-    c.select(()=>rows[2]!,callbacks[2]!)
+    rows[4]={...rows[4]!,revision:'edited'}
     doc.dispatchEvent(new Event('visibilitychange'))
+    expect(worker.postMessage).toHaveBeenLastCalledWith(rows[2]!.source)
     worker.onmessage({data:project(rows[2]!.source)})
+    expect(callbacks[4]).toHaveBeenLastCalledWith(null)
     expect(callbacks[2]).toHaveBeenLastCalledWith(expect.objectContaining({original:rows[2]!.source}))
     signal.abort()
     expect(callbacks[2]).toHaveBeenLastCalledWith(null)
@@ -191,5 +199,24 @@ it('refreshes LRU on hits and never shares identical text across sessions or edi
     }
     for(let i=0;i<32;i++)run(i,true)
     run(0,false);run(32,true);run(0,false);run(1,true);run(0,true,'other')
+  }finally{signal.abort();vi.unstubAllGlobals()}
+})
+
+it('keeps list fences and repeated role-play markers outside the island budget',()=>{
+  const source='- ```html\n  '+panel+'\n  ```\n'+'<texto> hi\n'.repeat(12)+panel
+  expect(project(source)).toMatchObject([{kind:'narrative'},{kind:'panel',start:source.lastIndexOf(panel)}])
+})
+
+it('admits visible rows over retained overscan at capacity',()=>{
+  vi.stubGlobal('window',globalThis)
+  const signal=new AbortController()
+  try{
+    const c=new ProjectionWindow(signal.signal)
+    const row=snapshot('prose')
+    const offscreen=vi.fn(),visible=vi.fn()
+    for(let i=0;i<64;i++)c.select(()=>row,offscreen,'overscan')
+    c.select(()=>row,visible)
+    expect(offscreen).toHaveBeenLastCalledWith(null)
+    expect(visible).toHaveBeenCalledWith(expect.objectContaining({original:'prose'}))
   }finally{signal.abort();vi.unstubAllGlobals()}
 })
