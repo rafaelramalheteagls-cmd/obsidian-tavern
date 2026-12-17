@@ -1,4 +1,5 @@
-import {Tokenizer,parseFragment,type Token,type DefaultTreeAdapterMap} from 'parse5'
+import type {compile} from './css.ts'
+import {Tokenizer,TokenizerMode,parseFragment,type Token,type DefaultTreeAdapterMap} from 'parse5'
 import {bytes,candidates,check,fields,limits,receive,serialize,tagName,validateTree,type ElementData,type Part,type Passive,type Result} from './model.ts'
 
 const reject=():never=>{throw 'markup'}
@@ -13,15 +14,19 @@ function attributes(list:readonly {name:string;value:string}[]){
   return out
 }
 
-// The accepted grammar contains no raw text, foreign content or optional ends.
+// Raw style tokens are consumed as data only and never become passive nodes.
 // Build directly from located tokens so recovery cannot consume surrounding prose.
-function island(input:string,budget:{nodes:number;tokens:number},classes:Map<string,string>){
+function island(input:string,budget:{nodes:number;tokens:number},classes:Map<string,string>,compiler?:typeof compile){
+  const blocks:string[]=[],inline:[number,string][]=[],ids=new Map<string,string>()
+  let raw=false,index=0
   const token=()=>check(++budget.tokens<=limits.tokens,'limit')
   const node=()=>check(++budget.nodes<=limits.nodes,'limit')
   const stack:Array<ElementData & {children:Passive[]}>=[]
   let root:ElementData|undefined,end=0
   function characters({chars}:Token.CharacterToken){
     token()
+    if(raw){blocks[blocks.length-1]+=chars;return}
+    if(!stack.length&&blocks.length&&!chars.trim())return
     const parent=stack.at(-1)??reject()
     const last=parent.children.at(-1)
     if(typeof last==='string')parent.children[parent.children.length-1]=last+chars
@@ -34,8 +39,31 @@ function island(input:string,budget:{nodes:number;tokens:number},classes:Map<str
       token();node()
       check(stack.length<limits.depth,'limit')
       check(!t.selfClosing)
+      if(compiler&&t.tagName==='style'){
+        check(!t.attrs.length&&!stack.some(n=>n.tag==='pre'||n.tag==='code'))
+        raw=true
+        blocks.push('')
+        tokenizer.state=TokenizerMode.RAWTEXT
+        return
+      }
       const tag=tagName(t.tagName)
-      const attrs=fields(tag,attributes(t.attrs),classes)
+      const input=attributes(t.attrs)
+      let id:string|undefined
+      if(compiler){
+        if(input.style!==undefined){
+          inline.push([index,input.style])
+          delete input.style
+        }
+        if(input.id!==undefined){
+          check(/^[a-zA-Z_-][\w-]{0,63}$/.test(input.id))
+          if(!ids.has(input.id))ids.set(input.id,'i'+ids.size)
+          id=ids.get(input.id)!
+          delete input.id
+        }
+      }
+      index++
+      const safe=fields(tag,input,classes)
+      const attrs=id?{...safe,id}:safe
       const item={tag,attrs,children:[] as Passive[]}
       if(!stack.length)root=item
       else stack.at(-1)!.children.push(item)
@@ -43,13 +71,15 @@ function island(input:string,budget:{nodes:number;tokens:number},classes:Map<str
     },
     onEndTag(t){
       token()
+      if(raw){check(t.tagName==='style');raw=false;return}
       check(stack.pop()?.tag===t.tagName&&t.location)
       if(!stack.length){end=t.location.endOffset;tokenizer.pause()}
     }
   })
   tokenizer.write(input,true)
   check(root&&end&&/^[ \t]*(?:\r|\n|$)/.test(input.slice(end)))
-  return {root,end}
+  const styling=compiler&&(blocks.length||inline.length)?compiler(blocks,inline,classes,ids):undefined
+  return {root,end,styling}
 }
 
 function normalized(node:DefaultTreeAdapterMap['childNode']):Passive {
@@ -59,7 +89,7 @@ function normalized(node:DefaultTreeAdapterMap['childNode']):Passive {
     children:node.childNodes.map(normalized)}
 }
 
-export function project(source:string):Result {
+export function project(source:string,compiler?:typeof compile):Result {
   try{
     check(typeof source==='string'&&source.length<=limits.input&&bytes(source)<=limits.input,'limit')
     const parts:Part[]=[],classes=new Map<string,string>(),budget={nodes:0,tokens:0}
@@ -77,14 +107,14 @@ export function project(source:string):Result {
       if(/^<(texto|action|thought|fala|pensamento|system|ooc|char|narration)>[^<>]*<\/\1>[ \t]*$/i.test(line))continue
       check(++count<=limits.islands,'limit')
       try{
-        const {root,end}=island(input,budget,classes)
+        const {root,end,styling}=island(input,budget,classes,compiler)
         check(!/(?:\r|\n)[ \t]*(?:`{3}|~{3})/.test(input.slice(0,end)))
         validateTree(root,{nodes:0})
         const parsed=parseFragment(serialize(root),{onParseError:reject})
         check(parsed.childNodes.length===1&&JSON.stringify(normalized(parsed.childNodes[0]!))===JSON.stringify(root))
         narrative(start)
         cursor=start+end
-        parts.push({kind:'panel',start,end:cursor,root})
+        parts.push({kind:'panel',start,end:cursor,root,...(styling?{styling}:{})})
       }catch(error){
         // Independent boundary proof for one simple, complete passive line.
         // No nested markup, quoted delimiters, raw text or parser recovery.
@@ -97,7 +127,7 @@ export function project(source:string):Result {
       }
     }
     narrative(source.length)
-    receive(source,parts)
+    receive(source,parts,!!compiler)
     return parts
   }catch(error){return error==='limit'||error==='style'?error:'markup'}
 }
