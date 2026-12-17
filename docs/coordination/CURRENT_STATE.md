@@ -11,3 +11,6 @@ OBS-014.3B.3A integrated PR #34 at 30a9fdf1c02a3c0c5c4ec6b12b8037211c30159e; rep
 
 ## Hydrogen review amendment
 B.3B remains AUTHORIZED from this updated main under revised task contract: shared semantic projection and two small experimental adapters, no production selection. Independent review preserved in docs/research/HYDROGEN_RENDERER_REVIEW.md. Previous base SHA superseded. CSS and active widgets remain blocked.
+
+## Implementation review
+B.3B BLOCKED, tested 453872ef4468a3ed77bc5b6d0ad2cb1b7db84841, 530 Vitest + 108 Playwright reported; independent network and manual accessibility evidence pending. No merge. Hydrogen review preserved in docs/research/HYDROGEN_IMPLEMENTATION_REVIEW.md. B.3C prepared per [contract](tasks/OBS-014.3B.3C.md), continue existing feature branch after quota renewal confirmation. No production HTML/CSS activation.
