@@ -38,6 +38,50 @@ function inspect(container:Element):Passive {
   return read(parent.firstChild!)
 }
 
+const launch=(port:number,netlog:string,control=false)=>chromium.launch({
+  headless:control||process.env.SEMANTIC_MANUAL!=='1',
+  ...(process.env.TAVERN_CHROMIUM?{executablePath:process.env.TAVERN_CHROMIUM}:{}),
+  args:['--disable-background-networking',
+    // The wildcard also blocks the proxy itself. Exempt only numeric loopback
+    // in the separate browser that never loads renderer content.
+    '--host-resolver-rules=MAP * ~NOTFOUND'+(control?', EXCLUDE 127.0.0.1':''),
+    '--proxy-server=http://127.0.0.1:'+port,'--proxy-bypass-list=<-loopback>','--log-net-log='+netlog]
+})
+
+test('isolated loopback network controls',async()=>{
+  const netlog=resolve('.tmp/verification/control-netlog.json')
+  let rejected=false
+  const proxy=createServer(socket=>{
+    socket.on('error',()=>socket.destroy())
+    socket.once('data',data=>{
+      if(data.toString().startsWith('GET '+origin+'/reject '))rejected=true
+      socket.destroy()
+    })
+  })
+  proxy.listen(0,'127.0.0.1')
+  await once(proxy,'listening')
+  try{
+    const address=proxy.address()
+    if(!address||typeof address==='string')throw Error('missing listener')
+    const browser=await launch(address.port,netlog,true)
+    try{
+      const page=await browser.newPage()
+      let intercepted=0
+      await page.context().route('**/*',route=>{intercepted++;return route.abort()})
+      await expect(page.goto(origin+'/intercept')).rejects.toThrow()
+      expect(intercepted).toBe(1)
+      // Speculative connections may precede interception. Check the actual request.
+      await page.context().unrouteAll()
+      await expect(page.goto(origin+'/reject')).rejects.toThrow()
+      expect(rejected).toBe(true)
+    }finally{await browser.close()}
+    const log=JSON.parse(readFileSync(netlog,'utf8'))
+    expect(log.events.some((e:{type:number;params?:{address_list?:string[]}})=>
+      e.type===log.constants.logEventTypes.TCP_CONNECT&&
+      e.params?.address_list?.includes('127.0.0.1:'+address.port))).toBe(true)
+  }finally{proxy.close()}
+})
+
 for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
   test(backend+' at '+width,async({},info)=>{
     test.setTimeout(90000)
@@ -50,11 +94,7 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
     await once(deny,'listening')
     const address=deny.address()
     if(!address||typeof address==='string')throw Error('missing listener')
-    const browser=await chromium.launch({
-      ...(process.env.TAVERN_CHROMIUM?{executablePath:process.env.TAVERN_CHROMIUM}:{}),
-      args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND',
-        '--proxy-server=http://127.0.0.1:'+address.port,'--proxy-bypass-list=<-loopback>','--log-net-log='+netlog]
-    })
+    const browser=await launch(address.port,netlog)
     const metrics:unknown[]=[browser.version(),sizes]
     try{
       const context=await browser.newContext({viewport:{width,height:800},hasTouch:width===320,
@@ -93,6 +133,11 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
       const target=(i:number)=>frame?page.frameLocator('iframe').nth(i).locator('body'):hosts.nth(i)
       for(const locale of ['en','pt-BR'] as const){
         const source=story(locale==='pt-BR')
+        if(process.env.SEMANTIC_MANUAL==='1'){
+          test.setTimeout(0)
+          await show([{...snapshot(source),locale,expires:Date.now()+900000}])
+          await page.pause()
+        }
         const row={...snapshot(source),locale}
         const {results,parse,mount}=await show([row])
         const parts=results[0]!
@@ -112,8 +157,19 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
         const height=()=>hosts.last().evaluate(e=>e.clientHeight)
         const before=await height()
         const summary=target(1).locator('summary').first()
+        const pt=locale==='pt-BR'
+        await expect(summary).toHaveText(pt?'Inventário':'Inventory')
+        await expect(target(1).getByRole('table')).toHaveCount(0)
         await summary.focus()
         await page.keyboard.press('Enter')
+        await expect(summary).toBeFocused()
+        const table=target(1).getByRole('table')
+        await expect(table.getByRole('columnheader')).toHaveText(['Item',pt?'Qtd.':'Qty.'])
+        await expect(table.getByRole('row')).toHaveCount(20)
+        await expect(table.getByRole('cell')).toHaveCount(38)
+        await page.keyboard.press('Space')
+        await expect(table).toHaveCount(0)
+        await page.keyboard.press('Space')
         await expect(target(1).locator('table')).toBeVisible()
         const after=await height()
         if(frame)expect(after).toBe(before)
@@ -156,6 +212,16 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
             path:'docs/evidence/obs-014.3b.3c/'+backend+'-'+width+'-'+locale+'-'+zoom+'.png'})
         }
         await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:1})
+        // Equivalent CSS viewport at 200% and 400% of a 1280px desktop.
+        if(width===1024){
+          for(const w of [640,320]){
+            await page.setViewportSize({width:w,height:Math.round(w*.75)})
+            expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+            expect(await target(1).evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
+            await expect(table.getByRole('cell').last()).toBeVisible()
+          }
+          await page.setViewportSize({width,height:800})
+        }
         await summary.focus()
         if(frame){
           await page.keyboard.press('Tab')
@@ -221,7 +287,11 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
       expect(start).toBeTruthy()
       const counts=Object.fromEntries(['TCP_CONNECT','UDP_CONNECT','HOST_RESOLVER_MANAGER_REQUEST','DNS_TRANSACTION'].map(k=>
         [k,log.events.filter((e:{type:number;time:string})=>Number(e.time)>=Number(start.time)&&e.type===types[k]).length]))
-      writeFileSync(resolve(output,'metrics.json'),JSON.stringify({metrics,connections,counts}))
+      const startup=Object.fromEntries(Object.keys(counts).map(k=>[k,log.events.filter(
+        (e:{type:number;time:string})=>Number(e.time)<Number(start.time)&&e.type===types[k]).length]))
+      writeFileSync(resolve(output,'metrics.json'),JSON.stringify({metrics,connections,counts,startup}))
+      expect(startup.TCP_CONNECT).toBe(0)
+      expect(startup.DNS_TRANSACTION).toBe(0)
       expect(connections).toBe(0)
       expect(Object.values(counts)).toEqual([0,0,0,0])
       info.annotations.push({type:'proxy sockets',description:String(connections)})
