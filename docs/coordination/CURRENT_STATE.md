@@ -29,3 +29,7 @@ OBS-014.3B.3C BLOCKED on the existing feature branch. [Handoff](reports/codex/OB
 OBS-014.3B.3D.1 IN_PROGRESS on the existing feature branch under the owner-authorized Lean v3.8 overlay.
 
 OBS-014.3B.3D.1 BLOCKED on the existing feature branch. [Handoff](reports/codex/OBS-014.3B.3D.1-report.md). Clean 8fdffd5 passed 546 unit and 108 browser cases. Sentinel re-reviewed the final delta. D.2 independent network controls and D.3 manual accessibility pending. No production activation or merge.
+
+OBS-014.3B.3D.2 IN_PROGRESS on the existing feature branch under Lean v3.7.
+
+OBS-014.3B.3D.2 BLOCKED. [Handoff](reports/codex/OBS-014.3B.3D.2-report.md). All four guest loopback listeners received traffic under the block rule. Audit coverage incomplete. D.3 pending. No activation or merge.
