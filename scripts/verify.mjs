@@ -4,6 +4,7 @@ import {mkdirSync,openSync,closeSync,readFileSync,writeFileSync,existsSync,statS
 import {resolve,relative,isAbsolute,extname,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {randomUUID} from 'node:crypto'
+import {snapshot} from './verification-git.mjs'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const base=resolve(root,'.tmp/verification')
 const [mode,...raw]=process.argv.slice(2)
@@ -23,8 +24,25 @@ function counts(kind,path){
   const vals=kind==='unit'?[data.numPassedTests,data.numFailedTests,data.numPendingTests,data.numTodoTests]:
     [data.stats?.expected,data.stats?.unexpected,data.stats?.skipped,data.stats?.flaky]
   if(!vals.every(n=>Number.isSafeInteger(n)&&n>=0)||!vals.some(n=>n>0))return null
-  return kind==='unit'?{passed:vals[0],failed:vals[1],skipped:vals[2],todo:vals[3]}:
-    {expected:vals[0],unexpected:vals[1],skipped:vals[2],flaky:vals[3]}
+  if(kind==='unit')return {passed:vals[0],failed:vals[1],skipped:vals[2],todo:vals[3]}
+  if(!Array.isArray(data.errors)||!Array.isArray(data.suites))return null
+  let retries=0
+  function visit(suite){
+    for(const spec of suite.specs ?? [])
+      for(const test of spec.tests)
+        for(const result of test.results){
+          if(!Number.isSafeInteger(result.retry)||result.retry<0)throw Error('Invalid browser retry data')
+          if(result.retry>0)retries++
+        }
+    for(const child of suite.suites ?? [])visit(child)
+  }
+  try{for(const suite of data.suites)visit(suite)}catch{return null}
+  return {expected:vals[0],unexpected:vals[1],skipped:vals[2],flaky:vals[3],retries,errors:data.errors.length}
+}
+function publishPointer(name, id, contents){
+  const tmp=resolve(base,id+'-'+name)
+  writeFileSync(tmp,contents,{flag:'wx',mode:0o600})
+  renameSync(tmp,resolve(base,name))
 }
 function evidence(){
   if(args.length!==1)fail('Usage: verify:evidence -- docs/evidence/<task>')
@@ -74,10 +92,9 @@ function main(){
   mkdirSync(base,{recursive:true,mode:0o700})
   const id=randomUUID(),dir=resolve(base,id)
   mkdirSync(dir,{mode:0o700})
-  const git=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true})
-  const head=git.status===0&&/^[a-f0-9]{40}\s*$/.test(git.stdout)?git.stdout.trim():null
-  const dirty=spawnSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8',windowsHide:true})
-  const result={mode,head,dirty:dirty.status===0?!!dirty.stdout.trim():null,run:id,steps:[],status:'passed'}
+  const startState=snapshot(root)
+  if(mode==='full')publishPointer('latest-full.json',id,JSON.stringify({run:id})+'\n')
+  const result={schema:2,mode,...startState,run:id,steps:[],status:'passed'}
   let failed=false,reviewRequired=false
   for(const {kind,files=[]} of steps){
     if(failed){result.steps.push({kind,status:'not-run'});continue}
@@ -91,10 +108,10 @@ function main(){
     finally{closeSync(fd)}
     const measured=kind==='unit'||kind==='browser'?counts(kind,report):undefined
     const incomplete=(kind==='unit'||kind==='browser')&&!measured
-    const failures=kind==='unit'?measured?.failed:kind==='browser'?measured?.unexpected:0
+    const failures=kind==='unit'?measured?.failed:kind==='browser'?measured?.unexpected||measured?.errors:0
     const passed=child.status===0&&!child.error&&!incomplete&&!failures
     failed=!passed
-    const needsReview=!!(measured&&(measured.skipped||measured.todo||measured.flaky))
+    const needsReview=!!(measured&&(measured.skipped||measured.todo||measured.flaky||measured.retries))
     reviewRequired ||= needsReview
     const step={kind,status:!passed?'failed':needsReview?'needs-review':'passed',exitCode:child.status,signal:child.signal,elapsedMs:Date.now()-start,
       ...(files.length?{files}:{}),...(measured!==undefined?{counts:measured}:{}),log:kind+'.log'}
@@ -102,12 +119,14 @@ function main(){
     result.steps.push(step)
     console.log(JSON.stringify(step))
   }
+  const endState=snapshot(root)
+  result.cleanTreeStable=!startState.dirty&&!endState.dirty
+    && startState.branch===endState.branch&&startState.head===endState.head&&startState.tree===endState.tree
+  if(mode==='full'&&!result.cleanTreeStable)reviewRequired=true
   result.status=failed?'failed':reviewRequired?'needs-review':'passed'
   const contents=JSON.stringify(result,null,2)+'\n'
   writeFileSync(resolve(dir,'summary.json'),contents,{mode:0o600})
-  const tmp=resolve(base,id+'.json')
-  writeFileSync(tmp,contents,{flag:'wx',mode:0o600})
-  renameSync(tmp,resolve(base,'latest.json'))
+  publishPointer('latest.json',id,contents)
   console.log('Local logs: .tmp/verification/'+id+' (do not publish)')
   if(failed||reviewRequired)process.exitCode=1
 }

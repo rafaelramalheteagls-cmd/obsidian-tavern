@@ -208,3 +208,9 @@ Supersedes the OBS-014.2A worker transport. Both synthetic profiles now share on
 A separate process isolates a native crash and permits broader JavaScript syntax. The v1 contract keeps its conservative limits. The opt-in synthetic v2 profile admits the pinned display workload with independent limits for admission, scan, trim, output and transport. [Dispatch](coordination/tasks/OBS-014.2A.1.md). No runtime integration or new dependency.
 
 Windows process termination and Node permissions do not establish a hard memory or real-time guarantee. V8 heap settings do not cover all native allocations. No Windows Job Object or OS sandbox is installed. Reassess OS-enforced resource limits, trusted revision binding, explicit consent and safe inert rendering before considering real workloads. Prompt permission remains independent.
+
+## 2026-12-17 · Lean v3.6 local verification provenance (OBS-OPT-002)
+
+Keep the existing dependency-free wrapper and test runner. Bootstrap compares explicit dispatch inputs with local Git state and never uses task prose as authority. Record the branch, commit and tree at both ends of verification. Point full evidence at the latest started run so an incomplete replacement run cannot silently fall back to an earlier result. Review accepts exact clean tested identity and allows a single explicitly named, documentation-only handoff commit restricted to the task report and current state.
+
+Provenance uses local Git and ignored run records. It does not attest to every transient working-tree state or to tampering with local evidence. Keep structured counts and run identity in the manifest, and omit raw reporter data and host paths. [Task specification](coordination/tasks/OBS-OPT-002.md)
