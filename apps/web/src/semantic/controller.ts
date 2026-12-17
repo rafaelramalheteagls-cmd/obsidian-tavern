@@ -76,7 +76,7 @@ export class ProjectionWindow {
   private worker:Worker|undefined
   private suspended=false
   private pumping=false
-  private notifying=0
+  private deferred=0
   private revoking=false
   private generation=0
   private watchdog:number|undefined
@@ -164,16 +164,20 @@ export class ProjectionWindow {
   private withdraw(affected:Job[]){
     for(const other of affected)this.detach(other)
     this.notify(affected)
-    this.pump()
   }
   // A faulty host callback cannot interrupt withdrawal of its siblings.
   private deliver(publish:Job['publish'],view:View|null){
     try{publish(view)}catch{/* Never log host exceptions or view data. */}
   }
+  // Group synchronous viewport/revision replacements. Withdrawal and limits
+  // still apply immediately. Only surviving jobs reach the worker.
+  batch<T>(update:()=>T):T{
+    this.deferred++
+    try{return update()}
+    finally{this.deferred--;this.pump()}
+  }
   private notify(jobs:Job[]){
-    this.notifying++
-    try{for(const job of jobs)this.deliver(job.publish,null)}
-    finally{this.notifying--}
+    this.batch(()=>{for(const job of jobs)this.deliver(job.publish,null)})
   }
   private expire(){
     const now=Date.now()
@@ -192,7 +196,7 @@ export class ProjectionWindow {
     this.cancel(job)
     return false
   }
-  private finish(job:Job,result:Result){
+  private finish(job:Job,result:Result,cachedSize?:number){
     if(this.active!==job)return
     clearTimeout(this.watchdog)
     if(this.worker)this.worker.onmessage=this.worker.onerror=this.worker.onmessageerror=null
@@ -200,7 +204,8 @@ export class ProjectionWindow {
       this.active=undefined
       const key=job.key
       if(typeof result!=='string'){
-        const size=key.size+bytes(JSON.stringify(result))
+        // An exact hit has the same authority charge and frozen result.
+        const size=cachedSize??(key.size+bytes(JSON.stringify(result)))
         if(size<=1048576){
           while(this.cache.size>=32||this.size+size>1048576)this.evict(this.cache.keys().next().value!)
           this.cache.set(key,{result,size});this.size+=size
@@ -211,7 +216,7 @@ export class ProjectionWindow {
     this.pump()
   }
   private pump(){
-    if(this.pumping||this.notifying)return
+    if(this.pumping||this.deferred)return
     this.pumping=true
     try{
       while(!this.active&&!this.suspended&&this.pending.length){
@@ -226,7 +231,7 @@ export class ProjectionWindow {
     for(const [key,entry] of this.cache){
       if(key.css===job.key.css&&same(key,job.key)){
         this.evict(key)
-        return this.finish(job,entry.result)
+        return this.finish(job,entry.result,entry.size)
       }
     }
     if(/<\/?obs_/i.test(source))return this.finish(job,'markup')
