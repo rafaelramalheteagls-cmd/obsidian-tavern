@@ -9,14 +9,14 @@ import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 
-async function harbor(t:(en:string,pt:string)=>string){
+async function harbor(t:(en:string,pt:string)=>string,replacement='**Light**\n<img src=x onerror=alert(1)>'){
     const root=mkdtempSync(join(tmpdir(),'local-display-'))
     const repo=new SqliteRepository(join(root,'offline.sqlite'),undefined,true)
     const host=await openLocal(repo,undefined,true,root)
     const engine=new EngineManager(repo)
     const app=new Narrative(repo,Date.now)
     const branch=app.createSession('owner',{key:'harbor',title:t('Harbor','Porto')})
-    const create={name:'Light',pattern:'lamp',replacement:'**Light**\n<img src=x onerror=alert(1)>',flags:'gu',
+    const create={name:'Light',pattern:'lamp',replacement,flags:'gu',
       enabled:true,min:null,max:null,edit:false,placement:[2]}
     const {base}=engine.saveRegex({base:engine.create({name:'Light'}).base,rows:[{create}],remove:[]})
     engine.bind({kind:'session',target:branch,expected:app.view(branch).configuration!.id,
@@ -215,6 +215,45 @@ test('delayed grant and revoke replies cannot replace newer decisions or extend 
     await page.clock.fastForward(12*3600000)
     await expect(page.locator('.regexResult')).toHaveCount(0)
     await expect(page.getByRole('button',{name:/Regex unavailable/})).toBeVisible()
+  }finally{
+    await host.close()
+    rmSync(root,{recursive:true,force:true})
+  }
+})
+
+test('chat panel approval never substitutes for Regex or combined consent',async({page,context})=>{
+  const {root,host,app,branch}=await harbor(en=>en,'<div>Beacon</div>')
+  try{
+    const attempt=app.execute('owner',{op:'begin',key:'turn',mode:'normal',guard:app.view(branch).guard,text:'Look'})
+    app.finish('owner',attempt,'lamp','stop')
+    app.execute('owner',{op:'accept',key:'save',attempt})
+    await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+    await context.routeWebSocket('**/*',ws=>ws.close())
+    await page.goto(host.link)
+    const click=(name:string)=>page.getByRole('button',{name,exact:true}).click()
+    const island=page.locator('.feed .island')
+    await click('Automatic Regex · Off')
+    await click('Allow automatic display')
+    await expect(page.locator('.regexResult')).toHaveText('<div>Beacon</div>')
+    await click('Session details')
+    await page.locator('.chatPanels summary').click()
+    await page.getByLabel('Enable panels').check()
+    await page.getByLabel('Allow passive HTML').check()
+    await expect(island).toHaveCount(0)
+    await page.getByLabel('Also render this Regex output').check()
+    await click('Close session details')
+    await expect(island.locator('div')).toHaveText('Beacon')
+    await page.locator('.localRegex').getByRole('button',{name:'Show original'}).click()
+    await expect(island).toHaveCount(0)
+    await click('Show transformed')
+    await expect(island.locator('div')).toHaveText('Beacon')
+    await click('Automatic Regex · Revoke consent')
+    await expect(island).toHaveCount(0)
+    await click('Automatic Regex · Off')
+    await click('Allow automatic display')
+    await expect(page.locator('.regexResult')).toHaveText('<div>Beacon</div>')
+    await expect(island).toHaveCount(0)
+    expect(app.view(branch).history.at(-1)?.text).toBe('lamp')
   }finally{
     await host.close()
     rmSync(root,{recursive:true,force:true})
