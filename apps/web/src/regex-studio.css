@@ -1,0 +1,16 @@
+.regexStudio,.regexStudio .editorField{grid-template-columns:minmax(0,1fr)}
+.regexStudio .characterHeading strong,.regexStudio legend{color:var(--gold);font-size:.9rem}
+.regexStudio p{margin:0;line-height:1.5}
+.regexStudio details p{padding-inline:12px}
+.regexStudio details ul{max-height:12rem;overflow:auto}
+.regexStudio fieldset{min-width:0;border:1px solid var(--edge);border-radius:10px;gap:16px}
+.regexFields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.regexStudio textarea,.regexStudio pre{font:14px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.regexStudio pre{max-height:12rem;overflow:auto}
+.regexStudio select{max-width:100%;text-overflow:ellipsis}
+.regexStudio .notice{display:block}
+@media(max-width:600px){
+  .regexSearch>.editorField{flex-basis:100%}
+  .regexSearch button{flex:1}
+}
+@media(min-width:850px){.regexFields{grid-template-columns:repeat(2,minmax(0,1fr))}}

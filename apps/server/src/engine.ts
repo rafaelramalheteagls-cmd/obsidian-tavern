@@ -2,7 +2,8 @@ import {randomUUID} from 'node:crypto'
 import {engineArchive,engineBind,engineConfirm,engineCreate,enginePlan,engineRestore,engineRevision,engineSave,
   type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,type EnginePreview} from '@tavern/contracts'
 import {bindingMatches,ensure,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
-import {obsidianSourceCategories} from '@tavern/compatibility'
+import {obsidianSourceCategories,projectPresetRegex} from '@tavern/compatibility'
+import type {RegexInspection} from '@tavern/contracts'
 import {resolvePresetPlan} from '@tavern/prompt-engine'
 import {PresetLibrary} from './presets.ts'
 
@@ -63,6 +64,16 @@ export class EngineManager {
     ensure(head.revision===item.id,'stale')
     ensure(allowArchived||!head.archived,'archived-preset')
     return {head,item}
+  }
+  inspectRegex(input:unknown):RegexInspection{
+    const {item}=this.find(input)
+    const {definitions,diagnostics}=projectPresetRegex(item)
+    return {diagnostics,rules:definitions.map(({index,pattern,flags,enabledIntent,source:s})=>({
+      index,name:s.scriptName,pattern,flags:flags??null,replacement:s.replaceString,
+      enabled:enabledIntent??null,placement:s.placement,min:s.minDepth??null,max:s.maxDepth??null,
+      edit:s.runOnEdit??null,displayOnly:s.markdownOnly===true&&s.promptOnly===false,
+      literal:s.substituteRegex===0,trims:s.trimStrings?.length??0
+    }))}
   }
   list(){
     const state=this.state()

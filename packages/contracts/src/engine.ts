@@ -27,6 +27,16 @@ export const engineDraft=z.strictObject({name,modules:z.array(engineModule).min(
   orders:z.array(order).min(1).max(32),conflicts:engineConflicts})
 export const engineRevision=z.strictObject({preset:key,revision:key})
 export const engineSave=z.strictObject({base:engineRevision,draft:engineDraft})
+
+// Read-only Studio projection. Deliberately absent from engineDraft and engineSave.
+export type RegexInspection={
+  rules:{
+    index:number;name:string;pattern:string;flags:string|null;replacement:string
+    enabled:boolean|null;placement:number[];min:number|null;max:number|null;edit:boolean|null
+    displayOnly:boolean;literal:boolean;trims:number
+  }[]
+  diagnostics:{index:number|null;code:string}[]
+}
 export const engineCreate=z.strictObject({name})
 export const engineConfirm=z.strictObject({name,ticket:z.uuid()})
 export const engineArchive=z.strictObject({base:engineRevision,archived:z.boolean()})

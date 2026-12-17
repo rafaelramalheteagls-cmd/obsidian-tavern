@@ -162,6 +162,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     if(engine){
       api.get('/engine',async()=>engine.list())
       api.get('/engine/editor',async req=>engine.read(req.query))
+      api.get('/engine/regex',async req=>engine.inspectRegex(req.query))
       api.get('/engine/bindings',async()=>engine.bindings())
       api.post('/engine/create',async req=>engine.create(req.body))
       api.post('/engine/save',{bodyLimit:engineBodyLimit},async req=>engine.save(req.body))

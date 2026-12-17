@@ -5,11 +5,13 @@ import {Icon} from './icons.tsx'
 import {ActivationPanel,BindingsPanel,engineError,ImportReview} from './EnginePanels.tsx'
 import {AdvancedProtocols,ModuleManager,QuickConfiguration} from './EngineModules.tsx'
 import type {Translator} from './workspace.tsx'
+import {RegexStudio} from './RegexStudio.tsx'
 
-const sections=['library','quick','modules','advanced','history'] as const
+const sections=['library','quick','modules','advanced','history','regex'] as const
 type Section=(typeof sections)[number]
 export type EngineContext={view:string;preset?:string;revision?:number;scope?:string;enabled?:number;dirty?:boolean}
 const labels:Record<Section,[string,string]>={
+  regex:['Regex Studio','Estúdio de regex'],
   library:['Preset Library','Biblioteca de presets'],quick:['Quick Configuration','Configuração rápida'],
   modules:['Module Manager','Gerenciador de módulos'],advanced:['Advanced Protocols','Protocolos avançados'],history:['Revision History','Histórico de revisões']
 }
@@ -35,12 +37,13 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
   const [notice,setNotice]=useState('')
   const [error,setError]=useState('')
   const [unapplied,setUnapplied]=useState(false)
+  const [regexDirty,setRegexDirty]=useState(false)
   const isDirty=!!draft&&!!editor&&draft!==editor.draft
   const readonly=busy||!!editor&&(editor.archived||editor.head!==editor.base.revision)
   const view=t(...labels[section])
   const enabled=draft?.orders.find(scope=>scope.id===order)?.entries.filter(row=>
     row.enabled&&draft.modules.find(module=>module.id===row.module)?.kind!=='separator').length
-  useEffect(()=>{dirtyChanged(isDirty||unapplied);return()=>dirtyChanged(false)},[isDirty,unapplied,dirtyChanged])
+  useEffect(()=>{dirtyChanged(isDirty||unapplied||regexDirty);return()=>dirtyChanged(false)},[isDirty,unapplied,regexDirty,dirtyChanged])
   useEffect(()=>{
     contextChanged({view,...(editor&&draft?{preset:draft.name,revision:editor.number,scope:order,enabled:enabled??0,dirty:isDirty||unapplied}:{})})
   },[view,editor,draft?.name,order,enabled,isDirty,unapplied,contextChanged])
@@ -78,6 +81,10 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
     setItems(await api<EngineLibraryItem[]>('engine'));setNotice(message)
   }
   function choose(next:Section){
+    if(section==='regex'&&next!==section&&regexDirty){
+      if(!window.confirm(t('Discard temporary regex edits?','Descartar alterações temporárias de regex?')))return
+      setRegexDirty(false)
+    }
     if(section==='advanced'&&next!==section&&unapplied){
       if(!window.confirm(t('Discard conflict rules that have not been applied?','Descartar as regras de conflito ainda não aplicadas?')))return
       setUnapplied(false)
@@ -101,14 +108,15 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
     <div className="characterScroll engineScroll">
       <div className="engineHero">
         <div className="engineHeroMark"><Icon name="spark"/></div>
-        <div><h2>{view}</h2><p>{t('Saved bindings enable supported preset compilation. Activation preview shows only module selection.',
+        <div><h2>{view}</h2><p>{section==='regex'?t('Inspect a saved revision or draft temporary rules. No execution or saving.',
+          'Examine uma revisão salva ou crie regras temporárias. Sem execução nem gravação.'):t('Saved bindings enable supported preset compilation. Activation preview shows only module selection.',
           'Vínculos salvos permitem compilar presets compatíveis. A prévia de ativação mostra apenas a seleção de módulos.')}</p></div>
       </div>
       <div className="engineTabs" role="navigation" aria-label={t('Engine sections','Seções do motor')}>
         {sections.map(next=><button className="outline" key={next} aria-current={section===next?'page':undefined} onClick={()=>choose(next)}>{t(...labels[next])}</button>)}
       </div>
       {error&&<p className="notice" role="alert">{error}</p>}
-      {notice&&<p className="notice" role="status">{notice}</p>}
+      {notice&&section!=='regex'&&<p className="notice" role="status">{notice}</p>}
       {section==='library'&&<>
         <section className="panel engineLibrary" aria-label={t('Preset Library','Biblioteca de presets')}>
           <div className="engineInline">
@@ -148,7 +156,8 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
           void run(()=>saveOperation('confirm',{ticket:imported.ticket,name:importName},t('Preset imported and saved.','Preset importado e salvo.'),false))
         }}/>}
       </>}
-      {editor&&draft&&(!imported||section!=='library')&&<section className="panel engineSelection" aria-label={t('Selected preset revision','Revisão selecionada do preset')}>
+      {section==='regex'&&!busy&&<RegexStudio t={t} editor={editor} dirtyChanged={setRegexDirty}/>}
+      {section!=='regex'&&editor&&draft&&(!imported||section!=='library')&&<section className="panel engineSelection" aria-label={t('Selected preset revision','Revisão selecionada do preset')}>
         <div className="characterHeading">
           <div><h3>{editor.draft.name}</h3><p>{t('Revision','Revisão')} {editor.number} · {editor.archived?
             t('Archived','Arquivado'):editor.base.revision!==editor.head?t('Historical · read only','Histórica · somente leitura'):
@@ -184,7 +193,7 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
       </section>}
       {section==='library'&&showBindings&&editor&&!imported&&!isDirty&&<BindingsPanel key={editor.base.preset}
         editor={editor} order={order} data={bindings} busy={busy} t={t} bind={bind}/>}
-      {section!=='library'&&!editing&&<p className="libraryEmpty">{t('Open a preset in the Library to continue.','Abra um preset na Biblioteca para continuar.')}</p>}
+      {section!=='library'&&section!=='regex'&&!editing&&<p className="libraryEmpty">{t('Open a preset in the Library to continue.','Abra um preset na Biblioteca para continuar.')}</p>}
       {editing&&section==='quick'&&<>
         <QuickConfiguration {...editing}/>
         <ActivationPanel editor={editing.editor} draft={editing.draft} order={order} dirty={isDirty} t={t}/>
