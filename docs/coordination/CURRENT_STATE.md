@@ -56,3 +56,5 @@ OBS-014.3B.5A CHECKPOINT / BLOCKED. [Handoff](reports/codex/OBS-014.3B.5A-report
 OBS-014.3B.5A READY_FOR_REVIEW (2026-12-17 23:07 UTC). [Verification update](reports/codex/OBS-014.3B.5A-report.md#verification-update--ready_for_review). Clean af95c36 matched implementation 62c36c2. The authorized full offline run passed check, build, 586/586 unit and 111/111 browser tests with zero browser retries. Previous blocker cleared. No activation, PR or merge.
 
 OBS-014.3B.5B IN_PROGRESS from d4bda88 on feature/obs-014.3b.5b-visual-parity after PR #38. Lean v3.7 solo.
+
+OBS-014.3B.5B READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3B.5B-report.md) and [visual evidence](../evidence/obs-014.3b.5b/INDEX.md). Clean 51bbc63 passed check, build and 7/7 focused browser tests with eight matching PNG pairs. Fixture-only coverage, full suite deferred to B.6.
