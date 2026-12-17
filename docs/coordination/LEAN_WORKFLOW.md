@@ -1,4 +1,4 @@
-# Lean v3.6 — Local workflow
+# Lean v3.7 — Local workflow
 
 ## Dispatch and resume
 
@@ -35,6 +35,8 @@ Capture actual desktop/mobile EN/PT-BR UI evidence for UI changes, with indexed 
 The existing `pnpm run verify:<mode>` commands remain available. Use `--` before focused or evidence arguments. Canonical full verification requires the approved read-only `TAVERN_ENGINE_REFERENCE`.
 
 ## Checkpoint and review
+
+Apply the evidence-based review rule in AGENT_PROTOCOL. Prefer existing evidence and targeted reproduction before requesting a correction. Keep required final validation unchanged.
 
 - `node scripts/lean-tools.mjs checkpoint TASK-ID STATUS "sanitized next action" --base FULL_SHA` writes an ignored local checkpoint. The older three-argument form records an unknown base and changed paths relative to HEAD. Include the base to record branch changes as well as dirty paths.
 - `node scripts/lean-tools.mjs review-package FULL_BASE_SHA TASK-ID` requires a clean branch and passing evidence from the latest started full run for the exact commit and tree. An unfinished, dirty, stale or failing run cannot verify a package. A completed quick or focused run does not supersede full evidence.
