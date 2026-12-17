@@ -12,19 +12,19 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
   inspect:(signal:AbortSignal)=>Promise<Authority>,publish:(rows:Results)=>void,invalidate:()=>void){
   const cache:Results=new Map()
   const shown:Results=new Map()
-  const visible=new Map<string,HTMLElement>()
+  const intersecting=new Map<string,HTMLElement>()
+  const selected=new Map<string,HTMLElement>()
   let active:{id:string;controller:AbortController}|undefined
   let closed=false
-  function current(id:string){
-    const row=visible.get(id)
+  function current(row:HTMLElement|undefined){
     if(closed||!row?.isConnected||document.hidden||Date.now()>=decision.expires)return false
     const rect=row.getBoundingClientRect(),bounds=feed.getBoundingClientRect()
     return rect.bottom>Math.max(0,bounds.top)&&rect.top<Math.min(innerHeight,bounds.bottom)
   }
   function pump(){
     if(closed||active)return
-    for(const id of visible.keys()){
-      if(shown.has(id)||!current(id))continue
+    for(const [id,row] of selected){
+      if(shown.has(id)||!current(row))continue
       const controller=new AbortController()
       active={id,controller}
       void processRow(id,controller.signal).finally(()=>{active=undefined;pump()})
@@ -32,7 +32,7 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
     }
   }
   async function processRow(id:string,signal:AbortSignal){
-    const valid=()=>!signal.aborted&&current(id)
+    const valid=()=>!signal.aborted&&current(selected.get(id))
     async function fresh(){
       const check=await inspect(signal)
       if(!valid())return false
@@ -71,24 +71,32 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
   }
   const observer=new IntersectionObserver(entries=>{
     if(closed)return
+    let withdrawn=false
     for(const change of entries){
       const row=change.target as HTMLElement
       const id=row.dataset.displayId!
       if(change.isIntersecting&&change.intersectionRatio>0){
-        if(visible.size<12)visible.set(id,row)
+        intersecting.set(id,row)
       }else{
-        visible.delete(id)
+        intersecting.delete(id)
+        selected.delete(id)
         if(active?.id===id)active.controller.abort()
-        if(shown.delete(id))publish(new Map(shown))
+        if(shown.delete(id))withdrawn=true
       }
     }
+    // Fill slots after all exits, including rows that stayed intersecting.
+    for(const [id,row] of intersecting){
+      if(selected.size>=12)break
+      if(!selected.has(id)&&current(row))selected.set(id,row)
+    }
+    if(withdrawn)publish(new Map(shown))
     pump()
   },{root:feed,threshold:[0,0.000001]})
   feed.querySelectorAll('[data-display-id]').forEach(row=>observer.observe(row))
   return {
     toggle(id:string){
       const entry=shown.get(id)
-      if(!entry||!current(id))return
+      if(!entry||!current(selected.get(id)))return
       entry.original=!entry.original
       if(!entry.original){
         delete entry.top
@@ -101,7 +109,8 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
       closed=true
       observer.disconnect()
       active?.controller.abort()
-      visible.clear()
+      intersecting.clear()
+      selected.clear()
       shown.clear()
       cache.clear()
     }
