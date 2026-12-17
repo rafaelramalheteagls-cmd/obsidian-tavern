@@ -375,15 +375,32 @@ for(const width of [1024,320])test('CSS tracker at '+width,async({browser})=>{
       window.experiment.revokeCss()
       return document.querySelector('.island')===null
     })).toBe(true)
-    for(const locale of ['en','pt-BR'] as const){
-      const {source,css,panels}=fieldbook(locale==='pt-BR')
+    for(const locale of ['en','pt-BR'] as const)for(const watch of [false,true]){
+      const {source,css,panels}=fieldbook(locale==='pt-BR',watch)
       await show(source,locale)
-      await expect(host).toHaveCount(3)
+      await expect(host).toHaveCount(panels.length)
       await expect(page.getByRole('status')).toHaveCount(0)
-      await expect(host.nth(1).locator('section')).toHaveCSS('border-left-width','4px')
-      await expect(host.nth(2).locator('strong').first()).toHaveCSS('color','rgb(203, 180, 255)')
-      expect(await host.evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth))).toBe(true)
-      const path=resolve('.tmp/verification','fieldbook-'+locale+'-'+width)
+      if(watch){
+        await expect(page.locator('.narrativeText strong')).toHaveText(locale==='en'?'Midnight.':'Meia-noite.')
+        const split=host.first().locator('section > div')
+        expect(await split.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width===320?1:2)
+        const summary=host.locator('summary')
+        await page.locator('article > button').focus()
+        await page.keyboard.press('Tab')
+        await expect(summary).toBeFocused()
+        await expect(summary).toHaveCSS('outline-width','2px')
+        await page.keyboard.press('Enter')
+        await expect(host.locator('ol')).toBeHidden()
+        await page.keyboard.press('Enter')
+        await expect(host.locator('ol')).toBeVisible()
+        await summary.evaluate(el=>el.blur())
+      }else{
+        await expect(host.nth(1).locator('section')).toHaveCSS('border-left-width','4px')
+        await expect(host.nth(2).locator('strong').first()).toHaveCSS('color','rgb(203, 180, 255)')
+      }
+      expect(await host.evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth&&
+        [...n.shadowRoot!.querySelectorAll('*')].every(el=>!el.clientWidth||el.scrollWidth<=el.clientWidth)))).toBe(true)
+      const path=resolve('.tmp/verification',(watch?'watch-':'fieldbook-')+locale+'-'+width)
       const actual=await page.screenshot({path:path+'.png',fullPage:true})
       // Only the fixed trusted fixture reaches native CSS. Never use worker output here.
       await host.evaluateAll((nodes,{panels,css})=>{
@@ -391,7 +408,7 @@ for(const width of [1024,320])test('CSS tracker at '+width,async({browser})=>{
           if(typeof node==='string')return document.createTextNode(node)
           const el=document.createElement(node.tag)
           for(const [key,value] of Object.entries(node.attrs)){
-            if(key==='style')el.style.width='72%'
+            if(key==='style')el.style.width=value.slice('width:'.length)
             else el.setAttribute(key,value)
           }
           el.append(...node.children.map(build))
