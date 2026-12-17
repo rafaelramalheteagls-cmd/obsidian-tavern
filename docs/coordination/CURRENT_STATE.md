@@ -12,8 +12,28 @@ OBS-014.3B.3A integrated PR #34 at 30a9fdf1c02a3c0c5c4ec6b12b8037211c30159e; rep
 ## Hydrogen review amendment
 B.3B remains AUTHORIZED from this updated main under revised task contract: shared semantic projection and two small experimental adapters, no production selection. Independent review preserved in docs/research/HYDROGEN_RENDERER_REVIEW.md. Previous base SHA superseded. CSS and active widgets remain blocked.
 
+OBS-014.3B.3B IN_PROGRESS from e35cba6 under the revised isolated experiment contract.
+
+OBS-014.3B.3B BLOCKED at handoff on feature/obs-014.3b.3b-semantic-renderer. [Report](reports/codex/OBS-014.3B.3B-report.md) and [captures](../evidence/obs-014.3b.3b/INDEX.md). Clean full rerun 530 unit + 108 browser. Independent DNS/socket controls and manual accessibility review outstanding. No backend selected or production activation.
+
 ## Implementation review
 B.3B BLOCKED, tested 453872ef4468a3ed77bc5b6d0ad2cb1b7db84841, 530 Vitest + 108 Playwright reported; independent network and manual accessibility evidence pending. No merge. Hydrogen review preserved in docs/research/HYDROGEN_IMPLEMENTATION_REVIEW.md. B.3C prepared per [contract](tasks/OBS-014.3B.3C.md), continue existing feature branch after quota renewal confirmation. No production HTML/CSS activation.
 
 ## Lean v3.8 pilot
 Owner approved experimental [native multi-agent overlay](LEAN_MULTI_AGENT.md) for B.3C only; v3.7 remains stable. B.3C prepared under amended contract, pending owner confirmation of quota above reserve. B.3B remains BLOCKED; all acceptance gates unchanged. Monitor v0.3.1 validated observationally by owner screenshots and reported tests, not independently audited. No production changes.
+
+OBS-014.3B.3C IN_PROGRESS following owner confirmation on the existing feature branch.
+
+OBS-014.3B.3C BLOCKED on the existing feature branch. [Handoff](reports/codex/OBS-014.3B.3C-report.md) and [captures](../evidence/obs-014.3b.3c/INDEX.md). Clean b984fb7 passed 535 unit and 108 browser cases. Independent DNS/socket observation and denial plus manual accessibility review pending. No production activation or merge.
+
+OBS-014.3B.3D.1 IN_PROGRESS on the existing feature branch under the owner-authorized Lean v3.8 overlay.
+
+OBS-014.3B.3D.1 BLOCKED on the existing feature branch. [Handoff](reports/codex/OBS-014.3B.3D.1-report.md). Clean 8fdffd5 passed 546 unit and 108 browser cases. Sentinel re-reviewed the final delta. D.2 independent network controls and D.3 manual accessibility pending. No production activation or merge.
+
+OBS-014.3B.3D.2 IN_PROGRESS on the existing feature branch under Lean v3.7.
+
+OBS-014.3B.3D.2 BLOCKED. [Handoff](reports/codex/OBS-014.3B.3D.2-report.md). All four guest loopback listeners received traffic under the block rule. Audit coverage incomplete. D.3 pending. No activation or merge.
+
+OBS-014.3B.3D.3 IN_PROGRESS under the owner-approved passive experimental gate, Lean v3.8 solo.
+
+OBS-014.3B.3D.3 BLOCKED pending manual screen-reader and native zoom evidence. [Handoff](reports/codex/OBS-014.3B.3D.3-report.md). Clean a487dae passed 546 unit and 109 browser tests. D.2 remains failed and deferred for passive experimentation only. No activation or merge to main.
