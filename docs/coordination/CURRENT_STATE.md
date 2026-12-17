@@ -64,3 +64,5 @@ PR #39 integrated. OBS-014.3B.6 IN_PROGRESS from b5516bf774a2da6a8e050e50c92b74e
 OBS-014.3B.6 READY_FOR_REVIEW. [Performance and handoff](reports/codex/OBS-014.3B.6-report.md). Clean e46b21d passed check, build, 588 unit and 111 browser tests including B.5B. Same-turn revision batching and cache accounting only. Chat activation and D.2 remain deferred.
 
 PR #40 integrated. OBS-014.3C IN_PROGRESS from 7d57ad6 on feature/obs-014.3c-chat-integration, Lean v3.7 solo.
+
+OBS-014.3C READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3C-report.md) and [actual chat evidence and manual steps](../evidence/obs-014.3c/INDEX.md). Clean 87b15e2 passed check, build, 588 unit and 120 browser tests. Experimental Shadow DOM panels remain off by default. D.2 remains deferred.
