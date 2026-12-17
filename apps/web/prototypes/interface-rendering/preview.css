@@ -1,0 +1,72 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #101920;
+  color: #eff6f6;
+}
+
+body { margin: 0; }
+
+main {
+  max-width: 750px;
+  margin: clamp(28px, 9vw, 92px) auto;
+  padding: 0 clamp(16px, 4vw, 32px);
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: clamp(1.85rem, 4vw, 2.75rem);
+  line-height: 1.12;
+  margin: 0 0 24px;
+  letter-spacing: -0.03em;
+}
+
+.survey-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+section, details, tbody, thead { background: #19272f; }
+section, details {
+  border: 1px solid #354952;
+  border-radius: 12px;
+}
+
+section { padding: 20px; }
+h2, caption, summary { font-size: 1rem; font-weight: 650; }
+h2 { margin: 0; }
+
+.survey-count {
+  color: #acf0d7;
+  font-size: 1.75rem;
+  font-weight: 650;
+  margin: 16px 0 6px;
+}
+
+progress { width: 100%; accent-color: #8fe3c3; }
+table { border-collapse: collapse; width: 100%; }
+caption {
+  text-align: start;
+  background: #233640;
+  border-radius: 12px 12px 0 0;
+  padding: 16px;
+}
+
+th, td {
+  text-align: start;
+  padding: 8px 16px;
+  border-bottom: 1px solid #354952;
+}
+
+thead th { color: #c3d6dc; }
+tbody th { font-weight: 500; }
+details { margin-top: 16px; }
+summary { padding: 14px 16px; cursor: pointer; }
+summary:focus-visible { outline: 2px solid #acf0d7; outline-offset: 3px; border-radius: 10px; }
+details p { margin: 0; padding: 8px 16px 14px; }
+code { font-size: 0.95rem; color: #c3d6dc; }
+
+@media (max-width: 38rem) {
+  .survey-panels { grid-template-columns: minmax(0, 1fr); }
+}
