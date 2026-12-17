@@ -28,6 +28,7 @@ import {historicalOmp,ompSource} from './omp-history.ts'
 import {classifyOmpContinuation,missingNexusPlan,nexusEvidence,parseOmp,rewrapNexusContinuity} from '@tavern/core'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
 import {CardTransfer} from './card-transfer.ts'
+import {readJson} from '@tavern/compatibility'
 import {EngineManager,engineErrors,engineBodyLimit,presetFileLimit} from './engine.ts'
 import {PersonaService} from './personas.ts'
 import {CharacterLibraryService} from './characters.ts'
@@ -164,6 +165,25 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       api.get('/engine/editor',async req=>engine.read(req.query))
       api.get('/engine/regex',async req=>engine.inspectRegex(req.query))
       api.post('/engine/regex',{bodyLimit:engineBodyLimit},async req=>engine.saveRegex(req.body))
+      await api.register(async simulation=>{
+        const bodyLimit=104*1024
+        simulation.removeContentTypeParser('application/json')
+        simulation.addContentTypeParser('application/json',{parseAs:'buffer',bodyLimit},(_req,bytes,done)=>{
+          if(!Buffer.isBuffer(bytes))return done(Error('invalid-request'))
+          let body
+          try{body=readJson(bytes,bodyLimit)}catch{return done(Error('invalid-request'))}
+          done(null,body)
+        })
+        simulation.post('/engine/regex/simulate',{bodyLimit},async(req,res)=>{
+          ensure(req.url==='/api/engine/regex/simulate','invalid-request')
+          const controller=new AbortController()
+          const cancel=()=>controller.abort()
+          res.raw.once('close',cancel)
+          if(res.raw.destroyed)cancel()
+          try{return await engine.simulateRegex(req.body,controller.signal)}
+          finally{res.raw.off('close',cancel)}
+        })
+      })
       api.get('/engine/bindings',async()=>engine.bindings())
       api.post('/engine/create',async req=>engine.create(req.body))
       api.post('/engine/save',{bodyLimit:engineBodyLimit},async req=>engine.save(req.body))

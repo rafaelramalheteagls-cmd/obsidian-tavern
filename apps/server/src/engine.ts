@@ -3,8 +3,9 @@ import {engineArchive,engineBind,engineConfirm,engineCreate,enginePlan,engineRes
   type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,type EnginePreview} from '@tavern/contracts'
 import {bindingMatches,ensure,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
 import {obsidianSourceCategories} from '@tavern/compatibility'
-import {regexSave} from '@tavern/contracts'
-import {inspectRules,patchRules} from './regex-studio.ts'
+import {regexSave,regexSimulation,type RegexSimulationResult} from '@tavern/contracts'
+import {runDisplay} from './regex-service.ts'
+import {inspectRules,patchRules,savedProjection,scriptsOf} from './regex-studio.ts'
 import {resolvePresetPlan} from '@tavern/prompt-engine'
 import {PresetLibrary} from './presets.ts'
 
@@ -68,6 +69,19 @@ export class EngineManager {
   }
   inspectRegex(input:unknown){
     return inspectRules(this.find(input).item)
+  }
+  async simulateRegex(body:unknown,signal:AbortSignal):Promise<RegexSimulationResult>{
+    const {base,selection,input,depth,operation,placement}=regexSimulation.parse(body)
+    const {item}=this.current(base)
+    // Studio's inspection DTO collapses absent fields and trim contents. Use the
+    // full saved projection and never silently drop opaque rows from a batch.
+    const {definitions,diagnostics}=savedProjection(item)
+    ensure(!diagnostics.some(d=>d.code==='filtered-source'||d.code==='invalid-container'),'invalid-request')
+    const selected=selection==='all'?definitions:definitions.filter(d=>d.identity[1]===selection.id)
+    ensure(selection==='all'?selected.length>0&&selected.length===scriptsOf(item).length:selected.length===1,'invalid-request')
+    const result=await runDisplay({profile:'synthetic-display-v2',input,definitions:selected,depth,operation,placement,signal})
+    this.current(base)
+    return {status:result.status,text:result.text,trace:result.trace.map(({index,reason,matches})=>({index,reason,matches}))}
   }
   saveRegex(input:unknown){
     const patch=regexSave.parse(input)

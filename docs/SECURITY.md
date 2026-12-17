@@ -36,3 +36,9 @@ Design references include the [Electron security checklist](https://www.electron
 **Local Only** is the default and sole Phase 1 mode. Bind the application and mock exclusively to numeric loopback. Preserve same-origin sessions and host-only credentials. The responsive web client must work without Electron.
 
 **LAN Access** is deferred. Require deliberate opt-in, authenticated device enrollment and revocation, TLS with verified host identity, explicit interface and network allowlists, per-device session isolation, CSRF and origin checks, expiry, throttling and audit controls. Keep provider credentials on the host. Enabling a device must never expose a provider proxy or loosen default egress. No firewall or antivirus changes are part of implementation.
+
+## Regex Studio synthetic simulation
+
+The paired loopback POST requires CSRF and explicit consent for each run. A 104 KiB bound precedes duplicate-key rejection and strict schema validation. Only the current unarchived revision can supply rules. The server checks its head again before returning a result. Filtered sources and incomplete batch projections fail closed. The inspection view omits execution metadata, so simulation reads the full stored projection including trim literals and missing fields. The existing display v2 screen excludes unsupported scopes.
+
+The shared lane runs one restricted child with up to three waiting jobs and a two-second deadline including queue time. Disconnects signal cancellation. V8 heap limits and the deadline do not provide an OS process memory cap. Native allocations can still cause memory pressure before termination. There is no fallback. Enter synthetic samples only. Samples and literal results stay transient and separate from activation, prompt construction, provider calls and stored conversations.

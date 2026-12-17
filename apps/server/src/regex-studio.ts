@@ -7,15 +7,19 @@ type Patch=ReturnType<typeof regexSave.parse>
 type Rule=RegexInspection['rules'][number]
 const invalid='invalid-regex-patch'
 
-function scriptsOf(item:PresetRevision){
+export function scriptsOf(item:PresetRevision){
   if(item.regexStudio)return item.regexStudio.scripts
   const ext=item.source.extensions
   return ext&&typeof ext==='object'&&!Array.isArray(ext)&&Array.isArray(ext.regex_scripts)?ext.regex_scripts:[]
 }
 
-export function inspectRules(item:PresetRevision):RegexInspection{
-  const {definitions,diagnostics}=projectPresetRegex(item.regexStudio?
+export function savedProjection(item:PresetRevision){
+  return projectPresetRegex(item.regexStudio?
     {...item,source:{extensions:{regex_scripts:item.regexStudio.scripts}}}:item)
+}
+
+export function inspectRules(item:PresetRevision):RegexInspection{
+  const {definitions,diagnostics}=savedProjection(item)
   const authored=new Set(item.regexStudio?.authored)
   const warnings=new Set(diagnostics.map(d=>d.index))
   return {diagnostics,rules:definitions.map(({index,pattern,flags,enabledIntent,source:s})=>({
