@@ -45,3 +45,5 @@ PR #35 merged the passive experiment. The D.3 BLOCKED entry above describes its 
 OBS-014.3B.4A READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3B.4A-report.md) and [four captures](../evidence/obs-014.3b.4a/INDEX.md). Clean 49b0b1d passed quick and focused CSS checks. Shadow styling worked, frame inline CSS blocked. B.4B requires separate dispatch. No production activation or merge.
 
 OBS-014.3B.4A integrated PR #36. OBS-014.3B.4B IN_PROGRESS on feature/obs-014.3b.4b-css-engine from 8df8bf299278cd2dbc1419e6a20e8c0f2efcb4e5 per dispatch, Lean v3.7 solo.
+
+OBS-014.3B.4B READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3B.4B-report.md) and [four captures](../evidence/obs-014.3b.4b/INDEX.md). Clean be6b577 passed 573 unit and 111 browser cases. Experimental CSS subset only. D.2 remains deferred. No production activation or merge.
