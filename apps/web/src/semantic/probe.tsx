@@ -9,6 +9,7 @@ const controller=new ProjectionWindow(signal.signal)
 const root=createRoot(document.querySelector('main')!)
 let views:View[]=[]
 let replacing=false
+let grants:object[]=[]
 let exits:Array<()=>void>=[]
 function render(backend:'shadow'|'frame'){
   flushSync(()=>root.render(views.map((view,index)=><Panels key={index} backend={backend} view={view}/>)))
@@ -17,6 +18,7 @@ async function show(states:Snapshot[],backend:'shadow'|'frame',consent=false){
   replacing=true
   for(const exit of exits)exit()
   exits=[]
+  grants=[]
   replacing=false
   views=[]
   render(backend)
@@ -25,7 +27,10 @@ async function show(states:Snapshot[],backend:'shadow'|'frame',consent=false){
   await Promise.all(states.map((state,i)=>new Promise<void>(resolve=>{
     if(consent){
       const token=controller.grantCss(state)
-      if(token)state={...state,cssGrant:token}
+      if(token){
+        grants.push(token)
+        state={...state,cssGrant:token}
+      }
     }
     const exit=controller.select(()=>state,view=>{
       if(view){views[i]=view;if(!loading)render(backend)}
@@ -42,11 +47,15 @@ async function show(states:Snapshot[],backend:'shadow'|'frame',consent=false){
   const height=document.body.offsetHeight
   return {retry,results:views.map(v=>v.result),parse:parsed-start,mount:performance.now()-parsed,height}
 }
+function revokeCss(){
+  for(const token of grants)controller.revokeCss(token)
+  grants=[]
+}
 function revoke(){
   signal.abort()
   // Withdrawal is driven by the controller's synchronous publication.
 }
-Object.assign(window,{experiment:{show,render,revoke}})
+Object.assign(window,{experiment:{show,render,revoke,revokeCss}})
 declare global {
-  interface Window {experiment:{show:typeof show;render:typeof render;revoke:typeof revoke}}
+  interface Window {experiment:{show:typeof show;render:typeof render;revoke:typeof revoke;revokeCss:typeof revokeCss}}
 }

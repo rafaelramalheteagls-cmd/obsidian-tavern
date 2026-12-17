@@ -1,4 +1,4 @@
-import {expedition} from '../css-fixture.ts'
+import {expedition,fieldbook,type Sample} from '../css-fixture.ts'
 import {test,expect,chromium} from '@playwright/test'
 import {createServer} from 'node:net'
 import {once} from 'node:events'
@@ -337,7 +337,7 @@ for(const width of [1024,320])test('CSS tracker at '+width,async({browser})=>{
       expect(results[0]).toBeInstanceOf(Array)
       await expect(host.locator('h2')).toHaveCSS('color','rgb(255, 255, 255)')
       await expect(page.getByRole('status')).toHaveCount(0)
-      await expect(host.locator('b').first()).toHaveCSS('animation-name','flare')
+      await expect(host.locator('b').first()).toHaveCSS('animation-name','ot0-flare')
       const stats=host.locator('section > div').nth(1)
       expect(await stats.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width===320?1:3)
       const bar=stats.locator('div > div:nth-child(2) > div').first()
@@ -355,6 +355,58 @@ for(const width of [1024,320])test('CSS tracker at '+width,async({browser})=>{
       await page.mouse.move(0,0)
       await page.screenshot({path:resolve('.tmp/verification','css-'+locale+'-'+width+'.png')})
       await page.emulateMedia({reducedMotion:'no-preference'})
+    }
+    const pair='<style>@keyframes pulse{to{opacity:.5}}div{animation:pulse 2s infinite;color:lime}</style><div>one</div>\n<div style="animation:3s pulse infinite!important;transition:color .2s">two</div>'
+    await page.evaluate(rows=>window.experiment.show(rows,'shadow',true),[snapshot(pair),snapshot('<div>other</div>')])
+    const first=host.nth(0).locator('div'),second=host.nth(1).locator('div')
+    await expect(first).toHaveCSS('animation-name','ot0-pulse')
+    await expect(second).toHaveCSS('animation-name','ot1-pulse')
+    await expect(second).toHaveCSS('color','rgb(0, 255, 0)')
+    await expect(host.nth(2).locator('div')).not.toHaveCSS('color','rgb(0, 255, 0)')
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await expect(first).toHaveCSS('animation-name','none')
+    await expect(second).toHaveCSS('animation-name','none')
+    await expect(second).toHaveCSS('transition-duration','0s')
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await expect(second).toHaveCSS('animation-name','ot1-pulse')
+    await expect(second).toHaveCSS('animation-duration','3s')
+    await expect(second).toHaveCSS('transition-duration','0.2s')
+    expect(await page.evaluate(()=>{
+      window.experiment.revokeCss()
+      return document.querySelector('.island')===null
+    })).toBe(true)
+    for(const locale of ['en','pt-BR'] as const){
+      const {source,css,panels}=fieldbook(locale==='pt-BR')
+      await show(source,locale)
+      await expect(host).toHaveCount(3)
+      await expect(page.getByRole('status')).toHaveCount(0)
+      await expect(host.nth(1).locator('section')).toHaveCSS('border-left-width','4px')
+      await expect(host.nth(2).locator('strong').first()).toHaveCSS('color','rgb(203, 180, 255)')
+      expect(await host.evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth))).toBe(true)
+      const path=resolve('.tmp/verification','fieldbook-'+locale+'-'+width)
+      const actual=await page.screenshot({path:path+'.png',fullPage:true})
+      // Only the fixed trusted fixture reaches native CSS. Never use worker output here.
+      await host.evaluateAll((nodes,{panels,css})=>{
+        function build(node:Sample|string):Node{
+          if(typeof node==='string')return document.createTextNode(node)
+          const el=document.createElement(node.tag)
+          for(const [key,value] of Object.entries(node.attrs)){
+            if(key==='style')el.style.width='72%'
+            else el.setAttribute(key,value)
+          }
+          el.append(...node.children.map(build))
+          return el
+        }
+        const sheet=new CSSStyleSheet()
+        sheet.replaceSync(css)
+        nodes.forEach((node,i)=>{
+          const root=node.shadowRoot!
+          root.adoptedStyleSheets=[sheet]
+          root.replaceChildren(build(panels[i]!))
+        })
+      },{panels,css})
+      const reference=await page.screenshot({path:path+'-reference.png',fullPage:true})
+      expect(actual.equals(reference)).toBe(true)
     }
     await show(expedition(false),'en','frame')
     await expect(page.frameLocator('iframe').locator('style,[style]')).toHaveCount(0)

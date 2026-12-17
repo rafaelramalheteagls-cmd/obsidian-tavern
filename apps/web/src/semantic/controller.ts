@@ -61,6 +61,13 @@ export class ProjectionWindow {
     this.grants.set(token,{source:binding.source,original:binding.original,fields:binding.fields})
     return token
   }
+  // Releasing a viewport handle permits remount. Consent withdrawal is permanent.
+  revokeCss(token:object){
+    if(!this.grants.delete(token))return
+    this.generation++
+    for(const key of this.cache.keys())if(key.css===token)this.evict(key)
+    this.withdraw([...this.jobs].filter(job=>job.key.css===token))
+  }
   private jobs=new Set<Job>()
   private pending:Job[]=[]
   private cache=new Map<Authority,{result:Result;size:number}>()

@@ -35,6 +35,7 @@ const Island=memo(function Island({root,backend,locale,styling}:{
       const elements:HTMLElement[]=[]
       tree.replaceChildren(build(root,elements))
       setFailed(false)
+      let cleanup=()=>{}
       if(styling)try{
         const sheet=new CSSStyleSheet()
         sheet.replaceSync(styling.sheet)
@@ -45,21 +46,35 @@ const Island=memo(function Island({root,backend,locale,styling}:{
           const style=elements[i]!.style
           style.setProperty(key,value,important?'important':'')
         }
-        if(matchMedia('(prefers-reduced-motion: reduce)').matches){
-          const motion=new CSSStyleSheet()
-          motion.replaceSync('*,*::before,*::after,*::marker{animation:none!important;transition:none!important}')
-          tree.adoptedStyleSheets=[sheet,motion]
-          for(const el of elements){
-            el.style.setProperty('animation','none','important')
-            el.style.setProperty('transition','none','important')
-          }
+        const preference=matchMedia('(prefers-reduced-motion: reduce)')
+        const motion=new CSSStyleSheet()
+        // First anonymous layer wins important pseudo-element declarations.
+        motion.replaceSync('@layer{*,*::before,*::after,*::marker,*::first-letter,*::first-line{animation:none!important;transition:none!important}}')
+        const restore=elements.map(el=>Array.from(el.style)
+          .filter(k=>/^(animation|transition)(-|$)/.test(k))
+          .map(k=>[k,el.style.getPropertyValue(k),el.style.getPropertyPriority(k)] as const))
+        function update(){
+          tree.adoptedStyleSheets=preference.matches?[motion,sheet]:[sheet]
+          elements.forEach((el,i)=>{
+            if(preference.matches){
+              el.style.setProperty('animation','none','important')
+              el.style.setProperty('transition','none','important')
+            }else{
+              el.style.removeProperty('animation')
+              el.style.removeProperty('transition')
+              for(const [key,value,priority] of restore[i]!)el.style.setProperty(key,value,priority)
+            }
+          })
         }
+        if(preference.matches)update()
+        preference.addEventListener('change',update)
+        cleanup=()=>preference.removeEventListener('change',update)
       }catch{
         tree.adoptedStyleSheets=[]
         tree.replaceChildren(build(root,[]))
         setFailed(true)
       }
-      return ()=>{tree.adoptedStyleSheets=[];tree.replaceChildren()}
+      return ()=>{cleanup();tree.adoptedStyleSheets=[];tree.replaceChildren()}
     }
     const frame=document.createElement('iframe')
     frame.title=copy[locale].title

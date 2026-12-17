@@ -3,6 +3,8 @@ declare module 'css-tree' {
   export interface Ast {
     type:string
     name:string
+    matcher:string|null
+    flags:string|null
     property:string
     important:boolean|string
     value:Ast
