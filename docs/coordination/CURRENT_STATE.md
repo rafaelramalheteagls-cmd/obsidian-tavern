@@ -8,3 +8,6 @@
 
 ## Coordinator update
 OBS-014.3B.3A integrated PR #34 at 30a9fdf1c02a3c0c5c4ec6b12b8037211c30159e; reported experiments not independently reproduced. OBS-014.3B.3B AUTHORIZED per [contract](tasks/OBS-014.3B.3B.md), branch feature/obs-014.3b.3b-semantic-renderer from this main update. Exact parse5/entities retrieval and isolated prototype only. Production HTML, CSS policy changes, prompt activation and general release remain blocked. OpenBot paused.
+
+## Hydrogen review amendment
+B.3B remains AUTHORIZED from this updated main under revised task contract: shared semantic projection and two small experimental adapters, no production selection. Independent review preserved in docs/research/HYDROGEN_RENDERER_REVIEW.md. Previous base SHA superseded. CSS and active widgets remain blocked.
