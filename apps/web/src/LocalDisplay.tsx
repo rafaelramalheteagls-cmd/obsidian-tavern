@@ -17,7 +17,7 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
   const config=view?.session?.configuration
   const guard=view?.guard
   const session=view?.session
-  const available=enabled?config?.preset:undefined
+  const available=enabled&&view?.presetStatus?.hasDisplayRules?config?.preset:undefined
   const decision=panel.decision
   const lastView=useRef(view)
   useLayoutEffect(()=>{

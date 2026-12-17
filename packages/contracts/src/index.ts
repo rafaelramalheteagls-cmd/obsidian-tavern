@@ -54,7 +54,7 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   repairNexus?:'continuity-wrappers'|'missing-nexus'
   repairCategory?:string
   retryTurn?:string
-  presetStatus?:{name:string;strategy:'native'|'compatibility';available:boolean}
+  presetStatus?:{hasDisplayRules?:boolean;name:string;strategy:'native'|'compatibility';available:boolean}
   model?:ModelSession|null
 }
 export type ChatItem = {branch:string; title:string; branchName:string; created:number}
