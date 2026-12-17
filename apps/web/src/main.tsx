@@ -694,14 +694,14 @@ function App(){
   const reportMessageAction=useCallback((error:unknown)=>messageOperations.current.report(error),[])
   const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
   const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
-  const display=useLocalDisplay(view,route==='chat'&&!generationLocked,tr)
+  const {display,controls}=useLocalDisplay(view,route==='chat'&&viewStatus==='ready'&&!generationLocked,feed,tr)
   const historyRows=useMemo(()=>{
     if(!view||route!=='chat')return null
     const choices=view.alternatives
     return view.history.map(m=><article className="row" key={m.id}>
       <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
         m.role==='user'?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
-      <div className="messageBody"><MessageActions
+      <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined}><MessageActions
         speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
         labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
           raw:tr('Raw Response','Resposta bruta'),edit:t.edit,fork:t.fork,rollback:t.undo}}
@@ -1186,6 +1186,7 @@ function App(){
       </div>
       <footer className="inner">
         <div className="quickInspectorBar">
+        {controls}
         <button className="outline budgetSummary" type="button" aria-expanded={quick} aria-controls="quick-inspector"
           onClick={()=>void toggleQuick()}>{tr('Quick Inspector','Inspetor rápido')}</button>
         {budgetSummary&&<button className="budgetSummary outline" disabled={locked} onClick={()=>void toggleQuick()}>

@@ -46,6 +46,9 @@ export async function stream(request:Start|Approval|Direct, receive:(item:Stream
 
 export async function renew() {
   csrf=(await api<{csrf:string}>('renew',{})).csrf
+  const bus=new BroadcastChannel('local-regex-display')
+  bus.postMessage('changed')
+  bus.close()
 }
 
 

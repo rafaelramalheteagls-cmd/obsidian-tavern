@@ -1,4 +1,4 @@
-import {LocalDisplay} from './local-display.ts'
+import {displayEligible,LocalDisplay} from './local-display.ts'
 import {RegexConsent} from './regex-consent.ts'
 import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
@@ -196,7 +196,8 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
           res.raw.once('close',cancel)
           if(res.raw.destroyed)cancel()
           try{
-            return await owner.display.request(req.body,controller.signal,()=>session(req)===owner)
+            const result=await owner.display.request(req.body,controller.signal,()=>session(req)===owner)
+            return 'granted' in result?{...result,expires:owner.expires}:result
           }finally{
             clearTimeout(expiry)
             res.raw.off('close',cancel)
@@ -456,7 +457,8 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         const omp=source&&historicalOmp(source,presets)
         const original=revision?.derived&&revision.kind==='repair-nexus'?state.revisions[revision.derived]:undefined
         const repair=original?{automatic:revision?.automaticRepair===true,originalText:original.text}:undefined
-        return {...message,...(omp?{omp}:{}),...(repair?{repair}:{})}
+        const eligible=v.configuration?.preset&&revision&&!omp&&displayEligible(state,revision)
+        return {...message,...(eligible?{displayEligible:true as const}:{}),...(omp?{omp}:{}),...(repair?{repair}:{})}
       })
       const tail=history.at(-1)
       const binding=v.configuration?.preset
