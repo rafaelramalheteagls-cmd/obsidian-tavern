@@ -28,8 +28,21 @@ export const engineDraft=z.strictObject({name,modules:z.array(engineModule).min(
 export const engineRevision=z.strictObject({preset:key,revision:key})
 export const engineSave=z.strictObject({base:engineRevision,draft:engineDraft})
 
-// A distinct patch path prevents module drafts from replacing source metadata.
 const regexId=z.string().min(1).max(256)
+export const regexSimulation=z.strictObject({
+  base:engineRevision,consent:z.literal(true),input:z.string().min(1).max(16384),
+  selection:z.union([z.strictObject({id:regexId}),z.literal('all')]),
+  placement:z.union([z.literal(1),z.literal(2)]),depth:z.int().min(0),operation:z.enum(['display','edit'])
+})
+type RegexSimulationFailure='budget-exceeded'|'cancelled'|'timeout'|'internal-failure'|'queue-full'|'invalid-request'
+export type RegexSimulationResult={
+  status:'ok'|RegexSimulationFailure;text:string
+  trace:{index:number;matches:number;reason:RegexSimulationFailure|'applied'|'no-match'|'disabled'|'unknown-intent'|
+    'unsupported-scope'|'prompt-only'|'dual-scope'|'unsupported-placement'|'other-placement'|'unsupported-flags'|
+    'unsupported-syntax'|'unsupported-substitution'|'unsupported-trim'|'unsupported-replacement'|'depth'|'edit'}[]
+}
+
+// A distinct patch path prevents module drafts from replacing source metadata.
 const regexFields=z.strictObject({
   name:z.string().max(256),pattern:z.string().min(1).max(4608),flags:z.string().max(5).nullable(),
   replacement:z.string().max(11264),enabled:z.boolean().nullable(),edit:z.boolean().nullable(),

@@ -114,7 +114,7 @@ function schedule(work:Work,deadline:number,signal?:AbortSignal):Promise<Reply|F
   })
 }
 
-/** Internal synthetic harness only. No preset lookup, activation or persisted consent. */
+/** Synthetic display only. No preset lookup, activation or persisted consent. */
 export async function runDisplay(request:Request):Promise<DisplayResult>{
   const started=performance.now()
   const {profile,input,definitions,signal,deadlineMs=limits.deadlineMs,depth,operation,placement}=request

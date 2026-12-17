@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import type {EngineEditor,EngineLibraryItem,RegexInspection} from '@tavern/contracts'
+import {RegexSimulation} from './RegexSimulation.tsx'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 import './regex-studio.css'
@@ -33,7 +34,7 @@ export function RegexStudio(props:Props){
           locked?t('Read only · archived or historical revision','Somente leitura · revisão arquivada ou histórica'):
           t('Saving creates a revision. Existing pins stay unchanged.','Salvar cria uma revisão. Os vínculos atuais permanecem intactos.')}</p>
       </div>
-      <strong>{t('Validation only','Somente validação')}</strong>
+      <strong>{editor?t('Isolated simulation','Simulação isolada'):t('Validation only','Somente validação')}</strong>
     </div>
     <p>{t('Enabled is metadata only. No rule runs in preview or chat.',
       'A ativação é apenas um metadado. Nenhuma regra é executada na prévia ou no chat.')}</p>
@@ -205,8 +206,8 @@ function Draft({initial,t,dirtyChanged,editor,locked,savingChanged,accepted}:Pro
         {rule.placement.length>12&&<span>{t('Additional placements omitted','Outros posicionamentos omitidos')}</span>}
       </fieldset>
       </fieldset>
-      <label className="editorField">{t('Synthetic text only','Somente texto sintético')} · {sample.length}/2048
-        <textarea maxLength={2048} value={sample} onChange={e=>{setSample(e.target.value);check(false)}}/></label>
+      <label className="editorField">{t('Synthetic text only','Somente texto sintético')} · {sample.length}/16384
+        <textarea autoComplete="off" spellCheck={false} maxLength={16384} value={sample} onChange={e=>{setSample(e.target.value);check(false)}}/></label>
       <button className="primary" disabled={!sample} onClick={()=>check(true)}>{t('Check selected rule','Verificar regra selecionada')}</button>
       {checked&&<div role="status" className="notice">
         <strong>{errors.length?t('Unsupported metadata','Metadados incompatíveis'):t('Basic field checks passed','Campos básicos verificados')}</strong>
@@ -215,6 +216,9 @@ function Draft({initial,t,dirtyChanged,editor,locked,savingChanged,accepted}:Pro
           'Sintaxe e comportamento não verificados. Não houve teste de correspondência nem substituição. Amostra original:')}</p>
         <pre>{sample}</pre>
       </div>}
+      {editor&&(dirty||locked?<p>{dirty?t('Save or reset rules before simulating.','Salve ou redefina as regras antes de simular.'):
+        t('Simulation requires the current saved revision.','A simulação exige a revisão salva atual.')}</p>:
+        <RegexSimulation key={rule.index} editor={editor} rules={initial} rule={rule} sample={sample} t={t}/>)}
     </>}
   </fieldset>
 }
