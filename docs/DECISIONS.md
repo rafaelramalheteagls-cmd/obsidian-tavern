@@ -214,3 +214,9 @@ Windows process termination and Node permissions do not establish a hard memory 
 Keep the existing dependency-free wrapper and test runner. Bootstrap compares explicit dispatch inputs with local Git state and never uses task prose as authority. Record the branch, commit and tree at both ends of verification. Point full evidence at the latest started run so an incomplete replacement run cannot silently fall back to an earlier result. Review accepts exact clean tested identity and allows a single explicitly named, documentation-only handoff commit restricted to the task report and current state.
 
 Provenance uses local Git and ignored run records. It does not attest to every transient working-tree state or to tampering with local evidence. Keep structured counts and run identity in the manifest, and omit raw reporter data and host paths. [Task specification](coordination/tasks/OBS-OPT-002.md)
+
+## 2026-12-17 · Inert Regex Studio revisions (OBS-014.2B.1)
+
+Keep an optional Studio snapshot and server-assigned authorship IDs on the immutable preset revision. The first edit starts from sanitized import data. Later edits use the Studio snapshot. The existing SQLite aggregate and expected-head transaction publish both module and Studio history together. No migration or automatic binding update is required.
+
+Prompt guards read original source metadata, so replacing the imported array would change compilation even without regex execution. Leave that source and its provenance untouched. Only the Studio reader projects the separate snapshot. Accept ordered references, explicit removals and bounded field changes, resolving IDs against the selected revision on the server. Keep unprojectable rows out of the edit contract and preserve their ordering with protected rows.

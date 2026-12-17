@@ -52,6 +52,8 @@ export type PresetRevision={
   readonly id:string;readonly preset:string;readonly prior:string|null;readonly number:number;readonly name?:string
   readonly modules:readonly ModuleRevision[];readonly orders:readonly ModuleOrder[];readonly conflicts:readonly ConflictRule[]
   readonly outputs:readonly OutputContract[];readonly provenance?:ImportProvenance;readonly source:JsonRecord
+  // Revision-local authoring only. Compilation continues to inspect the original source.
+  readonly regexStudio?:{readonly scripts:Json[];readonly authored:readonly string[]}
 }
 export type PresetState={presets:Record<string,Preset>;presetRevisions:Record<string,PresetRevision>}
 export interface PresetRepository {

@@ -1,14 +1,16 @@
-import {useEffect,useRef,useState} from 'react'
-import type {EngineEditor,RegexInspection} from '@tavern/contracts'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import type {EngineEditor,EngineLibraryItem,RegexInspection} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 import './regex-studio.css'
 
-type Rule=RegexInspection['rules'][number]
+type Rule=RegexInspection['rules'][number]&{copySource?:string|undefined}
 const empty:Rule[]=[]
-type Props={t:Translator;editor:EngineEditor|undefined;dirtyChanged:(value:boolean)=>void}
+type Props={t:Translator;editor:EngineEditor|undefined;dirtyChanged:(value:boolean)=>void
+  blocked:boolean;savingChanged:(value:boolean)=>void;accepted:(editor:EngineEditor)=>void}
 
-export function RegexStudio({editor,t,dirtyChanged}:Props){
+export function RegexStudio(props:Props){
+  const {editor,t,blocked}=props
   const [source,setSource]=useState<RegexInspection>()
   const [failed,setFailed]=useState(false)
   useEffect(()=>{
@@ -20,23 +22,28 @@ export function RegexStudio({editor,t,dirtyChanged}:Props){
   },[editor])
   if(failed)return <p role="alert">{t('Cannot inspect this revision. Reopen the preset to retry.','Não foi possível analisar esta revisão. Reabra o preset para tentar novamente.')}</p>
   if(editor&&!source)return <p role="status">{t('Reading rules…','Lendo regras…')}</p>
-  return <section className="panel regexStudio" aria-label={t('Temporary rules','Regras temporárias')}>
+  const malformed=source?.diagnostics.some(d=>d.code==='invalid-container')
+  const locked=!!editor&&(editor.archived||editor.head!==editor.base.revision||blocked||!!malformed)
+  return <section className="panel regexStudio" aria-label={t('Regex rules','Regras de regex')}>
     <div className="characterHeading">
       <div><h3>{editor?editor.draft.name+' · '+t('Revision ','Revisão ')+editor.number:t('Scratchpad','Rascunho')}</h3>
-        <p>{editor?t('Temporary copy. Saved rules and pins stay unchanged.','Cópia temporária. Regras salvas e vínculos permanecem intactos.'):
-          t('Open a preset in the library to copy its rules.','Abra um preset na biblioteca para copiar as regras.')}</p>
+        <p>{!editor?t('Temporary only. Open a preset before editing to save rules.','Temporário. Abra um preset antes de editar para salvar regras.'):
+          blocked?t('Save or discard preset edits first.','Salve ou descarte primeiro as alterações do preset.'):
+          malformed?t('Read only · unsupported rule container','Somente leitura · formato de regras incompatível'):
+          locked?t('Read only · archived or historical revision','Somente leitura · revisão arquivada ou histórica'):
+          t('Saving creates a revision. Existing pins stay unchanged.','Salvar cria uma revisão. Os vínculos atuais permanecem intactos.')}</p>
       </div>
       <strong>{t('Validation only','Somente validação')}</strong>
     </div>
-    <p>{t('Edits last until you leave this section. Enabled is metadata only. No rule runs in preview or chat.',
-      'As alterações duram até você sair desta seção. A ativação é apenas um metadado. Nenhuma regra é executada na prévia ou no chat.')}</p>
+    <p>{t('Enabled is metadata only. No rule runs in preview or chat.',
+      'A ativação é apenas um metadado. Nenhuma regra é executada na prévia ou no chat.')}</p>
     {!!source?.diagnostics.length&&<details>
       <summary>{t('Import warnings','Avisos de importação')} · {source.diagnostics.length}</summary>
       <p>{t('Unsupported data stays in the saved revision. Rules without a valid projection are omitted here. Original positions and diagnostic codes:',
         'Dados incompatíveis permanecem na revisão salva. Regras sem projeção válida ficam fora da lista. Posições originais e códigos de diagnóstico:')}</p>
       <ul>{source.diagnostics.map(({index,code},i)=><li key={i}>{index===null?'—':'#'+(index+1)} · <code>{code}</code></li>)}</ul>
     </details>}
-    <Draft t={t} initial={source?.rules??empty} dirtyChanged={dirtyChanged}/>
+    <Draft {...props} initial={source?.rules??empty} locked={locked}/>
   </section>
 }
 
@@ -59,7 +66,26 @@ function issues(rule:Rule,t:Translator){
   return result
 }
 
-function Draft({initial,t,dirtyChanged}:{initial:Rule[];t:Translator;dirtyChanged:Props['dirtyChanged']}){
+function patchRows(initial:Rule[],rules:Rule[]){
+  const before=new Map(initial.map(r=>[r.id,r]))
+  const sources=new Map(before)
+  const rows=rules.map(rule=>{
+    const {id,copySource,name,pattern,flags,replacement,enabled,edit,placement,min,max}=rule
+    const fields={name,pattern,flags,replacement,enabled,edit,placement,min,max}
+    if(rule.index<0&&!copySource)return {create:fields}
+    const old=sources.get(copySource??id)!
+    const changes=Object.fromEntries(Object.entries(fields).filter(([key,value])=>value!==old[key as keyof Rule]))
+    if(copySource)return {copy:copySource,changes}
+    before.delete(id)
+    return Object.keys(changes).length?{id,changes}:{id}
+  })
+  return {rows,remove:[...before.keys()]}
+}
+
+function Draft({initial,t,dirtyChanged,editor,locked,savingChanged,accepted}:Props&{initial:Rule[];locked:boolean}){
+  const [expanded,expand]=useState(false)
+  const [pending,setPending]=useState(false)
+  const [problem,setProblem]=useState<'stale'|'invalid'|'unknown'>()
   const [rules,setRules]=useState(initial)
   const [selected,select]=useState(initial[0]?.index)
   const [query,search]=useState('')
@@ -67,14 +93,35 @@ function Draft({initial,t,dirtyChanged}:{initial:Rule[];t:Translator;dirtyChange
   const [checked,check]=useState(false)
   const next=useRef(-1)
   const name=useRef<HTMLInputElement>(null)
+  const focusNew=useRef(false)
+  useLayoutEffect(()=>{
+    if(focusNew.current){focusNew.current=false;name.current?.focus()}
+  },[selected])
   const term=query.toLowerCase()
   const matches=rules.filter(r=>!term||r.name.toLowerCase().includes(term)||r.pattern.toLowerCase().includes(term))
   const visible=new Set(matches)
   const rule=matches.find(r=>r.index===selected)??matches[0]
   const position=rule?rules.indexOf(rule):-1
   const errors=rule?issues(rule,t):[]
+  const dirty=rules!==initial
+  async function persist(reload=false){
+    if(!editor||locked||pending)return
+    if(reload&&!window.confirm(t('Discard edits and load the latest revision?','Descartar alterações e carregar a revisão mais recente?')))return
+    setPending(true);savingChanged(true)
+    try{
+      if(reload){
+        const head=(await api<EngineLibraryItem[]>('engine')).find(item=>item.id===editor.base.preset)
+        if(!head)throw Error()
+        accepted(await api<EngineEditor>('engine/editor?'+new URLSearchParams({preset:head.id,revision:head.revision})))
+      }else accepted(await api<EngineEditor>('engine/regex',{base:editor.base,...patchRows(initial,rules)}))
+    }catch(error){
+      const code=error instanceof Error?error.message:''
+      setProblem(code==='stale'?'stale':['invalid-request','invalid-regex-patch','card-json-size','card-json-complexity'].includes(code)?'invalid':'unknown')
+    }finally{setPending(false);savingChanged(false)}
+  }
   function change(updated:Rule[]){
     setRules(updated);dirtyChanged(true);check(false)
+    if(problem==='invalid')setProblem(undefined)
   }
   function edit(fields:Partial<Rule>){
     if(!rule)return
@@ -85,33 +132,61 @@ function Draft({initial,t,dirtyChanged}:{initial:Rule[];t:Translator;dirtyChange
     if(!rule)return
     change(rules.with(position,rules[position+by]!).with(position+by,rule))
   }
-  function add(){
+  function add(copy?:Rule){
     const index=next.current--
-    change([...rules,{index,name:'',pattern:'',flags:'gu',replacement:'',placement:[2],min:null,max:null,
-      enabled:false,edit:false,displayOnly:true,literal:true,trims:0}])
+    // The server copies from the loaded revision, while the draft supplies the current fields.
+    const copySource=copy?.copySource||copy?.id||undefined
+    change([...rules,{pattern:'',flags:'gu',replacement:'',placement:[2],min:null,max:null,
+      enabled:false,edit:false,displayOnly:true,literal:true,trims:0,...copy,
+      copySource,name:copy?copy.name.slice(0,252)+' (2)':'',index,id:'',authored:true,protected:false}])
     search('');select(index)
-    requestAnimationFrame(()=>name.current?.focus())
+    focusNew.current=true
   }
-  return <>
+  function remove(){
+    if(!rule||!window.confirm(t('Delete this rule and its metadata from the draft? Previous revisions remain available.',
+      'Excluir esta regra e seus metadados do rascunho? Revisões anteriores permanecem disponíveis.')+'\n'+rule.name.slice(0,120)))return
+    const rest=rules.filter(r=>r!==rule)
+    change(rest);search('');select(rest[Math.min(position,rest.length-1)]?.index)
+  }
+  return <fieldset className="regexDraft" disabled={pending}>
+    <div className="engineInline">
+      <strong aria-live="polite">{pending?t('Loading…','Carregando…'):dirty?t('Unsaved changes','Alterações não salvas'):
+        editor?t('Saved revision','Revisão salva'):t('Temporary','Temporário')}</strong>
+      {editor&&!locked&&<button className="primary" disabled={!dirty||problem==='stale'} onClick={()=>void persist()}>
+        {t('Save rules','Salvar regras')}</button>}
+      {problem&&problem!=='invalid'&&<button className="outline" onClick={()=>void persist(true)}>{t('Reload latest','Recarregar versão atual')}</button>}
+    </div>
+    {problem&&<p role="alert">{problem==='stale'?t('Revision changed. Your draft is intact. Reload to discard it.','A revisão mudou. Seu rascunho está intacto. Recarregue para descartá-lo.'):
+      problem==='invalid'?t('Cannot save. Check patterns, flags, depth, placement, protected order and size.','Não foi possível salvar. Confira padrões, opções, profundidade, posicionamento, ordem protegida e tamanho.'):
+      t('Save unconfirmed. Reload to verify.','Gravação não confirmada. Recarregue para verificar.')}</p>}
     <div className="engineInline regexSearch">
       <label className="editorField">{t('Search name or pattern','Buscar nome ou padrão')}
         <input type="search" maxLength={120} value={query} onChange={e=>{search(e.target.value);check(false)}}/></label>
-      <button className="outline" disabled={rules.length>=1024} onClick={add}>{t('Add rule','Adicionar regra')}</button>
-      <button className="outline" disabled={rules===initial} onClick={()=>{
-        if(!window.confirm(t('Reset all temporary rules?','Redefinir todas as regras temporárias?')))return
+      <button className="outline" disabled={locked||rules.length>=1024} onClick={()=>add()}>{t('Add rule','Adicionar regra')}</button>
+      <button className="outline" disabled={!dirty} title={t('Discard unsaved changes','Descartar alterações não salvas')} onClick={()=>{
+        if(!window.confirm(t('Discard all unsaved rule changes?','Descartar todas as alterações de regras não salvas?')))return
+        if(problem==='invalid')setProblem(undefined)
         setRules(initial);select(initial[0]?.index);search('');check(false);dirtyChanged(false)
       }}>{t('Reset rules','Redefinir regras')}</button>
     </div>
-    {!rule?<p role="status">{rules.length?t('No rules found.','Nenhuma regra encontrada.'):t('Add a temporary rule to begin.','Adicione uma regra temporária para começar.')}</p>:<>
+    {!rule?<p role="status">{rules.length?t('No rules found.','Nenhuma regra encontrada.'):t('No rules to show.','Nenhuma regra para mostrar.')}</p>:<>
       <div className="engineInline regexSearch">
         <label className="editorField">{t('Rule order','Ordem das regras')} · {matches.length}/{rules.length}
-          <select value={rule.index} onChange={e=>{select(Number(e.target.value));check(false)}}>
+          <select size={Math.min(5,Math.max(2,rules.length))} value={rule.index} onChange={e=>{select(Number(e.target.value));check(false)}}>
             {rules.map((r,i)=>visible.has(r)&&<option key={r.index} value={r.index}>{i+1} · {r.name.slice(0,90)||t('Untitled','Sem título')} · {r.enabled===null?'—':r.enabled?t('Enabled','Ativada'):t('Disabled','Desativada')}</option>)}
           </select></label>
-        <button className="outline" disabled={!!query||position===0} onClick={()=>move(-1)}>{t('Move up','Subir')}</button>
-        <button className="outline" disabled={!!query||position===rules.length-1} onClick={()=>move(1)}>{t('Move down','Descer')}</button>
+        <button className="outline" disabled={locked||!!query||position===0||rule.protected} onClick={()=>move(-1)}>{t('Move up','Subir')}</button>
+        <button className="outline" disabled={locked||!!query||position===rules.length-1||rule.protected} onClick={()=>move(1)}>{t('Move down','Descer')}</button>
       </div>
-      <div className="regexFields">
+      <div className="engineInline">
+        <strong>{rule.authored?t('Authored','Criada no estúdio'):t('Imported','Importada')}</strong>
+        <button className="outline" disabled={locked||rule.protected||rules.length>=1024} onClick={()=>add(rule)}>{t('Duplicate rule','Duplicar regra')}</button>
+        <button className="outline" disabled={locked} onClick={remove}>{t('Delete rule','Excluir regra')}</button>
+        <button className="outline" aria-pressed={expanded} onClick={()=>expand(!expanded)}>{t('Expand editors','Expandir editores')}</button>
+      </div>
+      {rule.protected&&<p>{t('Unsupported metadata. This rule is protected from edits.','Metadados incompatíveis. Esta regra está protegida contra edição.')}</p>}
+      <fieldset disabled={locked||rule.protected} className="regexDraft">
+      <div className={'regexFields'+(expanded?' regexLarge':'')}>
         <label className="editorField">{t('Rule name','Nome da regra')}<input ref={name} maxLength={256} value={rule.name} onChange={e=>edit({name:e.target.value})}/></label>
         <label className="editorField">{t('Flags','Opções')} · g i m s u<input spellCheck={false} maxLength={12} value={rule.flags??''} onChange={e=>edit({flags:e.target.value})}/></label>
         <label className="editorField">{t('Pattern','Padrão')}<textarea spellCheck={false} maxLength={4608} value={rule.pattern} onChange={e=>edit({pattern:e.target.value})}/></label>
@@ -129,6 +204,7 @@ function Draft({initial,t,dirtyChanged}:{initial:Rule[];t:Translator;dirtyChange
           {p===1?t('User','Usuário'):p===2?t('Assistant','Assistente'):t('Unsupported','Incompatível')+' · '+p}</label>)}
         {rule.placement.length>12&&<span>{t('Additional placements omitted','Outros posicionamentos omitidos')}</span>}
       </fieldset>
+      </fieldset>
       <label className="editorField">{t('Synthetic text only','Somente texto sintético')} · {sample.length}/2048
         <textarea maxLength={2048} value={sample} onChange={e=>{setSample(e.target.value);check(false)}}/></label>
       <button className="primary" disabled={!sample} onClick={()=>check(true)}>{t('Check selected rule','Verificar regra selecionada')}</button>
@@ -140,5 +216,5 @@ function Draft({initial,t,dirtyChanged}:{initial:Rule[];t:Translator;dirtyChange
         <pre>{sample}</pre>
       </div>}
     </>}
-  </>
+  </fieldset>
 }
