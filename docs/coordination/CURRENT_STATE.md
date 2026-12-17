@@ -58,3 +58,5 @@ OBS-014.3B.5A READY_FOR_REVIEW (2026-12-17 23:07 UTC). [Verification update](rep
 OBS-014.3B.5B IN_PROGRESS from d4bda88 on feature/obs-014.3b.5b-visual-parity after PR #38. Lean v3.7 solo.
 
 OBS-014.3B.5B READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3B.5B-report.md) and [visual evidence](../evidence/obs-014.3b.5b/INDEX.md). Clean 51bbc63 passed check, build and 7/7 focused browser tests with eight matching PNG pairs. Fixture-only coverage, full suite deferred to B.6.
+
+PR #39 integrated. OBS-014.3B.6 IN_PROGRESS from b5516bf774a2da6a8e050e50c92b74e3edcfee4f on feature/obs-014.3b.6-performance, Lean v3.7 solo.
