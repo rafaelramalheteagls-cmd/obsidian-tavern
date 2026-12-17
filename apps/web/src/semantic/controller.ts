@@ -5,7 +5,7 @@ export type Snapshot=Readonly<{
   revision:string;alternative:string;presetRevision:string;policy:string;consentGeneration:number;expires:number
   locale:'en'|'pt-BR';theme:string;preferences:string;pipeline:string;depth:number
   accepted:boolean;validated:boolean;selected:boolean;visible:boolean;history:boolean;imported:boolean
-  html:boolean;omp:boolean;source:string
+  cssGrant?:object;html:boolean;omp:boolean;source:string
   display:Readonly<{kind:'original'}|{kind:'regex';text:string;decisionVersion:string;authorized:boolean;combined:boolean}>
 }>
 export type View=Readonly<{original:string;locale:Snapshot['locale'];result:Result}>
@@ -15,7 +15,7 @@ type Admission='admitted'|'retry'|'limit'|'denied'
 
 // Exact primitive fields, in fixed order. Never stringify caller objects, retain
 // extra properties or trust a digest. Linear lookup is capped at 32 entries.
-function authority(s:Snapshot){
+function authority(s:Snapshot,grants:WeakMap<object,Binding>){
   const d=s.display
   const metadata=[s.session,s.branch,s.head,s.path,s.audience,s.revision,s.alternative,
     s.presetRevision,s.policy,s.locale,s.theme,s.preferences,s.pipeline,
@@ -31,23 +31,36 @@ function authority(s:Snapshot){
     s.omp!==false||s.html!==true||/<\/?obs_/i.test(s.source)||!Number.isFinite(s.expires)||Date.now()>=s.expires||
     ![s.epoch,s.consentGeneration,s.depth].every(Number.isSafeInteger)||
     !(d.kind==='original'||d.kind==='regex'&&d.authorized===true&&d.combined===true))return null
-  return {source,original:s.source,locale:s.locale,expires:s.expires,
+  const key={source,original:s.source,locale:s.locale,expires:s.expires,
     size:metaBytes+originalBytes+projectedBytes,
     fields:[...metadata,s.epoch,s.consentGeneration,s.expires,s.depth,s.accepted,s.validated,s.selected,
       s.visible,s.history,s.imported,s.html,s.omp,d.kind,d.kind==='regex'&&d.authorized,d.kind==='regex'&&d.combined]}
+  const grant=s.cssGrant&&grants.get(s.cssGrant)
+  return {...key,css:grant&&same(key,grant)?s.cssGrant:undefined}
 }
 type Authority=Exclude<ReturnType<typeof authority>,string|null>
-function same(a:Authority,b:Authority){
+type Binding={source:string;original:string;fields:readonly unknown[]}
+function same(a:Binding,b:Binding){
   return a.original===b.original&&a.source===b.source&&a.fields.every((value,i)=>value===b.fields[i])
 }
-function inspect(read:Job['read']){
-  try{const s=read();return s&&authority(s)}catch{return null}
-}
+
 
 // Host signals each authority change synchronously via the returned withdrawal
 // or invalidate(). Retry admission on a viewport change or freed slot. Rejected
 // rows stay with the host's plain-text fallback, never in an overflow queue.
 export class ProjectionWindow {
+  private grants=new WeakMap<object,Binding>()
+  private inspect(read:Job['read']){
+    try{const s=read();return s&&authority(s,this.grants)}catch{return null}
+  }
+  // Issue only after separate CSS consent in this experimental host.
+  grantCss(snapshot:Snapshot){
+    const binding=authority(snapshot,this.grants)
+    if(!binding||binding==='limit'||this.signal.aborted||this.revoking)return undefined
+    const token=Object.freeze({})
+    this.grants.set(token,{source:binding.source,original:binding.original,fields:binding.fields})
+    return token
+  }
   private jobs=new Set<Job>()
   private pending:Job[]=[]
   private cache=new Map<Authority,{result:Result;size:number}>()
@@ -82,6 +95,7 @@ export class ProjectionWindow {
   invalidate=()=>{
     if(this.revoking)return
     this.generation++
+    this.grants=new WeakMap()
     this.revoking=true
     try{
       this.clearWork()
@@ -104,7 +118,7 @@ export class ProjectionWindow {
     if(this.signal.aborted||this.revoking||this.suspended)return reject('denied')
     const generation=this.generation
     this.expire()
-    const key=inspect(read)
+    const key=this.inspect(read)
     if(!key||this.signal.aborted||this.revoking||this.suspended||typeof document!=='undefined'&&document.hidden)return reject('denied')
     if(key==='limit')return reject('limit')
     if(generation!==this.generation||this.signal.aborted||this.revoking||this.suspended||Date.now()>=key.expires)return reject('denied')
@@ -133,7 +147,7 @@ export class ProjectionWindow {
     clearTimeout(job.timer)
     this.pending=this.pending.filter(j=>j!==job)
     if(this.active===job)this.stop()
-    for(const key of this.cache.keys())if(same(key,job.key))this.evict(key)
+    for(const key of this.cache.keys())if(key.css===job.key.css&&same(key,job.key))this.evict(key)
   }
   private cancel(job:Job){
     if(!this.jobs.has(job))return
@@ -166,8 +180,8 @@ export class ProjectionWindow {
     this.size-=entry.size
   }
   private fresh(job:Job){
-    const key=inspect(job.read)
-    if(key&&key!=='limit'&&!this.signal.aborted&&!this.suspended&&this.jobs.has(job)&&same(key,job.key))return true
+    const key=this.inspect(job.read)
+    if(key&&key!=='limit'&&!this.signal.aborted&&!this.suspended&&this.jobs.has(job)&&key.css===job.key.css&&same(key,job.key))return true
     this.cancel(job)
     return false
   }
@@ -203,7 +217,7 @@ export class ProjectionWindow {
     this.active=job
     const {source}=job.key
     for(const [key,entry] of this.cache){
-      if(same(key,job.key)){
+      if(key.css===job.key.css&&same(key,job.key)){
         this.evict(key)
         return this.finish(job,entry.result)
       }
@@ -224,11 +238,11 @@ export class ProjectionWindow {
       worker.onmessage=e=>{
         if(this.worker!==worker||this.active!==job)return
         let result:Result
-        try{result=receive(source,e.data)}catch{return fail('unavailable')}
+        try{result=receive(source,e.data,!!job.key.css)}catch{return fail('unavailable')}
         this.finish(job,result)
       }
       this.watchdog=window.setTimeout(()=>fail('timeout'),100)
-      worker.postMessage(source)
+      worker.postMessage(job.key.css?{source}:source)
     }catch{fail('unavailable')}
   }
 }

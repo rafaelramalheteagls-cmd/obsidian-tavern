@@ -10,10 +10,11 @@ const inline=['span','strong','b','em','i','small','code','meter','progress'] as
 const blocks=['div','section','article','p','h1','h2','h3','h4','h5','h6','pre','ul','ol','table','details'] as const
 const tags=[...inline,...blocks,'li','summary','caption','thead','tbody','tfoot','tr','td','th'] as const
 type Tag=typeof tags[number]
-type Fields=Readonly<{class?:string;scope?:'row'|'col';open?:'';min?:string;max?:string;value?:string;'aria-label'?:string}>
+type Fields=Readonly<{class?:string;id?:string;scope?:'row'|'col';open?:'';min?:string;max?:string;value?:string;'aria-label'?:string}>
 export type ElementData={readonly tag:Tag;readonly attrs:Fields;readonly children:readonly Passive[]}
 export type Passive=string|ElementData
-export type Part=Readonly<{start:number;end:number}&({kind:'narrative';text:string}|{kind:'literal';text:string;reason:'markup'|'style'}|{kind:'panel';root:ElementData})>
+export type Styling={sheet:string;inline:readonly [number,string,string,boolean][];loss:boolean}
+export type Part=Readonly<{start:number;end:number}&({kind:'narrative';text:string}|{kind:'literal';text:string;reason:'markup'|'style'}|{kind:'panel';root:ElementData;styling?:Styling})>
 export type Result=readonly Part[]|Loss
 const has=(list:readonly string[],key:string)=>list.includes(key)
 
@@ -28,7 +29,10 @@ export function fields(tag:Tag,input:Record<string,string>,classes?:Map<string,s
   for(const [key,value] of Object.entries(input)){
     check(typeof value==='string'&&!/[\x00-\x1f]/.test(value))
     check(key!=='style','style')
-    if(key==='class'){
+    if(key==='id'&&!classes){
+      check(/^i\d+$/.test(value))
+      out.id=value
+    }else if(key==='class'){
       const names=value.trim().split(/\s+/)
       check(names.length<=8,'limit')
       out.class=names.map(name=>{
@@ -119,7 +123,7 @@ export function* candidates(source:string){
   }
 }
 
-export function receive(source:string,result:Result):Result {
+export function receive(source:string,result:Result,css=false):Result {
   if(typeof result==='string'){
     check(has(['limit','markup','style','timeout','unavailable'],result))
     return result
@@ -132,6 +136,17 @@ export function receive(source:string,result:Result):Result {
     if(part.kind==='panel'){
       check(++count<=limits.islands,'limit')
       validateTree(part.root,budget)
+      const style:Styling|undefined=part.styling
+      if(style){
+        check(css&&typeof style.sheet==='string'&&typeof style.loss==='boolean'&&Array.isArray(style.inline),'style')
+        size+=bytes(JSON.stringify(style))
+        for(const entry of style.inline){
+          const [index,key,value,important]=entry
+          check(Number.isInteger(index)&&index>=0&&index<limits.nodes&&typeof key==='string'&&typeof value==='string'&&typeof important==='boolean','style')
+          Object.freeze(entry)
+        }
+        Object.freeze(style.inline);Object.freeze(style)
+      }
       size+=bytes(envelope(part.root,'pt-BR'))
       check(size<=limits.output,'limit')
     }else check((part.kind==='narrative'||part.kind==='literal'&&(part.reason==='style'||part.reason==='markup'))&&part.text===source.slice(offset,part.end))

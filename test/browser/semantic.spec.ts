@@ -1,3 +1,4 @@
+import {expedition} from '../css-fixture.ts'
 import {test,expect,chromium} from '@playwright/test'
 import {createServer} from 'node:net'
 import {once} from 'node:events'
@@ -298,3 +299,73 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
     }
   })
 }
+
+for(const width of [1024,320])test('CSS tracker at '+width,async({browser})=>{
+  const context=await browser.newContext({viewport:{width,height:800},hasTouch:width===320,serviceWorkers:'block',reducedMotion:'no-preference'})
+  try{
+    const unexpected:string[]=[]
+    let controls=0
+    const hostCss='body{margin:0;background:#0b1320;color:#d3e6f3;font:16px/1.5 system-ui}main,aside{max-width:780px;margin:22px auto;padding:0 10px}aside{font:bold 12px monospace;letter-spacing:2px;color:#8ce1cc}.semanticPanel{border:none;padding:0}.semanticStory button{color:#add2df;border-color:#506b83;padding:6px 14px;border-radius:20px}'
+    const csp=readFileSync('apps/server/src/http.ts','utf8').match(/'content-security-policy':"([^"]+)"/)![1]!
+    await context.route('**/*',route=>{
+      const url=new URL(route.request().url())
+      const path=url.pathname
+      if(url.origin===origin&&!url.search){
+        if(path==='/control'){controls++;return route.abort()}
+        if(path==='/')return route.fulfill({contentType:'text/html',headers:{'content-security-policy':csp},
+          body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="'+[...files.keys()].find(x=>x.endsWith('.css'))+'"><aside class="c0">✦ &nbsp; IRIA &nbsp; / &nbsp; VII</aside><main></main><script type="module" src="/probe.js"></script>'})
+        const body=files.get(path)
+        if(body!==undefined)return route.fulfill(path.endsWith('.css')?{contentType:'text/css',body:body+hostCss}:{contentType:'text/javascript',body})
+      }
+      unexpected.push('request')
+      return route.abort()
+    })
+    const page=await context.newPage()
+    page.on('pageerror',()=>unexpected.push('error'))
+    await page.goto(origin)
+    page.on('framenavigated',f=>{if(f.url()!=='about:srcdoc'&&f.url()!=='about:blank')unexpected.push('navigation')})
+    await page.evaluate(()=>{document.body.style.backgroundImage='url(/control)'})
+    await expect.poll(()=>controls).toBe(1)
+    const host=page.locator('.island')
+    const show=(source:string,locale:'en'|'pt-BR'='en',mode:'frame'|'shadow'='shadow',grant=true)=>
+      page.evaluate(([row,backend,consent])=>window.experiment.show([row],backend,consent),[{...snapshot(source),locale},mode,grant] as const)
+    await show(expedition(false),'en','shadow',false)
+    await expect(host).toHaveCount(0)
+    for(const locale of ['en','pt-BR'] as const){
+      const source=expedition(locale==='pt-BR')
+      const {results}=await show(source,locale)
+      expect(results[0]).toBeInstanceOf(Array)
+      await expect(host.locator('h2')).toHaveCSS('color','rgb(255, 255, 255)')
+      await expect(page.getByRole('status')).toHaveCount(0)
+      await expect(host.locator('b').first()).toHaveCSS('animation-name','flare')
+      const stats=host.locator('section > div').nth(1)
+      expect(await stats.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width===320?1:3)
+      const bar=stats.locator('div > div:nth-child(2) > div').first()
+      expect(await bar.evaluate(el=>el.clientWidth/el.parentElement!.clientWidth)).toBeCloseTo(.84,1)
+      await expect(bar).toHaveCSS('transition-duration','0.3s')
+      const toggle=page.locator('article > button')
+      await toggle.click()
+      await expect(host).toHaveCount(0)
+      expect(await page.locator('article > pre').textContent()).toBe(source)
+      await page.emulateMedia({reducedMotion:'reduce'})
+      await toggle.click()
+      await expect(host.locator('b').first()).toHaveCSS('animation-name','none')
+      await expect(stats).toHaveCSS('display','grid')
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+      await page.mouse.move(0,0)
+      await page.screenshot({path:resolve('.tmp/verification','css-'+locale+'-'+width+'.png')})
+      await page.emulateMedia({reducedMotion:'no-preference'})
+    }
+    await show(expedition(false),'en','frame')
+    await expect(page.frameLocator('iframe').locator('style,[style]')).toHaveCount(0)
+    await expect(page.frameLocator('iframe').locator('summary')).toHaveText('Signal fire')
+    await show('<div class="box" style="color:lime!important;color:blue;margin-left:5px!important;margin:0"><style>:host{display:none}.box{background:url(/pixel);color:red!important}b{position:fixed;inset:0;z-index:999}</style><b style="background:image-set(&quot;/pixel&quot; 1x)">Test</b></div>')
+    await expect(page.getByRole('status')).toHaveCount(1)
+    await expect(host.locator('b')).toHaveCSS('color','rgb(0, 255, 0)')
+    await expect(host.locator('.c0')).toHaveCSS('margin-left','5px')
+    expect(await page.locator('aside').evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+5,r.y+5)===el})).toBe(true)
+    expect(await page.evaluate(()=>{window.experiment.revoke();return document.querySelector('.island')===null})).toBe(true)
+    expect(unexpected).toEqual([])
+    expect(controls).toBe(1)
+  }finally{await context.close()}
+})

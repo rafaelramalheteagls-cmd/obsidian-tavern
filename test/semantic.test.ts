@@ -401,3 +401,42 @@ it('does not post source after a worker factory synchronously revokes authority'
   expect(w.postMessage).not.toHaveBeenCalled()
   expect(w.terminate).toHaveBeenCalledOnce()
 }))
+
+it('binds CSS consent to the exact authority and ignores late work on revocation or timeout',()=>scenario((c,w)=>{
+  const base=snapshot('<div style="color:red">x</div>')
+  const cssGrant=c.grantCss(base)!
+  for(const change of [{session:'t'},{branch:'x'},{head:'g'},{epoch:3},{audience:'other'},{alternative:'b'},
+    {revision:'r2'},{policy:'v2'},{source:panel},{consentGeneration:2},{cssGrant:{}}]){
+    const state={...base,cssGrant,...change}
+    const exit=c.select(()=>state,vi.fn())
+    expect(w.postMessage).toHaveBeenLastCalledWith(state.source)
+    exit()
+  }
+  expect(c.grantCss({...base,omp:true})).toBeUndefined()
+  const publish=vi.fn()
+  let state:Snapshot={...base,cssGrant}
+  c.select(()=>state,publish)
+  expect(w.postMessage).toHaveBeenLastCalledWith({source:base.source})
+  const late=w.onmessage
+  state=base
+  late({data:project(panel)})
+  expect(publish).toHaveBeenLastCalledWith(null)
+  state={...base,cssGrant}
+  c.select(()=>state,publish)
+  const timeout=w.onmessage
+  vi.advanceTimersByTime(101)
+  timeout({data:'style'})
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({result:'timeout'}))
+}))
+
+it('invalidates CSS grants synchronously across subsequent selections',()=>scenario((c,w)=>{
+  const base=snapshot(panel)
+  const state={...base,cssGrant:c.grantCss(base)!}
+  const publish=vi.fn()
+  c.select(()=>state,publish)
+  w.onmessage({data:project(panel)})
+  c.invalidate()
+  expect(publish).toHaveBeenLastCalledWith(null)
+  c.select(()=>state,publish)
+  expect(w.postMessage).toHaveBeenLastCalledWith(panel)
+}))

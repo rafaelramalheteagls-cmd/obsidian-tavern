@@ -240,3 +240,7 @@ Pin parse5 7.1.2 with entities 4.5.0 for an isolated worker only. Share one chec
 ## 2026-12-17 · CSS feasibility (OBS-014.3B.4A)
 
 Use CSSTree 3.1.0 with the locked source-map-js 1.3.0 for the isolated test only. Structural selector and value checks justify its larger measured bundle over PostCSS core. Shadow CSSOM worked under the host CSP. The frame remains semantic-only. No production parser, backend or permanent CSS restrictions selected. [Evidence](evidence/obs-014.3b.4a/INDEX.md)
+
+## 2026-12-17 · Experimental CSS worker (OBS-014.3B.4B)
+
+Use pinned CSSTree 3.1.0 in the existing isolated projection worker, with mdn-data 2.12.2 and locked source-map-js 1.3.0. Explicit snapshot-bound CSS grants enable checked serialization into Shadow adopted sheets and inline CSSOM properties. Retain the semantic frame and unchanged host CSP. Limits are provisional. No production selection. [Evidence](evidence/obs-014.3b.4b/INDEX.md)

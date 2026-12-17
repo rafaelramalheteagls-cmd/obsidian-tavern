@@ -13,7 +13,7 @@ let exits:Array<()=>void>=[]
 function render(backend:'shadow'|'frame'){
   flushSync(()=>root.render(views.map((view,index)=><Panels key={index} backend={backend} view={view}/>)))
 }
-async function show(states:Snapshot[],backend:'shadow'|'frame'){
+async function show(states:Snapshot[],backend:'shadow'|'frame',consent=false){
   replacing=true
   for(const exit of exits)exit()
   exits=[]
@@ -23,6 +23,10 @@ async function show(states:Snapshot[],backend:'shadow'|'frame'){
   const start=performance.now()
   let loading=true,retry=0
   await Promise.all(states.map((state,i)=>new Promise<void>(resolve=>{
+    if(consent){
+      const token=controller.grantCss(state)
+      if(token)state={...state,cssGrant:token}
+    }
     const exit=controller.select(()=>state,view=>{
       if(view){views[i]=view;if(!loading)render(backend)}
       else {delete views[i];if(!replacing)render(backend)}
