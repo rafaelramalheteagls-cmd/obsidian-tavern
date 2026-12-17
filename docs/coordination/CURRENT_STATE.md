@@ -23,3 +23,5 @@ B.3B BLOCKED, tested 453872ef4468a3ed77bc5b6d0ad2cb1b7db84841, 530 Vitest + 108 
 Owner approved experimental [native multi-agent overlay](LEAN_MULTI_AGENT.md) for B.3C only; v3.7 remains stable. B.3C prepared under amended contract, pending owner confirmation of quota above reserve. B.3B remains BLOCKED; all acceptance gates unchanged. Monitor v0.3.1 validated observationally by owner screenshots and reported tests, not independently audited. No production changes.
 
 OBS-014.3B.3C IN_PROGRESS following owner confirmation on the existing feature branch.
+
+OBS-014.3B.3C BLOCKED on the existing feature branch. [Handoff](reports/codex/OBS-014.3B.3C-report.md) and [captures](../evidence/obs-014.3b.3c/INDEX.md). Clean b984fb7 passed 535 unit and 108 browser cases. Independent DNS/socket observation and denial plus manual accessibility review pending. No production activation or merge.
