@@ -15,6 +15,7 @@ type Request=Context & {
   definitions:readonly RegexDefinition[]
   signal?:AbortSignal
   deadlineMs?:number
+  current?:()=>boolean
 }
 type Decision={
   identity:RegexDefinition['identity'];index:number;matches:number
@@ -43,7 +44,7 @@ function validReply(reply:Reply,count:number,maxOutput:number){
   return total<=limits.matches
 }
 
-function schedule(work:Work,deadline:number,signal?:AbortSignal):Promise<Reply|Failure>{
+function schedule(work:Work,deadline:number,signal?:AbortSignal,current?:()=>boolean):Promise<Reply|Failure>{
   if(busy&&pending.length>=limits.pending)return Promise.resolve('queue-full')
   const payload=Buffer.from(JSON.stringify(work))
   const maxOutput=work.expanded?expanded.output:limits.output
@@ -79,6 +80,8 @@ function schedule(work:Work,deadline:number,signal?:AbortSignal):Promise<Reply|F
     function start(){
       if(performance.now()>=deadline)return release('timeout')
       try{
+        if(signal?.aborted||(current&&!current()))return release('cancelled')
+        if(performance.now()>=deadline)return release('timeout')
         child=spawn(process.execPath,['--permission','--allow-fs-read='+entry,'--allow-fs-read='+profileFile,
           '--max-old-space-size=64','--max-semi-space-size=4','--regexp-interpret-all',
           '--disallow-code-generation-from-strings',entry],{
@@ -114,7 +117,7 @@ function schedule(work:Work,deadline:number,signal?:AbortSignal):Promise<Reply|F
   })
 }
 
-/** Synthetic display only. No preset lookup, activation or persisted consent. */
+/** Restricted display worker. No preset lookup, activation or persisted consent. */
 export async function runDisplay(request:Request):Promise<DisplayResult>{
   const started=performance.now()
   const {profile,input,definitions,signal,deadlineMs=limits.deadlineMs,depth,operation,placement}=request
@@ -158,7 +161,7 @@ export async function runDisplay(request:Request):Promise<DisplayResult>{
   const deadline=started+deadlineMs
   if(performance.now()>=deadline)return rollback('timeout')
   if(!rules.length)return {status:'ok',text:input,trace}
-  const result=await schedule({input,rules,...(v2?{expanded:true}:{})},deadline,signal)
+  const result=await schedule({input,rules,...(v2?{expanded:true}:{})},deadline,signal,request.current)
   if(typeof result==='string')return rollback(result)
   if(signal?.aborted)return rollback('cancelled')
   if(performance.now()>=deadline)return rollback('timeout')

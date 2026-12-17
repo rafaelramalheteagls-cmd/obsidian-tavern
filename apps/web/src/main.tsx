@@ -17,6 +17,7 @@ import {AttemptDetails,attemptExplanation} from './AttemptDetails.tsx'
 import { QuickConnectionPicker } from './QuickConnectionPicker.tsx'
 import {connectionSettings,sameConnectionSettings,saveConnectionSettings,type SavedConnection} from './connection-settings.ts'
 import {sameBinding} from './preset-settings.ts'
+import {useLocalDisplay} from './LocalDisplay.tsx'
 import {NarrativeText} from './NarrativeText.tsx'
 import {MessageActions} from './MessageActions.tsx'
 import type {SearchDestination} from './LibrarySearch.tsx'
@@ -693,6 +694,7 @@ function App(){
   const reportMessageAction=useCallback((error:unknown)=>messageOperations.current.report(error),[])
   const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
   const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
+  const display=useLocalDisplay(view,route==='chat'&&!generationLocked,tr)
   const historyRows=useMemo(()=>{
     if(!view||route!=='chat')return null
     const choices=view.alternatives
@@ -716,8 +718,8 @@ function App(){
       {m.id===continuing&&run&&ompPreview?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
         <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
         m.omp?<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr}/>:
-        <NarrativeText text={m.text} append={m.id===continuing&&run&&preview?
-          <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>}
+        display(m.id,<NarrativeText text={m.text} append={m.id===continuing&&run&&preview?
+          <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>)}
       {m.repair&&<div className="alternatives"><small>{m.repair.automatic?tr('Tracker formatting repaired automatically','Formatação dos rastreadores reparada automaticamente'):
         tr('Tracker formatting repaired locally','Formatação dos rastreadores reparada no dispositivo')}</small>
         <button disabled={locked} onClick={()=>{setRaw(m.repair!.originalText);setDialog('raw')}}>{tr('View original response','Ver resposta original')}</button></div>}
@@ -741,7 +743,7 @@ function App(){
       {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note">{view.repairCategory?
         tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
       </div></article>)
-  },[view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
+  },[display,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
     canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,continuationBlocked,reportMessageAction])
   function branchName(item:ChatItem){
     return ({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]

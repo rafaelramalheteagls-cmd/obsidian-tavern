@@ -14,8 +14,7 @@ export class RegexConsent {
   private readonly decisions=new Map<string,Decision>()
   constructor(private readonly repo:Repository){}
 
-  private resolve(id:string):RegexDisplayScope|null{
-    const state=this.repo.read()
+  resolve(id:string,state=this.repo.read()):RegexDisplayScope|null{
     const branch=Object.hasOwn(state.branches,id)&&state.branches[id]
     ensure(branch&&branch.branch===id,'unknown-branch')
     const session=state.sessions[branch.story]

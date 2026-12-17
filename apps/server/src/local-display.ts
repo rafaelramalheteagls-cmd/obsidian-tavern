@@ -1,0 +1,121 @@
+import {randomUUID} from 'node:crypto'
+import {experimentalDisplay,type ExperimentalDecision,type ExperimentalResult} from '@tavern/contracts'
+import {ensure,matches,pathTo,type Guard,type Repository} from '@tavern/core'
+import {RegexConsent} from './regex-consent.ts'
+import {historicalOmp} from './omp-history.ts'
+import {savedProjection,scriptsOf} from './regex-studio.ts'
+import {runDisplay} from './regex-service.ts'
+
+type Scope=NonNullable<ExperimentalDecision['scope']>
+type Decision={scope:Scope;version:string;granted:boolean;guard:Guard;controller:AbortController}
+function same(a:Scope,b:Scope){
+  return a.campaign===b.campaign&&a.branch===b.branch&&a.session===b.session&&a.configuration===b.configuration&&
+    a.preset===b.preset&&a.revision===b.revision&&a.profile===b.profile
+}
+
+// Pairing-local authority. Only the pin resolver is shared with dormant consent.
+export class LocalDisplay {
+  private readonly decisions=new Map<string,Decision>()
+  private readonly running=new Set<()=>void>()
+  constructor(private readonly repo:Repository,private readonly pins:RegexConsent){}
+
+  invalidateSession(session:string){
+    for(const [branch,decision] of this.decisions)if(decision.scope.session===session){
+      decision.controller.abort()
+      this.decisions.delete(branch)
+    }
+  }
+  close(){
+    for(const decision of this.decisions.values())decision.controller.abort()
+    this.decisions.clear()
+  }
+  check(){
+    for(const check of this.running)check()
+  }
+  private resolve(branch:string){
+    const prior=this.decisions.get(branch)
+    const state=this.repo.read()
+    const pin=this.pins.resolve(branch,state)
+    const session=pin&&state.sessions[pin.session]
+    if(!pin||!session||state.campaigns[session.campaign]?.archived!==false){
+      prior?.controller.abort()
+      this.decisions.delete(branch)
+      return
+    }
+    const {guard,...rest}=pin
+    const scope:Scope={...rest,branch,campaign:session.campaign,profile:'regex-display-local-v2'}
+    if(prior&&same(scope,prior.scope)){
+      if(matches(guard,prior.guard))return prior
+      // Each append moves the epoch exactly once. Reject rollback, replacement
+      // and even a round trip to the same selected alternative.
+      const path=pathTo(state,guard.head)
+      const index=path.findIndex(r=>r.id===prior.guard.head)
+      const added=path.slice(index+1)
+      if(index>=0&&added.length>0&&guard.epoch-prior.guard.epoch===added.length&&
+        added.every(r=>r.story===scope.session&&(r.kind==='send'||r.kind==='normal'))){
+        prior.guard=guard
+        return prior
+      }
+    }
+    prior?.controller.abort()
+    const next={scope,guard,granted:false,version:randomUUID(),controller:new AbortController()}
+    this.decisions.set(branch,next)
+    return next
+  }
+
+  async request(input:unknown,signal:AbortSignal,paired:()=>boolean):Promise<ExperimentalDecision|ExperimentalResult>{
+    const command=experimentalDisplay.parse(input)
+    ensure(paired()&&!signal.aborted,'unauthorized')
+    const branch=command.action==='inspect'?command.branch:command.scope.branch
+    const decision=this.resolve(branch)
+    if(command.action==='inspect'&&command.guard)
+      ensure(decision&&matches(decision.guard,command.guard),'stale')
+    if(command.action!=='inspect'){
+      ensure(decision&&same(decision.scope,command.scope)&&decision.version===command.expected,'stale')
+      if(command.action==='display'){
+        const {guard,message}=command
+        ensure(decision.granted&&matches(guard,decision.guard),'stale')
+        const state=this.repo.read()
+        const path=pathTo(state,guard.head)
+        const index=path.findIndex(r=>r.id===message)
+        const source=path[index]
+        const library=this.repo.readPresets?.()
+        const item=library?.presetRevisions[decision.scope.revision]
+        ensure(item&&source&&index>0&&state.snapshots[message]?.revision===message&&
+          path[0]?.id===state.stories[decision.scope.session]?.root&&
+          path.every(r=>r.story===decision.scope.session),'stale')
+        const attempt=source.attempt&&state.attempts[source.attempt]
+        ensure((source.role==='user'&&source.kind==='send')||
+          (source.role==='assistant'&&attempt&&attempt.status==='accepted'&&attempt.reason==='stop'&&
+            state.candidates[attempt.id]?.revision===message&&!historicalOmp(attempt,library)),'invalid-request')
+        const {definitions,diagnostics}=savedProjection(item)
+        ensure(!diagnostics.some(d=>d.code==='filtered-source'||d.code==='invalid-container')&&
+          definitions.length&&definitions.length===scriptsOf(item).length,'invalid-request')
+        const local=new AbortController()
+        const abort=AbortSignal.any([signal,local.signal,decision.controller.signal])
+        // Revisions, their parent links and configuration records are immutable.
+        // Matching the exact head and epoch binds the selected path and depth.
+        const current=()=>!abort.aborted&&paired()&&this.resolve(branch)===decision&&
+          decision.version===command.expected&&decision.granted&&matches(guard,decision.guard)
+        const check=()=>{
+          try{if(current())return}catch{/* fail closed */}
+          local.abort()
+        }
+        this.running.add(check)
+        try{
+          ensure(current(),'stale')
+          const result=await runDisplay({profile:'synthetic-display-v2',definitions,input:source.text,
+            placement:source.role==='user'?1:2,depth:path.length-index-1,operation:'display',signal:abort,current})
+          ensure(current(),'stale')
+          return result.status==='ok'?{status:'ok',text:result.text}:{status:'original'}
+        }finally{this.running.delete(check)}
+      }
+      decision.controller.abort()
+      decision.controller=new AbortController()
+      decision.version=randomUUID()
+      decision.granted=command.action==='grant'
+    }
+    return decision?{scope:{...decision.scope},version:decision.version,granted:decision.granted}:
+      {scope:null,version:null,granted:false}
+  }
+}

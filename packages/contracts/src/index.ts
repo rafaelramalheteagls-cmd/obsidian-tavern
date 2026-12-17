@@ -17,6 +17,16 @@ export const regexDisplayConsent=z.union([
   z.strictObject({action:z.enum(['grant','revoke']),scope:regexDisplayScope,expected:z.uuid()})
 ])
 export type RegexDisplayScope=z.infer<typeof regexDisplayScope>
+export const experimentalScope=regexDisplayScope.omit({guard:true}).extend({
+  branch:id,campaign:id,profile:z.literal('regex-display-local-v2')
+})
+export const experimentalDisplay=z.union([
+  z.strictObject({action:z.literal('inspect'),branch:id,guard:guard.optional()}),
+  z.strictObject({action:z.enum(['grant','revoke']),scope:experimentalScope,expected:z.uuid()}),
+  z.strictObject({action:z.literal('display'),scope:experimentalScope,expected:z.uuid(),guard,message:id})
+])
+export type ExperimentalDecision={scope:z.infer<typeof experimentalScope>|null;version:string|null;granted:boolean}
+export type ExperimentalResult={status:'original'}|{status:'ok';text:string}
 export const policy = z.enum(['disabled', 'transient', 'debug', 'persisted', 'provider-required'])
 export const locale = z.enum(['en', 'pt-BR'])
 
