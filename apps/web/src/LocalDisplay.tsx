@@ -1,91 +1,156 @@
-import {useCallback,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import type {ExperimentalDecision,ExperimentalResult,View} from '@tavern/contracts'
-import {api} from './api.ts'
+import {useCallback,useLayoutEffect,useRef,useState,type ReactNode,type RefObject} from 'react'
+import type {View} from '@tavern/contracts'
+import {api,RequestError} from './api.ts'
+import {displayWindow,endpoint,type Authority,type Results} from './display-window.ts'
+import {NarrativeText} from './NarrativeText.tsx'
 
-type Panel={id:string;decision?:ExperimentalDecision;busy?:boolean;failed?:boolean;text?:string;show?:boolean}
-const endpoint='engine/regex/display'
+type Panel={decision?:Authority;failed?:boolean;busy?:boolean}
+const channel='local-regex-display'
 
-// One manually selected message, one transient result. No work on render or scroll.
-export function useLocalDisplay(view:View|undefined,enabled:boolean,t:(en:string,pt:string)=>string){
-  const [panel,set]=useState<Panel>()
-  const active=useRef<AbortController|undefined>(undefined)
-  const channel=useRef<BroadcastChannel|undefined>(undefined)
+export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObject<HTMLDivElement|null>,
+  t:(en:string,pt:string)=>string){
+  const [panel,set]=useState<Panel>({})
+  const [rows,publish]=useState<Results>(new Map())
+  const [expanded,expand]=useState(false)
+  const scheduler=useRef<ReturnType<typeof displayWindow>|undefined>(undefined)
+  const refresh=useRef<()=>void>(()=>{})
   const config=view?.session?.configuration
   const guard=view?.guard
-  function clear(){
-    active.current?.abort()
-    set(undefined)
-  }
+  const session=view?.session
+  const available=enabled&&view?.presetStatus?.hasDisplayRules?config?.preset:undefined
+  const decision=panel.decision
+  const lastView=useRef(view)
   useLayoutEffect(()=>{
-    clear()
-    const bus=new BroadcastChannel('local-regex-display')
-    channel.current=bus
-    bus.onmessage=clear
-    document.addEventListener('visibilitychange',clear)
-    return ()=>{
-      active.current?.abort()
-      bus.close()
-      document.removeEventListener('visibilitychange',clear)
-    }
-  },[enabled,guard?.branch,guard?.head,guard?.epoch,config?.id,view?.session?.campaign])
+    const previous=lastView.current
+    lastView.current=view
+    if(!guard||previous?.guard.branch!==guard.branch)return
+    if(previous.guard.head===guard.head&&previous.guard.epoch===guard.epoch&&
+      previous.session?.configuration.id===config?.id)return
+    const bus=new BroadcastChannel(channel)
+    bus.postMessage({branch:guard.branch})
+    bus.close()
+  },[view,guard,config])
 
-  async function act(id:string,action:'inspect'|'grant'|'revoke'|'display'|'show'){
-    if(!guard||!config?.preset||document.hidden)return
-    const previous=panel?.id===id?panel:undefined
-    const decision=previous?.decision
-    active.current?.abort()
-    const controller=new AbortController()
-    active.current=controller
-    const signal=controller.signal
-    const inspect={action:'inspect',branch:guard.branch,guard}
-    const base={scope:decision?.scope,expected:decision?.version}
-    set({id,busy:true,...(decision?{decision}:{})})
-    try{
-      if(action==='display'||action==='show'){
-        const result=action==='show'?{status:'ok',text:previous?.text}:
-          await api<ExperimentalResult>(endpoint,{...base,action,guard,message:id},signal)
-        if(signal.aborted)return
-        const fresh=await api<ExperimentalDecision>(endpoint,inspect,signal)
-        if(signal.aborted)return
-        if(!fresh.granted||fresh.version!==decision?.version||result.status!=='ok'||result.text===undefined)
-          return set({id,failed:true,decision:fresh})
-        set({id,decision:fresh,text:result.text,show:true})
-      }else{
-        const next=await api<ExperimentalDecision>(endpoint,action==='inspect'?inspect:{action,...base},signal)
-        if(signal.aborted)return
-        if(action!=='inspect')channel.current?.postMessage('changed')
-        if(next.scope?.configuration!==config.id||next.scope.revision!==config.preset.revision||
-          next.scope.campaign!==view?.session?.campaign||next.scope.preset!==config.preset.preset||next.scope.session!==view?.session?.id)
-          return set({id,failed:true})
-        set({id,decision:next})
+  useLayoutEffect(()=>{
+    set({})
+    expand(false)
+    if(!available||!session||!guard||!feed.current)return
+    const root=feed.current
+    const branch=guard.branch
+    const expected={session:session.id,campaign:session.campaign,configuration:config!.id,
+      preset:available.preset,revision:available.revision}
+    const bus=new BroadcastChannel(channel)
+    let controller:AbortController|undefined
+    let timer:number|undefined
+    function clear(){
+      controller?.abort()
+      clearTimeout(timer)
+      scheduler.current?.close()
+      scheduler.current=undefined
+      publish(new Map())
+    }
+    function fail(){
+      clear()
+      set(previous=>({...(previous.decision?{decision:previous.decision}:{}),failed:true}))
+    }
+    async function inspect(signal:AbortSignal,guarded=true){
+      const d=await api<Authority>(endpoint,{action:'inspect',branch,...(guarded?{guard}:{})},signal)
+      const scope=d.scope
+      if(!scope||!d.version||!(d.expires>Date.now())||scope.profile!=='regex-display-auto-v3'||
+        scope.branch!==branch||scope.configuration!==expected.configuration||scope.revision!==expected.revision||
+        scope.campaign!==expected.campaign||scope.preset!==expected.preset||scope.session!==expected.session)
+        throw Error('stale')
+      return d
+    }
+    let revoking=false
+    async function check(){
+      if(revoking)return
+      clear()
+      set({})
+      if(document.hidden)return
+      controller=new AbortController()
+      const signal=controller.signal
+      try{
+        const d=await inspect(signal)
+        if(signal.aborted||document.hidden)return
+        set({decision:d})
+        timer=window.setTimeout(fail,Math.max(0,d.expires-Date.now()))
+        if(d.granted)scheduler.current=displayWindow(root,guard!,d,inspect,publish,fail)
+      }catch(error){
+        // Another tab may have appended. Keep revocation accessible without
+        // ever scheduling from an unguarded inspection.
+        if(!signal.aborted&&error instanceof RequestError&&error.message==='stale'){
+          const current=await inspect(signal,false).catch(()=>undefined)
+          if(!signal.aborted&&current?.granted)set({decision:current,failed:true})
+        }
+        if(!signal.aborted)fail()
       }
-    }catch{if(!signal.aborted)set({id,failed:true})}
+    }
+    refresh.current=check
+    bus.onmessage=e=>{
+      if(e.data?.branch&&e.data.branch!==branch)return
+      if(e.data==='revoking'){
+        revoking=true
+        clear()
+        set({busy:true})
+        timer=window.setTimeout(()=>{revoking=false;fail()},10000)
+      }else{
+        if(e.data==='changed')revoking=false
+        void check()
+      }
+    }
+    document.addEventListener('visibilitychange',check)
+    void check()
+    return ()=>{
+      refresh.current=()=>{}
+      clear()
+      bus.close()
+      document.removeEventListener('visibilitychange',check)
+    }
+  },[available,guard?.branch,guard?.head,guard?.epoch,session?.id,session?.campaign,config?.id,feed])
+
+  async function change(action:'grant'|'revoke'){
+    if(!decision||document.hidden)return
+    const bus=new BroadcastChannel(channel)
+    // Mutations may outlive the selected conversation. Never install their
+    // replies. Every open tab reads its own current guard and pairing again.
+    if(action==='revoke'){
+      scheduler.current?.close()
+      publish(new Map())
+      bus.postMessage('revoking')
+    }
+    expand(false)
+    set({busy:true})
+    try{
+      await api(endpoint,{action,scope:decision.scope,expected:decision.version,...(action==='grant'?{guard}:{})},AbortSignal.timeout(10000))
+    }catch{/* Resolve ambiguous completion by reading back the decision. */}
+    finally{bus.postMessage('changed');bus.close()}
   }
 
-  return useCallback((id:string,original:ReactNode)=>{
-    if(!enabled||!config?.preset)return original
-    const p=panel?.id===id?panel:undefined
-    const on=p?.decision?.granted
+  const display=useCallback((id:string,original:ReactNode)=>{
+    const entry=rows.get(id)
+    if(!available||!decision?.granted||decision.expires<=Date.now()||entry?.text===undefined)return original
     return <>
-      {p?.show?<div className="regexLiteral" dir="auto">{p.text}</div>:original}
+      {entry.original?original:<NarrativeText className="regexResult" text={entry.text}/>}
       <div className="alternatives localRegex">
-        {!p?<button onClick={()=>void act(id,'inspect')}>{t('Regex display','Exibição Regex')}</button>:<>
-          <span role="status">{p.failed?t('Unavailable · Original shown','Indisponível · Original exibido'):
-            p.busy?t('Checking…','Verificando…'):on?(p.show?t('Regex on · Transformed','Regex ativa · Transformado'):
-            t('Regex on · Original','Regex ativa · Original')):t('Experimental Regex · Off','Regex experimental · Desativada')}</span>
-          {p.decision&&!on&&!p.busy&&<>
-            <div>{t('Allow this pinned preset on this branch until revoked or the scope changes. Only selected messages run locally. No hard memory limit. Native allocations may strain your computer and child exit cannot guarantee cleanup of descendants.',
-              'Permita este preset fixado neste ramo até revogar ou mudar o escopo. Só as mensagens selecionadas são processadas localmente. Não há limite rígido de memória. Alocações nativas podem sobrecarregar o computador e o encerramento do processo não garante o dos descendentes.')}</div>
-            <button onClick={()=>void act(id,'grant')}>{t('Allow local display','Permitir exibição local')}</button>
-          </>}
-          {on&&<>
-            {!p.busy&&(p.show?<button onClick={()=>set({...p,show:false})}>{t('Show original','Mostrar original')}</button>:
-              <button onClick={()=>void act(id,p.text===undefined?'display':'show')}>{t('Show transformed','Mostrar transformado')}</button>)}
-            <button onClick={()=>void act(id,'revoke')}>{t('Revoke consent','Revogar consentimento')}</button>
-          </>}
-          <button onClick={clear}>{t('Close display','Fechar exibição')}</button>
-        </>}
+        <span>{entry.original?t('Original','Original'):t('Regex · Transformed','Regex · Transformado')}</span>
+        <button onClick={()=>scheduler.current?.toggle(id)}>{entry.original?t('Show transformed','Mostrar transformado'):
+          t('Show original','Mostrar original')}</button>
       </div>
     </>
-  },[panel,enabled,t,view])
+  },[rows,available,decision,t])
+  const controls=available&&<div className="localRegex">
+    {panel.failed&&<button type="button" onClick={()=>refresh.current()}>{t('Regex unavailable · Check again','Regex indisponível · Verificar novamente')}</button>}
+    {panel.busy?<span role="status">{t('Updating Regex…','Atualizando Regex…')}</span>:
+      decision?.granted?<button type="button" onClick={()=>void change('revoke')}>{t('Automatic Regex · Revoke consent','Regex automática · Revogar consentimento')}</button>:
+      !panel.failed&&decision&&<>
+        <button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{t('Automatic Regex · Off','Regex automática · Desativada')}</button>
+        {expanded&&<div className="regexWarning">
+          {t('Experimental. Run this pinned preset locally on visible completed messages automatically until revoked or the branch or setup changes. No hard memory limit. Native allocations may strain your computer and child exit cannot guarantee cleanup of descendants.',
+            'Experimental. Execute este preset fixado localmente nas mensagens concluídas visíveis de forma automática até revogar ou mudar o ramo ou a configuração. Não há limite rígido de memória. Alocações nativas podem sobrecarregar o computador e o encerramento do processo não garante o dos descendentes.')}
+          <button type="button" onClick={()=>void change('grant')}>{t('Allow automatic display','Permitir exibição automática')}</button>
+        </div>}
+      </>}
+  </div>
+  return {display,controls}
 }

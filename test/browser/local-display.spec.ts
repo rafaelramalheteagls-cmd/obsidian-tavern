@@ -9,30 +9,35 @@ import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 
-test.beforeAll(()=>restrictNetwork())
-for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describe(locale+' '+(mobile?'mobile':'desktop'),()=>{
-  test.use({viewport:mobile?{width:390,height:844}:{width:1440,height:900},locale,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1})
-  test('shows only explicitly selected local display as literal text',async({page,context})=>{
-    test.setTimeout(60000)
-    page.setDefaultTimeout(6000)
+async function harbor(t:(en:string,pt:string)=>string){
     const root=mkdtempSync(join(tmpdir(),'local-display-'))
     const repo=new SqliteRepository(join(root,'offline.sqlite'),undefined,true)
     const host=await openLocal(repo,undefined,true,root)
     const engine=new EngineManager(repo)
-    const t=(en:string,pt:string)=>locale==='en'?en:pt
     const app=new Narrative(repo,Date.now)
     const branch=app.createSession('owner',{key:'harbor',title:t('Harbor','Porto')})
-    const create={name:'Light',pattern:'lamp',replacement:'<img src=x onerror=alert(1)>',flags:'gu',
+    const create={name:'Light',pattern:'lamp',replacement:'**Light**\n<img src=x onerror=alert(1)>',flags:'gu',
       enabled:true,min:null,max:null,edit:false,placement:[2]}
     const {base}=engine.saveRegex({base:engine.create({name:'Light'}).base,rows:[{create}],remove:[]})
     engine.bind({kind:'session',target:branch,expected:app.view(branch).configuration!.id,
       binding:{...base,order:engine.read(base).draft.orders[0]!.id,strategy:'native'}})
+    return {root,host,app,branch}
+}
+
+test.beforeAll(()=>restrictNetwork())
+for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describe(locale+' '+(mobile?'mobile':'desktop'),()=>{
+  test.use({viewport:mobile?{width:390,height:844}:{width:1440,height:900},locale,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1})
+  test('automatic local display keeps markup inert and allows original and revoke',async({page,context})=>{
+    test.setTimeout(60000)
+    page.setDefaultTimeout(6000)
+    const t=(en:string,pt:string)=>locale==='en'?en:pt
+    const {root,host,app,branch}=await harbor(t)
     const attempt=app.execute('owner',{op:'begin',key:'send',mode:'normal',guard:app.view(branch).guard,text:t('Look around','Olhar ao redor')})
     app.finish('owner',attempt,'lamp','stop')
     app.execute('owner',{op:'accept',key:'accept',attempt})
     const path='/api/engine/regex/display'
     const row=page.locator('.messageBody').last()
-    const button=(en:string,pt:string)=>row.getByRole('button',{name:t(en,pt),exact:true})
+    const button=(en:string,pt:string)=>page.getByRole('button',{name:t(en,pt),exact:true})
     const show=button('Show transformed','Mostrar transformado')
     let calls=0
     const errors:string[]=[]
@@ -50,30 +55,29 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
         await page.getByRole('combobox',{name:'Language',exact:true}).selectOption(locale)
         await page.keyboard.press('Escape')
       }
-      await button('Regex display','Exibição Regex').click()
-      const consent=button('Allow local display','Permitir exibição local')
+      const off=button('Automatic Regex · Off','Regex automática · Desativada')
+      await off.click()
+      const consent=button('Allow automatic display','Permitir exibição automática')
       await expect(consent).toBeVisible()
       const capture=async(stage:string)=>{
-        await row.locator('.localRegex').evaluate(el=>el.scrollIntoView({block:'center'}))
         expect(await row.evaluate(el=>el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth)).toBe(true)
-        await page.screenshot({path:'test-results/obs-014.3a.2/'+(mobile?'mobile':'desktop')+'-'+locale+'-'+stage+'.png',animations:'disabled'})
+        await page.screenshot({path:'test-results/obs-014.3a.3/'+(mobile?'mobile':'desktop')+'-'+locale+'-'+stage+'.png',animations:'disabled'})
       }
       await capture('warning')
-      await consent.click()
-      await expect(show).toBeVisible()
       expect(calls).toBe(0)
-      await show.click()
-      const literal=row.locator('.regexLiteral')
-      await expect(literal).toHaveText(create.replacement)
-      await expect(literal.locator('*')).toHaveCount(0)
+      await consent.click()
+      const literal=row.locator('.regexResult')
+      await expect(literal).toHaveText('Light <img src=x onerror=alert(1)>')
+      await expect(literal.locator('strong')).toHaveText('Light')
+      await expect(literal.locator('img,script,a')).toHaveCount(0)
       await capture('result')
-      await button('Show original','Mostrar original').click()
+      await row.getByRole('button',{name:t('Show original','Mostrar original')}).click()
       await expect(row).toContainText('lamp')
       await show.click()
-      await expect(literal).toHaveText(create.replacement)
-      expect(calls).toBe(1)
-      await button('Revoke consent','Revogar consentimento').click()
-      await expect(consent).toBeVisible()
+      await expect(literal).toContainText('Light')
+      expect(calls).toBe(2)
+      await button('Automatic Regex · Revoke consent','Regex automática · Revogar consentimento').click()
+      await expect(off).toBeVisible()
       await expect(literal).toHaveCount(0)
       await expect(row).toContainText('lamp')
       expect(app.view(branch).history.at(-1)?.text).toBe('lamp')
@@ -83,4 +87,136 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
       rmSync(root,{recursive:true,force:true})
     }
   })
+})
+
+test('one grant covers new completed turns, limits visible work and fences a late response across tabs',async({page,context})=>{
+  test.setTimeout(45000)
+  const {root,host,app,branch}=await harbor(en=>en)
+  const path='**/api/engine/regex/display'
+  try{
+    await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+    await context.routeWebSocket('**/*',ws=>ws.close())
+    await page.goto(host.link)
+    const off=page.getByRole('button',{name:'Automatic Regex · Off'})
+    const revoke=page.getByRole('button',{name:'Automatic Regex · Revoke consent'})
+    await off.click()
+    await page.getByRole('button',{name:'Allow automatic display'}).click()
+    await expect(revoke).toBeVisible()
+    await expect(page.locator('[data-display-id]')).toHaveCount(0)
+    for(let i=0;i<16;i++){
+      const attempt=app.execute('owner',{op:'begin',key:'turn-'+i,mode:'normal',guard:app.view(branch).guard,text:'Look'})
+      app.finish('owner',attempt,'lamp','stop')
+      app.execute('owner',{op:'accept',key:'accept-'+i,attempt})
+    }
+    const calls:string[]=[]
+    let running=0,peak=0
+    await page.route(path,async route=>{
+      const command=route.request().postDataJSON()
+      if(command.action!=='display')return route.fallback()
+      calls.push(command.message)
+      peak=Math.max(++running,peak)
+      const response=await route.fetch()
+      running--
+      await route.fulfill({response})
+    })
+    await page.reload()
+    await expect(page.locator('.messageBody').last().locator('.regexResult')).toBeVisible()
+    expect(calls.length).toBeLessThanOrEqual(12)
+    expect(new Set(calls).size).toBe(calls.length)
+    expect(peak).toBe(1)
+    const first=app.view(branch).history[0]!.id
+    expect(calls).not.toContain(first)
+    await page.locator('.messageBody').nth(1).evaluate(row=>row.scrollIntoView({block:'center'}))
+    await expect.poll(()=>calls.includes(first)).toBe(true)
+    await expect(page.locator('.messageBody').nth(1).locator('.regexResult')).toBeVisible()
+
+    const other=await context.newPage()
+    let release!:()=>void
+    const gate=new Promise<void>(resolve=>{release=resolve})
+    let received!:()=>void
+    const held=new Promise<void>(resolve=>{received=resolve})
+    let dispatched=0
+    await other.route(path,async route=>{
+      if(route.request().postDataJSON().action!=='display')return route.fallback()
+      const response=await route.fetch()
+      if((await response.json()).status!=='ok')return route.fulfill({response})
+      dispatched++
+      received()
+      await gate
+      await route.fulfill({response}).catch(()=>{})
+    })
+    await other.goto(host.origin)
+    await held
+    await revoke.click()
+    await expect(off).toBeVisible()
+    await expect(other.getByRole('button',{name:'Automatic Regex · Off'})).toBeVisible()
+    release()
+    await other.unrouteAll({behavior:'wait'})
+    await expect(other.locator('.regexResult')).toHaveCount(0)
+    await expect(page.locator('.regexResult')).toHaveCount(0)
+    expect(dispatched).toBe(1)
+  }finally{
+    await host.close()
+    rmSync(root,{recursive:true,force:true})
+  }
+})
+
+test('delayed grant and revoke replies cannot replace newer decisions or extend pairing expiry',async({page,context})=>{
+  test.setTimeout(30000)
+  const {root,host,app,branch}=await harbor(en=>en)
+  const attempt=app.execute('owner',{op:'begin',key:'turn',mode:'normal',guard:app.view(branch).guard,text:'Look'})
+  app.finish('owner',attempt,'lamp','stop')
+  app.execute('owner',{op:'accept',key:'accept',attempt})
+  try{
+    await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+    await context.routeWebSocket('**/*',ws=>ws.close())
+    const other=await context.newPage()
+    await page.goto(host.link)
+    const off=page.getByRole('button',{name:'Automatic Regex · Off'})
+    const revoke=other.getByRole('button',{name:'Automatic Regex · Revoke consent'})
+    const path='**/api/engine/regex/display'
+    let releaseGrant!:()=>void,releaseRevoke!:()=>void
+    const grantGate=new Promise<void>(resolve=>{releaseGrant=resolve})
+    const revokeGate=new Promise<void>(resolve=>{releaseRevoke=resolve})
+    let granted=false,revoked=false
+    await page.route(path,async route=>{
+      if(route.request().postDataJSON().action!=='grant')return route.fallback()
+      const response=await route.fetch()
+      granted=true
+      await grantGate
+      await route.fulfill({response})
+    })
+    await other.route(path,async route=>{
+      if(route.request().postDataJSON().action!=='revoke')return route.fallback()
+      const response=await route.fetch()
+      revoked=true
+      await revokeGate
+      await route.fulfill({response})
+    })
+    await off.click()
+    await page.getByRole('button',{name:'Allow automatic display'}).click()
+    await expect.poll(()=>granted).toBe(true)
+    await other.goto(host.origin)
+    await expect(other.locator('.regexResult')).toBeVisible()
+    await revoke.click()
+    await expect.poll(()=>revoked).toBe(true)
+    await expect(other.locator('.regexResult')).toHaveCount(0)
+    releaseGrant()
+    await expect(off).toBeVisible()
+    releaseRevoke()
+    await expect(other.getByRole('button',{name:'Automatic Regex · Off'})).toBeVisible()
+    await expect(page.locator('.regexResult')).toHaveCount(0)
+    await other.close()
+    await page.unroute(path)
+    await page.clock.install()
+    await off.click()
+    await page.getByRole('button',{name:'Allow automatic display'}).click()
+    await expect(page.locator('.regexResult')).toBeVisible()
+    await page.clock.fastForward(12*3600000)
+    await expect(page.locator('.regexResult')).toHaveCount(0)
+    await expect(page.getByRole('button',{name:/Regex unavailable/})).toBeVisible()
+  }finally{
+    await host.close()
+    rmSync(root,{recursive:true,force:true})
+  }
 })

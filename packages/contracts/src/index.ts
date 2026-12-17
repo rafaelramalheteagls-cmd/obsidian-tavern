@@ -18,11 +18,12 @@ export const regexDisplayConsent=z.union([
 ])
 export type RegexDisplayScope=z.infer<typeof regexDisplayScope>
 export const experimentalScope=regexDisplayScope.omit({guard:true}).extend({
-  branch:id,campaign:id,profile:z.literal('regex-display-local-v2')
+  branch:id,campaign:id,profile:z.literal('regex-display-auto-v3')
 })
 export const experimentalDisplay=z.union([
   z.strictObject({action:z.literal('inspect'),branch:id,guard:guard.optional()}),
-  z.strictObject({action:z.enum(['grant','revoke']),scope:experimentalScope,expected:z.uuid()}),
+  z.strictObject({action:z.literal('grant'),guard,scope:experimentalScope,expected:z.uuid()}),
+  z.strictObject({action:z.literal('revoke'),scope:experimentalScope,expected:z.uuid()}),
   z.strictObject({action:z.literal('display'),scope:experimentalScope,expected:z.uuid(),guard,message:id})
 ])
 export type ExperimentalDecision={scope:z.infer<typeof experimentalScope>|null;version:string|null;granted:boolean}
@@ -45,7 +46,7 @@ export const stop = z.strictObject({ attempt:id })
 export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?:PersonaSpeaker|null;
   manualMemory?:ManualMemoryView
   guard:z.infer<typeof guard>; coins:number
-  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};omp?:OmpContract;
+  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;omp?:OmpContract;
     repair?:{automatic:boolean;originalText:string}}[]
   alternatives:string[]
   candidate?:{attempt:string;text:string;partial:boolean;profile:string;omp?:OmpContract}
@@ -53,7 +54,7 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   repairNexus?:'continuity-wrappers'|'missing-nexus'
   repairCategory?:string
   retryTurn?:string
-  presetStatus?:{name:string;strategy:'native'|'compatibility';available:boolean}
+  presetStatus?:{hasDisplayRules?:boolean;name:string;strategy:'native'|'compatibility';available:boolean}
   model?:ModelSession|null
 }
 export type ChatItem = {branch:string; title:string; branchName:string; created:number}

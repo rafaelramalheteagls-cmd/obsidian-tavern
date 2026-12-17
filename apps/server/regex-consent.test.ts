@@ -92,7 +92,7 @@ test('repinning, saving and importing cannot transfer a grant or move a historic
 })
 
 test('paired loopback protects consent, rejects ambiguous bodies and serializes competing updates',async()=>{
-  const {repo,branch}=setup()
+  const {repo,branch,app}=setup()
   const host=await openLocal(repo,undefined,false)
   try{
     const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
@@ -123,7 +123,7 @@ test('paired loopback protects consent, rejects ambiguous bodies and serializes 
     const fresh=await (await post(query)).json()
     expect((await post({...grant,expected:fresh.version})).status).toBe(200)
     const d=await (await post(query,local)).json()
-    expect((await post({action:'grant',scope:d.scope,expected:d.version},local)).status).toBe(200)
+    expect((await post({action:'grant',guard:app.view(branch).guard,scope:d.scope,expected:d.version},local)).status).toBe(200)
     const renewed=await post({},'renew')
     expect((await post(query)).status).toBe(401)
     headers.cookie=renewed.headers.get('set-cookie')!.split(';')[0]!
@@ -139,7 +139,7 @@ function experiment(){
   const display=new LocalDisplay(repo,consent)
   const request=(body:unknown)=>display.request(body,new AbortController().signal,()=>true)
   const inspect=()=>request({action:'inspect',branch}) as Promise<ExperimentalDecision>
-  const change=(d:ExperimentalDecision,action='grant')=>request({action,scope:d.scope,expected:d.version}) as Promise<ExperimentalDecision>
+  const change=(d:ExperimentalDecision,action='grant')=>request({action,scope:d.scope,expected:d.version,...(action==='grant'?{guard:app.view(branch).guard}:{})}) as Promise<ExperimentalDecision>
   const run=(d:ExperimentalDecision,guard=app.view(branch).guard,message=guard.head)=>
     request({action:'display',scope:d.scope,expected:d.version,guard,message})
   function append(key:string){
@@ -151,11 +151,11 @@ function experiment(){
   return {...fixture,display,request,localInspect:inspect,localChange:change,run,append}
 }
 
-test('local v2 binds canonical complete history, retains consent on append and rejects stale paths and pin drift',async()=>{
+test('automatic v3 binds canonical complete history, retains consent on append and rejects stale paths and pin drift',async()=>{
   const {app,repo,inspect,change,localInspect,localChange,run,append,engine,base,request,branch}=experiment()
   const dormant=change(inspect())
   const off=await localInspect()
-  expect(off).toMatchObject({granted:false,scope:{profile:'regex-display-local-v2'}})
+  expect(off).toMatchObject({granted:false,scope:{profile:'regex-display-auto-v3'}})
   await expect(run(off)).rejects.toThrow('stale')
   await expect(request({action:'display',scope:dormant.scope,expected:dormant.version,guard:app.view(branch).guard,
     message:app.view(branch).guard.head})).rejects.toThrow()
@@ -171,16 +171,51 @@ test('local v2 binds canonical complete history, retains consent on append and r
   const second=append('two')
   await expect(run(on,first)).rejects.toThrow('stale')
   expect(await run(on,second,first.head)).toEqual({status:'ok',text:'star'})
-  const fork=app.execute('owner',{op:'fork',key:'split',guard:second,target:first.head})
+  const third=append('three')
+  expect(await run(on,third,first.head)).toEqual({status:'original'})
+  const fork=app.execute('owner',{op:'fork',key:'split',guard:third,target:first.head})
   expect(await request({action:'inspect',branch:fork})).toMatchObject({granted:false})
   await expect(run(on,app.view(fork).guard)).rejects.toThrow('stale')
-  app.execute('owner',{op:'rollback',key:'back',guard:second,target:first.head})
+  app.execute('owner',{op:'rollback',key:'back',guard:third,target:first.head})
   expect((await localInspect()).granted).toBe(false)
   await expect(run(on,app.view(branch).guard,second.head)).rejects.toThrow('stale')
   const fresh=await localChange(await localInspect())
   engine.saveRegex({base,rows:[],remove:engine.inspectRegex(base).rules.map(rule=>rule.id)})
   await expect(run(fresh)).rejects.toThrow('stale')
   expect((await localInspect()).scope).toBeNull()
+})
+
+test('manual grants, delayed writes and pre-append grant requests cannot authorize automatic work',async()=>{
+  const {app,branch,localInspect,localChange,request,append,run}=experiment()
+  const off=await localInspect()
+  const grant={action:'grant',guard:app.view(branch).guard,scope:off.scope,expected:off.version}
+  await expect(request({...grant,scope:{...off.scope,profile:'regex-display-local-v2'}})).rejects.toThrow()
+  append('advance')
+  await expect(request(grant)).rejects.toThrow('stale')
+  const revoked=await localChange(off,'revoke')
+  await expect(localChange(off)).rejects.toThrow('stale')
+  const first=await localChange(revoked)
+  const latest=await localChange(await localChange(first,'revoke'))
+  await expect(localChange(first,'revoke')).rejects.toThrow('stale')
+  await expect(run(first)).rejects.toThrow('stale')
+  expect(await localInspect()).toEqual(latest)
+})
+
+test('expiry during execution withdraws even a completed result',async()=>{
+  const {display,localInspect,localChange,append}=experiment()
+  const guard=append('expiry')
+  const {scope,version}=await localChange(await localInspect())
+  let paired=true
+  const worker=vi.spyOn(service,'runDisplay').mockImplementationOnce(async()=>{
+    paired=false
+    display.check()
+    return {status:'ok',text:'late',trace:[]}
+  })
+  try{
+    await expect(display.request({action:'display',scope,expected:version,guard,message:guard.head},
+      new AbortController().signal,()=>paired)).rejects.toThrow('stale')
+    expect(worker.mock.calls[0]![0].signal!.aborted).toBe(true)
+  }finally{worker.mockRestore()}
 })
 
 test('revocation and epoch drift abort work and discard even successful late replies',async()=>{

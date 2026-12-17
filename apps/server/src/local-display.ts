@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import {experimentalDisplay,type ExperimentalDecision,type ExperimentalResult} from '@tavern/contracts'
-import {ensure,matches,pathTo,type Guard,type Repository} from '@tavern/core'
+import {ensure,matches,pathTo,type Guard,type State,type Revision,type Repository} from '@tavern/core'
 import {RegexConsent} from './regex-consent.ts'
 import {historicalOmp} from './omp-history.ts'
 import {savedProjection,scriptsOf} from './regex-studio.ts'
@@ -11,6 +11,13 @@ type Decision={scope:Scope;version:string;granted:boolean;guard:Guard;controller
 function same(a:Scope,b:Scope){
   return a.campaign===b.campaign&&a.branch===b.branch&&a.session===b.session&&a.configuration===b.configuration&&
     a.preset===b.preset&&a.revision===b.revision&&a.profile===b.profile
+}
+
+export function displayEligible(state:State,source:Revision){
+  if(source.role==='user')return source.kind==='send'
+  const attempt=source.attempt&&state.attempts[source.attempt]
+  return source.role==='assistant'&&source.kind!=='edit'&&source.kind!=='repair-nexus'&&
+    !!attempt&&attempt.status==='accepted'&&attempt.reason==='stop'&&state.candidates[attempt.id]?.revision===source.id
 }
 
 // Pairing-local authority. Only the pin resolver is shared with dormant consent.
@@ -43,7 +50,7 @@ export class LocalDisplay {
       return
     }
     const {guard,...rest}=pin
-    const scope:Scope={...rest,branch,campaign:session.campaign,profile:'regex-display-local-v2'}
+    const scope:Scope={...rest,branch,campaign:session.campaign,profile:'regex-display-auto-v3'}
     if(prior&&same(scope,prior.scope)){
       if(matches(guard,prior.guard))return prior
       // Each append moves the epoch exactly once. Reject rollback, replacement
@@ -84,10 +91,7 @@ export class LocalDisplay {
         ensure(item&&source&&index>0&&state.snapshots[message]?.revision===message&&
           path[0]?.id===state.stories[decision.scope.session]?.root&&
           path.every(r=>r.story===decision.scope.session),'stale')
-        const attempt=source.attempt&&state.attempts[source.attempt]
-        ensure((source.role==='user'&&source.kind==='send')||
-          (source.role==='assistant'&&attempt&&attempt.status==='accepted'&&attempt.reason==='stop'&&
-            state.candidates[attempt.id]?.revision===message&&!historicalOmp(attempt,library)),'invalid-request')
+        ensure(displayEligible(state,source)&&!(source.attempt&&historicalOmp(state.attempts[source.attempt],library)),'invalid-request')
         const {definitions,diagnostics}=savedProjection(item)
         ensure(!diagnostics.some(d=>d.code==='filtered-source'||d.code==='invalid-container')&&
           definitions.length&&definitions.length===scriptsOf(item).length,'invalid-request')
@@ -107,9 +111,10 @@ export class LocalDisplay {
           const result=await runDisplay({profile:'synthetic-display-v2',definitions,input:source.text,
             placement:source.role==='user'?1:2,depth:path.length-index-1,operation:'display',signal:abort,current})
           ensure(current(),'stale')
-          return result.status==='ok'?{status:'ok',text:result.text}:{status:'original'}
+          return result.status==='ok'&&result.text!==source.text?{status:'ok',text:result.text}:{status:'original'}
         }finally{this.running.delete(check)}
       }
+      if(command.action==='grant')ensure(matches(command.guard,decision.guard),'stale')
       decision.controller.abort()
       decision.controller=new AbortController()
       decision.version=randomUUID()

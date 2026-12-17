@@ -1,4 +1,5 @@
-import {LocalDisplay} from './local-display.ts'
+import {scriptsOf} from './regex-studio.ts'
+import {displayEligible,LocalDisplay} from './local-display.ts'
 import {RegexConsent} from './regex-consent.ts'
 import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
@@ -196,7 +197,8 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
           res.raw.once('close',cancel)
           if(res.raw.destroyed)cancel()
           try{
-            return await owner.display.request(req.body,controller.signal,()=>session(req)===owner)
+            const result=await owner.display.request(req.body,controller.signal,()=>session(req)===owner)
+            return 'granted' in result?{...result,expires:owner.expires}:result
           }finally{
             clearTimeout(expiry)
             res.raw.off('close',cancel)
@@ -450,13 +452,15 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const info=summarizeSession(state,req.params.branch)
       const memory=manualMemoryView(state,v.configuration,state.branches[v.guard.branch]!)
       const {messages,openingSpeaker}=historicalSpeakers(repo,state,v.history,info)
+      const hasDisplayRules=!!v.preset&&scriptsOf(v.preset).length>0
       const history=messages.map((message,index)=>{
         const revision=v.history[index]
         const source=ompSource(state,revision)
         const omp=source&&historicalOmp(source,presets)
         const original=revision?.derived&&revision.kind==='repair-nexus'?state.revisions[revision.derived]:undefined
         const repair=original?{automatic:revision?.automaticRepair===true,originalText:original.text}:undefined
-        return {...message,...(omp?{omp}:{}),...(repair?{repair}:{})}
+        const eligible=hasDisplayRules&&revision&&!omp&&displayEligible(state,revision)
+        return {...message,...(eligible?{displayEligible:true as const}:{}),...(omp?{omp}:{}),...(repair?{repair}:{})}
       })
       const tail=history.at(-1)
       const binding=v.configuration?.preset
@@ -478,7 +482,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
           canComplete?{repairNexus:'missing-nexus' as const,...(canComplete.category?{repairCategory:canComplete.category}:{})}:{}),
         ...(v.configuration?.model!==undefined?{model:v.configuration.model}:{}),
         ...(retryTurn?{retryTurn}:{}),...(binding?{presetStatus:{name:v.preset?.name??binding.preset,
-          strategy:binding.strategy,available:bindingMatches(binding,v.preset)}}:{}),
+          strategy:binding.strategy,available:bindingMatches(binding,v.preset),...(hasDisplayRules?{hasDisplayRules:true}:{})}}:{}),
         guard:v.guard,coins:v.coins,history,alternatives:v.alternatives.map(r=>r.id)}
     })
     function inspectionSettings(){
