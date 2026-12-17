@@ -467,3 +467,44 @@ it('allows temporary remount but permanently revokes mounted, cached and pending
   c.select(()=>state,publish)
   expect(w.postMessage).toHaveBeenLastCalledWith(panel)
 }))
+
+it('batches same-turn replacements without delaying withdrawal or changing cache charges',()=>scenario((c,w)=>{
+  const state=snapshot(panel),publish=vi.fn()
+  c.batch(()=>{
+    for(let i=0;i<8;i++){
+      c.select(()=>({...state,revision:String(i)}),publish)()
+      expect(publish).toHaveBeenLastCalledWith(null)
+    }
+    c.batch(()=>c.select(()=>state,publish))
+    expect(w.postMessage).not.toHaveBeenCalled()
+  })
+  expect(w.postMessage).toHaveBeenCalledOnce()
+  w.onmessage({data:project(panel)})
+  const size=c['size']
+  expect(size).toBeGreaterThan(0)
+  const hit=vi.fn()
+  c.select(()=>state,hit)
+  expect(hit.mock.calls[0]![0].result).toBe(publish.mock.lastCall![0].result)
+  expect(c['size']).toBe(size)
+  expect(w.postMessage).toHaveBeenCalledOnce()
+  c.invalidate()
+  expect(c['size']).toBe(0)
+}))
+
+it('rechecks queued authority on batch exit and recovers after a throwing update',()=>scenario((c,w)=>{
+  let state=snapshot(panel)
+  const publish=vi.fn(),grant=c.grantCss(state)!
+  expect(()=>c.batch(()=>{
+    c.select(()=>({...state,cssGrant:grant}),publish)
+    c.revokeCss(grant)
+    expect(publish).toHaveBeenCalledWith(null)
+    c.select(()=>state,publish)
+    state={...state,omp:true}
+    throw Error('host')
+  })).toThrow('host')
+  expect(publish).toHaveBeenCalledTimes(2)
+  expect(w.postMessage).not.toHaveBeenCalled()
+  state={...state,omp:false}
+  c.select(()=>state,publish)
+  expect(w.postMessage).toHaveBeenCalledOnce()
+}))

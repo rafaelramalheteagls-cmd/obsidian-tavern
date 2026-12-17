@@ -83,8 +83,10 @@ export async function measure(base:Snapshot,paint:(rows:View[])=>void){
   main.style.removeProperty('min-height')
   for(let i=0;i<10;i++){
     const start=now()
-    for(let j=0;j<8;j++)select(row(1000+i*9+j)).release()
-    const last=select(row(1008+i*9))
+    const last=c.batch(()=>{
+      for(let j=0;j<8;j++)select(row(1000+i*9+j)).release()
+      return select(row(1008+i*9))
+    })
     await last.ready
     record('burst9',start)
     last.release()

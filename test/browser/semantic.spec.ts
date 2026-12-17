@@ -331,7 +331,8 @@ for(const width of [1024,320])test('CSS tracker at '+width,async({browser})=>{
       const data=await page.evaluate(base=>window.experiment.benchmark(base),snapshot(fieldbook(false,true).source))
       console.log(JSON.stringify({width,version:browser.version(),...data}))
       expect(unexpected).toEqual([])
-      expect(data.roots).toBeGreaterThan(0)
+      expect(data).toMatchObject({losses:0,roots:48,sheets:48,hits:4992,entries:12})
+      expect(data.peakBytes).toBeLessThanOrEqual(1048576)
     }
     const show=(source:string,locale:'en'|'pt-BR'='en',mode:'frame'|'shadow'='shadow',grant=true)=>
       page.evaluate(([row,backend,consent])=>window.experiment.show([row],backend,consent),[{...snapshot(source),locale},mode,grant] as const)
