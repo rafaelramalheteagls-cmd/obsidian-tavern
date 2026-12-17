@@ -13,7 +13,7 @@ type Tag=typeof tags[number]
 type Fields=Readonly<{class?:string;scope?:'row'|'col';open?:'';min?:string;max?:string;value?:string;'aria-label'?:string}>
 export type ElementData={readonly tag:Tag;readonly attrs:Fields;readonly children:readonly Passive[]}
 export type Passive=string|ElementData
-export type Part=Readonly<{start:number;end:number}&({kind:'narrative';text:string}|{kind:'panel';root:ElementData})>
+export type Part=Readonly<{start:number;end:number}&({kind:'narrative';text:string}|{kind:'literal';text:string;reason:'markup'|'style'}|{kind:'panel';root:ElementData})>
 export type Result=readonly Part[]|Loss
 const has=(list:readonly string[],key:string)=>list.includes(key)
 
@@ -109,7 +109,7 @@ export function envelope(root:ElementData,lang:'en'|'pt-BR'){
 export function* candidates(source:string){
   let fence=''
   for(const match of source.matchAll(/[^\r\n]+/g)){
-    const line=match[0].trimStart()
+    const line=match[0].replace(/^ {0,3}/,'')
     const run=/^(\x60{3,}|~{3,})/.exec(line)?.[0]
     if(fence){
       if(run?.startsWith(fence)&&!line.slice(run.length).trim())fence=''
@@ -133,7 +133,7 @@ export function receive(source:string,result:Result):Result {
       validateTree(part.root,budget)
       size+=bytes(envelope(part.root,'pt-BR'))
       check(size<=limits.output,'limit')
-    }else check(part.kind==='narrative'&&part.text===source.slice(offset,part.end))
+    }else check((part.kind==='narrative'||part.kind==='literal'&&(part.reason==='style'||part.reason==='markup'))&&part.text===source.slice(offset,part.end))
     Object.freeze(part)
     offset=part.end
   }

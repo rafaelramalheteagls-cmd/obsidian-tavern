@@ -15,3 +15,11 @@ B.3B remains AUTHORIZED from this updated main under revised task contract: shar
 OBS-014.3B.3B IN_PROGRESS from e35cba6 under the revised isolated experiment contract.
 
 OBS-014.3B.3B BLOCKED at handoff on feature/obs-014.3b.3b-semantic-renderer. [Report](reports/codex/OBS-014.3B.3B-report.md) and [captures](../evidence/obs-014.3b.3b/INDEX.md). Clean full rerun 530 unit + 108 browser. Independent DNS/socket controls and manual accessibility review outstanding. No backend selected or production activation.
+
+## Implementation review
+B.3B BLOCKED, tested 453872ef4468a3ed77bc5b6d0ad2cb1b7db84841, 530 Vitest + 108 Playwright reported; independent network and manual accessibility evidence pending. No merge. Hydrogen review preserved in docs/research/HYDROGEN_IMPLEMENTATION_REVIEW.md. B.3C prepared per [contract](tasks/OBS-014.3B.3C.md), continue existing feature branch after quota renewal confirmation. No production HTML/CSS activation.
+
+## Lean v3.8 pilot
+Owner approved experimental [native multi-agent overlay](LEAN_MULTI_AGENT.md) for B.3C only; v3.7 remains stable. B.3C prepared under amended contract, pending owner confirmation of quota above reserve. B.3B remains BLOCKED; all acceptance gates unchanged. Monitor v0.3.1 validated observationally by owner screenshots and reported tests, not independently audited. No production changes.
+
+OBS-014.3B.3C IN_PROGRESS following owner confirmation on the existing feature branch.

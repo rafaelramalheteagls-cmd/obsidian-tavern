@@ -123,21 +123,26 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
         expect(await element!.evaluate(e=>e.isConnected)).toBe(true)
         await expect(target(1).locator('table')).toBeVisible()
         expect(await target(0).evaluate(inspect)).toEqual(roots[0])
-        const scroller=frame?target(1):panel.locator('.containment')
-        expect(await scroller.evaluate(e=>{
-          const box=e===document.body?document.scrollingElement!:e
-          box.scrollTop=50
-          const moved=box.scrollTop>0
-          box.scrollTop=0
-          return moved
-        })).toBe(true)
         const expand=panel.locator('button').first()
-        await expand.scrollIntoViewIfNeeded()
-        const y=(await expand.boundingBox())!.y
-        if(width===320)await expand.tap()
-        else await expand.click()
-        const drift=Math.abs((await expand.boundingBox())!.y-y)
-        expect(drift).toBeLessThanOrEqual(2)
+        let drift=0
+        if(frame){
+          expect(await target(1).evaluate(()=>{
+            const box=document.scrollingElement!
+            box.scrollTop=50
+            const moved=box.scrollTop>0
+            box.scrollTop=0
+            return moved
+          })).toBe(true)
+          await expand.scrollIntoViewIfNeeded()
+          const y=(await expand.boundingBox())!.y
+          if(width===320)await expand.tap()
+          else await expand.click()
+          drift=Math.abs((await expand.boundingBox())!.y-y)
+          expect(drift).toBeLessThanOrEqual(2)
+        }else{
+          await expect(expand).toHaveCount(0)
+          expect(await panel.locator('.containment').evaluate(e=>e.scrollHeight<=e.clientHeight)).toBe(true)
+        }
         const expanded=await height()
         if(frame)expect(expanded).toBeGreaterThan(after)
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
@@ -148,19 +153,32 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
           await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:zoom})
           expect(await page.evaluate(()=>visualViewport!.scale)).toBeCloseTo(zoom)
           if(process.env.SEMANTIC_CAPTURE==='1')await page.screenshot({
-            path:'docs/evidence/obs-014.3b.3b/'+backend+'-'+width+'-'+locale+'-'+zoom+'.png'})
+            path:'docs/evidence/obs-014.3b.3c/'+backend+'-'+width+'-'+locale+'-'+zoom+'.png'})
         }
         await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:1})
         await summary.focus()
-        await page.keyboard.press('Tab')
-        await page.keyboard.press('Tab')
-        await expect(panel.locator('button').last()).toBeFocused()
-        await page.keyboard.press('Enter')
-        await expect(expand).toBeFocused()
+        if(frame){
+          await page.keyboard.press('Tab')
+          await page.keyboard.press('Tab')
+          await expect(panel.locator('button').last()).toBeFocused()
+          await page.keyboard.press('Enter')
+          await expect(expand).toBeFocused()
+          await expect(expand).toBeInViewport()
+        }else{
+          await page.keyboard.press('Enter')
+          await expect(summary).toBeFocused()
+          expect(await height()).toBe(before)
+        }
         await page.locator('article > button').first().click()
         expect(await page.locator('article > pre').textContent()).toBe(source)
         await expect(hosts).toHaveCount(0)
       }
+      const rejected='<div onclick="parent.probe=1">click</div>'
+      await show([snapshot('**before**\n'+rejected+'\n<div>after</div>')])
+      await expect(hosts).toHaveCount(1)
+      await expect(page.locator('.narrativeText strong')).toHaveText('before')
+      await expect(page.locator('article pre')).toHaveText(rejected)
+      await expect(page.locator('[onclick]')).toHaveCount(0)
       for(const input of hostile){
         const {results}=await show([snapshot(input)])
         expect(['markup','style']).toContain(results[0])

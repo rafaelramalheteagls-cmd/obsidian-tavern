@@ -8,4 +8,3 @@
 .semanticPanel .containment { contain: layout paint style; isolation: isolate; overflow: auto; padding: .25rem; }
 .semanticPanel iframe { border: 0; display: block; width: 100%; height: 11rem; background: white; }
 .semanticPanel[data-expanded=true] iframe { height: 80dvh; }
-.semanticPanel[data-expanded=false] .containment { max-height: 22rem; }

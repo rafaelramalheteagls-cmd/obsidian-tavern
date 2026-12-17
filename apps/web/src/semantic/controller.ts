@@ -9,7 +9,7 @@ export type Snapshot=Readonly<{
   display:Readonly<{kind:'original'}|{kind:'regex';text:string;decisionVersion:string;authorized:boolean;combined:boolean}>
 }>
 export type View=Readonly<{original:string;locale:Snapshot['locale'];result:Result}>
-type Job={read:()=>Snapshot|null;publish:(view:View|null)=>void;key:string;source:string;timer:number}
+type Job={read:()=>Snapshot|null;publish:(view:View|null)=>void;key:string;source:string;timer:number;priority:'visible'|'overscan'}
 
 function eligible(s:Snapshot|null):s is Snapshot {
   return !!s&&s.accepted&&s.validated&&s.selected&&s.visible&&s.history&&s.imported===false&&
@@ -30,7 +30,9 @@ export class ProjectionWindow {
   private watchdog:number|undefined
   constructor(signal:AbortSignal,private create=()=>new Worker(new URL('./worker.ts',import.meta.url),{type:'module'})){
     this.signal=signal
-    if(typeof document!=='undefined')document.addEventListener('visibilitychange',this.invalidate,{signal})
+    if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
+      if(document.hidden)this.invalidate()
+    },{signal})
     signal.addEventListener('abort',this.invalidate,{once:true})
   }
   private signal:AbortSignal
@@ -48,29 +50,43 @@ export class ProjectionWindow {
     this.worker?.terminate()
     this.worker=undefined;this.active=undefined
   }
-  select(read:Job['read'],publish:Job['publish']){
+  select(read:Job['read'],publish:Job['publish'],priority:'visible'|'overscan'='visible'){
     let s:Snapshot|null
     try{s=read()}catch{s=null}
-    if(this.signal.aborted||typeof document!=='undefined'&&document.hidden||this.jobs.size>=12||!eligible(s)){publish(null);return ()=>{}}
+    if(this.signal.aborted||typeof document!=='undefined'&&document.hidden||!eligible(s)){publish(null);return ()=>{}}
     const source=s.display.kind==='original'?s.source:s.display.text
-    const job={read,publish,key:identity(s),source,timer:window.setTimeout(this.invalidate,Math.min(2147483647,s.expires-Date.now()))}
+    // Only eligible rows may enter either lane. Overload is explicit.
+    if(this.jobs.size>=64){publish(null);throw new RangeError('Projection capacity exceeded')}
+    const job:Job={read,publish,key:identity(s),source,priority,
+      timer:window.setTimeout(()=>this.cancel(job),Math.min(2147483647,s.expires-Date.now()))}
     this.jobs.add(job)
-    this.pending.push(job)
+    const behind=priority==='visible'?this.pending.findIndex(j=>j.priority==='overscan'):-1
+    if(behind<0)this.pending.push(job)
+    else this.pending.splice(behind,0,job)
     this.pump()
-    return ()=>{
-      if(!this.jobs.delete(job))return
-      clearTimeout(job.timer)
-      this.pending=this.pending.filter(j=>j!==job)
-      if(this.active===job)this.stop()
-      publish(null);this.pump()
-    }
+    return ()=>this.cancel(job)
+  }
+  private cancel(job:Job){
+    if(!this.jobs.delete(job))return
+    clearTimeout(job.timer)
+    this.pending=this.pending.filter(j=>j!==job)
+    if(this.active===job)this.stop()
+    job.publish(null)
+    this.pump()
+  }
+  private evict(key:string){
+    const entry=this.cache.get(key)
+    if(!entry)return
+    clearTimeout(entry.expiry)
+    this.cache.delete(key)
+    this.size-=entry.size
   }
   private fresh(job:Job){
     try{
       const s=job.read()
       if(!this.signal.aborted&&this.jobs.has(job)&&eligible(s)&&identity(s)===job.key)return s
-    }catch{/* withdraw the entire window on failed inspection */}
-    this.invalidate()
+    }catch{/* fail closed for this row */}
+    this.cancel(job)
     return null
   }
   private finish(job:Job,result:Result){
@@ -84,11 +100,9 @@ export class ProjectionWindow {
       if(size<=1048576){
         while(this.cache.size>=32||this.size+size>1048576){
           const key=this.cache.keys().next().value!
-          clearTimeout(this.cache.get(key)!.expiry)
-          this.size-=this.cache.get(key)!.size
-          this.cache.delete(key)
+          this.evict(key)
         }
-        const expiry=window.setTimeout(this.invalidate,Math.min(2147483647,s.expires-Date.now()))
+        const expiry=window.setTimeout(()=>this.evict(job.key),Math.min(2147483647,s.expires-Date.now()))
         this.cache.set(job.key,{result,size,expiry});this.size+=size
       }
     }
@@ -102,7 +116,11 @@ export class ProjectionWindow {
     this.active=job
     const {source,key}=job
     const hit=this.cache.get(key)
-    if(hit)return this.finish(job,hit.result)
+    if(hit){
+      this.cache.delete(key)
+      this.cache.set(key,hit)
+      return this.finish(job,hit.result)
+    }
     if(source.length>limits.input||bytes(source)>limits.input)return this.finish(job,'limit')
     if(/<\/?obs_/i.test(source))return this.finish(job,'markup')
     if(candidates(source).next().done)return this.finish(job,receive(source,source?[{kind:'narrative',text:source,start:0,end:source.length}]:[]))

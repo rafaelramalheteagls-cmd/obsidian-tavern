@@ -127,3 +127,69 @@ it('keeps all authority local, gates OMP and history, expires, kills and ignores
     expect(publish).toHaveBeenLastCalledWith(null)
   }finally{vi.unstubAllGlobals();vi.useRealTimers()}
 })
+
+it('isolates proven losses, protects literal examples and fails closed on ambiguity',()=>{
+  const prefix='**intro**\r\n    '+panel+'\n\t'+panel+'\n> '+panel+'\n<texto> hello\n'
+  const source=prefix+panel+'\n<div style="color:red">x</div>\n'+panel
+  const parts=project(source) as Part[]
+  expect(parts.map(p=>p.kind)).toEqual(['narrative','panel','narrative','literal','narrative','panel'])
+  expect(parts.map(p=>source.slice(p.start,p.end)).join('')).toBe(source)
+  expect(parts[3]).toMatchObject({reason:'style'})
+  expect(project('<div onclick="x">\n'+panel)).toBe('markup')
+})
+
+it('prioritizes visible work, drains row thirteen and withdraws only expired or stale jobs',()=>{
+  vi.useFakeTimers()
+  vi.stubGlobal('window',globalThis)
+  const doc=Object.assign(new EventTarget(),{hidden:false})
+  vi.stubGlobal('document',doc)
+  const signal=new AbortController()
+  try{
+    const worker={postMessage:vi.fn(),terminate:vi.fn(),onmessage:(_e:{data:unknown})=>{}}
+    const c=new ProjectionWindow(signal.signal,()=>worker as unknown as Worker)
+    const rows=Array.from({length:14},(_,i)=>snapshot('<div>'+i+'</div>'))
+    rows[0]={...rows[0]!,expires:Date.now()+5}
+    const callbacks=rows.map(()=>vi.fn())
+    rows.forEach((_,i)=>c.select(()=>rows[i]!,callbacks[i]!,i===1?'overscan':'visible'))
+    rows[3]={...rows[3]!,alternative:'swipe'}
+    const late=worker.onmessage
+    vi.advanceTimersByTime(5)
+    late({data:project(rows[0]!.source)})
+    expect(callbacks[0]).toHaveBeenLastCalledWith(null)
+    for(const i of [2,4,5,6,7,8,9,10,11,12,13,1]){
+      expect(worker.postMessage).toHaveBeenLastCalledWith(rows[i]!.source)
+      worker.onmessage({data:project(rows[i]!.source)})
+      expect(callbacks[i]).toHaveBeenCalledOnce()
+    }
+    expect(callbacks[3]).toHaveBeenLastCalledWith(null)
+    doc.hidden=true
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(callbacks[13]).toHaveBeenLastCalledWith(null)
+    doc.hidden=false
+    c.select(()=>rows[2]!,callbacks[2]!)
+    doc.dispatchEvent(new Event('visibilitychange'))
+    worker.onmessage({data:project(rows[2]!.source)})
+    expect(callbacks[2]).toHaveBeenLastCalledWith(expect.objectContaining({original:rows[2]!.source}))
+    signal.abort()
+    expect(callbacks[2]).toHaveBeenLastCalledWith(null)
+  }finally{signal.abort();vi.unstubAllGlobals();vi.useRealTimers()}
+})
+
+it('refreshes LRU on hits and never shares identical text across sessions or edits',()=>{
+  vi.stubGlobal('window',globalThis)
+  const signal=new AbortController()
+  try{
+    const worker={postMessage:vi.fn(),terminate:vi.fn(),onmessage:(_e:{data:unknown})=>{}}
+    const c=new ProjectionWindow(signal.signal,()=>worker as unknown as Worker)
+    const base=snapshot(panel)
+    function run(i:number,miss:boolean,session='s'){
+      worker.postMessage.mockClear()
+      const exit=c.select(()=>({...base,session,revision:String(i)}),vi.fn())
+      expect(worker.postMessage).toHaveBeenCalledTimes(Number(miss))
+      if(miss)worker.onmessage({data:project(panel)})
+      exit()
+    }
+    for(let i=0;i<32;i++)run(i,true)
+    run(0,false);run(32,true);run(0,false);run(1,true);run(0,true,'other')
+  }finally{signal.abort();vi.unstubAllGlobals()}
+})

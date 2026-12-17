@@ -1,5 +1,5 @@
 import {Tokenizer,parseFragment,type Token,type DefaultTreeAdapterMap} from 'parse5'
-import {bytes,candidates,check,fields,limits,receive,serialize,tagName,type ElementData,type Part,type Passive,type Result} from './model.ts'
+import {bytes,candidates,check,fields,limits,receive,serialize,tagName,validateTree,type ElementData,type Part,type Passive,type Result} from './model.ts'
 
 const reject=():never=>{throw 'markup'}
 
@@ -60,18 +60,32 @@ export function project(source:string):Result {
     for(const start of candidates(source)){
       if(start<cursor)continue
       check(++count<=limits.islands,'limit')
-      const {root,end}=island(source.slice(start),budget,classes)
-      check(!/(?:\r|\n)[ \t]*(?:\x60{3}|~{3})/.test(source.slice(start,start+end)))
-      narrative(start)
-      cursor=start+end
-      parts.push({kind:'panel',start,end:cursor,root})
+      const input=source.slice(start)
+      const line=input.split(/[\r\n]/,1)[0]!
+      // A bare role-play marker is prose. Never skip an HTML container.
+      if(/^<(?:texto|action|thought|fala|pensamento)>[^<>]*$/i.test(line))continue
+      try{
+        const {root,end}=island(input,budget,classes)
+        check(!/(?:\r|\n)[ \t]*(?:`{3}|~{3})/.test(input.slice(0,end)))
+        validateTree(root,{nodes:0})
+        const parsed=parseFragment(serialize(root),{onParseError:reject})
+        check(parsed.childNodes.length===1&&JSON.stringify(normalized(parsed.childNodes[0]!))===JSON.stringify(root))
+        narrative(start)
+        cursor=start+end
+        parts.push({kind:'panel',start,end:cursor,root})
+      }catch(error){
+        // Independent boundary proof for one simple, complete passive line.
+        // No nested markup, quoted delimiters, raw text or parser recovery.
+        if((error!=='markup'&&error!=='style')||
+          !/^<(div|p|section|article|meter|progress)(?: +[a-z-]+="[^"<>]*")*>[^<>]*<\/\1> *$/i.test(line)||
+          !input.slice(line.length).trim())throw error
+        narrative(start)
+        cursor=start+line.length
+        parts.push({kind:'literal',start,end:cursor,text:line,reason:error})
+      }
     }
     narrative(source.length)
     receive(source,parts)
-    for(const part of parts)if(part.kind==='panel'){
-      const parsed=parseFragment(serialize(part.root),{onParseError:reject})
-      check(parsed.childNodes.length===1&&JSON.stringify(normalized(parsed.childNodes[0]!))===JSON.stringify(part.root))
-    }
     return parts
   }catch(error){return error==='limit'||error==='style'?error:'markup'}
 }

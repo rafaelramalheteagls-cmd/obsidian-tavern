@@ -48,15 +48,23 @@ function Panel({root,backend,locale}:{root:ElementData;backend:Backend;locale:Vi
   const [expanded,setExpanded]=useState(false)
   const button=useRef<HTMLButtonElement>(null)
   const t=copy[locale]
+  const restore=useRef(false)
+  useLayoutEffect(()=>{
+    if(!restore.current)return
+    restore.current=false
+    const anchor=button.current!
+    anchor.focus({preventScroll:true})
+    anchor.scrollIntoView({block:'nearest'})
+  },[expanded])
   function toggle(){
     const anchor=button.current!
     anchor.focus({preventScroll:true})
-    if(anchor.getBoundingClientRect().top<0)anchor.scrollIntoView({block:'nearest'})
+    restore.current=expanded
     setExpanded(!expanded)
   }
   return <section aria-label={t.title} className="semanticPanel" data-expanded={expanded}>
-    <header>{t.title} <button ref={button} aria-expanded={expanded} onClick={toggle}>
-      {expanded?t.collapse:t.expand}</button></header>
+    {backend==='frame'&&<header><button ref={button} aria-expanded={expanded} onClick={toggle}>
+      {expanded?t.collapse:t.expand}</button></header>}
     <div className="containment"><Island root={root} backend={backend} locale={locale}/></div>
     {expanded&&<button onClick={toggle}>{t.collapse}</button>}
   </section>
@@ -72,6 +80,7 @@ export function Panels({view,backend}:{view:View;backend:Backend}){
     {!loss&&<button onClick={()=>setOriginal(!original)}>{original?t.back:t.original}</button>}
     {loss||original?<pre>{view.original}</pre>:result.map(part=>part.kind==='panel'?
       <Panel key={part.start} root={part.root} backend={backend} locale={locale}/>:
+      part.kind==='literal'?<div key={part.start}><p role="status">{t[part.reason]}</p><pre>{part.text}</pre></div>:
       <NarrativeText key={part.start} text={part.text} className={mixed?'slice':''}/>)}
   </article>
 }
