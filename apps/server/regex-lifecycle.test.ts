@@ -93,3 +93,17 @@ test('survives an externally killed real child and recovers on a fresh process',
     expect(await runDisplay(job)).toMatchObject({status:'ok',text:'b'})
   }finally{control.real=false;control.crash=false}
 })
+
+test('rechecks queued display authority before spawning and releases the shared lane',async()=>{
+  const first=runDisplay(job)
+  const child=current()
+  const allowed=vi.fn(()=>false)
+  const queued=runDisplay({...job,current:allowed})
+  expect(allowed).not.toHaveBeenCalled()
+  send(success)
+  child.emit('close',0)
+  expect((await first).status).toBe('ok')
+  expect((await queued).status).toBe('cancelled')
+  expect(allowed).toHaveBeenCalledOnce()
+  expect(current()).toBe(child)
+})

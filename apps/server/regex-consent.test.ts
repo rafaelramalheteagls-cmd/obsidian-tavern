@@ -1,3 +1,5 @@
+import type {ExperimentalDecision} from '@tavern/contracts'
+import {LocalDisplay} from './src/local-display.ts'
 import {engineFixture} from '../../test/fixtures/engine-reference.ts'
 import {expect,test,vi} from 'vitest'
 import {MemoryRepository} from '@tavern/database'
@@ -96,11 +98,14 @@ test('paired loopback protects consent, rejects ambiguous bodies and serializes 
     const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
     const post=(body:unknown,path='engine/regex/consent')=>fetch(host.origin+'/api/'+path,
       {method:'POST',headers,body:typeof body==='string'?body:JSON.stringify(body)})
+    const local='engine/regex/display'
     const query={action:'inspect',branch}
     expect((await post(query)).status).toBe(401)
+    expect((await post(query,local)).status).toBe(401)
     const pair=await post({code:host.link.split('=')[1]},'pair')
     headers.cookie=pair.headers.get('set-cookie')!.split(';')[0]!
     expect((await post(query)).status).toBe(403)
+    expect((await post(query,local)).status).toBe(403)
     headers['x-csrf']=(await (await fetch(host.origin+'/api/session',{headers})).json()).csrf
     const off=await (await post(query)).json()
     const grant={action:'grant',scope:off.scope,expected:off.version}
@@ -117,10 +122,109 @@ test('paired loopback protects consent, rejects ambiguous bodies and serializes 
     expect((await post(grant)).status).toBe(409)
     const fresh=await (await post(query)).json()
     expect((await post({...grant,expected:fresh.version})).status).toBe(200)
+    const d=await (await post(query,local)).json()
+    expect((await post({action:'grant',scope:d.scope,expected:d.version},local)).status).toBe(200)
     const renewed=await post({},'renew')
     expect((await post(query)).status).toBe(401)
     headers.cookie=renewed.headers.get('set-cookie')!.split(';')[0]!
     headers['x-csrf']=(await renewed.json()).csrf
+    expect((await (await post(query,local)).json()).granted).toBe(false)
     expect((await (await post(query)).json()).granted).toBe(false)
   }finally{await host.close()}
+})
+
+function experiment(){
+  const fixture=setup()
+  const {repo,app,branch,consent}=fixture
+  const display=new LocalDisplay(repo,consent)
+  const request=(body:unknown)=>display.request(body,new AbortController().signal,()=>true)
+  const inspect=()=>request({action:'inspect',branch}) as Promise<ExperimentalDecision>
+  const change=(d:ExperimentalDecision,action='grant')=>request({action,scope:d.scope,expected:d.version}) as Promise<ExperimentalDecision>
+  const run=(d:ExperimentalDecision,guard=app.view(branch).guard,message=guard.head)=>
+    request({action:'display',scope:d.scope,expected:d.version,guard,message})
+  function append(key:string){
+    const attempt=app.execute('owner',{op:'begin',key,guard:app.view(branch).guard,mode:'normal',text:'light'})
+    app.finish('owner',attempt,'lamp','stop')
+    app.execute('owner',{op:'accept',key:key+'-accept',attempt})
+    return app.view(branch).guard
+  }
+  return {...fixture,display,request,localInspect:inspect,localChange:change,run,append}
+}
+
+test('local v2 binds canonical complete history, retains consent on append and rejects stale paths and pin drift',async()=>{
+  const {app,repo,inspect,change,localInspect,localChange,run,append,engine,base,request,branch}=experiment()
+  const dormant=change(inspect())
+  const off=await localInspect()
+  expect(off).toMatchObject({granted:false,scope:{profile:'regex-display-local-v2'}})
+  await expect(run(off)).rejects.toThrow('stale')
+  await expect(request({action:'display',scope:dormant.scope,expected:dormant.version,guard:app.view(branch).guard,
+    message:app.view(branch).guard.head})).rejects.toThrow()
+  const on=await localChange(off)
+  const first=append('one')
+  expect(await localInspect()).toEqual(on)
+  const preview=()=>engine.preview({base,order:'default',strategy:'native',mode:'normal',group:false})
+  const before=[repo.read(),repo.readPresets(),preview()]
+  expect(await run(on)).toEqual({status:'ok',text:'star'})
+  expect([repo.read(),repo.readPresets(),preview()]).toEqual(before)
+  await expect(run(on,first,'foreign')).rejects.toThrow('stale')
+  await expect(request({action:'display',guard:first,scope:on.scope,message:first.head,expected:on.version,input:'lamp'})).rejects.toThrow()
+  const second=append('two')
+  await expect(run(on,first)).rejects.toThrow('stale')
+  expect(await run(on,second,first.head)).toEqual({status:'ok',text:'star'})
+  const fork=app.execute('owner',{op:'fork',key:'split',guard:second,target:first.head})
+  expect(await request({action:'inspect',branch:fork})).toMatchObject({granted:false})
+  await expect(run(on,app.view(fork).guard)).rejects.toThrow('stale')
+  app.execute('owner',{op:'rollback',key:'back',guard:second,target:first.head})
+  expect((await localInspect()).granted).toBe(false)
+  await expect(run(on,app.view(branch).guard,second.head)).rejects.toThrow('stale')
+  const fresh=await localChange(await localInspect())
+  engine.saveRegex({base,rows:[],remove:engine.inspectRegex(base).rules.map(rule=>rule.id)})
+  await expect(run(fresh)).rejects.toThrow('stale')
+  expect((await localInspect()).scope).toBeNull()
+})
+
+test('revocation and epoch drift abort work and discard even successful late replies',async()=>{
+  const {localInspect,localChange,run,append,display}=experiment()
+  append('initial')
+  let decision=await localChange(await localInspect())
+  const worker=vi.spyOn(service,'runDisplay')
+  try{
+    for(const event of ['revoke','append']){
+      let resolve!:(value:service.DisplayResult)=>void
+      worker.mockReturnValueOnce(new Promise(done=>{resolve=done}))
+      const result=run(decision)
+      const signal=worker.mock.calls.at(-1)![0].signal!
+      expect(signal.aborted).toBe(false)
+      if(event==='revoke')decision=await localChange(await localChange(decision,'revoke'))
+      else{append('next');display.check()}
+      expect(signal.aborted).toBe(true)
+      resolve({status:'ok',text:'late',trace:[]})
+      await expect(result).rejects.toThrow('stale')
+    }
+    worker.mockResolvedValueOnce({status:'queue-full',text:'partial',trace:[]})
+    expect(await run(decision)).toEqual({status:'original'})
+  }finally{worker.mockRestore()}
+})
+
+test('rejects unselected alternatives, accepted partials and stale configuration decisions',async()=>{
+  const {repo,branch,append,run,localChange,localInspect,bind,base,request}=experiment()
+  const app=new Narrative(repo,()=>43,true)
+  const first=append('first-message')
+  const original=await localChange(await localInspect())
+  const attempt=app.execute('owner',{op:'begin',mode:'alternative',guard:first,key:'alt',text:''})
+  app.finish('owner',attempt,'lamp','length')
+  app.execute('owner',{op:'acceptPartial',key:'accept-short',attempt})
+  const partial=app.view(branch).guard
+  await expect(run(original,partial)).rejects.toThrow('stale')
+  const next=await localChange(await localInspect())
+  await expect(run(next,partial,first.head)).rejects.toThrow('stale')
+  await expect(run(next,partial)).rejects.toThrow('invalid-request')
+  app.execute('owner',{op:'select',guard:partial,key:'select',target:first.head})
+  await expect(request({action:'inspect',branch,guard:first})).rejects.toThrow('stale')
+  expect((await localInspect()).granted).toBe(false)
+  const selected=await localChange(await localInspect())
+  bind(branch,null)
+  bind(branch,base)
+  await expect(run(selected)).rejects.toThrow('stale')
+  expect((await localInspect()).granted).toBe(false)
 })

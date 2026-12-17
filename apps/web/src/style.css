@@ -745,6 +745,9 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
 .narrativeText :not(pre)>code{background:#29242a;border-radius:4px;padding:.08em .3em}
 .narrativeText pre{background:#18171d;border:1px solid #403942;border-radius:10px;padding:.7em .85em;white-space:pre-wrap;tab-size:4;overflow-wrap:anywhere}
 .messageBody{min-width:0}
+.regexLiteral{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.localRegex{margin-left:0;line-height:1.5;overflow-wrap:anywhere}
+.localRegex button{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .messageHeader{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .messageHeader h3{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;min-height:0}
 .messageHeader .tools{flex:none}

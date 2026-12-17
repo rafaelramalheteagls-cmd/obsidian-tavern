@@ -1,3 +1,4 @@
+import {LocalDisplay} from './local-display.ts'
 import {RegexConsent} from './regex-consent.ts'
 import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
@@ -41,7 +42,7 @@ import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 const secret = ()=>randomBytes(24).toString('hex')
-type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent }
+type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
   tokenizers:readonly LocalTokenizer[]=[]) {
   const profiles=dataRoot ? new Profiles(dataRoot) : undefined
@@ -85,6 +86,10 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   server.addContentTypeParser('application/octet-stream',{parseAs:'buffer'},(_req,body,done)=>done(null,body))
   let code = secret()
   const pairUntil = Date.now()+10*60*1000
+  function pairing(){
+    const regex=new RegexConsent(repo)
+    return {regex,display:new LocalDisplay(repo,regex)}
+  }
   const sessions = new Map<string,Session>()
   const lastPlans = new Map<string, {branch:string;epoch:number;attempt:string;plan:InspectorPlan&{usage?:NonNullable<AttemptInspection['usage']>}}>()
   const inspectorHistory=new InspectorHistory()
@@ -135,7 +140,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     code=''
     const token=secret()
     access?.pair(hash(token))
-    sessions.set(token,{owner:hash(token),csrf:secret(),expires:Date.now()+12*3600000,regex:new RegexConsent(repo)})
+    sessions.set(token,{owner:hash(token),csrf:secret(),expires:Date.now()+12*3600000,...pairing()})
     res.header('set-cookie','ot='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200')
     onPaired?.()
     return {paired:true}
@@ -144,6 +149,9 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     api.addHook('onRequest',async req=>{
       const s=session(req)
       if(req.method==='POST') ensure(req.headers['x-csrf']===s.csrf,'forbidden')
+    })
+    api.addHook('onSend',async req=>{
+      if(req.method==='POST')for(const s of sessions.values())s.display.check()
     })
     api.get('/session',async req=>({csrf:session(req).csrf}))
     if(lorebooks){
@@ -178,6 +186,21 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         simulation.post('/engine/regex/consent',{bodyLimit:4096},async req=>{
           ensure(req.url==='/api/engine/regex/consent','invalid-request')
           return session(req).regex.request(req.body)
+        })
+        simulation.post('/engine/regex/display',{bodyLimit:4096},async(req,res)=>{
+          ensure(req.url==='/api/engine/regex/display','invalid-request')
+          const owner=session(req)
+          const controller=new AbortController()
+          const cancel=()=>controller.abort()
+          const expiry=setTimeout(cancel,Math.max(0,owner.expires-Date.now()))
+          res.raw.once('close',cancel)
+          if(res.raw.destroyed)cancel()
+          try{
+            return await owner.display.request(req.body,controller.signal,()=>session(req)===owner)
+          }finally{
+            clearTimeout(expiry)
+            res.raw.off('close',cancel)
+          }
         })
         simulation.post('/engine/regex/simulate',{bodyLimit},async(req,res)=>{
           ensure(req.url==='/api/engine/regex/simulate','invalid-request')
@@ -214,9 +237,10 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       live?.clear()
       grammar?.close()
       const old=session(req)
+      old.display.close()
       const token=secret(), csrf=secret()
       for(const [k,v] of sessions) if(v===old) sessions.delete(k)
-      sessions.set(token,{owner:old.owner,csrf,expires:Date.now()+12*3600000,regex:new RegexConsent(repo)})
+      sessions.set(token,{owner:old.owner,csrf,expires:Date.now()+12*3600000,...pairing()})
       res.header('set-cookie','ot='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200')
       return {csrf}
     })
@@ -349,10 +373,15 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     }
     api.get('/chronicles',async()=>chronicles.list())
     api.post('/campaigns',async req=>chronicles.campaign(req.body))
-    api.post('/campaigns/archive',async req=>chronicles.archive(req.body))
+    api.post('/campaigns/archive',async req=>{
+      const result=chronicles.archive(req.body)
+      for(const s of sessions.values())s.display.close()
+      return result
+    })
     api.post('/sessions',async req=>chronicles.create(session(req).owner,req.body))
     api.post('/sessions/update',async req=>{
       const result=chronicles.update(req.body)
+      for(const s of sessions.values())s.display.invalidateSession(result.id)
       lastPlans.clear()
       return result
     })
@@ -590,6 +619,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       })()
       if(prepared)requireDispatchable(prepared.inspection,command.inspectionDigest)
       const acceptedId=app.execute(owner,prepared?.command??{...command,op:'begin',...(approved?{profile:approved.profile}:{})})
+      for(const s of sessions.values())s.display.check()
       ensure(acceptedId===attempt,'invalid-request')
       if(prior) return res.code(409).send({code:'duplicate'})
       const controller=new AbortController()
@@ -710,6 +740,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   async function close(){
     grammar?.close()
     for(const {controller} of active.values()) controller.abort()
+    for(const s of sessions.values())s.display.close()
     await server.close()
     lastPlans.clear()
     sessions.clear()
