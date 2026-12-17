@@ -1,6 +1,6 @@
 # Obsidian Tavern — agent instructions
 
-Start with [CURRENT_STATE](docs/coordination/CURRENT_STATE.md) and the active task. Apply the repository and authorization rules in [AGENT_PROTOCOL v3.6](docs/coordination/AGENT_PROTOCOL.md), the owner-selected [adaptive profile](docs/coordination/LEAN_ADAPTIVE.md), and the [local verification workflow](docs/coordination/LEAN_WORKFLOW.md).
+Start with [CURRENT_STATE](docs/coordination/CURRENT_STATE.md) and the active task. Apply the repository and authorization rules in [AGENT_PROTOCOL v3.7](docs/coordination/AGENT_PROTOCOL.md), the owner-selected [adaptive profile](docs/coordination/LEAN_ADAPTIVE.md), and the [local verification workflow](docs/coordination/LEAN_WORKFLOW.md).
 
 ## Product invariants
 
