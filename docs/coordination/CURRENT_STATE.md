@@ -35,3 +35,5 @@ OBS-014.3B.3D.2 IN_PROGRESS on the existing feature branch under Lean v3.7.
 OBS-014.3B.3D.2 BLOCKED. [Handoff](reports/codex/OBS-014.3B.3D.2-report.md). All four guest loopback listeners received traffic under the block rule. Audit coverage incomplete. D.3 pending. No activation or merge.
 
 OBS-014.3B.3D.3 IN_PROGRESS under the owner-approved passive experimental gate, Lean v3.8 solo.
+
+OBS-014.3B.3D.3 BLOCKED pending manual screen-reader and native zoom evidence. [Handoff](reports/codex/OBS-014.3B.3D.3-report.md). Clean a487dae passed 546 unit and 109 browser tests. D.2 remains failed and deferred for passive experimentation only. No activation or merge to main.
