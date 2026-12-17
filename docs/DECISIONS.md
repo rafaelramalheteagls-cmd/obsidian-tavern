@@ -220,3 +220,7 @@ Provenance uses local Git and ignored run records. It does not attest to every t
 Keep an optional Studio snapshot and server-assigned authorship IDs on the immutable preset revision. The first edit starts from sanitized import data. Later edits use the Studio snapshot. The existing SQLite aggregate and expected-head transaction publish both module and Studio history together. No migration or automatic binding update is required.
 
 Prompt guards read original source metadata, so replacing the imported array would change compilation even without regex execution. Leave that source and its provenance untouched. Only the Studio reader projects the separate snapshot. Accept ordered references, explicit removals and bounded field changes, resolving IDs against the selected revision on the server. Keep unprojectable rows out of the edit contract and preserve their ordering with protected rows.
+
+## 2026-12-17 · Proposed interface rendering architecture (OBS-014.3B.1)
+
+Reuse the bounded OMP parser, registry and fixed React elements for recognized presentation needs. Keep unsupported source visible as literal text and report compatibility losses. An isolated synthetic fixture evaluates the layout with no packaged entry point. Runtime and HTML activation remain subject to the existing security policy. [Interface rendering proposal](INTERFACE_RENDERING_DESIGN.md)
