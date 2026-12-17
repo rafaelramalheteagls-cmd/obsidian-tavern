@@ -52,3 +52,5 @@ OBS-014.3B.4B READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3B.4B-report.md)
 PR #37 integrated. OBS-014.3B.5A IN_PROGRESS from 14521947033866f6d462077cfce30273880788ae on feature/obs-014.3b.5a-css-compatibility, Lean v3.7 solo.
 
 OBS-014.3B.5A CHECKPOINT / BLOCKED. [Handoff](reports/codex/OBS-014.3B.5A-report.md) and [four matched comparisons](../evidence/obs-014.3b.5a/INDEX.md). Clean 62c36c2 passed 586 unit and 110/111 browser tests. Mobile chat stop timed out, passed isolated rerun. Full verification remains red. No activation or merge.
+
+OBS-014.3B.5A READY_FOR_REVIEW (2026-12-17 23:07 UTC). [Verification update](reports/codex/OBS-014.3B.5A-report.md#verification-update--ready_for_review). Clean af95c36 matched implementation 62c36c2. The authorized full offline run passed check, build, 586/586 unit and 111/111 browser tests with zero browser retries. Previous blocker cleared. No activation, PR or merge.
