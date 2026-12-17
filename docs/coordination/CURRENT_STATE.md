@@ -13,3 +13,5 @@ OBS-014.3B.3A integrated PR #34 at 30a9fdf1c02a3c0c5c4ec6b12b8037211c30159e; rep
 B.3B remains AUTHORIZED from this updated main under revised task contract: shared semantic projection and two small experimental adapters, no production selection. Independent review preserved in docs/research/HYDROGEN_RENDERER_REVIEW.md. Previous base SHA superseded. CSS and active widgets remain blocked.
 
 OBS-014.3B.3B IN_PROGRESS from e35cba6 under the revised isolated experiment contract.
+
+OBS-014.3B.3B BLOCKED at handoff on feature/obs-014.3b.3b-semantic-renderer. [Report](reports/codex/OBS-014.3B.3B-report.md) and [captures](../evidence/obs-014.3b.3b/INDEX.md). Clean full rerun 530 unit + 108 browser. Independent DNS/socket controls and manual accessibility review outstanding. No backend selected or production activation.
