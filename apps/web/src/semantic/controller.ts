@@ -56,6 +56,7 @@ export class ProjectionWindow {
   private worker:Worker|undefined
   private suspended=false
   private pumping=false
+  private notifying=0
   private revoking=false
   private generation=0
   private watchdog:number|undefined
@@ -64,7 +65,7 @@ export class ProjectionWindow {
       if(document.hidden&&!this.suspended){
         this.suspended=true
         this.clearWork()
-        for(const job of [...this.jobs])if(this.jobs.has(job))job.publish(null)
+        this.notify([...this.jobs])
       }else if(!document.hidden&&this.suspended){
         this.suspended=false
         this.pending=[...this.jobs].sort((a,b)=>Number(a.priority==='overscan')-Number(b.priority==='overscan'))
@@ -87,7 +88,7 @@ export class ProjectionWindow {
       const jobs=[...this.jobs]
       this.jobs.clear()
       for(const job of jobs)clearTimeout(job.timer)
-      for(const job of jobs)job.publish(null)
+      this.notify(jobs)
     }finally{this.revoking=false}
   }
   private stop(){
@@ -97,9 +98,10 @@ export class ProjectionWindow {
   }
   select(read:Job['read'],publish:Job['publish'],priority:Priority='visible'){
     const reject=(status:Admission)=>{
-      publish(null)
+      this.deliver(publish,null)
       return Object.assign(()=>{}, {status})
     }
+    if(this.signal.aborted||this.revoking||this.suspended)return reject('denied')
     const generation=this.generation
     this.expire()
     const key=inspect(read)
@@ -115,9 +117,9 @@ export class ProjectionWindow {
     const behind=priority==='visible'?this.pending.findIndex(j=>j.priority==='overscan'):-1
     if(behind<0)this.pending.push(job)
     else this.pending.splice(behind,0,job)
-    extra?.publish(null)
+    if(extra)this.notify([extra])
     this.pump()
-    return this.handle(job.id)
+    return this.jobs.has(job)?this.handle(job.id):Object.assign(()=>{},{status:'denied' as Admission})
   }
   // A host may keep a withdrawn handle. It must not pin the old snapshot.
   private handle(id:symbol){
@@ -140,8 +142,17 @@ export class ProjectionWindow {
   }
   private withdraw(affected:Job[]){
     for(const other of affected)this.detach(other)
-    for(const other of affected)other.publish(null)
+    this.notify(affected)
     this.pump()
+  }
+  // A faulty host callback cannot interrupt withdrawal of its siblings.
+  private deliver(publish:Job['publish'],view:View|null){
+    try{publish(view)}catch{/* Never log host exceptions or view data. */}
+  }
+  private notify(jobs:Job[]){
+    this.notifying++
+    try{for(const job of jobs)this.deliver(job.publish,null)}
+    finally{this.notifying--}
   }
   private expire(){
     const now=Date.now()
@@ -174,12 +185,12 @@ export class ProjectionWindow {
           this.cache.set(key,{result,size});this.size+=size
         }
       }
-      job.publish(Object.freeze({original:key.original,locale:key.locale,result}))
+      this.deliver(job.publish,Object.freeze({original:key.original,locale:key.locale,result}))
     }
     this.pump()
   }
   private pump(){
-    if(this.pumping)return
+    if(this.pumping||this.notifying)return
     this.pumping=true
     try{
       while(!this.active&&!this.suspended&&this.pending.length){
@@ -205,7 +216,9 @@ export class ProjectionWindow {
       this.finish(job,reason)
     }
     try{
-      const worker=this.worker??=this.create()
+      const worker=this.worker??this.create()
+      if(this.active!==job){worker.terminate();return}
+      this.worker=worker
       worker.onerror=e=>{e.preventDefault();if(this.worker===worker)fail('unavailable')}
       worker.onmessageerror=()=>{if(this.worker===worker)fail('unavailable')}
       worker.onmessage=e=>{

@@ -278,19 +278,21 @@ it('returns explicit retry at capacity in both lanes and admits after release',(
 
 it('commits displacement before reentrant selection, cancellation and synchronous abort',()=>scenario((c,w,signal)=>{
   const base=snapshot(panel),publish=vi.fn()
+  const observations:unknown[]=[]
   let release:()=>void=()=>{}
   c.select(()=>base,view=>{
     if(view)return
-    expect(c.select(()=>base,vi.fn()).status).toBe('retry')
+    observations.push(c.select(()=>base,vi.fn()).status)
     release()
-    expect(c.select(()=>base,vi.fn()).status).toBe('admitted')
+    observations.push(c.select(()=>base,vi.fn()).status)
     signal.abort()
-    expect(publish).toHaveBeenCalledWith(null)
+    observations.push(publish.mock.calls.length)
   },'overscan')
   const late=w.onmessage
   for(let i=0;i<63;i++)release=c.select(()=>({...base,revision:String(i)}),vi.fn())
-  c.select(()=>base,publish)
+  expect(c.select(()=>base,publish).status).toBe('denied')
   late({data:project(panel)})
+  expect(observations).toEqual(['retry','admitted',1])
   expect(publish).toHaveBeenCalledExactlyOnceWith(null)
   expect(c['jobs'].size+c['pending'].length+c['size']).toBe(0)
 }))
@@ -311,14 +313,16 @@ it('drains synchronous reentrant results without recursive publication',()=>scen
 it('withdraws shared authority before callbacks and misses on identical reauthorization',()=>scenario((c,w)=>{
   const base=snapshot(panel),other=vi.fn()
   let state=base
+  let retained=-1
   const exit=c.select(()=>state,view=>{
-    if(!view)expect(c['size']).toBe(0)
+    if(!view)retained=c['size']
   })
   w.onmessage({data:project(panel)})
   c.select(()=>Object.fromEntries(Object.entries(base).reverse()) as Snapshot,other)
   expect(w.postMessage).toHaveBeenCalledOnce()
   state={...base,html:false}
   exit()
+  expect(retained).toBe(0)
   expect(other).toHaveBeenLastCalledWith(null)
   expect(c['cache'].size).toBe(0)
   state=base
@@ -367,3 +371,33 @@ it('keeps only independently paired RP lines literal beside Markdown and rejecte
     expect(project(marker)).toBe('markup')
   }
 })
+
+it('isolates throwing callbacks and finishes shared withdrawal before publishing a replacement',()=>scenario((c,_w,signal)=>{
+  const base=snapshot('first'),events:string[]=[]
+  const record=(v:View|null)=>events.push(v?.original??'clear')
+  const exit=c.select(()=>base,v=>{
+    if(!v)c.select(()=>snapshot('replacement'),record)
+    throw new Error('synthetic')
+  })
+  c.select(()=>base,record)
+  exit()
+  expect(events).toEqual(['first','clear','replacement'])
+  c.select(()=>base,()=>{throw new Error('synthetic')})
+  const last=vi.fn()
+  c.select(()=>snapshot('last'),last)
+  signal.abort()
+  expect(last).toHaveBeenLastCalledWith(null)
+  const read=vi.fn(()=>base)
+  expect(c.select(read,last).status).toBe('denied')
+  expect(read).not.toHaveBeenCalled()
+}))
+
+it('does not post source after a worker factory synchronously revokes authority',()=>scenario((_c,w,signal)=>{
+  const c=new ProjectionWindow(signal.signal,()=>{
+    signal.abort()
+    return w as unknown as Worker
+  })
+  expect(c.select(()=>snapshot(panel),vi.fn()).status).toBe('denied')
+  expect(w.postMessage).not.toHaveBeenCalled()
+  expect(w.terminate).toHaveBeenCalledOnce()
+}))

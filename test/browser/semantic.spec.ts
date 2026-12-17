@@ -187,6 +187,12 @@ for(const backend of ['shadow','frame'] as const)for(const width of [1024,320]){
         await expect(hosts).toHaveCount(0)
         expect(await page.locator('article > pre').textContent()).toBe(input)
       }
+      const crowded=Array.from({length:65},(_,i)=>snapshot('row '+i))
+      const overflow=await show(crowded)
+      expect(overflow.retry).toBe(1)
+      expect(overflow.results).toHaveLength(64)
+      expect((await show(crowded.slice(64))).retry).toBe(0)
+      await expect(page.locator('.narrativeText').first()).toHaveText('row 64')
       const rows=Array.from({length:1000},(_,i)=>({...snapshot(story(false)),revision:String(i)}))
       const start=Date.now()
       for(const first of [0,250,500,750,988,0]){

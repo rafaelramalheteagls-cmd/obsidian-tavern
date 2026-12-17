@@ -21,19 +21,22 @@ async function show(states:Snapshot[],backend:'shadow'|'frame'){
   views=[]
   render(backend)
   const start=performance.now()
-  let loading=true
+  let loading=true,retry=0
   await Promise.all(states.map((state,i)=>new Promise<void>(resolve=>{
-    exits.push(controller.select(()=>state,view=>{
+    const exit=controller.select(()=>state,view=>{
       if(view){views[i]=view;if(!loading)render(backend)}
       else {delete views[i];if(!replacing)render(backend)}
       resolve()
-    }))
+    })
+    // The next viewport replaces this batch. Never retain rejected handles.
+    if(exit.status==='retry')retry++
+    if(exit.status==='admitted')exits.push(exit)
   })))
   loading=false
   const parsed=performance.now()
   render(backend)
   const height=document.body.offsetHeight
-  return {results:views.map(v=>v.result),parse:parsed-start,mount:performance.now()-parsed,height}
+  return {retry,results:views.map(v=>v.result),parse:parsed-start,mount:performance.now()-parsed,height}
 }
 function revoke(){
   signal.abort()
