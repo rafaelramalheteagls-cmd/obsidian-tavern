@@ -11,10 +11,10 @@ const row={id:'a',scriptName:'Original',findRegex:'plain',replaceString:'\r\nold
   future:{values:['β',2]},markdownOnly:true,promptOnly:false,substituteRegex:0}
 const scripts=[row,{id:'bad',unmapped:42},{...row,id:'b',findRegex:'/x/z'},
   {...row,id:'c',promptOnly:true},null,{...row,id:'dup'},{id:'dup'},'unknown']
-function imported(){
+function imported(rows:unknown[]=scripts){
   const repo=new MemoryRepository(),engine=new EngineManager(repo)
   const data=JSON.parse(engineFixture.toString())
-  data.extensions.regex_scripts=scripts
+  data.extensions.regex_scripts=rows
   const {ticket}=engine.stage('owner',Buffer.from(JSON.stringify(data)))
   const editor=engine.confirm('owner',{ticket,name:'Harbor'})
   return {repo,engine,editor,base:editor.base}
@@ -54,6 +54,28 @@ test('duplicates stored rows with a fresh identity, retaining safe fields even i
   expect(copy.id).not.toBe('a')
   expect(repo.readPresets().presetRevisions[saved.base.revision]!.regexStudio!.scripts[copy.index])
     .toEqual({...row,id:copy.id,scriptName:'Copy'})
+})
+
+test('reorders editable rows across protected rows and preserves opaque rows through explicit deletions',()=>{
+  const [,malformed,protectedFlags,protectedScope,opaqueNull,collision,collisionSibling,opaqueText]=scripts
+  const d={...row,id:'d'},e={...row,id:'e'}
+  const initial=[malformed,row,protectedFlags,opaqueNull,d,collision,collisionSibling,protectedScope,e,opaqueText]
+  const {repo,engine,base}=imported(initial)
+  const revision=(id:string)=>repo.readPresets().presetRevisions[id]!
+  const before=revision(base.revision)
+  const moved=engine.saveRegex({base,rows:['e','b','a','c','d'].map(id=>({id})),remove:[]})
+  const movedRows=[malformed,e,protectedFlags,opaqueNull,row,collision,collisionSibling,protectedScope,d,opaqueText]
+  expect(revision(moved.base.revision).regexStudio?.scripts).toEqual(movedRows)
+  const saved=engine.saveRegex({base:moved.base,rows:['d','c','e'].map(id=>({id})),remove:['a','b']})
+  expect(revision(saved.base.revision).regexStudio?.scripts)
+    .toEqual([malformed,d,opaqueNull,collision,collisionSibling,protectedScope,e,opaqueText])
+  expect(engine.inspectRegex(saved.base).rules.map(rule=>[rule.id,rule.protected]))
+    .toEqual([['d',false],['c',true],['e',false]])
+  const cleared=engine.saveRegex({base:saved.base,rows:[],remove:['d','c','e']})
+  expect(revision(cleared.base.revision).regexStudio?.scripts)
+    .toEqual([malformed,opaqueNull,collision,collisionSibling,opaqueText])
+  expect(revision(moved.base.revision).regexStudio?.scripts).toEqual(movedRows)
+  expect(revision(base.revision)).toEqual(before)
 })
 
 test('rejects ambiguous, incomplete, unsafe, malformed or protected patches atomically',()=>{

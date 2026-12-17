@@ -4,7 +4,7 @@ import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 import './regex-studio.css'
 
-type Rule=RegexInspection['rules'][number]&{copy?:string}
+type Rule=RegexInspection['rules'][number]&{copySource?:string|undefined}
 const empty:Rule[]=[]
 type Props={t:Translator;editor:EngineEditor|undefined;dirtyChanged:(value:boolean)=>void
   blocked:boolean;savingChanged:(value:boolean)=>void;accepted:(editor:EngineEditor)=>void}
@@ -70,12 +70,12 @@ function patchRows(initial:Rule[],rules:Rule[]){
   const before=new Map(initial.map(r=>[r.id,r]))
   const sources=new Map(before)
   const rows=rules.map(rule=>{
-    const {id,name,pattern,flags,replacement,enabled,edit,placement,min,max}=rule
+    const {id,copySource,name,pattern,flags,replacement,enabled,edit,placement,min,max}=rule
     const fields={name,pattern,flags,replacement,enabled,edit,placement,min,max}
-    if(rule.index<0&&!rule.copy)return {create:fields}
-    const old=sources.get(rule.copy??id)!
+    if(rule.index<0&&!copySource)return {create:fields}
+    const old=sources.get(copySource??id)!
     const changes=Object.fromEntries(Object.entries(fields).filter(([key,value])=>value!==old[key as keyof Rule]))
-    if(rule.copy)return {copy:rule.copy,changes}
+    if(copySource)return {copy:copySource,changes}
     before.delete(id)
     return Object.keys(changes).length?{id,changes}:{id}
   })
@@ -134,10 +134,11 @@ function Draft({initial,t,dirtyChanged,editor,locked,savingChanged,accepted}:Pro
   }
   function add(copy?:Rule){
     const index=next.current--
+    // The server copies from the loaded revision, while the draft supplies the current fields.
+    const copySource=copy?.copySource||copy?.id||undefined
     change([...rules,{pattern:'',flags:'gu',replacement:'',placement:[2],min:null,max:null,
       enabled:false,edit:false,displayOnly:true,literal:true,trims:0,...copy,
-      ...(copy?.id?{copy:copy.id}:{}),
-      name:copy?copy.name.slice(0,252)+' (2)':'',index,id:'',authored:true,protected:false}])
+      copySource,name:copy?copy.name.slice(0,252)+' (2)':'',index,id:'',authored:true,protected:false}])
     search('');select(index)
     focusNew.current=true
   }

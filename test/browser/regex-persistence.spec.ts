@@ -6,6 +6,7 @@ import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {EngineManager} from '../../apps/server/src/engine.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
+import {engineFixture} from '../fixtures/engine-reference.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 
 test.beforeAll(()=>restrictNetwork())
@@ -126,4 +127,70 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
       rmSync(root,{recursive:true,force:true})
     }
   })
+})
+
+test('keeps imported metadata and edits through successive unsaved duplicates',async({page,context})=>{
+  const root=mkdtempSync(join(tmpdir(),'regex-lineage-'))
+  const repo=new SqliteRepository(join(root,'offline.sqlite'),undefined,true)
+  const host=await openLocal(repo,undefined,true,root)
+  const engine=new EngineManager(repo)
+  const original={id:'source',scriptName:'Imported beacon',findRegex:'plain',replaceString:'original',
+    placement:[1],markdownOnly:true,promptOnly:false,substituteRegex:0,runOnEdit:false,
+    future:{values:['β',false,null],nested:{text:'\r\n preserved '}}}
+  const fixture=JSON.parse(engineFixture.toString())
+  fixture.extensions.regex_scripts=[original]
+  const {ticket}=engine.stage('owner',Buffer.from(JSON.stringify(fixture)))
+  const {base}=engine.confirm('owner',{ticket,name:'Harbor'})
+  const prior=repo.readPresets().presetRevisions[base.revision]
+  const area=page.getByRole('region',{name:'Regex rules'})
+  const field=(name:string)=>area.getByRole('textbox',{name,exact:true})
+  const duplicate=area.getByRole('button',{name:'Duplicate rule'})
+  const list=area.getByRole('listbox')
+  const remove=area.getByRole('button',{name:'Delete rule'})
+  try{
+    await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+    await context.routeWebSocket('**/*',ws=>ws.close())
+    await page.goto(host.link)
+    await openWorkspaceNavigation(page)
+    await page.getByRole('link',{name:'Obsidian Engine',exact:true}).click()
+    await page.getByRole('button',{name:'Open preset · Harbor',exact:true}).click()
+    await page.getByRole('button',{name:'Regex Studio',exact:true}).click()
+    await field('Pattern').fill('beacon')
+    await duplicate.click()
+    await area.getByLabel('Flags').fill('iu')
+    await field('Replacement').fill('<b>$1</b>')
+    await area.getByLabel('Enabled intent').selectOption('true')
+    await area.getByLabel('Minimum depth').fill('0')
+    await duplicate.click()
+    await area.getByLabel('Run on edit').selectOption('null')
+    await area.getByRole('checkbox',{name:'Assistant',exact:true}).check()
+    await area.getByLabel('Maximum depth').fill('5')
+    await duplicate.click()
+    await field('Rule name').fill('Saved beacon')
+    for(let i=0;i<3;i++){
+      await list.selectOption({index:0})
+      page.once('dialog',dialog=>dialog.accept())
+      await remove.click()
+    }
+    await expect(list.getByRole('option')).toHaveCount(1)
+    await area.getByRole('button',{name:'Save rules'}).click()
+    await expect(area.getByRole('heading')).toContainText('Revision 2')
+    const saved=repo.readPresets().presetRevisions[engine.read(base).head]!
+    const [copy]=engine.inspectRegex({...base,revision:saved.id}).rules
+    expect(copy).toMatchObject({name:'Saved beacon',authored:true})
+    expect(copy!.id).not.toBe(original.id)
+    const {runOnEdit:_,...expected}=original
+    expect(saved.regexStudio?.scripts).toEqual([{...expected,id:copy!.id,scriptName:'Saved beacon',
+      findRegex:'/beacon/iu',replaceString:'<b>$1</b>',disabled:false,minDepth:0,maxDepth:5,placement:[1,2]}])
+    expect(saved.source).toEqual(prior?.source)
+    expect(repo.readPresets().presetRevisions[base.revision]).toEqual(prior)
+    await page.reload()
+    await page.getByRole('button',{name:'Open preset · Harbor',exact:true}).click()
+    await page.getByRole('button',{name:'Regex Studio',exact:true}).click()
+    await expect(field('Rule name')).toHaveValue('Saved beacon')
+    await expect(field('Replacement')).toHaveValue('<b>$1</b>')
+  }finally{
+    await host.close()
+    rmSync(root,{recursive:true,force:true})
+  }
 })

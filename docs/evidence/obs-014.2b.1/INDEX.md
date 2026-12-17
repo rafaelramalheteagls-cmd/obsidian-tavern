@@ -10,3 +10,5 @@ Run `node scripts/lean-tools.mjs verify quick`, then `node scripts/lean-tools.mj
 Open the synthetic native preset in Obsidian Engine → Regex Studio. Add a rule, expand the editors, correct rejected flags, duplicate the rule, edit the copy and move it up. The mobile capture shows revision 1 before saving. Save rules, reload and reopen the preset. The desktop capture shows revision 2 with the saved order and literal replacement text. The sidebar title belongs to the offline demo.
 
 Manually checked both languages for readable labels, accessible control placement, the draft and saved states and absence of private content. Browser assertions also cover rejected writes, duplicate focus, deletion confirmation, stale recovery and read-only history.
+
+Regenerated and inspected all four captures for the Standard follow-up. The same spec also imports a synthetic rule, edits three successive unsaved copies, deletes their draft ancestors, then saves and reloads the final copy. The stored row is checked against the original unknown metadata and the accumulated edits.
