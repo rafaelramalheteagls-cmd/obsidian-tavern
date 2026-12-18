@@ -365,7 +365,7 @@ abstract class Compatible extends Base {
   }
 }
 
-export { destination, isWritingOperation, publicAddress, type GrammarPermit, type Permit, type Milestone } from './destination.ts'
+export { destination, isLoopbackBase, isWritingOperation, publicAddress, type GrammarPermit, type Permit, type Milestone } from './destination.ts'
 
 export type MockProfile = { base:string; approvedPort:number; syntheticKey:string; timeoutMs?:number; now?:()=>number; policy?:StreamPolicy }
 export class LoopbackGateway extends Compatible {

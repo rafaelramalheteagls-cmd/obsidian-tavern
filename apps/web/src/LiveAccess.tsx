@@ -8,7 +8,7 @@ export function LiveAccess({profile,t,access,selected,dirty,busy,setBusy,restric
   supervised:boolean;setSupervised:(next:boolean)=>void;chosen:()=>Promise<void>;update:(value:Access|null)=>void
   reason:string;error:boolean
 }){
-  const [remember,setRemember]=useState(false)
+  const remember=false
   const [requests,setRequests]=useState(false)
   const [tokens,setTokens]=useState(false)
   const [expiry,setExpiry]=useState(false)
@@ -28,10 +28,6 @@ export function LiveAccess({profile,t,access,selected,dirty,busy,setBusy,restric
       return
     }
     const consent=billing==='paid'?'approve-charges':'confirmed-free'
-    const confirm=billing==='paid'?
-      t('Connect to this provider? Each generation you start may incur provider charges.','Conectar a este provedor? Cada geração iniciada pode gerar cobranças do provedor.'):
-      t('Connect using the free access you confirmed with this provider?','Conectar com o acesso gratuito que você confirmou com este provedor?')
-    if(!window.confirm(confirm+'\n'+profile.name+' · '+profile.model+'\n'+profile.base))return
     setBusy(true);setProblem('')
     try{
       if(!selected)await chosen()
@@ -64,17 +60,15 @@ export function LiveAccess({profile,t,access,selected,dirty,busy,setBusy,restric
     </div>
     <p>{profile.auth==='keyless'?t('Keyless profile','Perfil sem chave'):profile.provisioned?
       t('Encrypted API key saved','Chave de API criptografada salva'):missing?t('API key required','Chave de API obrigatória'):t('No optional key saved','Nenhuma chave opcional salva')}</p>
-    <p>{access?t('Authorized on this device. Provider availability can be checked with Test connection.','Autorizado neste dispositivo. Verifique a disponibilidade em Testar conexão.'):
+    <p>{access?t('Ready to chat. Use Test connection if the provider does not answer.','Pronto para conversar. Use Testar conexão se o provedor não responder.'):
       restricted?t('This validation profile uses per-message review.','Este perfil de validação usa revisão por mensagem.'):
       missing?t('Save the required API key before connecting.','Salve a chave de API obrigatória antes de conectar.'):
       !profile.model?t('Save a model ID before connecting.','Salve um ID de modelo antes de conectar.'):
       dirty?t('Save your profile changes before connecting.','Salve as alterações do perfil antes de conectar.'):reason}</p>
     {problem&&<p role="alert">{problem}</p>}
     {access&&error&&reason&&<p>{reason}</p>}
-    {!access&&<label className="connectionOption"><input type="checkbox" checked={remember} disabled={busy||restricted}
-      onChange={e=>setRemember(e.target.checked)}/>{t('Restore connection after restart','Restaurar conexão após reiniciar')}</label>}
     <details className="advancedConnection">
-      <summary>{t('Advanced Connection Controls','Controles avançados de conexão')}</summary>
+      <summary>{t('Optional limits','Limites opcionais')}</summary>
       {access?<div className="advancedConnectionFields">
         <p>{access.remember?t('Restores after restart','Restaura após reiniciar'):t('This session only','Somente nesta sessão')} · {access.billing==='paid'?
           t('Possible provider charges acknowledged','Possíveis cobranças reconhecidas'):t('Free access declared by owner','Acesso gratuito declarado pelo responsável')}</p>
@@ -82,7 +76,7 @@ export function LiveAccess({profile,t,access,selected,dirty,busy,setBusy,restric
           {' '+(access.available===null?t('No cumulative token limit','Sem limite acumulado de tokens'):access.available+' '+t('estimated tokens left','tokens estimados restantes'))}</p>
         <p>{access.expires===null?t('No expiration','Sem vencimento'):t('Expires','Expira')+' '+new Date(access.expires).toLocaleString(t('en','pt-BR'))}</p>
         <p>{access.operations.map(op=>labels[op]).join(' · ')}</p>
-        <p>{t('Disconnect to change these options.','Desconecte para alterar estas opções.')}</p>
+        <p>{t('Disconnect, then connect with limits to change these options.','Desconecte e conecte com limites para alterar estas opções.')}</p>
       </div>:<fieldset className="advancedConnectionFields" disabled={busy||restricted}>
         <label className="connectionOption"><input type="checkbox" checked={requests} onChange={e=>setRequests(e.target.checked)}/>
           {t('Limit requests','Limitar solicitações')}</label>

@@ -44,7 +44,7 @@ test('credential replacement, stale approval and invalid destinations fail close
   access.activate('one',{...input,provisioned:true})
   writeFileSync(path,'replacement')
   expect(access.status('one')).toBeNull()
-  expect(()=>profiles.save({...profile,base:'http://localhost:9999'})).toThrow()
+  expect(()=>profiles.save({...profile,base:'http://192.168.0.2:9999'})).toThrow()
 })
 test('scope checks paid consent, session, operation and both remaining budgets',()=>{
   const {access,input,profile}=setup()
@@ -59,11 +59,11 @@ test('scope checks paid consent, session, operation and both remaining budgets',
   access.reserve('one',profile.id,'normal',100)
   expect(access.status('one')).toBeNull()
 })
-test('restart requires opt-in, new pairing and preserved counters. Revocation survives restart',()=>{
+test('restart restores remembered limits; a fresh pairing without a grant uses the standing default',()=>{
   const {access,input,profile,fresh}=setup()
   access.activate('one',input)
   const other=fresh();other.pair('other')
-  expect(other.status('other')).toBeNull()
+  expect(other.status('other')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
   access.activate('one',{...input,settings:{...input.settings,remember:true}})
   access.reserve('one',profile.id,'normal',600)
   const restored=fresh()
@@ -72,7 +72,7 @@ test('restart requires opt-in, new pairing and preserved counters. Revocation su
   expect(restored.status('new')).toMatchObject({remaining:1,available:600})
   restored.revoke()
   const end=fresh();end.pair('last')
-  expect(end.status('last')).toBeNull()
+  expect(end.status('last')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
 })
 test('an isolated validation root cannot enable persistent access',()=>{
   const {dir,input,fresh}=setup()
@@ -95,7 +95,7 @@ test('persistent ordinary access has explicit unlimited limits and preserves exa
   profiles.save({...profile,model:'changed-model'})
   expect(restored.describe('new')).toEqual({scope:null,reason:'profile-changed'})
   const disconnected=fresh();disconnected.pair('later')
-  expect(disconnected.status('later')).toBeNull()
+  expect(disconnected.status('later')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
 })
 
 test('restores the exact remaining limits and permissions from a pre-hotfix v4 record',()=>{
@@ -126,6 +126,20 @@ test('phase 2.4 pairing ignores an otherwise valid remembered grant in the legac
   renameSync(join(dir,'live-access.v4.dpapi'),legacy)
   const restored=fresh()
   restored.pair('new')
-  expect(restored.status('new')).toBeNull()
+  expect(restored.status('new')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
   expect(existsSync(legacy)).toBe(true)
+})
+
+test('a ready profile is connected by default and an explicit disconnect pauses it',()=>{
+  const {access,dir,profile,profiles}=setup()
+  const standing=access.status('one')
+  expect(standing).toMatchObject({profileId:profile.id,requests:null,tokens:null,minutes:null,expires:null})
+  expect(access.reserve('one',profile.id,'normal',100_000).version).toBe(standing!.version)
+  profiles.save({...profile,temperature:1.1})
+  expect(access.status('one')?.version).not.toBe(standing!.version)
+  access.revoke()
+  expect(access.describe('one')).toEqual({scope:null,reason:'revoked'})
+  profiles.save({...profile,model:'missing-key'.slice(0,0)})
+  expect(access.status('one')).toBeNull()
+  void dir
 })

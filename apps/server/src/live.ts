@@ -38,11 +38,13 @@ export class LiveReviews {
     const catalog=this.profiles.catalog()
     const p=catalog.profiles.find(p=>p.id===catalog.selected)
     ensure(p && p.id===id,'stale')
-    if(p.base.startsWith('http:')) ensure(this.local instanceof LoopbackGateway && this.local.matches(p.base) &&
+    if(this.usesTestDouble(p)) ensure(this.local instanceof LoopbackGateway && this.local.matches(p.base) &&
       p.model===this.local.capabilities.model && p.streaming && p.maxOutput<=this.local.capabilities.maxOutput &&
       p.contextLimit<=this.local.capabilities.contextLimit && !p.supported.length,'destination')
     return p
   }
+  // The strict loopback mock is only injected by the local test host; real local backends use the production path.
+  private usesTestDouble(p:Saved){return p.base.startsWith('http:')&&this.local instanceof LoopbackGateway&&this.local.matches(p.base)}
   private binding(p:Saved) {
     const cipher=p.provisioned && p.auth!=='keyless'?readFileSync(join(this.root,p.credentialRef+'.dpapi')).toString('base64'):null
     return hash([p,cipher])
@@ -117,7 +119,7 @@ export class LiveReviews {
     const chat=pending.chat
     const checked=chat?this.compile(owner,chat.command,p,chat.resume):undefined
     if(chat)ensure(checked?.inspection.digest===chat.digest && hash(checked.body)===chat.bodyHash,'stale')
-    const local=p.base.startsWith('http:')
+    const local=this.usesTestDouble(p)
     ensure(local || p.auth!=='required'||p.provisioned,'credential-unavailable')
     const gateway=local?this.local:production(this.root,{profileId:p.id,base:p.base,model:p.model,
       operation,transient,expires:pending.expires,...(chat?{bodyHash:chat.bodyHash}:{})},snapshot=>{

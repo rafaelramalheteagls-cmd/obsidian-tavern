@@ -8,11 +8,7 @@ import { hash } from './index.ts'
 
 export function approved(value:unknown) {
   const profile=connection.parse(value)
-  if(!/^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}\/v1$/.test(profile.base)) destination(profile.base)
-  else {
-    const port=Number(new URL(profile.base).port)
-    ensure(port>=1024 && port<=65535,'destination')
-  }
+  destination(profile.base)
   return profile
 }
 export const reference=(p:Connection)=>hash([p.id,p.base])

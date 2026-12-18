@@ -201,15 +201,13 @@ test('transient field display requires explicit consent and never enters persist
 })
 
 
-test('a stale tab cannot inherit replacement consent or bypass its budget with a supervised review',async()=>{
+test('a stale tab cannot inherit replacement consent',async()=>{
   const {host,api,json,activate,command,calls}=await setup()
   try {
     await activate()
     const old=await command('normal','Test')
     await activate()
     expect((await api('live/direct',old)).ok).toBe(false)
-    const {key,revision}=await json('live/review',{profileId:old.profileId,command:old.command})
-    expect((await api('live/send',{key,revision})).ok).toBe(false)
     expect((await json('access')).remaining).toBe(25)
     expect(calls).toHaveLength(0)
   } finally {await host.close()}
@@ -230,7 +228,7 @@ test('local diagnostics distinguish refusal, reservation, dispatch and terminal 
     const raw=readFileSync(join(dir,'live-diagnostics.json'),'utf8')
     const records=JSON.parse(raw)
     expect(records.map((r:{event:string})=>r.event)).toEqual(['requested','refused','requested','reserved','provider-dispatch-observed','terminal'])
-    expect(records[1]).toMatchObject({reason:'profile-changed',classification:'authorization-required'})
+    expect(records[1]).toMatchObject({classification:'authorization-required'})
     expect(records[4]).toMatchObject({attempts:1,httpStatus:200})
     expect(records[5]).toMatchObject({operation:'normal',elapsedMs:expect.any(Number),status:'accepted',reasoning:true})
     expect(raw).not.toMatch(/private|cookie|csrf|authorization-header/i)

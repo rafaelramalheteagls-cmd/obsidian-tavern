@@ -2,9 +2,19 @@ import { ensure } from '@tavern/core'
 import { isIPv4 } from 'node:net'
 import { lookup } from 'node:dns/promises'
 import { request } from 'node:https'
+import { request as plainRequest } from 'node:http'
+
+/** Local backends (KoboldCpp, Ollama, LM Studio, llama.cpp) the owner points at on this computer. */
+const loopbackBase=/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::[1-9]\d{0,4})?(?:\/[a-zA-Z0-9_.-]+)*$/
+export function isLoopbackBase(base:string){
+  if(!loopbackBase.test(base))return false
+  const port=Number(new URL(base).port||80)
+  return port>0&&port<=65535
+}
 import { Readable } from 'node:stream'
 
 export function destination(base:string) {
+  if(isLoopbackBase(base))return new URL(base)
   // Require a canonical ASCII origin and simple path. No URL rewriting after approval.
   ensure(/^https:\/\/(?:[a-z0-9][a-z0-9-]{0,61}[a-z0-9]?\.)+[a-z]{2,24}(?:\/[a-zA-Z0-9_-]+)*$/.test(base),'destination')
   const url=new URL(base)
@@ -38,6 +48,7 @@ export type GrammarPermit = Readonly<DestinationGrant & {operation:WritingOperat
 export async function remoteRequest(base:string,path:'/models'|'/chat/completions',key:string|null,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe) {
   const url=destination(base)
   signal.throwIfAborted()
+  if(url.protocol==='http:')return loopbackRequest(url,path,key,signal,body,observe,mark)
   mark?.('dnsStart')
   // DNS itself may outlive cancellation. Never open a socket after the deadline.
   const addresses=await new Promise<Awaited<ReturnType<typeof lookup>>[]>((resolve,reject)=>{
@@ -76,6 +87,30 @@ export async function remoteRequest(base:string,path:'/models'|'/chat/completion
       const tls=/^(ERR_TLS_|ERR_SSL_|CERT_|DEPTH_|UNABLE_TO_|SELF_SIGNED_)/.test(err?.code??'')
       reject(Error(tls?'tls':'network'))
     })
+    req.end(body?JSON.stringify(body):undefined)
+  })
+}
+
+function loopbackRequest(url:URL,path:string,key:string|null,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe){
+  return new Promise<Response>((resolve,reject)=>{
+    observe?.(null)
+    mark?.('dnsResolved')
+    const hostname=url.hostname==='[::1]'?'::1':url.hostname==='localhost'?'127.0.0.1':url.hostname
+    const req=plainRequest({hostname,port:Number(url.port||80),agent:false,signal,
+      path:(url.pathname==='/'?'':url.pathname)+path,method:body?'POST':'GET',
+      headers:{...(key===null?{}:{Authorization:'Bearer '+key}),'Content-Type':'application/json','Accept-Encoding':'identity'}},res=>{
+        const status=res.statusCode??500
+        observe?.(status)
+        mark?.('headers')
+        if(status>=300&&status<400){res.destroy();reject(Error('redirect'));return}
+        if(status===204||status===205){res.destroy();reject(Error('empty'));return}
+        const headers=new Headers()
+        if(res.headers['retry-after'])headers.set('Retry-After',String(res.headers['retry-after']))
+        if(mark)res.once('data',()=>mark('firstBodyByte'))
+        resolve(new Response(Readable.toWeb(res) as ReadableStream<Uint8Array>,{status,headers}))
+      })
+    req.once('socket',socket=>socket.once('connect',()=>mark?.('tcpConnected')))
+    req.on('error',()=>reject(Error('network')))
     req.end(body?JSON.stringify(body):undefined)
   })
 }

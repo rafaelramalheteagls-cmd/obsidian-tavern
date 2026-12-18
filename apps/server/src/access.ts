@@ -9,7 +9,7 @@ import type { Profiles } from './profiles.ts'
 import { powershell } from './vault.ts'
 
 type Saved=Catalog['profiles'][number]
-type Stored={scope:Access;binding:string;profileHash?:string}
+type Stored={scope:Access;binding:string;profileHash?:string;standing?:true}
 function protect(bytes:Buffer,action:'Protect'|'Unprotect'){
   const script=`$ErrorActionPreference='Stop'
     Add-Type -AssemblyName System.Security
@@ -23,6 +23,8 @@ export class OwnerAccess {
   private current:Stored|undefined
   private owner=''
   private reason:AccessReason='not-enabled'
+  // A ready profile is connected by default, like SillyTavern. Only an explicit disconnect pauses it.
+  private paused=false
   private file:string
   private restricted:boolean
   constructor(private root:string,private profiles:Profiles,private now=Date.now) {
@@ -43,22 +45,24 @@ export class OwnerAccess {
   pair(owner:string){
     ensure(!this.owner,'forbidden')
     this.owner=owner
-    if(this.restricted||!existsSync(this.file))return
+    if(this.restricted||process.platform!=='win32'||!existsSync(this.file))return
     try {
       const saved=JSON.parse(protect(readFileSync(this.file),'Unprotect').toString())
       const scope=accessScope.parse(saved.scope)
       ensure(scope.remember===true,'forbidden')
       this.current={...saved,scope}
       this.status(owner)
-    }catch{this.revoke()}
+    }catch{this.revoke('expired')}
   }
   revoke(reason:AccessReason='revoked'){
+    // Ending owner-chosen limits pauses access instead of silently widening it to the unlimited default.
+    if(reason==='revoked'||this.current&&!this.current.standing)this.paused=true
     this.current=undefined
     this.reason=reason
     if(existsSync(this.file))unlinkSync(this.file)
   }
   private save(next:Stored){
-    if(next.scope.remember) {
+    if(next.scope.remember&&process.platform==='win32') {
       const tmp=this.file+'.'+randomUUID()
       writeFileSync(tmp,protect(Buffer.from(JSON.stringify(next)),'Protect'),{flag:'wx',flush:true,mode:0o600})
       renameSync(tmp,this.file)
@@ -68,7 +72,7 @@ export class OwnerAccess {
   status(owner:string):Access|null {
     ensure(owner===this.owner && !!owner,'forbidden')
     const record=this.current
-    if(!record)return null
+    if(!record)return this.standing()
     const p=this.selected()
     if(record.scope.expires!==null&&record.scope.expires<=this.now()) this.revoke('expired')
     else if(!p || p.id!==record.scope.profileId || (record.profileHash && record.profileHash!==this.profileHash(p))) this.revoke('profile-changed')
@@ -77,8 +81,22 @@ export class OwnerAccess {
         if(record.binding!==this.binding(p)) this.revoke('credential-changed')
       } catch { this.revoke('credential-changed') }
     }
-    if(!this.current)return null
+    if(!this.current)return this.standing()
     return structuredClone(record.scope)
+  }
+  /** Unlimited standing access for the selected ready profile. Changing the profile or key yields a new version. */
+  private standing():Access|null{
+    const p=this.selected()
+    if(this.restricted||this.paused||!p||!p.model||(p.auth==='required'&&!p.provisioned))return null
+    let binding:string
+    try{binding=this.binding(p)}catch{return null}
+    const digest=hash(['standing',binding,this.profileHash(p)])
+    const version=[digest.slice(0,8),digest.slice(8,12),'4'+digest.slice(13,16),'8'+digest.slice(17,20),digest.slice(20,32)].join('-')
+    const scope:Access={operations:['normal','continue','regenerate','alternative','impersonate','resume'],requests:null,tokens:null,
+      minutes:null,remember:true,billing:'paid',consent:'approve-charges',version,profileId:p.id,expires:null,remaining:null,available:null}
+    this.current={scope,binding,profileHash:this.profileHash(p),standing:true}
+    this.reason='not-enabled'
+    return structuredClone(scope)
   }
   private profileHash({credentialRef,provisioned,...profile}:Saved){return hash(profile)}
   describe(owner:string):AccessState {
@@ -96,7 +114,7 @@ export class OwnerAccess {
     ensure(p.auth!=='required'||present,'credential-unavailable')
     ensure(consent===(settings.billing==='paid'?'approve-charges':'confirmed-free'),'forbidden')
     ensure(settings.tokens===null||settings.tokens>p.maxOutput,'context-overflow')
-    this.revoke()
+    this.revoke();this.paused=false
     const scope={...settings,consent,version:randomUUID(),profileId:p.id,expires:settings.minutes===null?null:this.now()+settings.minutes*60000,
       remaining:settings.requests,available:settings.tokens}
     this.save({scope,binding:this.binding(p),profileHash:this.profileHash(p)})
