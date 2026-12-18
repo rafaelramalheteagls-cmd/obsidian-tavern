@@ -21,6 +21,7 @@ export type LoreDecision=Identity & {
   pinIndex:number;order:number;placement:Placement|null;cost:number|null
   reason:'disabled'|'unsupported'|'no-match'|'selective-mismatch'|'included'|'budget-excluded'
   unsupported:Rule['unsupported']
+  blocking:Rule['blocking'] // exact field paths that make the entry unsupported
   evidence:Pick<Rule,'constant'|'selective'|'logic'|'caseSensitive'|'whole'|'scanDepth'> & {
     primaryMatched:boolean|null;secondaryMatches:number|null;secondaryCount:number
   }
@@ -39,14 +40,14 @@ function contains(line:string,key:string,whole:boolean){
 }
 
 function evaluate(rule:Rule,lines:string[],lower:string[],charge:(units:number)=>void,counter:TokenEstimator):LoreDecision{
-  const {book,revision,entry,index,order,target,unsupported,content,primary,secondary,
+  const {book,revision,entry,index,order,target,unsupported,blocking,content,primary,secondary,
     constant,selective,logic,caseSensitive,whole,scanDepth}=rule
   const cost=target?count(counter.message({role:target.role,content})):null
   valid(cost!==0)
   const evidence:LoreDecision['evidence']={constant,selective,logic,caseSensitive,whole,scanDepth,
     primaryMatched:null,secondaryMatches:null,secondaryCount:secondary.length}
   const decision=(reason:LoreDecision['reason'])=>({book,revision,entry,pinIndex:index,order,
-    placement:target,cost,unsupported,evidence,reason})
+    placement:target,cost,unsupported,blocking,evidence,reason})
   if(!rule.enabled)return decision('disabled')
   if(unsupported)return decision('unsupported')
   if(constant)return decision('included')

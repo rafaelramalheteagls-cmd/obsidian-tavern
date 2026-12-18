@@ -40,6 +40,7 @@ export type SimulationResult={
     placement:{position:'before-character'|'after-character'|'at-depth';role:'system'|'assistant'|'user';depth:number|null}|null
     reason:'disabled'|'unsupported'|'no-match'|'selective-mismatch'|'included'|'budget-excluded'
     unsupported:'placement'|'regex'|'metadata'|'rule'|null
+    blocking:readonly string[]
     evidence:{constant:boolean;selective:boolean;logic:number;caseSensitive:boolean;whole:boolean;scanDepth:number
       primaryMatched:boolean|null;secondaryMatches:number|null;secondaryCount:number}
   })[]

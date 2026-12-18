@@ -65,7 +65,7 @@ const neutral:Fields={
   matchPersonaDescription:false,matchCharacterDescription:false,matchCharacterPersonality:false,
   matchCharacterDepthPrompt:false,matchScenario:false,matchCreatorNotes:false
 }
-function supportedSetting(name:string,value:unknown){
+function supportedSetting(name:string,value:unknown,settings:Fields){
   if(['depth','scanDepth','caseSensitive','matchWholeWords','selectiveLogic','displayIndex'].includes(name))return true
   if(name==='triggers'){
     valid(Array.isArray(value)&&value.every(item=>typeof item==='string'))
@@ -75,13 +75,19 @@ function supportedSetting(name:string,value:unknown){
     flag(value)
     return true
   }
+  // Pinned reference: zero timed effects are inactive, and the roll is skipped when probability is off.
   if(['sticky','cooldown','delay'].includes(name)){
     if(value!==null)count(value)
-    return value===null
+    return !value
   }
+  if(name==='probability'&&settings.useProbability===false){
+    valid(typeof value==='number'&&Number.isFinite(value))
+    return true
+  }
+  // Group scoring only applies inside an inclusion group.
   if(name==='useGroupScoring'){
     if(value!==null)flag(value)
-    return value===null
+    return value===null||settings.group===undefined||settings.group===''
   }
   if(name==='delayUntilRecursion'){
     if(typeof value==='boolean')return !value
@@ -90,6 +96,26 @@ function supportedSetting(name:string,value:unknown){
   if(!Object.hasOwn(neutral,name))return false
   valid(typeof value===typeof neutral[name])
   return value===neutral[name]
+}
+
+// Metadata that the pinned reference ignores at runtime. It is preserved, never interpreted.
+// Any other value, including unknown fields, keeps blocking the entry.
+function inertMetadata(name:string,value:unknown,depthPlacement:boolean,standaloneBag:boolean){
+  switch(name){
+    case 'addMemo':case 'add_memo':return typeof value==='boolean'
+    case 'vectorized':return value===false
+    case 'automationId':case 'automation_id':case 'outletName':case 'outlet_name':return value===''
+    case 'role':return value===null&&!depthPlacement
+    case 'characterFilter':case 'character_filter':{
+      if(value===null||typeof value!=='object'||Array.isArray(value))return false
+      const filter=value as Fields
+      return known(filter,['isExclude','names','tags'])&&(filter.isExclude===undefined||typeof filter.isExclude==='boolean')&&
+        [filter.names,filter.tags].every(list=>list===undefined||Array.isArray(list)&&list.length===0)
+    }
+    // Standalone round-trip copy of card extensions; the reference reads only the flattened fields.
+    case 'extensions':return standaloneBag&&value!==null&&typeof value==='object'&&!Array.isArray(value)
+    default:return false
+  }
 }
 
 function placement(v:Fields,settings:Fields){
@@ -108,7 +134,7 @@ function placement(v:Fields,settings:Fields){
   return {position,role,depth:position==='at-depth'?depth:null} as const
 }
 
-function project(value:unknown,bookUnsupported:boolean,bookDepth:number,chargeKeys:(n:number)=>void){
+function project(value:unknown,bookBlocking:string[],bookDepth:number,chargeKeys:(n:number)=>void,standaloneBag:boolean){
   const v=record(value),shared=record(v.shared),card=record(v.card),settings=record(v.settings)
   const unmapped=record(v.unmapped),extensions=record(v.unmappedExtensions)
   valid(typeof v.content==='string')
@@ -137,15 +163,28 @@ function project(value:unknown,bookUnsupported:boolean,bookDepth:number,chargeKe
   const logic=count(settings.selectiveLogic===undefined?0:settings.selectiveLogic)
   const target=placement(v,settings)
   const regex=flag(v.useRegex)||[...primary,...secondary].some(key=>key.startsWith('/')&&key.lastIndexOf('/')>0)
-  const unknown=bookUnsupported||!known(v,['uid','keys','secondaryKeys','content','enabled','order','position',
-    'cardPosition','role','useRegex','shared','card','settings','unmapped','unmappedExtensions'])
-    ||!known(shared,['comment','constant','selective'])||!known(card,['name','case_sensitive'])
-    ||!known(unmapped,[])||!known(extensions,[])
-  const supported=Object.entries(settings).map(([key,item])=>supportedSetting(key,item)).every(Boolean)
-  const unsupported=!target?'placement':regex?'regex':unknown?'metadata':logic>3||!supported?'rule':null
+  const depthPlacement=target?.position==='at-depth'||target===null
+  const blocking=[...bookBlocking,
+    ...Object.keys(v).filter(name=>!entryFields.includes(name)),
+    ...Object.keys(shared).filter(name=>!['comment','constant','selective'].includes(name)).map(name=>'shared/'+name),
+    ...Object.keys(card).filter(name=>!['name','case_sensitive'].includes(name)).map(name=>'card/'+name),
+    ...Object.entries(unmapped).filter(([name,item])=>!inertMetadata(name,item,depthPlacement,standaloneBag)).map(([name])=>'unmapped/'+name),
+    ...Object.entries(extensions).filter(([name,item])=>!inertMetadata(name,item,depthPlacement,false)).map(([name])=>'unmappedExtensions/'+name)]
+  const unknown=blocking.length>0
+  const rules=Object.entries(settings).filter(([key,item])=>!supportedSetting(key,item,settings)).map(([key])=>'settings/'+key)
+  if(logic>3&&!rules.includes('settings/selectiveLogic'))rules.push('settings/selectiveLogic')
+  const unsupported=!target?'placement':regex?'regex':unknown?'metadata':rules.length?'rule':null
+  // Every blocking path, not only the reported category, so one edit pass can address them all.
+  const placementFields=target?[]:['position','cardPosition','role','settings/depth','unmapped/position','unmapped/role']
+    .filter(path=>path.split('/').reduce<unknown>((item,key)=>(item as Fields|undefined)?.[key],v)!==undefined)
+  const regexFields=!regex?[]:flag(v.useRegex)?['useRegex']:['keys']
+  const fields=[...new Set([...placementFields,...regexFields,...blocking,...rules])]
   return {content:v.content,enabled:flag(v.enabled,true),constant:flag(shared.constant),selective:flag(shared.selective,true),
-    primary,secondary,order,scanDepth,caseSensitive,whole,logic,target,unsupported} as const
+    primary,secondary,order,scanDepth,caseSensitive,whole,logic,target,unsupported,blocking:fields} as const
 }
+
+const entryFields=['uid','keys','secondaryKeys','content','enabled','order','position',
+  'cardPosition','role','useRegex','shared','card','settings','unmapped','unmappedExtensions']
 
 export function resolve(snapshot:LorebookState,pins:readonly LorebookPin[],measure:ReturnType<typeof meter>){
   valid(Array.isArray(pins))
@@ -169,14 +208,19 @@ export function resolve(snapshot:LorebookState,pins:readonly LorebookPin[],measu
     if(card.token_budget!==undefined)count(card.token_budget)
     const recursive=flag(card.recursive_scanning)
     limit(bookDepth<=128)
-    const unsupported=!known(card,['scan_depth','recursive_scanning'])||recursive
-      ||!known(record(unmapped),['extensions'])||!known(record(unmapped.extensions===undefined?{}:unmapped.extensions),[])
+    const standaloneBag=selected.dialect==='sillytavern-1.19.1'
+    // originalData is the reference's round-trip copy of a converted card book; it is never read for activation.
+    const bookBlocking=[...Object.keys(card).filter(name=>name!=='scan_depth'&&(name!=='recursive_scanning'||recursive)).map(name=>'card/'+name),
+      ...Object.keys(record(unmapped)).filter(name=>!(standaloneBag?['extensions','originalData']:['extensions']).includes(name))
+        .map(name=>'unmapped/'+name),
+      ...Object.keys(record(unmapped.extensions===undefined?{}:unmapped.extensions)).map(name=>'unmapped/extensions/'+name)]
+      .map(path=>'book/'+path)
     return selected.entries.map(item=>{
       valid(known(record(item),['id','value']))
       const entry=id(item.id)
       valid(!entries.has(entry))
       entries.add(entry)
-      const rule=project(item.value,unsupported,bookDepth,chargeKeys)
+      const rule=project(item.value,bookBlocking,bookDepth,chargeKeys,standaloneBag)
       return {book,revision,entry,index,...rule}
     })
   })

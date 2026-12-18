@@ -6,7 +6,7 @@ const tables=['lorebooks','lorebookRevisions'] as const
 const validId=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value)
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value)
 const strings=(value:unknown)=>Array.isArray(value)&&value.length<=lorebookEntryLimit&&value.every(item=>typeof item==='string')
-const reasons=['unsupported-value','unmapped-fields','private-data-removed','scripts-removed','no-target-field','required-target-field','target-default']
+const reasons=['unsupported-value','unmapped-fields','private-data-removed','scripts-removed','no-target-field','required-target-field','target-default','inert-default']
 
 export function migrateLorebooks(db:DatabaseSync){
   for(const table of tables)db.exec('CREATE TABLE '+table+'(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data))) STRICT')

@@ -34,6 +34,7 @@ function Diagnostics({items,t}:{items:StudioNotice[];t:Translator}){
   if(!items.length)return null
   const names:Record<string,string>={
     'unsupported-value':t('Unsupported rule retained as data','Regra incompatível mantida como dado'),
+    'inert-default':t('Inactive default retained as data','Padrão inativo mantido como dado'),
     'unmapped-fields':t('Unmapped metadata','Metadados sem mapeamento'),
     'private-data-removed':t('Private data removed','Dados privados removidos'),
     'scripts-removed':t('Scripts removed','Scripts removidos'),

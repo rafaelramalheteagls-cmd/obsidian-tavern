@@ -4,7 +4,7 @@ import {isObject,object,readJson,safeTree,type JsonObject} from './json.ts'
 export type WorldInfoDialect='sillytavern-1.19.1'|'card-v2'|'card-v3'
 export type WorldInfoDiagnostic={
   path:string
-  reason:'target-default'|'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'
+  reason:'target-default'|'inert-default'|'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'
 }
 
 const standalone='sillytavern-1.19.1'
@@ -46,6 +46,8 @@ const cardEntryFields={name:string,priority:number,case_sensitive:boolean}
 const cardBookFields={scan_depth:count,token_budget:count,recursive_scanning:boolean}
 const bookFields={name:string,description:string}
 const unsupportedStFields={outletName:string,automationId:string,vectorized:boolean}
+// Pinned 1.19.1 template defaults with no runtime effect. Other values remain unsupported.
+const inertDefaults:Record<keyof typeof unsupportedStFields,Json>={outletName:'',automationId:'',vectorized:false}
 const unsupportedExtensions={outletName:'outlet_name',automationId:'automation_id',vectorized:'vectorized'}
 const positions=['before-character','after-character','authors-note-start','authors-note-end','at-depth',
   'examples-start','examples-end'] as const
@@ -188,8 +190,9 @@ function readEntry(raw:Json,dialect:WorldInfoDialect,bookId:string,index:number,
     raw=>cardPositions.find(position=>position===raw),path,diagnostics)
   const position=enumField(extensions,'position',(value):value is string|number=>string(value)||number(value),
     raw=>number(raw)?positions[raw]:positions.find(position=>position===raw),extensionPath,diagnostics)
-  // Preserve explicit null as unsupported metadata. It must never imply a system role.
-  if(extensions.role===null)report(diagnostics,extensionPath+'/role','unsupported-value')
+  // Preserve explicit null as metadata. It must never imply a system role; it is inert outside depth placement.
+  const relative=position!=='at-depth'&&extensions.position===undefined&&unmapped.position===undefined
+  if(extensions.role===null)report(diagnostics,extensionPath+'/role',relative?'inert-default':'unsupported-value')
   const role=extensions.role===null?undefined:enumField(extensions,'role',number,raw=>roles[raw],extensionPath,diagnostics)
   const logic=enumField(extensions,'selectiveLogic',number,raw=>logicValues.find(value=>value===raw),extensionPath,diagnostics)
   const settings:WorldInfoEntry['settings']=fields(extensions,stFields,extensionPath,st?undefined:extensionNames)
@@ -200,7 +203,7 @@ function readEntry(raw:Json,dialect:WorldInfoDialect,bookId:string,index:number,
     const field=st?key:unsupportedExtensions[key]
     if(extensions[field]===undefined)continue
     ensure(unsupportedStFields[key](extensions[field]),`world-info-field ${extensionPath}/${field}`)
-    report(diagnostics,`${extensionPath}/${field}`,'unsupported-value')
+    report(diagnostics,`${extensionPath}/${field}`,extensions[field]===inertDefaults[key]?'inert-default':'unsupported-value')
   }
   const shared=fields(unmapped,sharedFields,path)
   const card=st?{}:fields(unmapped,cardEntryFields,path)

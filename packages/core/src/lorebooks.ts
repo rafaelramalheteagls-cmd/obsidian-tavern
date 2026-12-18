@@ -14,7 +14,7 @@ export type RuntimeLore={
 export type LoreProvenance={digest:string;payload:string;runtime:RuntimeLore}
 export type LorebookDiagnostic={
   path:string
-  reason:'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'|'target-default'
+  reason:'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'|'target-default'|'inert-default'
 }
 export type Lorebook={id:string;revision:string;archived:boolean;epoch:number}
 export type LorebookRevision={
