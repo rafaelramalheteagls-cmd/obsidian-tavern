@@ -213,20 +213,24 @@ export const workspaceDefaults=workspacePreferences.parse({...workspaceLayoutDef
 export const characterKind=z.enum(['character','world','ensemble','narrator'])
 export const characterAssetId=z.string().regex(/^[a-f0-9]{64}$/)
 const characterText=z.string().max(6000).refine(s=>!s.includes('\0'))
+export const cardTextLimit=128*1024
+export const greetingLimit=128
+export const characterRecordLimit=2*1024*1024
+const cardText=z.string().max(cardTextLimit).refine(s=>!s.includes('\0'))
 const localJson=z.record(z.string().max(180),z.json())
 export const characterFields=z.strictObject({
   kind:characterKind,
   name:z.string().trim().min(1).max(100).refine(s=>!s.includes('\0')),
-  description:characterText,personality:characterText,scenario:characterText,
-  firstMessage:characterText,alternateGreetings:z.array(characterText).max(16),
-  exampleDialogue:characterText,systemPrompt:characterText,postHistoryInstructions:characterText,
-  creatorNotes:characterText,privateNotes:characterText,
+  description:cardText,personality:cardText,scenario:cardText,
+  firstMessage:cardText,alternateGreetings:z.array(cardText).max(greetingLimit),
+  exampleDialogue:cardText,systemPrompt:cardText,postHistoryInstructions:cardText,
+  creatorNotes:cardText,privateNotes:characterText,
   creator:z.string().trim().max(160),characterVersion:z.string().trim().max(80),
   lorebook:localJson.nullable(),extensions:localJson,
   avatar:characterAssetId.nullable(),cover:characterAssetId.nullable()
 })
 export type CharacterFields=z.infer<typeof characterFields>
-export const characterTags=z.array(z.string().trim().min(1).max(48)).max(24)
+export const characterTags=z.array(z.string().trim().min(1).max(48)).max(128)
 export const saveCharacter=z.strictObject({
   id:z.uuid().optional(),expectedRevision:z.uuid().optional(),fields:characterFields,tags:characterTags,
   collections:z.array(z.uuid()).max(100)

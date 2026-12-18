@@ -1,5 +1,26 @@
 import {ensure} from '@tavern/core'
-import {jsonLimit} from './json.ts'
+export const cardJsonLimit=2*1024*1024
+export type Inflate=(bytes:Uint8Array,limit:number)=>Uint8Array
+function cardText(type:string,bytes:Uint8Array,inflate?:Inflate){
+  const limit=4*Math.ceil(cardJsonLimit/3)
+  let compressed=type==='zTXt'
+  if(compressed){
+    ensure(bytes[0]===0,'card-png-metadata')
+    bytes=bytes.subarray(1)
+  }else if(type==='iTXt'){
+    ensure((bytes[0]===0||bytes[0]===1)&&bytes[1]===0,'card-png-metadata')
+    compressed=bytes[0]===1
+    const language=bytes.indexOf(0,2),translated=bytes.indexOf(0,language+1)
+    ensure(language>=2&&translated>language,'card-png-metadata')
+    bytes=bytes.subarray(translated+1)
+  }
+  if(compressed){
+    ensure(inflate,'card-png-metadata')
+    try{bytes=inflate(bytes,limit)}catch{throw Error('card-png-metadata')}
+  }
+  ensure(bytes.length<=limit,'card-json-size')
+  return ascii.decode(bytes)
+}
 
 export const cardFileLimit=20*1024*1024
 export const pngSignature=Uint8Array.from([137,80,78,71,13,10,26,10])
@@ -15,13 +36,14 @@ function crc(bytes:Uint8Array){
   return (value^0xffffffff)>>>0
 }
 export type CardChunk='chara'|'ccv3'
-type PngResult={payloads:Partial<Record<CardChunk,string>>;end:number;extraMetadata:boolean;imageRanges:[number,number][]}
-export function scanPng(bytes:Uint8Array):PngResult {
+type PngResult={duplicate:boolean;invalid:Partial<Record<CardChunk,string>>;payloads:Partial<Record<CardChunk,string>>;end:number;extraMetadata:boolean;imageRanges:[number,number][]}
+export function scanPng(bytes:Uint8Array,inflate?:Inflate):PngResult {
   ensure(bytes.length<=cardFileLimit&&isPng(bytes),'card-png')
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   const payloads:Partial<Record<CardChunk,string>>={}
+  const invalid:PngResult['invalid']={}
   const imageRanges:[number,number][]=[[0,8]]
-  let offset=8,count=0,header=false,data=false,dataFinished=false,palette=false,extraMetadata=false
+  let duplicate=false,offset=8,count=0,header=false,data=false,dataFinished=false,palette=false,extraMetadata=false
   while(offset+12<=bytes.length){
     const length=view.getUint32(offset)
     const next=offset+12+length
@@ -42,7 +64,7 @@ export function scanPng(bytes:Uint8Array):PngResult {
       data=true
     }else if(type==='IEND'){
       ensure(length===0&&data&&next===bytes.length,'card-png')
-      return {payloads,end:offset,extraMetadata,imageRanges}
+      return {invalid,duplicate,payloads,end:offset,extraMetadata,imageRanges}
     }else{
       if(data)dataFinished=true
       if(type==='PLTE'){
@@ -50,7 +72,7 @@ export function scanPng(bytes:Uint8Array):PngResult {
         palette=true
       }else{
         ensure(type[0]===type[0]?.toLowerCase(),'card-png')
-        if(type==='tEXt'){
+        if(type==='tEXt'||type==='zTXt'||type==='iTXt'){
           const chunk=bytes.subarray(start,end)
           const zero=chunk.subarray(0,80).indexOf(0)
           ensure(zero>=1,'card-png-metadata')
@@ -58,9 +80,12 @@ export function scanPng(bytes:Uint8Array):PngResult {
           ensure(/^[\x20-\x7e\xa1-\xff]+$/.test(keyword)&&keyword.trim()===keyword&&!keyword.includes('  '),'card-png-metadata')
           const name=keyword.toLowerCase()
           if(name==='chara'||name==='ccv3'){
-            ensure(payloads[name]===undefined,'card-png-duplicate')
-            ensure(length-zero-1<=4*Math.ceil(jsonLimit/3),'card-json-size')
-            payloads[name]=ascii.decode(chunk.subarray(zero+1))
+            // First occurrence per keyword wins. Never inflate ignored duplicates.
+            if(payloads[name]!==undefined)duplicate=true
+            else {
+              try{payloads[name]=cardText(type,chunk.subarray(zero+1),inflate)}
+              catch(error){invalid[name]=error instanceof Error?error.message:'card-png-metadata';payloads[name]=''}
+            }
           }else extraMetadata=true
         }else extraMetadata=true
       }
@@ -79,7 +104,7 @@ export function attachCard(png:Uint8Array,keyword:CardChunk,payload:string) {
   const {end,payloads}=scanPng(png)
   ensure(!Object.keys(payloads).length,'card-png-duplicate')
   const bytes=new TextEncoder().encode(payload)
-  ensure(bytes.length<=jsonLimit,'card-json-size')
+  ensure(bytes.length<=cardJsonLimit,'card-json-size')
   // Chunk-boundary slices avoid a large spread or a giant function argument list.
   let raw=''
   for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.subarray(i,i+4096))

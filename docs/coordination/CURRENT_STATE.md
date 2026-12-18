@@ -66,3 +66,7 @@ OBS-014.3B.6 READY_FOR_REVIEW. [Performance and handoff](reports/codex/OBS-014.3
 PR #40 integrated. OBS-014.3C IN_PROGRESS from 7d57ad6 on feature/obs-014.3c-chat-integration, Lean v3.7 solo.
 
 OBS-014.3C READY_FOR_REVIEW. [Handoff](reports/codex/OBS-014.3C-report.md) and [actual chat evidence and manual steps](../evidence/obs-014.3c/INDEX.md). Clean 87b15e2 passed check, build, 588 unit and 120 browser tests. Experimental Shadow DOM panels remain off by default. D.2 remains deferred.
+
+OBS-014.4A IN_PROGRESS from c05752e on feature/obs-014.4a-import-compatibility under Lean v3.7.
+
+OBS-014.4A REVIEW_READY on feature/obs-014.4a-import-compatibility. Clean 392bc50 passed check, build, 594 Vitest and 122 Playwright tests offline. [Handoff and anonymous local matrix](reports/codex/OBS-014.4A-report.md) and [synthetic UI evidence](../evidence/obs-014.4a/INDEX.md). Independent review pending.

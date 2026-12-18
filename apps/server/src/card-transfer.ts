@@ -1,7 +1,8 @@
+import {inflateSync} from 'node:zlib'
 import {createHash,randomUUID} from 'node:crypto'
 import sharp from 'sharp'
 import {attachCard,decodeCard,projectCard} from '@tavern/compatibility'
-import {cardTicket,characterFields,characterTags,confirmCardImport,reviewCardExport,
+import {characterRecordLimit,cardTicket,characterFields,characterTags,confirmCardImport,reviewCardExport,
   type CardExportPreview,type CardImportPreview,type CharacterFields} from '@tavern/contracts'
 import {ensure,type CardSource} from '@tavern/core'
 import type {CharacterAssets} from './character-assets.ts'
@@ -29,7 +30,7 @@ export class CardTransfer {
 
   async preview(owner:string,input:Buffer,fallback=false):Promise<CardImportPreview>{
     this.imports.delete(owner)
-    const decoded=decodeCard(input,fallback)
+    const decoded=decodeCard(input,fallback,(data,maxOutputLength)=>inflateSync(data,{maxOutputLength}))
     const fields=characterFields.parse(decoded.fields)
     const tags=[...new Map(characterTags.parse(decoded.tags).map(tag=>[tag.toLowerCase(),tag])).values()]
     const digest=createHash('sha256').update(input).digest('hex')
@@ -39,8 +40,8 @@ export class CardTransfer {
       warnings.push('fields-normalized')
     const {format,origin,container,outer,extra}=decoded
     const source={digest,format,origin,container,outer,extra,warnings}
-    ensure(Buffer.byteLength(JSON.stringify(fields),'utf8')<=256*1024&&
-      Buffer.byteLength(JSON.stringify({fields,source}),'utf8')<=512*1024,'character-too-large')
+    ensure(Buffer.byteLength(JSON.stringify(fields),'utf8')<=characterRecordLimit&&
+      Buffer.byteLength(JSON.stringify({fields,source}),'utf8')<=2*characterRecordLimit,'character-too-large')
     const image=decoded.image?await this.assets.normalize(Buffer.from(decoded.image)):undefined
     const duplicates=this.library.matchesCard(fields.name,digest)
     const preview:CardImportPreview={ticket:randomUUID(),format,container,name:fields.name,description:fields.description,

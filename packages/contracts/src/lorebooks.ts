@@ -19,7 +19,7 @@ export const lorebookSave=z.strictObject({
 })
 export const lorebookRevert=lorebookHead.extend({revision:key})
 export const lorebookArchive=lorebookHead.extend({archived:z.boolean()})
-export const lorebookImport=z.strictObject({dialect:studioDialect,text:z.string().max(256*1024)})
+export const lorebookImport=z.strictObject({dialect:studioDialect,text:z.string().max(1024*1024)})
 export const lorebookExtract=z.strictObject({character:targetKey,revision:targetKey,dialect:studioDialect})
 export const lorebookConfirm=z.strictObject({ticket:key,accept:z.literal(true),target:lorebookHead.optional()})
 export const lorebookExport=z.strictObject({book:key,revision:key,dialect:studioDialect,accept:z.boolean().optional()})

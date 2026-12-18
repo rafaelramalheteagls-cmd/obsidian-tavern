@@ -7,9 +7,15 @@ import type {Translator} from './workspace.tsx'
 function warning(code:string,t:Translator){
   if(code.startsWith('omit:'))return t('V2 omits the V3 field ','V2 omite o campo V3 ')+code.slice(5)+'.'
   const labels:Record<string,string>={
+    'community-defaults':t('Missing fields or lorebook entries were normalized. Missing regex flags default to off.','Campos ausentes ou entradas do lorebook foram normalizados. Regex fica desativada quando a opção está ausente.'),
+    'v3-chara':t('V3 data found in a legacy PNG chunk. Export as V3 to retain it.','Dados V3 em um bloco PNG antigo. Exporte como V3 para preservá-los.'),
+    'v1-upgrade':t('Legacy V1 card converted to V2. Review the fields before saving.','Cartão V1 convertido para V2. Confira os campos antes de salvar.'),
+    'duplicate-payload':t('Repeated PNG card data. Only the first payload per version is kept. Check this preview before saving.','Dados repetidos no PNG. Só o primeiro cartão de cada versão é considerado. Confira a prévia antes de salvar.'),
+    'lore-unsupported':t('Some lorebook rules are unsupported. Review them in Lorebook Studio before use.','Algumas regras não são compatíveis. Revise-as no editor de lorebooks antes de usar.'),
     'privacy-filtered':t('Known private fields or credential patterns were removed.','Campos privados conhecidos ou padrões de credenciais foram removidos.'),
     'imported-behavior-inactive':t('Instruction overrides, lorebook rules, macros and extensions stay inactive.','Instruções substitutas, regras do lorebook, macros e extensões ficam inativas.'),
     'v3-inert':t('V3-specific fields are preserved as metadata. Linked assets are never retrieved.','Campos específicos de V3 são preservados como metadados. Recursos vinculados não são carregados.'),
+    'legacy-refreshed':t('Conflicting legacy copies will be replaced with current card values or removed.','Cópias antigas em conflito serão atualizadas com os valores atuais do cartão ou removidas.'),
     'legacy-conflict':t('Values in the card data take precedence over conflicting legacy fields.','Os dados do cartão têm prioridade sobre campos legados conflitantes.'),
     'dual-card':t('Both PNG versions were detected. This preview uses the V3 payload.','As duas versões PNG foram detectadas. A prévia usa os dados V3.'),
     'dual-conflict':t('The PNG stores different V2 and V3 values. This preview uses V3.','O PNG contém valores V2 e V3 diferentes. A prévia usa V3.'),
@@ -42,9 +48,9 @@ function transferError(error:unknown,t:Translator){
     'card-json-duplicate':t('The JSON object contains an ambiguous duplicate key.','O objeto JSON contém uma chave duplicada ambígua.'),
     'card-json-key':t('The JSON object contains an unsafe key.','O objeto JSON contém uma chave insegura.'),
     'card-version':t('This card version is outside the verified import formats.','Esta versão está fora dos formatos de importação verificados.'),
-    'card-format':t('Choose an Obsidian Tavern, V2 or V3 character card.','Escolha um cartão do Obsidian Tavern, V2 ou V3.'),
+    'card-format':t('Choose an Obsidian Tavern, V1, V2 or V3 character card.','Escolha um cartão do Obsidian Tavern, V1, V2 ou V3.'),
     'card-file-size':t('Choose a file of at most 20 MiB.','Escolha um arquivo de até 20 MiB.'),
-    'card-json-size':t('Card JSON exceeds 256 KiB.','O JSON do cartão excede 256 KiB.'),
+    'card-json-size':t('Card JSON exceeds 2 MiB.','O JSON do cartão excede 2 MiB.'),
     'card-json-complexity':t('Card JSON exceeds the nesting or field limit.','O JSON excede o limite de aninhamento ou campos.'),
     'card-stage-expired':t('The preview expired. Prepare it again.','A prévia expirou. Prepare-a novamente.'),
     'card-base64':t('The PNG card payload is not valid Base64.','Os dados do cartão PNG não são Base64 válido.'),
@@ -53,7 +59,7 @@ function transferError(error:unknown,t:Translator){
     'card-png-missing':t('The PNG has no supported character card chunk.','O PNG não tem dados de cartão compatíveis.'),
     'card-v2-recovery':t('The preferred V3 payload is invalid. You may explicitly preview the valid V2 fallback.','Os dados V3 preferidos são inválidos. Você pode abrir explicitamente a prévia da versão V2 válida.'),
     'card-shape':t('A required field is missing or has the wrong type.','Um campo obrigatório está ausente ou tem o tipo incorreto.'),
-    'card-lorebook':t('The embedded lorebook does not match the declared card format.','O lorebook incorporado não corresponde ao formato declarado.'),
+    'card-lorebook':t('Check the embedded lorebook format, unique IDs and 1 MiB limit.','Confira o formato, os IDs únicos e o limite de 1 MiB do lorebook incorporado.'),
     'card-target-mismatch':t('Choose a matching character from this preview.','Escolha um personagem correspondente desta prévia.'),
     'invalid-request':t('The card has unsupported fields or exceeds the editor limits.','O cartão tem campos incompatíveis ou excede os limites do editor.')
   }

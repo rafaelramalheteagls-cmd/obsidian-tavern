@@ -156,7 +156,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     })
     api.get('/session',async req=>({csrf:session(req).csrf}))
     if(lorebooks){
-      const bodyLimit=1600*1024
+      const bodyLimit=3*1024*1024
       api.get('/lorebooks',async()=>lorebooks.catalog())
       api.post('/lorebooks/simulate',{bodyLimit:64*1024},async req=>lorebooks.simulate(req.body))
       api.get('/lorebooks/editor',async req=>lorebooks.read(req.query))
@@ -333,7 +333,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       api.get('/characters',async()=>library.list())
       api.get<{Params:{id:string};Querystring:{revision?:string}}>('/characters/:id',async req=>
         library.editor(id.parse(req.params.id),req.query.revision===undefined?undefined:id.parse(req.query.revision)))
-      api.post('/characters',{bodyLimit:512*1024},async req=>library.save(req.body))
+      api.post('/characters',{bodyLimit:3*1024*1024},async req=>library.save(req.body))
       api.post('/characters/selection',async req=>library.select(req.body))
       api.post('/characters/collections',async req=>library.collection(req.body))
       api.post('/characters/play',async req=>{

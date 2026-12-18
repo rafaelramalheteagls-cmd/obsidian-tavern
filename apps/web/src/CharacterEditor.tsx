@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {characterFields,characterKind,type CharacterEditor as EditorData,type CharacterFields} from '@tavern/contracts'
+import {cardTextLimit,greetingLimit,characterFields,characterKind,type CharacterEditor as EditorData,type CharacterFields} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
@@ -16,7 +16,7 @@ export const characterError=(error:unknown,t:Translator)=>({
   'asset-in-use':t('A saved revision still uses this file.','Uma revisão salva ainda usa este arquivo.'),
   'collection-name-taken':t('A collection already has that name.','Uma coleção já tem esse nome.'),
   'too-many-collections':t('Each character can belong to at most 100 collections.','Cada personagem pode pertencer a até 100 coleções.'),
-  'character-too-large':t('The character record exceeds 256 KiB.','O registro do personagem excede 256 KiB.')
+  'character-too-large':t('The character record exceeds 2 MiB.','O registro do personagem excede 2 MiB.')
 }[error instanceof Error?error.message:'']??t('The change could not be saved. Check the values and try again.','Não foi possível salvar. Confira os valores e tente novamente.'))
 
 const blank:CharacterFields={
@@ -56,7 +56,7 @@ export function CharacterEditor({data,collections,t,language,dirtyChanged,onClos
   }
   function text(key:TextKey,label:string,prompt=false,multiline=true){
     const value=fields[key]
-    const max=key==='name'?100:key==='creator'?160:key==='characterVersion'?80:6000
+    const max=key==='name'?100:key==='creator'?160:key==='characterVersion'?80:key==='privateNotes'?6000:cardTextLimit
     return <label className="editorField">
       <span>{label}</span>
       {multiline?<textarea aria-label={label} value={value} maxLength={max} onChange={event=>update(key,event.target.value)}/>:
@@ -154,11 +154,11 @@ export function CharacterEditor({data,collections,t,language,dirtyChanged,onClos
           <p>{t('Alternate greetings are kept on the card. New chronicles use the first message.','As saudações alternativas ficam no cartão. Novas crônicas usam a primeira mensagem.')}</p>
           {fields.alternateGreetings.map((value,index)=><div key={index} className="greetingField">
             <label className="editorField">{t('Greeting','Saudação')} {index+1}
-              <textarea value={value} maxLength={6000} onChange={e=>update('alternateGreetings',fields.alternateGreetings.map((old,i)=>i===index?e.target.value:old))}/>
+              <textarea value={value} maxLength={cardTextLimit} onChange={e=>update('alternateGreetings',fields.alternateGreetings.map((old,i)=>i===index?e.target.value:old))}/>
             </label>
             <button className="outline" onClick={()=>update('alternateGreetings',fields.alternateGreetings.filter((_,i)=>i!==index))}>{t('Remove greeting','Remover saudação')}</button>
           </div>)}
-          <button className="outline" disabled={fields.alternateGreetings.length>=16} onClick={()=>update('alternateGreetings',[...fields.alternateGreetings,''])}>{t('Add greeting','Adicionar saudação')}</button>
+          <button className="outline" disabled={fields.alternateGreetings.length>=greetingLimit} onClick={()=>update('alternateGreetings',[...fields.alternateGreetings,''])}>{t('Add greeting','Adicionar saudação')}</button>
         </>}
         {tab==='advanced'&&<>
           {record?.revision.source&&<p className="notice">{t('Imported overrides are preserved for export and stay inactive in Tavern.','Instruções importadas são preservadas para exportação e ficam inativas no Tavern.')}</p>}
