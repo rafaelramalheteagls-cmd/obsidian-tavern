@@ -17,8 +17,13 @@ export type LoreSelection={
 }
 // One accepted generation on the selected path and the entries it actually placed in the prompt.
 export type LoreEffect={readonly at:number;readonly observedAt?:number;readonly entries:readonly {readonly entry:string;readonly sticky:boolean}[]}
+// Only the server's historical OMP projection produces this variant. Synthetic and
+// ordinary chat input retain the existing 8,192-unit line limit.
+export const loreSearchLineLimit=8192
+export const verifiedOmpLoreSearchLimit=16_384
+export type LoreScanLine=string|null|Readonly<{verifiedOmpProse:string}>
 export type AuthorizedScan={
-  readonly ancestry:readonly (string|null)[] // oldest first; null is an unscannable slot, never an empty match target
+  readonly ancestry:readonly LoreScanLine[] // oldest first; null is never an empty match target
   readonly current?:string
   readonly trigger?:LoreTrigger
   readonly sources?:Partial<Record<SourceName,string>>
@@ -126,9 +131,13 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
     (sourceNames as readonly string[]).includes(name)&&typeof text==='string'))
   const lines=(scan.current===undefined?[...scan.ancestry]:[...scan.ancestry,scan.current]).map(text=>{
     if(text===null)return null
-    valid(typeof text==='string')
-    limit(text.length<=8192)
-    return text.normalize('NFC')
+    if(typeof text==='string'){
+      limit(text.length<=loreSearchLineLimit)
+      return text.normalize('NFC')
+    }
+    valid(text&&typeof text.verifiedOmpProse==='string'&&Object.keys(text).length===1)
+    limit(text.verifiedOmpProse.length<=verifiedOmpLoreSearchLimit)
+    return text.verifiedOmpProse.normalize('NFC')
   })
   const now=scan.position===undefined?lines.length:count(scan.position)
   valid(now>=lines.length)
@@ -378,7 +387,7 @@ export function simulateLore(snapshot:LorebookState,selection:LoreSelection,fixt
   const ancestry:string[]=[]
   for(const line of fixture){
     valid(line&&typeof line.text==='string'&&Object.keys(line).length===2)
-    limit(line.text.length<=8192)
+    limit(line.text.length<=loreSearchLineLimit)
     if(line.kind==='selected')ancestry.push(line.text)
     else valid(['sibling','discarded','candidate','private','reasoning'].includes(line.kind))
   }

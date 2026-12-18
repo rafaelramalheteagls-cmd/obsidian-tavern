@@ -1,6 +1,6 @@
 import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,missingNexusPlan,parseOmp,type CharacterRevision,type LorebookPin,type LorebookState,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
   type SessionConfiguration,type State,type TokenEstimator} from '@tavern/core'
-import {planLore,type LoreEffect,type LoreTrigger,type SourceName} from '@tavern/lore-engine'
+import {loreSearchLineLimit,planLore,verifiedOmpLoreSearchLimit,type LoreEffect,type LoreScanLine,type LoreTrigger,type SourceName} from '@tavern/lore-engine'
 import {historicalOmp,ompSource} from './omp-history.ts'
 
 // Follow an edit back to the generated revision whose accepted attempt holds the lore provenance.
@@ -43,8 +43,11 @@ export function loreEffects(state:State,history:readonly Revision[]):LoreEffect[
   return effects.reverse()
 }
 
-type LoreSources={loreHistoryOmitted?:true;loreInput?:{
-  consent:string;pins:LorebookPin[];ancestry:(string|null)[];books:LorebookState;effects:LoreEffect[];
+// Accepted generations already cap visible text at 32,000 UTF-16 units.
+const ompLoreProcessingLimit=32_000
+const parserLimits=new Set(['input-limit','record-limit','nesting-limit','field-limit'])
+type LoreSources={loreHistoryOmitted?:true;loreHistoryProcessingLimited?:true;loreHistorySearchLimited?:true;loreInput?:{
+  consent:string;pins:LorebookPin[];ancestry:LoreScanLine[];books:LorebookState;effects:LoreEffect[];
   position:number;seed:string;settings?:LoreSettings
 }}
 export function loreSources(repo:Repository,state:State,config:SessionConfiguration|undefined,story:string,
@@ -53,8 +56,8 @@ export function loreSources(repo:Repository,state:State,config:SessionConfigurat
   const pins=config.lorebooks
   ensure(config.session===story&&pins?.length&&repo.readLorebooks,'invalid-lorebook-binding')
   // Every supported rule reads the last 0..128 messages, independently of placement.
-  let omittedOmp=false
-  const ancestry=history.slice(-128).map(row=>{
+  let omittedOmp=false,processingLimited=false,searchLimited=false
+  const ancestry=history.slice(-128).map((row):LoreScanLine=>{
     ensure(row.story===story&&(row.role==='assistant'||row.role==='user'),'stale')
     if(row.attempt)ensure(state.attempts[row.attempt]?.status==='accepted','stale')
     if(row.role==='user')return row.text
@@ -69,21 +72,40 @@ export function loreSources(repo:Repository,state:State,config:SessionConfigurat
     // Do not feed any part of an ambiguous accepted OMP reply to lore. Keep
     // its slot, so scan depth and timed effects remain on the canonical path.
     // Continuation safety is still enforced by the prompt compiler.
-    if(row.text.length>8192){omittedOmp=true;return null}
+    if(row.text.length>ompLoreProcessingLimit){processingLimited=true;return null}
     const parsed=parseOmp(row.text,contract)
+    if(parsed.diagnostics.some(issue=>parserLimits.has(issue.code))){processingLimited=true;return null}
     if(parsed.structure!=='valid'&&!(parsed.structure==='incomplete'&&missingNexusPlan(row.text,contract))){
       omittedOmp=true
       return null
     }
-    return parsed.elements.flatMap(part=>part.kind==='prose'?[row.text.slice(part.span.start,part.span.end)]:[]).join('\n')
+    const prose=parsed.elements.flatMap(part=>part.kind==='prose'?[row.text.slice(part.span.start,part.span.end)]:[]).join('\n')
+    // Keep a whole verified projection or omit it. Cutting/concatenating windows
+    // would change anchors, whole-word matches and the meaning of empty regexes.
+    if(prose.length>verifiedOmpLoreSearchLimit){searchLimited=true;return null}
+    if(row.text.length>loreSearchLineLimit||prose.length>loreSearchLineLimit){
+      // The OMP grammar only recognizes standalone tag lines. Do not admit
+      // inline OMP-like markup into the newly opened search path.
+      if(/<\/?obs_/i.test(prose)){omittedOmp=true;return null}
+      return prose.trim()?{verifiedOmpProse:prose}:null
+    }
+    return prose
   })
-  return {...(omittedOmp?{loreHistoryOmitted:true as const}:{}),loreInput:{consent:config.loreConsent,pins,ancestry,books:repo.readLorebooks(),
+  return {...(omittedOmp?{loreHistoryOmitted:true as const}:{}),...(processingLimited?{loreHistoryProcessingLimited:true as const}:{}),
+    ...(searchLimited?{loreHistorySearchLimited:true as const}:{}),loreInput:{consent:config.loreConsent,pins,ancestry,books:repo.readLorebooks(),
     effects:loreEffects(state,history),position:history.length,seed:story+'/'+(history.at(-1)?.id??'root'),
     ...(config.loreSettings?{settings:config.loreSettings}:{})}}
 }
 
 const triggers:Record<Mode,LoreTrigger>={normal:'normal',continue:'continue',regenerate:'regenerate',alternative:'swipe',impersonate:'impersonate'}
 type Persona={revision:{fields:{description:string}}}|null|undefined
+export function loreHistoryDiagnostics(context:LoreSources,historyLimited=false){
+  return [
+    ...(context.loreHistoryOmitted?[{code:'lore-history-omp-skipped',severity:'limited' as const}]:[]),
+    ...(context.loreHistoryProcessingLimited?[{code:'lore-history-omp-processing-limit',severity:'limited' as const}]:[]),
+    ...(context.loreHistorySearchLimited||historyLimited?[{code:'lore-history-omp-search-limit',severity:'limited' as const}]:[])
+  ]
+}
 export type RuntimeContext=ReturnType<typeof loreSources> & {mode?:Mode;character?:CharacterRevision|undefined;persona?:Persona}
 
 // Model-visible card and persona text that entries may opt in to scanning, as the reference does.
@@ -108,8 +130,18 @@ export function runtimePlan(context:RuntimeContext,counter:TokenEstimator,availa
   if(!input)return
   const {consent,pins,books,ancestry,effects,position,seed,settings}=input
   const ceiling=loreInputLimit(available)
-  const plan=planLore(books,{pins,budget:loreBudget(settings,ceiling),ceiling,...selectionSettings(settings)},
-    {ancestry,effects,position,seed,trigger:triggers[context.mode??'normal'],sources:scanSources(context)},counter)
+  const selection={pins,budget:loreBudget(settings,ceiling),ceiling,...selectionSettings(settings)}
+  const scan={ancestry,effects,position,seed,trigger:triggers[context.mode??'normal'],sources:scanSources(context)}
+  let plan:ReturnType<typeof planLore>,historyLimited=false
+  try{plan=planLore(books,selection,scan,counter)}
+  catch(error){
+    if(!(error instanceof Error)||error.message!=='lore-plan-limit'||!ancestry.some(line=>line!==null&&typeof line!=='string'))throw error
+    // Keep the existing aggregate and regex/work budgets. Retry at most once
+    // without the newly admitted projections; never remove their logical slots.
+    const conservative=ancestry.map(line=>typeof line==='string'?line:null)
+    plan=planLore(books,selection,{...scan,ancestry:conservative},counter)
+    historyLimited=true
+  }
   // The reference inserts higher orders closer to the chat: ascending order, later admissions first on ties.
   const blocks=plan.blocks.map((block,index)=>({...block,id:'lore/runtime/'+index}))
   const emitted=blocks.map((block,index)=>({block,index})).sort((a,b)=>a.block.order-b.block.order||b.index-a.index).map(item=>item.block)
@@ -126,5 +158,5 @@ export function runtimePlan(context:RuntimeContext,counter:TokenEstimator,availa
     })
     return {runtimeLore:{consent,pins,budget:plan.budget,used:plan.used,inputLimit:ceiling,settings:settings??defaultLoreSettings,decisions}}
   }
-  return {blocks:emitted,finish}
+  return {blocks:emitted,finish,historyLimited}
 }

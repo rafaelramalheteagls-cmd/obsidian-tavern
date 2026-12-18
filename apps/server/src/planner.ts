@@ -1,4 +1,4 @@
-import {runtimePlan} from './runtime-lore.ts'
+import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
@@ -97,7 +97,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const policy=actual?.budgetConfig?.policy
   const mayTrim=policy&&(policy.kind==='history-priority'||policy.kind==='adaptive'&&policy.priorities.includes('history'))
   const protectedDepth=mayTrim?Math.min(length,policy.protect+Number(!!context.prefix)):length
-  const loreNotices=context.loreHistoryOmitted?[{code:'lore-history-omp-skipped',severity:'limited' as const}]:[]
+  const loreNotices=loreHistoryDiagnostics(context,runtime?.historyLimited)
   const literal=runtime?.blocks.filter(item=>!mayTrim||(item.placement.depth??0)<=protectedDepth)
     .map(({id,placement,content})=>({id,...placement,content}))
   const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,

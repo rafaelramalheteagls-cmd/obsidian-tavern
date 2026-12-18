@@ -1,4 +1,4 @@
-import {runtimePlan} from './runtime-lore.ts'
+import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import type {Connection} from '@tavern/contracts'
 import {ensure,fallback,type BudgetConfig,type BudgetLedger,type EffectiveModel,type Gateway,type JsonRecord,type Message,type ModelPlanProvenance,type ModelProfileReference,type TokenEstimator} from '@tavern/core'
 import {project} from '@tavern/character-engine'
@@ -105,7 +105,7 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     configuration:configuration.id,character:character?.id??null,persona:persona?.revision.id??null}
   const effectiveSettings:JsonRecord={...settings.generation,contextLimit:settings.contextLimit,output:settings.output,counter:settings.estimator.id,
     ...(settings.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling})}
-  if(context.loreHistoryOmitted)result.diagnostics.push({code:'lore-history-omp-skipped',severity:'limited'})
+  result.diagnostics.push(...loreHistoryDiagnostics(context,runtime?.historyLimited))
   for(const code of settings.problems??[])result.diagnostics.push({code,severity:'blocked'})
   const eligible=result.status==='compiled'&&!settings.problems?.length
   const messages=eligible?result.messages:[]
