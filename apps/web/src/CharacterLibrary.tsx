@@ -119,7 +119,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
   return <main className="workspace characterWorkspace">
     <header>{toolbar}<h1>{t('Characters','Personagens')}</h1></header>
     <div className="characterScroll">
-      {migrate?<SillyTavernMigration t={t} onBack={()=>setMigrate(false)} onDone={()=>reload()}/>:
+      {migrate?<SillyTavernMigration t={t} known={library.characters.filter(item=>!item.archived).map(item=>({name:item.name,revision:item.revision}))} onBack={()=>setMigrate(false)} onDone={()=>reload()}/>:
       transfer?<CardTransferPanel character={transfer.character} t={t} onBack={()=>setTransfer(undefined)}
         onImported={async archived=>{await reload();setGroup(archived?'archived':'active');setCollection('');setTag('');setSearch('');setKind('')}}/>:
       editor!==undefined?<CharacterEditor data={editor} collections={library.collections} t={t} language={language}

@@ -6,6 +6,7 @@ import {classifySillyTavernPath} from '@tavern/contracts'
 import {Narrative} from './src/index.ts'
 import {ChronicleService} from './src/chronicles.ts'
 import {LorebookStudio} from './src/lorebooks.ts'
+import {CharacterLibraryService} from './src/characters.ts'
 
 const jsonl=(...lines:unknown[])=>lines.map(line=>JSON.stringify(line)).join('\n')
 const synthetic=jsonl(
@@ -73,7 +74,7 @@ test('imports a transcript as accepted history with native swipes, idempotently'
   expect(repo.read().branches[receipt.branch]!.head).toBe(other.id)
   // Retrying the same request does not duplicate the chronicle or its turns.
   const count=Object.keys(repo.read().revisions).length
-  expect(service.importSillyTavern('owner',request).branch).toBe(receipt.branch)
+  expect(service.importSillyTavern('owner',request)).toMatchObject({branch:receipt.branch,repeated:true,linked:false})
   expect(Object.keys(repo.read().revisions).length).toBe(count)
 })
 
@@ -90,4 +91,25 @@ test('imports a nameless SillyTavern world file under its file name, and a re-im
   const again=studio.stage('owner',{dialect:'sillytavern-1.19.1',text,name:'Crossing'})
   expect(again.targetCandidates).toHaveLength(1)
   expect(()=>studio.confirm('owner',{ticket:again.ticket})).toThrow()
+})
+
+test('a re-import links an unlinked chronicle to a character that is now known, without duplicating it',()=>{
+  const repo=new MemoryRepository()
+  let clock=10
+  const now=()=>++clock
+  const app=new Narrative(repo,now,true)
+  const service=new ChronicleService(app,()=>true,()=>true,now)
+  const request={key:'st-link-1',title:'Lantern Keeper · 2026-12-18',text:synthetic,characterRevision:null}
+  const first=service.importSillyTavern('owner',request)
+  const card=new CharacterLibraryService(repo,()=>true,now).save({fields:{
+    name:'Lantern Keeper',kind:'character',description:'',personality:'',scenario:'',firstMessage:'',alternateGreetings:[],
+    exampleDialogue:'',systemPrompt:'',postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',
+    lorebook:null,extensions:{},avatar:null,cover:null},tags:[],collections:[]})
+  const sessions=Object.keys(repo.read().sessions).length
+  const again=service.importSillyTavern('owner',{...request,characterRevision:card.revision.id})
+  expect(again).toMatchObject({branch:first.branch,repeated:true,linked:true,relinked:true})
+  expect(service.importSillyTavern('owner',{...request,characterRevision:card.revision.id})).toMatchObject({repeated:true,linked:true,relinked:false})
+  const state=repo.read(),story=state.branches[first.branch]!.story
+  expect(state.sessionConfigurations[state.sessions[story]!.configuration]?.characterRevision).toBe(card.revision.id)
+  expect(Object.keys(state.sessions).length).toBe(sessions)
 })

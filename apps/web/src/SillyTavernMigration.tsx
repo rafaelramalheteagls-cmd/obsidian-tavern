@@ -2,43 +2,73 @@ import {useState} from 'react'
 import {classifySillyTavernPath,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
 import {api,previewCardFile} from './api.ts'
 import type {Translator} from './workspace.tsx'
+import './st-migration.css'
 
-type Found={file:File;path:string;kind:'character'|'world'|'chat';name:string;character?:string}
-type Outcome={path:string;status:'imported'|'skipped'|'failed';detail:string}
-const fileLimits={character:20*1024*1024,world:3*1024*1024,chat:16*1024*1024}
+type Kind='character'|'world'|'chat'
+type Found={file:File;path:string;kind:Kind;name:string;character?:string}
+type Outcome={path:string;name:string;status:'imported'|'skipped'|'failed';detail:string;unlinked?:boolean}
+type Filter='all'|'failed'|'unlinked'
+const fileLimits={character:20*1024*1024,world:1024*1024,chat:16*1024*1024}
+const order:Kind[]=['character','world','chat']
+const normalize=(name:string)=>name.normalize('NFKC').trim().toLocaleLowerCase()
 
 async function digest(text:string){
   const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))
   return [...bytes].slice(0,20).map(byte=>byte.toString(16).padStart(2,'0')).join('')
 }
 const relative=(file:File)=>(file as File&{webkitRelativePath?:string}).webkitRelativePath||file.name
+const label=(item:Found)=>item.kind==='chat'?(item.character+' · '+item.name):item.name
 
 /** Batch migration from a SillyTavern data folder, built on the reviewed card, lorebook and chat imports. */
-export function SillyTavernMigration({t,onBack,onDone}:{t:Translator;onBack:()=>void;onDone:()=>Promise<void>}){
+export function SillyTavernMigration({t,known,onBack,onDone}:{
+  t:Translator;known:readonly {name:string;revision:string}[];onBack:()=>void;onDone:()=>Promise<void>
+}){
   const [found,setFound]=useState<Found[]>([])
-  const [include,setInclude]=useState({character:true,world:true,chat:true})
+  const [folder,setFolder]=useState('')
+  const [include,setInclude]=useState<Record<Kind,boolean>>({character:true,world:true,chat:true})
   const [busy,setBusy]=useState(false)
   const [progress,setProgress]=useState(0)
+  const [total,setTotal]=useState(0)
   const [outcomes,setOutcomes]=useState<Outcome[]>([])
+  const [filter,setFilter]=useState<Filter>('all')
+  const reasons:Record<string,string>={
+    'file-too-large':t('File is larger than the import limit.','O arquivo é maior que o limite de importação.'),
+    'chat-jsonl':t('Not a valid SillyTavern chat file.','Não é um arquivo de chat válido do SillyTavern.'),
+    'chat-shape':t('Unrecognized chat format.','Formato de chat não reconhecido.'),
+    'chat-empty':t('The chat has no messages to import.','O chat não tem mensagens para importar.'),
+    'chat-size':t('The chat has too many messages.','O chat tem mensagens demais.'),
+    'chat-file-size':t('The chat file is empty or too large.','O arquivo de chat está vazio ou é grande demais.'),
+    'card-json':t('Not a valid character card.','Não é um cartão de personagem válido.'),
+    'card-png':t('This PNG has no character card inside.','Este PNG não tem um cartão de personagem dentro.'),
+    'lorebook-file-size':t('The lorebook file is too large.','O arquivo de lorebook é grande demais.'),
+    'invalid-request':t('The file could not be read.','Não foi possível ler o arquivo.'),
+  }
+  const reason=(code:string)=>reasons[code]??t('Import failed','Falha na importação')+' ('+code+')'
   function pick(list:FileList|null){
-    setOutcomes([]);setProgress(0)
+    setOutcomes([]);setProgress(0);setFilter('all')
     const items:Found[]=[]
+    let root=''
     for(const file of list??[]){
       const path=relative(file),kind=classifySillyTavernPath(path)
+      root||=path.split('/')[0]??''
       if(kind.kind==='ignored')continue
       items.push({file,path,kind:kind.kind,name:kind.name,...(kind.kind==='chat'?{character:kind.character}:{})})
     }
-    setFound(items)
+    setFolder(root);setFound(items)
   }
-  const count=(kind:Found['kind'])=>found.filter(item=>item.kind===kind).length
+  const count=(kind:Kind)=>found.filter(item=>item.kind===kind).length
   const selected=found.filter(item=>include[item.kind])
   async function run(){
     if(busy||!selected.length)return
-    setBusy(true);setOutcomes([]);setProgress(0)
-    const log:Outcome[]=[],characters=new Map<string,string>()
-    const record=(item:Found,status:Outcome['status'],detail:string)=>{log.push({path:item.path,status,detail});setOutcomes([...log])}
-    // Characters first, so chats can bind to their imported revision.
-    const ordered=[...selected].sort((a,b)=>['character','world','chat'].indexOf(a.kind)-['character','world','chat'].indexOf(b.kind))
+    setBusy(true);setOutcomes([]);setProgress(0);setTotal(selected.length);setFilter('all')
+    const log:Outcome[]=[]
+    // Chats link to cards imported now, or else to library characters with the same name.
+    const characters=new Map(known.map(item=>[normalize(item.name),item.revision]))
+    const remember=(names:string[],revision:string)=>names.forEach(name=>characters.set(normalize(name),revision))
+    const record=(item:Found,status:Outcome['status'],detail:string,unlinked=false)=>{
+      log.push({path:item.path,name:label(item),status,detail,...(unlinked?{unlinked}:{})});setOutcomes([...log])
+    }
+    const ordered=[...selected].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind))
     for(const [index,item] of ordered.entries()){
       try{
         if(item.file.size>fileLimits[item.kind])throw Error('file-too-large')
@@ -47,69 +77,109 @@ export function SillyTavernMigration({t,onBack,onDone}:{t:Translator;onBack:()=>
           const same=preview.duplicates.find(match=>match.match==='same-file')
           if(same){
             void api('cards/cancel',{ticket:preview.ticket}).catch(()=>{})
-            characters.set(item.name,same.revision);characters.set(preview.name,same.revision)
+            remember([item.name,preview.name],same.revision)
             record(item,'skipped',t('Already in the library','Já está na biblioteca'))
           }else{
             const result=await api<{revisionId:string;name:string}>('cards/import/confirm',{ticket:preview.ticket,mode:'new'})
-            characters.set(item.name,result.revisionId);characters.set(result.name,result.revisionId)
-            record(item,'imported',result.name)
+            remember([item.name,result.name],result.revisionId)
+            record(item,'imported',t('Character added','Personagem adicionado'))
           }
         }else if(item.kind==='world'){
           const preview=await api<{ticket:string;name:string;count:number;targetCandidates:unknown[]}>('lorebooks/import',
             {dialect:'sillytavern-1.19.1',text:await item.file.text(),name:item.name.slice(0,120)})
           if(preview.targetCandidates.length){
-            record(item,'skipped',t('A lorebook with this name or file already exists','Já existe um lorebook com este nome ou arquivo'))
+            record(item,'skipped',t('A lorebook with this name already exists','Já existe um lorebook com este nome'))
           }else{
             await api('lorebooks/confirm',{ticket:preview.ticket,accept:true})
-            record(item,'imported',(preview.name||item.name)+' · '+preview.count+' '+t('entries','entradas'))
+            record(item,'imported',preview.count+' '+t('entries','entradas'))
           }
         }else{
           const text=await item.file.text()
+          const characterRevision=characters.get(normalize(item.character??''))??null
           const result=await api<SillyTavernChatReceipt>('sessions/import/sillytavern',{
-            key:'st-'+await digest(item.path+'\n'+text),
-            title:(item.character+' · '+item.name).slice(0,120),
-            text,characterRevision:characters.get(item.character??'')??null
+            key:'st-'+await digest(item.path+'\n'+text),title:label(item).slice(0,120),text,characterRevision
           })
-          record(item,'imported',result.turns+' '+t('messages','mensagens')+
-            (result.alternatives?' · '+result.alternatives+' '+t('alternatives','alternativas'):'')+
-            (characters.has(item.character??'')?'':' · '+t('no linked character','sem personagem vinculado')))
+          const parts=[result.turns+' '+t('messages','mensagens')]
+          if(result.alternatives)parts.push(result.alternatives+' '+t('alternatives','alternativas'))
+          if(!result.linked)parts.push(t('no linked character','sem personagem vinculado'))
+          record(item,result.repeated&&!result.relinked?'skipped':'imported',
+            (result.repeated?(result.relinked?t('Linked to character','Vinculado ao personagem'):t('Already imported','Já importado'))+' · ':'')+parts.join(' · '),
+            !result.linked)
         }
       }catch(error){
-        record(item,'failed',error instanceof Error?error.message:'invalid-request')
+        record(item,'failed',reason(error instanceof Error?error.message:'invalid-request'))
       }
       setProgress(index+1)
     }
     setBusy(false)
+    if(log.some(item=>item.status==='failed'))setFilter('failed')
     await onDone().catch(()=>{})
   }
-  const done=outcomes.filter(item=>item.status==='imported').length
+  const imported=outcomes.filter(item=>item.status==='imported').length
+  const skipped=outcomes.filter(item=>item.status==='skipped').length
   const failed=outcomes.filter(item=>item.status==='failed').length
+  const unlinked=outcomes.filter(item=>item.unlinked).length
+  const visible=outcomes.filter(item=>filter==='all'||(filter==='failed'?item.status==='failed':item.unlinked))
+  const kinds:Record<Kind,{title:string;hint:string}>={
+    character:{title:t('Characters','Personagens'),hint:t('Cards from characters/. Identical cards are reused.','Cartões de characters/. Cartões idênticos são reaproveitados.')},
+    world:{title:t('Lorebooks','Lorebooks'),hint:t('World info from worlds/. Imported inactive.','World info de worlds/. Entram inativos.')},
+    chat:{title:t('Chats','Chats'),hint:t('Chats from chats/, linked to characters with the same name.','Chats de chats/, vinculados a personagens com o mesmo nome.')},
+  }
   return <section className="panel stMigration" aria-label={t('Import from SillyTavern','Importar do SillyTavern')}>
     <header className="characterHeading">
       <div><h2>{t('Import from SillyTavern','Importar do SillyTavern')}</h2>
-        <p>{t('Choose your SillyTavern "data/default-user" folder. Characters, lorebooks and chats are imported; imported behavior stays inactive until you enable it.',
-          'Escolha a pasta "data/default-user" do SillyTavern. Personagens, lorebooks e chats são importados; comportamentos importados ficam inativos até você ativá-los.')}</p></div>
+        <p>{t('Bring characters, lorebooks and chats from your SillyTavern data. Nothing in SillyTavern is changed, and running it again does not duplicate anything.',
+          'Traga personagens, lorebooks e chats dos seus dados do SillyTavern. Nada no SillyTavern é alterado, e importar de novo não duplica nada.')}</p></div>
       <div className="libraryActions"><button className="outline" disabled={busy} onClick={onBack}>{t('Back','Voltar')}</button></div>
     </header>
-    <label className="outline">{t('Choose folder','Escolher pasta')}
-      <input type="file" multiple disabled={busy} {...{webkitdirectory:'',directory:''}}
-        onChange={event=>pick(event.target.files)}/></label>
-    {found.length>0&&<fieldset disabled={busy}>
-      <legend>{t('Found','Encontrado')}</legend>
-      {(['character','world','chat'] as const).map(kind=><label key={kind}>
-        <input type="checkbox" checked={include[kind]} onChange={event=>setInclude({...include,[kind]:event.target.checked})}/>
-        {{character:t('Characters','Personagens'),world:t('Lorebooks','Lorebooks'),chat:t('Chats','Chats')}[kind]} ({count(kind)})
-      </label>)}
-      <button className="primary" disabled={!selected.length} onClick={()=>void run()}>
-        {t('Import','Importar')} {selected.length} {t('files','arquivos')}</button>
-    </fieldset>}
-    {found.length===0&&<p>{t('No SillyTavern files selected yet.','Nenhum arquivo do SillyTavern selecionado ainda.')}</p>}
-    {(busy||outcomes.length>0)&&<>
-      <progress max={selected.length} value={progress} aria-label={t('Import progress','Progresso da importação')}/>
-      <p role="status">{progress}/{selected.length} · {done} {t('imported','importados')} · {failed} {t('failed','com falha')}</p>
-      <ul className="stMigrationLog">{outcomes.map(item=><li key={item.path} data-status={item.status}>
-        <strong>{{imported:'✓',skipped:'–',failed:'✗'}[item.status]}</strong> {item.path.split('/').slice(-2).join('/')} — {item.detail}
-      </li>)}</ul>
+    <label className="stPick" aria-disabled={busy}>
+      <span className="stPickIcon" aria-hidden="true">📁</span>
+      <span>
+        <strong>{folder?t('Folder','Pasta')+': '+folder:t('Choose your SillyTavern data folder','Escolha a pasta de dados do SillyTavern')}</strong>
+        <small>{folder?found.length+' '+t('files recognized','arquivos reconhecidos'):'SillyTavern\\data\\default-user'}</small>
+      </span>
+      <span className="outline">{folder?t('Change','Trocar'):t('Choose folder','Escolher pasta')}</span>
+      <input type="file" multiple disabled={busy} {...{webkitdirectory:'',directory:''}} onChange={event=>pick(event.target.files)}/>
+    </label>
+    {folder&&!found.length&&<p className="stEmpty">{t('No characters, lorebooks or chats were found. Choose the "default-user" folder inside SillyTavern\'s "data" folder.',
+      'Nenhum personagem, lorebook ou chat encontrado. Escolha a pasta "default-user" dentro da pasta "data" do SillyTavern.')}</p>}
+    {found.length>0&&<>
+      <fieldset className="stKinds" disabled={busy}>
+        <legend>{t('What to import','O que importar')}</legend>
+        {order.map(kind=><label key={kind} className="stKind">
+          <input type="checkbox" checked={include[kind]&&count(kind)>0} disabled={!count(kind)}
+            onChange={event=>setInclude({...include,[kind]:event.target.checked})}/>
+          <b>{count(kind)}</b><span>{kinds[kind].title}</span><small>{kinds[kind].hint}</small>
+        </label>)}
+      </fieldset>
+      <div className="stActions">
+        <p>{busy?t('Keep this page open until the import finishes.','Mantenha esta página aberta até a importação terminar.'):
+          t('Characters are imported first so chats can link to them.','Personagens entram primeiro para os chats poderem se vincular a eles.')}</p>
+        <button className="primary" disabled={busy||!selected.length} onClick={()=>void run()}>
+          {busy?t('Importing…','Importando…'):t('Import','Importar')+' '+selected.length+' '+t('files','arquivos')}</button>
+      </div>
     </>}
+    {(busy||outcomes.length>0)&&<div className="stProgress">
+      <progress max={total||1} value={progress} aria-label={t('Import progress','Progresso da importação')}/>
+      <div className="stStats" role="status">
+        <span className="stStat">{progress}/{total}</span>
+        <span className="stStat" data-tone="ok">✓ {imported} {t('imported','importados')}</span>
+        {skipped>0&&<span className="stStat" data-tone="skip">– {skipped} {t('already present','já existentes')}</span>}
+        {unlinked>0&&<span className="stStat" data-tone="warn">{unlinked} {t('without character','sem personagem')}</span>}
+        {failed>0&&<span className="stStat" data-tone="fail">✗ {failed} {t('failed','com falha')}</span>}
+      </div>
+      {(failed>0||unlinked>0)&&<div className="stFilters" role="group" aria-label={t('Show','Mostrar')}>
+        <button aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>{t('All','Todos')}</button>
+        {failed>0&&<button aria-pressed={filter==='failed'} onClick={()=>setFilter('failed')}>{t('Failed','Com falha')} ({failed})</button>}
+        {unlinked>0&&<button aria-pressed={filter==='unlinked'} onClick={()=>setFilter('unlinked')}>{t('Without character','Sem personagem')} ({unlinked})</button>}
+      </div>}
+      {filter==='unlinked'&&<p>{t('These chats have no character with the same name in the library. Import the matching card, then import the folder again to link them.',
+        'Estes chats não têm personagem com o mesmo nome na biblioteca. Importe o cartão correspondente e importe a pasta de novo para vinculá-los.')}</p>}
+      <ul className="stLog">{visible.map(item=><li key={item.path} data-status={item.status}>
+        <span className="mark" aria-hidden="true">{{imported:'✓',skipped:'–',failed:'✗'}[item.status]}</span>
+        <span className="name" title={item.path}>{item.name}</span>
+        <span className={'detail'+(item.unlinked&&item.status!=='failed'?' warnText':'')}>{item.detail}</span>
+      </li>)}</ul>
+    </div>}
   </section>
 }

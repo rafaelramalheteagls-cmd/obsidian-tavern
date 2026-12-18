@@ -23,4 +23,4 @@ export const sillyTavernChatImport=z.strictObject({
   text:z.string().min(1).max(16*1024*1024),
   characterRevision:z.uuid().nullable()
 })
-export type SillyTavernChatReceipt={branch:string;turns:number;alternatives:number;warnings:string[]}
+export type SillyTavernChatReceipt={branch:string;turns:number;alternatives:number;warnings:string[];linked:boolean;repeated:boolean;relinked:boolean}
