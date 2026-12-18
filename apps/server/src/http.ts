@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import {GrammarService} from './grammar.ts'
 import { OwnerAccess } from './access.ts'
-import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,
+import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import {retryableTurn} from '@tavern/chat-engine'
@@ -41,6 +41,7 @@ import { Profiles } from './profiles.ts'
 import { deleteCredential,storeCredential } from './vault.ts'
 import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
+import {ShadowMemory} from './memory-shadow.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
@@ -76,6 +77,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     !Object.keys(repo.readPersonas?.().personas??{}).length)
     saveWorkspace(workspacePath,{...workspaceDefaults,autoRepairNexus:true})
   const autoRepair=()=>workspace?.autoRepairNexus===true
+  const shadow=dataRoot?new ShadowMemory(repo,dataRoot,()=>workspace?.memoryShadow===true):undefined
   const app = new Narrative(repo, Date.now,false,autoRepair)
   const models=dataRoot?new ModelLibrary(dataRoot,app):undefined
   const chronicles=new ChronicleService(app,id=>!!assets?.has(id),id=>!!profiles?.catalog().profiles.some(p=>p.id===id))
@@ -232,7 +234,10 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         // Legacy full-preference writes omit fields they cannot manage.
         if(!next.appearance&&workspace?.appearance)next.appearance=workspace.appearance
         if(!next.writingDictionary&&workspace?.writingDictionary)next.writingDictionary=workspace.writingDictionary
-        return saveWorkspace(workspacePath,next)
+        if(next.memoryShadow===undefined&&workspace?.memoryShadow!==undefined)next.memoryShadow=workspace.memoryShadow
+        const saved=saveWorkspace(workspacePath,next)
+        if(saved.memoryShadow!==true)shadow?.close()
+        return saved
       })
     }
     api.post('/renew',async(req,res)=>{
@@ -517,6 +522,22 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const result=plan(context,resolved.contextLimit,resolved.output,resolved.estimator,resolved)
       return {...inspectArtifact(result,context,resolved,target,'preview'),last:false}
     }
+    api.post('/inspect/memory-shadow/clear',async(req,res)=>{
+      ensure(typeof req.body==='object'&&req.body!==null&&Object.keys(req.body).length===0,'invalid-request')
+      res.header('cache-control','no-store')
+      if(!shadow)return {cleared:false}
+      try{shadow.clear();return {cleared:true}}catch{return {cleared:false}}
+    })
+    api.get<{Params:{branch:string}}>('/inspect/memory-shadow-context/:branch',async(req,res)=>{
+      res.header('cache-control','no-store')
+      return shadow?.context(id.parse(req.params.branch))??{context:null,indexGeneration:0}
+    })
+    api.post('/inspect/memory-shadow',async(req,res)=>{
+      const {branch,query,strategy,rebuild}=memoryShadowRequest.parse(req.body)
+      res.header('cache-control','no-store')
+      return shadow?.inspect(branch,query??'',strategy==='deterministic',rebuild===true)??
+        {enabled:false,strategy:'hybrid',reason:'disabled',evidence:[],tokens:0,elapsedMs:0,window:256,context:null,indexGeneration:0}
+    })
     api.get<{Params:{branch:string}}>('/inspect/:branch',async req=>localInspection(id.parse(req.params.branch),session(req).owner))
     api.post('/inspect/preview',async req=>{
       const command=start.parse(req.body)
@@ -564,13 +585,17 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       ensure(item && item.mode!=='impersonate' && !active.size,'invalid-request')
       const op=decision==='discard'?'discard':item.status==='partial'?'acceptPartial':'accept'
       app.execute(session(req).owner,{op,key,attempt})
+      if(op==='accept')shadow?.warm(item.branch)
       return {branch:item.branch}
     })
     api.post('/action',async req=>{
       const cmd=action.parse(req.body)
       if(cmd.op==='repair-nexus')ensure(!active.size&&!cmd.text,'invalid-request')
       const result=app.execute(session(req).owner,cmd.op==='edit'?{...cmd,op:'edit'}:{...cmd,op:cmd.op})
-      return {branch:cmd.op==='edit'||cmd.op==='fork'||cmd.op==='repair-nexus'?result:cmd.guard.branch}
+      const branch=cmd.op==='edit'||cmd.op==='fork'||cmd.op==='repair-nexus'?result:cmd.guard.branch
+      if(cmd.op==='rollback')shadow?.warm(result)
+      shadow?.warm(branch)
+      return {branch}
     })
     api.post('/cancel',async req=>{
       const {attempt}=stop.parse(req.body)
@@ -710,6 +735,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         if('accounting' in result)usage=result.accounting
         if(resume && (result.status==='ready'||result.status==='partial')) app.execute(owner,{op:'discard',attempt:resume,key:'drop-'+command.key})
         const compiled='compiled' in result ? result.compiled : undefined
+        if(result.status==='accepted')shadow?.warm(command.guard.branch)
         if(compiled && observed && result.status==='accepted') {
           const epoch=app.view(command.guard.branch).guard.epoch
           lastPlans.delete(owner)
@@ -757,6 +783,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     await server.close()
     lastPlans.clear()
     sessions.clear()
+    shadow?.close()
     repo.close()
   }
   return {origin,link:origin+'/#pair='+code,close:()=>closing??=close()}
