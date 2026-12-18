@@ -7,6 +7,7 @@ import {keyOf,validWord,wordLimit} from './writing.ts'
 export * from './models.ts'
 export * from './inspector.ts'
 export * from './migration.ts'
+export * from './providers.ts'
 
 export const id = z.string().regex(/^[a-zA-Z0-9-]{1,80}$/)
 export const guard = z.strictObject({ branch: id, head: id, epoch: z.int().nonnegative() })

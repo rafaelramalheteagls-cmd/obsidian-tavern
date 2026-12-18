@@ -147,6 +147,7 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .panel code{display:block;padding:10px;background:#14151b;border-radius:8px;font-size:12px;overflow-wrap:anywhere}
 .connectionType{display:grid;gap:11px;align-content:start;color:#ded0d6;font-size:13px}
 .connectionType strong{font-weight:500;color:#edc9ac}
+.connectionType .nativeProtocol{color:#e6b8a2}
 .connectionSetup .credentialControls{min-width:0;margin:16px 0;padding:12px;border:1px solid #59413a;border-radius:8px}
 .credentialControls legend{padding-inline:6px;color:#edc9ac}
 .credentialInput{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}

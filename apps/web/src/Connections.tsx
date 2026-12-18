@@ -1,5 +1,5 @@
 import { useEffect,useRef,useState, type FormEvent, type ReactNode } from 'react'
-import { defaults, parameters, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
+import { defaults, detectProvider, parameters, providerPreset, providerPresets, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
 import { api, renew } from './api.ts'
 import {saveConnectionSettings} from './connection-settings.ts'
 import { LiveAccess } from './LiveAccess.tsx'
@@ -26,11 +26,13 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const keyInput=useRef<HTMLInputElement>(null)
   const manualModel=useRef<HTMLInputElement>(null)
   const [showKey,setShowKey]=useState(false)
-  const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'>>()
+  const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'>&{provider?:string}>()
   const saved=catalog.profiles.find(p=>p.id===selected)
   const demo=selected==='demo'
   const p=saved??{...defaults(selected),timeoutMs:180000}
   const {base,auth}=draft??p
+  // The provider is inferred from the base URL, so saved profiles need no new field; an explicit pick wins while editing.
+  const provider=draft?.provider?providerPreset(draft.provider):detectProvider(base)
   const credentialAllowed=auth!=='keyless'&&!base.startsWith('http:')
   const canProbe=!!saved&&!dirty&&catalog.selected===selected&&(saved.auth!=='required'||saved.provisioned)
   const [models,setModels]=useState<string[]>([])
@@ -195,13 +197,36 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
             <h3>{t('Connection setup','Configuração da conexão')}</h3>
             <div className="fields">
               {input('name',t('Display name','Nome de exibição'),p.name)}
-              <div className="connectionType"><span>{t('API type','Tipo de API')}</span><strong>{t('OpenAI-compatible','Compatível com OpenAI')}</strong></div>
+              <label>{t('Provider','Provedor')}<select aria-label={t('Provider','Provedor')} aria-describedby="provider-protocol" value={provider.id} onChange={e=>{
+                const next=providerPreset(e.target.value)
+                // Fill only defaults: the endpoint stays editable, and a custom pick clears it for the owner's URL.
+                if(next.auth==='keyless')clearKey()
+                setDraft({provider:next.id,base:next.base,auth:next.auth})
+                const name=e.currentTarget.form?.elements.namedItem('name')
+                if(name instanceof HTMLInputElement&&!name.value.trim()&&next.id!=='custom')name.value=next.name
+              }}>
+                {(['cloud','local','custom'] as const).map(group=><optgroup key={group}
+                  label={group==='cloud'?t('Cloud providers','Provedores na nuvem'):group==='local'?t('Local backends','Back-ends locais'):t('Other','Outro')}>
+                  {providerPresets.filter(item=>item.group===group).map(item=><option key={item.id} value={item.id}>
+                    {item.id==='custom'?t('Custom endpoint','Endpoint personalizado'):item.name}</option>)}
+                </optgroup>)}
+              </select></label>
+              <div className="connectionType" id="provider-protocol"><span>{t('Protocol','Protocolo')}</span>
+                <strong>{t('OpenAI-compatible Chat Completions','Chat Completions compatível com OpenAI')}</strong>
+                {provider.native&&<span className="nativeProtocol">{provider.native.api==='anthropic-messages'?
+                  t('Native Anthropic Messages API: not available yet. This profile uses Anthropic\'s OpenAI-compatible endpoint.',
+                    'API nativa Anthropic Messages: ainda indisponível. Este perfil usa o endpoint compatível com OpenAI da Anthropic.'):
+                  t('Native Gemini API: not available yet. This profile uses Google\'s OpenAI-compatible endpoint.',
+                    'API nativa do Gemini: ainda indisponível. Este perfil usa o endpoint compatível com OpenAI do Google.')}</span>}
+                {provider.group==='local'&&<span>{t('Runs on this computer. No API key is sent.','Roda neste computador. Nenhuma chave de API é enviada.')}</span>}
+                {provider.note&&<span>{t(provider.note.en,provider.note.pt)}</span>}</div>
               <label>{t('API base URL','URL base da API')}<input required name="base" maxLength={256} value={base} autoComplete="off"
-                onChange={e=>setDraft({auth,base:e.target.value})}/></label>
+                placeholder={provider.id==='custom'?'https://api.example.com/v1':undefined}
+                onChange={e=>setDraft({auth,base:e.target.value,...(draft?.provider==='custom'?{provider:'custom'}:{})})}/></label>
               <label>{t('Authentication','Autenticação')}<select name="auth" value={auth} onChange={e=>{
                 const auth=e.target.value as Connection['auth']
                 if(auth==='keyless')clearKey()
-                setDraft({base,auth})
+                setDraft({...draft,base,auth})
               }}>
                 <option value="required">{t('Bearer key required','Chave obrigatória')}</option>
                 <option value="optional">{t('Use key if saved','Usar chave se salva')}</option>
@@ -233,7 +258,8 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
               </div>}
             </fieldset>
             <div className="fields">
-              <label>{t('Manual model ID','ID manual do modelo')}<input ref={manualModel} name="model" defaultValue={p.model} maxLength={128} autoComplete="off"/></label>
+              <label>{t('Manual model ID','ID manual do modelo')}<input ref={manualModel} name="model" defaultValue={p.model} maxLength={128} autoComplete="off"
+                placeholder={t('e.g. ','ex.: ')+provider.example}/></label>
               {models.length>0&&<label>{t('Model selection','Seleção de modelo')}<select value="" onChange={event=>{
                 if(manualModel.current)manualModel.current.value=event.target.value
                 setDirty(true)

@@ -1,0 +1,47 @@
+import {expect,test} from 'vitest'
+import {connection,defaults,detectProvider,providerPreset,providerPresets} from '@tavern/contracts'
+import {destination,isLoopbackBase} from '@tavern/provider-gateway'
+import {approved} from './src/profiles.ts'
+
+test('every preset endpoint passes the unchanged destination rules',()=>{
+  for(const preset of providerPresets){
+    if(preset.group==='custom'){expect(preset.base).toBe('');continue}
+    if(preset.group==='local'){
+      expect(isLoopbackBase(preset.base)).toBe(true)
+      expect(preset.auth).toBe('keyless')
+    }else{
+      expect(preset.base.startsWith('https://')).toBe(true)
+      expect(destination(preset.base).href.replace(/\/$/,'')).toBe(preset.base)
+    }
+    // A profile built from the preset is accepted by the server's own validation.
+    const profile={...defaults(crypto.randomUUID()),name:preset.name,base:preset.base,model:'model-id',auth:preset.auth}
+    expect(approved(connection.parse(profile)).base).toBe(preset.base)
+  }
+})
+
+test('presets keep destination security: LAN and plain remote HTTP stay rejected',()=>{
+  for(const base of ['http://192.168.1.20:5001/v1','http://api.openai.com/v1','https://api.openai.com/v1/chat/completions'])
+    expect(()=>destination(base)).toThrow('destination')
+})
+
+test('native Anthropic and Gemini APIs are recorded as planned, never operational',()=>{
+  for(const id of ['anthropic','gemini']){
+    const preset=providerPreset(id)
+    expect(preset.protocol).toBe('openai-compatible')
+    expect(preset.native?.status).toBe('planned')
+  }
+  expect(providerPresets.filter(preset=>preset.native).map(preset=>preset.id).sort()).toEqual(['anthropic','gemini'])
+})
+
+test('saved profiles are recognized from their base URL without a new stored field',()=>{
+  expect(detectProvider('https://openrouter.ai/api/v1').id).toBe('openrouter')
+  expect(detectProvider('https://api.groq.com/openai/v1/').id).toBe('groq')
+  expect(detectProvider('https://api.deepseek.com').id).toBe('deepseek')
+  expect(detectProvider('http://localhost:11434/v1').id).toBe('ollama')
+  expect(detectProvider('http://[::1]:5001/v1').id).toBe('koboldcpp')
+  expect(detectProvider('http://127.0.0.1:9999/v1').id).toBe('custom')
+  expect(detectProvider('https://llm.example.com/v1').id).toBe('custom')
+  expect(detectProvider('').id).toBe('custom')
+  expect(detectProvider('not a url').id).toBe('custom')
+  expect(providerPreset('unknown').id).toBe('custom')
+})
