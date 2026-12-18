@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import {defaultStudioLoreSettings,studioDialects,studioPositions,studioRoles,studioSources,studioTriggers,type StudioBinding,type StudioCatalog,
+import {defaultStudioLoreSettings,studioDialects,studioPositions,studioRoles,studioRuntimeTriggers,studioSources,studioTriggers,unavailableTriggers,type StudioBinding,type StudioCatalog,
   type StudioDialect,type StudioEditor,type StudioEntry,type StudioExport,type StudioLoreSettings,type StudioNotice,type StudioReview,
   type StudioRules,type StudioSummary,type StudioTarget} from '@tavern/contracts'
 import {api,RequestError} from './api.ts'
@@ -51,8 +51,11 @@ function Metadata({value,t}:{value:Record<string,unknown>;t:Translator}){
   return <details><summary>{t('Preserved metadata','Metadados preservados')}</summary><pre>{JSON.stringify(value,null,2)}</pre></details>
 }
 type Status=StudioEditor['runtime'][string]
-function RuntimeStatus({status,t}:{status:Status|undefined;t:Translator}){
+function RuntimeStatus({status,triggers,t}:{status:Status|undefined;triggers:readonly string[]|undefined;t:Translator}){
   if(!status)return null
+  if(!status.unsupported&&unavailableTriggers(triggers))return <small role="note">{t(
+    'Saved entry stays inactive: it only runs on impersonate or quiet generations, which do not use runtime lore',
+    'Entrada salva permanece inativa: só roda em gerações de interpretar usuário ou silenciosas, que não usam lore em runtime')}</small>
   if(!status.unsupported)return <small>{t('Saved entry: active rules','Entrada salva: regras ativas')}</small>
   const kinds={placement:t('placement','posicionamento'),regex:t('regular expression','expressão regular'),
     metadata:t('unknown metadata','metadados desconhecidos'),rule:t('advanced rule','regra avançada')}
@@ -95,7 +98,10 @@ function Rules({entry,change,dialect,t}:{entry:StudioEntry;change:(patch:Partial
       <p>{t('Also scan','Buscar também em')}</p><div className="loreFields">{studioSources.map((key,index)=><span key={key}>{check(key,sourceNames[index]!)}</span>)}</div>
       <p>{t('Generation types (none selected means all)','Tipos de geração (nenhum marcado significa todos)')}</p>
       <div className="loreFields">{studioTriggers.map((key,index)=><label key={key} className="loreCheck"><input type="checkbox" checked={triggers.includes(key)}
-        onChange={event=>set({triggers:event.target.checked?[...triggers,key]:triggers.filter(item=>item!==key)})}/>{triggerNames[index]}</label>)}</div>
+        onChange={event=>set({triggers:event.target.checked?[...triggers,key]:triggers.filter(item=>item!==key)})}/>{triggerNames[index]}
+        {!studioRuntimeTriggers.includes(key)&&<small> ({t('unavailable at runtime','indisponível no runtime')})</small>}</label>)}</div>
+      {unavailableTriggers(triggers)&&<p role="note">{t('Only generation types that do not use runtime lore are selected, so this entry will not activate. The setting is kept for export.',
+        'Só estão marcados tipos de geração que não usam lore em runtime, então esta entrada não será ativada. A configuração é mantida na exportação.')}</p>}
     </fieldset>
     <fieldset className="loreGroup"><legend>{t('Chance and groups','Chance e grupos')}</legend><div className="loreFields">
       {check('useProbability',t('Use probability','Usar probabilidade'))}
@@ -389,7 +395,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
               return <li key={key}>
                 <div className="loreActions"><button className="outline loreEntryName" type="button" aria-expanded={expanded===key} aria-controls={'lore-'+key}
                   onClick={()=>setExpanded(expanded===key?'':key)}>{name}</button>
-                  <RuntimeStatus status={editor?.runtime[key]} t={t}/>
+                  <RuntimeStatus status={editor?.runtime[key]} triggers={value.rules?.triggers} t={t}/>
                   {!readOnly&&<><button className="outline" type="button" disabled={busy||index===0} aria-label={t('Move up','Mover para cima')+' '+name}
                     onClick={()=>update(move(draft.entries,index,-1))}>↑</button>
                     <button className="outline" type="button" disabled={busy||index===draft.entries.length-1} aria-label={t('Move down','Mover para baixo')+' '+name}

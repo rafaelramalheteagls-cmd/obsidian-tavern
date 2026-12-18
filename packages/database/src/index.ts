@@ -97,7 +97,13 @@ function validate(old: State, s: State) {
         Number.isSafeInteger(plan.runtime.budget)&&plan.runtime.budget>=0&&plan.runtime.budget<=loreBudgetLimit&&
         (Object.keys(plan.runtime).length===6||plan.runtime.budget===512)&&
         Number.isSafeInteger(plan.runtime.used)&&plan.runtime.used>=0&&
-        Array.isArray(plan.runtime.decisions)&&plan.runtime.decisions.length<=1024&&plan.runtime.decisions.every(row=>
+        // Legacy plans had a fixed 512 budget and no budget bypass.
+        (Object.keys(plan.runtime).length===6||plan.runtime.used<=512)&&
+        Array.isArray(plan.runtime.decisions)&&plan.runtime.decisions.length<=1024&&
+        // The planner adds exactly the admitted costs; entries that ignore the lore budget are counted too, and
+        // the planner caps them at the prompt input left after output, so this sum is the coherent bound.
+        plan.runtime.used===plan.runtime.decisions.reduce((sum,row)=>sum+(row?.reason==='included'&&Number.isSafeInteger(row.cost)?row.cost!:0),0)&&
+        plan.runtime.decisions.every(row=>
           validLoreDecision(row)&&config.lorebooks?.some(pin=>pin.book===row.book&&pin.revision===row.revision)&&
           (row.final==='included'?Number.isSafeInteger(row.position)&&row.position!>=0:row.position===null)),
         'invalid-attempt-configuration')

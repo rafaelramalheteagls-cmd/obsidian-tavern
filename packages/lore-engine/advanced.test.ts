@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest'
 import {emptyLorebooks,fallback,type Json,type LorebookState} from '@tavern/core'
 import {planLore,type AuthorizedScan,type LoreSelection} from './src/index.ts'
+import {contains} from './src/activation.ts'
 
 const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 type Value=Record<string,Json>
@@ -53,10 +54,11 @@ test('recursion activates through admitted content, respects per-entry flags and
   const prevented=[{...chain[0]!,settings:{preventRecursion:true}},chain[1]!]
   expect(reasons(prevented,{},recursion)).toEqual(['included','no-match'])
   expect(reasons(chain.slice(0,2),{},recursion,{recursive_scanning:false})).toEqual(['included','no-match'])
-  // Only recursive steps may activate a delayed entry, even when its key is already in the chat.
+  // Only recursive steps may activate a delayed entry, even when its key is already in the chat. Nothing feeds the
+  // first level, so the scan moves straight to level 2, which opens both levels in the same step (reference order).
   const delayed=[{content:'x',settings:{delayUntilRecursion:true}},{keys:['zzz'],content:'y',settings:{delayUntilRecursion:2}}]
   expect(reasons(delayed)).toEqual(['recursion-delayed','recursion-delayed'])
-  expect(plan(delayed,{ancestry:['dock zzz']},recursion).trace.map(d=>[d.reason,d.step])).toEqual([['included',1],['included',2]])
+  expect(plan(delayed,{ancestry:['dock zzz']},recursion).trace.map(d=>[d.reason,d.step])).toEqual([['included',1],['included',1]])
   expect(()=>plan(chain,{},{recursion:{enabled:true,maxSteps:11}})).toThrow('lore-plan-limit')
 })
 
@@ -138,4 +140,74 @@ test('pathological regex keys on long chats stay bounded',()=>{
   const result=plan([{keys:['/(a+)+$/','/(a|aa)*b/i','/(.*a){20}z/s']}],{ancestry:lines})
   expect(result.trace[0]?.reason).toBe('no-match')
   expect(Date.now()-started).toBeLessThan(5000)
+})
+
+test('recursion levels open in order, only after lower levels stop producing, within the step limit',()=>{
+  const values:Value[]=[{content:'ferry',order:50},
+    {keys:['ferry'],content:'boat',order:40,settings:{delayUntilRecursion:1}},
+    {keys:['dock'],content:'late',order:30,settings:{delayUntilRecursion:2}}]
+  // Step 0 admits the ferry, step 1 (level 1) the boat, step 2 finds nothing new, step 3 opens level 2.
+  expect(plan(values,{},{recursion:{enabled:true,maxSteps:5}}).trace.map(d=>[d.reason,d.step]))
+    .toEqual([['included',0],['included',1],['included',3]])
+  expect(plan(values,{},{recursion:{enabled:true,maxSteps:2}}).trace.map(d=>d.reason))
+    .toEqual(['included','included','recursion-delayed'])
+  // Without recursion delayed entries stay inactive.
+  expect(reasons(values)).toEqual(['included','recursion-delayed','recursion-delayed'])
+})
+
+test('a held sticky entry is not delayed until recursion',()=>{
+  const effects=[{at:1,entries:[{entry:entry(0),sticky:false}]}]
+  expect(plan([{keys:['zzz'],settings:{sticky:5,delayUntilRecursion:true}}],{position:2,effects}).trace.map(d=>[d.reason,d.match]))
+    .toEqual([['included','sticky']])
+})
+
+test('group scoring runs before override and only removes members that opt in',()=>{
+  const scored=(value:Value):Value=>({...value,settings:{group:'g',...(value.settings as object)}})
+  // The override entry scores lower and opted in, so scoring removes it before override applies.
+  expect(reasons([scored({order:10,settings:{groupOverride:true,useGroupScoring:true}}),
+    scored({keys:['dock','bay'],order:5,settings:{useGroupScoring:true}})],{ancestry:['dock bay']}))
+    .toEqual(['group-lost','included'])
+  // A member without scoring stays in the weighted roll even with a lower score.
+  const unscored=[scored({settings:{useGroupScoring:false,groupWeight:1000}}),scored({keys:['dock','bay'],settings:{useGroupScoring:true,groupWeight:1}})]
+  expect(reasons(unscored,{ancestry:['dock bay'],seed:'x'})).toEqual(['included','group-lost'])
+  // Negative logic scores primary keys only (NOT ALL matched 'bay' but scores 1); AND ANY adds matched secondaries.
+  const logic=(selectiveLogic:number,secondaryKeys:string[]):Value=>scored({secondaryKeys,settings:{useGroupScoring:true,selectiveLogic}})
+  expect(reasons([logic(1,['bay','zzz']),scored({keys:['dock','bay'],settings:{useGroupScoring:true}})],{ancestry:['dock bay']}))
+    .toEqual(['group-lost','included'])
+  expect(reasons([scored({settings:{useGroupScoring:true}}),logic(0,['bay'])],{ancestry:['dock bay']}))
+    .toEqual(['group-lost','included'])
+  // Every held sticky member keeps the group.
+  const effects=[{at:1,entries:[0,1].map(n=>({entry:entry(n),sticky:false}))}]
+  expect(reasons([scored({settings:{sticky:5}}),scored({settings:{sticky:5}}),scored({})],{position:2,effects}))
+    .toEqual(['included','included','group-lost'])
+})
+
+test('budget-ignoring entries still respect the prompt ceiling',()=>{
+  const cost=fallback.message({role:'system',content:'lit'})
+  const values:Value[]=[{settings:{ignoreBudget:true}},{settings:{ignoreBudget:true}}]
+  expect(reasons(values,{},{budget:0,ceiling:cost})).toEqual(['included','budget-excluded'])
+  expect(()=>plan(values,{},{budget:10,ceiling:5})).toThrow('invalid-lore-input')
+})
+
+test('literal search matches the naive overlapping scan and stays linear for adversarial keys',()=>{
+  const naive=(line:string,key:string,whole:boolean)=>{
+    for(let at=line.indexOf(key);at>=0;at=line.indexOf(key,at+1)){
+      const end=at+key.length
+      if(!whole||(!/[\p{L}\p{M}\p{N}\p{Pc}]$/u.test(line.slice(Math.max(0,at-2),at))&&!/^[\p{L}\p{M}\p{N}\p{Pc}]/u.test(line.slice(end,end+2))))return true
+    }
+    return false
+  }
+  let seed=7
+  const pick=(text:string)=>{seed=(seed*1103515245+12345)&0x7fffffff;return text[seed%text.length]!}
+  for(let i=0;i<4000;i++){
+    const line=Array.from({length:seed%40},()=>pick('aab ab.é')).join(''),key=Array.from({length:1+seed%4},()=>pick('aab ')).join('')
+    for(const whole of [false,true])expect(contains(line,key,whole)).toBe(naive(line,key,whole))
+  }
+  // 256-character key over overlapping occurrences: previously quadratic and unmetered, now linear and metered.
+  const key='a'.repeat(256),lines=Array.from({length:110},()=>'a'.repeat(8192))
+  const started=Date.now()
+  expect(()=>plan(Array.from({length:32},()=>({keys:[key],settings:{matchWholeWords:true}})),{ancestry:lines},{},{scan_depth:128}))
+    .toThrow('lore-plan-limit')
+  expect(reasons([{keys:[key],settings:{matchWholeWords:true}}],{ancestry:lines},{},{scan_depth:128})).toEqual(['no-match'])
+  expect(Date.now()-started).toBeLessThan(2000)
 })

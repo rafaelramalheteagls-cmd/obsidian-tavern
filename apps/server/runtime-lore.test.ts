@@ -96,6 +96,10 @@ for(const bound of [false,true])test('literal placement, identity and captured d
   await generate(app,gateway,owner,attempt,new AbortController().signal,async()=>{},false,undefined,again.inspection)
   expect(captured).toEqual([{content:plan.messages}])
   expect(repo.read().attempts[attempt]?.lorePlan?.digest).toBe(plan.digest)
+  // Provenance must account for exactly the admitted costs.
+  const stored=repo.read().attempts[attempt]!.lorePlan!.runtime
+  expect(stored.used).toBe(stored.decisions.reduce((sum,row)=>sum+(row.reason==='included'?row.cost!:0),0))
+  expect(()=>repo.write(state=>{state.attempts[attempt]!.lorePlan!.runtime.used+=1})).toThrow('invalid-attempt-configuration')
 })
 test('only selected accepted prose enters Continue, alternatives, edits, rollback and partial resume',()=>{
   const {app,id,bind,preview,guard,binding}=fixture()

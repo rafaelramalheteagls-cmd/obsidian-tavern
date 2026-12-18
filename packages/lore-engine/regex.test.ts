@@ -46,3 +46,19 @@ test('rejects unsupported constructs and parses SillyTavern keys',()=>{
   expect(regexKey('/dragon/x')).toBeNull()
   expect(run('dragon','gy','a dragon').result).toBe(true)
 })
+
+test.each([
+  // Annex B outside u mode: legacy octal, identity escapes and a backslash before a non-letter 'c'.
+  ['\\01','','\x01',true],['\\01','','\x001',false],['\\012','','\n',true],['\\08','','\x008',true],['\\377','','\xff',true],
+  ['\\400','','\x200',true],['(a)\\12','','a\n',true],['(a)\\8','','a8',true],['\\8','','8',true],['[\\1]','','\x01',true],
+  ['\\c1','','\\c1',true],['\\c*','','\\ccc',true],['\\cJ','','\n',true],['\\k','','k',true],['\\k<n>','','k<n>',true],
+  // u mode: an escaped surrogate pair is one code point; a lone escaped half never matches a whole pair.
+  ['\\uD83D\\uDE00','u','😀',true],['^\\uD83D\\uDE00+$','u','😀😀',true],['\\uD83D','u','😀',false],['\\uD83D\\uDE00','','😀',true]
+] as const)('legacy and surrogate escapes %s/%s match the native engine',(source,flags,text,expected)=>{
+  expect(new RegExp(source,flags).test(text)).toBe(expected)
+  expect(run(source,flags,text).result).toBe(expected)
+})
+test('real backreferences stay explicitly unsupported',()=>{
+  for(const [source,flags] of [['(a)\\1',''],['(a)(b)\\2',''],['(?<n>a)\\k<n>',''],['(?<n>a)\\k',''],['(a)\\1','u']])
+    expect(()=>compileRegex(source!,flags!)).toThrow(UnsupportedRegex)
+})

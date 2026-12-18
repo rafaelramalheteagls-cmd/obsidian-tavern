@@ -82,7 +82,8 @@ export function runtimePlan(context:RuntimeContext,counter:TokenEstimator,availa
   const input=context.loreInput
   if(!input)return
   const {consent,pins,books,ancestry,effects,position,seed,settings}=input
-  const plan=planLore(books,{pins,budget:loreBudget(settings,available),...selectionSettings(settings)},
+  const ceiling=Math.max(0,Math.floor(available))
+  const plan=planLore(books,{pins,budget:loreBudget(settings,available),ceiling,...selectionSettings(settings)},
     {ancestry,effects,position,seed,trigger:triggers[context.mode??'normal'],sources:scanSources(context)},counter)
   // The reference inserts higher orders closer to the chat: ascending order, later admissions first on ties.
   const blocks=plan.blocks.map((block,index)=>({...block,id:'lore/runtime/'+index}))

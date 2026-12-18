@@ -7,6 +7,12 @@ export const studioPositions=['before-character','after-character','authors-note
 export const studioRoles=['system','user','assistant'] as const
 export const studioDialect=z.enum(studioDialects)
 export const studioTriggers=['normal','continue','impersonate','swipe','regenerate','quiet'] as const
+// Generation types that run runtime lore today. Impersonate and quiet are kept on import and export, but Tavern
+// does not plan runtime lore for impersonation and has no quiet generations.
+export const studioRuntimeTriggers:readonly (typeof studioTriggers)[number][]=['normal','continue','swipe','regenerate']
+/** True when an entry restricts itself to generation types that never run runtime lore. */
+export const unavailableTriggers=(triggers:readonly string[]|undefined)=>
+  !!triggers?.length&&triggers.every(item=>!(studioRuntimeTriggers as readonly string[]).includes(item))
 export const studioSources=['matchPersonaDescription','matchCharacterDescription','matchCharacterPersonality',
   'matchCharacterDepthPrompt','matchScenario','matchCreatorNotes'] as const
 const timed=z.int().min(0).max(100000).nullable()

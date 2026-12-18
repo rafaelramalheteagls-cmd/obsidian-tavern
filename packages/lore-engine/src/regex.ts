@@ -36,6 +36,17 @@ export function compileRegex(source:string,flags:string):LoreRegex{
   if(!/^[imsu]*$/.test(flags)||source.length>1024)unsupported()
   try{new RegExp(source,flags)}catch{unsupported()}
   const unicode=flags.includes('u'),atomFlags=flags.replace('m','')
+  // Capture and named-group counts decide, as Annex B does outside u mode, whether \N is a backreference
+  // (unsupported) or a legacy octal / identity escape, and whether \k is an escape or a plain 'k'.
+  let captures=0,named=false
+  for(let i=0,inClass=false;i<source.length;i++){
+    const c=source[i]
+    if(c==='\\'){i++;continue}
+    if(inClass){if(c===']')inClass=false;continue}
+    if(c==='[')inClass=true
+    else if(c==='('&&source[i+1]!=='?')captures++
+    else if(c==='('&&source.startsWith('?<',i+1)&&source[i+3]!=='='&&source[i+3]!=='!'){captures++;named=true}
+  }
   let at=0,atoms=0
   const cache=new Map<string,Test>()
   function atom(raw:string):Test{
@@ -64,7 +75,25 @@ export function compileRegex(source:string,flags:string):LoreRegex{
     const c=source[at]
     if(c===undefined)unsupported()
     if(c==='b'||c==='B'){at++;return {t:'assert',kind:c}}
-    if(/[1-9]/.test(c!)||c==='k')unsupported()
+    if(/[0-9]/.test(c!)){
+      const digits=/^[0-9]+/.exec(source.slice(at))![0]
+      if(c==='0'&&!/[0-9]/.test(source[at+1]??''))at++ // NUL
+      else if(unicode||c!=='0'&&captures>0&&Number(digits)<=captures)unsupported() // backreference
+      else if(c==='8'||c==='9')at++ // identity escape
+      else{
+        // Legacy octal: one digit, two, or three when the first is 0-3 (Annex B LegacyOctalEscapeSequence).
+        let end=at+1
+        if(/[0-7]/.test(source[end]??'')){end++;if(c!<='3'&&/[0-7]/.test(source[end]??''))end++}
+        at=end
+      }
+      return {t:'char',test:atom(source.slice(start,at))}
+    }
+    if(c==='k'&&(unicode||named))unsupported()
+    // In u mode an escaped surrogate pair is one code point, as the text is split by code points.
+    if(unicode&&c==='u'&&/^u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}/.test(source.slice(at))){
+      at+=11
+      return {t:'char',test:atom(source.slice(start,at))}
+    }
     if((c==='p'||c==='P')&&unicode){
       const end=source.indexOf('}',at)
       if(end<0)unsupported()
@@ -85,9 +114,9 @@ export function compileRegex(source:string,flags:string):LoreRegex{
     if(peek()==='^')at++
     // Outside u mode `[]` and `[^]` are valid; a leading `]` closes the class.
     while(at<source.length&&source[at]!==']'){
+      // The whole class is tested natively, where digits are octal escapes and never backreferences.
       if(source[at]==='\\'){
-        const c=source[at+1]
-        if(c===undefined||(/[1-9]/.test(c)))unsupported()
+        if(source[at+1]===undefined)unsupported()
         at+=2
       }else at++
     }
@@ -133,6 +162,11 @@ export function compileRegex(source:string,flags:string):LoreRegex{
     let node:Node
     if(c==='(')node=group()
     else if(c==='[')node=charClass()
+    else if(c==='\\'&&!unicode&&source[at+1]==='c'&&!/[a-zA-Z]/.test(source[at+2]??'')){
+      // Annex B: a backslash before a 'c' without a control letter is a literal backslash; the 'c' follows as its own atom.
+      at++
+      return {t:'char',test:atom('\\\\')}
+    }
     else if(c==='\\')node=escape()
     else if(c==='^'||c==='$'){at++;node={t:'assert',kind:c}}
     else if(c==='.'){at++;node={t:'char',test:atom('.')}}

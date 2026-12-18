@@ -12,6 +12,8 @@ export type LoreSelection={
   readonly recursion?:{readonly enabled:boolean;readonly maxSteps:number}
   // Replaces the built-in default scan depth; book and entry values still take precedence.
   readonly scanDepth?:number|null
+  // Prompt input left for the whole request. Entries that ignore the lore budget still never exceed it.
+  readonly ceiling?:number
 }
 // One accepted generation on the selected path and the entries it actually placed in the prompt.
 export type LoreEffect={readonly at:number;readonly entries:readonly {readonly entry:string;readonly sticky:boolean}[]}
@@ -49,12 +51,40 @@ export type LoreDecision=Identity & {
 export type LorePlan={budget:number;used:number;blocks:ProposedLoreBlock[];trace:LoreDecision[]}
 
 // Literal search, checking both neighbors at every occurrence, including overlapping matches.
+// The native search finds the first occurrence; whole-word checks then visit every later overlapping occurrence
+// with a KMP automaton, so one key costs O(line + key) instead of O(occurrences x key).
 const leftWord=/[\p{L}\p{M}\p{N}\p{Pc}]$/u
 const rightWord=/^[\p{L}\p{M}\p{N}\p{Pc}]/u
-function contains(line:string,key:string,whole:boolean){
-  for(let at=line.indexOf(key);at>=0;at=line.indexOf(key,at+1)){
+export function failureTable(key:string){
+  const fail=new Int32Array(key.length)
+  for(let i=1,k=0;i<key.length;i++){
+    while(k>0&&key[i]!==key[k])k=fail[k-1]!
+    if(key[i]===key[k])k++
+    fail[i]=k
+  }
+  return fail
+}
+export function contains(line:string,key:string,whole:boolean,fail:()=>Int32Array=()=>failureTable(key),spend:(units:number)=>void=()=>{}){
+  const first=line.indexOf(key)
+  if(first<0)return false
+  if(!whole)return true
+  const bounded=(at:number)=>{
     const end=at+key.length
-    if(!whole||(!leftWord.test(line.slice(Math.max(0,at-2),at))&&!rightWord.test(line.slice(end,end+2))))return true
+    return !leftWord.test(line.slice(Math.max(0,at-2),at))&&!rightWord.test(line.slice(end,end+2))
+  }
+  if(bounded(first))return true
+  if(key.length===0)return false
+  spend(line.length-first)
+  const table=fail()
+  let k=table[key.length-1]!
+  for(let i=first+key.length;i<line.length;i++){
+    const char=line[i]
+    while(k>0&&char!==key[k])k=table[k-1]!
+    if(char===key[k])k++
+    if(k===key.length){
+      if(bounded(i-key.length+1))return true
+      k=table[k-1]!
+    }
   }
   return false
 }
@@ -76,8 +106,10 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
   const measure=meter()
   valid(selection&&scan&&Array.isArray(scan.ancestry)&&snapshot?.lorebooks&&snapshot.lorebookRevisions)
   valid(Object.keys(scan).every(key=>['ancestry','current','trigger','sources','effects','position','seed'].includes(key)))
-  valid(Object.keys(selection).every(key=>['pins','budget','recursion','scanDepth'].includes(key)))
+  valid(Object.keys(selection).every(key=>['pins','budget','recursion','scanDepth','ceiling'].includes(key)))
   const budget=count(selection.budget)
+  const ceiling=selection.ceiling===undefined?Infinity:count(selection.ceiling)
+  valid(budget<=ceiling)
   const recursion=selection.recursion
   valid(recursion===undefined||typeof recursion==='object'&&recursion!==null&&typeof recursion.enabled==='boolean'&&
     Object.keys(recursion).length===2)
@@ -118,6 +150,8 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
   }))
   const rules=resolve(snapshot,selection.pins,measure,defaultDepth)
   rules.sort((a,b)=>b.order-a.order||a.index-b.index||(a.entry<b.entry?-1:1))
+  // Work meters: literal units are characters visited (line plus key length per key and line set); regex units
+  // are simulated NFA thread steps. Either limit ends the plan with lore-plan-limit instead of stalling.
   let work=0,regexWork=0,used=0
   const charge=(units:number)=>limit((work+=units)<=32000000)
   const chargeRegex=(units:number)=>limit((regexWork+=units)<=64000000)
@@ -146,6 +180,12 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
     return state
   })
 
+  const tables=new Map<string,Int32Array>()
+  const table=(key:string)=>()=>{
+    let known=tables.get(key)
+    if(!known){charge(key.length);known=failureTable(key);tables.set(key,known)}
+    return known
+  }
   function scanKeys(state:State,lines:Corpus){
     const {rule}=state
     const recent=rule.caseSensitive?lines.text:lines.lower
@@ -155,9 +195,10 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
         const regex=matcher.regex
         return lines.text.some(line=>testRegex(regex,line,chargeRegex))
       }
-      charge(size)
       const literal=(rule.caseSensitive?matcher.key:matcher.key.toLowerCase()).normalize('NFC')
-      return recent.some(line=>contains(line,literal,rule.whole))
+      // Native search over the text plus the key; a whole-word automaton pass is charged only when it runs.
+      charge(size+literal.length)
+      return recent.some(line=>contains(line,literal,rule.whole,table(literal),charge))
     }
     rule.primary.forEach((matcher,index)=>{if(!state.primary[index])state.primary[index]=test(matcher)})
     rule.secondary.forEach((matcher,index)=>{if(!state.secondary[index])state.secondary[index]=test(matcher)})
@@ -177,32 +218,43 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
     }
     return 'keyword'
   }
-  const score=(state:State)=>state.primary.filter(Boolean).length+state.secondary.filter(Boolean).length
+  // Reference getScore: matched primary keys, plus matched secondary keys only under AND ANY, or AND ALL when all match.
+  function score(state:State){
+    const {rule}=state
+    if(!rule.primary.length)return 0
+    const primary=state.primary.filter(Boolean).length,secondary=state.secondary.filter(Boolean).length
+    if(rule.secondary.length&&(rule.logic===0||rule.logic===3&&secondary===rule.secondary.length))return primary+secondary
+    return primary
+  }
 
-  // Inclusion groups: one winner per group, including winners from earlier steps.
+  // Inclusion groups, in the reference order: sticky members keep the group, a winner from an earlier step closes
+  // it, opted-in members that score below the best are removed, then override (highest order) or a weighted roll.
+  // Tavern has no global scoring switch, so an unset member does not score.
   const winners=new Set<string>()
   function contest(candidates:State[]){
     const lost=new Set<State>()
     const names=[...new Set(candidates.flatMap(state=>state.rule.groups))]
     for(const name of names){
-      const members=candidates.filter(state=>!lost.has(state)&&state.rule.groups.includes(name))
-      if(winners.has(name)){members.forEach(state=>lost.add(state));continue}
+      let members=candidates.filter(state=>!lost.has(state)&&state.rule.groups.includes(name))
       if(members.length===0)continue
-      let pool=members.filter(state=>state.matched==='sticky')
-      if(!pool.length)pool=members.filter(state=>state.rule.groupOverride).slice(0,1)
-      if(!pool.length){
-        pool=members
-        if(members.some(state=>state.rule.groupScoring)){
-          const best=Math.max(...members.map(score))
-          pool=members.filter(state=>score(state)===best)
-        }
-        if(pool.length>1){
-          const total=pool.reduce((sum,state)=>sum+state.rule.groupWeight,0)
-          let pick=roll(seed,'group',name)*total
-          pool=[pool.find(state=>(pick-=state.rule.groupWeight)<0)??pool[0]!]
-        }
+      const sticky=members.filter(state=>state.matched==='sticky')
+      if(sticky.length){
+        for(const state of members)if(!sticky.includes(state))lost.add(state)
+        continue
       }
-      const winner=pool[0]!
+      if(winners.has(name)){members.forEach(state=>lost.add(state));continue}
+      if(members.some(state=>state.rule.groupScoring===true)){
+        const best=Math.max(...members.map(score))
+        for(const state of members)if(state.rule.groupScoring===true&&score(state)<best)lost.add(state)
+        members=members.filter(state=>!lost.has(state))
+      }
+      if(members.length<=1)continue
+      let winner=members.find(state=>state.rule.groupOverride)
+      if(!winner){
+        const total=members.reduce((sum,state)=>sum+state.rule.groupWeight,0)
+        let pick=roll(seed,'group',name)*total
+        winner=members.find(state=>(pick-=state.rule.groupWeight)<0)??members[0]!
+      }
       for(const state of members)if(state!==winner)lost.add(state)
     }
     for(const state of lost){state.decision.reason='group-lost';state.done=true}
@@ -212,7 +264,7 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
     const {rule,decision}=state
     const cost=decision.cost!,bookUsed=spent.get(rule.book)??0
     state.done=true
-    if(!rule.ignoreBudget&&(cost>budget-used||rule.bookBudget!==null&&cost>rule.bookBudget-bookUsed)){
+    if(cost>ceiling-used||!rule.ignoreBudget&&(cost>budget-used||rule.bookBudget!==null&&cost>rule.bookBudget-bookUsed)){
       decision.reason='budget-excluded'
       return false
     }
@@ -223,6 +275,12 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
     return true
   }
 
+  // delayUntilRecursion levels are ordered buckets, as in the reference: the lowest level opens with the first
+  // recursive step and the next one opens only when a step admits nothing new to recurse on. Every step, including
+  // a level change, counts against maxSteps. Without recursion, delayed entries never activate.
+  const levels=[...new Set(states.filter(state=>!state.done&&state.rule.recursionLevel>0).map(state=>state.rule.recursionLevel))]
+    .sort((a,b)=>a-b)
+  let level=levels.shift()??0
   let fresh=corpus(lines)
   for(let step=0;;step++){
     const candidates:State[]=[]
@@ -238,7 +296,8 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
         if(rule.excludeRecursion||!rule.recursive)continue
         scanKeys(state,fresh)
       }
-      if(rule.recursionLevel>step){decision.reason='recursion-delayed';continue}
+      // A held sticky entry is not delayed, as in the reference.
+      if(rule.recursionLevel>(step===0?0:level)&&!state.held){decision.reason='recursion-delayed';continue}
       const match=activation(state)
       if(!match)continue
       state.matched=step>0&&match==='keyword'?'recursion':match
@@ -263,8 +322,10 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
     if(step>=maxSteps)break
     const feed=admitted.filter(state=>!state.rule.preventRecursion&&state.rule.recursive).map(state=>state.rule.content.normalize('NFC'))
     limit(feed.reduce((sum,text)=>sum+text.length,0)<=262144)
-    const pending=states.some(state=>!state.done&&state.rule.recursionLevel>step&&!state.rule.excludeRecursion&&state.rule.recursive)
-    if(!feed.length&&!pending)break
+    if(!feed.length){
+      if(!levels.length)break
+      level=levels.shift()!
+    }
     fresh=corpus(feed)
   }
   for(const state of states)if(state.decision.reason!=='included'&&state.decision.reason!=='budget-excluded'){
