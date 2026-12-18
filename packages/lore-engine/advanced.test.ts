@@ -226,3 +226,33 @@ test('overlapping group index keeps discovery order and never revives an earlier
     {order:10,settings:{group:'second'}}]
   expect(reasons(rules)).toEqual(['included','group-lost','included','group-lost'])
 })
+
+
+test('an unscannable slot consumes depth but does not match empty or historical keys',()=>{
+  expect(reasons([{keys:['/^$/']},{keys:['dock'],settings:{scanDepth:1}}],{ancestry:['dock',null]}))
+    .toEqual(['no-match','no-match'])
+  expect(reasons([{keys:['/^$/']}],{ancestry:['']})).toEqual(['included'])
+})
+
+test('verified OMP prose keeps chronology, sticky/cooldown and recursion with omitted slots',()=>{
+  const rules=[
+    {keys:['dock'],content:'ferry',settings:{scanDepth:2}},
+    {keys:['ferry'],content:'The route opens.'},
+    {keys:['unmatched'],settings:{sticky:3}},
+    {keys:['dock'],settings:{cooldown:2}},
+    {keys:['/^$/']}
+  ]
+  const verified={verifiedOmpProse:'A'.repeat(9000)+' dock'}
+  const effect={at:1,entries:[{entry:entry(2),sticky:false},{entry:entry(3),sticky:false}]}
+  const inspect=(ancestry:AuthorizedScan['ancestry'],position:number,effects:NonNullable<AuthorizedScan['effects']>)=>
+    plan(rules,{ancestry,position,effects},recursion).trace.map(x=>[x.reason,x.match])
+  expect(inspect([verified,null],2,[effect])).toEqual([
+    ['included','keyword'],['included','recursion'],['included','sticky'],['cooldown',null],['no-match',null]
+  ])
+  expect(inspect([verified,null,null],3,[effect,{at:2,entries:[]}])).toEqual([
+    ['no-match',null],['no-match',null],['included','sticky'],['included','keyword'],['no-match',null]
+  ])
+  expect(inspect([verified,null,null,null],4,[effect,{at:2,entries:[]},{at:3,entries:[]}])[2]).toEqual(['no-match',null])
+  expect(()=>plan(rules,{ancestry:['A'.repeat(8193)]})).toThrow('lore-plan-limit')
+  expect(()=>plan(rules,{ancestry:[{verifiedOmpProse:'A'.repeat(16385)}]})).toThrow('lore-plan-limit')
+})

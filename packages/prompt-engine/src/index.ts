@@ -4,7 +4,7 @@ import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manua
 
 export type Block = {
   id:string; template:string; role:Message['role']; place:'before'|'depth'|'tail'
-  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'
+  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'; longPersona?:boolean
 }
 export type Request = {
   estimator?:TokenEstimator; modules:readonly Block[]; order:readonly string[]; values:Readonly<Record<string,string>>
@@ -17,7 +17,7 @@ export type Request = {
 type Unit = Message & {id:string; place:Block['place']|'history'; index:number; depth:number; order:number; priority:number; required:boolean; componentRank?:DepthRank}
 type Trace = {id:string; reason:string; cost:number; position:number|null; depth:number|null}
 
-export function expand(template:string, values:Request['values']) {
+export function expand(template:string, values:Request['values'], longPersona=false) {
   ensure(template.length <= 4096,'template-limit')
   let count = 0
   const pattern = /\{\{([a-z]+)\}\}/g
@@ -26,7 +26,7 @@ export function expand(template:string, values:Request['values']) {
     ensure(++count <= 64 && Object.hasOwn(values,key),'unsupported-macro')
     return values[key]!
   })
-  ensure(output.length <= 8192,'template-limit')
+  ensure(output.length <= (longPersona?32_000:8192),longPersona?'message-limit':'template-limit')
   return output
 }
 export function compile(r:Request) {
@@ -72,7 +72,7 @@ export function compile(r:Request) {
       return
     }
     ensure(Number.isSafeInteger(m.depth ?? 0) && (m.depth ?? 0)>=0,'invalid-depth')
-    add({id,role:m.role,content:expand(m.template,r.values),index,place:m.place,
+    add({id,role:m.role,content:expand(m.template,r.values,m.longPersona),index,place:m.place,
       required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0,
       componentRank:m.component==='persona'?2:0})
     if(examples&&id==='card/exampleDialogue')inject('examples-end')

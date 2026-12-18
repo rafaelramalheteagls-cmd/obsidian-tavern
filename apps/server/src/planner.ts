@@ -1,4 +1,4 @@
-import {runtimePlan} from './runtime-lore.ts'
+import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
@@ -27,7 +27,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const lore = custom?[]:activate(context.history.map(r=>r.text))
   const values:Record<string,string> = { ...actors, coins:String(context.coins) }
   const modules:Block[] = [
-    {id:'identity',template:persona===null?'Write as {{speaker}}. {{char}}: {{character}}':'Write as {{speaker}}. {{char}}: {{character}} {{user}}: {{persona}}',role:'system',place:'before',required:true},
+    {id:'identity',longPersona:!!persona?.revision.fields.description&&!persona.revision.placement,template:persona===null?'Write as {{speaker}}. {{char}}: {{character}}':'Write as {{speaker}}. {{char}}: {{character}} {{user}}: {{persona}}',role:'system',place:'before',required:true},
     {id:'world',template:'Purse before this turn: {{coins}} coins.',role:'system',place:'before',required:true},
     {id:'voice',template:'Keep the scene grounded in the river valley.',role:'system',place:'depth',depth:1,order:20,priority:20},
     {id:'continue',template:'Continue the final reply without repeating it.',role:'system',place:'tail',modes:['continue'],required:true},
@@ -65,7 +65,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     if(placement?.mode==='depth'&&fields.description.trim()){
       values.personadepth=fields.description
       modules.push({id:'persona/description',template:'{{personadepth}}',role:placement.role,
-        place:'depth',depth:placement.depth,required:true,component:'persona'})
+        place:'depth',depth:placement.depth,required:true,component:'persona',longPersona:true})
     }
     // Local notes, tags, and avatar references are outside the model projection.
     for(const field of ['background','appearance','personality'] as const){
@@ -97,6 +97,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const policy=actual?.budgetConfig?.policy
   const mayTrim=policy&&(policy.kind==='history-priority'||policy.kind==='adaptive'&&policy.priorities.includes('history'))
   const protectedDepth=mayTrim?Math.min(length,policy.protect+Number(!!context.prefix)):length
+  const loreNotices=loreHistoryDiagnostics(context,runtime?.historyLimited)
   const literal=runtime?.blocks.filter(item=>!mayTrim||(item.placement.depth??0)<=protectedDepth)
     .map(({id,placement,content})=>({id,...placement,content}))
   const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,
@@ -123,7 +124,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       context.mode,actual.budgetConfig)
     allocation.ledger.excluded=result.trace.filter(row=>row.position===null)
       .map(({id,reason,cost})=>({id,reason,cost}))
-    const diagnostics=[...allocation.diagnostics,...(actual.problems??[]),
+    const blockers=[...allocation.diagnostics,...(actual.problems??[]),
       ...(allocation.ledger.overflow?[memory?.reason==='included'?'manual-memory-overflow':'context-overflow']:[]),
       ...(allocation.messages.length>2048||allocation.messages.some(item=>item.content.length>32000)?['message-limit']:[])]
       .map(code=>({code,severity:'blocked' as const}))
@@ -132,25 +133,26 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       row.position=projected??null
       if(projected===undefined)row.reason='budget'
     }
-    const messages=diagnostics.length?[]:allocation.messages
-    const activation=runtime?.finish(result.trace,!!diagnostics.length)
+    const diagnostics=[...blockers,...loreNotices]
+    const messages=blockers.length?[]:allocation.messages
+    const activation=runtime?.finish(result.trace,!!blockers.length)
     const digest=hash(['model-3.6',actors.version,context.guard,context.base,context.configuration?.id,context.mode,
       actual.generation,actual.effective,messages,allocation.ledger,allocation.roles,diagnostics,...(activation?[activation]:[]),...(memory?[provenance]:[])])
     return {...result,...activation,...provenance,messages,assets:actors.version,lore:lore.map(({id,reason})=>({id,reason})),
-      ledger:allocation.ledger,projectedRoles:diagnostics.length?[]:allocation.roles,
-      ...(diagnostics.length?{}:{projection:allocation.projection}),
-      budget:{...result.budget,input:allocation.ledger.input},digest,status:diagnostics.length?'blocked' as const:'compiled' as const,
-      diagnostics,dispatchEligible:!diagnostics.length,policy:'model-3.6',
+      ledger:allocation.ledger,projectedRoles:blockers.length?[]:allocation.roles,
+      ...(blockers.length?{}:{projection:allocation.projection}),
+      budget:{...result.budget,input:allocation.ledger.input},digest,status:blockers.length?'blocked' as const:'compiled' as const,
+      diagnostics,dispatchEligible:!blockers.length,policy:'model-3.6',
       ...modelArtifact(actual,allocation.ledger,digest,context.configuration?.id??'')}
   }
   const {memoryOverflow,...native}=result
   const activation=runtime?.finish(result.trace,!!memoryOverflow)
   return {...native,...activation,...provenance,policy:'native-1',assets:actors.version,lore:lore.map(({id,reason})=>({id,reason})),
     dispatchEligible:!memoryOverflow,status:memoryOverflow?'blocked' as const:'compiled' as const,
-    diagnostics:memoryOverflow?[{code:'manual-memory-overflow',severity:'blocked' as const}]:[],
+    diagnostics:[...(memoryOverflow?[{code:'manual-memory-overflow',severity:'blocked' as const}]:[]),...loreNotices],
     effectiveModel:undefined as EffectiveModel|undefined,modelPlan:undefined as ModelPlanProvenance|undefined,
     digest:hash(['native-1',actors.version,context.guard,result,...(activation?[activation]:[]),...(context.configuration?[context.configuration.id]:[]),
-      ...(memory?[context.base,provenance]:[])])}
+      ...(memory?[context.base,provenance]:[]),...(loreNotices.length?[loreNotices]:[])])}
 }
 
 

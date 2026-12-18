@@ -2,7 +2,7 @@ import {expect,test} from 'vitest'
 import {randomUUID} from 'node:crypto'
 import {MemoryRepository} from '@tavern/database'
 import {type Message} from '@tavern/core'
-import {LorebookStudio} from './src/lorebooks.ts'
+import {embeddedLore,LorebookStudio} from './src/lorebooks.ts'
 import {Narrative} from './src/index.ts'
 import {prepareGeneration,requireDispatchable} from './src/prepare-generation.ts'
 import {generate} from './src/generation.ts'
@@ -102,4 +102,26 @@ test('runtime prompt includes each admitted imported entry exactly once through 
   const text=captured[0]!.content.map(row=>row.content).join('\n')
   for(const [index,word] of words.entries())
     expect(text.split('fixture-'+word).length-1).toBe(index%2?0:1)
+})
+
+
+test('legacy embedded defaults round-trip without activating unsupported rules or changing the book cap',()=>{
+  const repo=new MemoryRepository(),studio=new LorebookStudio(repo)
+  const entry={id:1,keys:['beacon'],secondary_keys:[],content:'A river signal.',name:'Fixture',enabled:true,
+    insertion_order:10,priority:99,position:'before_char',case_sensitive:false,selective:true,probability:100,selectiveLogic:0,
+    extensions:{depth:4,weight:10,displayIndex:1,useProbability:true,characterFilter:null,excludeRecursion:true,linked:true,embedded:false}}
+  const entries=[entry,{...entry,id:2,keys:['mast'],enabled:false},
+    {...entry,id:3,keys:['plank'],probability:23},
+    {...entry,id:4,keys:['reef'],extensions:{...entry.extensions,group:'ships'}},
+    {...entry,id:5,keys:['stern'],extensions:{...entry.extensions,automation_id:'fixture-only'}}]
+  const book={entries,scan_depth:50,token_budget:500}
+  const staged=embeddedLore(book,'card-v3')!
+  expect(studio.associationStatus(staged)).toEqual({eligible:1,disabled:1,blocked:3})
+  expect(staged.source.diagnostics).toContainEqual({path:'/entries/0/priority',reason:'inert-default'})
+  const {pins}=repo.writeLorebooks(state=>studio.attach(state,staged,[]))
+  const plan=studio.simulate({mode:'synthetic',pins,budget:4096,text:'beacon mast plank reef stern'})
+  expect(plan.trace.map(x=>x.reason).sort()).toEqual(['disabled','included','unsupported','unsupported','unsupported'])
+  expect(plan.trace.find(x=>x.reason==='included')?.order).toBe(10)
+  const output=studio.export({book:pins[0]!.book,revision:pins[0]!.revision,dialect:'card-v3'})
+  expect(JSON.parse(output.text!).entries[0]).toMatchObject(entry)
 })

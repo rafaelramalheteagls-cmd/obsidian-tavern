@@ -35,6 +35,27 @@ export function loreBudget(settings:LoreSettings|undefined,available:number){
   const share=Math.floor(room*budget.percent/100)
   return budget.cap>0?Math.min(share,budget.cap):share
 }
+// Runtime equivalence for legacy embedded card metadata at the pinned
+// SillyTavern converter. Keep the source fields intact for same-dialect export.
+export function inertEmbeddedLoreField(path:string,value:unknown,settings:{probability?:unknown;selectiveLogic?:unknown;group?:unknown}){
+  switch(path){
+    // The converter orders by insertion_order, not the card priority.
+    case 'card/priority':return typeof value==='number'&&Number.isFinite(value)
+    // The legacy top-level values are safe only when neutral or redundant
+    // with the effective extensions the converter actually reads.
+    case 'unmapped/probability':return value===100||typeof value==='number'&&Number.isFinite(value)&&value===settings.probability
+    case 'unmapped/selectiveLogic':return value===0||typeof value==='number'&&Number.isInteger(value)&&value===settings.selectiveLogic
+    case 'unmappedExtensions/weight':return typeof value==='number'&&Number.isFinite(value)&&
+      (settings.group===undefined||typeof settings.group==='string'&&!settings.group.trim())
+    case 'unmappedExtensions/displayIndex':return typeof value==='number'&&Number.isSafeInteger(value)&&value>=0
+    case 'unmappedExtensions/characterFilter':return value===null
+    // These spellings are not activation rules in the converter. The
+    // recognized snake-case exclude_recursion is still enforced.
+    case 'unmappedExtensions/excludeRecursion':case 'unmappedExtensions/linked':case 'unmappedExtensions/embedded':
+      return typeof value==='boolean'
+    default:return false
+  }
+}
 export type RuntimeLore={
   consent:string;pins:LorebookPin[];budget:number;used:number
   settings?:LoreSettings

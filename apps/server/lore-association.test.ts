@@ -30,7 +30,7 @@ test('import offers the embedded book, honors opt-out and pins it once on explic
   const story=JSON.stringify(repo.read())
   const card=bytes(v2Fixture())
   const skipped=await transfer.preview(owner,card)
-  expect(skipped.lorebook).toEqual({dialect:'card-v2',entries:1,diagnostics:expect.any(Array),existing:null})
+  expect(skipped.lorebook).toEqual({dialect:'card-v2',entries:1,diagnostics:expect.any(Array),existing:null,runtime:{eligible:0,disabled:0,blocked:1}})
   const plain=transfer.confirm(owner,{ticket:skipped.ticket,mode:'new'})
   expect(studio.catalog().books).toHaveLength(0)
   expect(pins(plain.id)).toBeUndefined()

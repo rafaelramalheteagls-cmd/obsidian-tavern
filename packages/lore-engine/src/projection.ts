@@ -1,5 +1,5 @@
 import {compileRegex,regexKey,regexScope,UnsupportedRegex,type LoreRegex} from './regex.ts'
-import {ensure,lorebookBindingLimit,lorebookEntryLimit,lorebookFileLimit,
+import {ensure,inertEmbeddedLoreField,lorebookBindingLimit,lorebookEntryLimit,lorebookFileLimit,
   type LorebookPin,type LorebookState} from '@tavern/core'
 
 export function valid(condition:unknown):asserts condition {
@@ -191,12 +191,13 @@ function project(value:unknown,bookBlocking:string[],bookDepth:number,chargeKeys
   const secondary=matchers(secondaryKeys,useRegex,caseSensitive,compile)
   const regex=!primary||!secondary
   const depthPlacement=target?.position==='at-depth'||target===null
+  const inertEmbedded=(path:string,item:unknown)=>!standaloneBag&&inertEmbeddedLoreField(path,item,settings)
   const blocking=[...bookBlocking,
     ...Object.keys(v).filter(name=>!entryFields.includes(name)),
     ...Object.keys(shared).filter(name=>!['comment','constant','selective'].includes(name)).map(name=>'shared/'+name),
-    ...Object.keys(card).filter(name=>!['name','case_sensitive'].includes(name)).map(name=>'card/'+name),
-    ...Object.entries(unmapped).filter(([name,item])=>!inertMetadata(name,item,depthPlacement,standaloneBag)).map(([name])=>'unmapped/'+name),
-    ...Object.entries(extensions).filter(([name,item])=>!inertMetadata(name,item,depthPlacement,false)).map(([name])=>'unmappedExtensions/'+name)]
+    ...Object.keys(card).filter(name=>!['name','case_sensitive'].includes(name)&&!inertEmbedded('card/'+name,card[name])).map(name=>'card/'+name),
+    ...Object.entries(unmapped).filter(([name,item])=>!inertMetadata(name,item,depthPlacement,standaloneBag)&&!inertEmbedded('unmapped/'+name,item)).map(([name])=>'unmapped/'+name),
+    ...Object.entries(extensions).filter(([name,item])=>!inertMetadata(name,item,depthPlacement,false)&&!inertEmbedded('unmappedExtensions/'+name,item)).map(([name])=>'unmappedExtensions/'+name)]
   const unknown=blocking.length>0
   const {blocking:rules,...advanced}=settingRules(settings)
   if(logic>3&&!rules.includes('settings/selectiveLogic'))rules.push('settings/selectiveLogic')

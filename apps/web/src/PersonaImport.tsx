@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {personaFields,sillyTavernPersonaImport,type PersonaImportReceipt} from '@tavern/contracts'
+import {personaDescriptionLimit,personaFields,sillyTavernPersonaImport,type PersonaImportReceipt} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
@@ -15,8 +15,10 @@ export function profileSettings(path:string,roots:Set<string>){
 
 export function personaError(error:unknown,t:Translator){
   if(error instanceof Error&&error.message==='persona-limits')
-    return t('Name exceeds 100 characters or description exceeds 6,000. Nothing was truncated.',
-      'Nome acima de 100 caracteres ou descrição acima de 6.000. Nenhum texto foi cortado.')
+    return t('Name exceeds 100 characters. Nothing was truncated.','Nome acima de 100 caracteres. Nenhum texto foi cortado.')
+  if(error instanceof Error&&error.message==='persona-description-limit')
+    return t('Description exceeds 32,768 characters. Nothing was truncated.',
+      'Descrição acima de 32.768 caracteres. Nenhum texto foi cortado.')
   return t('Invalid persona or import failed','Persona inválida ou falha na importação')
 }
 
@@ -45,8 +47,8 @@ export function characterLinks(descriptor:unknown){
 export async function importPersona(entry:Entry,image:File|undefined,t:Translator,cardId?:(avatar:string)=>string|undefined){
   const {key,name,descriptor,defaultPersona}=entry
   if(!object(descriptor))throw Error('persona-format')
-  if((typeof name==='string'&&name.length>100)||(typeof descriptor.description==='string'&&descriptor.description.length>6000))
-    throw Error('persona-limits')
+  if(typeof name==='string'&&name.length>100)throw Error('persona-limits')
+  if(typeof descriptor.description==='string'&&descriptor.description.length>personaDescriptionLimit)throw Error('persona-description-limit')
   const request=sillyTavernPersonaImport.parse({key,name,descriptor:JSON.stringify(descriptor),defaultPersona,avatar:null})
   personaFields.parse({name,description:descriptor.description??'',avatar:null,appearance:'',background:'',personality:'',privateNotes:''})
   const notes:string[]=[]
@@ -124,12 +126,22 @@ export function PersonaImport({t,refresh}:{t:Translator;refresh:()=>Promise<void
   async function pick(files:File[]){
     setBusy(true);setEntries([]);setAvatar(undefined);setMessage('');setIndex(0)
     try{
-      const json=files.filter(file=>/\.json$/i.test(file.name))
-      if(json.length!==1)throw Error()
-      const list=await readPersonas(json[0]!)
+      const sources=files.filter(file=>/\.(json|txt)$/i.test(file.name))
+      if(sources.length!==1)throw Error()
+      const source=sources[0]!
+      let list:Entry[]
+      if(/\.txt$/i.test(source.name)){
+        if(source.size>personaDescriptionLimit*3+3)throw Error('persona-description-limit')
+        const description=new TextDecoder('utf-8',{fatal:true}).decode(await source.arrayBuffer())
+        if(description.length>personaDescriptionLimit)throw Error('persona-description-limit')
+        if(!description.trim())throw Error('persona-format')
+        const name=source.name.slice(0,-4)
+        list=[{key:source.name,name,descriptor:{description},defaultPersona:false}]
+      }else list=await readPersonas(source)
       if(!list.length)throw Error()
-      setEntries(list);setImages(files.filter(file=>file!==json[0]))
-    }catch{setMessage(invalid)}finally{setBusy(false)}
+      setEntries(list);setImages(files.filter(file=>file!==source))
+    }catch(error){setMessage(error instanceof Error&&error.message==='persona-description-limit'?personaError(error,t):invalid)}
+    finally{setBusy(false)}
   }
   async function run(entry:Entry){
     setBusy(true)
@@ -143,10 +155,10 @@ export function PersonaImport({t,refresh}:{t:Translator;refresh:()=>Promise<void
   }
   return <details className="panel personaImport">
     <summary>{t('Import a SillyTavern persona','Importar uma persona do SillyTavern')}</summary>
-    <p>{t('Select the persona backup or settings.json together with matching images from User Avatars. The source default is used only if no local default exists.',
-      'Selecione o backup de personas ou settings.json junto com as imagens correspondentes de User Avatars. O padrão da origem só será usado se não houver padrão local.')}</p>
+    <p>{t('Select a UTF-8 TXT description, persona backup or settings.json together with matching images from User Avatars. The source default is used only if no local default exists.',
+      'Selecione uma descrição TXT em UTF-8, um backup de personas ou settings.json junto com as imagens correspondentes de User Avatars. O padrão da origem só será usado se não houver padrão local.')}</p>
     <label className="editorField">{t('Backup and avatars','Backup e avatares')}
-      <input type="file" multiple accept=".json,image/png,image/jpeg,image/webp" disabled={busy}
+      <input type="file" multiple accept=".json,.txt,text/plain,image/png,image/jpeg,image/webp" disabled={busy}
         onChange={event=>void pick(Array.from(event.target.files??[]))}/></label>
     {selected&&<>
       <label className="editorField">{t('Persona to import','Persona para importar')}

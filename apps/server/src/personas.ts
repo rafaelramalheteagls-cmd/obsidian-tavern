@@ -1,7 +1,7 @@
 import {decodePersona,sourceFingerprint} from './st-persona.ts'
 import type {PersonaImportReceipt} from '@tavern/contracts'
 import {randomUUID} from 'node:crypto'
-import {personaAction,savePersona,setPersonaDefault,type PersonaCard,type PersonaEditor,type PersonaLibrary} from '@tavern/contracts'
+import {personaAction,personaDescriptionLimit,savePersona,setPersonaDefault,type PersonaCard,type PersonaEditor,type PersonaLibrary} from '@tavern/contracts'
 import {ensure,type Persona,type PersonaFields,type PersonaRepository,type PersonaState,type Repository} from '@tavern/core'
 
 export class PersonaService {
@@ -92,6 +92,8 @@ export class PersonaService {
     })
   }
   save(input:unknown){
+    const description=(input as {fields?:{description?:unknown}}|null)?.fields?.description
+    ensure(typeof description!=='string'||description.length<=personaDescriptionLimit,'persona-description-limit')
     const {id,expectedRevision,fields,tags}=savePersona.parse(input)
     ensure(!!id===!!expectedRevision,'stale')
     if(fields.avatar)ensure(this.assetExists(fields.avatar),'unknown-asset')

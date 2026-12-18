@@ -287,10 +287,11 @@ export type CharacterEditor={character:CharacterCard;revision:CharacterRevision;
 export type CharacterSpeaker={name:string;firstMessage:string;revision:number;avatar:string|null}
 
 
+export const personaDescriptionLimit=32_768
 export const personaFields=z.strictObject({
   name:z.string().trim().min(1).max(100).refine(s=>!s.includes('\0')),
   avatar:characterAssetId.nullable(),
-  description:characterText,background:characterText,appearance:characterText,
+  description:z.string().max(personaDescriptionLimit).refine(s=>!s.includes('\0')),background:characterText,appearance:characterText,
   personality:characterText,privateNotes:characterText
 })
 export const savePersona=z.strictObject({
@@ -377,7 +378,7 @@ export type CardImportPreview={
   greetings:number;loreEntries:number;tags:string[];image:boolean;warnings:string[]
   duplicates:{id:string;revision:string;name:string;archived:boolean;match:'same-file'|'name'}[]
   // Embedded book that can be created (or reused by identical payload) and pinned on confirmation.
-  lorebook?:{dialect:'card-v2'|'card-v3';entries:number;diagnostics:{path:string;reason:string}[];existing:string|null}
+  lorebook?:{dialect:'card-v2'|'card-v3';entries:number;diagnostics:{path:string;reason:string}[];existing:string|null;runtime?:{eligible:number;disabled:number;blocked:number}|null}
 }
 export type CardExportPreview={ticket:string;filename:string;character:string;warnings:string[]}
 

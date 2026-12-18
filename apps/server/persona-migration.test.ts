@@ -70,7 +70,7 @@ test('uses only unambiguous character links and respects explicit choices and ca
 test('rejects malformed, excessive and unsafe data without partial writes',()=>{
   const {service}=setup()
   for(const patch of [{avatar:'b'.repeat(64)},{name:' '},{key:'../a'},{descriptor:'[]'},{descriptor:'{"__proto__":1}'},
-    {descriptor:JSON.stringify({description:'d'.repeat(6001)})},{descriptor:'['.repeat(50)+']'.repeat(50)}])
+    {descriptor:JSON.stringify({description:'d'.repeat(32_769)})},{descriptor:'['.repeat(50)+']'.repeat(50)}])
     expect(()=>service.importSillyTavern({...input,...patch})).toThrow()
   expect(service.list().personas).toHaveLength(0)
   expect(service.importSillyTavern({...input,descriptor:'{"position":2,"script":"bad"}'}).warnings).toEqual(['filtered','position'])
@@ -209,4 +209,35 @@ test('links an initially unbound imported session once and never replaces a pinn
     expect(app.view(branch).persona?.revision.id).toBe(a.revision)
     expect(app.view(branch).history).toEqual(initial.history)
   }
+})
+
+
+test('long persona import preserves exact Unicode, line endings and older revisions; wire budgets still apply',()=>{
+  const {service,repo,app}=setup()
+  const text='VFI persona 🌙\r\n'+'Cartógrafa do cais.\r\n'.repeat(550)
+  expect(text.length).toBeGreaterThan(10_121)
+  const source={...input,descriptor:JSON.stringify({description:text}),avatar:null}
+  const first=service.importSillyTavern(source)
+  const revision=repo.readPersonas().personaRevisions[first.revision!]!
+  expect(revision.fields.description).toBe(text)
+  const branch=app.createSession('owner',{key:'long-vfi',title:'Long VFI',presetFree:true})
+  const attempt=app.execute('owner',{op:'begin',key:'long-begin',mode:'normal',guard:app.view(branch).guard,text:'Look around.'})
+  const context=app.context('owner',attempt)
+  const native=plan(context,80_000,128)
+  expect(native.messages.filter(x=>x.content.includes(text))).toHaveLength(1)
+  expect(()=>plan(context,512,128)).toThrow('context-overflow')
+  const preset=literalPreset(),binding={preset:preset.preset,revision:preset.id,order:'main',strategy:'native'} as const
+  const bound=plan({...context,preset,configuration:{...context.configuration!,preset:binding}},80_000,128)
+  expect(bound.messages.filter(x=>x.content.includes(text))).toHaveLength(1)
+  const atLimit='x'.repeat(32_768)
+  const latest=service.save({id:revision.persona,expectedRevision:revision.id,fields:{...revision.fields,description:atLimit},tags:[]})
+  expect(latest.revision.fields.description).toBe(atLimit)
+  expect(service.importSillyTavern(source).revision).toBe(latest.revision.id)
+  expect(repo.readPersonas().personaRevisions[revision.id]?.fields.description).toBe(text)
+  expect(()=>service.importSillyTavern({...source,key:'oversize.txt',descriptor:JSON.stringify({description:atLimit+'x'})}))
+    .toThrow('persona-description-limit')
+  const long={...context,persona:{revision:latest.revision,source:'session' as const}}
+  expect(()=>plan(long,80_000,128)).toThrow('message-limit')
+  const oversized=plan({...long,preset,configuration:{...context.configuration!,preset:binding}},80_000,128)
+  expect(oversized.diagnostics).toContainEqual({code:'message-limit',severity:'blocked'})
 })
