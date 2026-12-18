@@ -59,11 +59,12 @@ test('scope checks paid consent, session, operation and both remaining budgets',
   access.reserve('one',profile.id,'normal',100)
   expect(access.status('one')).toBeNull()
 })
-test('restart restores remembered limits; a fresh pairing without a grant uses the standing default',()=>{
+test('restart restores remembered limits and never widens limited or disconnected access to the standing default',()=>{
   const {access,input,profile,fresh}=setup()
   access.activate('one',input)
   const other=fresh();other.pair('other')
-  expect(other.status('other')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
+  // The limited grant was not remembered: a restart pauses instead of granting unlimited access.
+  expect(other.describe('other')).toEqual({scope:null,reason:'revoked'})
   access.activate('one',{...input,settings:{...input.settings,remember:true}})
   access.reserve('one',profile.id,'normal',600)
   const restored=fresh()
@@ -72,7 +73,20 @@ test('restart restores remembered limits; a fresh pairing without a grant uses t
   expect(restored.status('new')).toMatchObject({remaining:1,available:600})
   restored.revoke()
   const end=fresh();end.pair('last')
-  expect(end.status('last')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
+  expect(end.describe('last')).toEqual({scope:null,reason:'revoked'})
+})
+test('an explicit disconnect survives a restart until the owner connects again',()=>{
+  const {access,input,fresh}=setup()
+  const unlimited={...input,settings:{...input.settings,requests:null,tokens:null,minutes:null,operations:[...operations]}}
+  access.activate('one',unlimited)
+  const first=fresh();first.pair('first')
+  expect(first.status('first')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
+  first.revoke()
+  const second=fresh();second.pair('second')
+  expect(second.describe('second')).toEqual({scope:null,reason:'revoked'})
+  second.activate('second',unlimited)
+  const third=fresh();third.pair('third')
+  expect(third.status('third')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
 })
 test('an isolated validation root cannot enable persistent access',()=>{
   const {dir,input,fresh}=setup()
@@ -94,8 +108,9 @@ test('persistent ordinary access has explicit unlimited limits and preserves exa
   expect(restored.status('new')).toEqual(scope)
   profiles.save({...profile,model:'changed-model'})
   expect(restored.describe('new')).toEqual({scope:null,reason:'profile-changed'})
+  // An explicit grant ended by a profile change stays paused across a restart.
   const disconnected=fresh();disconnected.pair('later')
-  expect(disconnected.status('later')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
+  expect(disconnected.describe('later')).toEqual({scope:null,reason:'revoked'})
 })
 
 test('restores the exact remaining limits and permissions from a pre-hotfix v4 record',()=>{
@@ -126,7 +141,8 @@ test('phase 2.4 pairing ignores an otherwise valid remembered grant in the legac
   renameSync(join(dir,'live-access.v4.dpapi'),legacy)
   const restored=fresh()
   restored.pair('new')
-  expect(restored.status('new')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
+  // The legacy grant is not adopted, and its owner-chosen limits do not widen to the standing default.
+  expect(restored.describe('new')).toEqual({scope:null,reason:'revoked'})
   expect(existsSync(legacy)).toBe(true)
 })
 

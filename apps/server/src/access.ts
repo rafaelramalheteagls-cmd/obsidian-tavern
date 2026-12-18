@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync,readFileSync,renameSync,unlinkSync,writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { accessScope,activation,type Access,type AccessReason,type AccessState,type Catalog } from '@tavern/contracts'
+import { accessScope,activation,operations,type Access,type AccessReason,type AccessState,type Catalog } from '@tavern/contracts'
 import { ensure } from '@tavern/core'
 import { hash } from './index.ts'
 import type { Profiles } from './profiles.ts'
@@ -26,10 +26,15 @@ export class OwnerAccess {
   // A ready profile is connected by default, like SillyTavern. Only an explicit disconnect pauses it.
   private paused=false
   private file:string
+  // Holds no secret. While present, a restart never brings back unlimited standing access on its own:
+  // it records an explicit disconnect, or owner-chosen limits that must not widen after a restart.
+  private pauseFile:string
   private restricted:boolean
   constructor(private root:string,private profiles:Profiles,private now=Date.now) {
     // Earlier grants did not cover the campaign/session workflow. Preserve their files and require fresh consent.
     this.file=join(root,'live-access.v4.dpapi')
+    this.pauseFile=join(root,'live-access.paused')
+    if(existsSync(this.pauseFile)){this.paused=true;this.reason='revoked'}
     this.restricted=['owner-validation.json','owner-validation.lock','first-nim-attempt.lock','second-nim-streaming.lock']
       .some(name=>existsSync(join(root,name)))
   }
@@ -56,7 +61,7 @@ export class OwnerAccess {
   }
   revoke(reason:AccessReason='revoked'){
     // Ending owner-chosen limits pauses access instead of silently widening it to the unlimited default.
-    if(reason==='revoked'||this.current&&!this.current.standing)this.paused=true
+    if(reason==='revoked'||this.current&&!this.current.standing)this.pause(true)
     this.current=undefined
     this.reason=reason
     if(existsSync(this.file))unlinkSync(this.file)
@@ -98,6 +103,11 @@ export class OwnerAccess {
     this.reason='not-enabled'
     return structuredClone(scope)
   }
+  private pause(persist:boolean){
+    this.paused=persist
+    if(persist)writeFileSync(this.pauseFile,'',{mode:0o600})
+    else if(existsSync(this.pauseFile))unlinkSync(this.pauseFile)
+  }
   private profileHash({credentialRef,provisioned,...profile}:Saved){return hash(profile)}
   describe(owner:string):AccessState {
     const scope=this.status(owner)
@@ -114,7 +124,10 @@ export class OwnerAccess {
     ensure(p.auth!=='required'||present,'credential-unavailable')
     ensure(consent===(settings.billing==='paid'?'approve-charges':'confirmed-free'),'forbidden')
     ensure(settings.tokens===null||settings.tokens>p.maxOutput,'context-overflow')
-    this.revoke();this.paused=false
+    this.revoke();this.pause(false)
+    // A grant with limits keeps the marker so that a restart pauses instead of falling back to unlimited access.
+    const limited=settings.requests!==null||settings.tokens!==null||settings.minutes!==null||operations.some(op=>!settings.operations.includes(op))
+    if(limited)writeFileSync(this.pauseFile,'',{mode:0o600})
     const scope={...settings,consent,version:randomUUID(),profileId:p.id,expires:settings.minutes===null?null:this.now()+settings.minutes*60000,
       remaining:settings.requests,available:settings.tokens}
     this.save({scope,binding:this.binding(p),profileHash:this.profileHash(p)})
