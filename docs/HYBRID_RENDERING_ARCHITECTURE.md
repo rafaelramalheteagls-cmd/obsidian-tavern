@@ -1,6 +1,6 @@
 # Hybrid message rendering
 
-OBS-014.3B.2 · Proposed for review · Design only · [Task](coordination/tasks/OBS-014.3B.2.md)
+OBS-014.3B.2 · Proposed for review · Design only · [Task](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/tasks/OBS-014.3B.2.md)
 
 ## Product direction and staged scope
 The [owner compatibility principles](research/PRODUCT_COMPATIBILITY_PRINCIPLES.md) and [broad CSS policy](research/CSS_COMPATIBILITY_POLICY.md) govern this design. All narrow allowlists, fixed frame counts, size limits and fallback rules below are initial experimental gates, not permanent product restrictions. Target broad modern CSS and passive HTML parity; expand through evidence-driven tests, including custom properties, selectors, animation, SVG and responsive layouts. Prefer automatic classification and scoped reusable consent over repeated prompts. Do not force OMP conversion. Measure frame sizing, scrolling and caps against representative presets before adopting defaults. Future programmable prompt/response hooks are separate from display projection; preserve original revisions and do not grant renderer prompt authority. See [Prompt Organizer research](research/PROMPT_ORGANIZER.md). No production activation authorized.
@@ -14,7 +14,7 @@ Keep narrative and native OMP in React. For existing presets that supply their o
 | Sanitized nodes in Shadow DOM | Direct node insertion, natural height, integrated focus, cheaper updates | Styles can inherit across the boundary. Shadow DOM shares document authority, resource policy and event paths. A missed active sink runs in the app's security context. Closed roots add no security boundary. |
 | Opaque document with empty sandbox permissions | A separate document confines selectors and IDs. Origin isolation and disabled scripts limit damage from a missed rule. | Still permits some requests and self-navigation unless independently prevented. Requires safe serialization, bounded frames, internal scrolling and focus tests. No DOM access for parent measurement. |
 
-The second option buys containment for arbitrary preset structure. Keep the [native proposal](INTERFACE_RENDERING_DESIGN.md) for known schemas and as the low-cost path. If containment or usability fails, keep literal fallback. Do not silently switch to same-document HTML.
+The second option buys containment for arbitrary preset structure. Keep the [native proposal](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/INTERFACE_RENDERING_DESIGN.md) for known schemas and as the low-cost path. If containment or usability fails, keep literal fallback. Do not silently switch to same-document HTML.
 
 ## Local integration and trust
 
@@ -71,7 +71,7 @@ The [web manifest](../apps/web/package.json) declares none of these candidates. 
 | DOMPurify 3.4.2 | Reference lock MPL-2.0 OR Apache-2.0, optional @types/trusted-types ^2.0.7. Useful for DOM allowlisting, but raw browser parsing cannot meet the pre-fetch guarantee by assumption. Adds a DOM round trip and leaves CSS/resource checks separate. Omit from the initial candidate. No workspace package found. |
 | PostCSS 8.5.34 | Installed MIT via Vite 8.4.2, locked nanoid 3.3.20, picocolors 1.1.1 and source-map-js 1.3.0. Structural rules and declarations only. Require dedicated selector and value grammars before use. No verified local selector/value parser pair. Build availability grants no runtime approval. |
 
-No current advisory clearance, full license review, offline reinstall or bundle measurements. [Research](research/REFERENCE_INDEX.md), [findings](research/OBS-RES-002-renderer-findings.md), [lifecycle](research/OBS-RES-002-renderer-lifecycle-addendum.md) and [candidates](research/OBS-RES-002-architecture-candidates.md) inform these choices. The documented upstream application advisory does not establish package safety.
+No current advisory clearance, full license review, offline reinstall or bundle measurements. [Research](research/REFERENCE_INDEX.md), [findings](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/research/OBS-RES-002-renderer-findings.md), [lifecycle](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/research/OBS-RES-002-renderer-lifecycle-addendum.md) and [candidates](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/research/OBS-RES-002-architecture-candidates.md) inform these choices. The documented upstream application advisory does not establish package safety.
 
 Each stage needs separate dispatch. Targets below are unmeasured.
 

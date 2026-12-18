@@ -1,2 +1,0 @@
-# OBS-004 review
-Reviewed a2e95bd85e472def12deb4d5e74d10c9972aa640 against 0f4bc9d. Numeric quick settings, explicit saves and recovery, exact synthetic payload and precedence tests; no backend/dependency edits. Reported Windows 269 Vitest + 34 Playwright passes, 15 repeated probes; 8 captures. No independent test execution or complete visual audit. Linux, physical mobile, atomic cross-window writes, real provider/TLS remain unverified. Owner approved merge via PR #4 at 0b594849f3d11b8d59eb6dfa9082bc43d858a73d.

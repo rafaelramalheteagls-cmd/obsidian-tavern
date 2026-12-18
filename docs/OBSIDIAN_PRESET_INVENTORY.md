@@ -97,4 +97,4 @@ Reproduce the audit with the pinned project Node installation from the repo root
 & .\.tools\node_modules\node-win-x64\bin\node.exe --import tsx --import ./test/child-guard.ts scripts/audit-obsidian-preset.mts references/Obsidian-v0.9.9.7-Epistemic-Integrity-Universal.json
 ```
 
-[Phase 3 architecture](PHASE_3_ARCHITECTURE.md)
+[Phase 3 architecture](PRESET_ARCHITECTURE.md)

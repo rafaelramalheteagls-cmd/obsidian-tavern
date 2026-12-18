@@ -1,6 +1,6 @@
 # Test strategy
 
-**Evidence catalog.** Phase 0 defined these checks. The [Phase 1 report](PHASE_1_REPORT.md) records the executed offline subset and remaining work. A green result from another project cannot satisfy it.
+**Evidence catalog.** Phase 0 defined these checks. The [Phase 1 report](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_1_REPORT.md) records the executed offline subset and remaining work. A green result from another project cannot satisfy it.
 
 ## Test layers
 
@@ -41,6 +41,6 @@ No silent golden rewrites. Review changed outputs and add a regression for each 
 
 T02, T04 and T06 cover length limits, interrupted transport, retained private text, refusal when retention is off, explicit discard, edit, validation, acceptance, continuation and stale decisions. Check no prefix or effects are duplicated. Exercise Disabled reasoning with separate synthetic fields. T08 covers English and Brazilian Portuguese on desktop and narrow layouts. Real providers belong to a separately approved Phase 1.1.
 
-## Development workflow for every UI phase
+## Visual checks for UI changes
 
-Use an isolated data root, synthetic content and deterministic offline providers. Run the complete regression suite. Capture native PNGs of the running application with Playwright, including desktop 1920 × 1080 and mobile 390 × 844, both locales and relevant idle, active, error and recovery states. Inspect the images. Never include tokens, private data or pairing links. Keep defects visible and document them. Under docs/evidence/phase-X/ create INDEX.md with filename, feature, viewport, state, reproduction steps and limitations per capture. Link the index and captures from the phase report and check every link. Package only allowlisted public review artifacts. A UI phase cannot be marked ready for review without actual screenshots or an explicit description of the capture blocker, affected screens and outstanding work.
+Use an isolated data root, synthetic content and deterministic offline providers. For meaningful UI changes, check the running application with Playwright at desktop (1920 × 1080) and mobile (390 × 844) sizes, in both locales and the relevant idle, active, error and recovery states. Never capture tokens, private data or pairing links. Screenshots are a verification aid, not a required deliverable; do not commit them unless a change specifically needs a reference image.

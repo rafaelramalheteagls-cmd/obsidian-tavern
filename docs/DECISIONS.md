@@ -141,11 +141,11 @@ Extend the existing validated workspace preference document with allowlisted typ
 
 ## 2026-12-10 · Phase 3.1 native preset boundary
 
-Store preset heads and immutable full module/order snapshots in a separate SQLite aggregate. Bind exact revisions through existing campaign metadata and immutable session configurations. Keep the current planner and provider authorization path in place. The supplied Obsidian source is staged as bounded inert data and is excluded from the repository commit. Compatibility and Native planning share identifiers, orders and provider-independent output contracts. Defer macro evaluation, OMP parsing, React rendering and narrative effects to their named increments. [Phase 3 architecture](PHASE_3_ARCHITECTURE.md)
+Store preset heads and immutable full module/order snapshots in a separate SQLite aggregate. Bind exact revisions through existing campaign metadata and immutable session configurations. Keep the current planner and provider authorization path in place. The supplied Obsidian source is staged as bounded inert data and is excluded from the repository commit. Compatibility and Native planning share identifiers, orders and provider-independent output contracts. Defer macro evaluation, OMP parsing, React rendering and narrative effects to their named increments. [Phase 3 architecture](PRESET_ARCHITECTURE.md)
 
 ## 2026-12-10 · Phase 3.6 model revisions and context allocation
 
-Store model capability and policy revisions in an atomic host-only document beside connection settings. Pins point to immutable revisions. Explicit session changes reuse the existing immutable configuration and attempt records. Keep credential binding and dispatch authority on the connection. Apply provider and model caps before accepting settings, projected messages and budgets. Count the final message sequence with a labeled estimator. Preserve the legacy path unless the owner selects a model profile or optional budget policy. Allow Adaptive omission of an authored optional module only when it is literal, nonstructural and independent. [Phase 3.6 report](PHASE_3_6_BUDGET_REPORT.md)
+Store model capability and policy revisions in an atomic host-only document beside connection settings. Pins point to immutable revisions. Explicit session changes reuse the existing immutable configuration and attempt records. Keep credential binding and dispatch authority on the connection. Apply provider and model caps before accepting settings, projected messages and budgets. Count the final message sequence with a labeled estimator. Preserve the legacy path unless the owner selects a model profile or optional budget policy. Allow Adaptive omission of an authored optional module only when it is literal, nonstructural and independent. [Phase 3.6 report](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_3_6_BUDGET_REPORT.md)
 
 ## 2026-12-11 · Phase 3.8 presentation and comparison
 
@@ -153,13 +153,13 @@ Keep Unified as the default OMP appearance. Persist Immersive in the existing wo
 
 Keep comparison on the guarded read-only Inspector path. Compare canonical and projected messages independently and label moves separately from content or role changes. Expose macro operation metadata, per-side budget shape and OMP contracts without promoting any comparison to a stored attempt. Keep the existing retention limits.
 
-Run the Windows start script with the pinned Node executable. The launcher checks the executable version and bypasses the package-manager script runner for app start. Keep setup and installation as explicit steps. The owner validation command uses an exclusive directory and the pinned source hash, with a synthetic campaign and the default offline connection state. [Consolidation report](PHASE_3_8_CONSOLIDATION_REPORT.md)
+Run the Windows start script with the pinned Node executable. The launcher checks the executable version and bypasses the package-manager script runner for app start. Keep setup and installation as explicit steps. The owner validation command uses an exclusive directory and the pinned source hash, with a synthetic campaign and the default offline connection state. [Consolidation report](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_3_8_CONSOLIDATION_REPORT.md)
 
 ## 2026-12-11 · Paired connection and credential setup
 
 Accept a new API key only in a dedicated, bounded, paired same-origin submission. Return connection metadata and vault presence only. Preserve DPAPI CurrentUser protection, the existing profile and destination entropy, and the optional recovery script. Save encrypted changes atomically and invalidate the selected profile's live grant and pending approval on credential mutation. Require the old binding to be deleted before changing the base URL.
 
-Allow saving a connection with an empty model while preparing or fetching its model ID. Chat review, authorization and dispatch require an explicit model. Use independent, expiring approvals for testing the models endpoint and fetching its model list. Both reuse the existing destination validation and transport with no inference. [API Connections hotfix](PHASE_3_API_USABILITY_HOTFIX.md)
+Allow saving a connection with an empty model while preparing or fetching its model ID. Chat review, authorization and dispatch require an explicit model. Use independent, expiring approvals for testing the models endpoint and fetching its model list. Both reuse the existing destination validation and transport with no inference. [API Connections hotfix](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_3_API_USABILITY_HOTFIX.md)
 
 ## 2026-12-11 · Ordinary Connect and optional limits
 
@@ -167,17 +167,17 @@ The Connect action authorizes the saved profile after explicit billing consent. 
 
 Use the existing DPAPI v4 record and validate its stored counters and settings on pairing. Keep matching legacy finite limits, expiry, operations and billing consent intact. Persist new access only after the owner opts into restart restoration. Disconnect removes the remembered authorization, and bound profile or credential changes require fresh consent.
 
-Show connection state in the chat header and keep optional limits and per-message review in the advanced panel. Store the exposed reasoning choice as a Generation preference. Older records retain their prior transient reasoning choice until the owner sets the new preference. [Live Access hotfix](PHASE_3_LIVE_ACCESS_USABILITY_HOTFIX.md)
+Show connection state in the chat header and keep optional limits and per-message review in the advanced panel. Store the exposed reasoning choice as a Generation preference. Older records retain their prior transient reasoning choice until the owner sets the new preference. [Live Access hotfix](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_3_LIVE_ACCESS_USABILITY_HOTFIX.md)
 
 ## 2026-12-11 · Stream envelopes and tracker completion
 
 Use a separate 4 MiB SSE envelope limit because per-event metadata can exhaust 1 MiB during an ordinary stream. Keep 1 MiB for JSON, keep the frame, event, response-content and deadline bounds, and retain safe visible partials for explicit review. A bound failure continues to prevent automatic publication.
 
-Allow explicit completion of one deterministically located missing category, and validate the whole assembled response. A bounded wrapper correction can separate otherwise valid Continuity records. Keep the provider-visible patch, preserve the previous revision and decline repair when it would leave duplicate exact facts. [Phase 3.9 report](PHASE_3_9_RELIABILITY_POLISH_REPORT.md)
+Allow explicit completion of one deterministically located missing category, and validate the whole assembled response. A bounded wrapper correction can separate otherwise valid Continuity records. Keep the provider-visible patch, preserve the previous revision and decline repair when it would leave duplicate exact facts. [Phase 3.9 report](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_3_9_RELIABILITY_POLISH_REPORT.md)
 
 ## 2026-12-15 · Local draft spelling (OBS-010.1)
 
-Use a disposable browser worker with nspell and separate local VERO and SCOWL dictionaries. The feasibility probe ruled out eager expansion of the full Brazilian Portuguese dictionary. Select relevant affix roots for this draft at runtime and disclose reduced suggestion coverage. Accept cold starts in exchange for releasing the draft and vocabulary after each check. Keep protected words in tab memory. No host proofreading API, provider or preference writes. [Measurements and redistribution terms](coordination/reports/codex/OBS-010.1-report.md)
+Use a disposable browser worker with nspell and separate local VERO and SCOWL dictionaries. The feasibility probe ruled out eager expansion of the full Brazilian Portuguese dictionary. Select relevant affix roots for this draft at runtime and disclose reduced suggestion coverage. Accept cold starts in exchange for releasing the draft and vocabulary after each check. Keep protected words in tab memory. No host proofreading API, provider or preference writes. [Measurements and redistribution terms](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/reports/codex/OBS-010.1-report.md)
 
 ## 2026-12-15 · Manual chat memory (OBS-011)
 
@@ -187,25 +187,25 @@ Compile an eligible entry as a single literal state block outside history placem
 
 ## 2026-12-16 · Reuse accepted chat history renders (OBS-012)
 
-Reuse the accepted message elements while the view, controls and rendering inputs are stable. The controlled composer still updates immediately, and message actions invoke the current committed handlers so branch and generation guards remain in effect. The browser probe measured the change with the existing built app, pairing flow and a 1,000-message synthetic session. [OBS-012 report](coordination/reports/codex/OBS-012-report.md)
+Reuse the accepted message elements while the view, controls and rendering inputs are stable. The controlled composer still updates immediately, and message actions invoke the current committed handlers so branch and generation guards remain in effect. The browser probe measured the change with the existing built app, pairing flow and a 1,000-message synthetic session. [OBS-012 report](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/reports/codex/OBS-012-report.md)
 
 ## 2026-12-16 · Lorebook Studio (OBS-013.2)
 
 SQLite schema 6 adds a local library with normalized documents and immutable revisions. Each entry has an internal UUID independent of format IDs and position. An edit or historical revert preserves entry identity. A reviewed replacement matches explicit format IDs within the same dialect and assigns fresh IDs to entries without a match. Separate imports always receive new internal IDs. Archive updates a guarded library record and retains all revisions in the database and backups.
 
-The Studio uses the existing 256 KiB World Info adapter for native standalone authoring, import, extraction and export. Imports require review and confirmation. The server discards the incoming bytes after staging the sanitized model. New entries start with disabled intent and order zero. Exports disclose sanitization and conversion losses, and fill missing fields with documented defaults after review. Character and session revisions each carry their own ordered list of exact library pins. New sessions begin without pins, and session configuration changes retain manual memory through existing lineage. The prompt compiler has no Lorebook Studio input. [Task specification](coordination/tasks/OBS-013.2.md)
+The Studio uses the existing 256 KiB World Info adapter for native standalone authoring, import, extraction and export. Imports require review and confirmation. The server discards the incoming bytes after staging the sanitized model. New entries start with disabled intent and order zero. Exports disclose sanitization and conversion losses, and fill missing fields with documented defaults after review. Character and session revisions each carry their own ordered list of exact library pins. New sessions begin without pins, and session configuration changes retain manual memory through existing lineage. The prompt compiler has no Lorebook Studio input. [Task specification](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/tasks/OBS-013.2.md)
 
 ## 2026-12-16 · Isolated display regex experiments (OBS-014.2A)
 
 Keep the synthetic display service internal to apps/server. Reuse the inert compatibility projection. Only a disposable Node 24 worker compiles and matches a restricted Unicode expression. A single host lane owns admission, a three-job FIFO, cancellation and an absolute batch deadline including queue and startup. The parent waits for exit before committing output or starting another worker. No synchronous fallback, dynamic scripts, new packages or persistent state.
 
-The worker receives only bounded text, patterns, flags and replacement tokens. Its environment and runtime arguments are empty. This isolates blocking computation but still shares process memory and native runtime failure modes. Heap and stack limits cannot guarantee process survival or real-time termination. Review stronger process containment before expanding the grammar or accepting live workloads. Actual display integration requires separately authorized consent and trusted revision binding. Prompt execution remains outside the profile. [Task specification](coordination/tasks/OBS-014.2A.md)
+The worker receives only bounded text, patterns, flags and replacement tokens. Its environment and runtime arguments are empty. This isolates blocking computation but still shares process memory and native runtime failure modes. Heap and stack limits cannot guarantee process survival or real-time termination. Review stronger process containment before expanding the grammar or accepting live workloads. Actual display integration requires separately authorized consent and trusted revision binding. Prompt execution remains outside the profile. [Task specification](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/tasks/OBS-014.2A.md)
 
 ## 2026-12-16 · Disposable regex child process (OBS-014.2A.1)
 
 Supersedes the OBS-014.2A worker transport. Both synthetic profiles now share one Node 24 child implementation and one bounded host queue. The host launches its own executable directly with fixed arguments, no shell, an empty requested environment, restricted file reads, string code generation disabled and interpreted regular expressions. It sends one bounded JSON request on stdin and accepts one validated reply only after a clean close. Timeout or cancellation discards the result and requests termination. The slot remains occupied until close, including after a failed kill.
 
-A separate process isolates a native crash and permits broader JavaScript syntax. The v1 contract keeps its conservative limits. The opt-in synthetic v2 profile admits the pinned display workload with independent limits for admission, scan, trim, output and transport. [Dispatch](coordination/tasks/OBS-014.2A.1.md). No runtime integration or new dependency.
+A separate process isolates a native crash and permits broader JavaScript syntax. The v1 contract keeps its conservative limits. The opt-in synthetic v2 profile admits the pinned display workload with independent limits for admission, scan, trim, output and transport. [Dispatch](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/tasks/OBS-014.2A.1.md). No runtime integration or new dependency.
 
 Windows process termination and Node permissions do not establish a hard memory or real-time guarantee. V8 heap settings do not cover all native allocations. No Windows Job Object or OS sandbox is installed. Reassess OS-enforced resource limits, trusted revision binding, explicit consent and safe inert rendering before considering real workloads. Prompt permission remains independent.
 
@@ -213,7 +213,7 @@ Windows process termination and Node permissions do not establish a hard memory 
 
 Keep the existing dependency-free wrapper and test runner. Bootstrap compares explicit dispatch inputs with local Git state and never uses task prose as authority. Record the branch, commit and tree at both ends of verification. Point full evidence at the latest started run so an incomplete replacement run cannot silently fall back to an earlier result. Review accepts exact clean tested identity and allows a single explicitly named, documentation-only handoff commit restricted to the task report and current state.
 
-Provenance uses local Git and ignored run records. It does not attest to every transient working-tree state or to tampering with local evidence. Keep structured counts and run identity in the manifest, and omit raw reporter data and host paths. [Task specification](coordination/tasks/OBS-OPT-002.md)
+Provenance uses local Git and ignored run records. It does not attest to every transient working-tree state or to tampering with local evidence. Keep structured counts and run identity in the manifest, and omit raw reporter data and host paths. [Task specification](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/tasks/OBS-OPT-002.md)
 
 ## 2026-12-17 · Inert Regex Studio revisions (OBS-014.2B.1)
 
@@ -223,7 +223,7 @@ Prompt guards read original source metadata, so replacing the imported array wou
 
 ## 2026-12-17 · Proposed interface rendering architecture (OBS-014.3B.1)
 
-Reuse the bounded OMP parser, registry and fixed React elements for recognized presentation needs. Keep unsupported source visible as literal text and report compatibility losses. An isolated synthetic fixture evaluates the layout with no packaged entry point. Runtime and HTML activation remain subject to the existing security policy. [Interface rendering proposal](INTERFACE_RENDERING_DESIGN.md)
+Reuse the bounded OMP parser, registry and fixed React elements for recognized presentation needs. Keep unsupported source visible as literal text and report compatibility losses. An isolated synthetic fixture evaluates the layout with no packaged entry point. Runtime and HTML activation remain subject to the existing security policy. [Interface rendering proposal](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/INTERFACE_RENDERING_DESIGN.md)
 
 ## 2026-12-17 · Hybrid rendering candidate (OBS-014.3B.2)
 
@@ -231,16 +231,28 @@ Retain narrative and native OMP. Evaluate opaque sandbox documents for passive p
 
 ## 2026-12-17 · Passive panel feasibility (OBS-014.3B.3A)
 
-Keep opaque semantic fixtures as the next candidate pending owner approval. Chromium blocked inline CSS and attempted navigation even for a fragment. Require separate review of styled delivery while retaining broad CSS as the goal. [Evidence and proposed pins](HYBRID_RENDERING_FEASIBILITY.md)
+Keep opaque semantic fixtures as the next candidate pending owner approval. Chromium blocked inline CSS and attempted navigation even for a fragment. Require separate review of styled delivery while retaining broad CSS as the goal. [Evidence and proposed pins](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/HYBRID_RENDERING_FEASIBILITY.md)
 
 ## 2026-12-17 · Semantic islands experiment (OBS-014.3B.3B)
 
-Pin parse5 7.1.2 with entities 4.5.0 for an isolated worker only. Share one checked projection between DOM construction and opaque sandbox experiments. Keep narrative in React. Neither adapter is selected for production. Changes to parser versions require rechecking the tokenizer API, notices, limits and browser equivalence. [Revised scope](coordination/tasks/OBS-014.3B.3B.md)
+Pin parse5 7.1.2 with entities 4.5.0 for an isolated worker only. Share one checked projection between DOM construction and opaque sandbox experiments. Keep narrative in React. Neither adapter is selected for production. Changes to parser versions require rechecking the tokenizer API, notices, limits and browser equivalence. [Revised scope](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/tasks/OBS-014.3B.3B.md)
 
 ## 2026-12-17 · CSS feasibility (OBS-014.3B.4A)
 
-Use CSSTree 3.1.0 with the locked source-map-js 1.3.0 for the isolated test only. Structural selector and value checks justify its larger measured bundle over PostCSS core. Shadow CSSOM worked under the host CSP. The frame remains semantic-only. No production parser, backend or permanent CSS restrictions selected. [Evidence](evidence/obs-014.3b.4a/INDEX.md)
+Use CSSTree 3.1.0 with the locked source-map-js 1.3.0 for the isolated test only. Structural selector and value checks justify its larger measured bundle over PostCSS core. Shadow CSSOM worked under the host CSP. The frame remains semantic-only. No production parser, backend or permanent CSS restrictions selected. [Evidence](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/evidence/obs-014.3b.4a/INDEX.md)
 
 ## 2026-12-17 · Experimental CSS worker (OBS-014.3B.4B)
 
-Use pinned CSSTree 3.1.0 in the existing isolated projection worker, with mdn-data 2.12.2 and locked source-map-js 1.3.0. Explicit snapshot-bound CSS grants enable checked serialization into Shadow adopted sheets and inline CSSOM properties. Retain the semantic frame and unchanged host CSP. Limits are provisional. No production selection. [Evidence](evidence/obs-014.3b.4b/INDEX.md)
+Use pinned CSSTree 3.1.0 in the existing isolated projection worker, with mdn-data 2.12.2 and locked source-map-js 1.3.0. Explicit snapshot-bound CSS grants enable checked serialization into Shadow adopted sheets and inline CSSOM properties. Retain the semantic frame and unchanged host CSP. Limits are provisional. No production selection. [Evidence](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/evidence/obs-014.3b.4b/INDEX.md)
+
+## Product direction carried from the pre-v5 coordination log
+
+Process and merge records were retired with Lean v5; these product decisions remain in force unless the roadmap supersedes them.
+
+- Tavern + Studio is the product shape: chat-first shell with retractable tools. TavernStudio is a UX reference for interaction concepts only, never copied code, assets or runtime.
+- The scene dashboard is a read-only viewer of accepted active-branch reports until authoritative world state exists; it never promotes private knowledge into a public world report.
+- Chat Markdown uses a conservative sanitized subset; full Markdown compatibility is not claimed.
+- Android and desktop packaging follow the World and Memory engines, with a shared core and mobile UI and no platform-specific coupling. Packaging runtime is not yet chosen.
+- Creator tools (character, NPC, lorebook, persona, world) reuse per-task auxiliary authorization and require human review before publication.
+- Compatibility work proceeds in bounded slices against the pinned SillyTavern reference; imported structures stay inert until explicitly enabled and surface conversion losses.
+- Local upstream references live under the ignored `.tools/references` root at pinned commits, for read-only research only ([reference library](research/REFERENCE_LIBRARY.md)).

@@ -60,11 +60,11 @@ DeepSeek's direct API documents programmatic use of `https://api.deepseek.com/ch
 
 The existing BeaverNet launcher remains fixed to BeaverNet. This path uses existing Tavern UI, Gateway and capture fixtures with separately configured authorization. No alternate endpoint was called during preparation.
 
-[Investigation findings](PHASE_3_AUTONOMOUS_LIVE_RELIABILITY_REPORT.md) · [Evidence and reproducibility](evidence/autonomous-live-reliability/INDEX.md)
+[Investigation findings](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_3_AUTONOMOUS_LIVE_RELIABILITY_REPORT.md) · [Evidence and reproducibility](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/evidence/autonomous-live-reliability/INDEX.md)
 
 ## Multi-model BeaverNet validation
 
-The next investigation uses the same Copper Reach fixture. Its authorization is route-specific. The protected `GET /v1/models` inventory is checked against the public model cards. A model needs confirmed route eligibility and sufficient context and output before it can be added to the explicit allowlist. The Blue DeepSeek automation restriction still applies. [Multi-model report](PHASE_3_MULTI_MODEL_LIVE_VALIDATION_REPORT.md)
+The next investigation uses the same Copper Reach fixture. Its authorization is route-specific. The protected `GET /v1/models` inventory is checked against the public model cards. A model needs confirmed route eligibility and sufficient context and output before it can be added to the explicit allowlist. The Blue DeepSeek automation restriction still applies. [Multi-model report](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_3_MULTI_MODEL_LIVE_VALIDATION_REPORT.md)
 
 The Windows launcher `scripts/beavernet-live-matrix.mts` uses a separate synthetic data root. It reuses the existing credential binding in a local encrypted record and the normal server's direct generation and Inspector endpoints. `preflight` compiles the exact requested shape without reserving or dispatching an inference. Each live trial checks the output contract and request fields before writing a reservation. The experiment serializes requests, persists cooldowns and reservations across process restarts, and has no automatic retry. An unresolved reservation stops subsequent dispatch pending manual reconciliation.
 
