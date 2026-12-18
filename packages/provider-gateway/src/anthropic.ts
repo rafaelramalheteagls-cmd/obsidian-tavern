@@ -171,11 +171,12 @@ export function anthropicDecode(frame:Record<string,unknown>,stream:boolean):Wir
 const sampled=(body?:object)=>!!body&&['temperature','top_p','top_k'].some(k=>k in body)
 export const anthropic:NativeAdapter={
   protocol:'anthropic-messages',
-  chatPath:'/messages',
+  chatPath:()=>'/messages',
   modelsPath:'/models?limit=1000',
   headers:(key,body)=>({...(key===null?{}:{'x-api-key':key}),
     'anthropic-version':sampled(body)?anthropicSamplingVersion:anthropicVersion}),
   payload:anthropicRequest,
   turns:body=>Array.isArray(body.messages)?body.messages as {role:string}[]:[],
   decode:anthropicDecode,
+  error:anthropicError,
 }

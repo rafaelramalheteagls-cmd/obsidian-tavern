@@ -4,7 +4,7 @@ import { existsSync,readFileSync,writeFileSync } from 'node:fs'
 import type { OwnerAccess } from './access.ts'
 import { directRequest,approval, reviewRequest, type Catalog, type Start, type Review } from '@tavern/contracts'
 import { ensure,type Gateway } from '@tavern/core'
-import { LoopbackGateway, ProductionGateway, type Permit } from '@tavern/provider-gateway'
+import { LoopbackGateway, ProductionGateway, wireParameters, wireTurns, type Permit } from '@tavern/provider-gateway'
 import { type Narrative, hash } from './index.ts'
 import {profileSettings} from './bound-planner.ts'
 import {prepareGeneration,requireDispatchable} from './prepare-generation.ts'
@@ -61,7 +61,7 @@ export class LiveReviews {
     const effective=prepared.settings
     const request=completionFor(attempt,inspection.mode,inspection,p.model,effective.generation.stream===true)
     const body=projectedBody(request,effective,target)!
-    return {inspection,body,prepared:{...prepared,inspection}}
+    return {inspection,body,stream:request.stream,prepared:{...prepared,inspection}}
   }
   private stage(owner:string,profile:Saved,key:string,operation:Pending['operation'],chat?:Pending['chat']) {
     const expires=this.now()+120000
@@ -75,8 +75,8 @@ export class LiveReviews {
     const {profileId,command}=reviewRequest.parse(input)
     ensure(command.mode==='normal','invalid-request')
     const p=this.selected(profileId)
-    const {inspection,body}=this.compile(owner,command,p)
-    const {messages,...parameters}=body
+    const {inspection,body,stream}=this.compile(owner,command,p)
+    const parameters=wireParameters(p,body,stream),messages=wireTurns(p,body)
     if(this.scope) ensure(!existsSync(join(this.root,'owner-validation.lock')) &&
       this.scope.bodyHash===hash(body) && this.scope.profileHash===hash({...p,provisioned:false}),'authorization-required')
     return {...this.stage(owner,p,command.key,'chat',{command,digest:inspection.digest,bodyHash:hash(body)}),

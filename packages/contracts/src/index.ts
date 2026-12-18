@@ -95,7 +95,7 @@ export const connection = z.strictObject({
   base:z.string().max(256), model:z.string().regex(/^[a-zA-Z0-9_.:/-]{0,128}$/),
   auth:z.enum(['required','optional','keyless']).default('required'),
   // Absent means OpenAI-compatible Chat Completions, so profiles saved before protocols existed are unchanged.
-  protocol:z.enum(['openai-compatible','anthropic-messages']).optional(),
+  protocol:z.enum(['openai-compatible','anthropic-messages','gemini-generate-content']).optional(),
   // Native prompt caching. Absent means enabled; only an explicit false turns it off.
   promptCache:z.boolean().optional(),
   discovery:z.boolean(), contextLimit:z.int().min(512).max(2_000_000),

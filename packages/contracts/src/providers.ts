@@ -3,7 +3,7 @@ import type {Connection} from './index.ts'
 /** Wire protocol Tavern speaks to the endpoint. A profile without one uses OpenAI-compatible Chat Completions. */
 export type ProviderProtocol=NonNullable<Connection['protocol']>
 /** A provider's own API: available ones are offered as a protocol choice; planned ones are only described. */
-export type NativeProtocol={api:'anthropic-messages';status:'available'}|{api:'gemini-generate-content';status:'planned'}
+export type NativeProtocol={api:'anthropic-messages'|'gemini-generate-content';status:'available'}
 export type ProviderGroup='cloud'|'local'|'custom'
 
 export type ProviderPreset={
@@ -16,6 +16,8 @@ export type ProviderPreset={
   protocols?:readonly ProviderProtocol[]
   /** Default endpoint. Empty for a custom endpoint. Always editable. */
   base:string
+  /** Endpoints for protocols whose API lives elsewhere than the default base. */
+  bases?:Partial<Record<ProviderProtocol,string>>
   auth:Connection['auth']
   /** Illustrative model ID for the placeholder; never saved automatically. */
   example:string
@@ -38,14 +40,18 @@ export const providerPresets:readonly ProviderPreset[]=[
     example:'meta/llama-3.3-70b-instruct'},
   {id:'anthropic',name:'Anthropic',group:'cloud',protocol:'anthropic-messages',protocols:['anthropic-messages','openai-compatible'],
     base:'https://api.anthropic.com/v1',auth:'required',example:'claude-sonnet-4-5',native:{api:'anthropic-messages',status:'available'}},
-  {id:'gemini',name:'Google Gemini',group:'cloud',protocol:'openai-compatible',base:'https://generativelanguage.googleapis.com/v1beta/openai',
-    auth:'required',example:'gemini-2.5-flash',native:{api:'gemini-generate-content',status:'planned'}},
+  {id:'gemini',name:'Google Gemini',group:'cloud',protocol:'gemini-generate-content',protocols:['gemini-generate-content','openai-compatible'],
+    base:'https://generativelanguage.googleapis.com/v1beta',bases:{'openai-compatible':'https://generativelanguage.googleapis.com/v1beta/openai'},
+    auth:'required',example:'gemini-3.6-flash',native:{api:'gemini-generate-content',status:'available'}},
   {id:'koboldcpp',name:'KoboldCpp',group:'local',protocol:'openai-compatible',base:'http://127.0.0.1:5001/v1',auth:'keyless',example:'koboldcpp'},
   {id:'ollama',name:'Ollama',group:'local',protocol:'openai-compatible',base:'http://127.0.0.1:11434/v1',auth:'keyless',example:'llama3.2'},
   {id:'lmstudio',name:'LM Studio',group:'local',protocol:'openai-compatible',base:'http://127.0.0.1:1234/v1',auth:'keyless',example:'local-model'},
   {id:'llamacpp',name:'llama.cpp server',group:'local',protocol:'openai-compatible',base:'http://127.0.0.1:8080/v1',auth:'keyless',example:'local-model'},
   {id:'custom',name:'Custom endpoint',group:'custom',protocol:'openai-compatible',base:'',auth:'required',example:'model-id'},
 ]
+
+/** The default endpoint of a preset for one protocol. */
+export const presetBase=(preset:ProviderPreset,protocol:ProviderProtocol)=>preset.bases?.[protocol]??preset.base
 
 const byId=new Map(providerPresets.map(preset=>[preset.id,preset]))
 export function providerPreset(id:string):ProviderPreset{return byId.get(id)??byId.get('custom')!}
@@ -55,7 +61,7 @@ const loopbackHosts=new Set(['127.0.0.1','localhost','[::1]'])
 export function detectProvider(base:string):ProviderPreset{
   const trimmed=base.trim().replace(/\/+$/,'')
   if(!trimmed)return providerPreset('custom')
-  const exact=providerPresets.find(preset=>preset.base&&preset.base===trimmed)
+  const exact=providerPresets.find(preset=>preset.base&&(preset.base===trimmed||Object.values(preset.bases??{}).includes(trimmed)))
   if(exact)return exact
   let url:URL
   try{url=new URL(trimmed)}catch{return providerPreset('custom')}

@@ -9,7 +9,7 @@ export type WireEvent =
   // Reasoning stays separate from visible text. An empty string marks redacted or omitted reasoning.
   | {type:'thinking';text:string}
   // Input includes cache reads and writes, which are also reported on their own when known.
-  | {type:'usage';input?:number|null;output?:number|null;cacheRead?:number|null;cacheWrite?:number|null}
+  | {type:'usage';input?:number|null;output?:number|null;reasoning?:number|null;cacheRead?:number|null;cacheWrite?:number|null}
   | {type:'stop';reason:Finish}
   | {type:'end'}
 
@@ -22,7 +22,8 @@ export type NativeBody = Record<string,unknown>
  */
 export interface NativeAdapter {
   readonly protocol:string
-  readonly chatPath:RequestPath
+  /** The generation endpoint. Some protocols name the model and the streaming mode in the path. */
+  chatPath(model:string,stream:boolean):RequestPath
   readonly modelsPath:RequestPath
   /** Authentication and version headers. The key is only sent to the approved destination. */
   headers(key:string|null,body?:object):Record<string,string>
@@ -31,4 +32,10 @@ export interface NativeAdapter {
   turns(body:NativeBody):readonly {role:string}[]
   /** Throws an allowlisted gateway error code for provider error records. */
   decode(frame:Record<string,unknown>,stream:boolean):WireEvent[]
+  /** Maps a provider error record to an allowlisted gateway error code. */
+  error(error:unknown):string
+  /** Generation parameters of a body under Tavern's own names, when the body nests them. */
+  parameters?(body:NativeBody):Record<string,unknown>
+  /** Model rows from a models response, when the list is not under `data`. */
+  models?(body:Record<string,unknown>):unknown[]
 }

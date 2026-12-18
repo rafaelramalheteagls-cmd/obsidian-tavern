@@ -4,7 +4,7 @@ import {ensure,fallback,type BudgetConfig,type BudgetLedger,type EffectiveModel,
 import {project} from '@tavern/character-engine'
 import {activate} from '@tavern/lore-engine'
 import {compileBound,type ContextProjection} from '@tavern/prompt-engine'
-import {projectRequest} from '@tavern/provider-gateway'
+import {projectRequest,wireParameters} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
 
@@ -30,8 +30,8 @@ export function gatewaySettings(gateway:Gateway):PlanSettings {
     model:{id:model,fingerprint:hash(generation)}}
 }
 export function profileSettings(profile:Connection):PlanSettings {
-  const {messages:_messages,...settings}=projectRequest(profile,{id:'settings',mode:'normal',model:profile.model,
-    messages:[],stream:profile.streaming,output:profile.maxOutput,reasoning:'disabled'})
+  const settings=wireParameters(profile,projectRequest(profile,{id:'settings',mode:'normal',model:profile.model,
+    messages:[],stream:profile.streaming,output:profile.maxOutput,reasoning:'disabled'}),profile.streaming)
   const generation={...settings,contextLimit:profile.contextLimit,reasoning:'disabled',
     ...(profile.inputCeiling===undefined?{}:{inputCeiling:profile.inputCeiling})}
   return {contextLimit:profile.contextLimit,maxOutput:profile.maxOutput,output:profile.maxOutput,estimator:fallback,
