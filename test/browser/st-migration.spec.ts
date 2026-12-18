@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { openLocal } from '../../apps/server/src/http.ts'
 import { SqliteRepository } from '../../packages/database/src/index.ts'
 import { restrictNetwork } from '../network.ts'
+import {PersonaService} from '../../apps/server/src/personas.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {v2Fixture} from '../fixtures/card-fixtures.ts'
 
@@ -69,11 +70,68 @@ test('selects one persona and a matching image from an official backup',async({p
   expect(Object.keys(repo.readPersonas().personas)).toHaveLength(1)
 })
 
+async function usePortuguese(page:Page){
+    await openWorkspaceNavigation(page)
+    await page.getByRole('button',{name:'API Connections',exact:true}).click()
+    await page.getByRole('button',{name:'Language',exact:true}).click()
+    await page.getByLabel('Interface language',{exact:true}).selectOption('pt-BR')
+    await page.getByRole('button',{name:'Taverna',exact:true}).click()
+}
+
+for(const pt of [false,true])test('recovers a failed avatar upload without duplicating the persona '+(pt?'PT-BR':'EN'),async({page})=>{
+  if(pt)await usePortuguese(page)
+  await openWorkspaceNavigation(page)
+  await page.getByRole('link',{name:'Personas',exact:true}).click()
+  const panel=page.locator('details').filter({hasText:'SillyTavern'})
+  await panel.locator('summary').click()
+  const file={name:'personas_20261218.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))}
+  const image={name:'fern.png',mimeType:'image/png',buffer:pixel}
+  await panel.locator('input[type=file]').setInputFiles([file,image])
+  const submit=panel.getByRole('button',{name:pt?'Importar persona':'Import persona'})
+  await page.route('**/api/character-assets',route=>route.abort(),{times:1})
+  await submit.click()
+  await expect(panel.getByRole('status')).toContainText(pt?'Falha ao enviar o avatar':'Avatar upload failed')
+  await submit.click()
+  await expect(panel.getByRole('status')).toContainText(pt?'Avatar ausente adicionado':'Missing avatar added')
+  await expect(page.locator('.personaCard img')).toBeVisible()
+  await expect(page.locator('.personaCard')).toHaveCount(1)
+  await panel.screenshot({path:shots+(pt?'retry-pt':'retry-en')+'.png'})
+  const tooLong={...backup,persona_descriptions:{'fern.png':{description:'x'.repeat(6001)}}}
+  await panel.locator('input[type=file]').setInputFiles([{...file,buffer:Buffer.from(JSON.stringify(tooLong))},image])
+  await submit.click()
+  await expect(panel.getByRole('status')).toContainText(pt?'Nenhum texto foi cortado':'Nothing was truncated')
+  expect(Object.keys(repo.readPersonas().personaRevisions)).toHaveLength(2)
+})
+
+for(const pt of [false,true])test('omits unresolved persona selection and preserves local defaults '+(pt?'PT-BR':'EN'),async({page})=>{
+  if(pt)await usePortuguese(page)
+  await open(page,pt)
+  const local=new PersonaService(repo,()=>true).importSillyTavern({
+    key:'local.png',name:'Local',defaultPersona:true,descriptor:'{}',avatar:null})
+  const root=join(mkdtempSync(join(tmpdir(),'tavern-st-')),'default-user')
+  mkdirSync(join(root,'chats/Fox'),{recursive:true})
+  writeFileSync(join(root,'settings.json'),JSON.stringify({power_user:{personas:backup.personas,
+    persona_descriptions:{'fern.png':backup.persona_descriptions['fern.png'],'rain.png':backup.persona_descriptions['fern.png']}}}))
+  writeFileSync(join(root,'chats/Fox/ambiguous.jsonl'),jsonl({chat_metadata:{persona:'gone.png'}},{mes:'Hello'}))
+  const panel=page.getByRole('region',{name:pt?'Importar do SillyTavern':'Import from SillyTavern'})
+  await panel.locator('input[type=file]').setInputFiles(root)
+  const sent=page.waitForRequest(req=>req.url().endsWith('/sessions/import/sillytavern'))
+  await panel.getByRole('button',{name:pt?'Importar 2 arquivos':'Import 2 files'}).click()
+  expect((await sent).postDataJSON()).not.toHaveProperty('personaRevision')
+  await expect(panel.getByText(pt?/Trava de persona indisponível.*Várias personas vinculadas/:/Chat persona lock unavailable.*Multiple persona links/)).toBeVisible()
+  const state=repo.read()
+  const chat=Object.values(state.sessions).find(session=>session.title.endsWith('ambiguous'))!
+  expect(state.sessionConfigurations[chat.configuration]!.persona).toEqual({revision:local.revision,source:'global'})
+  await panel.locator('.stLog').screenshot({path:shots+(pt?'ambiguous-pt':'ambiguous-en')+'.png'})
+})
+
 test('migrates settings locally, prioritizes a chat lock and reuses personas and sessions',async({page})=>{
   const root=join(mkdtempSync(join(tmpdir(),'tavern-st-')),'default-user')
   for(const dir of ['User Avatars','chats/Fox','characters'])mkdirSync(join(root,dir),{recursive:true})
   writeFileSync(join(root,'characters/Fox.json'),JSON.stringify(v2Fixture('Fox')))
   writeFileSync(join(root,'settings.json'),JSON.stringify({power_user:backup,unrelated:'LOCAL-PREFERENCE'}))
+  mkdirSync(join(root,'extensions/example'),{recursive:true})
+  writeFileSync(join(root,'extensions/example/settings.json'),'not a persona file')
   writeFileSync(join(root,'User Avatars/fern.png'),pixel)
   for(const [name,chat_metadata] of [['locked',{persona:'rain.png'}],['connected',{}]]){
     writeFileSync(join(root,'chats/Fox/'+name+'.jsonl'),jsonl({chat_metadata},{mes:'Hello'}))
@@ -107,10 +165,10 @@ test('migrates settings locally, prioritizes a chat lock and reuses personas and
   }
 })
 
-async function open(page:Page){
+async function open(page:Page,pt=false){
   await openWorkspaceNavigation(page)
-  await page.getByRole('link',{name:'Characters',exact:true}).click()
-  await page.getByRole('button',{name:'Import from SillyTavern'}).click()
+  await page.getByRole('link',{name:pt?'Personagens':'Characters',exact:true}).click()
+  await page.getByRole('button',{name:pt?'Importar do SillyTavern':'Import from SillyTavern'}).click()
 }
 
 test('imports a SillyTavern folder, links chats by name and reports failures',async({page})=>{

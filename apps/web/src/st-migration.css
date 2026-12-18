@@ -4,6 +4,9 @@
 .stPick:hover,.stPick:focus-within{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 5%,#191a20)}
 .stPick[aria-disabled=true]{cursor:default;opacity:.6}
 .stPick input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.personaImport summary{cursor:pointer}
+.personaImport > :is(label,button,p){margin-top:12px}
+.personaImport p{overflow-wrap:anywhere}
 .stPickIcon{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#25262d;color:var(--gold);font-size:20px;flex-shrink:0}
 .stPick strong{display:block;color:#f3e6da;font-size:14px}
 .stPick small{display:block;margin-top:3px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}

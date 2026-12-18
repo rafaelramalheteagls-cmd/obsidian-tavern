@@ -175,7 +175,8 @@ export class ChronicleService {
     }
     const branch=this.app.execute(owner,{op:'create',key:request.key,title:request.title,
       ...(characterRevision?{characterRevision}:{}),persona,...(request.presetFree?{presetFree:true}:{}),
-      workspace:{campaign:campaign.id,provider:request.provider,opening:this.opening(request.opening,card),intent}})
+      workspace:{campaign:campaign.id,provider:request.provider,opening:this.opening(request.opening,card),intent,
+        ...(request.personaRevision===null?{explicitNoPersona:true}:{})}})
     return {branch}
   }
   /** Imports a SillyTavern JSONL transcript as a new unfiled chronicle with accepted history. */
@@ -197,7 +198,9 @@ export class ChronicleService {
     // Fill missing links only. A later configuration can represent an explicit choice of no persona.
     const session=state.sessions[current.story]!,configuration=state.sessionConfigurations[session.configuration]
     let linked=Boolean(configuration?.characterRevision),relinked=false
-    const attachPersona=repeated&&configuration?.number===1&&!configuration.persona&&request.personaRevision
+    const attachPersona=repeated&&configuration?.number===1&&!configuration.explicitNoPersona&&!configuration.persona&&request.personaRevision
+    if(repeated&&request.personaRevision&&!attachPersona&&configuration?.persona?.revision!==request.personaRevision)
+      chat.warnings.push('persona-kept')
     if(repeated&&((!linked&&request.characterRevision)||attachPersona)){
       this.update({id:session.id,expectedConfiguration:session.configuration,title:session.title,campaign:session.campaign,
         provider:session.provider,characterRevision:configuration?.characterRevision??request.characterRevision,

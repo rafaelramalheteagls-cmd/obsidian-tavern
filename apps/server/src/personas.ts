@@ -1,14 +1,15 @@
-import {decodePersona} from './st-persona.ts'
+import {decodePersona,sourceFingerprint} from './st-persona.ts'
 import type {PersonaImportReceipt} from '@tavern/contracts'
 import {randomUUID} from 'node:crypto'
 import {personaAction,savePersona,setPersonaDefault,type PersonaCard,type PersonaEditor,type PersonaLibrary} from '@tavern/contracts'
 import {ensure,type Persona,type PersonaFields,type PersonaRepository,type PersonaState,type Repository} from '@tavern/core'
 
 export class PersonaService {
-  constructor(private repo:PersonaRepository,private assetExists:(id:string)=>boolean,
+  constructor(private repo:PersonaRepository & Pick<Repository,'readLibrary'>,private assetExists:(id:string)=>boolean,
     private now=Date.now,private nextId=randomUUID){}
   static open(repo:Repository,assetExists:(id:string)=>boolean){
     return repo.readPersonas&&repo.writePersonas?new PersonaService({
+      ...(repo.readLibrary?{readLibrary:repo.readLibrary.bind(repo)}:{}),
       readPersonas:repo.readPersonas.bind(repo),writePersonas:repo.writePersonas.bind(repo)
     },assetExists):null
   }
@@ -43,16 +44,36 @@ export class PersonaService {
     persona.revision=id
   }
   importSillyTavern(input:unknown):PersonaImportReceipt{
-    const {fields,placement,imported,warnings,characters}=decodePersona(input)
+    const {fields,placement,imported,warnings,characters:requested}=decodePersona(input)
+    const library=requested.length?this.repo.readLibrary?.():undefined
+    const characters=requested.filter(id=>library?.characters[id]&&!library.characters[id]!.archived)
+    if(characters.length!==requested.length)warnings.push('missing-character')
     if(fields.avatar)ensure(this.assetExists(fields.avatar),'unknown-asset')
     return this.repo.writePersonas(state=>{
       const revisions=Object.values(state.personaRevisions)
-      const same=revisions.find(row=>row.imported?.fingerprint===imported.fingerprint)
+      const matches=revisions.filter(row=>row.imported?.key===imported.key&&
+        (row.imported.fingerprint===imported.fingerprint||sourceFingerprint(row.imported)===imported.fingerprint))
+      // Older releases could create two records when the image arrived late.
+      // Reuse an exact original match only, never merge or delete either history.
+      const candidates=matches.length>1?matches.filter(row=>row.fields.avatar===fields.avatar):matches
+      if(matches.length>1){
+        warnings.push('legacy-duplicates')
+        if(candidates.length!==1)return {revision:null,repeated:true,collision:false,warnings}
+      }
+      const same=candidates[0]
       if(same){
         const existing=state.personas[same.persona]!
         if(!existing.archived&&characters.length)
           existing.connectedCharacters=[...new Set([...(existing.connectedCharacters??[]),...characters])]
         if(existing.archived)warnings.push('archived')
+        else if(fields.avatar){
+          const head=state.personaRevisions[existing.revision]!
+          // A previously removed avatar is a local choice, even if the head is empty.
+          if(!head.fields.avatar&&!revisions.some(row=>row.persona===existing.id&&row.fields.avatar)){
+            this.revise(state,existing,{...head.fields,avatar:fields.avatar})
+            warnings.push('avatar-added')
+          }else if(head.fields.avatar!==fields.avatar)warnings.push('avatar-kept')
+        }
         return {revision:existing.archived?null:existing.revision,repeated:true,collision:false,warnings}
       }
       const collision=revisions.some(row=>row.imported?.key===imported.key||

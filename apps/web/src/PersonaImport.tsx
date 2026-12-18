@@ -7,9 +7,23 @@ function object(value:unknown):value is Record<string,unknown>{
   return !!value&&typeof value==='object'&&!Array.isArray(value)
 }
 type Entry={key:string;name:unknown;descriptor:unknown;defaultPersona:boolean}
+export function profileSettings(path:string,roots:Set<string>){
+  const parts=path.split('/')
+  if(parts.at(-1)!=='settings.json'||parts.some(p=>p.startsWith('.')||['backups','extensions','third-party','node_modules'].includes(p)))return false
+  return parts.length===2||parts.at(-3)==='data'||roots.has(path.slice(0,-'settings.json'.length))
+}
+
+export function personaError(error:unknown,t:Translator){
+  if(error instanceof Error&&error.message==='persona-limits')
+    return t('Name exceeds 100 characters or description exceeds 6,000. Nothing was truncated.',
+      'Nome acima de 100 caracteres ou descrição acima de 6.000. Nenhum texto foi cortado.')
+  return t('Invalid persona or import failed','Persona inválida ou falha na importação')
+}
+
 export async function readPersonas(file:File,settingsOnly=false):Promise<Entry[]>{
   if(file.size>16*1024*1024)throw Error('file-too-large')
   const json:unknown=JSON.parse(await file.text())
+  if(settingsOnly&&!object(json))return []
   if(!object(json))throw Error('persona-format')
   // Never forward the settings file or unrelated power_user preferences.
   const source=settingsOnly||'power_user' in json?json.power_user:json
@@ -22,17 +36,22 @@ export async function readPersonas(file:File,settingsOnly=false):Promise<Entry[]
   }))
 }
 
+export function characterLinks(descriptor:unknown){
+  const links=object(descriptor)?descriptor.connections:null
+  return Array.isArray(links)?links.flatMap(link=>
+    object(link)&&link.type==='character'&&typeof link.id==='string'?[link.id]:[]):[]
+}
+
 export async function importPersona(entry:Entry,image:File|undefined,t:Translator,cardId?:(avatar:string)=>string|undefined){
   const {key,name,descriptor,defaultPersona}=entry
   if(!object(descriptor))throw Error('persona-format')
+  if((typeof name==='string'&&name.length>100)||(typeof descriptor.description==='string'&&descriptor.description.length>6000))
+    throw Error('persona-limits')
   const request=sillyTavernPersonaImport.parse({key,name,descriptor:JSON.stringify(descriptor),defaultPersona,avatar:null})
   personaFields.parse({name,description:descriptor.description??'',avatar:null,appearance:'',background:'',personality:'',privateNotes:''})
   const notes:string[]=[]
-  const characters:string[]=[]
+  const characters=characterLinks(descriptor)
   const links=descriptor.connections??[]
-  if(Array.isArray(links))for(const link of links){
-    if(object(link)&&link.type==='character'&&typeof link.id==='string')characters.push(link.id)
-  }
   if(cardId)for(const id of characters){
     const match=cardId(id)
     if(match)request.characters.push(match)
@@ -41,7 +60,7 @@ export async function importPersona(entry:Entry,image:File|undefined,t:Translato
   if(image&&image.size<=32*1024*1024){
     try{request.avatar=(await uploadCharacterAsset(image)).id}catch{/* Keep the text even if the image is invalid. */}
   }
-  if(!request.avatar)notes.push(image?t('Invalid avatar','Avatar inválido'):t('Avatar missing','Avatar ausente'))
+  if(!request.avatar)notes.push(image?t('Avatar upload failed','Falha ao enviar o avatar'):t('Avatar missing','Avatar ausente'))
   const result=await api<PersonaImportReceipt>('personas/import/sillytavern',request)
   const labels:Record<string,string>={
     position:t('Unsupported placement, using prompt','Posição incompatível, usando o prompt'),
@@ -49,33 +68,47 @@ export async function importPersona(entry:Entry,image:File|undefined,t:Translato
     lorebook:t('Lorebook reference stored only','Referência ao lorebook apenas armazenada'),
     filtered:t('Sensitive or executable fields omitted','Campos sensíveis ou executáveis omitidos'),
     archived:t('Still archived','Continua arquivada'),
+    'avatar-added':t('Missing avatar added','Avatar ausente adicionado'),
+    'avatar-kept':t('Avatar conflict. Local choice kept','Conflito de avatar. Escolha local mantida'),
+    'legacy-duplicates':t('Existing duplicates. Review before archiving','Duplicatas existentes. Revise antes de arquivar'),
+    'missing-character':t('Character unavailable. Reimport with the card','Personagem indisponível. Reimporte com o cartão'),
     'default-kept':t('Local default kept','Padrão local mantido')
   }
   if(result.collision)notes.push(t('Conflict saved separately','Conflito salvo separadamente'))
   for(const warning of result.warnings)notes.push(labels[warning]??warning)
   if(!Array.isArray(links)||characters.length!==links.length)notes.push(t('Unsupported links stored only','Vínculos incompatíveis apenas armazenados'))
-  const status=result.repeated?t('Already imported','Já importada'):t('Imported','Importada')
+  const status=result.warnings.includes('avatar-added')?t('Updated','Atualizada'):result.repeated?t('Already imported','Já importada'):t('Imported','Importada')
   return {...result,characters,detail:[name,status,...notes].join(' · '),warn:!!notes.length}
 }
 
 // Avatar IDs are scoped to one SillyTavern user directory. Never guess between multiple connections.
 export class PersonaLinks{
   private avatars=new Map<string,string|null>()
-  private characters=new Map<string,string|null>()
-  private fallback:string|null=null
+  private characters=new Map<string,string|null|{ambiguous:true}>()
+  private fallback:string|null|undefined
   add(entry:Entry,revision:string|null,characters:string[]){
     this.avatars.set(entry.key,revision)
     if(entry.defaultPersona)this.fallback=revision
-    for(const id of new Set(characters))this.characters.set(id,this.characters.has(id)?null:revision)
+    for(const id of new Set(characters))this.characters.set(id,this.characters.has(id)?{ambiguous:true}:revision)
   }
   resolve(text:string,character:string){
     const first=text.trimStart().split('\n',1)[0]!
+    const warnings:string[]=[]
     let header
-    try{header=JSON.parse(first)}catch{return null}
-    const lock=header?.mes===undefined&&header?.chat_metadata?.persona
-    if(typeof lock==='string'&&lock)return this.avatars.get(lock)??null
-    const id=character+'.png'
-    return this.characters.has(id)?this.characters.get(id)!:this.fallback
+    try{header=JSON.parse(first)}catch{return {warnings}}
+    const lock=header?.mes===undefined?header?.chat_metadata?.persona:undefined
+    if(lock){
+      const revision=this.avatars.get(lock)
+      if(revision)return {personaRevision:revision,warnings}
+      warnings.push('missing-lock')
+    }
+    const connected=this.characters.get(character+'.png')
+    if(connected&&typeof connected==='object')return {warnings:[...warnings,'ambiguous']}
+    if(connected===null)return {warnings:[...warnings,'unavailable']}
+    const revision=connected??this.fallback
+    if(revision===null)warnings.push('unavailable')
+    // Omission delegates to the server. Null is reserved for an explicit opt-out.
+    return revision?{personaRevision:revision,warnings}:{warnings}
   }
 }
 
@@ -105,10 +138,10 @@ export function PersonaImport({t,refresh}:{t:Translator;refresh:()=>Promise<void
       const result=await importPersona(entry,image,t)
       setMessage(result.detail+(result.characters.length?t(' · Character links retained for folder migration',' · Vínculos com personagens preservados para migração da pasta'):''))
       await refresh()
-    }catch{setMessage(t('Import failed. Check the persona and field limits.','Falha ao importar. Confira a persona e os limites dos campos.'))}
+    }catch(error){setMessage(personaError(error,t))}
     finally{setBusy(false)}
   }
-  return <details className="panel">
+  return <details className="panel personaImport">
     <summary>{t('Import a SillyTavern persona','Importar uma persona do SillyTavern')}</summary>
     <p>{t('Select the persona backup or settings.json together with matching images from User Avatars. The source default is used only if no local default exists.',
       'Selecione o backup de personas ou settings.json junto com as imagens correspondentes de User Avatars. O padrão da origem só será usado se não houver padrão local.')}</p>

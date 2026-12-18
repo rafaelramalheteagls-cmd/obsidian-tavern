@@ -18,6 +18,7 @@ export type Opening={kind:'original'|'empty'}|{kind:'first'|'alternate';text:str
 export type SessionConfiguration={
   id:string;session:string;number:number;prior:string|null;created:number
   characterRevision:string|null;persona?:PersonaBinding|null;opening:Opening;preset?:PresetBinding|null;model?:SessionModel|null
+  explicitNoPersona?:true
   manualMemory?:ManualMemoryChange
   loreConsent?:string
   lorebooks?:LorebookPin[]

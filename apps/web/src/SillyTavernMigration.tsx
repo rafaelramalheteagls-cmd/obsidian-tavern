@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {classifySillyTavernPath,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
 import {api,previewCardFile} from './api.ts'
 import type {Translator} from './workspace.tsx'
-import {importPersona,PersonaLinks,readPersonas} from './PersonaImport.tsx'
+import {characterLinks,importPersona,personaError,PersonaLinks,profileSettings,readPersonas} from './PersonaImport.tsx'
 import './st-migration.css'
 
 type Kind='persona'|'character'|'world'|'chat'
@@ -48,6 +48,11 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
   async function pick(list:FileList|null){
     setBusy(true)
     const files=Array.from(list??[])
+    const roots=new Set<string>()
+    for(const file of files){
+      const path=relative(file),match=/^(.*\/)(?:User Avatars|chats|characters|worlds)\//.exec(path)
+      if(match)roots.add(match[1]!)
+    }
     const images=new Map(files.filter(file=>relative(file).includes('/User Avatars/')).map(file=>[relative(file),file]))
     setOutcomes([]);setProgress(0);setFilter('all')
     const items:Found[]=[]
@@ -55,7 +60,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     for(const file of files){
       const path=relative(file),kind=classifySillyTavernPath(path)
       root||=path.split('/')[0]??''
-      if(kind.kind==='ignored'&&file.name==='settings.json'&&!path.split('/').some(part=>part.startsWith('.')||part==='backups')){
+      if(kind.kind==='ignored'&&profileSettings(path,roots)){
         try{
           const entries=await readPersonas(file,true)
           if(entries.length)items.push({file,path,kind:'persona',name:file.name,entries,images})
@@ -113,11 +118,12 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
               const result=await importPersona(entry,image,t,id=>cards.get(root+'characters/'+id)??undefined)
               links.add(entry,result.revision,result.characters)
               details.push(result.detail)
-              added||=!result.repeated
+              added||=!result.repeated||result.warnings.includes('avatar-added')
               warn||=result.warn
-            }catch{
+            }catch(error){
               failed=true
-              details.push(entry.key+' · '+t('Invalid persona or import failed','Persona inválida ou falha na importação'))
+              links.add(entry,null,characterLinks(entry.descriptor))
+              details.push(entry.key+' · '+personaError(error,t))
             }
           }
           record(item,failed?'failed':added?'imported':'skipped',details.join(' | '),false,warn)
@@ -151,13 +157,15 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
           const root=item.path.slice(0,item.path.lastIndexOf('/chats/')+1)
           const name=normalize(item.character??'')
           const characterRevision=profileCharacters.get(root+name)??characters.get(name)??null
-          const links=profiles.get(root)
-          const personaRevision=links?.resolve(text,item.character??'')
+          const {warnings,...selection}=(profiles.get(root)??new PersonaLinks()).resolve(text,item.character??'')
           const result=await api<SillyTavernChatReceipt>('sessions/import/sillytavern',{
-            key:'st-'+await digest(item.path+'\n'+text),title:label(item).slice(0,120),text,characterRevision,personaRevision
+            key:'st-'+await digest(item.path+'\n'+text),title:label(item).slice(0,120),text,characterRevision,...selection
           })
           const parts=[result.turns+' '+t('messages','mensagens')]
-          if(links&&!personaRevision)parts.push(t('No unique persona link','Sem vínculo único de persona'))
+          if(warnings.includes('missing-lock'))parts.push(t('Chat persona lock unavailable','Trava de persona indisponível'))
+          if(warnings.includes('ambiguous'))parts.push(t('Multiple persona links. Using local defaults','Várias personas vinculadas. Usando padrões locais'))
+          if(warnings.includes('unavailable'))parts.push(t('Persona unavailable. Using local defaults','Persona indisponível. Usando padrões locais'))
+          if(result.warnings.includes('persona-kept'))parts.push(t('Existing persona choice kept','Escolha de persona existente mantida'))
           if(result.alternatives)parts.push(result.alternatives+' '+t('alternatives','alternativas'))
           if(!result.linked)parts.push(t('no linked character','sem personagem vinculado'))
           if(result.warnings.includes('long-messages-truncated'))
@@ -166,7 +174,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
             parts.push(t('swipes over 32,000 characters left out','swipes com mais de 32 mil caracteres deixados de fora'))
           record(item,result.repeated&&!result.relinked?'skipped':'imported',
             (result.repeated?(result.relinked?t('Links updated','Vínculos atualizados'):t('Already imported','Já importado'))+' · ':'')+parts.join(' · '),
-            !result.linked,!result.linked||result.warnings.some(code=>code.startsWith('long-')))
+            !result.linked,!result.linked||!!warnings.length||result.warnings.some(code=>code==='persona-kept'||code.startsWith('long-')))
         }
       }catch(error){
         const code=error instanceof Error?error.message:'invalid-request'

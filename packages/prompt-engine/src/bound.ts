@@ -179,7 +179,8 @@ export function compileBound(request:Request):BoundResult {
     const line:BoundTrace={id,source:'personaDescription',effectiveRole:message.role,placement:'depth',
       depth:distance,boundary,reason:distance>n?'clamped':'included',cost:0,position:null}
     trace.push(line)
-    depth.push({line,message,boundary,order:100,index:-1})
+    // SillyTavern appends extension text after preset text at equal role/order.
+    depth.push({line,message,boundary,order:100,index:Number.MAX_SAFE_INTEGER})
   }
   if(!anchor){
     anchor={id:'context/chatHistory',reason:'implicit-history',source:'chatHistory',cost:0,position:null,depth:null,placement:'relative'}

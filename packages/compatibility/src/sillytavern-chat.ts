@@ -17,7 +17,7 @@ export type ImportedChatTurn={
   selected:number
   at:number|null
 }
-export type ImportedChatWarning='system-messages-skipped'|'hidden-messages-kept'|'empty-messages-skipped'|
+export type ImportedChatWarning='persona-kept'|'system-messages-skipped'|'hidden-messages-kept'|'empty-messages-skipped'|
   'swipes-truncated'|'invalid-dates'|'consecutive-roles-kept'|'long-alternatives-dropped'|'long-messages-truncated'
 export type ImportedChat={
   userName:string|null
