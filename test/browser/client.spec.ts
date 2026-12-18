@@ -176,7 +176,8 @@ test('BeaverNet synthetic review matches the proposed hash and cannot send witho
   await button(page,'Save connection').click()
   await button(page,'Select profile').click()
   await expect(button(page,'Selected')).toBeDisabled()
-  await page.getByText('Advanced Connection Controls',{exact:true}).click()
+  // A required key is missing, so the profile stays disconnected and per-message review is available directly.
+  await page.getByText('Optional limits',{exact:true}).click()
   await page.getByLabel('Use per-message review for diagnostics').check()
   await button(page,'Back to chat').click()
   await button(page,'Ask about the lantern').click()

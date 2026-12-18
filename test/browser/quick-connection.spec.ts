@@ -216,12 +216,13 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
     await expect(dialog.getByRole('button', { name: /Atlas Harbor/ })).toBeVisible()
     await expect(dialog.getByRole('button', { name: /Draft Incomplete/ })).toBeVisible()
 
-    // Select Lantern Studio without navigating away; verify status stays Disconnected and chat state stays untouched.
+    // Select Lantern Studio without navigating away; a ready keyless profile is connected by default
+    // without contacting the provider, and chat state stays untouched.
     await dialog.getByRole('button', { name: /Lantern Studio/ }).click()
     await expect(dialog).toHaveCount(0)
     await expect(page.locator('.shell')).toHaveAttribute('data-mode', 'tavern')
     await expect(page.locator('header h1')).toHaveText('Copper Ferry · Quick Picker')
-    await expect(toolStrip.getByRole('button', { name: 'Disconnected', exact: true })).toBeVisible()
+    await expect(toolStrip.getByRole('button', { name: 'Connected', exact: true })).toBeVisible()
     await expect(trigger()).toContainText('copper/horizon-70b-instruct-alpha')
     await expect(input).toHaveValue('Unsent lantern draft stays intact')
     await expect(page.getByText('1 / 2')).toBeVisible()
@@ -243,16 +244,15 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
     await expect(trigger()).toContainText('No model ID')
     await expect(page.getByText('Save a model ID in API Connections to use this profile.')).toBeVisible()
 
-    // Select Atlas Harbor, connect explicitly in Settings, return to Tavern, then switch profile -> must revoke authorization.
+    // Select Atlas Harbor: connected by default, without a confirmation dialog.
     await trigger().click()
     await dialog.getByRole('button', { name: /Atlas Harbor/ }).click()
-    await expect(toolStrip.getByRole('button', { name: 'Disconnected', exact: true })).toBeVisible()
+    await expect(toolStrip.getByRole('button', { name: 'Connected', exact: true })).toBeVisible()
+    const atlasAccess = await page.evaluate(async () => (await (await fetch('/api/access')).json()) as { version: string; profileId: string })
 
-    await toolStrip.getByRole('button', { name: 'Disconnected', exact: true }).click()
+    await toolStrip.getByRole('button', { name: 'Connected', exact: true }).click()
     await expect(page.locator('.shell')).toHaveAttribute('data-mode', 'studio')
     await expect(button('Selected')).toBeDisabled()
-    page.once('dialog', d => d.accept())
-    await button('Connect').click()
     await expect(button('Disconnect')).toBeVisible()
     await button('Back to chat').click()
 
@@ -276,14 +276,23 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
     await button('Back to chat').click()
     await captured.promise
 
-    // Switching from connected Atlas Harbor to Lantern Studio MUST revoke live authorization immediately.
+    // Switching from Atlas Harbor to Lantern Studio replaces Atlas access with Lantern's own access.
     await trigger().click()
     await dialog.getByRole('button', { name: /Lantern Studio/ }).click()
-    await expect(toolStrip.getByRole('button', { name: 'Disconnected', exact: true })).toBeVisible()
+    await expect(toolStrip.getByRole('button', { name: 'Connected', exact: true })).toBeVisible()
+    const lanternAccess = await page.evaluate(async () => (await (await fetch('/api/access')).json()) as { version: string; profileId: string })
+    expect(lanternAccess.profileId).not.toBe(atlasAccess.profileId)
+    expect(lanternAccess.version).not.toBe(atlasAccess.version)
 
-    // Switching back to Atlas Harbor must NOT restore authorization implicitly.
+    // Switch back to Atlas Harbor and disconnect explicitly. The held Atlas read from before A→B→A
+    // passes a profile ID check, so only the read guard keeps it from reconnecting the UI.
     await trigger().click()
     await dialog.getByRole('button', { name: /Atlas Harbor/ }).click()
+    await expect(toolStrip.getByRole('button', { name: 'Connected', exact: true })).toBeVisible()
+    await toolStrip.getByRole('button', { name: 'Connected', exact: true }).click()
+    await button('Disconnect').click()
+    await expect(button('Connect')).toBeVisible()
+    await button('Back to chat').click()
     await expect(toolStrip.getByRole('button', { name: 'Disconnected', exact: true })).toBeVisible()
 
     const oldStatus = page.waitForResponse('**/api/access/status')
@@ -319,7 +328,6 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
 
     // Verify trigger stays disabled while generation is in flight, then re-enables cleanly on completion.
     await toolStrip.getByRole('button', { name: 'Disconnected', exact: true }).click()
-    page.once('dialog', d => d.accept())
     await button('Connect').click()
     await button('Back to chat').click()
     await expect(toolStrip.getByRole('button', { name: 'Connected', exact: true })).toBeVisible()
@@ -342,7 +350,7 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
     // provider dispatch can occur until the owner explicitly dismisses it.
     await toolStrip.getByRole('button', { name: 'Connected', exact: true }).click()
     await button('Disconnect').click()
-    await page.getByText('Advanced Connection Controls', { exact: true }).click()
+    await page.getByText('Optional limits', { exact: true }).click()
     await page.getByLabel('Use per-message review for diagnostics').check()
     await button('Back to chat').click()
     await input.fill('Review this synthetic quay prompt without sending.')

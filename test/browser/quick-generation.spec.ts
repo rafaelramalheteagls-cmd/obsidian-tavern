@@ -146,15 +146,17 @@ async function selectChronicle(page:Page,name:string,title=name){
   await button(page,name).click()
   await expect(page.locator('header h1')).toHaveText(title)
 }
-async function authorizeFixture(page:Page){
-  await page.getByText('Advanced Connection Controls',{exact:true}).click()
+async function authorizeFixture(page:Page,connected=true){
+  // The fixture profile starts with standing access; replace it with an explicit free-access grant.
+  // After an explicit grant is revoked by a profile change, access stays paused and Connect is offered directly.
+  if(connected)await button(page,'Disconnect').click()
+  await page.getByText('Optional limits',{exact:true}).click()
   await page.getByRole('combobox',{name:'Billing policy',exact:true}).selectOption('free')
-  page.once('dialog',dialog=>dialog.accept())
   await button(page,'Connect').click()
   await expect(button(page,'Disconnect')).toBeVisible()
 }
-async function connect(page:Page){
-  await authorizeFixture(page)
+async function connect(page:Page,connected=true){
+  await authorizeFixture(page,connected)
   await button(page,'Back to chat').click()
   await expect(toolbar(page).getByRole('button',{name:'Connected',exact:true})).toBeVisible()
 }
@@ -194,7 +196,7 @@ test('edits saved defaults explicitly, preserves the branch and verifies the new
   await button(page,'Previous reply').click()
   await expect(page.getByText('1 / 2')).toBeVisible()
   const before=f.story.view(fork)
-  await toolbar(page).getByRole('button',{name:'Disconnected',exact:true}).click()
+  await toolbar(page).getByRole('button',{name:'Connected',exact:true}).click()
   await connect(page)
   await composer(page).fill('An unsent amber harbor draft.')
   const feed=page.locator('.feed')
@@ -289,7 +291,7 @@ test('edits saved defaults explicitly, preserves the branch and verifies the new
   await expect(page.getByRole('spinbutton',{name:'Context limit'})).toHaveValue('16333')
   await expect(page.getByRole('spinbutton',{name:'Response limit'})).toHaveValue('513')
   await expect(page.getByRole('checkbox',{name:'Streaming',exact:true})).not.toBeChecked()
-  await connect(page)
+  await connect(page,false)
   f.hold()
   await button(page,'Send').click()
   await expect.poll(()=>f.calls.length).toBe(1)
@@ -340,7 +342,7 @@ test('keeps immutable model, session and preset precedence in the actual request
   expect(f.models.list()).toEqual(modelBefore)
   const budget=await page.evaluate(async()=>await (await fetch('/api/budget/'+localStorage.getItem('branch'))).json())
   expect(budget).toMatchObject({contextLimit:4096,output:384})
-  await toolbar(page).getByRole('button',{name:'Disconnected',exact:true}).click()
+  await toolbar(page).getByRole('button',{name:'Connected',exact:true}).click()
   await connect(page)
   await composer(page).fill('Which bell marks the crossing?')
   await button(page,'Send').click()
@@ -356,7 +358,7 @@ test('keeps immutable model, session and preset precedence in the actual request
 
 test('recovers refused or lost saves and ignores an old authorization response',async({page,fixture:f})=>{
   test.setTimeout(70000)
-  await toolbar(page).getByRole('button',{name:'Disconnected',exact:true}).click()
+  await toolbar(page).getByRole('button',{name:'Connected',exact:true}).click()
   await authorizeFixture(page)
   const captured=gate(),release=gate()
   await page.route('**/api/access/status',async route=>{
@@ -449,7 +451,8 @@ test('guards stale drafts, reviews, demo and mobile keyboard workflows in both l
   await page.evaluate(()=>{location.hash='settings'})
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible()
-  await page.getByText('Advanced Connection Controls',{exact:true}).click()
+  await button(page,'Disconnect').click()
+  await page.getByText('Optional limits',{exact:true}).click()
   await page.getByLabel('Use per-message review for diagnostics').check()
   await button(page,'Back to chat').click()
   await composer(page).fill('A review-only synthetic prompt.')
