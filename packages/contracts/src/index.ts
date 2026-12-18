@@ -93,6 +93,8 @@ export const connection = z.strictObject({
   id:z.uuid(), name:z.string().trim().min(1).max(70).regex(/^[^\x00-\x1f]+$/),
   base:z.string().max(256), model:z.string().regex(/^[a-zA-Z0-9_.:/-]{0,128}$/),
   auth:z.enum(['required','optional','keyless']).default('required'),
+  // Absent means OpenAI-compatible Chat Completions, so profiles saved before protocols existed are unchanged.
+  protocol:z.enum(['openai-compatible','anthropic-messages']).optional(),
   discovery:z.boolean(), contextLimit:z.int().min(512).max(2_000_000),
   modelProfile:modelReference.optional(),
   inputCeiling:z.int().min(1).max(2000000).optional(),

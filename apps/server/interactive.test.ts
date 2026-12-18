@@ -82,6 +82,42 @@ test('memory changes invalidate review and the legacy live adapter sends the exa
   expect(body).toMatchObject({messages:latest.inspection.messages})
   expect(latest.inspection.messages[0]!.content).toContain('The lamp is blue.\r\n{{char}}')
 })
+test('a native Anthropic profile sends the reviewed Messages body with its own headers',async()=>{
+  io.request.mockReset()
+  const dir=root(),profiles=new Profiles(dir),secret='synthetic-'+randomUUID()
+  const p={...defaults(randomUUID()),name:'Claude',base:'https://api.anthropic.com/v1',model:'claude-opus-5',
+    protocol:'anthropic-messages' as const,timeoutMs:1000,maxOutput:256,contextLimit:200000}
+  profiles.save(p);profiles.select(p.id)
+  writeFileSync(join(dir,profiles.catalog().profiles[0]!.credentialRef+'.dpapi'),'mock')
+  io.unlock.mockReturnValue(secret)
+  const app=new Narrative(new MemoryRepository(),Date.now)
+  const branch=app.createSession('owner',{key:'anthropic-native',title:'Synthetic',presetFree:true})
+  const live=new LiveReviews(dir,profiles,app,new FakeGateway())
+  const review=live.review('owner',{profileId:p.id,command:{key:randomUUID(),mode:'normal',text:'Where is the lamp?',guard:app.view(branch).guard}})
+  expect(review.parameters).toMatchObject({model:'claude-opus-5',max_tokens:256})
+  const confirmed=live.consume('owner',{key:review.key,revision:review.revision},'chat')
+  let sent:{options?:{servername?:string;path?:string;headers?:Record<string,string>};body?:unknown}={}
+  io.request.mockImplementation((options,reply)=>({once(){},on(){},end(value:string){
+    sent={options,body:JSON.parse(value)}
+    const events=[{type:'message_start',message:{model:'claude-opus-5',usage:{input_tokens:40,output_tokens:1}}},
+      {type:'content_block_delta',index:0,delta:{type:'thinking_delta',thinking:'Where was it?'}},
+      {type:'content_block_delta',index:1,delta:{type:'text_delta',text:'The lamp shines.'}},
+      {type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:9}},{type:'message_stop'}]
+    reply(Object.assign(Readable.from([Buffer.from(events.map(e=>'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join(''))]),{headers:{},statusCode:200}))
+  }}))
+  const attempt=app.execute('owner',confirmed.prepared!.command)
+  await generate(app,confirmed.gateway,'owner',attempt,new AbortController().signal,async()=>{},true,undefined,confirmed.prepared!.inspection)
+  expect(io.request).toHaveBeenCalledTimes(1)
+  expect(hash(sent.body)).toBe(review.bodyHash)
+  expect(sent.options).toMatchObject({servername:'api.anthropic.com',path:'/v1/messages',
+    headers:{'x-api-key':secret,'anthropic-version':'2026-10-21'}})
+  expect(sent.options?.headers).not.toHaveProperty('Authorization')
+  expect(sent.body).toMatchObject({model:'claude-opus-5',max_tokens:256,messages:[{role:'user'}]})
+  const text=JSON.stringify(app.view(branch))
+  expect(text).toContain('The lamp shines.')
+  expect(text).not.toContain('Where was it?')
+  expect(text).not.toContain(secret)
+})
 test.each(['stop','cancel-before','cancel-during','timeout','length','interrupted','echo','discover'])(
   'paired interactive production flow with simulated HTTPS %s',async scenario=>{
     const dir=root(),repo=new MemoryRepository(),host=await openLocal(repo,undefined,false,dir)

@@ -45,10 +45,13 @@ export function isWritingOperation(operation:unknown):operation is WritingOperat
   return writingOperations.some(value=>value===operation)
 }
 export type GrammarPermit = Readonly<DestinationGrant & {operation:WritingOperation;bodyHash:string;transient?:false}>
-export async function remoteRequest(base:string,path:'/models'|'/chat/completions',key:string|null,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe) {
+export type RequestPath='/models'|'/chat/completions'|'/messages'|'/models?limit=1000'
+const bearer=(key:string|null):Record<string,string>=>key===null?{}:{Authorization:'Bearer '+key}
+/** Native protocols pass their own authentication headers; the default is an OpenAI-style bearer key. */
+export async function remoteRequest(base:string,path:RequestPath,key:string|null,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe,auth=bearer(key)) {
   const url=destination(base)
   signal.throwIfAborted()
-  if(url.protocol==='http:')return loopbackRequest(url,path,key,signal,body,observe,mark)
+  if(url.protocol==='http:')return loopbackRequest(url,path,auth,signal,body,observe,mark)
   mark?.('dnsStart')
   // DNS itself may outlive cancellation. Never open a socket after the deadline.
   const addresses=await new Promise<Awaited<ReturnType<typeof lookup>>[]>((resolve,reject)=>{
@@ -64,7 +67,7 @@ export async function remoteRequest(base:string,path:'/models'|'/chat/completion
     observe?.(null)
     const req=request({hostname:ip,port:443,servername:url.hostname,agent:false,rejectUnauthorized:true,
       path:(url.pathname==='/'?'':url.pathname)+path,method:body?'POST':'GET',signal,
-      headers:{host:url.hostname,...(key===null?{}:{Authorization:'Bearer '+key}),'Content-Type':'application/json','Accept-Encoding':'identity'}},res=>{
+      headers:{host:url.hostname,...auth,'Content-Type':'application/json','Accept-Encoding':'identity'}},res=>{
         const status=res.statusCode??500
         observe?.(status)
         mark?.('headers')
@@ -91,14 +94,14 @@ export async function remoteRequest(base:string,path:'/models'|'/chat/completion
   })
 }
 
-function loopbackRequest(url:URL,path:string,key:string|null,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe){
+function loopbackRequest(url:URL,path:string,auth:Record<string,string>,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe){
   return new Promise<Response>((resolve,reject)=>{
     observe?.(null)
     mark?.('dnsResolved')
     const hostname=url.hostname==='[::1]'?'::1':url.hostname==='localhost'?'127.0.0.1':url.hostname
     const req=plainRequest({hostname,port:Number(url.port||80),agent:false,signal,
       path:(url.pathname==='/'?'':url.pathname)+path,method:body?'POST':'GET',
-      headers:{...(key===null?{}:{Authorization:'Bearer '+key}),'Content-Type':'application/json','Accept-Encoding':'identity'}},res=>{
+      headers:{...auth,'Content-Type':'application/json','Accept-Encoding':'identity'}},res=>{
         const status=res.statusCode??500
         observe?.(status)
         mark?.('headers')

@@ -46,7 +46,8 @@ test('paired web review, explicit send, reload and mobile pre-header stop on loo
     await page.getByLabel('Manual model ID').fill('mock-chat')
     await expect(page.getByLabel('Timeout (ms)')).toHaveValue('180000')
     await page.getByLabel('Timeout (ms)').fill('15000')
-    await page.getByLabel('Authentication').selectOption('keyless')
+    // Local URLs are always keyless.
+    await expect(page.getByLabel('Authentication')).toHaveValue('keyless')
     await page.getByLabel('Input ceiling (optional)').fill('512')
     await button('Save connection').click()
     await button('Select profile').click()

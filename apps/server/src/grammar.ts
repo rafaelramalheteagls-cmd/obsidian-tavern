@@ -6,7 +6,7 @@ import {writingInput,grammarConfirm,grammarCancel,grammarResponse,contextualResp
   type GrammarReview,type WritingAccounting,type WritingOperation,type WritingOutcome} from '@tavern/contracts'
 import {ensure,fallback,matches,type Completion,type Gateway,type Repository,type Usage} from '@tavern/core'
 import {readJson} from '@tavern/compatibility'
-import {LoopbackGateway,projectRequest} from '@tavern/provider-gateway'
+import {LoopbackGateway,chatPath,projectRequest} from '@tavern/provider-gateway'
 import {hash} from './index.ts'
 import {modelEstimator,type LocalTokenizer,type ModelLibrary} from './models.ts'
 import {productionGrammar} from './production.ts'
@@ -131,7 +131,7 @@ export class GrammarService {
     const bodyHash=hash(body)
     const binding=hash([input,p,credential,model,catalog.selected,estimate,reserved,bodyHash])
     return {binding,bodyHash,mock,effective,request,counter,summary:{input:estimate,output,reasoning,reserved,timeoutMs,
-      fragments,payload,requestBody:JSON.stringify(body),model:p.model,name:p.name,destination:p.base+'/chat/completions'}}
+      fragments,payload,requestBody:JSON.stringify(body),model:p.model,name:p.name,destination:p.base+chatPath(p)}}
   }
   review(actor:Actor,raw:unknown):GrammarReview{
     ensure(!this.busy&&actor.expires>this.now(),'session-busy')

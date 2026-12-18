@@ -6,7 +6,7 @@ import {expect,test,vi} from 'vitest'
 import {defaults,modelDefaults,type Connection} from '@tavern/contracts'
 import {nexusEvidence,parseOmp} from '@tavern/core'
 import {SqliteRepository} from '@tavern/database'
-import {FakeGateway,ProductionGateway} from '@tavern/provider-gateway'
+import {FakeGateway,ProductionGateway,type compatibleRequest} from '@tavern/provider-gateway'
 import {copperPrompt,copperResponses} from '../../test/fixtures/copper-reach.ts'
 import {Narrative,hash} from './src/index.ts'
 import {profileSettings} from './src/bound-planner.ts'
@@ -58,7 +58,7 @@ test.skipIf(!process.env.TAVERN_ENGINE_REFERENCE)('records independent Copper Re
         continue
       }
       const wire=projectedBody(completionFor('op-'+key,'normal',plan,profile.model,profile.streaming),prepared.settings,{gateway:new FakeGateway(),connection:profile})!
-      const {messages,...parameters}=wire
+      const {messages,...parameters}=wire as ReturnType<typeof compatibleRequest>
       expect(messages.filter(m=>m.role==='user')).toEqual([{role:'user',content:copperPrompt}])
       expect(messages.filter(m=>m.role==='assistant')).toEqual([{role:'assistant',content:
         'Mira raises the blue lantern. “The last ferry leaves on the third bell.”'}])
