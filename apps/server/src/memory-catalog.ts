@@ -17,6 +17,10 @@ type Verified={context:MemoryShadowContext;count:number}
 type StoreResult=Pick<MemoryCatalogReport,'change'|'integrity'|'updated'|'count'>
 class Stale extends Error{}
 class DamagedCatalog extends Error{}
+class InvalidCheckpoint extends Error{}
+function constraint(error:unknown){
+  return error instanceof Error&&'errcode' in error&&(Number(error.errcode)&255)===19
+}
 function damaged(error:unknown){
   return error instanceof DamagedCatalog||error instanceof Error&&'errcode' in error&&[11,26].includes(Number(error.errcode)&255)
 }
@@ -75,7 +79,11 @@ export class MemoryCatalog {
         if(v!==version||app!==application)throw Error('unsupported-memory-catalog-version')
         if(objects.length!==2||objects.some(row=>row.sql!==schema[row.name as keyof typeof schema]))
           throw new DamagedCatalog('memory-catalog-schema')
-        if(db.prepare('PRAGMA quick_check(1)').get()?.quick_check!=='ok')throw new DamagedCatalog('memory-catalog-integrity')
+        const check=db.prepare('PRAGMA quick_check').all()
+        // A broken branch count is a logical checkpoint defect and can be replaced
+        // locally. Page/schema damage still makes the sidecar untrustworthy.
+        if(!check.length||check.some(row=>row.quick_check!=='ok'&&row.quick_check!=='CHECK constraint failed in context'))
+          throw new DamagedCatalog('memory-catalog-integrity')
       }
       this.db=db
       return db
@@ -85,8 +93,21 @@ export class MemoryCatalog {
     const tip=this.repo.readMemoryHead?.(branch)
     return tip?{session:tip.story,...tip.guard,configuration:tip.configuration}:null
   }
-  private live(branch:string,generation:number,ctx:MemoryShadowContext){
-    if(generation!==this.generation||!this.enabled()||!sameMemoryShadowContext(ctx,this.head(branch)))throw new Stale()
+  private live(branch:string,generation:number,ctx:MemoryShadowContext|null){
+    if(generation!==this.generation||!this.enabled())throw new Stale()
+    const current=this.head(branch)
+    if((ctx!==null||current!==null)&&!sameMemoryShadowContext(ctx,current))throw new Stale()
+  }
+  private pruneUnsupported(branch:string){
+    this.verified.delete(branch)
+    if(!this.db&&!this.files()[0])return // No inspection should create a catalog for an unsupported branch.
+    const db=this.open()
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      db.prepare('DELETE FROM refs WHERE branch=?').run(branch)
+      db.prepare('DELETE FROM context WHERE branch=?').run(branch)
+      db.exec('COMMIT')
+    }catch(error){db.exec('ROLLBACK');throw error}
   }
   private serial<T>(fn:()=>Promise<T>){
     const task=this.tail.then(fn)
@@ -135,24 +156,41 @@ export class MemoryCatalog {
   }
   private async run(branch:string,generation:number,verify:boolean,rebuild:boolean,requested?:MemoryShadowContext|null):Promise<MemoryCatalogReport>{
     const context=requested===undefined?this.head(branch):requested
-    if(!context||!this.repo.readMemoryReferences)return this.report('unsupported')
+    if(!this.repo.readMemoryReferences)return this.report('unsupported')
     try{
       this.live(branch,generation,context)
+      if(!context){
+        this.pruneUnsupported(branch)
+        return this.report('unsupported')
+      }
       let base=verify?undefined:this.verified.get(branch)
       if(base&&sameMemoryShadowContext(base.context,context))return this.report('ready',context)
       if(base?.context.configuration!==context.configuration||base?.context.session!==context.session)base=undefined
       let data=await this.scan(context,generation,base?.context.head??null)
-      if(!data)return this.report('unsupported',context)
+      if(!data){
+        this.live(branch,generation,context)
+        this.pruneUnsupported(branch)
+        return this.report('unsupported',context)
+      }
       if(base&&!data.reached){base=undefined} // rollback, edit or Swipe: no old head on selected ancestry
       this.live(branch,generation,context)
       let result:StoreResult
       try{
         if(verify){const db=this.db;this.db=undefined;db?.close()}
-        result=this.write(context,data.refs,base,rebuild)
+        try{
+          result=this.write(context,data.refs,base,rebuild)
+        }catch(error){
+          if(!base||!(error instanceof InvalidCheckpoint||constraint(error)))throw error
+          // Rescan canonical ancestry and replace this branch, not the database.
+          data=await this.scan(context,generation,null)
+          if(!data)throw new Stale()
+          base=undefined
+          this.live(branch,generation,context)
+          result={...this.write(context,data.refs,undefined,true),integrity:'repaired'}
+        }
       }catch(error){
-        const constraint=base&&error instanceof Error&&'errcode' in error&&(Number(error.errcode)&255)===19
-        if(!damaged(error)&&!constraint)throw error
-        // Only the fixed derived files are replaced. Never close/write the canonical DB.
+        if(!damaged(error))throw error
+        // Only recognized, unrecoverable physical/schema damage replaces the sidecar.
         this.clear()
         generation=this.generation
         if(base)data=await this.scan(context,generation,null)
@@ -173,7 +211,7 @@ export class MemoryCatalog {
     const anchor=JSON.stringify(ctx)
     const oldMatch=row?.anchor===anchor
     if(base&&(row?.anchor!==JSON.stringify(base.context)||row.count!==base.count))
-      throw new DamagedCatalog('memory-catalog-checkpoint')
+      throw new InvalidCheckpoint('memory-catalog-checkpoint')
     const count=(base?.count??0)+refs.length
     let exact=false
     if(!base&&oldMatch&&!rebuild&&row.count===count){
@@ -188,13 +226,15 @@ export class MemoryCatalog {
     }
     const oldBranches=db.prepare('SELECT branch,anchor FROM context ORDER BY updated DESC,branch').all()
     const drop:string[]=[]
+    let retained=1 // The branch being verified always owns one slot.
     for(const item of oldBranches){
       const branch=String(item.branch)
       if(branch===ctx.branch)continue
       const live=this.head(branch)
-      if(!live||item.anchor!==JSON.stringify(live)||oldBranches.length-drop.length>branchLimit-(row?0:1))drop.push(branch)
+      if(!live||item.anchor!==JSON.stringify(live)||retained>=branchLimit)drop.push(branch)
+      else retained++
     }
-    const now=exact?Number(row!.updated):Date.now()
+    const now=Date.now()
     const repaired=oldMatch&&!exact&&!rebuild
     db.exec('BEGIN IMMEDIATE')
     try{
@@ -202,7 +242,8 @@ export class MemoryCatalog {
       for(const branch of drop)remove.run(branch)
       // Clean orphan refs before adding a context that might make them appear valid.
       const orphans=!base?db.prepare('DELETE FROM refs WHERE NOT EXISTS (SELECT 1 FROM context WHERE context.branch=refs.branch)').run().changes:0
-      if(!exact){
+      if(exact)db.prepare('UPDATE context SET updated=? WHERE branch=?').run(now,ctx.branch)
+      else{
         if(!base)remove.run(ctx.branch)
         db.prepare(`INSERT INTO context VALUES(?,?,?,?) ON CONFLICT(branch) DO UPDATE SET
           anchor=excluded.anchor,updated=excluded.updated,count=excluded.count`).run(ctx.branch,anchor,now,count)

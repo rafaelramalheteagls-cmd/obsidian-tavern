@@ -530,8 +530,11 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     api.post('/inspect/memory-shadow/clear',async(req,res)=>{
       ensure(typeof req.body==='object'&&req.body!==null&&Object.keys(req.body).length===0,'invalid-request')
       res.header('cache-control','no-store')
-      if(!shadow)return {cleared:false}
-      try{shadow.clear();memoryCatalog?.clear();return {cleared:true}}catch{return {cleared:false}}
+      if(!shadow||!memoryCatalog)return {cleared:false,shadowCleared:false,catalogCleared:false}
+      let shadowCleared=false,catalogCleared=false
+      try{shadow.clear();shadowCleared=true}catch{/* Report partial cleanup. */}
+      try{memoryCatalog.clear();catalogCleared=true}catch{/* A locked file may need a later retry. */}
+      return {cleared:shadowCleared&&catalogCleared,shadowCleared,catalogCleared}
     })
     api.post('/inspect/memory-catalog',async(req,res)=>{
       const {branch,rebuild}=memoryCatalogRequest.parse(req.body)

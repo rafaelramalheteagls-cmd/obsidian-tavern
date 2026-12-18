@@ -4,11 +4,12 @@ import {existsSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {expect,test,vi} from 'vitest'
-import type {Mode} from '@tavern/core'
+import {emptyState,type Mode,type Repository} from '@tavern/core'
 import {SqliteRepository} from '@tavern/database'
 import {Narrative} from './src/index.ts'
 import {MemoryCatalog} from './src/memory-catalog.ts'
 import {CharacterLibraryService} from './src/characters.ts'
+import {ChronicleService} from './src/chronicles.ts'
 
 function fixture(){
   const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'catalog-'))
@@ -33,7 +34,7 @@ function fixture(){
     app.finish('owner',attempt,'Synthetic notice '+key,'stop')
     return app.execute('owner',{op:decision,key:'end-'+key,attempt})
   }
-  return {repo,dir,file,canonical,app,branch,guard,catalog,candidate,refs,
+  return {repo,dir,file,canonical,app,branch,guard,catalog,candidate,refs,card,
     enable(value:boolean){enabled=value;if(!value)catalog.close()},
     dispose(){catalog.close();repo.close();rmSync(dir,{recursive:true,force:true})}}
 }
@@ -176,5 +177,97 @@ test.skipIf(process.platform==='win32')('SQLite rolls back an interrupted derive
     }
     expect(await f.catalog.inspect(f.branch)).toMatchObject({status:'ready',change:'verified',count:1})
     expect(f.refs()).toEqual([{revision:id,source:id}])
+  }finally{f.dispose()}
+})
+
+test.each([false,true])('retention caps 31, 32, 33 and 39 branches with deterministic order (tied=%s)',async tied=>{
+  const f=fixture()
+  const now=vi.spyOn(Date,'now')
+  const name=(i:number)=>'b'+String(i).padStart(2,'0')
+  const missing=new Set<string>()
+  const head=(branch:string)=>({guard:{branch,epoch:0,head:'root-'+branch},story:'fixture',configuration:'cfg'})
+  const stub:Repository={
+    read:emptyState,write(){throw Error('canonical writes forbidden')},close(){},
+    readMemoryHead:branch=>missing.has(branch)?undefined:head(branch),
+    readMemoryReferences(branch){return {head:head(branch),refs:[],visited:['root-'+branch],next:null}}
+  }
+  const catalog=new MemoryCatalog(stub,f.dir,()=>true)
+  const branches=()=>{
+    const db=new DatabaseSync(f.file,{readOnly:true})
+    try{return db.prepare('SELECT branch FROM context ORDER BY branch').all().map(row=>row.branch)}
+    finally{db.close()}
+  }
+  try{
+    for(let n=1;n<=39;n++){
+      now.mockReturnValue(tied?2000:2000+n)
+      expect(await catalog.inspect(name(n))).toMatchObject({status:'ready'})
+      const expected=n<=32?Array.from({length:n},(_,i)=>name(i+1)):tied?
+        [...Array.from({length:31},(_,i)=>name(i+1)),name(n)]:Array.from({length:32},(_,i)=>name(n-31+i))
+      expect(branches()).toEqual(expected)
+
+    }
+    if(!tied){
+      now.mockReturnValue(3000)
+      expect(await catalog.inspect(name(8))).toMatchObject({change:'verified',updated:3000})
+      now.mockReturnValue(3001)
+      expect(await catalog.inspect(name(40))).toMatchObject({status:'ready'})
+      expect(branches()).toEqual([name(8),...Array.from({length:31},(_,i)=>name(i+10))])
+      missing.add(name(40))
+      expect(await catalog.inspect(name(41))).toMatchObject({status:'ready'})
+      expect(branches()).toEqual([name(8),...Array.from({length:30},(_,i)=>name(i+10)),name(41)])
+    }
+  }finally{now.mockRestore();catalog.close();f.dispose()}
+})
+
+test.each(['checkpoint','collision','invalid-count'] as const)('localized %s repair preserves sibling scope and canonical history',async change=>{
+  const f=fixture()
+  try{
+    const first=f.candidate('one')
+    const sibling=f.app.execute('owner',{op:'fork',key:'sibling',guard:f.guard(),target:first})
+    await f.catalog.inspect(f.branch)
+    await f.catalog.inspect(sibling)
+    const second=f.candidate('two')
+    const canonical=f.repo.read()
+    const db=new DatabaseSync(f.file)
+    try{
+      if(change==='checkpoint')db.prepare('UPDATE context SET count=count+1 WHERE branch=?').run(f.branch)
+      else if(change==='collision')db.prepare('INSERT INTO refs VALUES (?,?,?)').run(f.branch,second,'incorrect-source')
+      else{
+        db.exec('PRAGMA ignore_check_constraints=ON')
+        db.prepare('UPDATE context SET count=-1 WHERE branch=?').run(f.branch)
+      }
+    }finally{db.close()}
+    if(change==='invalid-count'){
+      f.catalog.close()
+      expect(await f.catalog.inspect(f.branch)).toMatchObject({status:'ready',change:'rebuilt',count:2})
+    }else expect(await f.catalog.enqueue(f.branch)).toMatchObject({status:'ready',integrity:'repaired',change:'rebuilt',count:2})
+    expect(f.refs()).toEqual([{revision:first,source:first},{revision:second,source:second}])
+    expect(f.refs(sibling)).toEqual([{revision:first,source:first}])
+    expect(f.repo.read()).toEqual(canonical)
+  }finally{f.dispose()}
+})
+
+test('unsupported scope prunes just that branch, including orphan rows, without creating a new catalog',async()=>{
+  const f=fixture()
+  try{
+    expect(await f.catalog.inspect('absent')).toMatchObject({status:'unsupported'})
+    expect(existsSync(f.file)).toBe(false)
+    f.candidate('one')
+    const sibling=f.app.createSession('owner',{key:'other',title:'Other',characterRevision:f.card.revision.id,presetFree:true})
+    const siblingRevision=f.candidate('sibling-seed','normal',sibling)
+    await f.catalog.inspect(f.branch)
+    await f.catalog.inspect(sibling)
+    const session=f.repo.read().sessions[f.branch]!
+    new ChronicleService(f.app,()=>false,()=>false).update({id:session.id,expectedConfiguration:session.configuration,
+      title:session.title,campaign:session.campaign,provider:session.provider,characterRevision:null})
+    const before=f.repo.read()
+    expect(await f.catalog.inspect(f.branch)).toMatchObject({status:'unsupported',count:0})
+    expect(f.refs()).toEqual([])
+    expect(f.refs(sibling)).toEqual([{revision:siblingRevision,source:siblingRevision}])
+    expect(f.repo.read()).toEqual(before)
+    const missing=vi.spyOn(f.repo,'readMemoryHead').mockReturnValueOnce(undefined).mockReturnValueOnce(undefined)
+    expect(await f.catalog.inspect(sibling)).toMatchObject({status:'unsupported',count:0})
+    missing.mockRestore()
+    expect(f.refs(sibling)).toEqual([])
   }finally{f.dispose()}
 })

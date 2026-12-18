@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import {once} from 'node:events'
-import {existsSync,mkdtempSync,readFileSync,statSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmdirSync,statSync,writeFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
@@ -415,7 +415,7 @@ test('R04/R07 keeps only the recent window, preserves valid sibling membership, 
     const guard=app.view(branch).guard
     await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:false}))
     expect(existsSync(path)).toBe(true)
-    expect(await result(await call('inspect/memory-shadow/clear',{}))).toEqual({cleared:true})
+    expect(await result(await call('inspect/memory-shadow/clear',{}))).toEqual({cleared:true,shadowCleared:true,catalogCleared:true})
     expect(existsSync(path)).toBe(false)
     expect((await report()).reason).toBe('disabled')
     expect(existsSync(path)).toBe(false)
@@ -438,5 +438,26 @@ test('R06 a silent later revision does not reconfirm the last narrative assertio
     expect(report.reason).toBe('withheld')
     expect(report.evidence[0]).toMatchObject({state:'last-known',value:'station',assertedInSource:true,audience:'unverified'})
     expect(report.context).toMatchObject({session:branch,...app.view(branch).guard,configuration:app.view(branch).configuration!.id})
+  }finally{await host.close();await provider.close()}
+})
+
+test('manual cleanup reports individual sidecar outcomes and a later retry succeeds',async()=>{
+  const dir=root(),{repo,app,branch}=prepare(dir,false),provider=await mock()
+  const host=await openLocal(repo,provider.gateway,false,dir)
+  try{
+    const {call}=await pair(host)
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true,memoryCatalog:true}))
+    provider.reply('Mira is at the station.')
+    expect(await (await call('generate',{key:randomUUID(),guard:app.view(branch).guard,mode:'normal',text:'The tide turns.'})).text()).toContain('"status":"accepted"')
+    expect(await result(await call('inspect/memory-catalog',{branch}))).toMatchObject({count:1})
+    const auxiliary=join(dir,'memory-catalog.sqlite-wal')
+    mkdirSync(auxiliary)
+    try{
+      expect(await result(await call('inspect/memory-shadow/clear',{}))).toEqual({cleared:false,shadowCleared:true,catalogCleared:false})
+      expect(existsSync(join(dir,file))).toBe(false)
+      expect(existsSync(join(dir,'memory-catalog.sqlite'))).toBe(true)
+    }finally{rmdirSync(auxiliary)}
+    expect(await result(await call('inspect/memory-shadow/clear',{}))).toEqual({cleared:true,shadowCleared:true,catalogCleared:true})
+    expect(app.view(branch).history.at(-1)?.text).toBe('Mira is at the station.')
   }finally{await host.close();await provider.close()}
 })
