@@ -114,14 +114,14 @@ function Panel({root,backend,locale,styling}:{styling:Styling|undefined;root:Ele
   </section>
 }
 
-export function Panels({view,backend}:{view:View;backend:Backend}){
+export function Panels({view,backend,externalOriginal=false}:{view:View;backend:Backend;externalOriginal?:boolean}){
   const {result,locale}=view,t=copy[locale]
   const [original,setOriginal]=useState(false)
   const loss=typeof result==='string'
   const mixed=!loss&&result.some(p=>p.kind==='panel')
   return <article lang={locale} className="semanticStory">
     {loss&&<p role="status">{t[result]}</p>}
-    {!loss&&<button onClick={()=>setOriginal(!original)}>{original?t.back:t.original}</button>}
+    {!loss&&!externalOriginal&&<button onClick={()=>setOriginal(!original)}>{original?t.back:t.original}</button>}
     {loss||original?<pre>{view.original}</pre>:result.map(part=>part.kind==='panel'?
       <Panel styling={part.styling} key={part.start} root={part.root} backend={backend} locale={locale}/>:
       part.kind==='literal'?<div key={part.start}><p role="status">{t[part.reason]}</p><pre>{part.text}</pre></div>:

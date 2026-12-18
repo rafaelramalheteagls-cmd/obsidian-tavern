@@ -453,14 +453,21 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const memory=manualMemoryView(state,v.configuration,state.branches[v.guard.branch]!)
       const {messages,openingSpeaker}=historicalSpeakers(repo,state,v.history,info)
       const hasDisplayRules=!!v.preset&&scriptsOf(v.preset).length>0
+      // app.view returns the selected path after the root. Only locally accepted
+      // completions with an exact candidate and committed snapshot may project.
+      const selected=info&&!info.archived&&matches(state.branches[v.guard.branch]!,v.guard)&&
+        v.history[0]?.parent===state.stories[info.id]?.root&&v.history.every(r=>r.story===info.id)
       const history=messages.map((message,index)=>{
         const revision=v.history[index]
         const source=ompSource(state,revision)
         const omp=source&&historicalOmp(source,presets)
         const original=revision?.derived&&revision.kind==='repair-nexus'?state.revisions[revision.derived]:undefined
         const repair=original?{automatic:revision?.automaticRepair===true,originalText:original.text}:undefined
-        const eligible=hasDisplayRules&&revision&&!omp&&displayEligible(state,revision)
-        return {...message,...(eligible?{displayEligible:true as const}:{}),...(omp?{omp}:{}),...(repair?{repair}:{})}
+        const eligible=revision&&!omp&&displayEligible(state,revision)
+        const panelEligible=selected&&eligible&&revision.role==='assistant'&&source&&source.mode===revision.kind&&
+          state.candidates[source.id]?.text===revision.text&&state.snapshots[revision.id]?.revision===revision.id
+        return {...message,...(hasDisplayRules&&eligible?{displayEligible:true as const}:{}),
+          ...(panelEligible?{panelEligible:true as const}:{}),...(omp?{omp}:{}),...(repair?{repair}:{})}
       })
       const tail=history.at(-1)
       const binding=v.configuration?.preset

@@ -46,7 +46,7 @@ export const stop = z.strictObject({ attempt:id })
 export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?:PersonaSpeaker|null;
   manualMemory?:ManualMemoryView
   guard:z.infer<typeof guard>; coins:number
-  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;omp?:OmpContract;
+  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;panelEligible?:true;omp?:OmpContract;
     repair?:{automatic:boolean;originalText:string}}[]
   alternatives:string[]
   candidate?:{attempt:string;text:string;partial:boolean;profile:string;omp?:OmpContract}

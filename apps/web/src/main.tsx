@@ -18,6 +18,7 @@ import { QuickConnectionPicker } from './QuickConnectionPicker.tsx'
 import {connectionSettings,sameConnectionSettings,saveConnectionSettings,type SavedConnection} from './connection-settings.ts'
 import {sameBinding} from './preset-settings.ts'
 import {useLocalDisplay} from './LocalDisplay.tsx'
+import {useChatPanels} from './semantic/ChatPanels.tsx'
 import {NarrativeText} from './NarrativeText.tsx'
 import {MessageActions} from './MessageActions.tsx'
 import type {SearchDestination} from './LibrarySearch.tsx'
@@ -490,11 +491,13 @@ function App(){
     window.addEventListener('hashchange',pop)
     return()=>{window.removeEventListener('beforeunload',unload);window.removeEventListener('popstate',pop);window.removeEventListener('hashchange',pop)}
   },[route,reviewing,language,view?.guard.branch,dialog])
+  const [changingRevision,setChangingRevision]=useState(false)
   async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content=''){
     if(!view||generationLocked)return
     if((op==='edit'||op==='fork')&&!canLeaveMemory())return
     const sequence=refreshSequence.current
     try {
+      setChangingRevision(true)
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
       if(sequence!==refreshSequence.current)return
       await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'),true);close()
@@ -502,7 +505,7 @@ function App(){
       if(sequence!==refreshSequence.current)return
       report(e)
       await refresh(view.guard.branch)
-    }
+    }finally{setChangingRevision(false)}
   }
   function showBlocked(error:unknown){
     if(error instanceof RequestError&&error.inspection?.status==='blocked'){
@@ -694,11 +697,23 @@ function App(){
   const reportMessageAction=useCallback((error:unknown)=>messageOperations.current.report(error),[])
   const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
   const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
-  const {display,controls}=useLocalDisplay(view,route==='chat'&&viewStatus==='ready'&&!generationLocked,feed,tr)
+  const displayReady=route==='chat'&&viewStatus==='ready'&&!generationLocked&&!blocked
+  const {display,controls,decision}=useLocalDisplay(view,displayReady,feed,tr)
+  const {project,settings,active}=useChatPanels(view,displayReady&&!changingRevision&&dialog!=='edit',feed,language,
+    JSON.stringify(applied(prefs)),JSON.stringify([prefs.narrative,prefs.narrativeFont,prefs.narrativeSize,prefs.narrativeSpacing]),decision,tr)
+  useLayoutEffect(()=>{
+    const root=feed.current
+    if(!active||!root?.firstElementChild||!view)return
+    const resize=new ResizeObserver(()=>{
+      if(chatScroll.current?.follow)restoreFeed(root,view.guard.branch)
+    })
+    resize.observe(root.firstElementChild)
+    return ()=>resize.disconnect()
+  },[active,view])
   const historyRows=useMemo(()=>{
     if(!view||route!=='chat')return null
     const choices=view.alternatives
-    return view.history.map(m=><article className="row" key={m.id}>
+    return view.history.map((m,i)=><article className="row" key={m.id}>
       <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
         m.role==='user'?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined}><MessageActions
@@ -719,7 +734,8 @@ function App(){
         <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
         m.omp?<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr}/>:
         display(m.id,<NarrativeText text={m.text} append={m.id===continuing&&run&&preview?
-          <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>)}
+          <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>,
+          (fallback,text)=>project(m,view.history.length-i-1,fallback,text))}
       {m.repair&&<div className="alternatives"><small>{m.repair.automatic?tr('Tracker formatting repaired automatically','Formatação dos rastreadores reparada automaticamente'):
         tr('Tracker formatting repaired locally','Formatação dos rastreadores reparada no dispositivo')}</small>
         <button disabled={locked} onClick={()=>{setRaw(m.repair!.originalText);setDialog('raw')}}>{tr('View original response','Ver resposta original')}</button></div>}
@@ -743,7 +759,7 @@ function App(){
       {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note">{view.repairCategory?
         tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
       </div></article>)
-  },[display,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
+  },[display,project,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
     canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,continuationBlocked,reportMessageAction])
   function branchName(item:ChatItem){
     return ({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]
@@ -1157,7 +1173,7 @@ function App(){
           <Icon name="sliders"/><span>{tr('Settings','Configurações')}</span>
         </button>
       </nav>}
-      <div className="feed" ref={feed} onScroll={e=>rememberChatScroll(e.currentTarget)}>
+      <div className="feed" data-panels={active} ref={feed} onScroll={e=>rememberChatScroll(e.currentTarget)}>
         <div className="inner">
           <section className={'scene'+(showIntro?'':' compact')}><div><div className="eyebrow">{t.scene}</div>
             <h2>{managedOpening?(character?.name??view.session?.campaignTitle??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
@@ -1281,6 +1297,7 @@ function App(){
       <div className="detailHeading"><Icon name="details"/><h2>{detailsTitle}</h2>
         <button ref={detailsClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
+      {route==='chat'&&settings}
       {route==='chat'&&view.session&&(detailsDrawer||memoryDirty.current||memorySaving)&&
         <Suspense fallback={null}><ManualMemory key={view.guard.branch} view={{...view,session:view.session}}
           branch={current&&(branchName(current)||t.main)||view.guard.branch} t={tr} hidden={!detailsDrawer}

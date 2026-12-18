@@ -5,7 +5,8 @@ import {displayWindow,endpoint,type Authority,type Results} from './display-wind
 import {NarrativeText} from './NarrativeText.tsx'
 
 type Panel={decision?:Authority;failed?:boolean;busy?:boolean}
-const channel='local-regex-display'
+export const channel='local-regex-display'
+export const displayTab=crypto.randomUUID()
 
 export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObject<HTMLDivElement|null>,
   t:(en:string,pt:string)=>string){
@@ -27,7 +28,7 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
     if(previous.guard.head===guard.head&&previous.guard.epoch===guard.epoch&&
       previous.session?.configuration.id===config?.id)return
     const bus=new BroadcastChannel(channel)
-    bus.postMessage({branch:guard.branch})
+    bus.postMessage({branch:guard.branch,tab:displayTab})
     bus.close()
   },[view,guard,config])
 
@@ -127,18 +128,21 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
     finally{bus.postMessage('changed');bus.close()}
   }
 
-  const display=useCallback((id:string,original:ReactNode)=>{
+  const display=useCallback((id:string,original:ReactNode,project:(fallback:ReactNode,text?:string)=>ReactNode)=>{
     const entry=rows.get(id)
-    if(!available||!decision?.granted||decision.expires<=Date.now()||entry?.text===undefined)return original
+    if(!available)return project(original)
+    if(!decision||panel.failed||decision.expires<=Date.now())return original
+    if(!decision.granted)return project(original)
+    if(entry?.text===undefined)return original
     return <>
-      {entry.original?original:<NarrativeText className="regexResult" text={entry.text}/>}
+      {entry.original?original:project(<NarrativeText className="regexResult" text={entry.text}/>,entry.text)}
       <div className="alternatives localRegex">
         <span>{entry.original?t('Original','Original'):t('Regex · Transformed','Regex · Transformado')}</span>
         <button onClick={()=>scheduler.current?.toggle(id)}>{entry.original?t('Show transformed','Mostrar transformado'):
           t('Show original','Mostrar original')}</button>
       </div>
     </>
-  },[rows,available,decision,t])
+  },[rows,available,decision,panel.failed,t])
   const controls=available&&<div className="localRegex">
     {panel.failed&&<button type="button" onClick={()=>refresh.current()}>{t('Regex unavailable · Check again','Regex indisponível · Verificar novamente')}</button>}
     {panel.busy?<span role="status">{t('Updating Regex…','Atualizando Regex…')}</span>:
@@ -152,5 +156,5 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
         </div>}
       </>}
   </div>
-  return {display,controls}
+  return {display,controls,decision}
 }
