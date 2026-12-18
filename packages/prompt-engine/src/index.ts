@@ -1,9 +1,10 @@
+import {compareDepth,type DepthRank} from './depth-order.ts'
 import { ensure, fallback, type TokenEstimator, type Mode, type Message, type Revision } from '@tavern/core'
 import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manual-memory.ts'
 
 export type Block = {
   id:string; template:string; role:Message['role']; place:'before'|'depth'|'tail'
-  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean
+  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'
 }
 export type Request = {
   estimator?:TokenEstimator; modules:readonly Block[]; order:readonly string[]; values:Readonly<Record<string,string>>
@@ -13,7 +14,7 @@ export type Request = {
   manualMemory?:ManualMemoryInput
   inputCeiling?:number
 }
-type Unit = Message & {id:string; place:Block['place']|'history'; index:number; depth:number; order:number; priority:number; required:boolean}
+type Unit = Message & {id:string; place:Block['place']|'history'; index:number; depth:number; order:number; priority:number; required:boolean; componentRank?:DepthRank}
 type Trace = {id:string; reason:string; cost:number; position:number|null; depth:number|null}
 
 export function expand(template:string, values:Request['values']) {
@@ -49,13 +50,20 @@ export function compile(r:Request) {
     r.lore?.forEach((block,index)=>{
       if(block.position!==position)return
       add({role:block.role,content:block.content,id:block.id,place:block.depth===null?'before':'depth',
-        index,depth:block.depth??0,order:100,priority:10,required:false})
+        index,depth:block.depth??0,order:100,priority:10,required:false,componentRank:1})
     })
   }
   inject('before-character')
   const lastCard=r.order.findLastIndex(id=>id==='identity'||id.startsWith('card/')&&id!=='card/firstMessage'&&id!=='card/postHistoryInstructions')
+  // Example-message entries wrap the examples module; without one they follow the after-character entries.
+  const examples=r.order.includes('card/exampleDialogue')&&definitions.get('card/exampleDialogue')?.enabled!==false
+  const afterCharacter=()=>{
+    inject('after-character')
+    if(!examples){inject('examples-start');inject('examples-end')}
+  }
   r.order.forEach((id,index)=>{
-    if(index===lastCard+1)inject('after-character')
+    if(index===lastCard+1)afterCharacter()
+    if(examples&&id==='card/exampleDialogue')inject('examples-start')
     const m = definitions.get(id)
     ensure(m,'missing-module')
     const reason = m.enabled === false ? 'disabled' : m.modes?.length && !m.modes.includes(r.mode) ? 'mode' : ''
@@ -65,9 +73,11 @@ export function compile(r:Request) {
     }
     ensure(Number.isSafeInteger(m.depth ?? 0) && (m.depth ?? 0)>=0,'invalid-depth')
     add({id,role:m.role,content:expand(m.template,r.values),index,place:m.place,
-      required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0})
+      required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0,
+      componentRank:m.component==='persona'?2:0})
+    if(examples&&id==='card/exampleDialogue')inject('examples-end')
   })
-  if(lastCard===r.order.length-1)inject('after-character')
+  if(lastCard===r.order.length-1)afterCharacter()
   inject('at-depth')
   r.history.forEach((m,index)=>add({id:'turn/'+m.id,role:m.role,content:m.text,index,place:'history',
     required:index === r.history.length-1,priority:50,order:0,depth:0}))
@@ -87,13 +97,15 @@ export function compile(r:Request) {
   ensure(memory||r.retainAll||cost<=remaining,'context-overflow')
   const group = (place:Unit['place'])=>units.filter(u=>u.place===place && !omitted.has(u.id))
   const history = group('history')
-  const injections = group('depth').sort((a,b)=>a.order-b.order || a.index-b.index)
+  const injections = group('depth').map(unit=>({unit,boundary:Math.max(0,history.length-unit.depth),
+    order:unit.order,componentRank:unit.componentRank??0,index:unit.index})).sort(compareDepth)
   const ordered = group('before')
+  let next=0
   for (let i=0;i<=history.length;i++) {
-    for (const u of injections) {
-      if (Math.max(0,history.length-u.depth) !== i) continue
-      if (u.depth>history.length) trace.get(u.id)!.reason='clamped'
-      ordered.push(u)
+    while (injections[next]?.boundary===i) {
+      const {unit}=injections[next++]!
+      if (unit.depth>history.length) trace.get(unit.id)!.reason='clamped'
+      ordered.push(unit)
     }
     if (history[i]) ordered.push(history[i]!)
   }

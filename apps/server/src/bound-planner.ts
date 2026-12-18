@@ -64,26 +64,33 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   if(mode!=='impersonate'&&greeting?.trim())accepted.unshift({role:'assistant',content:greeting})
   // The existing built-in lore provider is eligible only for the demo cast on this lineage.
   const lore=fields||mode==='impersonate'?[]:activate(history.map(item=>item.text))
-  const runtime=runtimePlan(context,settings.estimator)
+  const runtime=runtimePlan(context,settings.estimator,
+    Math.min(settings.contextLimit-settings.output-(settings.margin??128)-(settings.budgetConfig?.reasoning??0),settings.inputCeiling??Infinity))
   const ids=new Map<Message,string>()
-  function world(position:string,legacy:Message[],unavailable:boolean){
-    for(const {id,placement,content} of runtime?.blocks??[]){
-      if(placement.position!==position)continue
+  function runtimeLore(position:string){
+    return (runtime?.blocks??[]).filter(block=>block.placement.position===position).map(({id,placement,content})=>{
       const message={role:placement.role,content}
       ids.set(message,id)
-      legacy.push(message)
-    }
+      return message
+    })
+  }
+  function world(position:string,legacy:Message[],unavailable:boolean){
+    legacy.push(...runtimeLore(position))
     return source(legacy,unavailable)
   }
+  // Example-message entries wrap the examples marker, so presets place them with the examples.
+  const examples=[...runtimeLore('examples-start'),...text(fields?.exampleDialogue),...runtimeLore('examples-end')]
+  const runtimeDepth=(runtime?.blocks??[]).filter(block=>block.placement.position==='at-depth')
+    .map(({id,placement,content})=>({id,depth:placement.depth??0,message:{role:placement.role,content}}))
   const markers={
     worldInfoBefore:world('before-character',lore.filter(item=>item.reason==='included').flatMap(item=>text(item.text)),!!fields),
     personaDescription:source(text(personaText)),
     charDescription:source(text(fields?fields.name+(fields.description.trim()?': '+fields.description:''):cast.char+': '+cast.character)),
     charPersonality:source(text(fields?.personality),!fields),scenario:source(text(fields?.scenario),!fields),
-    worldInfoAfter:world('after-character',[],true),dialogueExamples:source(text(fields?.exampleDialogue),!fields),
+    worldInfoAfter:world('after-character',[],true),dialogueExamples:source(examples,!fields&&!examples.length),
     chatHistory:source(accepted)
   }
-  const result=compileBound({runtimeLore:ids,
+  const result=compileBound({runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
       {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{user:knownPersona?.name??(persona===undefined?cast.user:'the user'),
     char:fields?.name??cast.char,persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,

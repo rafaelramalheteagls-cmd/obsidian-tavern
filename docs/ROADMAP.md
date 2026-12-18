@@ -1,11 +1,14 @@
 # Product roadmap
 
 ## Now
-- Make imported lorebooks usable: regex keys, configurable runtime context budget (fixed at 512 today), common external metadata (camelCase extension dialects, priority/probability/selectiveLogic) and recursion.
+- Lorebook follow-ups: author's-note and outlet positions, `characterFilter`, vector activation and automation IDs stay preserved but inactive; joined-buffer (cross-message) matching and per-swipe probability rerolls are not implemented.
 - SillyTavern personas can be selected from a backup or migrated with user settings, avatars and matching character/chat links. Author’s Note placement falls back to the prompt with a warning. Persona lorebook references are retained for later integration.
 - Validate migration against real SillyTavern folders. Presets and group chats are not migrated yet.
 
 Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental.
+
+## Done recently
+- Lorebook Engine A.2 (PR #54, awaiting final integration review): configurable session budget (tokens or share of available context, with cap), regex keys in a linear-time matcher, secondary logic, recursion with per-entry controls and step limits, probability, inclusion groups, sticky/cooldown/delay from accepted path history, generation triggers, extra scan sources, example and depth positions in both planners, advanced-rule editing and per-entry runtime status in the Studio.
 
 ## Next
 - Native adapter follow-ups (provider presets and native Anthropic Messages and Gemini APIs are done): tool use, image input, Gemini safety settings, and explicit thinking controls per model.

@@ -38,14 +38,24 @@ export function RuntimeReport({runtime,t}:{runtime:NonNullable<Inspection['runti
     'placement-excluded':t('Placement unavailable','Posição indisponível'),blocked:t('Blocked','Bloqueada'),
     'before-character':t('Before character','Antes do personagem'),'after-character':t('After character','Depois do personagem'),
     'at-depth':t('Depth','Profundidade'),constant:t('Constant','Constante'),keyword:t('Keyword','Palavra-chave'),
+    'examples-start':t('Start of examples','Início dos exemplos'),'examples-end':t('End of examples','Fim dos exemplos'),
+    sticky:t('Sticky','Persistente'),recursion:t('Recursion','Recursão'),
+    'trigger-mismatch':t('Other generation type','Outro tipo de geração'),delayed:t('Delayed','Atrasada'),
+    cooldown:t('Cooling down','Em recarga'),'recursion-delayed':t('Waits for recursion','Aguarda recursão'),
+    probability:t('Probability roll failed','Sorteio de probabilidade não passou'),'group-lost':t('Group lost','Perdeu no grupo'),
     system:t('System','Sistema'),assistant:t('Assistant','Assistente'),user:t('User','Usuário')}
+  const settings=runtime.settings
+  const budget=settings?settings.budget.kind==='tokens'?settings.budget.tokens+' tokens':
+    settings.budget.percent+'%'+(settings.budget.cap?' · '+t('cap','limite')+' '+settings.budget.cap:''):undefined
   return <section className="runtimeReport" style={{overflowWrap:'anywhere'}}>
     <h4>{t('Lore in compiled prompt','Lore no prompt compilado')}</h4>
     <p>{t('Before shared allocation','Antes da alocação compartilhada')} · {runtime.used} / {runtime.budget} tokens</p>
+    {settings&&<p>{t('Budget setting','Configuração de orçamento')} {budget} · {t('Scan depth','Profundidade de busca')} {settings.scanDepth??t('default','padrão')}
+      {' · '}{settings.recursion.enabled?t('Recursion','Recursão')+' ≤ '+settings.recursion.maxSteps:t('No recursion','Sem recursão')}</p>}
     <ol>{runtime.decisions.map(row=>{
       const p=row.placement
       return <li key={row.entry}>
-        <strong>{labels[row.final]}{row.position!==null?' #'+(row.position+1):''}</strong>
+        <strong>{labels[row.final]??row.final}{row.position!==null?' #'+(row.position+1):''}</strong>
         {row.match!=='none'?' · '+labels[row.match]:''}
         {p?' · '+labels[p.position]+(p.depth===null?'':' '+p.depth)+' · '+labels[p.role]:''}
         {row.cost!==null?' · '+row.cost+' tokens':''}

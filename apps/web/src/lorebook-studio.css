@@ -45,3 +45,8 @@
   .loreLayout { grid-template-columns: minmax(0, 1fr); }
   .loreBody button.outline { min-height: 2.6rem; min-width: 2.6rem; }
 }
+.loreStudio .loreAdvanced { margin-block: .5rem; padding: .35rem .6rem; border: 1px solid var(--edge); border-radius: .4rem; }
+.loreStudio .loreAdvanced > p { font-size: .9rem; opacity: .85; }
+.loreStudio .loreGroup { margin-block: .5rem; }
+.loreStudio .loreGroup legend { font-weight: 600; color: var(--gold); }
+.loreEntries li > .loreActions small { flex-basis: 100%; overflow-wrap: anywhere; }

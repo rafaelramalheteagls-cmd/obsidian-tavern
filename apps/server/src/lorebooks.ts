@@ -1,11 +1,12 @@
 import {createHash,randomUUID} from 'node:crypto'
-import {planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
+import {entryStatus,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
+import {loreEffects,scanSources,selectionSettings} from './runtime-lore.ts'
 import {guardOf,matches,pathTo} from '@tavern/core'
-import {loreSimulation,type SimulationResult} from '@tavern/contracts'
+import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type StudioRules} from '@tavern/contracts'
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
 import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,
   type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
-import {ensure,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
+import {defaultLoreSettings,ensure,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
   type LorebookDiagnostic,type LorebookPin,type LorebookRepository,type LorebookRevision,type LorebookState,type Repository} from '@tavern/core'
 
 const standalone='sillytavern-1.19.1'
@@ -41,12 +42,21 @@ function document(revision:LorebookRevision):WorldInfoBook{
     })}
 }
 
+const ruleKeys=new Set<string>(studioRuleNames)
+// Rules the editor can round-trip unchanged. Values outside the editable range stay as preserved metadata.
+function exposed(settings:Record<string,unknown>){
+  return Object.entries(settings).filter(([key,value])=>ruleKeys.has(key)&&
+    studioRules.shape[key as keyof StudioRules].safeParse(value).success)
+}
+
 function editable(entry:WorldInfoEntry,id:string):StudioEditor['entries'][number]{
   const {settings:{depth,...settings},shared:{comment,constant,selective},keys,secondaryKeys,content,enabled,order,position,role,
     uid,cardPosition,useRegex,card,unmapped,unmappedExtensions}=entry
   const placement=position??(cardPosition==='before_char'?'before-character':cardPosition==='after_char'?'after-character':undefined)
-  return {id,keys,secondaryKeys,content,enabled,order,position:placement,role,comment,constant,selective,depth,
-    advanced:{uid,cardPosition,useRegex,card,settings,unmapped,unmappedExtensions}}
+  const rules=Object.fromEntries(exposed(settings)) as StudioRules
+  const inert=Object.fromEntries(Object.entries(settings).filter(([key])=>!Object.hasOwn(rules,key)))
+  return {id,keys,secondaryKeys,content,enabled,order,position:placement,role,comment,constant,selective,depth,rules,
+    ...(useRegex===undefined?{}:{useRegex}),advanced:{uid,cardPosition,card,settings:inert,unmapped,unmappedExtensions}}
 }
 
 function nextUid(used:Set<string>){
@@ -57,11 +67,23 @@ function nextUid(used:Set<string>){
 }
 
 function editEntry(entry:StudioEntry,previous:WorldInfoEntry|undefined,dialect:WorldInfoBook['dialect'],used:Set<string>,index:number):WorldInfoEntry{
-  const {comment,constant,selective,depth,keys,secondaryKeys,content,order,enabled,position,role}=entry
+  const {comment,constant,selective,depth,keys,secondaryKeys,content,order,enabled,position,role,rules,useRegex}=entry
+  ensure(useRegex===undefined||dialect==='card-v3','lorebook-edit-metadata')
   const base=previous??{identity:{bookId:'studio',entry:{kind:'index',value:index}},keys:[],content:'',
     shared:{},settings:{},card:{},unmapped:{},unmappedExtensions:{},
     ...(dialect===standalone?{uid:nextUid(used)}:{}),...(dialect==='card-v3'?{useRegex:false}:{})}
-  const {depth:_depth,...settings}=base.settings
+  const {depth:_depth,...prior}=base.settings
+  // A rules object is the complete editable set: exposed rules it omits are cleared, preserved metadata stays in place.
+  let settings:Record<string,unknown>=prior
+  if(rules){
+    const editableNow=new Set(exposed(prior).map(([key])=>key))
+    settings={}
+    for(const [key,value] of Object.entries(prior)){
+      if(Object.hasOwn(rules,key))settings[key]=rules[key as keyof StudioRules]
+      else if(!editableNow.has(key))settings[key]=value
+    }
+    for(const [key,value] of Object.entries(rules))if(!Object.hasOwn(settings,key))settings[key]=value
+  }
   const shared={...(comment===undefined?{}:{comment}),...(constant===undefined?{}:{constant}),...(selective===undefined?{}:{selective})}
   const {position:oldPosition,cardPosition:oldCardPosition,role:_role,order:_order,enabled:_enabled,secondaryKeys:_secondaryKeys,...retained}=base
   const preferCard=dialect!==standalone&&oldPosition===undefined&&
@@ -73,9 +95,9 @@ function editEntry(entry:StudioEntry,previous:WorldInfoEntry|undefined,dialect:W
   const required=dialect!==standalone
   return {...retained,keys,content,...(secondaryKeys===undefined?{}:{secondaryKeys}),...(position===undefined||preferCard?{}:{position}),
     ...(cardPosition===undefined?{}:{cardPosition}),
-    ...(role===undefined?{}:{role}),...(required?{order:order??0,enabled:enabled??false}:{
+    ...(role===undefined?{}:{role}),...(useRegex===undefined?{}:{useRegex}),...(required?{order:order??0,enabled:enabled??false}:{
       ...(order===undefined?{}:{order}),...(enabled===undefined?{}:{enabled})}),
-    settings:{...settings,...(depth===undefined?{}:{depth})},shared}
+    settings:{...settings,...(depth===undefined?{}:{depth})} as WorldInfoEntry['settings'],shared}
 }
 
 type Staged={book:WorldInfoBook;source:LorebookRevision['source']}
@@ -128,7 +150,8 @@ export class LorebookStudio {
     const books=this.repo.readLorebooks()
     let plan:LorePlan
     if(request.mode==='synthetic'){
-      plan=simulateLore(books,{budget,pins:request.pins},[],request.text)
+      plan=simulateLore(books,{budget,pins:request.pins,
+        ...(request.recursion?{recursion:{enabled:true,maxSteps:defaultLoreSettings.recursion.maxSteps}}:{})},[],request.text)
     }else{
       // Same paired workspace as /chats. Only committed revisions on this path are shared.
       const state=this.repo.read(),branch=state.branches[request.guard.branch],session=state.sessions[request.session]
@@ -139,12 +162,18 @@ export class LorebookStudio {
       const path=pathTo(state,branch.head)
       ensure(path[0]?.id===state.stories[session.id]?.root&&path.every(item=>item.story===session.id),'stale')
       ensure(path.length<=129,'lore-plan-limit')
-      const ancestry=path.slice(1).map(item=>{
+      const rows=path.slice(1)
+      const ancestry=rows.map(item=>{
         ensure(item.role==='user'||item.role==='assistant','stale')
         if(item.attempt)ensure(state.attempts[item.attempt]?.status==='accepted','stale')
         return item.text
       })
-      plan=planLore(books,{budget,pins:configuration.lorebooks??[]},{ancestry})
+      const character=configuration.characterRevision?this.repo.readLibrary?.().characterRevisions[configuration.characterRevision]:undefined
+      const binding=configuration.persona,personaRevision=binding?this.repo.readPersonas?.().personaRevisions[binding.revision]:undefined
+      // Session settings decide recursion and scan depth; the requested budget replaces only the budget.
+      plan=planLore(books,{budget,pins:configuration.lorebooks??[],...selectionSettings(configuration.loreSettings)},
+        {ancestry,effects:loreEffects(state,rows),position:rows.length,seed:session.id+'/'+(rows.at(-1)?.id??'root'),
+          sources:scanSources({character,persona:personaRevision?{revision:personaRevision}:binding===null?null:undefined})})
     }
     const included=plan.blocks.length
     const numbers=new Map<string,number>()
@@ -158,8 +187,12 @@ export class LorebookStudio {
     const {book:id,revision:key}=lorebookRead.parse(input)
     const state=this.repo.readLorebooks(),book=current(state,id),revision=selected(state,book,key)
     const normalized=document(revision)
+    let status:StudioEditor['runtime']={}
+    try{
+      status=Object.fromEntries(entryStatus(state,{book:book.id,revision:revision.id}).map(({entry,...item})=>[entry,item]))
+    }catch{/* Status is advisory; activation reports the same failure for a pinned revision. */}
     return {summary:head(book,selected(state,book)),revision:revision.id,...revision.details,dialect:revision.dialect,
-      entries:normalized.entries.map((entry,index)=>editable(entry,revision.entries[index]!.id)),
+      entries:normalized.entries.map((entry,index)=>editable(entry,revision.entries[index]!.id)),runtime:status,
       advanced:{card:revision.card,unmapped:revision.unmapped,source:revision.source.kind},
       diagnostics:revision.source.diagnostics,
       history:Object.values(state.lorebookRevisions).filter(item=>item.book===book.id).sort((a,b)=>b.number-a.number)
@@ -360,11 +393,12 @@ export class LorebookStudio {
     const state=this.repo.read(),session=state.sessions[id]
     ensure(session&&!state.campaigns[session.campaign]?.archived,'invalid-session')
     const config=state.sessionConfigurations[session.configuration]!
-    return {revision:session.configuration,pins:config.lorebooks??[],...(config.loreConsent?{runtime:true}:{})}
+    return {revision:session.configuration,pins:config.lorebooks??[],settings:config.loreSettings??defaultLoreSettings,
+      ...(config.loreConsent?{runtime:true}:{})}
   }
   bind(input:unknown):StudioBinding{
-    const {kind,id,expectedRevision,pins,runtime}=lorebookBind.parse(input)
-    ensure(runtime===undefined||kind==='session','invalid-lorebook-binding')
+    const {kind,id,expectedRevision,pins,runtime,settings}=lorebookBind.parse(input)
+    ensure(runtime===undefined&&settings===undefined||kind==='session','invalid-lorebook-binding')
     if(kind==='character'){
       ensure(this.repo.writeLibrary,'unknown-character')
       return this.repo.writeLibrary(state=>{
@@ -387,14 +421,19 @@ export class LorebookStudio {
         (attempt.status==='running'||attempt.status==='ready'||attempt.status==='partial')),'session-busy')
       const current=state.sessionConfigurations[session.configuration]!
       const same=JSON.stringify(current.lorebooks??[])===JSON.stringify(pins)
+      const tuned=settings??current.loreSettings??defaultLoreSettings
+      const sameSettings=JSON.stringify(current.loreSettings??defaultLoreSettings)===JSON.stringify(tuned)
       ensure(runtime===undefined||same&&pins.length>0,'invalid-lorebook-binding')
-      if(same&&(runtime===undefined||runtime===!!current.loreConsent))
-        return {revision:current.id,pins,...(current.loreConsent?{runtime:true}:{})}
+      if(same&&sameSettings&&(runtime===undefined||runtime===!!current.loreConsent))
+        return {revision:current.id,pins,settings:tuned,...(current.loreConsent?{runtime:true}:{})}
       const revision=randomUUID()
-      const {loreConsent:_previous,...config}=nextConfiguration(current,revision,this.now())
-      state.sessionConfigurations[revision]={...config,lorebooks:pins,...(runtime?{loreConsent:revision}:{})}
+      const {loreConsent:previous,loreSettings:_settings,...config}=nextConfiguration(current,revision,this.now())
+      // Tuning the budget or scanning keeps consent; changing the pinned revisions always withdraws it.
+      const consent=runtime?revision:runtime===undefined&&same?previous:undefined
+      state.sessionConfigurations[revision]={...config,lorebooks:pins,...(sameSettings&&!current.loreSettings?{}:{loreSettings:tuned}),
+        ...(consent?{loreConsent:consent}:{})}
       session.configuration=revision
-      return {revision,pins,...(runtime?{runtime:true}:{})}
+      return {revision,pins,settings:tuned,...(consent?{runtime:true}:{})}
     })
   }
 }

@@ -65,7 +65,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     if(placement?.mode==='depth'&&fields.description.trim()){
       values.personadepth=fields.description
       modules.push({id:'persona/description',template:'{{personadepth}}',role:placement.role,
-        place:'depth',depth:placement.depth,required:true})
+        place:'depth',depth:placement.depth,required:true,component:'persona'})
     }
     // Local notes, tags, and avatar references are outside the model projection.
     for(const field of ['background','appearance','personality'] as const){
@@ -89,17 +89,19 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const actual=specialized?settings!:undefined
   const memory=context.manualMemory
   const provenance=manualMemoryMetadata(memory)
-  const runtime=runtimePlan(context,actual?.estimator??estimator)
+  const margin=actual?.margin??128
+  const runtime=runtimePlan(context,actual?.estimator??estimator,
+    Math.min((actual?.contextLimit??contextLimit)-(actual?.output??output)-margin-(actual?.budgetConfig?.reasoning??0),settings?.inputCeiling??Infinity))
   const length=context.history.length+Number(!!context.prefix)
   // Adaptive trimming can remove whole turns. Only target boundaries guaranteed to survive it.
   const policy=actual?.budgetConfig?.policy
   const mayTrim=policy&&(policy.kind==='history-priority'||policy.kind==='adaptive'&&policy.priorities.includes('history'))
   const protectedDepth=mayTrim?Math.min(length,policy.protect+Number(!!context.prefix)):length
-  const literal=runtime?.blocks.filter(item=>(item.placement.depth??0)<=protectedDepth)
+  const literal=runtime?.blocks.filter(item=>!mayTrim||(item.placement.depth??0)<=protectedDepth)
     .map(({id,placement,content})=>({id,...placement,content}))
   const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,
     prefix:context.prefix,contextLimit:actual?.contextLimit??contextLimit,output:actual?.output??output,
-    estimator:actual?.estimator??estimator,margin:actual?.margin??128,retainAll:specialized,
+    estimator:actual?.estimator??estimator,margin,retainAll:specialized,
     ...(memory?{manualMemory:memory}:{}),
     ...((runtime||memory?.reason==='included')&&settings?.inputCeiling!==undefined?{inputCeiling:settings.inputCeiling}:{})})
   if(actual){

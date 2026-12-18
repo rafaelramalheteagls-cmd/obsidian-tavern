@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
-import {validManualMemoryText} from '@tavern/core'
+import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validLoreSettings,validManualMemoryText} from '@tavern/core'
 import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
 type Table = keyof State
@@ -17,7 +17,7 @@ export type Fault = (stage: 'beforeSnapshot' | 'beforeCommit' | 'afterCommit') =
 const noop: Fault = () => {}
 const encode = (value: unknown) => JSON.stringify(value)
 
-function validate(old: State, s: State) {
+function validate(old: State, s: State, importing=false) {
   for (const table of tables) {
     for (const [key, value] of Object.entries(old[table])) {
       ensure(Object.hasOwn(s[table], key), 'record-removed')
@@ -43,6 +43,8 @@ function validate(old: State, s: State) {
     if(config.loreConsent!==undefined)ensure(prior&&config.lorebooks?.length&&
       encode(prior.lorebooks)===encode(config.lorebooks)&&
       (config.loreConsent===id||config.loreConsent===prior.loreConsent),'invalid-lorebook-binding')
+    if(!old.sessionConfigurations[id]&&config.loreSettings!==undefined)
+      ensure(validLoreSettings(config.loreSettings),'invalid-lorebook-binding')
     if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){
       const memory=config.manualMemory
       ensure(prior&&memory&&typeof memory==='object'&&Object.keys(memory).length===4&&
@@ -86,15 +88,37 @@ function validate(old: State, s: State) {
       'invalid-attempt-configuration')
     if(a.lorePlan!==undefined){
       const plan=a.lorePlan,config=s.sessionConfigurations[a.configuration??'']
+      const runtime=plan?.runtime, ceiling=runtime?.inputLimit
+      const modern=ceiling!==undefined, settings=runtime?.settings
+      const modelLimit=a.modelPlan?.budget.inputLimit
+      const bound=a.compilation?.effectiveSettings
+      const boundLimit=typeof bound?.contextLimit==='number'&&typeof bound.output==='number'
+        ?loreInputLimit(Math.min(bound.contextLimit-bound.output,typeof bound.inputCeiling==='number'?bound.inputCeiling:Infinity))
+        :modelContextLimit
+      const historicalLimit=settings===undefined?512:modelContextLimit
       ensure(config?.loreConsent&&plan?.runtime?.consent===config.loreConsent&&Object.keys(plan).length===3&&
-        Object.keys(plan.runtime).length===5&&encode(plan.runtime.pins)===encode(config.lorebooks)&&
+        (modern?Object.keys(runtime).length===7&&validLoreSettings(settings)&&
+          Number.isSafeInteger(ceiling)&&ceiling>=0&&ceiling<=boundLimit&&
+          (modelLimit===undefined||ceiling===loreInputLimit(modelLimit)):
+          settings===undefined?Object.keys(runtime).length===5:
+            (importing||!!prior)&&Object.keys(runtime).length===6&&validLoreSettings(settings))&&
+        encode(plan.runtime.pins)===encode(config.lorebooks)&&
         a.mode!=='impersonate'&&!a.completeTrackers&&/^[a-f0-9]{64}$/.test(plan.digest)&&/^[a-f0-9]{64}$/.test(plan.payload)&&
         (!a.compilation||a.compilation.planDigest===plan.digest)&&(!a.modelPlan||a.modelPlan.digest===plan.digest)&&
-        (!a.manualMemoryPlan||a.manualMemoryPlan.digest===plan.digest)&&plan.runtime.budget===512&&
-        Number.isSafeInteger(plan.runtime.used)&&plan.runtime.used>=0&&plan.runtime.used<=512&&
-        Array.isArray(plan.runtime.decisions)&&plan.runtime.decisions.length<=1024&&plan.runtime.decisions.every(row=>
-          validLoreDecision(row)&&config.lorebooks?.some(pin=>pin.book===row.book&&pin.revision===row.revision)&&
-          (row.final==='included'?Number.isSafeInteger(row.position)&&row.position!>=0:row.position===null)),
+        (!a.manualMemoryPlan||a.manualMemoryPlan.digest===plan.digest)&&
+        Number.isSafeInteger(runtime.budget)&&runtime.budget>=0&&
+        (modern?runtime.budget===loreBudget(settings,ceiling):settings===undefined?runtime.budget===512:runtime.budget<=loreBudgetLimit)&&
+        Number.isSafeInteger(plan.runtime.used)&&plan.runtime.used>=0&&
+        // Legacy plans had a fixed 512 budget and no budget bypass.
+        runtime.used<=(ceiling??historicalLimit)&&
+        Array.isArray(plan.runtime.decisions)&&plan.runtime.decisions.length<=1024&&
+        // The planner adds exactly the admitted costs; entries that ignore the lore budget are counted too, and
+        // the planner caps them at the prompt input left after output, so this sum is the coherent bound.
+        plan.runtime.decisions.every(row=>validLoreDecision(row)&&
+          (row.reason!=='included'||row.cost!==null&&row.cost>0&&row.cost<=(ceiling??historicalLimit))&&
+          config.lorebooks?.some(pin=>pin.book===row.book&&pin.revision===row.revision)&&
+          (row.final==='included'?Number.isSafeInteger(row.position)&&row.position!>=0:row.position===null))&&
+        plan.runtime.used===plan.runtime.decisions.reduce((sum,row)=>sum+(row.reason==='included'?row.cost!:0),0),
         'invalid-attempt-configuration')
     }
     if(a.manualMemoryPlan!==undefined){
@@ -277,7 +301,7 @@ function verify(db: DatabaseSync,allowPrevious=false) {
   ensure(version===6||(allowPrevious&&(version===1||version===2||version===3||version===4||version===5)),'unsupported-version')
   ensure(db.prepare('PRAGMA integrity_check').get()?.integrity_check === 'ok' && !db.prepare('PRAGMA foreign_key_check').get(), 'integrity')
   const narrative=load(db,Number(version)<4)
-  validate(emptyState(),narrative)
+  validate(emptyState(),narrative,true)
   const presets=Number(version)>=5?loadPresets(db):emptyPresets()
   const lorebooks=version===6?loadLorebooks(db):emptyLorebooks()
   validateLorebooks(emptyLorebooks(),lorebooks)

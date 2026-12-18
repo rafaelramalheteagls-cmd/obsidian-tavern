@@ -80,22 +80,29 @@ test('synthetic fixture only scans authorized selected lines, trace contains no 
   expect(result.trace.map(d=>d.reason)).toEqual(['no-match','included'])
   expect(JSON.stringify(result.trace)).not.toMatch(/secret|private block|public|lit"/)
 })
-test('inert bytes and bounded placement proposals, no script, regex, URL or macro execution',()=>{
+test('inert bytes and bounded placement proposals, no script, URL or macro execution, regex only in the linear matcher',()=>{
   const content='<script>throw 1</script>{{user}} https://offline.invalid/\r\n'
   const result=run([{content,position:'at-depth',role:'assistant',settings:{depth:0}},
     {cardPosition:'after_char'},{position:'examples-start'},{position:'at-depth',settings:{depth:129}},
-    {useRegex:true},{keys:['/(a+)+$/i']},{position:'before-character',cardPosition:'after_char'}])
+    {useRegex:true},{keys:['/(a+)+$/i']},{position:'before-character',cardPosition:'after_char'},{position:'authors-note-start'}])
   expect(result.blocks.map(b=>b.placement)).toEqual([{position:'at-depth',role:'assistant',depth:0},
-    {position:'after-character',role:'system',depth:null}])
+    {position:'after-character',role:'system',depth:null},{position:'examples-start',role:'system',depth:null},
+    {position:'before-character',role:'system',depth:null}])
   expect(result.blocks[0]?.content).toBe(content)
-  expect(result.trace.slice(2).map(d=>d.unsupported)).toEqual(['placement','placement','regex','regex','placement'])
+  expect(result.trace.slice(2).map(d=>[d.reason,d.unsupported])).toEqual([['included',null],['unsupported','placement'],
+    ['included',null],['no-match',null],['unsupported','placement'],['unsupported','placement']])
+  expect(run([{keys:['/(a)\\1/']},{keys:['dock'],secondaryKeys:['/(?=x)/']}]).trace.map(d=>[d.reason,d.unsupported,d.blocking]))
+    .toEqual([['unsupported','regex',['keys']],['unsupported','regex',['secondaryKeys']]])
 })
-test('fail closed on advanced settings and unknowns even for constants, allow verified defaults',()=>{
+test('supported advanced rules no longer block; unknown settings and metadata fail closed even for constants',()=>{
   const rules:Value[]=[{probability:0},{group:'a'},{sticky:1},{delay:1},{cooldown:2},{ignoreBudget:true},
     {preventRecursion:true},{matchScenario:true},{triggers:['quiet']},{selectiveLogic:5},{newRule:false}]
   const entries:Value[]=[...rules.map(settings=>({settings,shared:{constant:true}})),{unmapped:{position:42}},
     {unmappedExtensions:{script:'x'}},{card:{priority:0}},{futureRule:1}]
-  expect(reasons(entries)).toEqual(entries.map(()=>'unsupported'))
+  expect(reasons(entries)).toEqual([...Array<string>(8).fill('included'),'trigger-mismatch',
+    ...Array<string>(6).fill('unsupported')])
+  expect(run(entries).trace.slice(9).map(d=>d.blocking)).toEqual([['settings/selectiveLogic'],['settings/newRule'],
+    ['unmapped/position'],['unmappedExtensions/script'],['card/priority'],['futureRule']])
   expect(reasons([{settings:{probability:100,useProbability:true,triggers:[],sticky:null,group:'',ignoreBudget:false,
     delayUntilRecursion:0,displayIndex:9},shared:{comment:'display only'}}])).toEqual(['included'])
 })
@@ -137,7 +144,7 @@ test('bounds pins, entries, messages, key length, total keys, bytes and scan wor
     expect(attempt).toThrow('lore-plan-limit')
 })
 
-test('book-level controls fail closed, empty extensions and scan depth zero are explicit',()=>{
+test('book-level unknowns fail closed, empty extensions and scan depth zero are explicit',()=>{
   const state=emptyLorebooks(),pin=add(state,1,[{secondaryKeys:['blue']},{shared:{constant:true}}])
   const revision=state.lorebookRevisions[pin.revision]!
   const decisions=()=>simulateLore(state,{pins:[pin],budget:50},[],'dock').trace.map(d=>d.reason)
@@ -146,7 +153,7 @@ test('book-level controls fail closed, empty extensions and scan depth zero are 
   revision.card={scan_depth:0,recursive_scanning:false}
   expect(decisions()).toEqual(['no-match','included'])
   revision.card={recursive_scanning:true}
-  expect(decisions()).toEqual(['unsupported','unsupported'])
+  expect(decisions()).toEqual(['selective-mismatch','included'])
   // A zero book budget is a cap, not an unsupported rule: matching still runs, admission does not.
   revision.card={token_budget:0}
   expect(decisions()).toEqual(['selective-mismatch','budget-excluded'])

@@ -24,7 +24,7 @@ function fixture(repo:MemoryRepository|SqliteRepository=new MemoryRepository()){
     {keys:['signal'],enabled:true,order:80.5,content:literal,role:'assistant'},
     {keys:['signal'],enabled:true,order:70,content:'after',position:'after-character',role:'user'},
     {keys:['signal'],enabled:true,order:60,content:'depth',position:'at-depth',depth:1},
-    {keys:['signal'],enabled:true,order:50,content:'unsupported',position:'examples-start'},
+    {keys:['signal'],enabled:true,order:50,content:'examples',position:'examples-start'},
     {keys:['signal'],enabled:true,order:40,content:'x'.repeat(4000)}]})
   const pins=[{book:saved.summary.id,revision:saved.revision}]
   const binding=()=>studio.binding(target)
@@ -80,7 +80,11 @@ for(const bound of [false,true])test('literal placement, identity and captured d
     library.bindSession(id,binding().revision,{preset:preset.preset,revision:preset.id,strategy:'native',order:'main'})
   }
   const prepared=preview(),plan=prepared.inspection
-  expect(plan.runtimeLore?.decisions.map(row=>row.final)).toEqual(['included','included',bound?'placement-excluded':'included','placement-excluded','budget-excluded'])
+  expect(plan.runtimeLore?.decisions.map(row=>row.final)).toEqual(['included','included','included','included','budget-excluded'])
+  // Depth entries reach both planners; example entries sit with the examples (after character without a card).
+  const contents=plan.messages.map(row=>row.content)
+  expect(contents.indexOf('depth')).toBe(contents.lastIndexOf('signal')-1)
+  expect(contents.indexOf('examples')).toBeGreaterThan(contents.indexOf('after'))
   expect(plan.messages.filter(row=>row.content===literal)).toEqual([{role:'assistant',content:literal}])
   const before=plan.messages.findIndex(row=>row.content===literal),after=plan.messages.findIndex(row=>row.content==='after')
   expect(plan.messages[after]?.role).toBe('user')
@@ -92,6 +96,10 @@ for(const bound of [false,true])test('literal placement, identity and captured d
   await generate(app,gateway,owner,attempt,new AbortController().signal,async()=>{},false,undefined,again.inspection)
   expect(captured).toEqual([{content:plan.messages}])
   expect(repo.read().attempts[attempt]?.lorePlan?.digest).toBe(plan.digest)
+  // Provenance must account for exactly the admitted costs.
+  const stored=repo.read().attempts[attempt]!.lorePlan!.runtime
+  expect(stored.used).toBe(stored.decisions.reduce((sum,row)=>sum+(row.reason==='included'?row.cost!:0),0))
+  expect(()=>repo.write(state=>{state.attempts[attempt]!.lorePlan!.runtime.used+=1})).toThrow('invalid-attempt-configuration')
 })
 test('only selected accepted prose enters Continue, alternatives, edits, rollback and partial resume',()=>{
   const {app,id,bind,preview,guard,binding}=fixture()
@@ -150,8 +158,10 @@ test('disabled and absent markers exclude admitted entries without fallback inje
   library.bindSession(id,binding().revision,{preset:preset.preset,revision:preset.id,strategy:'compatibility',order:'main'})
   const plan=preview().inspection
   expect(plan.dispatchEligible).toBe(true)
-  expect(plan.runtimeLore?.decisions.slice(0,3).map(item=>item.final)).toEqual(Array(3).fill('placement-excluded'))
-  expect(plan.messages.some(item=>[literal,'after','depth'].includes(item.content))).toBe(false)
+  // Missing world-info markers exclude relative entries; depth entries do not depend on a marker.
+  expect(plan.runtimeLore?.decisions.slice(0,3).map(item=>item.final)).toEqual(['placement-excluded','placement-excluded','included'])
+  expect(plan.messages.some(item=>[literal,'after'].includes(item.content))).toBe(false)
+  expect(plan.messages.filter(item=>item.content==='depth')).toHaveLength(1)
 })
 for(const bound of [true,false])test('shared allocation removes lore and preserves required blocks, bound='+bound,()=>{
   const {repo,app,id,bind,binding,guard,gateway}=fixture()
