@@ -1,4 +1,4 @@
-import type {Json} from './characters.ts'
+import type {Json,LibraryState} from './characters.ts'
 
 export const lorebookFileLimit=1024*1024
 export const lorebookEntryLimit=1024
@@ -31,4 +31,6 @@ export const emptyLorebooks=():LorebookState=>({lorebooks:{},lorebookRevisions:{
 export interface LorebookRepository {
   readLorebooks():LorebookState
   writeLorebooks<T>(change:(state:LorebookState)=>T):T
+  // One commit for changes that create a book and pin it to a character revision.
+  writeLibraryLorebooks?<T>(change:(library:LibraryState,lorebooks:LorebookState)=>T):T
 }

@@ -52,8 +52,8 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const personas=assets?PersonaService.open(repo,id=>assets.has(id)):null
   const usedAsset=(id:string)=>!!(library?.usesAsset(id)||personas?.usesAsset(id)||
     Object.values(repo.read().campaigns).some(campaign=>campaign.cover===id))
-  const cards=assets&&library?new CardTransfer(library,assets,usedAsset):null
   const lorebooks=LorebookStudio.open(repo)
+  const cards=assets&&library?new CardTransfer(library,assets,usedAsset,Date.now,lorebooks):null
   const engine=repo.readPresets&&repo.writePresets?new EngineManager(repo):null
   recover(repo)
   const initial=repo.read()

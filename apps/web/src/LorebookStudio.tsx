@@ -90,6 +90,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   const [cardId,setCardId]=useState('')
   const [dialect,setDialect]=useState<StudioDialect>('sillytavern-1.19.1')
   const [review,setReview]=useState<StudioReview>()
+  const [attach,setAttach]=useState(true)
   const [replace,setReplace]=useState('')
   const [ack,setAck]=useState(false)
   const [exportDialect,setExportDialect]=useState<StudioDialect>('sillytavern-1.19.1')
@@ -161,7 +162,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   })
   const card=catalog?.characters.find(item=>item.id===cardId)
   const stage=(source:'file'|'card')=>run(async()=>{
-    setReview(undefined);setReplace('');setAck(false)
+    setReview(undefined);setReplace('');setAck(false);setAttach(true)
     if(source==='card'&&card){
       setReview(await api<StudioReview>(path+'extract',{character:card.id,revision:card.revision,dialect:card.dialect??dialect}))
       return
@@ -175,7 +176,9 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   const confirm=()=>run(async()=>{
     if(!review||!ack)return
     const match=review.targetCandidates.find(item=>item.id===replace)
-    showEditor(await api<StudioEditor>(path+'confirm',{ticket:review.ticket,accept:true,...(match?{target:target(match)}:{})}))
+    const linked=!match&&review.attachable&&attach
+    showEditor(await api<StudioEditor>(path+'confirm',{ticket:review.ticket,accept:true,...(match?{target:target(match)}:{}),
+      ...(linked?{attach:true}:{})}))
     setReview(undefined);setFile(undefined);setFilter('');setArchived(false)
     setStatus(t('Import saved.','Importação salva.'));await refresh()
   })
@@ -344,6 +347,9 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
               <option value="">{t('Create a separate lorebook','Criar outro livro de mundo')}</option>
               {review.targetCandidates.map(item=><option key={item.id} value={item.id} disabled={item.archived}>{title(item.name,t)} · {t('Replace after revision','Substituir após a revisão')} {item.number}</option>)}
             </select></label>}
+            {review.attachable&&!replace&&<label className="loreCheck"><input type="checkbox" checked={attach}
+              onChange={event=>setAttach(event.target.checked)}/>
+              {t('Attach to this character (reuses an identical existing lorebook)','Vincular a este personagem (reutiliza um lorebook idêntico existente)')}</label>}
             <label className="loreCheck"><input type="checkbox" checked={ack} onChange={event=>setAck(event.target.checked)}/>
               {t('I reviewed this import and its diagnostics.','Revisei esta importação e seus diagnósticos.')}</label>
             <div className="loreActions">

@@ -334,8 +334,8 @@ export type SessionSummary={
 export const cardTarget=z.enum(['native','v2-json','v2-png','v3-json','v3-png'])
 export const cardTicket=z.strictObject({ticket:z.uuid()})
 export const confirmCardImport=z.discriminatedUnion('mode',[
-  z.strictObject({ticket:z.uuid(),mode:z.literal('new')}),
-  z.strictObject({ticket:z.uuid(),mode:z.literal('revision'),id:z.uuid(),expectedRevision:z.uuid()})
+  z.strictObject({ticket:z.uuid(),mode:z.literal('new'),lorebook:z.literal(true).optional()}),
+  z.strictObject({ticket:z.uuid(),mode:z.literal('revision'),id:z.uuid(),expectedRevision:z.uuid(),lorebook:z.literal(true).optional()})
 ])
 export const reviewCardExport=z.strictObject({id:z.uuid(),revision:z.uuid(),target:cardTarget})
 export type CardTarget=z.infer<typeof cardTarget>
@@ -343,6 +343,8 @@ export type CardImportPreview={
   ticket:string;format:'native'|'v2'|'v3';container:'json'|'png';name:string;description:string
   greetings:number;loreEntries:number;tags:string[];image:boolean;warnings:string[]
   duplicates:{id:string;revision:string;name:string;archived:boolean;match:'same-file'|'name'}[]
+  // Embedded book that can be created (or reused by identical payload) and pinned on confirmation.
+  lorebook?:{dialect:'card-v2'|'card-v3';entries:number;diagnostics:{path:string;reason:string}[];existing:string|null}
 }
 export type CardExportPreview={ticket:string;filename:string;character:string;warnings:string[]}
 

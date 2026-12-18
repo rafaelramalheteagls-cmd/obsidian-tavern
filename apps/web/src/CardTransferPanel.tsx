@@ -82,6 +82,7 @@ export function CardTransferPanel({character,t,onBack,onImported}:{
   const [recover,setRecover]=useState(false)
   const [success,setSuccess]=useState('')
   const [details,setDetails]=useState('')
+  const [attachLore,setAttachLore]=useState(true)
   async function work(fn:()=>Promise<void>){
     if(busy)return
     setBusy(true);setError('');setRecover(false)
@@ -100,6 +101,7 @@ export function CardTransferPanel({character,t,onBack,onImported}:{
       if(selected.size>20*1024*1024)throw Error('card-file-size')
       const result=await previewCardFile(selected,useFallback)
       setImported(result)
+      setAttachLore(true)
       if(!result.duplicates.length)setChoice('new')
     })
   }
@@ -108,7 +110,8 @@ export function CardTransferPanel({character,t,onBack,onImported}:{
     const match=imported.duplicates.find(item=>item.id===choice)
     void work(async()=>{
       const result=await api<{name:string;revision:number;archived:boolean}>('cards/import/confirm',{
-        ticket:imported.ticket,...(match?{mode:'revision',id:match.id,expectedRevision:match.revision}:{mode:'new'})
+        ticket:imported.ticket,...(match?{mode:'revision',id:match.id,expectedRevision:match.revision}:{mode:'new'}),
+        ...(imported.lorebook&&attachLore?{lorebook:true}:{})
       })
       await onImported(result.archived)
       setImported(undefined);setSuccess(t('Import complete','Importação concluída'))
@@ -195,6 +198,16 @@ export function CardTransferPanel({character,t,onBack,onImported}:{
             </span>
           </label>)}
           <p>{t('Updating adds a revision. Earlier revisions and pinned sessions are preserved.','A atualização adiciona uma revisão. Revisões anteriores e sessões fixadas são preservadas.')}</p>
+        </fieldset>}
+        {imported.lorebook&&<fieldset className="loreAssociation">
+          <legend>{t('Embedded lorebook','Lorebook incorporado')}</legend>
+          <label><input type="checkbox" checked={attachLore} onChange={event=>setAttachLore(event.target.checked)}/>
+            {imported.lorebook.existing?t('Attach the existing identical lorebook to this character',
+              'Vincular o lorebook idêntico existente a este personagem'):
+              t('Create the lorebook and attach it to this character','Criar o lorebook e vinculá-lo a este personagem')}</label>
+          <p>{imported.lorebook.entries} {t('entries','entradas')} · {imported.lorebook.diagnostics.length} {t('diagnostics','diagnósticos')}
+            {' · '}{t('Existing sessions are not changed. Runtime lore still requires consent per session.',
+              'Sessões existentes não são alteradas. A lore na geração ainda exige consentimento por sessão.')}</p>
         </fieldset>}
         <button className="primary" disabled={busy||!choice} onClick={confirm}>{t('Confirm import','Confirmar importação')}</button>
       </section>

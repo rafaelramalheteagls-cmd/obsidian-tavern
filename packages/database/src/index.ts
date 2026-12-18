@@ -195,6 +195,23 @@ export class MemoryRepository implements Repository {
       return result
     }finally{this.writing=false}
   }
+  writeLibraryLorebooks<T>(change:(library:LibraryState,lorebooks:LorebookState)=>T):T{
+    ensure(!this.writing,'nested-transaction')
+    this.writing=true
+    try{
+      const library=this.readLibrary(),books=this.readLorebooks()
+      const result=change(library,books)
+      ensure(!(result instanceof Promise),'async-transaction')
+      validateLorebooks(this.lorebooks,books)
+      validateLibrary(this.library,library)
+      for(const revision of Object.values(library.characterRevisions))
+        if(!this.library.characterRevisions[revision.id])validateLorebookPins(revision.lorebooks,id=>books.lorebookRevisions[id])
+      this.fault('beforeCommit')
+      this.lorebooks=structuredClone(books)
+      this.library=structuredClone(library)
+      return result
+    }finally{this.writing=false}
+  }
   close() {}
 }
 
@@ -370,6 +387,17 @@ export class SqliteRepository implements Repository {
   }
   writeLorebooks<T>(change:(draft:LorebookState)=>T):T{
     return this.writeAggregate(loadLorebooks,writeLorebooks,change)
+  }
+  writeLibraryLorebooks<T>(change:(library:LibraryState,lorebooks:LorebookState)=>T):T{
+    type Both={library:LibraryState;lorebooks:LorebookState}
+    return this.writeAggregate<Both,T>(db=>({library:loadLibrary(db),lorebooks:loadLorebooks(db)}),(db,before,after)=>{
+      // Books first, so new character pins resolve against the same uncommitted transaction.
+      writeLorebooks(db,before.lorebooks,after.lorebooks)
+      for(const revision of Object.values(after.library.characterRevisions))
+        if(!before.library.characterRevisions[revision.id])validateLorebookPins(revision.lorebooks,id=>lookupLorebook(db,id))
+      writeLibrary(db,before.library,after.library)
+      this.fault('beforeCommit')
+    },draft=>change(draft.library,draft.lorebooks))
   }
   private writeAggregate<S,T>(load:(db:DatabaseSync)=>S,save:(db:DatabaseSync,before:S,after:S)=>void,change:(draft:S)=>T):T {
     const db=this.db
