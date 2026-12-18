@@ -1,11 +1,10 @@
-# Obsidian Tavern — agent instructions
+# Obsidian Tavern — agent instructions (v4 pilot candidate)
+Read [current state](docs/coordination/CURRENT_STATE.md) and the authorized task. Until explicit pilot dispatch, use [v3.7 protocol](docs/coordination/AGENT_PROTOCOL.md), [profiles](docs/coordination/LEAN_ADAPTIVE.md) and [workflow](docs/coordination/LEAN_WORKFLOW.md). On pilot dispatch use [progressive context](docs/coordination/LEAN_V4_PILOT.md); consult applicable normative sections, not unrelated history.
 
-Start with [CURRENT_STATE](docs/coordination/CURRENT_STATE.md) and the active task. Apply the repository and authorization rules in [AGENT_PROTOCOL v3.7](docs/coordination/AGENT_PROTOCOL.md), the owner-selected [adaptive profile](docs/coordination/LEAN_ADAPTIVE.md), and the [local verification workflow](docs/coordination/LEAN_WORKFLOW.md).
-
-## Product invariants
-
-- Keep deterministic headless domain engines, approved [package boundaries](docs/ARCHITECTURE.md) and Chat Completion transport. Write technical text and code in English, localize the UI and preserve authorized content bytes. Require owner approval for new dependencies.
-- Keep stored credentials host-only and use only the existing paired vault entry. Never log keys, headers, private prompts, reasoning, chats or raw provider errors. Default to synthetic providers and isolated temporary roots. Real discovery/inference, paid fallback, LAN exposure and security relaxation require explicit scoped approval. Follow [SECURITY](docs/SECURITY.md).
-- Only accepted, validated revisions may affect state. Guard head/epoch, ancestry/audience, alternatives and late results. Imports stay inert until separately authorized. Preserve safe unknowns and report losses. Follow the [compatibility matrix](docs/COMPATIBILITY_MATRIX.md) and [test strategy](docs/TEST_STRATEGY.md).
-- Keep the UI accessible with sensible defaults and avoid unnecessary everyday friction.
-- Record stack decisions in [DECISIONS](docs/DECISIONS.md).
+## Mandatory invariants
+- One authorized task/writer, designated checkout, verify root/remote/base/clean status. No destructive Git, owner changes, extra clones or installs. Codex publishes feature only; coordinator reviews and merges. Respect actual permissions.
+- Deterministic headless engines, package boundaries, Chat Completion, English technical text, localized accessible UI. New dependencies require approval.
+- Host-only credentials, paired vault entry; no private logs or fixtures in Git. Synthetic providers and isolated roots by default. Real inference/discovery, paid fallback, LAN exposure or security relaxation require scoped approval.
+- Only accepted validated revisions affect state; guard head/epoch, ancestry/audience, alternatives and late results. Imports inert until authorized; preserve safe unknowns and report losses.
+- Upstream references read-only, pinned, no copying/execution; no new downloads without approval. Follow applicable security, architecture, compatibility and test policies linked in pilot index.
+- Focused tests during iteration; full offline runtime verification at final checkpoint. Preserve assertions, sanitized evidence and exact tested identity. Report blockers honestly.
