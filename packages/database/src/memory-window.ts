@@ -1,4 +1,4 @@
-import type {DatabaseSync} from 'node:sqlite'
+import type {DatabaseSync,SQLOutputValue} from 'node:sqlite'
 import {emptyState,ensure,guardOf,type CharacterRevision,type MemoryWindow,type Revision,type State} from '@tavern/core'
 
 type Table='branches'|'sessions'|'sessionConfigurations'|'revisions'|'attempts'|'candidates'|'characterRevisions'
@@ -71,5 +71,52 @@ export function readMemoryWindow(db:DatabaseSync,branch:string,limit:number):Mem
     }
     db.exec('COMMIT')
     return {state,path:path.reverse(),...(character?{character}:{})}
+  }catch(error){db.exec('ROLLBACK');throw error}
+}
+
+// Metadata only: no narrative/candidate body is returned to the catalog. Each
+// page is taken from one canonical read transaction and has its own context check.
+export function readMemoryReferences(db:DatabaseSync, branch:string, cursor:string, stop:string|null){
+  db.exec('BEGIN')
+  try{
+    const head=readMemoryHead(db,branch)
+    const configuration=db.prepare(`SELECT json_extract(data,'$.characterRevision') AS character,
+      json_extract(data,'$.persona.revision') AS persona, json_extract(data,'$.session') AS session
+      FROM sessionConfigurations WHERE id=?`)
+    const binding=head&&configuration.get(head.configuration)
+    const character=binding&&db.prepare("SELECT json_extract(data,'$.fields.kind') AS kind FROM characterRevisions WHERE id=?").get(binding.character??null)
+    if(!head||!binding||binding.session!==head.story||character?.kind!=='character'){
+      db.exec('COMMIT')
+      return
+    }
+    const revision=db.prepare(`SELECT id, story, parent, derived, attempt, json_extract(data,'$.kind') AS kind,
+      json_extract(data,'$.role') AS role FROM revisions WHERE id=?`)
+    const attempt=db.prepare(`SELECT a.status, a.reason, a.mode, a.configuration, a.trigger, b.story, c.revision
+      FROM (SELECT branch, json_extract(data,'$.status') AS status, json_extract(data,'$.reason') AS reason,
+        json_extract(data,'$.mode') AS mode, json_extract(data,'$.configuration') AS configuration,
+        json_extract(data,'$.compilation.trigger') AS trigger FROM attempts WHERE id=?) a
+      JOIN branches b ON b.id=a.branch JOIN candidates c ON c.id=?`)
+    const refs:{revision:string;source:string}[]=[]
+    const visited:string[]=[]
+    let next:string|null=cursor
+    for(let i=0;next!==null&&next!==stop&&i<128;i++){
+      const r:Record<string,SQLOutputValue>|undefined=revision.get(next)
+      ensure(r?.story===head.story,'invalid-lineage')
+      visited.push(next)
+      next=r.parent===null?null:String(r.parent)
+      if(r.role!=='assistant')continue
+      let origin:typeof r|undefined=r
+      for(let depth=0;origin?.kind==='edit'&&depth<32;depth++)
+        origin=origin.derived===null?undefined:revision.get(origin.derived!)
+      if(origin?.kind==='repair-nexus')origin=origin.derived===null?undefined:revision.get(origin.derived!)
+      if(!origin||origin.kind==='edit'||origin.story!==head.story||origin.role!=='assistant'||origin.attempt===null)continue
+      const a=attempt.get(origin.attempt!,origin.attempt!)
+      if(!a||a.revision!==origin.id||a.story!==head.story||a.status!=='accepted'||a.reason!=='stop'||a.mode==='impersonate'||a.trigger==='group_chat')continue
+      const scope=a.configuration===head.configuration?binding:configuration.get(a.configuration??null)
+      if(scope?.session===head.story&&scope.character===binding.character&&scope.persona===binding.persona)
+        refs.push({revision:String(r.id),source:String(origin.id)})
+    }
+    db.exec('COMMIT')
+    return {head,refs,visited,next}
   }catch(error){db.exec('ROLLBACK');throw error}
 }

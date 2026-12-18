@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react'
-import {sameMemoryShadowContext,type MemoryShadowContext,type MemoryShadowReport,type View} from '@tavern/contracts'
+import {sameMemoryShadowContext,type MemoryCatalogReport,type MemoryShadowContext,type MemoryShadowReport,type View} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
-type Validation={context:MemoryShadowContext|null;indexGeneration:number}
-export function MemoryShadow({view,t}:{view:View;t:Translator}){
+type Validation={context:MemoryShadowContext|null;indexGeneration:number;catalogGeneration:number}
+export function MemoryShadow({view,t,catalog}:{view:View;t:Translator;catalog:boolean}){
   const {branch}=view.guard
   const local:MemoryShadowContext|null=view.session?{session:view.session.id,...view.guard,configuration:view.session.configuration.id}:null
   const [query,setQuery]=useState(''),[strategy,setStrategy]=useState<'hybrid'|'deterministic'>('hybrid')
@@ -78,6 +78,7 @@ export function MemoryShadow({view,t}:{view:View;t:Translator}){
       <button className="outline" type="submit" disabled={busy}>{t('Retrieve evidence','Recuperar evidências')}</button>
       <button className="outline" type="button" disabled={busy} onClick={()=>void inspect(true)}>{t('Rebuild local index','Reconstruir índice local')}</button>
     </form>
+    {catalog&&local&&<CatalogDiagnostics local={local} validationPath={validationPath} t={t}/>}
     {stale&&<p role="status">{reasons['stale-view']}</p>}
     {error&&<p role="alert">{reasons.unavailable}</p>}
     {report&&<div aria-live="polite">
@@ -88,5 +89,59 @@ export function MemoryShadow({view,t}:{view:View;t:Translator}){
         {labels[row.kind]} · <strong>{row.key}{row.value!==null?': '+row.value:''}</strong> · {labels[row.state]} · {labels[row.origin]} · {row.assertedInSource?t('Narrative assertion at source','Afirmação narrativa na origem'):t('Not asserted in narration at source','Sem afirmação narrativa na origem')} · {t('Revision','Revisão')} <code>{row.revision}</code> [{row.span.start}–{row.span.end}]
       </li>)}</ul>
     </div>}
+  </details>
+}
+
+
+function CatalogDiagnostics({local,validationPath,t}:{local:MemoryShadowContext;validationPath:string;t:Translator}){
+  const [report,setReport]=useState<MemoryCatalogReport>()
+  const [busy,setBusy]=useState(false)
+  const [status,setStatus]=useState<MemoryCatalogReport['status']>()
+  const pending=useRef<AbortController>(null)
+  useEffect(()=>()=>pending.current?.abort(),[])
+  async function refresh(rebuild=false){
+    pending.current?.abort()
+    const request=new AbortController()
+    pending.current=request
+    setBusy(true);setStatus(undefined);setReport(undefined)
+    try{
+      const result=await api<MemoryCatalogReport|null>('inspect/memory-catalog',{branch:local.branch,...(rebuild?{rebuild:true}:{})},request.signal)
+      if(pending.current!==request||request.signal.aborted)return
+      if(!result){setStatus('unavailable');return}
+      if(result.status!=='ready'){setStatus(result.status);return}
+      const current=await api<Validation>(validationPath,undefined,request.signal)
+      if(pending.current!==request||request.signal.aborted)return
+      if(result.generation!==current.catalogGeneration||!sameMemoryShadowContext(result.context,current.context)||!sameMemoryShadowContext(result.context,local)){
+        setStatus('stale');return
+      }
+      setReport(result)
+    }catch{if(!request.signal.aborted)setStatus('unavailable')}
+    finally{if(!request.signal.aborted)setBusy(false)}
+  }
+  const statuses={
+    disabled:t('Catalog is off.','Catálogo desativado.'),
+    unsupported:t('Catalog unavailable for this session.','Catálogo indisponível para esta sessão.'),
+    stale:t('Catalog context changed. Check again.','O contexto do catálogo mudou. Consulte novamente.'),
+    unavailable:t('Catalog could not be verified. Chat remains available.','Não foi possível verificar o catálogo. O chat continua disponível.'),
+    ready:t('Catalog checked.','Catálogo verificado.')
+  }
+  const changes={
+    none:'',verified:t('Existing catalog verified','Catálogo existente verificado'),built:t('Catalog built','Catálogo criado'),
+    rebuilt:t('Catalog rebuilt','Catálogo reconstruído'),appended:t('Catalog updated','Catálogo atualizado')
+  }
+  const integrity={
+    unchecked:t('Not checked','Não verificada'),incremental:t('Canonical additions checked','Acréscimos canônicos verificados'),
+    canonical:t('Checked against canonical history','Validada com o histórico canônico'),
+    repaired:t('Repaired from canonical history','Reparada a partir do histórico canônico')
+  }
+  return <details className="budgetDetails">
+    <summary>{t('Persistent revision catalog','Catálogo persistente de revisões')}</summary>
+    <p>{t('Local references only. The retrieval window is unchanged.','Apenas referências locais. A janela de recuperação não muda.')}</p>
+    <button className="outline" type="button" disabled={busy} onClick={()=>void refresh()}>{t('Check catalog','Verificar catálogo')}</button>
+    <button className="outline" type="button" disabled={busy} onClick={()=>void refresh(true)}>{t('Rebuild catalog','Reconstruir catálogo')}</button>
+    <div aria-live="polite">{busy?t('Checking index…','Verificando o índice…'):status?statuses[status]:report&&<>
+      <p>{changes[report.change]} · {report.count} {t('eligible revisions','revisões elegíveis')} · {(report.bytes/1024).toFixed(1)} KiB</p>
+      <p>{t('Integrity','Integridade')}: {integrity[report.integrity]} · {t('Last update','Última atualização')}: {report.updated?new Date(report.updated).toLocaleString(t('en','pt-BR')):'—'}</p>
+    </>}</div>
   </details>
 }

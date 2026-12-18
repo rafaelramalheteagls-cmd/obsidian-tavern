@@ -71,6 +71,14 @@ An empty root initializes schema version 4. Migrations add missing library table
 
 ## Test environment notes
 
+### Shadow memory catalog (experimental)
+
+The opt-in catalog keeps references only, not transcripts. It keeps up to 32 branches, removing stale checkpoints first and then retaining the most recently verified branches (ties use ascending branch ID). When an inspection detects that a branch has lost its eligible character binding or no longer exists, it removes the old record from an existing catalog. Changing the selected configuration rechecks the scope; archiving a campaign does not delete its canonical history. This version has no public permanent-delete endpoint for branches or sessions.
+
+An append checks new canonical revisions against the in-process verified prefix. An on-disk checkpoint is not a certificate: a change to an earlier reference can persist until an explicit Inspector check compares the full scope. A localized inconsistency repairs only the affected branch; recognized physical/schema damage can recreate the derived SQLite. Unknown versions are not replaced automatically. None of these repair paths modifies the canonical database. There is no FTS consumer or automatic prompt use.
+
+The manual cleanup tries both independent stores and reports which succeeded. A Windows file lock can leave one store or some of its SQLite auxiliary files in place; release the lock and retry. Turning Shadow or the catalog off stops new work but does not delete files. Fixed derived paths reject hardlinks and symlinks on inspection, not a guarantee against concurrent replacement by another process with local write access.
+
 Vitest uses per-file temporary roots and a Node network guard. Playwright uses isolated contexts with same-origin routing. Both need working loopback sockets. If a restricted runner returns `EACCES` for `127.0.0.1`, use an authorized local PowerShell session with normal loopback access and retain all test guards. No real endpoints or credentials are part of these commands.
 
 
