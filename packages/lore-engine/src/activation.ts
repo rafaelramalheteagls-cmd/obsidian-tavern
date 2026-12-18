@@ -16,7 +16,7 @@ export type LoreSelection={
   readonly ceiling?:number
 }
 // One accepted generation on the selected path and the entries it actually placed in the prompt.
-export type LoreEffect={readonly at:number;readonly entries:readonly {readonly entry:string;readonly sticky:boolean}[]}
+export type LoreEffect={readonly at:number;readonly observedAt?:number;readonly entries:readonly {readonly entry:string;readonly sticky:boolean}[]}
 export type AuthorizedScan={
   readonly ancestry:readonly string[] // oldest first, already selected, accepted and audience-filtered
   readonly current?:string
@@ -136,12 +136,28 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
   const started=new Map<string,number>()
   valid(scan.effects===undefined||Array.isArray(scan.effects))
   limit((scan.effects?.length??0)<=1024)
+  const evaluated=new Set<number>()
   for(const effect of scan.effects??[]){
     valid(effect&&Number.isSafeInteger(effect.at)&&effect.at>=0&&effect.at<now&&Array.isArray(effect.entries))
+    const observed=effect.observedAt??effect.at
+    valid(Number.isSafeInteger(observed)&&observed>=effect.at&&observed<=now)
+    evaluated.add(observed)
     for(const item of effect.entries){
       valid(item&&typeof item.entry==='string'&&typeof item.sticky==='boolean')
       if(!item.sticky&&(started.get(item.entry)??-1)<effect.at)started.set(item.entry,effect.at)
     }
+  }
+  const evaluations=[...evaluated].sort((a,b)=>a-b)
+  // onEnded runs at the first evaluation at or beyond the sticky deadline,
+  // not at a hypothetical evaluation in a skipped chat position.
+  function cooldownStart(deadline:number){
+    let low=0,high=evaluations.length
+    while(low<high){
+      const mid=(low+high)>>>1
+      if(evaluations[mid]!<deadline)low=mid+1
+      else high=mid
+    }
+    return evaluations[low]??now
   }
   const corpus=(texts:string[]):Corpus=>({text:texts,lower:texts.map(line=>line.toLowerCase())})
   const sourceCorpus=new Map(Object.entries(sources).map(([name,text])=>{
@@ -175,7 +191,7 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
     else if(unsupported)decision.reason='unsupported'
     else if(rule.triggers&&!rule.triggers.includes(trigger))decision.reason='trigger-mismatch'
     else if(now<rule.delay)decision.reason='delayed'
-    else if(!state.held&&rule.cooldown>0&&start!==undefined&&now-(start+rule.sticky)<rule.cooldown)decision.reason='cooldown'
+    else if(!state.held&&rule.cooldown>0&&start!==undefined&&now-(rule.sticky>0?cooldownStart(start+rule.sticky):start)<rule.cooldown)decision.reason='cooldown'
     else state.done=false
     return state
   })
@@ -233,19 +249,34 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
   const winners=new Set<string>()
   function contest(candidates:State[]){
     const lost=new Set<State>()
-    const names=[...new Set(candidates.flatMap(state=>state.rule.groups))]
-    for(const name of names){
-      let members=candidates.filter(state=>!lost.has(state)&&state.rule.groups.includes(name))
+    const groups=new Map<string,State[]>()
+    for(const state of candidates)for(const name of state.rule.groups){
+      charge(1)
+      const members=groups.get(name)
+      if(members)members.push(state)
+      else groups.set(name,[state])
+    }
+    const scores=new Map<State,number>()
+    const cachedScore=(state:State)=>{
+      const known=scores.get(state)
+      if(known!==undefined)return known
+      charge(state.primary.length+state.secondary.length)
+      const value=score(state)
+      scores.set(state,value)
+      return value
+    }
+    for(const [name,group] of groups){
+      charge(group.length)
+      let members=group.filter(state=>!lost.has(state))
       if(members.length===0)continue
-      const sticky=members.filter(state=>state.matched==='sticky')
-      if(sticky.length){
-        for(const state of members)if(!sticky.includes(state))lost.add(state)
+      if(members.some(state=>state.matched==='sticky')){
+        for(const state of members)if(state.matched!=='sticky')lost.add(state)
         continue
       }
       if(winners.has(name)){members.forEach(state=>lost.add(state));continue}
       if(members.some(state=>state.rule.groupScoring===true)){
-        const best=Math.max(...members.map(score))
-        for(const state of members)if(state.rule.groupScoring===true&&score(state)<best)lost.add(state)
+        const best=Math.max(...members.map(cachedScore))
+        for(const state of members)if(state.rule.groupScoring===true&&cachedScore(state)<best)lost.add(state)
         members=members.filter(state=>!lost.has(state))
       }
       if(members.length<=1)continue

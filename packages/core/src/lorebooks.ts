@@ -1,4 +1,5 @@
 import type {Json,LibraryState} from './characters.ts'
+import {loreBudgetLimit,modelContextLimit} from './models.ts'
 
 export const lorebookFileLimit=1024*1024
 export const lorebookEntryLimit=1024
@@ -12,7 +13,7 @@ export type LoreSettings={
   scanDepth:number|null // null keeps the built-in default (6); book and entry values take precedence
   recursion:{enabled:boolean;maxSteps:number}
 }
-export const loreBudgetLimit=65536
+export const loreInputLimit=(available:number)=>Math.min(modelContextLimit,Math.max(0,Math.floor(available)))
 export const loreRecursionLimit=10
 export const defaultLoreSettings:LoreSettings={budget:{kind:'tokens',tokens:512},scanDepth:null,recursion:{enabled:false,maxSteps:3}}
 const natural=(value:unknown,max:number):value is number=>Number.isSafeInteger(value)&&(value as number)>=0&&(value as number)<=max
@@ -29,7 +30,7 @@ export function validLoreSettings(value:unknown):value is LoreSettings{
 /** Lore budget in tokens for the prompt input that remains after output and margin. Never exceeds that input. */
 export function loreBudget(settings:LoreSettings|undefined,available:number){
   const budget=(settings??defaultLoreSettings).budget
-  const room=Math.max(0,Math.floor(available))
+  const room=loreInputLimit(available)
   if(budget.kind==='tokens')return Math.min(budget.tokens,room)
   const share=Math.floor(room*budget.percent/100)
   return budget.cap>0?Math.min(share,budget.cap):share
@@ -37,6 +38,7 @@ export function loreBudget(settings:LoreSettings|undefined,available:number){
 export type RuntimeLore={
   consent:string;pins:LorebookPin[];budget:number;used:number
   settings?:LoreSettings
+  inputLimit?:number // absent only in historical records
   decisions:(LorebookPin & {entry:string;match:string;unsupported:string|null;reason:string;final:string;cost:number|null;order:number
     placement:{position:string;role:string;depth:number|null}|null;position:number|null})[]
 }

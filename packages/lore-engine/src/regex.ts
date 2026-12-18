@@ -20,7 +20,12 @@ type Op=
 export type LoreRegex={readonly program:readonly Op[];readonly unicode:boolean;readonly multiline:boolean;readonly word:Test}
 export class UnsupportedRegex extends Error {}
 
-const programLimit=4096,repeatLimit=256,atomLimit=512
+const programLimit=4096,repeatLimit=256,atomLimit=512,buildLimit=32768
+const atomMemoLimit=128,scopeMemoLimit=8192
+// A scope belongs to one projection only. No cross-session or process-wide user pattern cache.
+export function regexScope(){
+  return {programs:new Map<string,LoreRegex|null>(),memoEntries:0}
+}
 const unsupported=():never=>{throw new UnsupportedRegex('unsupported-regex')}
 
 /** SillyTavern syntax: `/pattern/flags`, with no unescaped slash inside the pattern. */
@@ -30,9 +35,24 @@ export function regexKey(key:string){
   return {source:match[1]!.replace('\\/','/'),flags:match[2]!}
 }
 
-export function compileRegex(source:string,flags:string):LoreRegex{
-  // Stateful flags have no meaning for a single test; drop them like a fresh object per test would.
-  flags=[...new Set(flags.replace(/[gy]/g,''))].join('')
+export function compileRegex(source:string,flags:string,scope=regexScope(),charge:(n:number)=>void=()=>{}):LoreRegex{
+  const normalized=[...new Set(flags.replace(/[gy]/g,''))].sort().join('')
+  const key=normalized+'\0'+source
+  const cached=scope.programs.get(key)
+  if(cached===null)return unsupported()
+  if(cached)return cached
+  try{
+    const program=compile(source,normalized,scope,charge)
+    scope.programs.set(key,program)
+    return program
+  }catch(error){
+    if(error instanceof UnsupportedRegex)scope.programs.set(key,null)
+    throw error
+  }
+}
+
+function compile(source:string,flags:string,scope:ReturnType<typeof regexScope>,charge:(n:number)=>void):LoreRegex{
+  // Activation is an unanchored boolean search unless the pattern anchors itself.
   if(!/^[imsu]*$/.test(flags)||source.length>1024)unsupported()
   try{new RegExp(source,flags)}catch{unsupported()}
   const unicode=flags.includes('u'),atomFlags=flags.replace('m','')
@@ -56,7 +76,13 @@ export function compileRegex(source:string,flags:string):LoreRegex{
     const native=new RegExp('^(?:'+raw+')$',atomFlags),seen=new Map<string,boolean>()
     const test=(char:string)=>{
       let hit=seen.get(char)
-      if(hit===undefined){hit=native.test(char);if(seen.size<4096)seen.set(char,hit)}
+      if(hit===undefined){
+        hit=native.test(char)
+        if(seen.size<atomMemoLimit&&scope.memoEntries<scopeMemoLimit){
+          seen.set(char,hit)
+          scope.memoEntries++
+        }
+      }
       return hit
     }
     cache.set(raw,test)
@@ -155,6 +181,9 @@ export function compileRegex(source:string,flags:string):LoreRegex{
     if(peek()==='?')at++ // laziness does not change whether a match exists
     if(node.t==='assert')return min===0?{t:'seq',items:[]}:node
     if(min>repeatLimit||max!==Infinity&&max>repeatLimit)unsupported()
+    // Captures are not exposed and backreferences are unsupported. A truly
+    // empty expression or a zero repetition does not need to be expanded.
+    if(max===0||node.t==='seq'&&!node.items.length)return {t:'seq',items:[]}
     return {t:'rep',node,min,max}
   }
   function term():Node{
@@ -179,12 +208,17 @@ export function compileRegex(source:string,flags:string):LoreRegex{
   }
   function sequence():Node{
     const items:Node[]=[]
-    while(at<source.length&&peek()!=='|'&&peek()!==')')items.push(term())
+    while(at<source.length&&peek()!=='|'&&peek()!==')'){
+      const node=term()
+      if(node.t!=='seq'||node.items.length)items.push(node)
+    }
+    if(items.length===1)return items[0]!
     return {t:'seq',items}
   }
   function alternation():Node{
     const items=[sequence()]
     while(peek()==='|'){at++;items.push(sequence())}
+    if(items.every(item=>item.t==='seq'&&!item.items.length))return {t:'seq',items:[]}
     return items.length===1?items[0]!:{t:'alt',items}
   }
   const tree=alternation()
@@ -196,7 +230,10 @@ export function compileRegex(source:string,flags:string):LoreRegex{
     program.push(op)
     return program.length-1
   }
+  let visits=0
   function build(node:Node){
+    charge(1)
+    if(++visits>buildLimit)unsupported()
     switch(node.t){
       case 'char':emit({op:'char',test:node.test});break
       case 'assert':emit({op:'assert',kind:node.kind});break

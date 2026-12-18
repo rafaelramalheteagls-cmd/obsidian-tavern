@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest'
-import {compileRegex,regexKey,testRegex,UnsupportedRegex} from './src/regex.ts'
+import {compileRegex,regexKey,regexScope,testRegex,UnsupportedRegex} from './src/regex.ts'
 
 const run=(source:string,flags:string,text:string)=>{
   let steps=0
@@ -61,4 +61,27 @@ test.each([
 test('real backreferences stay explicitly unsupported',()=>{
   for(const [source,flags] of [['(a)\\1',''],['(a)(b)\\2',''],['(?<n>a)\\k<n>',''],['(?<n>a)\\k',''],['(a)\\1','u']])
     expect(()=>compileRegex(source!,flags!)).toThrow(UnsupportedRegex)
+})
+
+test('compile work is metered separately from emitted instructions and scope normalizes equivalent patterns',()=>{
+  const scope=regexScope()
+  const charged:number[]=[]
+  const expression=compileRegex('(?:){2}(?:[A-z])','ui',scope,n=>charged.push(n))
+  expect(charged.length).toBeGreaterThan(0)
+  expect(compileRegex('(?:){2}(?:[A-z])','iug',scope,()=>{throw Error('compiled twice')})).toBe(expression)
+  let visits=0
+  expect(()=>compileRegex('(?:ab){12}','',regexScope(),()=>{
+    if(++visits===5)throw Error('compile-budget')
+  })).toThrow('compile-budget')
+  expect(visits).toBe(5)
+  expect(compileRegex('(?:(?:){2}|(?:)){3}','').program).toHaveLength(1)
+})
+test('memo entries are bounded across all atoms in a projection',()=>{
+  const scope=regexScope()
+  const text=Array.from({length:256},(_,i)=>String.fromCodePoint(0x4e00+i)).join('')
+  for(let i=0;i<80;i++){
+    const program=compileRegex('[^'+String.fromCharCode(0x5000+i)+']z','u',scope)
+    expect(testRegex(program,text,()=>{})).toBe(false)
+  }
+  expect(scope.memoEntries).toBe(8192)
 })

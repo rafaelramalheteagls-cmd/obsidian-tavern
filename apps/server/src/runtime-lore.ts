@@ -1,4 +1,4 @@
-import {defaultLoreSettings,ensure,loreBudget,parseOmp,type CharacterRevision,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
+import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,parseOmp,type CharacterRevision,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
   type SessionConfiguration,type State,type TokenEstimator} from '@tavern/core'
 import {planLore,type LoreEffect,type LoreTrigger,type SourceName} from '@tavern/lore-engine'
 import {historicalOmp,ompSource} from './omp-history.ts'
@@ -7,7 +7,7 @@ import {historicalOmp,ompSource} from './omp-history.ts'
 function generated(state:State,row:Revision){
   let source=row
   const seen=new Set<string>()
-  while(source.kind==='edit'&&source.derived){
+  while((source.kind==='edit'||source.kind==='repair-nexus')&&source.derived){
     ensure(!seen.has(source.id),'stale')
     seen.add(source.id)
     const parent=state.revisions[source.derived]
@@ -20,14 +20,27 @@ function generated(state:State,row:Revision){
 /** Entries each accepted generation on this path actually placed, for sticky and cooldown. */
 export function loreEffects(state:State,history:readonly Revision[]):LoreEffect[]{
   const effects:LoreEffect[]=[]
-  history.forEach((row,at)=>{
-    if(row.role!=='assistant')return
-    const attempt=state.attempts[generated(state,row).attempt??'']
-    const decisions=attempt?.status==='accepted'?attempt.lorePlan?.runtime.decisions:undefined
-    const entries=decisions?.filter(item=>item.final==='included').map(item=>({entry:item.entry,sticky:item.match==='sticky'}))
-    if(entries?.length)effects.push({at,entries})
-  })
-  return effects.slice(-1024)
+  for(let at=history.length-1;at>=0&&effects.length<1024;at--){
+    const row=history[at]!
+    if(row.role!=='assistant')continue
+    let source=generated(state,row)
+    // Continue extends the same selected answer and preserves its original
+    // activation. Regenerate and Swipe select independent alternatives.
+    const seen=new Set<string>()
+    while(effects.length<1024&&!seen.has(source.id)){
+      seen.add(source.id)
+      const attempt=state.attempts[source.attempt??'']
+      if(attempt?.status!=='accepted')break
+      const decisions=attempt.lorePlan?.runtime.decisions
+      if(decisions)effects.push({at,...(attempt.mode==='continue'?{observedAt:at+1}:{}),entries:decisions.filter(item=>item.final==='included')
+        .map(item=>({entry:item.entry,sticky:item.match==='sticky'}))})
+      if(attempt.mode!=='continue'||!attempt.target)break
+      const target=state.revisions[attempt.target]
+      if(!target||target.story!==row.story||target.slot!==row.slot||target.parent!==row.parent)break
+      source=generated(state,target)
+    }
+  }
+  return effects.reverse()
 }
 
 export function loreSources(repo:Repository,state:State,config:SessionConfiguration|undefined,story:string,
@@ -82,8 +95,8 @@ export function runtimePlan(context:RuntimeContext,counter:TokenEstimator,availa
   const input=context.loreInput
   if(!input)return
   const {consent,pins,books,ancestry,effects,position,seed,settings}=input
-  const ceiling=Math.max(0,Math.floor(available))
-  const plan=planLore(books,{pins,budget:loreBudget(settings,available),ceiling,...selectionSettings(settings)},
+  const ceiling=loreInputLimit(available)
+  const plan=planLore(books,{pins,budget:loreBudget(settings,ceiling),ceiling,...selectionSettings(settings)},
     {ancestry,effects,position,seed,trigger:triggers[context.mode??'normal'],sources:scanSources(context)},counter)
   // The reference inserts higher orders closer to the chat: ascending order, later admissions first on ties.
   const blocks=plan.blocks.map((block,index)=>({...block,id:'lore/runtime/'+index}))
@@ -99,7 +112,7 @@ export function runtimePlan(context:RuntimeContext,counter:TokenEstimator,availa
       return {book,revision,entry,reason,cost,placement,order,position,final,
         match:match??(evidence.constant?'constant':evidence.primaryMatched?'keyword':'none'),unsupported}
     })
-    return {runtimeLore:{consent,pins,budget:plan.budget,used:plan.used,settings:settings??defaultLoreSettings,decisions}}
+    return {runtimeLore:{consent,pins,budget:plan.budget,used:plan.used,inputLimit:ceiling,settings:settings??defaultLoreSettings,decisions}}
   }
   return {blocks:emitted,finish}
 }

@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest'
 import {randomUUID} from 'node:crypto'
+import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {MemoryRepository,SqliteRepository,restore} from '@tavern/database'
@@ -9,8 +10,9 @@ import {LorebookStudio} from './src/lorebooks.ts'
 import {Narrative} from './src/index.ts'
 import {prepareGeneration} from './src/prepare-generation.ts'
 import {generate} from './src/generation.ts'
+import {PresetLibrary} from './src/presets.ts'
 import {gatewaySettings} from './src/bound-planner.ts'
-import {captureGateway} from '../../test/fixtures/compilation.ts'
+import {captureGateway,literalPreset} from '../../test/fixtures/compilation.ts'
 
 const owner='tester',dialect='sillytavern-1.19.1'
 // Synthetic SillyTavern 1.19.1 world file using regex keys, recursion and timed effects.
@@ -24,9 +26,9 @@ const world={name:'Synthetic Harbor',entries:{
   3:{uid:3,key:['storm'],keysecondary:[],content:'Storm lore.',order:5,position:4,depth:0,role:0,disable:false,
     constant:false,selective:true,selectiveLogic:0,triggers:['continue']}}}
 
-function setup(repo:MemoryRepository|SqliteRepository=new MemoryRepository()){
+function setup(repo:MemoryRepository|SqliteRepository=new MemoryRepository(),limit=8192,rules:{sticky?:number;cooldown?:number}={}){
   const studio=new LorebookStudio(repo),app=new Narrative(repo,Date.now,true)
-  const preview=studio.stage(owner,{dialect,text:JSON.stringify(world)})
+  const preview=studio.stage(owner,{dialect,text:JSON.stringify({...world,entries:{...world.entries,0:{...world.entries[0],...rules}}})})
   const editor=studio.confirm(owner,{ticket:preview.ticket,accept:true})
   const id=app.createSession(owner,{key:'harbor',title:'Harbor',presetFree:true})
   const target={kind:'session' as const,id}
@@ -34,7 +36,7 @@ function setup(repo:MemoryRepository|SqliteRepository=new MemoryRepository()){
   const bind=(extra:{runtime?:boolean;settings?:StudioLoreSettings}={})=>
     studio.bind({...target,pins,expectedRevision:studio.binding(target).revision,...extra})
   bind();bind({runtime:true})
-  const captured:{content:readonly Message[]}[]=[],gateway=captureGateway(captured)
+  const captured:{content:readonly Message[]}[]=[],gateway=captureGateway(captured,limit)
   const plan=(text:string,mode:Mode='normal')=>prepareGeneration(app,owner,{key:randomUUID(),guard:app.view(id).guard,mode,text,
     configuration:studio.binding(target).revision},gatewaySettings(gateway))
   const turn=async(text:string)=>{
@@ -131,5 +133,105 @@ test('settings and new runtime provenance survive SQLite backup and restore',asy
     const attempt=Object.values(restored.read().attempts).find(item=>item.lorePlan)
     expect(attempt?.lorePlan?.runtime).toEqual(inspection.runtimeLore)
     expect(attempt?.lorePlan?.runtime.settings).toEqual(settings)
+  }finally{restored.close()}
+})
+
+test.each([false,true])('uncapped percentage fits and persists at high context sizes, bound=%s',bound=>{
+  for(const limit of [131072,262144,1_048_576,2_000_000]){
+    const f=setup(new MemoryRepository(),limit)
+    f.bind({settings:{...defaultLoreSettings,budget:{kind:'percent',percent:100,cap:0}}})
+    if(bound){
+      const preset=literalPreset(),library=new PresetLibrary(f.repo)
+      library.save('Synthetic',preset)
+      library.bindSession(f.id,f.studio.binding(f.target).revision,{preset:preset.preset,revision:preset.id,strategy:'native',order:'main'})
+    }
+    const prepared=f.plan('harbor')
+    const budget=prepared.inspection.budget
+    const available=budget.contextLimit-budget.output-budget.margin
+    expect(prepared.inspection.runtimeLore?.budget).toBe(available)
+    const attempt=f.app.execute(owner,prepared.command)
+    const runtime=f.repo.read().attempts[attempt]?.lorePlan?.runtime
+    expect(runtime).toMatchObject({budget:available,inputLimit:available})
+    f.repo.close()
+  }
+})
+
+test.each(['memory','sqlite'])('admission costs are positive and within effective input; invalid writes roll back in %s',storage=>{
+  const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'lore-cost-'))
+  const repo=storage==='sqlite'?new SqliteRepository(join(dir,'cost.sqlite')):new MemoryRepository()
+  const f=setup(repo)
+  try{
+    const initial=repo.read()
+    for(const change of ['null','zero','above','missing-bound','sum'] as const){
+      const command=structuredClone(f.plan('harbor').command)
+      if(!('lorePlan' in command)||!command.lorePlan)throw Error('missing-plan')
+      const rt=command.lorePlan.runtime, row=rt.decisions.find(item=>item.reason==='included')!
+      if(change==='null')row.cost=null
+      if(change==='zero')row.cost=0
+      if(change==='above')row.cost=10_000
+      if(change==='missing-bound')delete rt.inputLimit
+      rt.used=change==='sum'?(row.cost??0)+1:(row.cost??0)
+      expect(()=>f.app.execute(owner,command)).toThrow('invalid-attempt-configuration')
+      expect(repo.read()).toEqual(initial)
+    }
+    const valid=f.plan('harbor')
+    expect(f.app.execute(owner,valid.command)).toBeDefined()
+  }finally{repo.close()}
+})
+
+test('sticky transition follows accepted Normal and Continue, not unselected alternatives',()=>{
+  const f=setup(new MemoryRepository(),8192,{sticky:1,cooldown:1})
+  const reason=(text:string,mode:Mode='normal',branch=f.id)=>{
+    const guard=f.app.view(branch).guard
+    return prepareGeneration(f.app,owner,{key:randomUUID(),guard,text,mode,configuration:f.studio.binding(f.target).revision},
+      gatewaySettings(captureGateway([]))).inspection.runtimeLore?.decisions[0]?.reason
+  }
+  const accept=(text:string,mode:Mode='normal')=>{
+    const attempt=f.app.execute(owner,f.plan(text,mode).command)
+    f.app.finish(owner,attempt,'Quiet response.','stop')
+    return f.app.execute(owner,{key:randomUUID(),op:'accept',attempt})
+  }
+  const fresh=accept('harbor')
+  expect(reason('quiet')).toBe('cooldown')
+  expect(reason('','continue')).toBe('cooldown')
+  const sibling=f.app.execute(owner,{op:'fork',key:randomUUID(),guard:f.app.view(f.id).guard,target:fresh})
+  const continued=accept('','continue')
+  expect(reason('quiet')).toBe('included')
+  expect(reason('quiet','normal',sibling)).toBe('cooldown')
+  expect(reason('','regenerate')).toBe('included')
+  expect(reason('','alternative')).toBe('included')
+  accept('','alternative')
+  f.app.execute(owner,{op:'select',key:randomUUID(),guard:f.app.view(f.id).guard,target:continued})
+  expect(reason('quiet')).toBe('included')
+  f.app.execute(owner,{op:'rollback',key:randomUUID(),guard:f.app.view(f.id).guard,target:f.app.view(f.id).history[0]!.id})
+  expect(reason('quiet')).toBe('included')
+})
+
+
+test('historical fixed-budget and settings-only provenance restores without rewriting accepted history',async()=>{
+  const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'lore-legacy-'))
+  const repo=new SqliteRepository(join(root,'main.sqlite')),backup=join(root,'backup.sqlite')
+  const f=setup(repo)
+  let accepted:string[]
+  try{
+    await f.turn('harbor')
+    await f.turn('quiet')
+    accepted=Object.keys(repo.read().attempts)
+    expect(accepted).toHaveLength(2)
+    repo.backup(backup)
+  }finally{repo.close()}
+  const raw=new DatabaseSync(backup)
+  try{
+    raw.prepare("UPDATE attempts SET data=json_remove(data,'$.lorePlan.runtime.inputLimit','$.lorePlan.runtime.settings') WHERE id=?").run(accepted[0]!)
+    raw.prepare("UPDATE attempts SET data=json_remove(data,'$.lorePlan.runtime.inputLimit') WHERE id=?").run(accepted[1]!)
+  }finally{raw.close()}
+  const destination=join(root,'restored.sqlite')
+  restore(backup,destination)
+  const restored=new SqliteRepository(destination)
+  try{
+    const initial=restored.read()
+    expect(initial.attempts[accepted[0]!]!.lorePlan!.runtime.settings).toBeUndefined()
+    expect(initial.attempts[accepted[1]!]!.lorePlan!.runtime.settings).toEqual(defaultLoreSettings)
+    restored.write(state=>expect(state.attempts).toEqual(initial.attempts))
   }finally{restored.close()}
 })

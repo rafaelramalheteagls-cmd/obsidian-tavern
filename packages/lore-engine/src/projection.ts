@@ -1,4 +1,4 @@
-import {compileRegex,regexKey,UnsupportedRegex,type LoreRegex} from './regex.ts'
+import {compileRegex,regexKey,regexScope,UnsupportedRegex,type LoreRegex} from './regex.ts'
 import {ensure,lorebookBindingLimit,lorebookEntryLimit,lorebookFileLimit,
   type LorebookPin,type LorebookState} from '@tavern/core'
 
@@ -144,13 +144,12 @@ export type Matcher={readonly key:string}&({readonly regex:LoreRegex}|{readonly 
 
 // Literal keys stay literal unless they use the reference's `/pattern/flags` form, or the V3 card flag marks
 // every key as a raw pattern. A pattern the linear matcher cannot run keeps the whole entry unsupported.
-function matchers(keys:string[],useRegex:boolean,caseSensitive:boolean,chargeRegex:(n:number)=>void):Matcher[]|null{
+function matchers(keys:string[],useRegex:boolean,caseSensitive:boolean,compile:(source:string,flags:string)=>LoreRegex):Matcher[]|null{
   try{
     return keys.map(key=>{
       const parsed=useRegex?{source:key,flags:caseSensitive?'':'i'}:regexKey(key)
       if(!parsed)return {key,regex:null}
-      chargeRegex(parsed.source.length)
-      return {key,regex:compileRegex(parsed.source,parsed.flags)}
+      return {key,regex:compile(parsed.source,parsed.flags)}
     })
   }catch(error){
     if(error instanceof UnsupportedRegex)return null
@@ -159,7 +158,7 @@ function matchers(keys:string[],useRegex:boolean,caseSensitive:boolean,chargeReg
 }
 
 function project(value:unknown,bookBlocking:string[],bookDepth:number,chargeKeys:(n:number)=>void,
-  chargeRegex:(n:number)=>void,standaloneBag:boolean){
+  compile:(source:string,flags:string)=>LoreRegex,standaloneBag:boolean){
   const v=record(value),shared=record(v.shared),card=record(v.card),settings=record(v.settings)
   const unmapped=record(v.unmapped),extensions=record(v.unmappedExtensions)
   valid(typeof v.content==='string')
@@ -188,8 +187,8 @@ function project(value:unknown,bookBlocking:string[],bookDepth:number,chargeKeys
   const logic=count(settings.selectiveLogic===undefined?0:settings.selectiveLogic)
   const target=placement(v,settings)
   const useRegex=flag(v.useRegex)
-  const primary=matchers(primaryKeys,useRegex,caseSensitive,chargeRegex)
-  const secondary=matchers(secondaryKeys,useRegex,caseSensitive,chargeRegex)
+  const primary=matchers(primaryKeys,useRegex,caseSensitive,compile)
+  const secondary=matchers(secondaryKeys,useRegex,caseSensitive,compile)
   const regex=!primary||!secondary
   const depthPlacement=target?.position==='at-depth'||target===null
   const blocking=[...bookBlocking,
@@ -223,7 +222,12 @@ export function resolve(snapshot:LorebookState,pins:readonly LorebookPin[],measu
   let keys=0
   const chargeKeys=(n:number)=>limit((keys+=n)<=4096)
   let patterns=0
-  const chargeRegex=(n:number)=>limit((patterns+=n)<=65536)
+  const scope=regexScope()
+  let expansion=0
+  const compile=(source:string,flags:string)=>{
+    limit((patterns+=source.length)<=65536)
+    return compileRegex(source,flags,scope,n=>limit((expansion+=n)<=262144))
+  }
   return pins.flatMap((pin:LorebookPin,index)=>{
     valid(known(record(pin),['book','revision']))
     const book=id(pin.book),revision=id(pin.revision)
@@ -253,7 +257,7 @@ export function resolve(snapshot:LorebookState,pins:readonly LorebookPin[],measu
       const entry=id(item.id)
       valid(!entries.has(entry))
       entries.add(entry)
-      const rule=project(item.value,bookBlocking,bookDepth,chargeKeys,chargeRegex,standaloneBag)
+      const rule=project(item.value,bookBlocking,bookDepth,chargeKeys,compile,standaloneBag)
       return {book,revision,entry,index,bookBudget,recursive,...rule}
     })
   })

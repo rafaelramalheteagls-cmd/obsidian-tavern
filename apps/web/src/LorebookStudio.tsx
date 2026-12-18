@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import {defaultStudioLoreSettings,studioDialects,studioPositions,studioRoles,studioRuntimeTriggers,studioSources,studioTriggers,unavailableTriggers,type StudioBinding,type StudioCatalog,
+import {defaultStudioLoreSettings,loreBudgetLimit,studioDialects,studioPositions,studioRoles,studioRuntimeTriggers,studioSources,studioTriggers,unavailableTriggers,type StudioBinding,type StudioCatalog,
   type StudioDialect,type StudioEditor,type StudioEntry,type StudioExport,type StudioLoreSettings,type StudioNotice,type StudioReview,
   type StudioRules,type StudioSummary,type StudioTarget} from '@tavern/contracts'
 import {api,RequestError} from './api.ts'
@@ -133,11 +133,11 @@ function RuntimeSettings({value,set,t}:{value:StudioLoreSettings;set:(next:Studi
         {kind:'percent',percent:25,cap:0}:{kind:'tokens',tokens:512}})}>
         <option value="tokens">{t('Fixed tokens','Tokens fixos')}</option><option value="percent">{t('Share of available context','Parte do contexto disponível')}</option>
       </select></label>
-      {budget.kind==='tokens'?<label>{t('Lore budget (tokens)','Orçamento de lore (tokens)')}<input type="number" min={0} max={65536} value={budget.tokens}
+      {budget.kind==='tokens'?<label>{t('Lore budget (tokens)','Orçamento de lore (tokens)')}<input type="number" min={0} max={loreBudgetLimit} value={budget.tokens}
         onChange={event=>set({...value,budget:{kind:'tokens',tokens:integer(event.target.value,0)}})}/></label>:<>
         <label>{t('Share of available context (%)','Parte do contexto disponível (%)')}<input type="number" min={0} max={100} value={budget.percent}
           onChange={event=>set({...value,budget:{...budget,percent:Math.min(100,integer(event.target.value,0))}})}/></label>
-        <label>{t('Token cap (0 = none)','Limite de tokens (0 = nenhum)')}<input type="number" min={0} max={65536} value={budget.cap}
+        <label>{t('Token cap (0 = none)','Limite de tokens (0 = nenhum)')}<input type="number" min={0} max={loreBudgetLimit} value={budget.cap}
           onChange={event=>set({...value,budget:{...budget,cap:integer(event.target.value,0)}})}/></label></>}
       <label>{t('Default scan depth (messages)','Profundidade de busca padrão (mensagens)')}<input type="number" min={0} max={128}
         value={value.scanDepth??''} placeholder="6" onChange={event=>set({...value,scanDepth:event.target.value===''?null:Math.min(128,integer(event.target.value,0))})}/></label>

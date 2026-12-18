@@ -1,3 +1,4 @@
+import {modelContextLimit} from '@tavern/core/models'
 import { z } from 'zod'
 import type {OmpContract,OmpContinuation} from './omp.ts'
 import {modelReference,parameters} from './models.ts'
@@ -63,7 +64,7 @@ export type ChatItem = {branch:string; title:string; branchName:string; created:
 export type Inspection = {
   runtimeLore?:{
     consent:string;pins:{book:string;revision:string}[];budget:number;used:number
-    settings?:import('./lorebooks.ts').StudioLoreSettings
+    settings?:import('./lorebooks.ts').StudioLoreSettings;inputLimit?:number
     decisions:({book:string;revision:string} & {entry:string;match:string;unsupported:string|null;reason:string;final:string;cost:number|null;order:number
       placement:{position:string;role:string;depth:number|null}|null;position:number|null})[]
   }
@@ -99,9 +100,9 @@ export const connection = z.strictObject({
   protocol:z.enum(['openai-compatible','anthropic-messages','gemini-generate-content']).optional(),
   // Native prompt caching. Absent means enabled; only an explicit false turns it off.
   promptCache:z.boolean().optional(),
-  discovery:z.boolean(), contextLimit:z.int().min(512).max(2_000_000),
+  discovery:z.boolean(), contextLimit:z.int().min(512).max(modelContextLimit),
   modelProfile:modelReference.optional(),
-  inputCeiling:z.int().min(1).max(2000000).optional(),
+  inputCeiling:z.int().min(1).max(modelContextLimit).optional(),
   maxOutput:z.int().min(1).max(131072), streaming:z.boolean(),
   timeoutMs:z.int().min(1000).max(180000),
   temperature:z.number().min(0).max(2), top_p:z.number().min(0).max(1),

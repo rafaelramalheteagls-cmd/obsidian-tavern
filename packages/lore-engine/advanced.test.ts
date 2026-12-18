@@ -93,7 +93,7 @@ test('inclusion groups pick one winner by override, scoring or deterministic wei
 
 test('delay, sticky and cooldown use accepted activations on the selected path',()=>{
   const timed:Value[]=[{settings:{delay:4}},{keys:['absent'],settings:{sticky:3}},{settings:{cooldown:2}},{settings:{sticky:2,cooldown:2}}]
-  const at=(position:number,effects:NonNullable<AuthorizedScan['effects']>)=>plan(timed,{position,effects})
+  const at=(position:number,effects:NonNullable<AuthorizedScan['effects']>)=>plan(timed,{position,effects:[...effects,...(position>3?[{at:3,entries:[]}]:[])]})
     .trace.map(d=>[d.reason,d.match])
   const fresh=[{at:1,entries:[1,2,3].map(n=>({entry:entry(n),sticky:false}))}]
   expect(at(2,[])).toEqual([['delayed',null],['no-match',null],['included','keyword'],['included','keyword']])
@@ -104,7 +104,7 @@ test('delay, sticky and cooldown use accepted activations on the selected path',
   expect(at(4,fresh)).toEqual([['included','keyword'],['no-match',null],['included','keyword'],['cooldown',null]])
   expect(at(5,fresh)).toEqual([['included','keyword'],['no-match',null],['included','keyword'],['included','keyword']])
   // Sticky 1 holds nothing beyond its own generation; the cooldown starts where the window ends, as the reference's onEnded.
-  expect([2,3].map(position=>plan([{settings:{sticky:1,cooldown:1}}],{position,effects:[{at:1,entries:[{entry:entry(0),sticky:false}]}]})
+  expect([2,3].map(position=>plan([{settings:{sticky:1,cooldown:1}}],{position,effects:[{at:1,entries:[{entry:entry(0),sticky:false}]},...(position>2?[{at:2,entries:[]}]:[])]})
     .trace[0]!.reason)).toEqual(['cooldown','included'])
   expect(at(6,fresh)).toEqual([['included','keyword'],['no-match',null],['included','keyword'],['included','keyword']])
   // A held activation never restarts the window.
@@ -210,4 +210,19 @@ test('literal search matches the naive overlapping scan and stays linear for adv
     .toThrow('lore-plan-limit')
   expect(reasons([{keys:[key],settings:{matchWholeWords:true}}],{ancestry:lines},{},{scan_depth:128})).toEqual(['no-match'])
   expect(Date.now()-started).toBeLessThan(2000)
+})
+
+test('cooldown starts at the first evaluated slot after a gap and survives an empty accepted evaluation',()=>{
+  const rule={settings:{sticky:1,cooldown:2}}
+  const first={at:1,entries:[{entry:entry(0),sticky:false}]}
+  expect(reasons([rule],{position:3,effects:[first]})).toEqual(['cooldown'])
+  expect(reasons([rule],{position:4,effects:[first,{at:3,entries:[]}]})).toEqual(['cooldown'])
+  expect(reasons([rule],{position:5,effects:[first,{at:3,entries:[]}]})).toEqual(['included'])
+})
+test('overlapping group index keeps discovery order and never revives an earlier loser',()=>{
+  const rules=[{order:40,settings:{group:'first',groupOverride:true}},
+    {order:30,settings:{group:'first,second,second',groupOverride:true}},
+    {order:20,settings:{group:'second',groupOverride:true}},
+    {order:10,settings:{group:'second'}}]
+  expect(reasons(rules)).toEqual(['included','group-lost','included','group-lost'])
 })

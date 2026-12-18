@@ -1,4 +1,6 @@
 import {z} from 'zod'
+import {loreBudgetLimit} from '@tavern/core/models'
+export {loreBudgetLimit}
 
 const key=z.uuid()
 const targetKey=z.string().regex(/^[a-zA-Z0-9-]{1,80}$/)
@@ -29,7 +31,7 @@ export const studioRules=z.strictObject({
 }).partial()
 export const studioRuleNames=Object.keys(studioRules.shape) as (keyof StudioRules)[]
 export type StudioRules=z.infer<typeof studioRules>
-const settingsBudget=z.int().min(0).max(65536)
+const settingsBudget=z.int().min(0).max(loreBudgetLimit)
 export const loreSettings=z.strictObject({
   budget:z.discriminatedUnion('kind',[z.strictObject({kind:z.literal('tokens'),tokens:settingsBudget}),
     z.strictObject({kind:z.literal('percent'),percent:z.int().min(0).max(100),cap:settingsBudget})]),

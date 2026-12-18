@@ -85,7 +85,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const provenance=manualMemoryMetadata(memory)
   const margin=actual?.margin??128
   const runtime=runtimePlan(context,actual?.estimator??estimator,
-    Math.min((actual?.contextLimit??contextLimit)-(actual?.output??output)-margin,settings?.inputCeiling??Infinity))
+    Math.min((actual?.contextLimit??contextLimit)-(actual?.output??output)-margin-(actual?.budgetConfig?.reasoning??0),settings?.inputCeiling??Infinity))
   const length=context.history.length+Number(!!context.prefix)
   // Adaptive trimming can remove whole turns. Only target boundaries guaranteed to survive it.
   const policy=actual?.budgetConfig?.policy

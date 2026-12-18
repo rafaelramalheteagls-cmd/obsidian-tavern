@@ -64,7 +64,7 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   // The existing built-in lore provider is eligible only for the demo cast on this lineage.
   const lore=fields||mode==='impersonate'?[]:activate(history.map(item=>item.text))
   const runtime=runtimePlan(context,settings.estimator,
-    Math.min(settings.contextLimit-settings.output-(settings.margin??128),settings.inputCeiling??Infinity))
+    Math.min(settings.contextLimit-settings.output-(settings.margin??128)-(settings.budgetConfig?.reasoning??0),settings.inputCeiling??Infinity))
   const ids=new Map<Message,string>()
   function runtimeLore(position:string){
     return (runtime?.blocks??[]).filter(block=>block.placement.position===position).map(({id,placement,content})=>{

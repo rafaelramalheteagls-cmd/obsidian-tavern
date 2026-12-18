@@ -1,6 +1,9 @@
 import type {Message} from './index.ts'
 import type {JsonRecord} from './presets.ts'
 
+export const loreBudgetLimit=65_536 // user-entered fixed budget or optional percentage cap
+export const modelContextLimit=2_000_000
+
 export type WireRole=Message['role']|'developer'
 export type ModelRef={id:string;revision:string}
 export type BudgetCategory='history'|'lorebook'|'examples'|'optional-modules'
