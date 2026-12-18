@@ -1,7 +1,9 @@
 import {randomUUID} from 'node:crypto'
-import {campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
+import {sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
+import {decodeSillyTavernChat} from '@tavern/compatibility'
+import {ensureUnfiled,guardOf,unfiledCampaign} from '@tavern/core'
 import {ompSource} from './omp-history.ts'
 import {manualMemoryAt,matches,nextConfiguration,pathTo,validManualMemoryText,type Branch} from '@tavern/core'
 
@@ -175,6 +177,22 @@ export class ChronicleService {
       ...(characterRevision?{characterRevision}:{}),persona,...(request.presetFree?{presetFree:true}:{}),
       workspace:{campaign:campaign.id,provider:request.provider,opening:this.opening(request.opening,card),intent}})
     return {branch}
+  }
+  /** Imports a SillyTavern JSONL transcript as a new unfiled chronicle with accepted history. */
+  importSillyTavern(owner:string,input:unknown):SillyTavernChatReceipt{
+    const request=sillyTavernChatImport.parse(input)
+    const chat=decodeSillyTavernChat(new TextEncoder().encode(request.text))
+    if(!this.repo.read().campaigns[unfiledCampaign])this.repo.write(state=>{ensureUnfiled(state,this.now())})
+    const branch=this.create(owner,{key:request.key,campaign:unfiledCampaign,title:request.title,
+      characterRevision:request.characterRevision,provider:null,opening:{kind:'empty'}}).branch
+    const fallback=chat.created??this.now()
+    const turns=chat.turns.map(turn=>({role:turn.role,texts:turn.texts,selected:turn.selected,at:turn.at??fallback}))
+    const state=this.repo.read(),current=state.branches[branch]
+    ensure(current,'unknown-branch')
+    const key=request.key.slice(0,72)+'-import'
+    const stored=state.receipts['op-'+key]
+    if(!stored)this.app.execute(owner,{op:'import',key,guard:guardOf(current),turns})
+    return {branch,turns:turns.length,alternatives:turns.reduce((sum,turn)=>sum+turn.texts.length-1,0),warnings:chat.warnings}
   }
   update(input:unknown){
     const request=sessionUpdate.parse(input)

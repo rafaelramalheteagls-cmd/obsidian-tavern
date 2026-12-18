@@ -169,3 +169,30 @@ export function inputs(s:State, a:Attempt) {
   return { history:pathTo(s,a.base).slice(1), prefix:a.prefix, base:a.base,
     mode:a.prefix ? 'continue' as const : a.mode, actor:a.mode === 'impersonate' ? 'traveler' : 'guide' }
 }
+
+export type ImportTurn={role:'user'|'assistant';texts:readonly string[];selected:number;at:number}
+/**
+ * Writes an already-validated external transcript onto an empty branch as accepted history.
+ * Assistant alternatives share a slot and parent, so they behave like native swipes.
+ */
+export function importTurns(s:State,g:Guard,id:string,turns:readonly ImportTurn[],reduce:Reduce){
+  const b=active(s,g)
+  ensure(b.head===s.stories[b.story]?.root&&turns.length>0,'invalid-import')
+  let alternatives=0,head=b.head
+  for(const [index,turn] of turns.entries()){
+    ensure(turn.texts.length>0&&turn.selected>=0&&turn.selected<turn.texts.length,'invalid-import')
+    const parent=head,slot=id+'-'+index
+    let chosen=''
+    for(const [option,text] of turn.texts.entries()){
+      const revision=option===0?slot:slot+'-'+option
+      storeTurn(s,{id:revision,story:b.story,parent,slot,derived:option===0?null:slot,
+        kind:turn.role==='user'?'send':option===0?'normal':'alternative',role:turn.role,
+        actor:turn.role==='user'?'traveler':'guide',text,at:turn.at,attempt:null},reduce)
+      if(option===turn.selected)chosen=revision
+    }
+    alternatives+=turn.texts.length-1
+    head=chosen
+  }
+  // One move keeps a single publication job for the whole transcript.
+  return {head:move(s,b,head).head,alternatives}
+}

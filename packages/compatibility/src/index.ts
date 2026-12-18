@@ -306,3 +306,5 @@ export {projectPresetRegex,type RegexDefinition,type RegexDiagnostic} from './re
 export {readJson} from './json.ts'
 export {decodeWorldInfo,projectWorldInfo} from './world-info.ts'
 export type {WorldInfoBook,WorldInfoDiagnostic,WorldInfoDialect,WorldInfoEntry,WorldInfoProjection} from './world-info.ts'
+export {decodeSillyTavernChat,chatFileLimit} from './sillytavern-chat.ts'
+export type {ImportedChat,ImportedChatTurn,ImportedChatWarning} from './sillytavern-chat.ts'
