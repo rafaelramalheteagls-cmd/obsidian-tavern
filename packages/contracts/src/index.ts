@@ -199,7 +199,7 @@ export const workspacePreferences=z.strictObject({
   left:z.int().min(0).max(3),right:z.int().min(0).max(3),
   leftOpen:z.boolean(),rightOpen:z.boolean(),focus:z.boolean(),
   narrative:z.enum(['narrow','standard','wide']),accessExpanded:z.boolean(),language:locale,
-  exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),
+  exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),
   narrativeFont:z.enum(narrativeFonts).default('serif'),narrativeSize:z.enum(narrativeSizes).default('default'),
   narrativeSpacing:z.enum(narrativeSpacing).default('default'),showAvatars:z.boolean().default(true),showCampaignCovers:z.boolean().default(true),
   ompRendering:z.boolean().default(true),ompRaw:z.boolean().default(false),ompNexusOpen:z.boolean().default(false),
@@ -211,6 +211,18 @@ export type WorkspacePreferences=z.infer<typeof workspacePreferences>
 export const workspaceLayoutDefaults={left:1,right:1,leftOpen:true,rightOpen:true,focus:false} as const
 export const workspaceDefaults=workspacePreferences.parse({...workspaceLayoutDefaults,narrative:'standard',accessExpanded:true,language:'en'})
 
+
+export const memoryShadowRequest=z.strictObject({
+  branch:id, query:z.string().trim().max(240).refine(s=>!s.includes('\0')).optional(),
+  strategy:z.enum(['hybrid','deterministic']).optional(), rebuild:z.literal(true).optional()
+})
+export type MemoryShadowReport={
+  enabled:boolean;strategy:'hybrid'|'deterministic';reason:'disabled'|'unsupported-scope'|'no-match'|'withheld'|'recovered'|'unavailable'|'stale-view'
+  evidence:{kind:'possession'|'location'|'goal';key:string;value:string|null;
+    state:'confirmed'|'last-known'|'possibly-stale'|'contradictory';origin:'prose'|'omp'|'both';revision:string;
+    span:{start:number;end:number}}[];
+  tokens:number;elapsedMs:number;window:number
+}
 
 export const characterKind=z.enum(['character','world','ensemble','narrator'])
 export const characterAssetId=z.string().regex(/^[a-f0-9]{64}$/)

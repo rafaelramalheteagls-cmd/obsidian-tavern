@@ -1,3 +1,4 @@
+import {MemoryShadow} from './MemoryShadow.tsx'
 import {useEffect,useState} from 'react'
 import type {AttemptInspection,Inspection,Review,Start,View} from '@tavern/contracts'
 import {BudgetDetails} from './BudgetDetails.tsx'
@@ -8,10 +9,10 @@ import type {Translator} from './workspace.tsx'
 import './inspector.css'
 
 const operations=['normal','continue','regenerate','alternative','impersonate'] as const
-export default function InspectorPro({inspection,review,view,text,t,last,close,compile,activate,authorize,busy,locked,problem,initialAttempt}:{
+export default function InspectorPro({inspection,review,view,text,t,last,close,compile,activate,authorize,busy,locked,problem,initialAttempt,memoryShadow}:{
   inspection:Inspection;review:Review|undefined;view:View;text:string;t:Translator;last:boolean;close:()=>void;
   compile:(mode:Start['mode'])=>void;activate:(mode:Start['mode'])=>void;authorize:()=>void;busy:boolean;locked:boolean;problem:string;
-  initialAttempt?:AttemptInspection|undefined
+  initialAttempt?:AttemptInspection|undefined;memoryShadow?:boolean
 }){
   const [full,setFull]=useState(false),[search,setSearch]=useState(''),[status,setStatus]=useState('')
   const [section,setSection]=useState(initialAttempt?'history':'overview')
@@ -131,6 +132,7 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
           <dl className="inspectFacts">{stats.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           {current.runtimeLore&&<RuntimeReport runtime={current.runtimeLore} t={t}/>}
           {current.manualMemory&&<MemoryProvenance memory={current.manualMemory} t={t}/>}
+          {memoryShadow&&!review&&!retained&&<MemoryShadow key={view.guard.branch+':'+view.guard.epoch} branch={view.guard.branch} t={t}/>}
           <Fingerprint label="SHA-256" value={current.digest} t={t} copy={copy}/>
           {historical?<p>{t('This is retained application evidence. Check attempt history for recorded transport or usage.',
             'Esta é uma evidência retida pelo aplicativo. Consulte a tentativa para ver transporte ou uso registrado.')}</p>:

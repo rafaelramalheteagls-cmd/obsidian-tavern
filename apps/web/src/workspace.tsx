@@ -270,6 +270,10 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
         <label><input type="checkbox" checked={prefs.rightOpen} onChange={e=>update('rightOpen',e.target.checked)}/>{t('Show session details on desktop','Mostrar detalhes da sessão no computador')}</label>
         <label><input type="checkbox" checked={prefs.focus} onChange={e=>update('focus',e.target.checked)}/>{t('Focus mode','Modo foco')}</label>
       </div>
+      <label><input type="checkbox" checked={prefs.memoryShadow===true} onChange={e=>update('memoryShadow',e.target.checked)}/>
+        {t('Automatic Memory — Shadow Mode','Memória automática — modo sombra')}</label>
+      <p>{t('Experimental, for single-character sessions. Local Inspector only; no prompt changes or extra requests.',
+        'Experimental, para sessões com um personagem. Só no Inspector local; não altera prompts nem faz solicitações extras.')}</p>
       <button className="outline preferenceReset" onClick={()=>reset('workspace')}>{t('Reset workspace','Restaurar espaço de trabalho')}</button>
     </section>
     <section id="settings-language" tabIndex={-1} className="panel personalSetting">
