@@ -68,7 +68,9 @@ for(const language of ['en','pt-BR'])for(const layout of ['desktop','mobile']){
 
         await openWorkspaceNavigation(page)
         await page.getByRole('link',{name:t('Lorebook Studio','Estúdio de livros de mundo'),exact:true}).click()
-        await button(t('Simulator','Simulador')).press('Enter')
+        const simulator=button(t('Simulator','Simulador'))
+        await expect(simulator).toBeEnabled()
+        await simulator.press('Enter')
         await page.getByRole('combobox',{name:t('Add saved revision','Adicionar revisão salva'),exact:true}).selectOption(book.revision)
         await page.getByRole('textbox',{name:t('Scan text','Texto para busca'),exact:true}).fill(words.join(' '))
         await page.getByRole('spinbutton',{name:t('Lore budget (tokens)','Orçamento de lore (tokens)'),exact:true}).fill('4096')
