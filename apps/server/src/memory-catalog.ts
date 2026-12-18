@@ -8,6 +8,8 @@ import type {Repository,MemoryReferences} from '@tavern/core'
 const filenames=['','-journal','-wal','-shm']
 const version=1, application=0x4f544d43 // OTMC
 const branchLimit=32
+// Normalize in SQLite before Node attempts to decode an out-of-range int64.
+const safeCount=`CASE WHEN count BETWEEN 0 AND ${Number.MAX_SAFE_INTEGER} THEN count END AS count`
 const schema={
   context:'CREATE TABLE context(branch TEXT PRIMARY KEY, anchor TEXT NOT NULL, updated INTEGER NOT NULL, count INTEGER NOT NULL CHECK(count>=0)) STRICT',
   refs:'CREATE TABLE refs(branch TEXT NOT NULL REFERENCES context(branch) ON DELETE CASCADE, revision TEXT NOT NULL, source TEXT NOT NULL, PRIMARY KEY(branch,revision)) STRICT, WITHOUT ROWID'
@@ -33,6 +35,8 @@ export class MemoryCatalog {
   private readonly file:string
   private db:DatabaseSync|undefined
   private verified=new Map<string,Verified>()
+  private referenceCounts=new Map<string,number>()
+  private countsVersion:number|undefined
   private queued=new Set<string>()
   private tail:Promise<unknown>=Promise.resolve()
   generation=0
@@ -52,6 +56,8 @@ export class MemoryCatalog {
   close(){
     ++this.generation
     this.verified.clear()
+    this.referenceCounts.clear()
+    this.countsVersion=undefined
     this.queued.clear()
     const db=this.db
     this.db=undefined
@@ -68,26 +74,52 @@ export class MemoryCatalog {
     const db=new DatabaseSync(this.file,{enableForeignKeyConstraints:true})
     try{
       db.exec('PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON; PRAGMA synchronous=FULL')
-      const v=db.prepare('PRAGMA user_version').get()?.user_version
-      const app=db.prepare('PRAGMA application_id').get()?.application_id
-      const objects=db.prepare("SELECT name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all()
-      if(v===0&&app===0&&!objects.length){
-        db.exec('PRAGMA auto_vacuum=FULL; BEGIN IMMEDIATE')
-        db.exec(`${schema.context}; ${schema.refs}; PRAGMA application_id=${application};
-          PRAGMA user_version=${version}; COMMIT`)
-      }else{
-        if(v!==version||app!==application)throw Error('unsupported-memory-catalog-version')
-        if(objects.length!==2||objects.some(row=>row.sql!==schema[row.name as keyof typeof schema]))
-          throw new DamagedCatalog('memory-catalog-schema')
-        const check=db.prepare('PRAGMA quick_check').all()
-        // A broken branch count is a logical checkpoint defect and can be replaced
-        // locally. Page/schema damage still makes the sidecar untrustworthy.
-        if(!check.length||check.some(row=>row.quick_check!=='ok'&&row.quick_check!=='CHECK constraint failed in context'))
-          throw new DamagedCatalog('memory-catalog-integrity')
-      }
+      this.transaction(db,()=>{
+        const v=db.prepare('PRAGMA user_version').get()?.user_version
+        const app=db.prepare('PRAGMA application_id').get()?.application_id
+        if((v!==0||app!==0)&&(v!==version||app!==application))throw Error('unsupported-memory-catalog-version')
+        const objects=db.prepare("SELECT name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all()
+        if(v===0&&app===0&&!objects.length){
+          db.exec(`PRAGMA auto_vacuum=FULL; ${schema.context}; ${schema.refs};
+            PRAGMA application_id=${application}; PRAGMA user_version=${version}`)
+        }else{
+          this.requireSupported(db)
+          if(objects.length!==2||objects.some(row=>row.sql!==schema[row.name as keyof typeof schema]))
+            throw new DamagedCatalog('memory-catalog-schema')
+          const check=db.prepare('PRAGMA quick_check').all()
+          // A broken branch count can be replaced locally. Page/schema damage
+          // still makes the sidecar untrustworthy.
+          if(!check.length||check.some(row=>row.quick_check!=='ok'&&row.quick_check!=='CHECK constraint failed in context'))
+            throw new DamagedCatalog('memory-catalog-integrity')
+        }
+      },'BEGIN') // Deferred only for initialization: a stale snapshot cannot upgrade to a writer.
+      this.referenceCounts.clear()
+      this.countsVersion=undefined
       this.db=db
       return db
     }catch(error){db.close();throw error}
+  }
+  private requireSupported(db:DatabaseSync){
+    if(db.prepare('PRAGMA user_version').get()?.user_version!==version||
+      db.prepare('PRAGMA application_id').get()?.application_id!==application)
+      throw Error('unsupported-memory-catalog-version')
+  }
+  private transaction<T>(db:DatabaseSync,fn:()=>T,begin:'BEGIN'|'BEGIN IMMEDIATE'='BEGIN IMMEDIATE'):T{
+    // Lock first: another connection cannot change the version or contents
+    // between validation and publication (or pruning).
+    db.exec(begin)
+    try{
+      const result=fn()
+      db.exec('COMMIT')
+      return result
+    }catch(error){db.exec('ROLLBACK');throw error}
+  }
+  private refreshCounts(db:DatabaseSync){
+    const current=Number(db.prepare('PRAGMA data_version').get()?.data_version)
+    if(this.countsVersion!==current){
+      this.referenceCounts.clear()
+      this.countsVersion=current
+    }
   }
   private head(branch:string):MemoryShadowContext|null{
     const tip=this.repo.readMemoryHead?.(branch)
@@ -102,12 +134,13 @@ export class MemoryCatalog {
     this.verified.delete(branch)
     if(!this.db&&!this.files()[0])return // No inspection should create a catalog for an unsupported branch.
     const db=this.open()
-    db.exec('BEGIN IMMEDIATE')
-    try{
+    this.transaction(db,()=>{
+      this.requireSupported(db)
+      this.refreshCounts(db)
       db.prepare('DELETE FROM refs WHERE branch=?').run(branch)
       db.prepare('DELETE FROM context WHERE branch=?').run(branch)
-      db.exec('COMMIT')
-    }catch(error){db.exec('ROLLBACK');throw error}
+    })
+    this.referenceCounts.delete(branch)
   }
   private serial<T>(fn:()=>Promise<T>){
     const task=this.tail.then(fn)
@@ -164,7 +197,10 @@ export class MemoryCatalog {
         return this.report('unsupported')
       }
       let base=verify?undefined:this.verified.get(branch)
-      if(base&&sameMemoryShadowContext(base.context,context))return this.report('ready',context)
+      if(base&&sameMemoryShadowContext(base.context,context)){
+        this.requireSupported(this.open())
+        return this.report('ready',context)
+      }
       if(base?.context.configuration!==context.configuration||base?.context.session!==context.session)base=undefined
       let data=await this.scan(context,generation,base?.context.head??null)
       if(!data){
@@ -207,37 +243,48 @@ export class MemoryCatalog {
   }
   private write(ctx:MemoryShadowContext,refs:Reference[],base:Verified|undefined,rebuild:boolean):StoreResult{
     const db=this.open()
-    const row=db.prepare('SELECT anchor,updated,count FROM context WHERE branch=?').get(ctx.branch)
-    const anchor=JSON.stringify(ctx)
-    const oldMatch=row?.anchor===anchor
-    if(base&&(row?.anchor!==JSON.stringify(base.context)||row.count!==base.count))
-      throw new InvalidCheckpoint('memory-catalog-checkpoint')
-    const count=(base?.count??0)+refs.length
-    let exact=false
-    if(!base&&oldMatch&&!rebuild&&row.count===count){
-      const expected=refs.sort(ordered)
-      let offset=0
-      exact=true
-      for(const stored of db.prepare('SELECT revision,source FROM refs WHERE branch=? ORDER BY revision').iterate(ctx.branch)){
-        const match=expected[offset++]
-        if(!match||stored.revision!==match.revision||stored.source!==match.source){exact=false;break}
-      }
-      exact&&=offset===count
-    }
-    const oldBranches=db.prepare('SELECT branch,anchor FROM context ORDER BY updated DESC,branch').all()
     const drop:string[]=[]
-    let retained=1 // The branch being verified always owns one slot.
-    for(const item of oldBranches){
-      const branch=String(item.branch)
-      if(branch===ctx.branch)continue
-      const live=this.head(branch)
-      if(!live||item.anchor!==JSON.stringify(live)||retained>=branchLimit)drop.push(branch)
-      else retained++
-    }
-    const now=Date.now()
-    const repaired=oldMatch&&!exact&&!rebuild
-    db.exec('BEGIN IMMEDIATE')
-    try{
+    const result=this.transaction(db,()=>{
+      this.requireSupported(db)
+      this.refreshCounts(db)
+      const countRefs=db.prepare('SELECT count(*) AS n FROM refs WHERE branch=?')
+      const hasCount=(branch:string,declared:unknown)=>{
+        if(typeof declared!=='number')return false
+        let actual=this.referenceCounts.get(branch)
+        if(actual===undefined){
+          actual=Number(countRefs.get(branch)?.n)
+          this.referenceCounts.set(branch,actual)
+        }
+        return declared===actual
+      }
+      const row=db.prepare(`SELECT anchor,${safeCount} FROM context WHERE branch=?`).get(ctx.branch)
+      const anchor=JSON.stringify(ctx)
+      const oldMatch=row?.anchor===anchor
+      if(base&&(row?.anchor!==JSON.stringify(base.context)||row.count!==base.count||!hasCount(ctx.branch,row.count)))
+        throw new InvalidCheckpoint('memory-catalog-checkpoint')
+      const count=(base?.count??0)+refs.length
+      let exact=false
+      if(!base&&oldMatch&&!rebuild&&row.count===count){
+        const expected=refs.sort(ordered)
+        let offset=0
+        exact=true
+        for(const stored of db.prepare('SELECT revision,source FROM refs WHERE branch=? ORDER BY revision').iterate(ctx.branch)){
+          const match=expected[offset++]
+          if(!match||stored.revision!==match.revision||stored.source!==match.source){exact=false;break}
+        }
+        exact&&=offset===count
+      }
+      const oldBranches=db.prepare(`SELECT branch,anchor,${safeCount} FROM context ORDER BY updated DESC,branch`).all()
+      let retained=1 // The branch being verified always owns one slot.
+      for(const item of oldBranches){
+        const branch=String(item.branch)
+        if(branch===ctx.branch)continue
+        const live=this.head(branch)
+        if(!live||item.anchor!==JSON.stringify(live)||retained>=branchLimit||!hasCount(branch,item.count))drop.push(branch)
+        else retained++
+      }
+      const now=Date.now()
+      const repaired=oldMatch&&!exact&&!rebuild
       const remove=db.prepare('DELETE FROM context WHERE branch=?')
       for(const branch of drop)remove.run(branch)
       // Clean orphan refs before adding a context that might make them appear valid.
@@ -250,11 +297,16 @@ export class MemoryCatalog {
         const insert=db.prepare('INSERT INTO refs VALUES(?,?,?)')
         for(const ref of refs)insert.run(ctx.branch,ref.revision,ref.source)
       }
-      db.exec('COMMIT')
-      for(const branch of drop)this.verified.delete(branch)
-      this.verified.set(ctx.branch,{context:ctx,count})
       return {count,updated:now,integrity:repaired||orphans?'repaired':base?'incremental':'canonical',
-        change:exact?'verified':base?'appended':rebuild||row?'rebuilt':'built'}
-    }catch(error){db.exec('ROLLBACK');throw error}
+        change:exact?'verified':base?'appended':rebuild||row?'rebuilt':'built'} satisfies StoreResult
+    })
+    // Local writes don't change data_version. Update only after COMMIT.
+    for(const branch of drop){
+      this.verified.delete(branch)
+      this.referenceCounts.delete(branch)
+    }
+    this.verified.set(ctx.branch,{context:ctx,count:result.count})
+    this.referenceCounts.set(ctx.branch,result.count)
+    return result
   }
 }

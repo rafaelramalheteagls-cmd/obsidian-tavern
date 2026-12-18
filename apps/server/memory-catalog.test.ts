@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {existsSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {expect,test,vi} from 'vitest'
@@ -219,7 +219,7 @@ test.each([false,true])('retention caps 31, 32, 33 and 39 branches with determin
   }finally{now.mockRestore();catalog.close();f.dispose()}
 })
 
-test.each(['checkpoint','collision','invalid-count'] as const)('localized %s repair preserves sibling scope and canonical history',async change=>{
+test.each(['checkpoint','collision','invalid-count','int64-append','int64-rebuild'] as const)('localized %s repair preserves sibling scope and canonical history',async change=>{
   const f=fixture()
   try{
     const first=f.candidate('one')
@@ -234,12 +234,14 @@ test.each(['checkpoint','collision','invalid-count'] as const)('localized %s rep
       else if(change==='collision')db.prepare('INSERT INTO refs VALUES (?,?,?)').run(f.branch,second,'incorrect-source')
       else{
         db.exec('PRAGMA ignore_check_constraints=ON')
-        db.prepare('UPDATE context SET count=-1 WHERE branch=?').run(f.branch)
+        db.prepare('UPDATE context SET count=? WHERE branch=?').run(change==='invalid-count'?-1:9223372036854775807n,f.branch)
       }
     }finally{db.close()}
     if(change==='invalid-count'){
       f.catalog.close()
       expect(await f.catalog.inspect(f.branch)).toMatchObject({status:'ready',change:'rebuilt',count:2})
+    }else if(change==='int64-rebuild'){
+      expect(await f.catalog.inspect(f.branch,true)).toMatchObject({status:'ready',change:'rebuilt',count:2})
     }else expect(await f.catalog.enqueue(f.branch)).toMatchObject({status:'ready',integrity:'repaired',change:'rebuilt',count:2})
     expect(f.refs()).toEqual([{revision:first,source:first},{revision:second,source:second}])
     expect(f.refs(sibling)).toEqual([{revision:first,source:first}])
@@ -269,5 +271,93 @@ test('unsupported scope prunes just that branch, including orphan rows, without 
     expect(await f.catalog.inspect(sibling)).toMatchObject({status:'unsupported',count:0})
     missing.mockRestore()
     expect(f.refs(sibling)).toEqual([])
+  }finally{f.dispose()}
+})
+
+
+test.each([2n,-1n,9223372036854775807n])('an invalid retained count (%s) cannot evict a valid branch',async invalid=>{
+  const f=fixture()
+  const now=vi.spyOn(Date,'now')
+  const revisions=new Map<string,string>()
+  const name=(n:number)=>'b'+String(n).padStart(2,'0')
+  const head=(branch:string)=>({guard:{branch,epoch:revisions.has(branch)?1:0,head:revisions.get(branch)??'r'},story:'fixture',configuration:'cfg'})
+  const stub:Repository={
+    read:emptyState,write(){throw Error('canonical writes forbidden')},close(){},
+    readMemoryHead:head,
+    readMemoryReferences(branch,_cursor,stop){
+      const current=head(branch), revision=current.guard.head
+      return {head:current,refs:[{revision,source:revision}],visited:[revision],next:stop??null}
+    }
+  }
+  const catalog=new MemoryCatalog(stub,f.dir,()=>true)
+  try{
+    for(let i=1;i<=32;i++){
+      now.mockReturnValue(100+i)
+      expect(await catalog.inspect(name(i))).toMatchObject({status:'ready',count:1})
+    }
+    // Populate and then invalidate the warm count cache through another connection.
+    const db=new DatabaseSync(f.file)
+    try{
+      db.exec('PRAGMA ignore_check_constraints=ON')
+      db.prepare('UPDATE context SET count=? WHERE branch=?').run(invalid,name(32))
+      revisions.set(name(2),'r2')
+      now.mockReturnValue(200)
+      expect(await catalog.enqueue(name(2))).toMatchObject({status:'ready',change:'appended',count:2})
+      expect(f.refs(name(32))).toEqual([])
+      expect(await catalog.inspect(name(33))).toMatchObject({status:'ready',count:1})
+      expect(db.prepare('SELECT branch FROM context ORDER BY branch').all().map(r=>r.branch))
+        .toEqual([...Array.from({length:31},(_,i)=>name(i+1)),name(33)])
+    }finally{db.close()}
+  }finally{now.mockRestore();catalog.close();f.dispose()}
+})
+
+test.each(['prune','append','rebuild'])('unknown schema stays byte-identical on %s after a warm open',async operation=>{
+  const f=fixture()
+  try{
+    f.candidate('seed')
+    expect(await f.catalog.inspect(f.branch)).toMatchObject({status:'ready'})
+    if(operation==='append')f.candidate('append')
+    if(operation==='prune'){
+      const session=f.repo.read().sessions[f.branch]!
+      new ChronicleService(f.app,()=>false,()=>false).update({id:session.id,expectedConfiguration:session.configuration,
+        title:session.title,campaign:session.campaign,provider:session.provider,characterRevision:null})
+    }
+    const canonical=f.repo.read()
+    const external=new DatabaseSync(f.file)
+    try{
+      external.exec('PRAGMA user_version=99')
+      const snapshot=readFileSync(f.file)
+      const report=operation==='append'?await f.catalog.enqueue(f.branch):await f.catalog.inspect(f.branch,operation==='rebuild')
+      expect(report).toMatchObject({status:'unavailable'})
+      expect(readFileSync(f.file)).toEqual(snapshot)
+      expect(external.prepare('PRAGMA user_version').get()?.user_version).toBe(99)
+      expect(f.repo.read()).toEqual(canonical)
+    }finally{external.close()}
+  }finally{f.dispose()}
+})
+
+test('retention holds the SQLite writer lock from version validation until publication',async()=>{
+  const f=fixture()
+  try{
+    const first=f.candidate('seed')
+    const sibling=f.app.execute('owner',{op:'fork',key:'other',guard:f.guard(),target:first})
+    await f.catalog.inspect(f.branch)
+    await f.catalog.inspect(sibling)
+    f.candidate('append')
+    const external=new DatabaseSync(f.file)
+    const head=f.repo.readMemoryHead.bind(f.repo)
+    let attempted=false
+    vi.spyOn(f.repo,'readMemoryHead').mockImplementation(branch=>{
+      if(branch===sibling){
+        attempted=true
+        expect(()=>external.exec('PRAGMA user_version=99')).toThrow(/locked|busy/i)
+      }
+      return head(branch)
+    })
+    try{
+      expect(await f.catalog.enqueue(f.branch)).toMatchObject({status:'ready',change:'appended',count:2})
+      expect(attempted).toBe(true)
+      expect(external.prepare('PRAGMA user_version').get()?.user_version).toBe(1)
+    }finally{external.close()}
   }finally{f.dispose()}
 })
