@@ -32,7 +32,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const p=saved??{...defaults(selected),timeoutMs:180000}
   const {base,auth}=draft??p
   const credentialAllowed=auth!=='keyless'&&!base.startsWith('http:')
-  const canProbe=!!saved&&!dirty&&catalog.selected===selected&&(saved.auth!=='required'||saved.provisioned||saved.base.startsWith('http:'))
+  const canProbe=!!saved&&!dirty&&catalog.selected===selected&&(saved.auth!=='required'||saved.provisioned)
   const [models,setModels]=useState<string[]>([])
   useEffect(()=>{if(initialSection)focusSection(initialSection)},[initialSection])
   function focusSection(id:string){
@@ -42,15 +42,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   }
   const probe=(operation:'models'|'test')=>void perform(async()=>{
     const path=operation==='models'?'live/models':'connections/test'
-    const {key,revision,profile}=await api<Pick<Review,'key'|'revision'|'profile'>>(path+'/review',selected)
-    const credential=profile.auth==='keyless'||(profile.auth==='optional'&&!profile.provisioned)
-      ?t('No credential','Sem credencial'):t('Bound credential','Credencial vinculada')
-    const confirm=operation==='models'?t('Authorize one model listing?','Autorizar uma consulta de modelos?'):
-      t('Authorize one connection test? This checks the models endpoint without running inference.','Autorizar um teste de conexão? A consulta verifica o endpoint de modelos sem fazer inferência.')
-    if(!window.confirm(confirm+'\nGET '+profile.base+'/models\n'+credential)){
-      await api('live/dismiss',{key,revision})
-      return
-    }
+    const {key,revision}=await api<Pick<Review,'key'|'revision'>>(path+'/review',selected)
     if(operation==='models'){
       const ids=await api<string[]>(path+'/confirm',{key,revision})
       setModels(ids)

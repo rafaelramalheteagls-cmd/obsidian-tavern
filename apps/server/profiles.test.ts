@@ -12,12 +12,14 @@ const profile={...defaults(randomUUID()),name:'Fixture',base:'https://api.exampl
 test('strict profile rejects unsafe destinations and parameter overrides',()=>{
   for(const base of ['http://api.example.invalid','https://user@host.example','https://host.example:444',
     'https://host.example/v1?token=x','https://host.example/#x','https://127.0.0.1','https://host.example/../v1',
-    'http://localhost:3000/v1','http://127.0.0.1:80/v1','https://host.example/%2e']) {
+    'http://192.168.0.10:5001/v1','http://localhost.evil.example/v1','https://host.example/%2e']) {
     expect(()=>approved({...profile,base})).toThrow()
   }
   for(const field of ['messages','url','headers','token','authorization','model','max_tokens','stream','__proto__']) {
     expect(()=>approved({...profile,custom:{[field]:42}})).toThrow()
   }
+  for(const base of ['http://localhost:5001/v1','http://127.0.0.1:11434/v1','http://[::1]:1234/v1','http://localhost:8080'])
+    expect(approved({...profile,base}).base).toBe(base)
   expect(()=>approved({...profile,apiKey:'forbidden'})).toThrow()
   expect(()=>approved({...profile,custom:{min_p:0.1}})).toThrow()
   expect(approved({...profile,supported:['min_p'],custom:{min_p:0.1}}).custom.min_p).toBe(0.1)

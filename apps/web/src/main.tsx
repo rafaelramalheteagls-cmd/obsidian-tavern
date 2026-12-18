@@ -1080,6 +1080,8 @@ function App(){
     {route==='settings'?<Suspense fallback={<p role="status">{tr('Loading Settings…','Carregando configurações…')}</p>}><Connections access={live} setAccess={(value,reason='revoked')=>{
         accessRead.current++
         setAccess(value);setAccessReason(before=>value?null:before==='restricted'?before:reason);setConnectionError('')
+        // A saved profile or key change gets a new standing access version on the server; read it instead of showing a stale disconnect.
+        if(!value&&(reason==='profile-changed'||reason==='credential-changed'))void refreshAccess().catch(report)
       }} initial={catalog} language={language}
       onChange={data=>{accessRead.current++;applyCatalog(data);setReviewProfile(undefined);setConnectionError('')}} back={backToChat}
       selectionBusy={connectionSync!=='ready'} selectConnection={selectConnection} selectionNotice={connectionNotice} initialSection={settingsSection}

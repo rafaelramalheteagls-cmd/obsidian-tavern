@@ -595,7 +595,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       trace('requested')
       const approved=(()=>{
         try {
-          if(supervised) ensure(!active.size && (direct || !access?.status(owner)),'authorization-required')
+          if(supervised) ensure(!active.size,'authorization-required')
           if(!direct)return supervised?live!.consume(owner,req.body,'chat'):undefined
           const permit=live!.direct(owner,req.body,access!)
           trace('reserved',{estimatedTokens:permit.reservedTokens})

@@ -140,13 +140,13 @@ test('manages a Windows key in the paired UI, keeps it across restart and probes
 
     await button('Loopback model lab').click()
     await button('Select profile').click()
-    await confirm('Fetch models','Authorize one model listing?',false)
+    // Model listing and connection tests run directly, without a confirmation dialog.
     expect(requests).toEqual([])
-    await confirm('Fetch models','Authorize one model listing?')
+    await button('Fetch models').click()
     await expect(status).toContainText('Models found · 2')
     await expect(page.getByRole('option',{name:'fixture-extra'})).toHaveCount(1)
     await shot('05-model-discovery')
-    await confirm('Test connection','without running inference')
+    await button('Test connection').click()
     await expect(status).toContainText('Models endpoint responded · HTTP 200')
     await shot('06-connection-test')
     await page.getByLabel('Model selection').selectOption('mock-chat')

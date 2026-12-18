@@ -7,8 +7,15 @@ import { reference } from './profiles.ts'
 
 export const powershell=join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe')
 const pathFor=(root:string,p:Connection)=>join(root,reference(p)+'.dpapi')
+// Outside Windows there is no DPAPI. Like SillyTavern's secrets.json, the key is kept in an
+// owner-only file (mode 0600) in the data folder and never sent to the browser.
+const plainPrefix=Buffer.from('tavern-local-v1:')
 function dpapi(action:'Protect'|'Unprotect',data:Buffer,p:Connection){
-  if(process.platform!=='win32')throw Error('Windows DPAPI unavailable')
+  if(process.platform!=='win32'){
+    if(action==='Protect')return Buffer.concat([plainPrefix,Buffer.from(data.toString('base64'))])
+    if(!data.subarray(0,plainPrefix.length).equals(plainPrefix))throw Error('credential-unavailable')
+    return Buffer.from(data.subarray(plainPrefix.length).toString(),'base64')
+  }
   const input=JSON.stringify([data.toString('base64'),Buffer.from(JSON.stringify([p.id,p.base])).toString('base64')])
   const command=`$ErrorActionPreference='Stop'
     Add-Type -AssemblyName System.Security
