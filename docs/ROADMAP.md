@@ -11,6 +11,16 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 - Persona, preset and regex migration; CHARX.
 - Practical RP validation, rich chat panels, performance and context optimization.
 
+## Automatic Memory pilot (R&D-009.1, PR #50)
+
+Shadow mode is off by default. The local Inspector shows narrative evidence with unverified character knowledge. Automatic memory never adds evidence to prompts.
+
+Accepted limits include a window of 256 assistant revisions per branch and support for individual characters only. The pilot has no embeddings or long-term consolidation. Free-form prose filters cannot guarantee confidentiality.
+
+Non-blocking follow-ups
+- **N01** — Discard delayed Inspector context checks after history changes and cancel pending checks when a report is replaced. A stale result can appear until the next check.
+- **N02** — Remove orphaned revision references when rebuilding the derived SQLite index after logical corruption. Canonical history remains the source of evidence.
+
 ## Later
 - World and Memory engines, creator tools, Laboratory integration, desktop/mobile packaging and release.
 
