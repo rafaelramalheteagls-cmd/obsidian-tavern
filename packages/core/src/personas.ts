@@ -13,6 +13,7 @@ export type Persona={
   created:number
   archived:boolean
   tags:string[]
+  connectedCharacters?:string[]
 }
 export type PersonaRevision={
   id:string
@@ -21,6 +22,9 @@ export type PersonaRevision={
   number:number
   created:number
   fields:PersonaFields
+  placement?:{mode:'disabled'}|{mode:'depth';depth:number;role:'system'|'user'|'assistant'}
+  // Only the initial immutable revision carries the original import.
+  imported?:{key:string;name:string;descriptor:unknown;defaultPersona:boolean;fingerprint:string}
 }
 export type PersonaState={
   personas:Record<string,Persona>
@@ -33,15 +37,18 @@ export interface PersonaRepository {
 }
 export const emptyPersonas=():PersonaState=>({personas:{},personaRevisions:{},personaDefaults:{}})
 
-export type PersonaSelection={sessionOverride?:string|null;campaignDefault?:string|null}
+export type PersonaSelection={character?:string|null;sessionOverride?:string|null;campaignDefault?:string|null}
 export type PersonaBinding={source:'session'|'campaign'|'global';revision:string}
 export type PersonaResolution=PersonaBinding|{source:'none';revision:null}
 
 /** Resolve eligible current heads for a new session. A saved binding is used directly thereafter. */
 export function resolvePersona(state:PersonaState,selection:PersonaSelection={}):PersonaResolution {
+  const character=selection.character
+  const connected=character?Object.values(state.personas).filter(p=>!p.archived&&p.connectedCharacters?.includes(character)):[]
   const candidates=[
     ['session',selection.sessionOverride],
     ['campaign',selection.campaignDefault],
+    ['session',connected.length===1?connected[0]!.id:null],
     ['global',state.personaDefaults.global?.persona]
   ] as const
   for(const [source,id] of candidates){

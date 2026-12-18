@@ -293,6 +293,8 @@ export const setPersonaDefault=z.strictObject({id:z.uuid().nullable()})
 export type PersonaFields=z.infer<typeof personaFields>
 export type PersonaRevision={
   id:string;persona:string;prior:string|null;number:number;created:number;fields:PersonaFields
+  placement?:{mode:'disabled'}|{mode:'depth';depth:number;role:'system'|'user'|'assistant'}
+  imported?:{key:string;name:string;descriptor:unknown;defaultPersona:boolean;fingerprint:string}
 }
 export type PersonaCard={
   id:string;revision:string;number:number;name:string;description:string;avatar:string|null
@@ -334,7 +336,7 @@ export type ManualMemoryReceipt={configuration:SessionVersion;memory:ManualMemor
 export type CampaignCard=z.infer<typeof campaignSave> & {id:string;archived:boolean;recent:number;sessionCount:number}
 export type SessionVersion={
   preset?:import('./engine.ts').EngineBinding|null;
-  id:string;number:number;created:number;characterRevision:string|null;personaRevision:string|null;personaMode:'legacy'|'pinned'|'none'
+  id:string;number:number;created:number;characterRevision:string|null;personaRevision:string|null;personaMode:'legacy'|'pinned'|'none';explicitNoPersona?:true
   opening:'original'|'empty'|'first'|'alternate'
 }
 export type SessionCard={

@@ -4,7 +4,7 @@ export {manualMemoryAt,manualMemoryMetadata,resolveManualMemory,validManualMemor
 export type {Campaign,Session,SessionConfiguration,Opening} from './chronicles.ts'
 import type {LorebookRepository} from './lorebooks.ts'
 export * from './lorebooks.ts'
-export {privateJsonKey,privateJsonText,scriptJsonKey} from './portable-json.ts'
+export {privateJsonKey,privateJsonText,redactPrivateFragments,scriptJsonKey} from './portable-json.ts'
 import type {CharacterRepository,CharacterRevision} from './characters.ts'
 import type {CompilationProvenance,PresetRepository} from './presets.ts'
 export * from './presets.ts'

@@ -353,6 +353,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       api.get<{Params:{id:string};Querystring:{revision?:string}}>('/personas/:id',async req=>
         personas.editor(id.parse(req.params.id),req.query.revision===undefined?undefined:id.parse(req.query.revision)))
       api.post('/personas',{bodyLimit:256*1024},async req=>personas.save(req.body))
+      api.post('/personas/import/sillytavern',{bodyLimit:256*1024},async req=>personas.importSillyTavern(req.body))
       api.post('/personas/action',async req=>personas.act(req.body))
       api.post('/personas/default',async req=>personas.setDefault(req.body))
     }

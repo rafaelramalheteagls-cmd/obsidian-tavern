@@ -17,10 +17,18 @@ export function classifySillyTavernPath(path:string):SillyTavernFile{
   return {kind:'ignored'}
 }
 
+export const sillyTavernPersonaImport=z.strictObject({
+  key:z.string().min(1).max(512).regex(/^[^/\\\x00]+$/),
+  characters:z.array(z.uuid()).max(1000).default([]),
+  name:z.string().max(100),descriptor:z.string().max(65536),defaultPersona:z.boolean(),
+  avatar:z.string().regex(/^[a-f0-9]{64}$/).nullable()
+})
+export type PersonaImportReceipt={revision:string|null;repeated:boolean;collision:boolean;warnings:string[]}
+
 export const sillyTavernChatImport=z.strictObject({
   key:z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),
   title:z.string().trim().min(1).max(120),
   text:z.string().min(1).max(16*1024*1024),
-  characterRevision:z.uuid().nullable()
+  characterRevision:z.uuid().nullable(),personaRevision:z.uuid().nullable().optional()
 })
 export type SillyTavernChatReceipt={branch:string;turns:number;alternatives:number;warnings:string[];linked:boolean;repeated:boolean;relinked:boolean}

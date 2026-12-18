@@ -2,13 +2,14 @@
 
 ## Now
 - Make imported lorebooks usable: regex keys, configurable runtime context budget (fixed at 512 today), common external metadata (camelCase extension dialects, priority/probability/selectiveLogic) and recursion.
-- Validate migration against real SillyTavern folders; personas, presets and group chats are not migrated yet.
+- SillyTavern personas can be selected from a backup or migrated with user settings, avatars and matching character/chat links. Author’s Note placement falls back to the prompt with a warning. Persona lorebook references are retained for later integration.
+- Validate migration against real SillyTavern folders. Presets and group chats are not migrated yet.
 
 Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental.
 
 ## Next
 - Native adapter follow-ups (provider presets and native Anthropic Messages and Gemini APIs are done): tool use, image input, Gemini safety settings, and explicit thinking controls per model.
-- Persona, preset and regex migration; CHARX.
+- Preset and regex migration, CHARX.
 - Practical RP validation, rich chat panels, performance and context optimization.
 
 ## Automatic Memory pilot (R&D-009.1, PR #50)
