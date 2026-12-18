@@ -135,12 +135,13 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
       evidence:{constant,selective,logic,caseSensitive,whole,scanDepth,primaryMatched:null,secondaryMatches:null,secondaryCount:secondary.length}}
     const state:State={rule,decision,primary:rule.primary.map(()=>false),secondary:secondary.map(()=>false),done:true,held:false,matched:null}
     const start=started.get(entry)
-    state.held=rule.sticky>0&&start!==undefined&&now-start<=rule.sticky
+    // Reference windows are half-open: an effect started at L covers positions L+1 .. L+N-1 (end = L+N excluded).
+    state.held=rule.sticky>0&&start!==undefined&&now-start<rule.sticky
     if(!rule.enabled)decision.reason='disabled'
     else if(unsupported)decision.reason='unsupported'
     else if(rule.triggers&&!rule.triggers.includes(trigger))decision.reason='trigger-mismatch'
     else if(now<rule.delay)decision.reason='delayed'
-    else if(!state.held&&rule.cooldown>0&&start!==undefined&&now-(start+rule.sticky)<=rule.cooldown)decision.reason='cooldown'
+    else if(!state.held&&rule.cooldown>0&&start!==undefined&&now-(start+rule.sticky)<rule.cooldown)decision.reason='cooldown'
     else state.done=false
     return state
   })
@@ -202,7 +203,6 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
         }
       }
       const winner=pool[0]!
-      winners.add(name)
       for(const state of members)if(state!==winner)lost.add(state)
     }
     for(const state of lost){state.decision.reason='group-lost';state.done=true}
@@ -241,18 +241,25 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
       if(rule.recursionLevel>step){decision.reason='recursion-delayed';continue}
       const match=activation(state)
       if(!match)continue
-      if(match!=='sticky'&&rule.probability!==null&&roll(seed,'probability',rule.entry)*100>=rule.probability){
-        decision.reason='probability'
-        state.done=true
-        continue
-      }
       state.matched=step>0&&match==='keyword'?'recursion':match
       decision.match=state.matched
       decision.step=step
       candidates.push(state)
     }
     // Held entries first, then descending order: the same priority the reference uses for its budget.
-    const admitted=contest(candidates).sort((a,b)=>Number(b.held)-Number(a.held)).filter(admit)
+    // As in the reference, groups are decided first and only their winners roll probability.
+    // A winner that fails its roll leaves the group open for later steps.
+    const rolled=contest(candidates).filter(state=>{
+      const {rule,decision}=state
+      if(state.matched!=='sticky'&&rule.probability!==null&&roll(seed,'probability',rule.entry)*100>=rule.probability){
+        decision.reason='probability'
+        state.done=true
+        return false
+      }
+      for(const name of rule.groups)winners.add(name)
+      return true
+    })
+    const admitted=rolled.sort((a,b)=>Number(b.held)-Number(a.held)).filter(admit)
     if(step>=maxSteps)break
     const feed=admitted.filter(state=>!state.rule.preventRecursion&&state.rule.recursive).map(state=>state.rule.content.normalize('NFC'))
     limit(feed.reduce((sum,text)=>sum+text.length,0)<=262144)

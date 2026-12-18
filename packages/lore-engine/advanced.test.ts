@@ -81,6 +81,9 @@ test('inclusion groups pick one winner by override, scoring or deterministic wei
   const fair=members([{},{},{}])
   const winners=new Set(['a','b','c','d','e','f','g','h'].map(seed=>reasons(fair,{seed}).indexOf('included')))
   expect(winners.size).toBeGreaterThan(1)
+  // The group is decided first; only its winner rolls probability, so a failed roll leaves the group empty.
+  expect(reasons(members([{settings:{groupOverride:true,useProbability:true,probability:0}},{}])))
+    .toEqual(['probability','group-lost'])
   // A winner from an earlier step closes the group for recursive candidates.
   expect(reasons([{content:'ferry',settings:{group:'g'}},{keys:['ferry'],settings:{group:'g'}}],{},recursion))
     .toEqual(['included','group-lost'])
@@ -92,8 +95,15 @@ test('delay, sticky and cooldown use accepted activations on the selected path',
     .trace.map(d=>[d.reason,d.match])
   const fresh=[{at:1,entries:[1,2,3].map(n=>({entry:entry(n),sticky:false}))}]
   expect(at(2,[])).toEqual([['delayed',null],['no-match',null],['included','keyword'],['included','keyword']])
-  expect(at(3,fresh)).toEqual([['delayed',null],['included','sticky'],['cooldown',null],['included','sticky']])
-  expect(at(4,fresh)).toEqual([['included','keyword'],['included','sticky'],['included','keyword'],['cooldown',null]])
+  // Reference windows are half-open: started at 1, sticky 3 holds positions 2-3; cooldown 2 blocks position 2 only;
+  // sticky 2 holds position 2 and its cooldown then blocks positions 3-4.
+  expect(at(2,fresh)).toEqual([['delayed',null],['included','sticky'],['cooldown',null],['included','sticky']])
+  expect(at(3,fresh)).toEqual([['delayed',null],['included','sticky'],['included','keyword'],['cooldown',null]])
+  expect(at(4,fresh)).toEqual([['included','keyword'],['no-match',null],['included','keyword'],['cooldown',null]])
+  expect(at(5,fresh)).toEqual([['included','keyword'],['no-match',null],['included','keyword'],['included','keyword']])
+  // Sticky 1 holds nothing beyond its own generation; the cooldown starts where the window ends, as the reference's onEnded.
+  expect([2,3].map(position=>plan([{settings:{sticky:1,cooldown:1}}],{position,effects:[{at:1,entries:[{entry:entry(0),sticky:false}]}]})
+    .trace[0]!.reason)).toEqual(['cooldown','included'])
   expect(at(6,fresh)).toEqual([['included','keyword'],['no-match',null],['included','keyword'],['included','keyword']])
   // A held activation never restarts the window.
   expect(at(6,[...fresh,{at:4,entries:[{entry:entry(1),sticky:true}]}])[1]).toEqual(['no-match',null])

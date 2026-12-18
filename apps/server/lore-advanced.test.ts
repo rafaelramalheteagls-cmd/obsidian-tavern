@@ -91,9 +91,10 @@ test('sticky activations follow accepted generations on the selected path',async
   const head=app.view(id).guard.head
   // Sticky 4 holds the entry for the next exchange even without a key.
   expect(finals(plan('Nothing here.').inspection)[0]).toEqual(['included','sticky'])
-  await turn('Still nothing.')
-  await turn('Calm.')
-  expect(finals(plan('Nothing here.').inspection)[0]).toEqual(['no-match','none'])
+  expect(finals(await turn('Still nothing.'))[0]).toEqual(['included','sticky'])
+  // Four messages after the activation the window has ended (the reference excludes its end), so the key,
+  // still inside the scan depth, starts a fresh window instead of extending the old one.
+  expect(finals(await turn('Calm.'))[0]).toEqual(['included','keyword'])
   // Rolling back to the earlier head restores the earlier sticky window.
   app.execute(owner,{op:'rollback',key:randomUUID(),guard:app.view(id).guard,target:head})
   expect(finals(plan('Nothing here.').inspection)[0]).toEqual(['included','sticky'])
