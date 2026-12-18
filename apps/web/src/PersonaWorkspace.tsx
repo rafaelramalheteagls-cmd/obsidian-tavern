@@ -2,6 +2,7 @@ import {useEffect,useState,type ReactNode} from 'react'
 import {personaFields,type PersonaCard,type PersonaEditor,type PersonaFields,type PersonaLibrary} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
+import {PersonaImport} from './PersonaImport.tsx'
 import {Icon} from './icons.tsx'
 import type {Translator} from './workspace.tsx'
 
@@ -13,6 +14,7 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
   onBack:()=>void;onSaved:(data:PersonaEditor)=>void
 }){
   const [record,setRecord]=useState(initial)
+  const placement=record?.revision.placement
   const [fields,setFields]=useState(initial?.revision.fields??blank)
   const [tags,setTags]=useState(initial?.persona.tags.join(', ')??'')
   const [history,setHistory]=useState<PersonaEditor['revision']>()
@@ -94,7 +96,12 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
         </section>
         <section className="panel editorFields">
           <h3>{t('Prompt profile','Perfil para o prompt')}</h3>
-          {text('description',t('Description','Descrição'))}
+          {text('description',t('Description','Descrição'),!placement)}
+          {placement&&<small>{placement.mode==='disabled'?
+            t('Description excluded from prompts','Descrição excluída dos prompts'):
+            t('Chat depth','Profundidade no chat')+' '+placement.depth+' · '+({
+              system:t('System','Sistema'),user:t('User','Usuário'),assistant:t('Assistant','Assistente')
+            })[placement.role]}</small>}
           {text('background',t('Background','Histórico'))}
           {text('appearance',t('Appearance','Aparência'))}
           {text('personality',t('Personality','Personalidade'))}
@@ -119,6 +126,10 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
           <strong>{history.fields.name}</strong>
           <p>{t('Read-only revision','Revisão somente para leitura')} {history.number}</p>
           <pre tabIndex={0}>{JSON.stringify(history.fields,null,2)}</pre>
+          {history.imported&&<details>
+            <summary>{t('Original SillyTavern data','Dados originais do SillyTavern')} · {history.imported.key}</summary>
+            <pre tabIndex={0}>{JSON.stringify(history.imported.descriptor,null,2)}</pre>
+          </details>}
         </div>}
       </section>
     </div>
@@ -165,6 +176,7 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
           <div><h2>{t('Persona library','Biblioteca de personas')}</h2><p>{active.length} {t('active','ativas')}</p></div>
           <button className="primary" disabled={busy} onClick={()=>setEditor(null)}><Icon name="plus"/>{t('New persona','Nova persona')}</button>
         </div>
+        <PersonaImport t={t} refresh={refresh}/>
         <section className="personaDefault panel">
           <label className="editorField">{t('Global default persona','Persona padrão global')}
             <select aria-label={t('Global default persona','Persona padrão global')} value={library.defaultId??''} disabled={busy||loading}

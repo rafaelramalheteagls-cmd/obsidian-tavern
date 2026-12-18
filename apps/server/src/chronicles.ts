@@ -170,7 +170,7 @@ export class ChronicleService {
     if(request.personaRevision!==undefined)persona=this.persona(request.personaRevision,'session')
     else if(campaign.defaultPersonaRevision)persona=this.persona(campaign.defaultPersonaRevision,'campaign')
     else {
-      const resolved=resolvePersona(this.repo.readPersonas?.()??emptyPersonas())
+      const resolved=resolvePersona(this.repo.readPersonas?.()??emptyPersonas(),{character:card?.character??null})
       persona=resolved.source==='none'?null:resolved
     }
     const branch=this.app.execute(owner,{op:'create',key:request.key,title:request.title,
@@ -186,7 +186,7 @@ export class ChronicleService {
     // The character can differ on a re-import, so an existing chronicle is found by its receipt, not re-created.
     const existing=this.repo.read().receipts['op-'+request.key]?.result
     const branch=existing&&this.repo.read().branches[existing]?existing:this.create(owner,{key:request.key,campaign:unfiledCampaign,
-      title:request.title,characterRevision:request.characterRevision,provider:null,opening:{kind:'empty'}}).branch
+      title:request.title,characterRevision:request.characterRevision,personaRevision:request.personaRevision,provider:null,opening:{kind:'empty'}}).branch
     const fallback=chat.created??this.now()
     const turns=chat.turns.map(turn=>({role:turn.role,texts:turn.texts,selected:turn.selected,at:turn.at??fallback}))
     const state=this.repo.read(),current=state.branches[branch]
@@ -194,13 +194,16 @@ export class ChronicleService {
     const key=request.key.slice(0,72)+'-import'
     const repeated=Boolean(state.receipts['op-'+key])
     if(!repeated)this.app.execute(owner,{op:'import',key,guard:guardOf(current),turns})
-    // A re-import may now know the character (imported later or already in the library): link it once.
+    // Fill missing links only. A later configuration can represent an explicit choice of no persona.
     const session=state.sessions[current.story]!,configuration=state.sessionConfigurations[session.configuration]
     let linked=Boolean(configuration?.characterRevision),relinked=false
-    if(!linked&&request.characterRevision&&repeated){
+    const attachPersona=repeated&&configuration?.number===1&&!configuration.persona&&request.personaRevision
+    if(repeated&&((!linked&&request.characterRevision)||attachPersona)){
       this.update({id:session.id,expectedConfiguration:session.configuration,title:session.title,campaign:session.campaign,
-        provider:session.provider,characterRevision:request.characterRevision})
-      linked=relinked=true
+        provider:session.provider,characterRevision:configuration?.characterRevision??request.characterRevision,
+        ...(attachPersona?{personaRevision:attachPersona}:{})})
+      linked=linked||!!request.characterRevision
+      relinked=true
     }
     return {branch,turns:turns.length,alternatives:turns.reduce((sum,turn)=>sum+turn.texts.length-1,0),warnings:chat.warnings,linked,repeated,relinked}
   }

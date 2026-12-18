@@ -20,7 +20,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const persona=context.persona
   if(persona!==undefined){
     actors.user=persona?.revision.fields.name??'the user'
-    actors.persona=persona?.revision.fields.description??''
+    actors.persona=persona?.revision.placement?'':persona?.revision.fields.description??''
     if(context.actor==='traveler')actors.speaker=actors.user!
     actors.version=actors.version!.replace(/traveler-1$/,persona?.revision.id??'no-persona')
   }
@@ -61,6 +61,12 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     modules.push({id:'session/opening',template:'{{sessionopening}}',role:'assistant',place:'before',priority:30})
   }
   if(persona){
+    const {placement,fields}=persona.revision
+    if(placement?.mode==='depth'&&fields.description.trim()){
+      values.personadepth=fields.description
+      modules.push({id:'persona/description',template:'{{personadepth}}',role:placement.role,
+        place:'depth',depth:placement.depth,required:true})
+    }
     // Local notes, tags, and avatar references are outside the model projection.
     for(const field of ['background','appearance','personality'] as const){
       const content=persona.revision.fields[field]

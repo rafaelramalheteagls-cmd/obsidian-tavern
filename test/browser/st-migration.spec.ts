@@ -8,6 +8,7 @@ import { restrictNetwork } from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {v2Fixture} from '../fixtures/card-fixtures.ts'
 
+let repo:SqliteRepository
 let host:Awaited<ReturnType<typeof openLocal>>
 const shots='test-results/st-migration/'
 const jsonl=(...lines:unknown[])=>lines.map(line=>JSON.stringify(line)).join('\n')
@@ -39,12 +40,72 @@ function folder(){
 test.beforeAll(()=>restrictNetwork())
 test.beforeEach(async({context,page})=>{
   const root=mkdtempSync(join(tmpdir(),'tavern-ui-'))
-  host=await openLocal(new SqliteRepository(join(root,'ui.sqlite'),undefined,true),undefined,true,root)
+  repo=new SqliteRepository(join(root,'ui.sqlite'),undefined,true)
+  host=await openLocal(repo,undefined,true,root)
   await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
   await context.routeWebSocket('**/*',ws=>ws.close())
   await page.goto(host.link)
 })
 test.afterEach(async()=>{await host.close()})
+
+const backup={personas:{'fern.png':'Fern','rain.png':'Rain'},default_persona:'rain.png',
+  persona_descriptions:{'fern.png':{description:'A ranger.',connections:[{type:'character',id:'Fox.png'}]},
+    'rain.png':{description:'A mage.',position:9}}}
+const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')
+
+test('selects one persona and a matching image from an official backup',async({page})=>{
+  await openWorkspaceNavigation(page)
+  await page.getByRole('link',{name:'Personas',exact:true}).click()
+  await page.getByText('Import a SillyTavern persona').click()
+  await page.getByLabel('Backup and avatars').setInputFiles([
+    {name:'personas_20261218.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))},
+    {name:'fern.png',mimeType:'image/png',buffer:pixel}])
+  await page.getByRole('button',{name:'Import persona',exact:true}).click()
+  await expect(page.locator('.personaCard img')).toBeVisible()
+  await expect(page.locator('.personaCard')).toHaveCount(1)
+  await expect(page.locator('.personaCard')).toContainText('A ranger.')
+  await page.getByRole('button',{name:'Import persona',exact:true}).click()
+  await expect(page.getByText(/Fern · Already imported/)).toBeVisible()
+  expect(Object.keys(repo.readPersonas().personas)).toHaveLength(1)
+})
+
+test('migrates settings locally, prioritizes a chat lock and reuses personas and sessions',async({page})=>{
+  const root=join(mkdtempSync(join(tmpdir(),'tavern-st-')),'default-user')
+  for(const dir of ['User Avatars','chats/Fox','characters'])mkdirSync(join(root,dir),{recursive:true})
+  writeFileSync(join(root,'characters/Fox.json'),JSON.stringify(v2Fixture('Fox')))
+  writeFileSync(join(root,'settings.json'),JSON.stringify({power_user:backup,unrelated:'LOCAL-PREFERENCE'}))
+  writeFileSync(join(root,'User Avatars/fern.png'),pixel)
+  for(const [name,chat_metadata] of [['locked',{persona:'rain.png'}],['connected',{}]]){
+    writeFileSync(join(root,'chats/Fox/'+name+'.jsonl'),jsonl({chat_metadata},{mes:'Hello'}))
+  }
+  const requests:string[]=[]
+  page.on('request',req=>{if(req.url().endsWith('/personas/import/sillytavern'))requests.push(req.postData()!)})
+  await open(page)
+  const panel=page.getByRole('region',{name:'Import from SillyTavern'})
+  await panel.locator('input[type=file]').setInputFiles(root)
+  const initial=repo.read().sessions
+  expect(Object.keys(initial)).toHaveLength(1)
+  for(const count of [4,0]){
+    await panel.getByRole('button',{name:'Import 4 files'}).click()
+    await expect(panel.getByRole('status')).toContainText('✓ '+count+' imported')
+    await expect(panel.getByRole('status')).toContainText('4/4')
+    await expect(panel.getByText(/Rain · .*Avatar missing/)).toBeVisible()
+  }
+  expect(requests).toHaveLength(4)
+  expect(requests.join('')).not.toContain('LOCAL-PREFERENCE')
+  const people=repo.readPersonas(),state=repo.read()
+  expect(Object.keys(people.personas)).toHaveLength(2)
+  expect(state.sessions).toMatchObject(initial)
+  const imported=Object.values(state.sessions).filter(session=>!initial[session.id])
+  expect(imported).toHaveLength(2)
+  const fox=Object.values(repo.readLibrary().characters).find(card=>!card.archived)!
+  const fern=Object.values(people.personas).find(p=>people.personaRevisions[p.revision]?.fields.name==='Fern')!
+  expect(fern.connectedCharacters).toEqual([fox.id])
+  for(const session of imported){
+    const pinned=state.sessionConfigurations[session.configuration]!.persona!
+    expect(people.personaRevisions[pinned.revision]!.fields.name).toBe(session.title.endsWith('locked')?'Rain':'Fern')
+  }
+})
 
 async function open(page:Page){
   await openWorkspaceNavigation(page)

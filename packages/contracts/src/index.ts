@@ -293,6 +293,8 @@ export const setPersonaDefault=z.strictObject({id:z.uuid().nullable()})
 export type PersonaFields=z.infer<typeof personaFields>
 export type PersonaRevision={
   id:string;persona:string;prior:string|null;number:number;created:number;fields:PersonaFields
+  placement?:{mode:'disabled'}|{mode:'depth';depth:number;role:'system'|'user'|'assistant'}
+  imported?:{key:string;name:string;descriptor:unknown;defaultPersona:boolean;fingerprint:string}
 }
 export type PersonaCard={
   id:string;revision:string;number:number;name:string;description:string;avatar:string|null

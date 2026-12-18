@@ -1,3 +1,5 @@
+import {decodePersona} from './st-persona.ts'
+import type {PersonaImportReceipt} from '@tavern/contracts'
 import {randomUUID} from 'node:crypto'
 import {personaAction,savePersona,setPersonaDefault,type PersonaCard,type PersonaEditor,type PersonaLibrary} from '@tavern/contracts'
 import {ensure,type Persona,type PersonaFields,type PersonaRepository,type PersonaState,type Repository} from '@tavern/core'
@@ -37,8 +39,36 @@ export class PersonaService {
     const prior=state.personaRevisions[persona.revision]
     const id=this.nextId()
     state.personaRevisions[id]={id,persona:persona.id,prior:prior?.id??null,
-      number:(prior?.number??0)+1,created:this.now(),fields}
+      number:(prior?.number??0)+1,created:this.now(),fields,...(prior?.placement?{placement:prior.placement}:{})}
     persona.revision=id
+  }
+  importSillyTavern(input:unknown):PersonaImportReceipt{
+    const {fields,placement,imported,warnings,characters}=decodePersona(input)
+    if(fields.avatar)ensure(this.assetExists(fields.avatar),'unknown-asset')
+    return this.repo.writePersonas(state=>{
+      const revisions=Object.values(state.personaRevisions)
+      const same=revisions.find(row=>row.imported?.fingerprint===imported.fingerprint)
+      if(same){
+        const existing=state.personas[same.persona]!
+        if(!existing.archived&&characters.length)
+          existing.connectedCharacters=[...new Set([...(existing.connectedCharacters??[]),...characters])]
+        if(existing.archived)warnings.push('archived')
+        return {revision:existing.archived?null:existing.revision,repeated:true,collision:false,warnings}
+      }
+      const collision=revisions.some(row=>row.imported?.key===imported.key||
+        row.fields.name.toLowerCase()===fields.name.toLowerCase())
+      const persona:Persona={id:this.nextId(),connectedCharacters:[...new Set(characters)],revision:'',created:this.now(),archived:false,tags:[]}
+      this.revise(state,persona,fields)
+      state.personas[persona.id]=persona
+      const revision=state.personaRevisions[persona.revision]!
+      revision.imported=imported
+      if(placement)revision.placement=placement
+      if(imported.defaultPersona){
+        if(!state.personaDefaults.global?.persona)state.personaDefaults.global={id:'global',persona:persona.id}
+        else warnings.push('default-kept')
+      }
+      return {revision:persona.revision,repeated:false,collision,warnings}
+    })
   }
   save(input:unknown){
     const {id,expectedRevision,fields,tags}=savePersona.parse(input)
@@ -63,7 +93,10 @@ export class PersonaService {
       if(action==='duplicate'){
         const fields=state.personaRevisions[persona.revision]!.fields
         const duplicate={...persona,id:this.nextId(),revision:'',created:this.now(),archived:false}
+        delete duplicate.connectedCharacters
         this.revise(state,duplicate,{...fields,name:fields.name.slice(0,93)+' (copy)'})
+        const placement=state.personaRevisions[persona.revision]!.placement
+        if(placement)state.personaRevisions[duplicate.revision]!.placement=placement
         state.personas[duplicate.id]=duplicate
         return {id:duplicate.id}
       }

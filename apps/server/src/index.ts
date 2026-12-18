@@ -27,7 +27,8 @@ export class Narrative {
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
     const stored=receipt&&state.stories[receipt.result]
-    const resolution=resolvePersona(this.repo.readPersonas?.()??emptyPersonas(),selection)
+    const character=request.characterRevision?this.repo.readLibrary?.().characterRevisions[request.characterRevision]?.character:null
+    const resolution=resolvePersona(this.repo.readPersonas?.()??emptyPersonas(),{...selection,character:character??null})
     // A retry must use the original binding even if the global head has changed meanwhile.
     const persona=stored?stored.persona:resolution.source!=='none'?resolution:request.sample?undefined:null
     const {sample,...command}=request
