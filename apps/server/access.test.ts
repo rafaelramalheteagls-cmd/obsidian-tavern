@@ -159,3 +159,17 @@ test('a ready profile is connected by default and an explicit disconnect pauses 
   expect(access.status('one')).toBeNull()
   void dir
 })
+
+test('reconnecting without limits clears a persisted pause',()=>{
+  const {access,input,profile,fresh}=setup()
+  access.revoke()
+  const restarted=fresh();restarted.pair('two')
+  expect(restarted.describe('two')).toEqual({scope:null,reason:'revoked'})
+  restarted.activate('two',input)
+  const limited=fresh();limited.pair('three')
+  expect(limited.status('three')).toBeNull()
+  limited.activate('three',{...input,settings:{...input.settings,operations:[...operations],requests:null,tokens:null,minutes:null}})
+  const free=fresh();free.pair('four')
+  expect(free.status('four')).toMatchObject({requests:null,tokens:null,minutes:null,remaining:null,available:null})
+  expect(free.reserve('four',profile.id,'normal',100).version).toBeTruthy()
+})
