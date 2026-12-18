@@ -1,6 +1,6 @@
 import type {Connection,Inspection,InspectorArtifact,InspectorContext,InspectorProjection,InspectorRequest} from '@tavern/contracts'
 import {projectRoles,type Completion,type Gateway} from '@tavern/core'
-import {LoopbackGateway,projectRequest,wireTurns} from '@tavern/provider-gateway'
+import {LoopbackGateway,projectRequest,wireParameters,wireTurns} from '@tavern/provider-gateway'
 import type {PlanSettings} from './bound-planner.ts'
 import type {PromptPlan} from './planner.ts'
 import {hash,type Narrative} from './index.ts'
@@ -46,7 +46,7 @@ export function wireArtifact(body:ReturnType<typeof projectedBody>,request:Compl
   if(!body)return {kind:'local-completion',parameters:{model:request.model,stream:request.stream,max_tokens:request.output},
     roles:projectRoles(request.messages,request.normalization).map(message=>message.role)}
   const parameters:InspectorRequest['parameters']={}
-  for(const [key,value] of Object.entries(body)){
+  for(const [key,value] of Object.entries(wireParameters({protocol,model:request.model},body,request.stream))){
     if(safeParameters.includes(key)&&(typeof value==='string'||typeof value==='boolean'||typeof value==='number'))parameters[key]=value
   }
   const turns=wireTurns({protocol},body)

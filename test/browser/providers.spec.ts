@@ -10,7 +10,7 @@ import {openWorkspaceNavigation} from './navigation.ts'
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1280,height:900}})
 
-test('provider presets fill editable defaults, offer native Anthropic and save without contacting providers',async({page,context})=>{
+test('provider presets fill editable defaults, offer native Anthropic and Gemini and save without contacting providers',async({page,context})=>{
   const root=mkdtempSync(join(tmpdir(),'tavern-ui-providers-'))
   const host=await openLocal(new MemoryRepository(),undefined,true,root)
   const foreign:string[]=[]
@@ -56,12 +56,22 @@ test('provider presets fill editable defaults, offer native Anthropic and save w
     await expect(protocol).toContainText('compatibility endpoint rejects them')
     await choice.selectOption('anthropic-messages')
 
-    // A name the owner typed is kept; native Gemini is described, never offered.
+    // A name the owner typed is kept; Gemini defaults to its native API, and the endpoint follows the protocol.
     await name.fill('My Claude')
     await provider.selectOption('gemini')
     await expect(name).toHaveValue('My Claude')
-    await expect(protocol).toContainText('Native Gemini API: not available yet')
-    await expect(form.getByLabel('Protocol',{exact:true})).toHaveCount(0)
+    await expect(choice).toHaveValue('gemini-generate-content')
+    await expect(choice.locator('option[value="anthropic-messages"]')).toHaveCount(0)
+    await expect(base).toHaveValue('https://generativelanguage.googleapis.com/v1beta')
+    await expect(protocol).toContainText('Native Gemini API')
+    await expect(protocol).toContainText('thinking level')
+    await expect(form.locator('input[name="promptCache"]')).toHaveCount(0)
+    await choice.selectOption('openai-compatible')
+    await expect(base).toHaveValue('https://generativelanguage.googleapis.com/v1beta/openai')
+    await expect(protocol).toContainText('OpenAI-compatible endpoint')
+    await choice.selectOption('gemini-generate-content')
+    await expect(base).toHaveValue('https://generativelanguage.googleapis.com/v1beta')
+    await choice.selectOption('openai-compatible')
 
     // Endpoints stay editable; an unknown URL is shown as a custom endpoint.
     await base.fill('https://llm.example.com/v1')

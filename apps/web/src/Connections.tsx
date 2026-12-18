@@ -1,5 +1,5 @@
 import { useEffect,useRef,useState, type FormEvent, type ReactNode } from 'react'
-import { defaults, detectProvider, parameters, providerPreset, providerPresets, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
+import { defaults, detectProvider, parameters, presetBase, providerPreset, providerPresets, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
 import { api, renew } from './api.ts'
 import {saveConnectionSettings} from './connection-settings.ts'
 import { LiveAccess } from './LiveAccess.tsx'
@@ -36,7 +36,8 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   // Local backends never receive a stored key, so a local URL is always keyless.
   const local=base.startsWith('http:')
   const auth=local?'keyless':(draft??p).auth
-  const native=protocol==='anthropic-messages'
+  const native=protocol==='anthropic-messages'||protocol==='gemini-generate-content'
+  const anthropicNative=protocol==='anthropic-messages',geminiNative=protocol==='gemini-generate-content'
   const credentialAllowed=auth!=='keyless'&&!local
   const canProbe=!!saved&&!dirty&&catalog.selected===selected&&(saved.auth!=='required'||saved.provisioned)
   const [models,setModels]=useState<string[]>([])
@@ -123,7 +124,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     const supported=f.getAll('supported')
     const model=String(f.get('model'))
     const data={id:p.id,name:f.get('name'),base,model,modelProfile:model===p.model?p.modelProfile:undefined,
-      auth,...(native?{protocol}:{}),...(native&&!f.has('promptCache')?{promptCache:false}:{}),inputCeiling:number('inputCeiling'),discovery:f.has('discovery'),streaming:f.has('streaming'),supported,fields:f.getAll('fields'),
+      auth,...(native?{protocol}:{}),...(anthropicNative&&!f.has('promptCache')?{promptCache:false}:{}),inputCeiling:number('inputCeiling'),discovery:f.has('discovery'),streaming:f.has('streaming'),supported,fields:f.getAll('fields'),
       inline:f.get('inline'),terminal:f.get('terminal'),contextLimit:number('contextLimit'),maxOutput:number('maxOutput'),
       timeoutMs:number('timeoutMs'),temperature:number('temperature'),top_p:number('top_p'),top_k:number('top_k'),
       frequency_penalty:number('frequency_penalty'),presence_penalty:number('presence_penalty'),
@@ -219,22 +220,30 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
               </select></label>
               {(provider.protocols?.length??0)>1||native?<label>{t('Protocol','Protocolo')}<select name="protocol" aria-label={t('Protocol','Protocolo')} aria-describedby="provider-protocol"
                 value={protocol??'openai-compatible'} onChange={e=>{
-                  const next=e.target.value==='anthropic-messages'?'anthropic-messages':undefined
-                  setDraft({...draft,base,auth,protocol:next})
+                  const value=e.target.value
+                  const next=value==='anthropic-messages'||value==='gemini-generate-content'?value:undefined
+                  // Follow the protocol's own endpoint while the URL is still a preset default.
+                  const presetBases=(provider.protocols??[]).map(item=>presetBase(provider,item))
+                  setDraft({...draft,base:presetBases.includes(base)?presetBase(provider,next??'openai-compatible'):base,auth,protocol:next})
                 }}>
-                <option value="anthropic-messages">{t('Native Anthropic Messages API','API nativa Anthropic Messages')}</option>
+                {(provider.protocols?.includes('anthropic-messages')||anthropicNative)&&
+                  <option value="anthropic-messages">{t('Native Anthropic Messages API','API nativa Anthropic Messages')}</option>}
+                {(provider.protocols?.includes('gemini-generate-content')||geminiNative)&&
+                  <option value="gemini-generate-content">{t('Native Gemini API','API nativa do Gemini')}</option>}
                 <option value="openai-compatible">{t('OpenAI-compatible Chat Completions','Chat Completions compatível com OpenAI')}</option>
               </select></label>:null}
               <div className="connectionType" id="provider-protocol"><span>{t('Protocol','Protocolo')}</span>
-                <strong>{native?t('Native Anthropic Messages API','API nativa Anthropic Messages'):
+                <strong>{anthropicNative?t('Native Anthropic Messages API','API nativa Anthropic Messages'):
+                  geminiNative?t('Native Gemini API','API nativa do Gemini'):
                   t('OpenAI-compatible Chat Completions','Chat Completions compatível com OpenAI')}</strong>
-                {native&&<span>{t('System prompt, prompt caching and separate thinking. Temperature, Top P and Top K are sent only to Claude models that accept them (4.6 and earlier); Continue asks newer models to resume instead of prefilling.',
+                {geminiNative&&<span>{t('System instruction, separate thinking and cache usage. Temperature, Top P and Top K are sent only to Gemini models that accept them (3.1 and earlier); Reasoning effort becomes the model\'s thinking level when it supports that level.',
+                  'Instrução de sistema, raciocínio separado e uso de cache. Temperatura, Top P e Top K só são enviados aos modelos Gemini que os aceitam (3.1 e anteriores); o esforço de raciocínio vira o nível de raciocínio do modelo quando ele aceita esse nível.')}</span>}
+                {anthropicNative&&<span>{t('System prompt, prompt caching and separate thinking. Temperature, Top P and Top K are sent only to Claude models that accept them (4.6 and earlier); Continue asks newer models to resume instead of prefilling.',
                   'Prompt de sistema, cache de prompt e raciocínio separado. Temperatura, Top P e Top K só são enviados aos modelos Claude que os aceitam (4.6 e anteriores); Continuar pede aos modelos mais novos que retomem em vez de pré-preencher.')}</span>}
                 {provider.id==='anthropic'&&!native&&<span>{t('Leave Temperature and Top P unchecked for recent Claude models; the compatibility endpoint rejects them. It also omits thinking and prompt caching.',
                   'Deixe Temperatura e Top P desmarcados em modelos Claude recentes; o endpoint de compatibilidade os recusa. Ele também omite raciocínio e cache de prompt.')}</span>}
-                {provider.native?.status==='planned'&&<span className="nativeProtocol">
-                  {t('Native Gemini API: not available yet. This profile uses Google\'s OpenAI-compatible endpoint.',
-                    'API nativa do Gemini: ainda indisponível. Este perfil usa o endpoint compatível com OpenAI do Google.')}</span>}
+                {provider.id==='gemini'&&!native&&<span>{t('Google\'s OpenAI-compatible endpoint. Thinking stays hidden and cache usage is not reported.',
+                  'Endpoint compatível com OpenAI do Google. O raciocínio fica oculto e o uso de cache não é informado.')}</span>}
                 {provider.group==='local'&&<span>{t('Runs on this computer. No API key is sent.','Roda neste computador. Nenhuma chave de API é enviada.')}</span>}
                 {provider.note&&<span>{t(provider.note.en,provider.note.pt)}</span>}</div>
               <label>{t('API base URL','URL base da API')}<input required name="base" maxLength={256} value={base} autoComplete="off"
@@ -304,7 +313,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
               {input('maxOutput',t('Response limit','Limite da resposta'),p.maxOutput,1,131072)}
             </div>
             <div className="toggles"><label><input type="checkbox" name="streaming" defaultChecked={p.streaming}/>Streaming</label>
-              {native&&<label><input type="checkbox" name="promptCache" defaultChecked={p.promptCache!==false}/>
+              {anthropicNative&&<label><input type="checkbox" name="promptCache" defaultChecked={p.promptCache!==false}/>
                 {t('Prompt caching (cache reads are cheaper; writes cost slightly more)','Cache de prompt (leituras custam menos; gravações custam um pouco mais)')}</label>}</div>
             <div className="toggles"><label><input type="checkbox" checked={exposedReasoning} onChange={event=>{
               event.stopPropagation()

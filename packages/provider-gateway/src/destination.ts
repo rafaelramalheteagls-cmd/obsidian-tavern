@@ -45,7 +45,8 @@ export function isWritingOperation(operation:unknown):operation is WritingOperat
   return writingOperations.some(value=>value===operation)
 }
 export type GrammarPermit = Readonly<DestinationGrant & {operation:WritingOperation;bodyHash:string;transient?:false}>
-export type RequestPath='/models'|'/chat/completions'|'/messages'|'/models?limit=1000'
+export type RequestPath='/models'|'/chat/completions'|'/messages'|'/models?limit=1000'|'/models?pageSize=1000'|
+  `/models/${string}:generateContent`|`/models/${string}:streamGenerateContent?alt=sse`
 const bearer=(key:string|null):Record<string,string>=>key===null?{}:{Authorization:'Bearer '+key}
 /** Native protocols pass their own authentication headers; the default is an OpenAI-style bearer key. */
 export async function remoteRequest(base:string,path:RequestPath,key:string|null,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe,auth=bearer(key)) {

@@ -19,7 +19,7 @@ test('profiles without a protocol keep the OpenAI-compatible body',()=>{
   const body=projectRequest(legacy,request([{role:'system',content:'S'},{role:'user',content:'Hi'}],{model:'gpt-4.1-mini'}))
   expect(body).toEqual({temperature:0.7,model:'gpt-4.1-mini',stream:true,max_tokens:512,
     messages:[{role:'system',content:'S'},{role:'user',content:'Hi'}]})
-  expect(chatPath({protocol:undefined})).toBe('/chat/completions')
+  expect(chatPath({protocol:undefined,model:'m'})).toBe('/chat/completions')
   expect(chatPath(profile())).toBe('/messages')
 })
 

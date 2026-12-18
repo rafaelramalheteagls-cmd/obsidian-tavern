@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest'
-import {connection,defaults,detectProvider,providerPreset,providerPresets} from '@tavern/contracts'
+import {connection,defaults,detectProvider,presetBase,providerPreset,providerPresets} from '@tavern/contracts'
 import {destination,isLoopbackBase} from '@tavern/provider-gateway'
 import {approved} from './src/profiles.ts'
 
@@ -24,14 +24,16 @@ test('presets keep destination security: LAN and plain remote HTTP stay rejected
     expect(()=>destination(base)).toThrow('destination')
 })
 
-test('native Anthropic is a selectable protocol; native Gemini stays planned',()=>{
+test('native Anthropic and Gemini are selectable protocols',()=>{
   const anthropic=providerPreset('anthropic')
   expect(anthropic).toMatchObject({protocol:'anthropic-messages',protocols:['anthropic-messages','openai-compatible'],
     native:{api:'anthropic-messages',status:'available'}})
   const gemini=providerPreset('gemini')
-  expect(gemini).toMatchObject({protocol:'openai-compatible',native:{status:'planned'}})
-  expect(gemini.protocols).toBeUndefined()
-  expect(providerPresets.filter(preset=>preset.id!=='anthropic').every(preset=>preset.protocol==='openai-compatible')).toBe(true)
+  expect(gemini).toMatchObject({protocol:'gemini-generate-content',protocols:['gemini-generate-content','openai-compatible'],
+    base:'https://generativelanguage.googleapis.com/v1beta',native:{api:'gemini-generate-content',status:'available'}})
+  expect(presetBase(gemini,'openai-compatible')).toBe('https://generativelanguage.googleapis.com/v1beta/openai')
+  expect(detectProvider('https://generativelanguage.googleapis.com/v1beta/openai').id).toBe('gemini')
+  expect(providerPresets.filter(preset=>!preset.native).every(preset=>preset.protocol==='openai-compatible')).toBe(true)
   expect(providerPresets.filter(preset=>preset.native).map(preset=>preset.id).sort()).toEqual(['anthropic','gemini'])
 })
 

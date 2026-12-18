@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { destination,isWritingOperation,remoteRequest,type RequestPath,type Observe,type GrammarPermit,type Permit,type WritingOperation } from './destination.ts'
 import { ensure, fallback, projectRoles,type TokenEstimator, type Completion, type Finish, type Gateway, type Progress, type ProviderEvent, type ProviderDelivery } from '@tavern/core'
-import { anthropic, anthropicError, anthropicRequest } from './anthropic.ts'
+import { anthropic, anthropicRequest } from './anthropic.ts'
+import { gemini, geminiRequest } from './gemini.ts'
 import type { NativeAdapter } from './native.ts'
 
 const cap = (model:string,maxChoices:number) => Object.freeze({model, maxChoices, contextLimit:8192, maxOutput:1024, streaming:true})
@@ -226,12 +227,12 @@ abstract class Compatible extends Base {
     this.mark?.(event)
   }
   protected abstract policy:StreamPolicy
-  protected abstract open(path:Path,signal:AbortSignal,body?:object,test?:boolean):Promise<{response:Response;key:string|null}>
+  protected abstract open(path:Path,signal:AbortSignal,body?:object,test?:boolean,stream?:boolean):Promise<{response:Response;key:string|null}>
   protected abstract payload(r:Completion):object
   constructor(now:()=>number,private discoveryTimeout:number) { super(now,discoveryTimeout) }
-  private async request(path:Path,signal:AbortSignal,body?:object,test=false) {
+  private async request(path:Path,signal:AbortSignal,body?:object,test=false,stream=false) {
     ensure(this.now()>=this.cooldown,'rate-limit')
-    const {response,key}=await this.open(path,signal,body,test)
+    const {response,key}=await this.open(path,signal,body,test,stream)
     if (response.ok) return {response,key}
     const retry=response.headers.get('retry-after')??''
     const until=/^\d+$/.test(retry)?this.now()+Number(retry)*1000:Date.parse(retry)
@@ -241,20 +242,21 @@ abstract class Compatible extends Base {
       this.cooldown=Math.max(this.cooldown,retryAt??this.now()+30000)
       const err=await json(response).catch(()=>null)
       if(err?.error && object(err.error).type==='insufficient_quota') throw Error('quota')
-      if(this.native&&err?.error&&anthropicError(err.error)==='quota') throw Error('quota')
+      if(this.native&&err?.error&&this.native.error(err.error)==='quota') throw Error('quota')
       throw Error('rate-limit')
     }
     await response.body?.cancel()
     if(response.status>=300&&response.status<400) throw Error('redirect')
     throw Error([401,403].includes(response.status)?'permission':response.status===402?'quota':
       response.status===400||response.status===413?'invalid-request':response.status===422?'unprocessable':
-      response.status===529?'busy':'upstream')
+      response.status===529||this.native&&response.status===503?'busy':'upstream')
   }
   private async readInventory<T>(signal:AbortSignal, project:(rows:unknown[],key:string|null)=>T) {
     const deadline=AbortSignal.timeout(this.discoveryTimeout)
     try {
       const {response:res,key}=await this.request('/models',AbortSignal.any([signal,deadline]))
-      const {data}=await json(res)
+      const body=await json(res)
+      const data=this.native?.models?this.native.models(object(body)):body.data
       ensure(Array.isArray(data)&&data.length<=256,'protocol')
       return project(data,key)
     } catch(e) { throw Error(signal.aborted?'cancelled':deadline.aborted?'timeout':safe(e)) }
@@ -375,19 +377,21 @@ abstract class Compatible extends Base {
   private async *runNative(r:Completion,signal:AbortSignal,adapter:NativeAdapter):AsyncGenerator<Progress> {
     const evidence=this.evidence!
     const reachedLimit:LimitObserved=limit=>{evidence.responseLimit=limit}
-    const {response,key}=await this.request('/chat/completions',signal,this.payload(r))
+    const {response,key}=await this.request('/chat/completions',signal,this.payload(r),false,r.stream)
     let pending='',signalHold='',wire='',size=0,exposedSize=0,visible=false,thought=false,ended=false,reported=false
     let stop:Finish='unknown'
-    const used:{input:number|null;output:number|null;cacheRead?:number|null;cacheWrite?:number|null}={input:null,output:null}
+    const used:{input:number|null;output:number|null;reasoning:number|null;cacheRead?:number|null;cacheWrite?:number|null}={input:null,output:null,reasoning:null}
     for await(const frame of frames(response,r.stream,true,event=>this.milestone(event),end=>{evidence.termination=end},reachedLimit)) {
-      ensure(!ended,'protocol')
       for(const item of adapter.decode(frame,r.stream)) {
+        // After the end only late usage may arrive.
+        ensure(!ended||item.type==='usage','protocol')
         if(item.type==='model') {
           if(!evidence.returnedModel&&safeModel(item.id,key))evidence.returnedModel=item.id
         } else if(item.type==='usage') {
           reported=true
           if(item.input!==undefined)used.input=item.input
           if(item.output!==undefined)used.output=item.output
+          if(item.reasoning!==undefined)used.reasoning=item.reasoning
           if(item.cacheRead!==undefined)used.cacheRead=item.cacheRead
           if(item.cacheWrite!==undefined)used.cacheWrite=item.cacheWrite
         } else if(item.type==='thinking') {
@@ -416,7 +420,7 @@ abstract class Compatible extends Base {
       if(pending.trim())visible=true
       yield {type:'textDelta',choice:0,text:pending}
     }
-    if(reported)yield {type:'usage',usage:{source:'provider',input:used.input,output:used.output,reasoning:null,
+    if(reported)yield {type:'usage',usage:{source:'provider',input:used.input,output:used.output,reasoning:used.reasoning,
       total:used.input!==null&&used.output!==null?used.input+used.output:null,
       ...(used.cacheRead!==undefined?{cacheRead:used.cacheRead}:{}),...(used.cacheWrite!==undefined?{cacheWrite:used.cacheWrite}:{})}}
     if(!visible)yield {type:'choiceEnd',choice:0,reason:stop}
@@ -428,6 +432,7 @@ abstract class Compatible extends Base {
 
 export { destination, isLoopbackBase, isWritingOperation, publicAddress, type GrammarPermit, type Permit, type Milestone } from './destination.ts'
 export { anthropic, anthropicDecode, anthropicModel, anthropicRequest, anthropicVersion, anthropicSamplingVersion } from './anthropic.ts'
+export { gemini, geminiDecode, geminiModel, geminiModels, geminiParameters, geminiRequest } from './gemini.ts'
 export type { NativeAdapter, NativeBody, WireEvent } from './native.ts'
 
 export type MockProfile = { base:string; approvedPort:number; syntheticKey:string; timeoutMs?:number; now?:()=>number; policy?:StreamPolicy }
@@ -464,7 +469,7 @@ export class LoopbackGateway extends Compatible {
 
 export type RemoteProfile = StreamPolicy & {
   auth?:'required'|'optional'|'keyless'
-  protocol?:'openai-compatible'|'anthropic-messages'|undefined
+  protocol?:'openai-compatible'|'anthropic-messages'|'gemini-generate-content'|undefined
   promptCache?:boolean|undefined
   id:string; base:string; model:string; contextLimit:number; maxOutput:number; timeoutMs:number
   discovery:boolean; streaming:boolean; supported:readonly string[]
@@ -473,17 +478,24 @@ export type RemoteProfile = StreamPolicy & {
 }
 /** The adapter for a profile's protocol. OpenAI-compatible profiles, including every profile saved before protocols existed, have none. */
 export function nativeAdapter(p:Pick<RemoteProfile,'protocol'>):NativeAdapter|undefined {
-  return p.protocol==='anthropic-messages'?anthropic:undefined
+  return p.protocol==='anthropic-messages'?anthropic:p.protocol==='gemini-generate-content'?gemini:undefined
 }
 /** The endpoint path a chat request uses, for display. */
-export const chatPath=(p:Pick<RemoteProfile,'protocol'>)=>nativeAdapter(p)?.chatPath??'/chat/completions'
+export const chatPath=(p:Pick<RemoteProfile,'protocol'|'model'>,stream=false)=>nativeAdapter(p)?.chatPath(p.model,stream)??'/chat/completions'
 /** Conversation turns of a projected body with their wire roles, whatever the protocol calls them. */
 export function wireTurns(p:Pick<RemoteProfile,'protocol'>,body:ReturnType<typeof projectRequest>):readonly {role:string}[] {
   const native=nativeAdapter(p)
   return native?native.turns(body):(body as ReturnType<typeof compatibleRequest>).messages
 }
+/** A projected body without its conversation: model, streaming and generation parameters under Tavern's names. */
+export function wireParameters(p:Pick<RemoteProfile,'protocol'|'model'>,body:ReturnType<typeof projectRequest>,stream:boolean):Record<string,unknown> {
+  const native=nativeAdapter(p)
+  if(native?.parameters)return {model:p.model,stream,...native.parameters(body)}
+  const {messages:_messages,...parameters}=body as ReturnType<typeof compatibleRequest>
+  return parameters
+}
 export function projectRequest(p:RemoteProfile,r:Completion) {
-  return p.protocol==='anthropic-messages'?anthropicRequest(p,r):compatibleRequest(p,r)
+  return p.protocol==='anthropic-messages'?anthropicRequest(p,r):p.protocol==='gemini-generate-content'?geminiRequest(p,r):compatibleRequest(p,r)
 }
 export function compatibleRequest(p:RemoteProfile,r:Completion) {
   ensure(r.model===p.model && r.seed===undefined && r.temperature===undefined && r.output<=p.maxOutput,'unsupported')
@@ -535,7 +547,7 @@ export class ProductionGateway extends Compatible {
     if(writing)ensure(!r.stream&&(r.choices??1)===1&&r.output<=1024&&!!this.#permit?.bodyHash,'authorization-required')
     return projectRequest(this.#profile,r)
   }
-  protected async open(path:Path,signal:AbortSignal,body?:object,test=false) {
+  protected async open(path:Path,signal:AbortSignal,body?:object,test=false,stream=false) {
     const p=this.#profile,grant=this.#permit
     ensure(grant && grant.expires>this.now() && grant.profileId===p.id && grant.model===p.model &&
       grant.base===p.base && (path==='/models'?(test?grant.operation==='test':p.discovery&&grant.operation==='models'):
@@ -545,7 +557,7 @@ export class ProductionGateway extends Compatible {
     const key=p.auth==='keyless'&&!isWritingOperation(grant.operation)?null:this.#resolve()
     ensure(key===null ? p.auth==='optional'||p.auth==='keyless' : /^[!-~]{8,1024}$/.test(key),'credential-unavailable')
     const native=this.native
-    const wirePath=native?(path==='/models'?native.modelsPath:native.chatPath):path
+    const wirePath=native?(path==='/models'?native.modelsPath:native.chatPath(p.model,stream)):path
     const response=await remoteRequest(p.base,wirePath,key,signal,body,status=>{
       if(status===null) this.#attempts++
       else this.#httpStatus=status

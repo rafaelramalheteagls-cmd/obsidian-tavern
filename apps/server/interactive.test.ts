@@ -116,6 +116,46 @@ function nativeFixture(){
   }
   return {dir,profiles,p,secret,app,branch,live,sent,run,reply}
 }
+test('a native Gemini profile sends the reviewed generateContent body with its key header and persists the reply',async()=>{
+  io.request.mockReset()
+  const dir=root(),profiles=new Profiles(dir),secret='synthetic-'+randomUUID()
+  const p={...defaults(randomUUID()),name:'Gemini',base:'https://generativelanguage.googleapis.com/v1beta',model:'gemini-3.6-flash',
+    protocol:'gemini-generate-content' as const,timeoutMs:1000,maxOutput:256,contextLimit:1000000}
+  profiles.save(p);profiles.select(p.id)
+  writeFileSync(join(dir,profiles.catalog().profiles[0]!.credentialRef+'.dpapi'),'mock')
+  io.unlock.mockReturnValue(secret)
+  const app=new Narrative(new MemoryRepository(),Date.now)
+  const branch=app.createSession('owner',{key:'gemini-native-'+randomUUID(),title:'Synthetic',presetFree:true})
+  const live=new LiveReviews(dir,profiles,app,new FakeGateway())
+  const sent:{options:{servername?:string;path?:string;headers?:Record<string,string>};body:{contents:{role:string}[]}}[]=[]
+  io.request.mockImplementationOnce((options,respond)=>({once(){},on(){},end(value:string){
+    sent.push({options,body:JSON.parse(value)})
+    const chunks=[{candidates:[{content:{role:'model',parts:[{text:'Where was it?',thought:true}]}}],modelVersion:'gemini-3.6-flash'},
+      {candidates:[{content:{role:'model',parts:[{text:'The lamp shines.'}]},finishReason:'STOP'}],
+        usageMetadata:{promptTokenCount:1240,cachedContentTokenCount:900,candidatesTokenCount:9,thoughtsTokenCount:5,totalTokenCount:1254}}]
+    respond(Object.assign(Readable.from([Buffer.from(chunks.map(c=>'data: '+JSON.stringify(c)+'\r\n\r\n').join(''))]),{headers:{},statusCode:200}))
+  }}))
+  const review=live.review('owner',{profileId:p.id,command:{key:randomUUID(),mode:'normal',text:'Where is the lamp?',guard:app.view(branch).guard}})
+  const confirmed=live.consume('owner',{key:review.key,revision:review.revision},'chat')
+  const attempt=app.execute('owner',confirmed.prepared!.command)
+  const result=await generate(app,confirmed.gateway,'owner',attempt,new AbortController().signal,async()=>{},true,undefined,confirmed.prepared!.inspection)
+  expect(review.inspection.pro?.request?.roles).toEqual(sent[0]!.body.contents.map(m=>m.role))
+  expect(review.parameters).toMatchObject({model:'gemini-3.6-flash',stream:true,max_tokens:256,systemInstruction:{parts:expect.any(Array)}})
+  expect(review.inspection.pro?.request?.parameters).toEqual({model:'gemini-3.6-flash',stream:true,max_tokens:256})
+  expect(result).toMatchObject({status:'accepted',completed:true,finishReason:'stop',
+    accounting:{reportedInput:1240,reportedOutput:14,reportedReasoning:5,reportedCacheRead:900}})
+  expect(sent).toHaveLength(1)
+  expect(hash(sent[0]!.body)).toBe(review.bodyHash)
+  expect(sent[0]!.options).toMatchObject({servername:'generativelanguage.googleapis.com',
+    path:'/v1beta/models/gemini-3.6-flash:streamGenerateContent?alt=sse',headers:{'x-goog-api-key':secret}})
+  expect(sent[0]!.options.headers).not.toHaveProperty('Authorization')
+  expect(sent[0]!.body).toMatchObject({contents:[{role:'user'}],generationConfig:{maxOutputTokens:256}})
+  expect(app.view(branch).history.at(-1)).toMatchObject({role:'assistant',text:'The lamp shines.'})
+  const text=JSON.stringify(app.view(branch))
+  expect(text).not.toContain('Where was it?')
+  expect(text).not.toContain(secret)
+})
+
 test('a native Anthropic profile sends the reviewed Messages body with its own headers and persists the reply',async()=>{
   const {secret,app,branch,sent,run}=nativeFixture()
   const {review,result}=await run('normal','Where is the lamp?','The lamp shines.')
