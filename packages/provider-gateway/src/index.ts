@@ -383,8 +383,11 @@ abstract class Compatible extends Base {
     const used:{input:number|null;output:number|null;reasoning:number|null;cacheRead?:number|null;cacheWrite?:number|null}={input:null,output:null,reasoning:null}
     for await(const frame of frames(response,r.stream,true,event=>this.milestone(event),end=>{evidence.termination=end},reachedLimit)) {
       for(const item of adapter.decode(frame,r.stream)) {
-        // After the end only late usage may arrive.
-        ensure(!ended||item.type==='usage','protocol')
+        // After the end only metadata may arrive: late usage counts, a repeated model or finish is ignored, content is refused.
+        if(ended) {
+          ensure(item.type!=='text'&&item.type!=='thinking','protocol')
+          if(item.type!=='usage')continue
+        }
         if(item.type==='model') {
           if(!evidence.returnedModel&&safeModel(item.id,key))evidence.returnedModel=item.id
         } else if(item.type==='usage') {

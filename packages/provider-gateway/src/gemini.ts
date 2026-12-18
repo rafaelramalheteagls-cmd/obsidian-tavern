@@ -14,7 +14,7 @@ const levels:readonly [RegExp,readonly string[]][]=[
   [/^gemini-3-flash(?:-preview)?$/,['minimal','low','medium','high']],
   [/^gemini-3\.(?:1|5)-flash-lite$/,['minimal','low','medium','high']],
   [/^gemini-3\.6-flash$/,['minimal','low','medium','high']],
-  [/^gemini-3\.[78]-flash$/,['low','medium','high']],
+  [/^gemini-3\.8-flash$/,['low','medium','high']],
   [/^gemini-4-carbon$/,['low','medium','high']],
   [/^gemini-(?:4-neon|4-hydrogen)$/,['low','medium','high','xhigh']],
   [/^gemini-helium$/,['minimal','low','medium','high','xhigh']],
@@ -108,12 +108,22 @@ export function geminiStop(value:unknown):Finish {
 }
 // Errors: https://ai.google.dev/gemini-api/docs/troubleshooting. Bodies carry a numeric code with a status name,
 // or a snake_case code.
+function daily(details:unknown) {
+  if(!Array.isArray(details))return false
+  return details.some(detail=>{
+    const violations=detail&&typeof detail==='object'?(detail as Record<string,unknown>).violations:undefined
+    return Array.isArray(violations)&&violations.some(v=>{
+      const item=v&&typeof v==='object'?v as Record<string,unknown>:{}
+      return [item.quotaId,item.quotaMetric].some(text=>typeof text==='string'&&/per_?day/i.test(text))
+    })
+  })
+}
 export function geminiError(error:unknown):string {
   const e=error&&typeof error==='object'?error as Record<string,unknown>:{}
   const name=String(typeof e.status==='string'?e.status:e.code).toLowerCase()
-  const message=typeof e.message==='string'?e.message.toLowerCase():''
   switch(name) {
-    case 'resource_exhausted': case '429': return message.includes('quota')?'quota':'rate-limit'
+    // Per-minute limits and daily quotas share one status and message; the violated quota tells them apart.
+    case 'resource_exhausted': case '429': return daily(e.details)?'quota':'rate-limit'
     case 'quota_exceeded': case 'payment_required': case '402': return 'quota'
     case 'rate_limit_exceeded': case 'too_many_requests': return 'rate-limit'
     case 'unavailable': case 'service_unavailable': case '503': return 'busy'

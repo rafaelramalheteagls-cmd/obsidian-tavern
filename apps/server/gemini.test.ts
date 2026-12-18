@@ -74,6 +74,8 @@ test('sampling and thinking levels are sent only to models that accept them',()=
   expect(wire('gemini-2.5-flash-lite',[{role:'user',content:'Hi'}],{},all).generationConfig).toEqual({maxOutputTokens:512,temperature:1.4,topP:0.9,topK:40})
   expect(wire('gemini-flash-latest',[{role:'user',content:'Hi'}],{},all).generationConfig).toEqual({maxOutputTokens:512})
   expect(geminiModel('gemini-4-neon')).toEqual({sampling:false,system:true,levels:['low','medium','high','xhigh']})
+  // Models missing from the documented thinking table keep their own default.
+  expect(geminiModel('gemini-3.7-flash').levels).toEqual([])
   expect(()=>geminiRequest(profile(),request([{role:'user',content:'Hi'}],{seed:1}))).toThrow('unsupported')
 })
 
@@ -144,8 +146,16 @@ test('non-streaming replies, provider errors, blocked prompts and truncated stre
       res.end(JSON.stringify({...chunk([{text:'Ahoy.'}],{finishReason:'STOP'}),usageMetadata:{promptTokenCount:4,candidatesTokenCount:2}}));return}
     const fail=(status:number,error:object)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify({error}))}
     if(mode==='busy')return fail(503,{code:503,message:'The model is overloaded.',status:'UNAVAILABLE'})
-    if(mode==='quota')return fail(429,{code:429,message:'You exceeded your current quota.',status:'RESOURCE_EXHAUSTED'})
-    if(mode==='rate')return fail(429,{code:429,message:'Too many requests.',status:'RESOURCE_EXHAUSTED'})
+    const violation=(quotaId:string)=>[{'@type':'type.googleapis.com/google.rpc.QuotaFailure',violations:[{quotaId}]},
+      {'@type':'type.googleapis.com/google.rpc.RetryInfo',retryDelay:'30s'}]
+    // Gemini words per-minute limits and daily quotas alike; only the violated quota differs.
+    if(mode==='quota')return fail(429,{code:429,message:'You exceeded your current quota.',status:'RESOURCE_EXHAUSTED',
+      details:violation('GenerateRequestsPerDayPerProjectPerModel-FreeTier')})
+    if(mode==='rate')return fail(429,{code:429,message:'You exceeded your current quota.',status:'RESOURCE_EXHAUSTED',
+      details:violation('GenerateRequestsPerMinutePerProjectPerModel-FreeTier')})
+    if(mode==='late'){res.end(sse([chunk([{text:'Done.'}],{finishReason:'STOP'}),
+      {...chunk([{text:'',thoughtSignature:'sig'}],{finishReason:'STOP'}),usageMetadata:{promptTokenCount:4,candidatesTokenCount:2,totalTokenCount:6}}]));return}
+    if(mode==='after'){res.end(sse([chunk([{text:'Done.'}],{finishReason:'STOP'}),chunk([{text:' More'}])]));return}
     if(mode==='auth')return fail(403,{code:403,message:'API key not valid.',status:'PERMISSION_DENIED'})
     if(mode==='invalid')return fail(400,{code:400,message:'Invalid JSON payload.',status:'INVALID_ARGUMENT'})
     if(mode==='blocked'){res.end(sse([{promptFeedback:{blockReason:'SAFETY'},usageMetadata:{promptTokenCount:3}}]));return}
@@ -157,8 +167,14 @@ test('non-streaming replies, provider errors, blocked prompts and truncated stre
   const json=await run(false)
   expect(json.flatMap(e=>e.type==='textDelta'?[e.text]:[])).toEqual(['Ahoy.'])
   expect(json.at(-1)?.type).toBe('completed')
+  // Metadata repeated after the finish chunk (model version, finish reason, usage) keeps the reply.
+  mode='late'
+  const late=await run()
+  expect(late.flatMap(e=>e.type==='textDelta'?[e.text]:[])).toEqual(['Done.'])
+  expect(late.find(e=>e.type==='usage')).toMatchObject({usage:{input:4,output:2,total:6}})
+  expect(late.at(-1)?.type).toBe('completed')
   for(const [name,code] of [['busy','busy'],['quota','quota'],['rate','rate-limit'],['auth','permission'],['invalid','invalid-request'],
-    ['blocked','empty'],['midstream','busy'],['echo','unsafe-response'],['truncated','interrupted']] as const){
+    ['blocked','empty'],['after','protocol'],['midstream','busy'],['echo','unsafe-response'],['truncated','interrupted']] as const){
     mode=name
     const events=await run()
     expect(events.at(-1),name).toMatchObject({type:'failed',code})
