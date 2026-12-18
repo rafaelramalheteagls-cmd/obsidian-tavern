@@ -110,3 +110,20 @@ test('previously imported embedded books are recovered and attached without reim
   expect(json.attachable).toBeUndefined()
   expect(()=>studio.confirm(owner,{ticket:json.ticket,accept:true,attach:true})).toThrow('invalid-lorebook-binding')
 })
+
+test('reuse pins the revision that holds the embedded payload, never a later edited head',async()=>{
+  const {studio,transfer,pins}=setup()
+  const card=bytes(v2Fixture())
+  const first=await transfer.preview(owner,card)
+  const a=transfer.confirm(owner,{ticket:first.ticket,mode:'new',lorebook:true})
+  const original=pins(a.id)![0]!
+  const editor=studio.read({book:original.book})
+  const edited=studio.save({target:{book:original.book,expectedRevision:editor.revision,epoch:editor.summary.epoch},
+    entries:editor.entries.map(({advanced:_,...entry})=>({...entry,content:'EDITED AFTER IMPORT'}))})
+  expect(edited.revision).not.toBe(original.revision)
+  const second=await transfer.preview(owner,card)
+  expect(second.lorebook?.existing).toBe(original.book)
+  const b=transfer.confirm(owner,{ticket:second.ticket,mode:'new',lorebook:true})
+  expect(pins(b.id)).toEqual([original])
+  expect(studio.catalog().books).toHaveLength(1)
+})

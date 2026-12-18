@@ -205,12 +205,13 @@ export function resolve(snapshot:LorebookState,pins:readonly LorebookPin[],measu
     limit(measure({card,unmapped,entries:selected.entries})<=2*lorebookFileLimit)
     record(card)
     const bookDepth=count(card.scan_depth===undefined?6:card.scan_depth)
-    if(card.token_budget!==undefined)count(card.token_budget)
+    // Card spec book budget: a cap on this book's entries inside the selection budget, never an increase.
+    const bookBudget=card.token_budget===undefined?null:count(card.token_budget)
     const recursive=flag(card.recursive_scanning)
     limit(bookDepth<=128)
     const standaloneBag=selected.dialect==='sillytavern-1.19.1'
     // originalData is the reference's round-trip copy of a converted card book; it is never read for activation.
-    const bookBlocking=[...Object.keys(card).filter(name=>name!=='scan_depth'&&(name!=='recursive_scanning'||recursive)).map(name=>'card/'+name),
+    const bookBlocking=[...Object.keys(card).filter(name=>name!=='scan_depth'&&name!=='token_budget'&&(name!=='recursive_scanning'||recursive)).map(name=>'card/'+name),
       ...Object.keys(record(unmapped)).filter(name=>!(standaloneBag?['extensions','originalData']:['extensions']).includes(name))
         .map(name=>'unmapped/'+name),
       ...Object.keys(record(unmapped.extensions===undefined?{}:unmapped.extensions)).map(name=>'unmapped/extensions/'+name)]
@@ -221,7 +222,7 @@ export function resolve(snapshot:LorebookState,pins:readonly LorebookPin[],measu
       valid(!entries.has(entry))
       entries.add(entry)
       const rule=project(item.value,bookBlocking,bookDepth,chargeKeys,standaloneBag)
-      return {book,revision,entry,index,...rule}
+      return {book,revision,entry,index,bookBudget,...rule}
     })
   })
 }

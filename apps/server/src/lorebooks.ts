@@ -262,24 +262,31 @@ export class LorebookStudio {
     this.imports.set(owner,{preview,source,book,expires:this.now()+lifetime,...(character?{character}:{})})
     return preview
   }
+  // Edits carry the import digest forward, so the digest only narrows candidates; the stored payload must match exactly.
   private reusable(state:LorebookState,staged:Staged){
-    return Object.values(state.lorebooks).find(item=>!item.archived&&
-      Object.values(state.lorebookRevisions).some(revision=>revision.book===item.id&&revision.source.digest===staged.source.digest))
+    const {dialect,details,card,unmapped,entries}=staged.book
+    const want=JSON.stringify([dialect,details,card,unmapped,entries.map(({identity:_,...value})=>value)])
+    return Object.values(state.lorebookRevisions).filter(revision=>revision.source.digest===staged.source.digest&&
+      state.lorebooks[revision.book]?.archived===false&&JSON.stringify([revision.dialect,revision.details,revision.card,
+        revision.unmapped,revision.entries.map(item=>item.value)])===want)
+      .sort((x,y)=>Number(state.lorebooks[y.book]!.revision===y.id)-Number(state.lorebooks[x.book]!.revision===x.id)||y.number-x.number)[0]
   }
   existing(staged:Staged){
-    return this.reusable(this.repo.readLorebooks(),staged)?.id??null
+    return this.reusable(this.repo.readLorebooks(),staged)?.book??null
   }
-  // Reuse the unarchived book that already holds this exact payload, else create one; pin it once.
+  // Pin the revision holding this exact payload (creating a book if none does); an existing pin to that book is kept as is.
   attach(state:LorebookState,staged:Staged,pins:readonly LorebookPin[]):{book:string;pins:LorebookPin[]}{
-    const existing=this.reusable(state,staged)
-    if(existing&&pins.some(pin=>pin.book===existing.id))return {book:existing.id,pins:[...pins]}
-    let book=existing
-    if(!book){
-      book=this.newBook(state)
+    const match=this.reusable(state,staged)
+    if(match&&pins.some(pin=>pin.book===match.book))return {book:match.book,pins:[...pins]}
+    let pin:LorebookPin
+    if(match)pin={book:match.book,revision:match.id}
+    else{
+      const book=this.newBook(state)
       this.revise(state,book,staged.book,staged.book.entries.map(()=>randomUUID()),staged.source)
+      pin={book:book.id,revision:book.revision}
     }
     ensure(pins.length<lorebookBindingLimit,'invalid-lorebook-binding')
-    return {book:book.id,pins:[...pins,{book:book.id,revision:book.revision}]}
+    return {book:pin.book,pins:[...pins,pin]}
   }
   private attachCharacter(stage:Stage){
     const character=stage.character

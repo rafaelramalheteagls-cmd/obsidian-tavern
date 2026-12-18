@@ -89,15 +89,18 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
   const rules=resolve(snapshot,selection.pins,measure)
   rules.sort((a,b)=>b.order-a.order||a.index-b.index||(a.entry<b.entry?-1:1))
   let work=0,used=0
+  const spent=new Map<string,number>()
   const charge=(units:number)=>limit((work+=units)<=32000000)
   const blocks:ProposedLoreBlock[]=[],trace:LoreDecision[]=[]
   for(const rule of rules){
     const decision=evaluate(rule,lines,lower,charge,counter)
     const {book,revision,entry,cost,placement}=decision
     if(decision.reason==='included'&&cost!==null&&placement){
-      if(cost>budget-used)decision.reason='budget-excluded'
+      const bookUsed=spent.get(book)??0
+      if(cost>budget-used||rule.bookBudget!==null&&cost>rule.bookBudget-bookUsed)decision.reason='budget-excluded'
       else {
         used+=cost
+        spent.set(book,bookUsed+cost)
         blocks.push({book,revision,entry,placement,cost,content:rule.content})
       }
     }
