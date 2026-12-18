@@ -9,17 +9,27 @@ function Decision({item,t}:{item:SimulationResult['trace'][number];t:Translator}
     included:t('Included','Incluída'),disabled:t('Disabled','Desativada'),unsupported:t('Unsupported','Incompatível'),
     'no-match':t('No primary match','Sem correspondência primária'),
     'selective-mismatch':t('Secondary condition failed','Condição secundária não atendida'),
-    'budget-excluded':t('Over budget','Acima do orçamento')
+    'budget-excluded':t('Over budget','Acima do orçamento'),
+    'trigger-mismatch':t('Not for this generation type','Não se aplica a este tipo de geração'),
+    delayed:t('Delayed until more messages','Atrasada até haver mais mensagens'),
+    cooldown:t('Cooling down','Em recarga'),
+    'recursion-delayed':t('Waits for recursive scanning','Aguarda a busca recursiva'),
+    probability:t('Probability roll failed','Sorteio de probabilidade não passou'),
+    'group-lost':t('Another group entry was chosen','Outra entrada do grupo foi escolhida')
   }
+  const matches={constant:t('Constant','Constante'),keyword:t('Keyword','Palavra-chave'),sticky:t('Sticky','Persistente'),
+    recursion:t('Recursion','Recursão')}
   const warnings={placement:t('Placement','Posicionamento'),regex:t('Regular expression','Expressão regular'),
     metadata:t('Unknown metadata','Metadados desconhecidos'),rule:t('Advanced rule','Regra avançada')}
   const positions={'before-character':t('Before character','Antes do personagem'),'after-character':t('After character','Depois do personagem'),
-    'at-depth':t('At depth','Na profundidade')+' '+placement?.depth}
+    'at-depth':t('At depth','Na profundidade')+' '+placement?.depth,'examples-start':t('Start of examples','Início dos exemplos'),
+    'examples-end':t('End of examples','Fim dos exemplos')}
   const roles={system:t('System','Sistema'),user:t('User','Usuário'),assistant:t('Assistant','Assistente')}
   const yes=(value:boolean)=>value?t('yes','sim'):t('no','não')
   const logic=[t('any','qualquer'),t('not all','nem todas'),t('none','nenhuma'),t('all','todas')]
   return <>
-    <strong>{reasons[reason]}</strong> · {cost===null?t('Cost unavailable','Custo indisponível'):cost+' tokens'}
+    <strong>{reasons[reason]}</strong>{item.match&&' · '+matches[item.match]+(item.step?' · '+t('step','passo')+' '+item.step:'')}
+    {' · '}{cost===null?t('Cost unavailable','Custo indisponível'):cost+' tokens'}
     {unsupported&&<p>{t('Unsupported rule','Regra incompatível')} — {warnings[unsupported]}
       {item.blocking.length>0&&<>{' · '}{t('Blocking fields','Campos bloqueantes')}: {item.blocking.map((path,index)=>
         <code key={path}>{index?', ':''}{path}</code>)}</>}</p>}
@@ -38,7 +48,7 @@ function Decision({item,t}:{item:SimulationResult['trace'][number];t:Translator}
 
 export function LoreSimulator({catalog,t,refresh}:{catalog:StudioCatalog;t:Translator;refresh:()=>Promise<void>}){
   const [branch,setBranch]=useState(''),[pins,setPins]=useState<StudioPin[]>([])
-  const [text,setText]=useState(''),[budget,setBudget]=useState('512')
+  const [text,setText]=useState(''),[budget,setBudget]=useState('512'),[recursion,setRecursion]=useState(false)
   const [result,setResult]=useState<SimulationResult>(),[error,setError]=useState(''),[busy,setBusy]=useState(false)
   const selected=catalog.branches.find(item=>item.guard.branch===branch)
   const session=catalog.sessions.find(item=>item.id===selected?.session)
@@ -57,7 +67,7 @@ export function LoreSimulator({catalog,t,refresh}:{catalog:StudioCatalog;t:Trans
       if(reload){await refresh();setBranch('');setPins([]);return}
       const input:SimulationInput=selected&&session?
         {mode:'branch',session:session.id,guard:selected.guard,expectedConfiguration:session.revision,budget:Number(budget)}:
-        {mode:'synthetic',pins,text,budget:Number(budget)}
+        {mode:'synthetic',pins,text,budget:Number(budget),...(recursion?{recursion}:{})}
       setResult(await api<SimulationResult>('lorebooks/simulate',input))
     }catch(reason){setError(reason instanceof RequestError?reason.message:'failed')}
     finally{setBusy(false)}
@@ -76,8 +86,11 @@ export function LoreSimulator({catalog,t,refresh}:{catalog:StudioCatalog;t:Trans
           </select></label>
           <label>{t('Lore budget (tokens)','Orçamento de lore (tokens)')}<input type="number" required min={0} max={simulationBudgetLimit}
             value={budget} onChange={event=>setBudget(event.target.value)}/></label>
+          {!selected&&<label className="loreCheck"><input type="checkbox" checked={recursion} onChange={event=>setRecursion(event.target.checked)}/>
+            {t('Recursive scanning (3 steps)','Busca recursiva (3 passos)')}</label>}
         </div>
-        {selected?<p>{t('Selected history and session pins only.','Apenas histórico selecionado e vínculos da sessão.')}</p>:<>
+        {selected?<p>{t('Selected history, session pins and session scanning settings only.',
+          'Apenas histórico selecionado, vínculos e configurações de busca da sessão.')}</p>:<>
           <label>{t('Add saved revision','Adicionar revisão salva')}<select value="" disabled={pins.length>=32}
             onChange={event=>{const revision=event.target.value;setPins([...pins,{revision,book:catalog.revisionBooks[revision]!}])}}>
             <option value="" disabled>{t('Choose a revision…','Escolha uma revisão…')}</option>

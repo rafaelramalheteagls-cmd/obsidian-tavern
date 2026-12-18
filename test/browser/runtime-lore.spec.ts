@@ -22,7 +22,7 @@ for(const language of ['en','pt-BR'])for(const layout of ['desktop','mobile']){
       const key=t('beacon','farol')
       const book=studio.save({name:t('Harbor Almanac','Almanaque do porto'),entries:[
         {keys:[key],enabled:true,constant:true,content:'Green light',order:90,position:'before-character'},
-        {keys:['tide'],enabled:true,content:'Low tide',order:70,position:'examples-start'}]})
+        {keys:['tide'],enabled:true,content:'Low tide',order:70,position:'authors-note-start'}]})
       const pin={book:book.summary.id,revision:book.revision}
       studio.bind({kind:'session',id:session,expectedRevision:session,pins:[pin]})
       const host=await openLocal(repo,undefined,true,root)

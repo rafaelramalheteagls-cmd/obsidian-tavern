@@ -15,3 +15,4 @@ export function activate(lines:readonly string[], entries:readonly Entry[]=[cros
   })
 }
 export * from './activation.ts'
+export {compileRegex,regexKey,testRegex,UnsupportedRegex,type LoreRegex} from './regex.ts'

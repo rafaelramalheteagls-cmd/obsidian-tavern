@@ -1,13 +1,28 @@
 import {fallback,type LorebookPin,type LorebookState,type TokenEstimator} from '@tavern/core'
-import {count,limit,meter,resolve,valid} from './projection.ts'
+import {count,limit,meter,resolve,sourceNames,triggerNames,valid,type Matcher,type SourceName} from './projection.ts'
+import {testRegex} from './regex.ts'
 
+export {triggerNames,sourceNames,type SourceName}
+export type LoreTrigger=typeof triggerNames[number]
+export const recursionStepLimit=10
 export type LoreSelection={
   readonly pins:readonly LorebookPin[]
   readonly budget:number
+  // Recursive scanning over admitted content. Off unless enabled; steps are bounded.
+  readonly recursion?:{readonly enabled:boolean;readonly maxSteps:number}
+  // Replaces the built-in default scan depth; book and entry values still take precedence.
+  readonly scanDepth?:number|null
 }
+// One accepted generation on the selected path and the entries it actually placed in the prompt.
+export type LoreEffect={readonly at:number;readonly entries:readonly {readonly entry:string;readonly sticky:boolean}[]}
 export type AuthorizedScan={
   readonly ancestry:readonly string[] // oldest first, already selected, accepted and audience-filtered
   readonly current?:string
+  readonly trigger?:LoreTrigger
+  readonly sources?:Partial<Record<SourceName,string>>
+  readonly effects?:readonly LoreEffect[]
+  readonly position?:number // absolute chat length, for delay, sticky and cooldown; defaults to the scanned count
+  readonly seed?:string // probability and inclusion-group rolls are deterministic for a seed and position
 }
 export type SimulationLine={
   readonly kind:'selected'|'sibling'|'discarded'|'candidate'|'private'|'reasoning'
@@ -16,10 +31,15 @@ export type SimulationLine={
 type Rule=ReturnType<typeof resolve>[number]
 type Placement=NonNullable<Rule['target']>
 type Identity=Pick<Rule,'book'|'revision'|'entry'>
-export type ProposedLoreBlock=Identity & {placement:Placement;content:string;cost:number}
+export type ProposedLoreBlock=Identity & {placement:Placement;content:string;cost:number;order:number}
+export type LoreReason='disabled'|'unsupported'|'trigger-mismatch'|'delayed'|'cooldown'|'recursion-delayed'|'no-match'|
+  'selective-mismatch'|'probability'|'group-lost'|'included'|'budget-excluded'
+export type LoreMatch='constant'|'keyword'|'sticky'|'recursion'
 export type LoreDecision=Identity & {
   pinIndex:number;order:number;placement:Placement|null;cost:number|null
-  reason:'disabled'|'unsupported'|'no-match'|'selective-mismatch'|'included'|'budget-excluded'
+  reason:LoreReason
+  match:LoreMatch|null
+  step:number|null // scan step that activated the entry; 0 is the chat scan, later steps are recursive
   unsupported:Rule['unsupported']
   blocking:Rule['blocking'] // exact field paths that make the entry unsupported
   evidence:Pick<Rule,'constant'|'selective'|'logic'|'caseSensitive'|'whole'|'scanDepth'> & {
@@ -39,74 +59,212 @@ function contains(line:string,key:string,whole:boolean){
   return false
 }
 
-function evaluate(rule:Rule,lines:string[],lower:string[],charge:(units:number)=>void,counter:TokenEstimator):LoreDecision{
-  const {book,revision,entry,index,order,target,unsupported,blocking,content,primary,secondary,
-    constant,selective,logic,caseSensitive,whole,scanDepth}=rule
-  const cost=target?count(counter.message({role:target.role,content})):null
-  valid(cost!==0)
-  const evidence:LoreDecision['evidence']={constant,selective,logic,caseSensitive,whole,scanDepth,
-    primaryMatched:null,secondaryMatches:null,secondaryCount:secondary.length}
-  const decision=(reason:LoreDecision['reason'])=>({book,revision,entry,pinIndex:index,order,
-    placement:target,cost,unsupported,blocking,evidence,reason})
-  if(!rule.enabled)return decision('disabled')
-  if(unsupported)return decision('unsupported')
-  if(constant)return decision('included')
-  const normalize=(text:string)=>caseSensitive?text:text.toLowerCase()
-  const recent=(caseSensitive?lines:lower).slice(Math.max(0,lines.length-scanDepth))
-  const size=recent.reduce((sum,line)=>sum+line.length+1,0)
-  charge(size*(primary.length+secondary.length))
-  const matches=(key:string)=>{
-    const literal=normalize(key.normalize('NFC'))
-    return recent.some(line=>contains(line,literal,whole))
-  }
-  evidence.primaryMatched=primary.some(matches)
-  if(!evidence.primaryMatched)return decision('no-match')
-  if(selective&&secondary.length){
-    const hits=secondary.filter(matches).length
-    evidence.secondaryMatches=hits
-    const any=hits>0,all=hits===secondary.length
-    if(![any,!all,!any,all][logic])return decision('selective-mismatch')
-  }
-  return decision('included')
+// Deterministic roll in [0,1): FNV-1a with a final avalanche. No ambient randomness reaches a plan.
+function roll(...parts:string[]){
+  let hash=0x811c9dc5
+  const text=parts.join('\u0000')
+  for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,0x01000193)}
+  hash^=hash>>>16;hash=Math.imul(hash,0x85ebca6b);hash^=hash>>>13;hash=Math.imul(hash,0xc2b2ae35);hash^=hash>>>16
+  return (hash>>>0)/4294967296
 }
+
+type Corpus={text:string[];lower:string[]}
+type State={rule:Rule;decision:LoreDecision;primary:boolean[];secondary:boolean[];done:boolean;held:boolean;matched:LoreMatch|null}
 
 export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:AuthorizedScan,
   counter:TokenEstimator=fallback):LorePlan{
   const measure=meter()
   valid(selection&&scan&&Array.isArray(scan.ancestry)&&snapshot?.lorebooks&&snapshot.lorebookRevisions)
-  valid(Object.keys(scan).every(key=>key==='ancestry'||key==='current'))
-  valid(Object.keys(selection).every(key=>key==='pins'||key==='budget'))
+  valid(Object.keys(scan).every(key=>['ancestry','current','trigger','sources','effects','position','seed'].includes(key)))
+  valid(Object.keys(selection).every(key=>['pins','budget','recursion','scanDepth'].includes(key)))
   const budget=count(selection.budget)
+  const recursion=selection.recursion
+  valid(recursion===undefined||typeof recursion==='object'&&recursion!==null&&typeof recursion.enabled==='boolean'&&
+    Object.keys(recursion).length===2)
+  const maxSteps=recursion?.enabled?count(recursion.maxSteps):0
+  limit(maxSteps<=recursionStepLimit)
+  const defaultDepth=selection.scanDepth===undefined||selection.scanDepth===null?6:count(selection.scanDepth)
+  limit(defaultDepth<=128)
   limit(scan.ancestry.length+Number(scan.current!==undefined)<=128)
   measure(scan)
-  const sources=scan.current===undefined?[...scan.ancestry]:[...scan.ancestry,scan.current]
-  const lines=sources.map(text=>{
+  valid(scan.trigger===undefined||triggerNames.includes(scan.trigger))
+  valid(scan.seed===undefined||typeof scan.seed==='string')
+  const sources=scan.sources??{}
+  valid(typeof sources==='object'&&sources!==null&&Object.entries(sources).every(([name,text])=>
+    (sourceNames as readonly string[]).includes(name)&&typeof text==='string'))
+  const lines=(scan.current===undefined?[...scan.ancestry]:[...scan.ancestry,scan.current]).map(text=>{
     valid(typeof text==='string')
     limit(text.length<=8192)
     return text.normalize('NFC')
   })
-  const lower=lines.map(line=>line.toLowerCase())
-  const rules=resolve(snapshot,selection.pins,measure)
-  rules.sort((a,b)=>b.order-a.order||a.index-b.index||(a.entry<b.entry?-1:1))
-  let work=0,used=0
-  const spent=new Map<string,number>()
-  const charge=(units:number)=>limit((work+=units)<=32000000)
-  const blocks:ProposedLoreBlock[]=[],trace:LoreDecision[]=[]
-  for(const rule of rules){
-    const decision=evaluate(rule,lines,lower,charge,counter)
-    const {book,revision,entry,cost,placement}=decision
-    if(decision.reason==='included'&&cost!==null&&placement){
-      const bookUsed=spent.get(book)??0
-      if(cost>budget-used||rule.bookBudget!==null&&cost>rule.bookBudget-bookUsed)decision.reason='budget-excluded'
-      else {
-        used+=cost
-        spent.set(book,bookUsed+cost)
-        blocks.push({book,revision,entry,placement,cost,content:rule.content})
-      }
+  const now=scan.position===undefined?lines.length:count(scan.position)
+  valid(now>=lines.length)
+  const seed=(scan.seed??'')+'\u0000'+now
+  // Most recent fresh activation per entry, from accepted generations on this path only.
+  const started=new Map<string,number>()
+  valid(scan.effects===undefined||Array.isArray(scan.effects))
+  limit((scan.effects?.length??0)<=1024)
+  for(const effect of scan.effects??[]){
+    valid(effect&&Number.isSafeInteger(effect.at)&&effect.at>=0&&effect.at<now&&Array.isArray(effect.entries))
+    for(const item of effect.entries){
+      valid(item&&typeof item.entry==='string'&&typeof item.sticky==='boolean')
+      if(!item.sticky&&(started.get(item.entry)??-1)<effect.at)started.set(item.entry,effect.at)
     }
-    trace.push(decision)
   }
-  const plan={budget,used,blocks,trace}
+  const corpus=(texts:string[]):Corpus=>({text:texts,lower:texts.map(line=>line.toLowerCase())})
+  const sourceCorpus=new Map(Object.entries(sources).map(([name,text])=>{
+    limit(text.length<=65536)
+    return [name,corpus([text.normalize('NFC')])]
+  }))
+  const rules=resolve(snapshot,selection.pins,measure,defaultDepth)
+  rules.sort((a,b)=>b.order-a.order||a.index-b.index||(a.entry<b.entry?-1:1))
+  let work=0,regexWork=0,used=0
+  const charge=(units:number)=>limit((work+=units)<=32000000)
+  const chargeRegex=(units:number)=>limit((regexWork+=units)<=64000000)
+  const spent=new Map<string,number>()
+  const blocks:ProposedLoreBlock[]=[]
+  const trigger=scan.trigger??'normal'
+
+  const states:State[]=rules.map(rule=>{
+    const {book,revision,entry,index,order,target,unsupported,blocking,content,secondary,
+      constant,selective,logic,caseSensitive,whole,scanDepth}=rule
+    const cost=target?count(counter.message({role:target.role,content})):null
+    valid(cost!==0)
+    const decision:LoreDecision={book,revision,entry,pinIndex:index,order,placement:target,cost,unsupported,blocking,
+      reason:'no-match',match:null,step:null,
+      evidence:{constant,selective,logic,caseSensitive,whole,scanDepth,primaryMatched:null,secondaryMatches:null,secondaryCount:secondary.length}}
+    const state:State={rule,decision,primary:rule.primary.map(()=>false),secondary:secondary.map(()=>false),done:true,held:false,matched:null}
+    const start=started.get(entry)
+    state.held=rule.sticky>0&&start!==undefined&&now-start<=rule.sticky
+    if(!rule.enabled)decision.reason='disabled'
+    else if(unsupported)decision.reason='unsupported'
+    else if(rule.triggers&&!rule.triggers.includes(trigger))decision.reason='trigger-mismatch'
+    else if(now<rule.delay)decision.reason='delayed'
+    else if(!state.held&&rule.cooldown>0&&start!==undefined&&now-(start+rule.sticky)<=rule.cooldown)decision.reason='cooldown'
+    else state.done=false
+    return state
+  })
+
+  function scanKeys(state:State,lines:Corpus){
+    const {rule}=state
+    const recent=rule.caseSensitive?lines.text:lines.lower
+    const size=recent.reduce((sum,line)=>sum+line.length+1,0)
+    const test=(matcher:Matcher)=>{
+      if(matcher.regex){
+        const regex=matcher.regex
+        return lines.text.some(line=>testRegex(regex,line,chargeRegex))
+      }
+      charge(size)
+      const literal=(rule.caseSensitive?matcher.key:matcher.key.toLowerCase()).normalize('NFC')
+      return recent.some(line=>contains(line,literal,rule.whole))
+    }
+    rule.primary.forEach((matcher,index)=>{if(!state.primary[index])state.primary[index]=test(matcher)})
+    rule.secondary.forEach((matcher,index)=>{if(!state.secondary[index])state.secondary[index]=test(matcher)})
+  }
+  function activation(state:State):LoreMatch|null{
+    const {rule,decision}=state
+    if(state.held)return 'sticky'
+    if(rule.constant)return 'constant'
+    const evidence=decision.evidence
+    evidence.primaryMatched=state.primary.some(Boolean)
+    if(!evidence.primaryMatched){decision.reason='no-match';return null}
+    if(rule.selective&&rule.secondary.length){
+      const hits=state.secondary.filter(Boolean).length
+      evidence.secondaryMatches=hits
+      const any=hits>0,all=hits===rule.secondary.length
+      if(![any,!all,!any,all][rule.logic]){decision.reason='selective-mismatch';return null}
+    }
+    return 'keyword'
+  }
+  const score=(state:State)=>state.primary.filter(Boolean).length+state.secondary.filter(Boolean).length
+
+  // Inclusion groups: one winner per group, including winners from earlier steps.
+  const winners=new Set<string>()
+  function contest(candidates:State[]){
+    const lost=new Set<State>()
+    const names=[...new Set(candidates.flatMap(state=>state.rule.groups))]
+    for(const name of names){
+      const members=candidates.filter(state=>!lost.has(state)&&state.rule.groups.includes(name))
+      if(winners.has(name)){members.forEach(state=>lost.add(state));continue}
+      if(members.length===0)continue
+      let pool=members.filter(state=>state.matched==='sticky')
+      if(!pool.length)pool=members.filter(state=>state.rule.groupOverride).slice(0,1)
+      if(!pool.length){
+        pool=members
+        if(members.some(state=>state.rule.groupScoring)){
+          const best=Math.max(...members.map(score))
+          pool=members.filter(state=>score(state)===best)
+        }
+        if(pool.length>1){
+          const total=pool.reduce((sum,state)=>sum+state.rule.groupWeight,0)
+          let pick=roll(seed,'group',name)*total
+          pool=[pool.find(state=>(pick-=state.rule.groupWeight)<0)??pool[0]!]
+        }
+      }
+      const winner=pool[0]!
+      winners.add(name)
+      for(const state of members)if(state!==winner)lost.add(state)
+    }
+    for(const state of lost){state.decision.reason='group-lost';state.done=true}
+    return candidates.filter(state=>!lost.has(state))
+  }
+  function admit(state:State){
+    const {rule,decision}=state
+    const cost=decision.cost!,bookUsed=spent.get(rule.book)??0
+    state.done=true
+    if(!rule.ignoreBudget&&(cost>budget-used||rule.bookBudget!==null&&cost>rule.bookBudget-bookUsed)){
+      decision.reason='budget-excluded'
+      return false
+    }
+    used+=cost
+    spent.set(rule.book,bookUsed+cost)
+    decision.reason='included'
+    blocks.push({book:rule.book,revision:rule.revision,entry:rule.entry,placement:rule.target!,cost,content:rule.content,order:rule.order})
+    return true
+  }
+
+  let fresh=corpus(lines)
+  for(let step=0;;step++){
+    const candidates:State[]=[]
+    for(const state of states){
+      if(state.done)continue
+      const {rule,decision}=state
+      // Window lines differ per entry; recursion text is shared by every recursive step.
+      if(step===0){
+        const depth=rule.scanDepth
+        scanKeys(state,{text:fresh.text.slice(Math.max(0,fresh.text.length-depth)),lower:fresh.lower.slice(Math.max(0,fresh.lower.length-depth))})
+        for(const name of rule.sources)scanKeys(state,sourceCorpus.get(name)??corpus([]))
+      }else{
+        if(rule.excludeRecursion||!rule.recursive)continue
+        scanKeys(state,fresh)
+      }
+      if(rule.recursionLevel>step){decision.reason='recursion-delayed';continue}
+      const match=activation(state)
+      if(!match)continue
+      if(match!=='sticky'&&rule.probability!==null&&roll(seed,'probability',rule.entry)*100>=rule.probability){
+        decision.reason='probability'
+        state.done=true
+        continue
+      }
+      state.matched=step>0&&match==='keyword'?'recursion':match
+      decision.match=state.matched
+      decision.step=step
+      candidates.push(state)
+    }
+    // Held entries first, then descending order: the same priority the reference uses for its budget.
+    const admitted=contest(candidates).sort((a,b)=>Number(b.held)-Number(a.held)).filter(admit)
+    if(step>=maxSteps)break
+    const feed=admitted.filter(state=>!state.rule.preventRecursion&&state.rule.recursive).map(state=>state.rule.content.normalize('NFC'))
+    limit(feed.reduce((sum,text)=>sum+text.length,0)<=262144)
+    const pending=states.some(state=>!state.done&&state.rule.recursionLevel>step&&!state.rule.excludeRecursion&&state.rule.recursive)
+    if(!feed.length&&!pending)break
+    fresh=corpus(feed)
+  }
+  for(const state of states)if(state.decision.reason!=='included'&&state.decision.reason!=='budget-excluded'){
+    state.decision.match=null
+    state.decision.step=null
+  }
+  const plan={budget,used,blocks,trace:states.map(state=>state.decision)}
   limit(new TextEncoder().encode(JSON.stringify(plan)).length<=2*1024*1024)
   return plan
 }
@@ -125,4 +283,10 @@ export function simulateLore(snapshot:LorebookState,selection:LoreSelection,fixt
     else valid(['sibling','discarded','candidate','private','reasoning'].includes(line.kind))
   }
   return planLore(snapshot,selection,current===undefined?{ancestry}:{ancestry,current},counter)
+}
+
+
+/** Runtime status of each saved entry in one revision: supported, or the exact fields that keep it inactive. */
+export function entryStatus(snapshot:LorebookState,pin:LorebookPin){
+  return resolve(snapshot,[pin],meter()).map(({entry,unsupported,blocking})=>({entry,unsupported,blocking}))
 }

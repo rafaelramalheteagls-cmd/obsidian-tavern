@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import {studioDialects,studioPositions,studioRoles,type StudioBinding,type StudioCatalog,type StudioDialect,type StudioEditor,
-  type StudioEntry,type StudioExport,type StudioNotice,type StudioReview,type StudioSummary,type StudioTarget} from '@tavern/contracts'
+import {defaultStudioLoreSettings,studioDialects,studioPositions,studioRoles,studioSources,studioTriggers,type StudioBinding,type StudioCatalog,
+  type StudioDialect,type StudioEditor,type StudioEntry,type StudioExport,type StudioLoreSettings,type StudioNotice,type StudioReview,
+  type StudioRules,type StudioSummary,type StudioTarget} from '@tavern/contracts'
 import {api,RequestError} from './api.ts'
 import type {Translator} from './workspace.tsx'
 import './lorebook-studio.css'
@@ -47,9 +48,103 @@ function Diagnostics({items,t}:{items:StudioNotice[];t:Translator}){
   </details>
 }
 function Metadata({value,t}:{value:Record<string,unknown>;t:Translator}){
-  return <details><summary>{t('Advanced metadata (inert)','Metadados avançados (inativos)')}</summary><pre>{JSON.stringify(value,null,2)}</pre></details>
+  return <details><summary>{t('Preserved metadata','Metadados preservados')}</summary><pre>{JSON.stringify(value,null,2)}</pre></details>
 }
-function Entry({entry,change,t}:{entry:StudioEntry;change:(patch:Partial<StudioEntry>)=>void;t:Translator}){
+type Status=StudioEditor['runtime'][string]
+function RuntimeStatus({status,t}:{status:Status|undefined;t:Translator}){
+  if(!status)return null
+  if(!status.unsupported)return <small>{t('Saved entry: active rules','Entrada salva: regras ativas')}</small>
+  const kinds={placement:t('placement','posicionamento'),regex:t('regular expression','expressão regular'),
+    metadata:t('unknown metadata','metadados desconhecidos'),rule:t('advanced rule','regra avançada')}
+  return <small role="note">{t('Saved entry stays inactive','Entrada salva permanece inativa')} ({kinds[status.unsupported]}):
+    {' '}{status.blocking.map((path,index)=><code key={path}>{index?', ':''}{path}</code>)}</small>
+}
+const optionalNumber=(value:string)=>value===''?null:Number(value)
+function Rules({entry,change,dialect,t}:{entry:StudioEntry;change:(patch:Partial<StudioEntry>)=>void;dialect:StudioDialect;t:Translator}){
+  const rules=entry.rules??{}
+  const set=(patch:Partial<StudioRules>)=>change({rules:{...rules,...patch}})
+  const check=(key:'groupOverride'|'excludeRecursion'|'preventRecursion'|'ignoreBudget'|'useProbability'|typeof studioSources[number],label:string)=>
+    <label className="loreCheck"><input type="checkbox" checked={rules[key]===true} onChange={event=>set({[key]:event.target.checked})}/>{label}</label>
+  const inherit=(key:'caseSensitive'|'matchWholeWords'|'useGroupScoring',label:string)=><label>{label}
+    <select value={rules[key]===undefined||rules[key]===null?'':String(rules[key])}
+      onChange={event=>set({[key]:event.target.value===''?null:event.target.value==='true'})}>
+      <option value="">{t('Use default','Usar padrão')}</option><option value="true">{t('Yes','Sim')}</option><option value="false">{t('No','Não')}</option>
+    </select></label>
+  const nullable=(key:'scanDepth'|'sticky'|'cooldown'|'delay',label:string,max:number)=><label>{label}
+    <input type="number" min={0} max={max} step={1} value={rules[key]??''} placeholder={t('Default','Padrão')}
+      onChange={event=>set({[key]:optionalNumber(event.target.value)})}/></label>
+  const triggers=rules.triggers??[]
+  const triggerNames=[t('Normal','Normal'),t('Continue','Continuar'),t('Impersonate','Interpretar usuário'),t('Swipe','Alternativa'),
+    t('Regenerate','Regenerar'),t('Quiet','Silenciosa')]
+  const sourceNames=[t('Persona description','Descrição da persona'),t('Character description','Descrição do personagem'),
+    t('Character personality','Personalidade do personagem'),t('Character depth prompt','Prompt de profundidade do personagem'),
+    t('Scenario','Cenário'),t('Creator notes','Notas do criador')]
+  const logic=[t('Any secondary (AND ANY)','Qualquer secundária (AND ANY)'),t('Not all secondary (NOT ALL)','Nem todas as secundárias (NOT ALL)'),
+    t('No secondary (NOT ANY)','Nenhuma secundária (NOT ANY)'),t('All secondary (AND ALL)','Todas as secundárias (AND ALL)')]
+  const recursionLevel=rules.delayUntilRecursion===true?1:rules.delayUntilRecursion===false||rules.delayUntilRecursion===undefined?0:rules.delayUntilRecursion
+  return <details className="loreAdvanced"><summary>{t('Advanced activation','Ativação avançada')}</summary>
+    <p>{t('Keys written as /pattern/flags are regular expressions, checked in linear time. Other keys match literally.',
+      'Chaves no formato /padrão/flags são expressões regulares, verificadas em tempo linear. As demais correspondem literalmente.')}</p>
+    {dialect==='card-v3'&&<label className="loreCheck"><input type="checkbox" checked={entry.useRegex===true}
+      onChange={event=>change({useRegex:event.target.checked})}/>{t('Treat every key as a regular expression','Tratar todas as chaves como expressões regulares')}</label>}
+    <fieldset className="loreGroup"><legend>{t('Matching','Correspondência')}</legend><div className="loreFields">
+      <label>{t('Secondary logic','Lógica secundária')}<select value={rules.selectiveLogic??0}
+        onChange={event=>set({selectiveLogic:Number(event.target.value)})}>{logic.map((label,index)=><option key={index} value={index}>{label}</option>)}</select></label>
+      {inherit('caseSensitive',t('Case sensitive','Diferenciar maiúsculas'))}{inherit('matchWholeWords',t('Whole words','Palavras inteiras'))}
+      {nullable('scanDepth',t('Scan depth (messages)','Profundidade de busca (mensagens)'),128)}</div>
+      <p>{t('Also scan','Buscar também em')}</p><div className="loreFields">{studioSources.map((key,index)=><span key={key}>{check(key,sourceNames[index]!)}</span>)}</div>
+      <p>{t('Generation types (none selected means all)','Tipos de geração (nenhum marcado significa todos)')}</p>
+      <div className="loreFields">{studioTriggers.map((key,index)=><label key={key} className="loreCheck"><input type="checkbox" checked={triggers.includes(key)}
+        onChange={event=>set({triggers:event.target.checked?[...triggers,key]:triggers.filter(item=>item!==key)})}/>{triggerNames[index]}</label>)}</div>
+    </fieldset>
+    <fieldset className="loreGroup"><legend>{t('Chance and groups','Chance e grupos')}</legend><div className="loreFields">
+      {check('useProbability',t('Use probability','Usar probabilidade'))}
+      <label>{t('Probability (%)','Probabilidade (%)')}<input type="number" min={0} max={100} value={rules.probability??100}
+        onChange={event=>set({probability:event.target.value===''?100:Number(event.target.value)})}/></label>
+      <label>{t('Inclusion groups (comma-separated)','Grupos de inclusão (separados por vírgula)')}<input value={rules.group??''} maxLength={1024}
+        onChange={event=>set({group:event.target.value})}/></label>
+      <label>{t('Group weight','Peso no grupo')}<input type="number" min={0} value={rules.groupWeight??100}
+        onChange={event=>set({groupWeight:event.target.value===''?100:Number(event.target.value)})}/></label>
+      {check('groupOverride',t('Prioritize in group','Priorizar no grupo'))}{inherit('useGroupScoring',t('Group scoring','Pontuação do grupo'))}</div>
+    </fieldset>
+    <fieldset className="loreGroup"><legend>{t('Timing, recursion and budget','Tempo, recursão e orçamento')}</legend><div className="loreFields">
+      {nullable('sticky',t('Sticky (messages)','Persistência (mensagens)'),100000)}{nullable('cooldown',t('Cooldown (messages)','Recarga (mensagens)'),100000)}
+      {nullable('delay',t('Delay (messages)','Atraso (mensagens)'),100000)}
+      <label>{t('Only from recursion level (0 = off)','Só a partir do nível de recursão (0 = desligado)')}<input type="number" min={0} max={10} value={recursionLevel}
+        onChange={event=>set({delayUntilRecursion:event.target.value===''?0:Number(event.target.value)})}/></label>
+      {check('excludeRecursion',t('Cannot be activated by recursion','Não pode ser ativada por recursão'))}
+      {check('preventRecursion',t('Does not trigger recursion','Não dispara recursão'))}
+      {check('ignoreBudget',t('Ignore lore budget','Ignorar orçamento de lore'))}</div>
+    </fieldset>
+  </details>
+}
+function RuntimeSettings({value,set,t}:{value:StudioLoreSettings;set:(next:StudioLoreSettings)=>void;t:Translator}){
+  const {budget,recursion}=value
+  const integer=(text:string,fallback:number)=>text===''?fallback:Math.max(0,Math.trunc(Number(text)))
+  return <details className="loreAdvanced"><summary>{t('Runtime settings: budget, depth and recursion','Configurações de execução: orçamento, profundidade e recursão')}</summary>
+    <div className="loreFields">
+      <label>{t('Budget type','Tipo de orçamento')}<select value={budget.kind} onChange={event=>set({...value,budget:event.target.value==='percent'?
+        {kind:'percent',percent:25,cap:0}:{kind:'tokens',tokens:512}})}>
+        <option value="tokens">{t('Fixed tokens','Tokens fixos')}</option><option value="percent">{t('Share of available context','Parte do contexto disponível')}</option>
+      </select></label>
+      {budget.kind==='tokens'?<label>{t('Lore budget (tokens)','Orçamento de lore (tokens)')}<input type="number" min={0} max={65536} value={budget.tokens}
+        onChange={event=>set({...value,budget:{kind:'tokens',tokens:integer(event.target.value,0)}})}/></label>:<>
+        <label>{t('Share of available context (%)','Parte do contexto disponível (%)')}<input type="number" min={0} max={100} value={budget.percent}
+          onChange={event=>set({...value,budget:{...budget,percent:Math.min(100,integer(event.target.value,0))}})}/></label>
+        <label>{t('Token cap (0 = none)','Limite de tokens (0 = nenhum)')}<input type="number" min={0} max={65536} value={budget.cap}
+          onChange={event=>set({...value,budget:{...budget,cap:integer(event.target.value,0)}})}/></label></>}
+      <label>{t('Default scan depth (messages)','Profundidade de busca padrão (mensagens)')}<input type="number" min={0} max={128}
+        value={value.scanDepth??''} placeholder="6" onChange={event=>set({...value,scanDepth:event.target.value===''?null:Math.min(128,integer(event.target.value,0))})}/></label>
+      <label className="loreCheck"><input type="checkbox" checked={recursion.enabled}
+        onChange={event=>set({...value,recursion:{enabled:event.target.checked,maxSteps:Math.max(1,recursion.maxSteps)}})}/>{t('Recursive scanning','Busca recursiva')}</label>
+      <label>{t('Maximum recursion steps','Máximo de passos de recursão')}<input type="number" min={1} max={10} value={recursion.maxSteps} disabled={!recursion.enabled}
+        onChange={event=>set({...value,recursion:{...recursion,maxSteps:Math.min(10,Math.max(1,integer(event.target.value,1)))}})}/></label>
+    </div>
+    <p>{t('Budget never exceeds the prompt input left after output. Book and entry scan depths take precedence.',
+      'O orçamento nunca excede a entrada disponível após a saída. Profundidades do livro e da entrada têm precedência.')}</p>
+  </details>
+}
+function Entry({entry,change,dialect,t}:{entry:StudioEntry;change:(patch:Partial<StudioEntry>)=>void;dialect:StudioDialect;t:Translator}){
   const flag=(key:'enabled'|'constant'|'selective',label:string)=><label>{label}
     <select value={entry[key]===undefined?'':String(entry[key])} onChange={event=>change({[key]:event.target.value===''?undefined:event.target.value==='true'})}>
       <option value="">{t('Unspecified','Não definido')}</option><option value="true">{t('Yes','Sim')}</option><option value="false">{t('No','Não')}</option>
@@ -74,6 +169,7 @@ function Entry({entry,change,t}:{entry:StudioEntry;change:(patch:Partial<StudioE
       <label>{t('Role','Papel')}<select value={entry.role??''} onChange={event=>change({role:(event.target.value||undefined) as StudioEntry['role']})}>
         <option value="">{t('Unspecified','Não definido')}</option>{studioRoles.map((item,index)=><option key={item} value={item}>{roles[index]}</option>)}</select></label>
       {number('depth',t('Depth','Profundidade'))}</div>
+    <Rules entry={entry} change={change} dialect={dialect} t={t}/>
   </>
 }
 
@@ -219,7 +315,8 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   }
   const savePins=(runtime?:boolean)=>run(async()=>{
     if(!binding||!bindingTarget)return
-    const saved=await api<StudioBinding>(path+'binding',{...bindingTarget,expectedRevision:binding.revision,pins:binding.pins,runtime})
+    const saved=await api<StudioBinding>(path+'binding',{...bindingTarget,expectedRevision:binding.revision,pins:binding.pins,runtime,
+      ...(bindingTarget.kind==='session'?{settings:binding.settings??defaultStudioLoreSettings}:{})})
     setBinding(saved);setDirty(false);setStatus(t('Bindings saved.','Vínculos salvos.'))
     if(mounted.current&&bindingTarget.kind==='session'&&saved.revision!==binding.revision)await sessionSaved(bindingTarget.id)
     if(mounted.current)await refresh()
@@ -292,6 +389,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
               return <li key={key}>
                 <div className="loreActions"><button className="outline loreEntryName" type="button" aria-expanded={expanded===key} aria-controls={'lore-'+key}
                   onClick={()=>setExpanded(expanded===key?'':key)}>{name}</button>
+                  <RuntimeStatus status={editor?.runtime[key]} t={t}/>
                   {!readOnly&&<><button className="outline" type="button" disabled={busy||index===0} aria-label={t('Move up','Mover para cima')+' '+name}
                     onClick={()=>update(move(draft.entries,index,-1))}>↑</button>
                     <button className="outline" type="button" disabled={busy||index===draft.entries.length-1} aria-label={t('Move down','Mover para baixo')+' '+name}
@@ -299,7 +397,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
                     <button className="outline" type="button" disabled={busy} aria-label={t('Remove','Remover')+' '+name}
                       onClick={()=>update(draft.entries.filter(item=>item.key!==key))}>{t('Remove','Remover')}</button></>}</div>
                 <div id={'lore-'+key} hidden={expanded!==key}>{expanded===key&&<>
-                  <fieldset disabled={busy||readOnly}><Entry entry={value} t={t} change={patch=>
+                  <fieldset disabled={busy||readOnly}><Entry entry={value} t={t} dialect={editor?.dialect??'sillytavern-1.19.1'} change={patch=>
                     update(draft.entries.map(item=>item.key===key?{...item,value:{...value,...patch}}:item))}/></fieldset>
                   {advanced&&<Metadata value={advanced} t={t}/>}</>}</div>
               </li>
@@ -378,6 +476,8 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
               <button type="button" className="outline" disabled={dirty||!binding.pins.length} onClick={()=>void savePins(!binding.runtime)}>
                 {binding.runtime?t('Disable runtime lore','Desativar lore na geração'):t('Enable runtime lore','Ativar lore na geração')}
               </button>
+              <RuntimeSettings value={binding.settings??defaultStudioLoreSettings} t={t}
+                set={settings=>{setBinding({...binding,settings});setDirty(true)}}/>
             </section>}
             <ol className="lorePins">{binding.pins.map((item,index)=>{
               const book=books.find(book=>book.id===item.book),name=title(book?.name,t)

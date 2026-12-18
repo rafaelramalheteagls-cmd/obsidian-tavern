@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
-import {validManualMemoryText} from '@tavern/core'
+import {loreBudgetLimit,validLoreSettings,validManualMemoryText} from '@tavern/core'
 import {readMemoryHead,readMemoryWindow} from './memory-window.ts'
 
 type Table = keyof State
@@ -43,6 +43,8 @@ function validate(old: State, s: State) {
     if(config.loreConsent!==undefined)ensure(prior&&config.lorebooks?.length&&
       encode(prior.lorebooks)===encode(config.lorebooks)&&
       (config.loreConsent===id||config.loreConsent===prior.loreConsent),'invalid-lorebook-binding')
+    if(!old.sessionConfigurations[id]&&config.loreSettings!==undefined)
+      ensure(validLoreSettings(config.loreSettings),'invalid-lorebook-binding')
     if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){
       const memory=config.manualMemory
       ensure(prior&&memory&&typeof memory==='object'&&Object.keys(memory).length===4&&
@@ -87,11 +89,14 @@ function validate(old: State, s: State) {
     if(a.lorePlan!==undefined){
       const plan=a.lorePlan,config=s.sessionConfigurations[a.configuration??'']
       ensure(config?.loreConsent&&plan?.runtime?.consent===config.loreConsent&&Object.keys(plan).length===3&&
-        Object.keys(plan.runtime).length===5&&encode(plan.runtime.pins)===encode(config.lorebooks)&&
+        (Object.keys(plan.runtime).length===5||Object.keys(plan.runtime).length===6&&validLoreSettings(plan.runtime.settings))&&
+        encode(plan.runtime.pins)===encode(config.lorebooks)&&
         a.mode!=='impersonate'&&!a.completeTrackers&&/^[a-f0-9]{64}$/.test(plan.digest)&&/^[a-f0-9]{64}$/.test(plan.payload)&&
         (!a.compilation||a.compilation.planDigest===plan.digest)&&(!a.modelPlan||a.modelPlan.digest===plan.digest)&&
-        (!a.manualMemoryPlan||a.manualMemoryPlan.digest===plan.digest)&&plan.runtime.budget===512&&
-        Number.isSafeInteger(plan.runtime.used)&&plan.runtime.used>=0&&plan.runtime.used<=512&&
+        (!a.manualMemoryPlan||a.manualMemoryPlan.digest===plan.digest)&&
+        Number.isSafeInteger(plan.runtime.budget)&&plan.runtime.budget>=0&&plan.runtime.budget<=loreBudgetLimit&&
+        (Object.keys(plan.runtime).length===6||plan.runtime.budget===512)&&
+        Number.isSafeInteger(plan.runtime.used)&&plan.runtime.used>=0&&
         Array.isArray(plan.runtime.decisions)&&plan.runtime.decisions.length<=1024&&plan.runtime.decisions.every(row=>
           validLoreDecision(row)&&config.lorebooks?.some(pin=>pin.book===row.book&&pin.revision===row.revision)&&
           (row.final==='included'?Number.isSafeInteger(row.position)&&row.position!>=0:row.position===null)),

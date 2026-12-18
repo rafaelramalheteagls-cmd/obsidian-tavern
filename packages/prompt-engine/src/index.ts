@@ -54,8 +54,15 @@ export function compile(r:Request) {
   }
   inject('before-character')
   const lastCard=r.order.findLastIndex(id=>id==='identity'||id.startsWith('card/')&&id!=='card/firstMessage'&&id!=='card/postHistoryInstructions')
+  // Example-message entries wrap the examples module; without one they follow the after-character entries.
+  const examples=r.order.includes('card/exampleDialogue')&&definitions.get('card/exampleDialogue')?.enabled!==false
+  const afterCharacter=()=>{
+    inject('after-character')
+    if(!examples){inject('examples-start');inject('examples-end')}
+  }
   r.order.forEach((id,index)=>{
-    if(index===lastCard+1)inject('after-character')
+    if(index===lastCard+1)afterCharacter()
+    if(examples&&id==='card/exampleDialogue')inject('examples-start')
     const m = definitions.get(id)
     ensure(m,'missing-module')
     const reason = m.enabled === false ? 'disabled' : m.modes?.length && !m.modes.includes(r.mode) ? 'mode' : ''
@@ -66,8 +73,9 @@ export function compile(r:Request) {
     ensure(Number.isSafeInteger(m.depth ?? 0) && (m.depth ?? 0)>=0,'invalid-depth')
     add({id,role:m.role,content:expand(m.template,r.values),index,place:m.place,
       required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0})
+    if(examples&&id==='card/exampleDialogue')inject('examples-end')
   })
-  if(lastCard===r.order.length-1)inject('after-character')
+  if(lastCard===r.order.length-1)afterCharacter()
   inject('at-depth')
   r.history.forEach((m,index)=>add({id:'turn/'+m.id,role:m.role,content:m.text,index,place:'history',
     required:index === r.history.length-1,priority:50,order:0,depth:0}))

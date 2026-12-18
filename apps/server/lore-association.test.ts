@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest'
+import {defaultLoreSettings} from '@tavern/core'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {MemoryRepository,SqliteRepository} from '@tavern/database'
@@ -55,7 +56,7 @@ test('import offers the embedded book, honors opt-out and pins it once on explic
 
   // Existing sessions keep their configuration; runtime lore is never enabled implicitly.
   expect(JSON.stringify(repo.read())).toBe(story)
-  expect(studio.binding({kind:'session',id:session})).toEqual({revision:expect.any(String),pins:[]})
+  expect(studio.binding({kind:'session',id:session})).toEqual({revision:expect.any(String),pins:[],settings:defaultLoreSettings})
 })
 
 for(const kind of ['memory','sqlite'] as const)test('a failed commit rolls back both the character and the new book, '+kind,async()=>{

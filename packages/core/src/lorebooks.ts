@@ -6,8 +6,37 @@ export const lorebookBindingLimit=32
 export const lorebookDialects=['sillytavern-1.19.1','card-v2','card-v3'] as const
 export type LorebookDialect=(typeof lorebookDialects)[number]
 export type LorebookPin={book:string;revision:string}
+// Session runtime settings. The default reproduces the original fixed 512-token budget without recursion.
+export type LoreSettings={
+  budget:{kind:'tokens';tokens:number}|{kind:'percent';percent:number;cap:number} // cap 0 means none
+  scanDepth:number|null // null keeps the built-in default (6); book and entry values take precedence
+  recursion:{enabled:boolean;maxSteps:number}
+}
+export const loreBudgetLimit=65536
+export const loreRecursionLimit=10
+export const defaultLoreSettings:LoreSettings={budget:{kind:'tokens',tokens:512},scanDepth:null,recursion:{enabled:false,maxSteps:3}}
+const natural=(value:unknown,max:number):value is number=>Number.isSafeInteger(value)&&(value as number)>=0&&(value as number)<=max
+const shaped=(value:unknown,keys:string[]):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value)&&
+  Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key))
+export function validLoreSettings(value:unknown):value is LoreSettings{
+  if(!shaped(value,['budget','scanDepth','recursion']))return false
+  const {budget,scanDepth,recursion}=value
+  return (shaped(budget,['kind','tokens'])&&budget.kind==='tokens'&&natural(budget.tokens,loreBudgetLimit)||
+    shaped(budget,['kind','percent','cap'])&&budget.kind==='percent'&&natural(budget.percent,100)&&natural(budget.cap,loreBudgetLimit))&&
+    (scanDepth===null||natural(scanDepth,128))&&shaped(recursion,['enabled','maxSteps'])&&typeof recursion.enabled==='boolean'&&
+    natural(recursion.maxSteps,loreRecursionLimit)&&(!recursion.enabled||recursion.maxSteps>0)
+}
+/** Lore budget in tokens for the prompt input that remains after output and margin. Never exceeds that input. */
+export function loreBudget(settings:LoreSettings|undefined,available:number){
+  const budget=(settings??defaultLoreSettings).budget
+  const room=Math.max(0,Math.floor(available))
+  if(budget.kind==='tokens')return Math.min(budget.tokens,room)
+  const share=Math.floor(room*budget.percent/100)
+  return budget.cap>0?Math.min(share,budget.cap):share
+}
 export type RuntimeLore={
   consent:string;pins:LorebookPin[];budget:number;used:number
+  settings?:LoreSettings
   decisions:(LorebookPin & {entry:string;match:string;unsupported:string|null;reason:string;final:string;cost:number|null;order:number
     placement:{position:string;role:string;depth:number|null}|null;position:number|null})[]
 }

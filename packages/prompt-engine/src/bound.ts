@@ -35,6 +35,8 @@ type Request={
   readonly trackerRepair?:NexusRecoveryPlan
   readonly historyIds?:readonly string[];readonly budgetConfig?:BudgetConfig
   readonly runtimeLore?:ReadonlyMap<Message,string>
+  // Runtime lorebook entries placed at a chat depth, in emission order.
+  readonly runtimeDepth?:readonly {readonly id:string;readonly message:Message;readonly depth:number}[]
   readonly manualMemory?:ManualMemoryInput
 }
 
@@ -186,9 +188,19 @@ export function compileBound(request:Request):BoundResult {
     mode==='continue'&&!nudge&&!activation.outputs.some(item=>item.stage==='continuation')?
     'Continue the final reply without repeating it.':mode==='impersonate'&&!impersonation&&!activation.ordered.some(module=>module.id==='obs-X01')?
       'Draft only the next message in the user persona’s voice.':null
+  const presetDepth=depth.length
+  for(const [index,item] of (request.runtimeDepth??[]).entries()){
+    if(definitions.has(item.id))report('duplicate-block','blocked')
+    const line:BoundTrace={id:item.id,source:'worldInfoDepth',sourceRole:item.message.role,effectiveRole:item.message.role,
+      reason:item.depth>n?'clamped':'included',position:null,depth:item.depth,cost:0,placement:'depth',
+      boundary:Math.max(0,n-item.depth),injectionOrder:100}
+    trace.push(line)
+    depth.push({line,message:item.message,boundary:line.boundary!,order:100,index:presetDepth+index+1048576})
+  }
   // A depth boundary is measured in original turns plus the locked prefix. Injections never shift its index.
   depth.sort((a,b)=>a.boundary-b.boundary||a.order-b.order||a.index-b.index)
-  if(binding.strategy==='compatibility'&&depth.some((item,index)=>index>0&&depth[index-1]?.boundary===item.boundary)){
+  const presetInjections=depth.filter(item=>item.line.source!=='worldInfoDepth')
+  if(binding.strategy==='compatibility'&&presetInjections.some((item,index)=>index>0&&presetInjections[index-1]?.boundary===item.boundary)){
     report('compatibility-depth-ties','limited')
   }
   const messages:Message[]=[]
@@ -201,7 +213,7 @@ export function compileBound(request:Request):BoundResult {
     if(activeOutputs.has(line.id)||module?.tracker||module?.diegetic||module?.category==='generation-mode'||line.id.startsWith('protocol/'))
       return {id:line.id,category:'protocol'}
     if(slot==='personaDescription')return {id:line.id,category:'persona'}
-    if(slot==='worldInfoBefore'||slot==='worldInfoAfter')return {id:line.id,category:'lorebook',optional:'lorebook'}
+    if(slot==='worldInfoBefore'||slot==='worldInfoAfter'||slot==='worldInfoDepth')return {id:line.id,category:'lorebook',optional:'lorebook'}
     if(slot==='dialogueExamples')return {id:line.id,category:'character',optional:'examples'}
     if(slot==='charDescription'||slot==='charPersonality'||slot==='scenario')return {id:line.id,category:'character'}
     const eligible=module?.budgetOptional===true&&budgetOptionalModule(revision,module)

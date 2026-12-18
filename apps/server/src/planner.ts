@@ -83,7 +83,9 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const actual=specialized?settings!:undefined
   const memory=context.manualMemory
   const provenance=manualMemoryMetadata(memory)
-  const runtime=runtimePlan(context,actual?.estimator??estimator)
+  const margin=actual?.margin??128
+  const runtime=runtimePlan(context,actual?.estimator??estimator,
+    Math.min((actual?.contextLimit??contextLimit)-(actual?.output??output)-margin,settings?.inputCeiling??Infinity))
   const length=context.history.length+Number(!!context.prefix)
   // Adaptive trimming can remove whole turns. Only target boundaries guaranteed to survive it.
   const policy=actual?.budgetConfig?.policy
@@ -93,7 +95,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     .map(({id,placement,content})=>({id,...placement,content}))
   const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,
     prefix:context.prefix,contextLimit:actual?.contextLimit??contextLimit,output:actual?.output??output,
-    estimator:actual?.estimator??estimator,margin:actual?.margin??128,retainAll:specialized,
+    estimator:actual?.estimator??estimator,margin,retainAll:specialized,
     ...(memory?{manualMemory:memory}:{}),
     ...((runtime||memory?.reason==='included')&&settings?.inputCeiling!==undefined?{inputCeiling:settings.inputCeiling}:{})})
   if(actual){

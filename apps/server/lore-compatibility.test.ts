@@ -51,7 +51,7 @@ test('reported five-entry default shape matches keywords instead of failing as u
   expect(simulate(4096,'nothing relevant').trace.every(item=>item.reason==='no-match')).toBe(true)
 })
 
-test('active unsupported semantics stay excluded and name their exact blocking fields',()=>{
+test('genuinely unsupported semantics stay excluded and name their exact blocking fields',()=>{
   const active:object[]=[{vectorized:true},{automationId:'run-1'},{characterFilter:{isExclude:true,names:['someone'],tags:[]}},
     {position:4,role:null},{sticky:2,outletName:'elsewhere'}]
   const {simulate,preview}=imported(book(index=>active[index]!))
@@ -62,13 +62,15 @@ test('active unsupported semantics stay excluded and name their exact blocking f
     ['unsupported','metadata',['unmapped/automationId']],
     ['unsupported','metadata',['unmapped/characterFilter']],
     ['unsupported','metadata',['unmapped/role']],
-    ['unsupported','metadata',['unmapped/outletName','settings/sticky']]])
+    ['unsupported','metadata',['unmapped/outletName']]])
   const neutral={sticky:0,cooldown:0,delay:0,useProbability:false,probability:5,useGroupScoring:false,
     extensions:{position:0,depth:4}}
   expect(imported(book(()=>neutral)).simulate(4096).included).toBe(5)
-  expect(imported(book(()=>({useProbability:true,probability:5}))).simulate(4096).trace[0]?.blocking).toEqual(['settings/probability'])
-  expect(imported(book(()=>({group:'g',useGroupScoring:false}))).simulate(4096).trace[0]?.blocking)
-    .toEqual(['settings/group','settings/useGroupScoring'])
+  // Probability, groups and timed effects are runtime rules now, not blockers.
+  expect(imported(book(()=>({useProbability:true,probability:5}))).simulate(4096).trace.map(item=>[item.reason,item.blocking]))
+    .toContainEqual(['probability',[]])
+  expect(imported(book(()=>({group:'g',useGroupScoring:false}))).simulate(4096).trace.map(item=>item.reason).sort())
+    .toEqual(['group-lost','group-lost','group-lost','group-lost','included'])
 })
 
 test('imported defaults survive edit and export round trip unchanged',()=>{
