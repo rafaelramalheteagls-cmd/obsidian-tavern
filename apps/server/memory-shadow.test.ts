@@ -101,7 +101,7 @@ test.each([false,true])('raw request bytes unchanged, manual memory retained and
   const provider=await mock()
   const snapshots:string[][]=[]
   try{
-    for(const enabled of [false,true]){
+    for(const [enabled,catalog] of [[false,false],[true,false],[true,true]] as const){
       const dir=root(),{repo,app,branch}=prepare(dir,bound)
       const host=await openLocal(repo,provider.gateway,false,dir)
       const count=provider.bodies.length
@@ -109,7 +109,7 @@ test.each([false,true])('raw request bytes unchanged, manual memory retained and
         const {call}=await pair(host)
         const report=async(query='')=>result<MemoryShadowReport>(await call('inspect/memory-shadow',{branch,query}))
         expect(await report()).toMatchObject({enabled:false,reason:'disabled',evidence:[]})
-        if(enabled)await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true}))
+        if(enabled)await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true,memoryCatalog:catalog}))
         for(const [step,reply] of [bound?ompFixture():'Mira is at East platform. Mira holds the copper lantern.','Mira is at The quay.'].entries()){
           provider.reply(reply)
           const response=await call('generate',{key:'00000000-0000-4000-a000-00000000000'+step,guard:app.view(branch).guard,mode:'normal',text:'The tide turns.'})
@@ -120,6 +120,9 @@ test.each([false,true])('raw request bytes unchanged, manual memory retained and
             expect(found.elapsedMs).toBeGreaterThan(0)
           }
           expect(existsSync(join(dir,file))).toBe(enabled)
+          const checked=await result(await call('inspect/memory-catalog',{branch}))
+          expect(checked).toMatchObject(catalog?{status:'ready',count:step+1}:{status:'disabled'})
+          expect(existsSync(join(dir,'memory-catalog.sqlite'))).toBe(catalog)
         }
         expect(provider.bodies.slice(count)).toHaveLength(2)
         expect(provider.bodies.slice(count).every(body=>body.includes(manual)&&!body.includes('PRIVATE_CARD_61')&&!body.includes('PRIVATE_REASONING_84'))).toBe(true)
@@ -131,7 +134,29 @@ test.each([false,true])('raw request bytes unchanged, manual memory retained and
       }finally{await host.close()}
     }
     expect(snapshots[0]).toEqual(snapshots[1])
+    expect(snapshots[0]).toEqual(snapshots[2])
   }finally{await provider.close()}
+})
+
+test('an unsupported catalog does not fail generation or overwrite the derived file',async()=>{
+  const dir=root(),{repo,app,branch}=prepare(dir,false),provider=await mock()
+  const file=join(dir,'memory-catalog.sqlite')
+  const db=new DatabaseSync(file)
+  db.exec('PRAGMA application_id=123; PRAGMA user_version=9; CREATE TABLE future(id INTEGER PRIMARY KEY)')
+  db.close()
+  const host=await openLocal(repo,provider.gateway,false,dir)
+  try{
+    const {call}=await pair(host)
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true,memoryCatalog:true}))
+    expect(await result(await call('inspect/memory-catalog',{branch}))).toMatchObject({status:'unavailable'})
+    provider.reply('Mira is at the station.')
+    const generated=await call('generate',{key:'00000000-0000-4000-a000-000000000001',guard:app.view(branch).guard,mode:'normal',text:'The tide turns.'})
+    expect(await generated.text()).toContain('"status":"accepted"')
+    expect(await result(await call('inspect/memory-catalog',{branch}))).toMatchObject({status:'unavailable'})
+    expect(provider.bodies).toHaveLength(1)
+    const unchanged=new DatabaseSync(file,{readOnly:true})
+    try{expect(unchanged.prepare('PRAGMA application_id').get()?.application_id).toBe(123)}finally{unchanged.close()}
+  }finally{await host.close();await provider.close()}
 })
 
 test('native HTTP lifecycle reprojects selected ancestry, handles cancellations and never expands character scope',async()=>{

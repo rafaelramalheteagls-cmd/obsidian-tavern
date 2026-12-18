@@ -17,6 +17,8 @@ Shadow mode is off by default. The local Inspector shows narrative evidence with
 
 Accepted limits include a window of 256 assistant revisions per branch and support for individual characters only. The pilot has no embeddings or long-term consolidation. Free-form prose filters cannot guarantee confidentiality.
 
+R&D-015 adds a separate, opt-in persistent catalog of canonical revision references for single-character sessions. It does not change evidence retrieval, the 256-revision window, manual memory or provider payloads. The catalog can be verified or rebuilt from the Inspector, and is deleted by the Shadow index cleanup. Character-scoped projections, incremental FTS updates and automatic prompt use are not implemented.
+
 Non-blocking follow-ups
 - **N01** — Discard delayed Inspector context checks after history changes and cancel pending checks when a report is replaced. A stale result can appear until the next check.
 - **N02** — Remove orphaned revision references when rebuilding the derived SQLite index after logical corruption. Canonical history remains the source of evidence.

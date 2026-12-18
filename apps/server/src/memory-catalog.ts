@@ -1,0 +1,219 @@
+import {lstatSync,rmSync} from 'node:fs'
+import {join} from 'node:path'
+import {DatabaseSync} from 'node:sqlite'
+import {setImmediate as yieldTurn} from 'node:timers/promises'
+import {sameMemoryShadowContext,type MemoryCatalogReport,type MemoryShadowContext} from '@tavern/contracts'
+import type {Repository,MemoryReferences} from '@tavern/core'
+
+const filenames=['','-journal','-wal','-shm']
+const version=1, application=0x4f544d43 // OTMC
+const branchLimit=32
+const schema={
+  context:'CREATE TABLE context(branch TEXT PRIMARY KEY, anchor TEXT NOT NULL, updated INTEGER NOT NULL, count INTEGER NOT NULL CHECK(count>=0)) STRICT',
+  refs:'CREATE TABLE refs(branch TEXT NOT NULL REFERENCES context(branch) ON DELETE CASCADE, revision TEXT NOT NULL, source TEXT NOT NULL, PRIMARY KEY(branch,revision)) STRICT, WITHOUT ROWID'
+}
+type Reference=MemoryReferences['refs'][number]
+type Verified={context:MemoryShadowContext;count:number}
+type StoreResult=Pick<MemoryCatalogReport,'change'|'integrity'|'updated'|'count'>
+class Stale extends Error{}
+class DamagedCatalog extends Error{}
+function damaged(error:unknown){
+  return error instanceof DamagedCatalog||error instanceof Error&&'errcode' in error&&[11,26].includes(Number(error.errcode)&255)
+}
+const ordered=(a:Reference,b:Reference)=>a.revision<b.revision?-1:a.revision>b.revision?1:0
+
+// An optional catalog of pointers, not a retriever. No caller can consume derived
+// refs as evidence. Explicit diagnostics and cold starts always reconcile against
+// the canonical branch, even when a stored checkpoint appears to match.
+export class MemoryCatalog {
+  private readonly file:string
+  private db:DatabaseSync|undefined
+  private verified=new Map<string,Verified>()
+  private queued=new Set<string>()
+  private tail:Promise<unknown>=Promise.resolve()
+  generation=0
+  constructor(private repo:Repository,root:string,private enabled:()=>boolean){
+    this.file=join(root,'memory-catalog.sqlite')
+  }
+
+  private paths(){return filenames.map(suffix=>this.file+suffix)}
+  private files(){
+    return this.paths().map(path=>{
+      const stat=lstatSync(path,{throwIfNoEntry:false})
+      if(stat&&(!stat.isFile()||stat.nlink!==1))throw Error('unsafe-memory-catalog-path')
+      return stat
+    })
+  }
+  private size(){return this.files().reduce((sum,stat)=>sum+(stat?.size??0),0)}
+  close(){
+    ++this.generation
+    this.verified.clear()
+    this.queued.clear()
+    const db=this.db
+    this.db=undefined
+    try{db?.close()}catch{/* Derived store; never prevent canonical shutdown. */}
+  }
+  clear(){
+    this.close()
+    this.files()
+    for(const path of this.paths())rmSync(path,{force:true})
+  }
+  private open(){
+    if(this.db)return this.db
+    this.files()
+    const db=new DatabaseSync(this.file,{enableForeignKeyConstraints:true})
+    try{
+      db.exec('PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON; PRAGMA synchronous=FULL')
+      const v=db.prepare('PRAGMA user_version').get()?.user_version
+      const app=db.prepare('PRAGMA application_id').get()?.application_id
+      const objects=db.prepare("SELECT name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all()
+      if(v===0&&app===0&&!objects.length){
+        db.exec('PRAGMA auto_vacuum=FULL; BEGIN IMMEDIATE')
+        db.exec(`${schema.context}; ${schema.refs}; PRAGMA application_id=${application};
+          PRAGMA user_version=${version}; COMMIT`)
+      }else{
+        if(v!==version||app!==application)throw Error('unsupported-memory-catalog-version')
+        if(objects.length!==2||objects.some(row=>row.sql!==schema[row.name as keyof typeof schema]))
+          throw new DamagedCatalog('memory-catalog-schema')
+        if(db.prepare('PRAGMA quick_check(1)').get()?.quick_check!=='ok')throw new DamagedCatalog('memory-catalog-integrity')
+      }
+      this.db=db
+      return db
+    }catch(error){db.close();throw error}
+  }
+  private head(branch:string):MemoryShadowContext|null{
+    const tip=this.repo.readMemoryHead?.(branch)
+    return tip?{session:tip.story,...tip.guard,configuration:tip.configuration}:null
+  }
+  private live(branch:string,generation:number,ctx:MemoryShadowContext){
+    if(generation!==this.generation||!this.enabled()||!sameMemoryShadowContext(ctx,this.head(branch)))throw new Stale()
+  }
+  private serial<T>(fn:()=>Promise<T>){
+    const task=this.tail.then(fn)
+    this.tail=task.catch(()=>{})
+    return task
+  }
+  enqueue(branch:string){
+    if(!this.enabled()||this.queued.has(branch)||this.queued.size>=branchLimit)return
+    const generation=this.generation
+    this.queued.add(branch)
+    // Start after returning from the committed operation. No I/O in the
+    // generation handler; busy backfill yields between canonical pages.
+    return this.serial(async()=>{
+      await yieldTurn()
+      if(generation!==this.generation)return
+      this.queued.delete(branch)
+      return this.run(branch,generation,false,false)
+    }).catch(()=>{/* Explicit diagnostics expose errors. */})
+  }
+  inspect(branch:string,rebuild=false){
+    if(!this.enabled())return Promise.resolve(this.report('disabled'))
+    const generation=this.generation
+    const context=this.head(branch)
+    return this.serial(()=>this.run(branch,generation,true,rebuild,context))
+  }
+  private report(status:MemoryCatalogReport['status'],context:MemoryShadowContext|null=null):MemoryCatalogReport{
+    return {status,context,generation:this.generation,change:'none',integrity:'unchecked',count:0,bytes:0,updated:null}
+  }
+  private async scan(ctx:MemoryShadowContext,generation:number,stop:string|null){
+    const refs:Reference[]=[], seen=new Set<string>()
+    let next:string|null=ctx.head
+    while(next!==null&&next!==stop){
+      this.live(ctx.branch,generation,ctx)
+      const page:MemoryReferences|undefined=this.repo.readMemoryReferences?.(ctx.branch,next,stop)
+      if(!page)return
+      if(!sameMemoryShadowContext(ctx,{session:page.head.story,...page.head.guard,configuration:page.head.configuration}))throw new Stale()
+      for(const id of page.visited){
+        if(seen.has(id))throw Error('invalid-lineage')
+        seen.add(id)
+      }
+      for(const ref of page.refs)refs.push(ref)
+      next=page.next
+      if(next!==null&&next!==stop)await yieldTurn()
+    }
+    return {refs,reached:next===stop}
+  }
+  private async run(branch:string,generation:number,verify:boolean,rebuild:boolean,requested?:MemoryShadowContext|null):Promise<MemoryCatalogReport>{
+    const context=requested===undefined?this.head(branch):requested
+    if(!context||!this.repo.readMemoryReferences)return this.report('unsupported')
+    try{
+      this.live(branch,generation,context)
+      let base=verify?undefined:this.verified.get(branch)
+      if(base&&sameMemoryShadowContext(base.context,context))return this.report('ready',context)
+      if(base?.context.configuration!==context.configuration||base?.context.session!==context.session)base=undefined
+      let data=await this.scan(context,generation,base?.context.head??null)
+      if(!data)return this.report('unsupported',context)
+      if(base&&!data.reached){base=undefined} // rollback, edit or Swipe: no old head on selected ancestry
+      this.live(branch,generation,context)
+      let result:StoreResult
+      try{
+        if(verify){const db=this.db;this.db=undefined;db?.close()}
+        result=this.write(context,data.refs,base,rebuild)
+      }catch(error){
+        const constraint=base&&error instanceof Error&&'errcode' in error&&(Number(error.errcode)&255)===19
+        if(!damaged(error)&&!constraint)throw error
+        // Only the fixed derived files are replaced. Never close/write the canonical DB.
+        this.clear()
+        generation=this.generation
+        if(base)data=await this.scan(context,generation,null)
+        if(!data)throw new Stale()
+        this.live(branch,generation,context)
+        result={...this.write(context,data.refs,undefined,true),integrity:'repaired'}
+      }
+      return {...this.report('ready',context),...result,bytes:this.size()}
+    }catch(error){
+      if(error instanceof Stale||generation!==this.generation)return this.report('stale',context)
+      this.verified.delete(branch)
+      return this.report('unavailable',context)
+    }
+  }
+  private write(ctx:MemoryShadowContext,refs:Reference[],base:Verified|undefined,rebuild:boolean):StoreResult{
+    const db=this.open()
+    const row=db.prepare('SELECT anchor,updated,count FROM context WHERE branch=?').get(ctx.branch)
+    const anchor=JSON.stringify(ctx)
+    const oldMatch=row?.anchor===anchor
+    if(base&&(row?.anchor!==JSON.stringify(base.context)||row.count!==base.count))
+      throw new DamagedCatalog('memory-catalog-checkpoint')
+    const count=(base?.count??0)+refs.length
+    let exact=false
+    if(!base&&oldMatch&&!rebuild&&row.count===count){
+      const expected=refs.sort(ordered)
+      let offset=0
+      exact=true
+      for(const stored of db.prepare('SELECT revision,source FROM refs WHERE branch=? ORDER BY revision').iterate(ctx.branch)){
+        const match=expected[offset++]
+        if(!match||stored.revision!==match.revision||stored.source!==match.source){exact=false;break}
+      }
+      exact&&=offset===count
+    }
+    const oldBranches=db.prepare('SELECT branch,anchor FROM context ORDER BY updated DESC,branch').all()
+    const drop:string[]=[]
+    for(const item of oldBranches){
+      const branch=String(item.branch)
+      if(branch===ctx.branch)continue
+      const live=this.head(branch)
+      if(!live||item.anchor!==JSON.stringify(live)||oldBranches.length-drop.length>branchLimit-(row?0:1))drop.push(branch)
+    }
+    const now=exact?Number(row!.updated):Date.now()
+    const repaired=oldMatch&&!exact&&!rebuild
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      const remove=db.prepare('DELETE FROM context WHERE branch=?')
+      for(const branch of drop)remove.run(branch)
+      // Clean orphan refs before adding a context that might make them appear valid.
+      const orphans=!base?db.prepare('DELETE FROM refs WHERE NOT EXISTS (SELECT 1 FROM context WHERE context.branch=refs.branch)').run().changes:0
+      if(!exact){
+        if(!base)remove.run(ctx.branch)
+        db.prepare(`INSERT INTO context VALUES(?,?,?,?) ON CONFLICT(branch) DO UPDATE SET
+          anchor=excluded.anchor,updated=excluded.updated,count=excluded.count`).run(ctx.branch,anchor,now,count)
+        const insert=db.prepare('INSERT INTO refs VALUES(?,?,?)')
+        for(const ref of refs)insert.run(ctx.branch,ref.revision,ref.source)
+      }
+      db.exec('COMMIT')
+      for(const branch of drop)this.verified.delete(branch)
+      this.verified.set(ctx.branch,{context:ctx,count})
+      return {count,updated:now,integrity:repaired||orphans?'repaired':base?'incremental':'canonical',
+        change:exact?'verified':base?'appended':rebuild||row?'rebuilt':'built'}
+    }catch(error){db.exec('ROLLBACK');throw error}
+  }
+}

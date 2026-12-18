@@ -274,6 +274,11 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
         {t('Automatic Memory — Shadow Mode','Memória automática — modo sombra')}</label>
       <p>{t('Experimental, for single-character sessions. Local Inspector only; no prompt changes or extra requests.',
         'Experimental, para sessões com um personagem. Só no Inspector local; não altera prompts nem faz solicitações extras.')}</p>
+      <label><input type="checkbox" checked={prefs.memoryCatalog===true} disabled={!prefs.memoryShadow}
+        onChange={e=>update('memoryCatalog',e.target.checked)}/>
+        {t('Persistent revision catalog (experimental)','Catálogo persistente de revisões (experimental)')}</label>
+      <p>{t('Turning off the catalog pauses indexing; it does not delete existing files. Clearing the Shadow index also deletes the derived catalog.',
+        'Desativar o catálogo pausa a indexação, mas não apaga os arquivos. Limpar o índice do modo sombra também apaga o catálogo derivado.')}</p>
       <ClearShadowIndex t={t}/>
       <button className="outline preferenceReset" onClick={()=>reset('workspace')}>{t('Reset workspace','Restaurar espaço de trabalho')}</button>
     </section>
