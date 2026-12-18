@@ -53,7 +53,8 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   ensure(binding&&preset&&configuration,'invalid-preset-binding')
   const cast=project(actor)
   const knownPersona=persona?.revision.fields
-  const personaText=knownPersona?[knownPersona.name,knownPersona.description,knownPersona.background,
+  const placement=persona?.revision.placement
+  const personaText=knownPersona?[placement?'':knownPersona.name,placement?'':knownPersona.description,knownPersona.background,
     knownPersona.appearance,knownPersona.personality].filter(value=>value.trim()).join('\n'):
     persona===undefined?cast.user+': '+cast.persona:undefined
   const fields=character?.fields
@@ -89,8 +90,10 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     worldInfoAfter:world('after-character',[],true),dialogueExamples:source(examples,!fields&&!examples.length),
     chatHistory:source(accepted)
   }
-  const result=compileBound({runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),revision:preset,binding,mode,markers,prefix,identity:{user:knownPersona?.name??(persona===undefined?cast.user:'the user'),
-    char:fields?.name??cast.char},estimator:settings.estimator,contextLimit:settings.contextLimit,
+  const result=compileBound({runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
+    ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
+      {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{user:knownPersona?.name??(persona===undefined?cast.user:'the user'),
+    char:fields?.name??cast.char,persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,
     output:settings.output,margin:settings.margin??128,...(settings.maxOutput===undefined?{}:{maxOutput:settings.maxOutput}),
     ...(settings.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling}),
     ...(settings.budgetConfig?{budgetConfig:settings.budgetConfig}:{}),

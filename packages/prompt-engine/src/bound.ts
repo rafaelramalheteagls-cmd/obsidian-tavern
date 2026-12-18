@@ -1,3 +1,4 @@
+import {compareDepth,type DepthKey} from './depth-order.ts'
 import {budgetOptionalModule,classifyOmpContinuation,fallback,ompTrackers,type BudgetConfig,type BudgetLedger,type Message,type Mode,type NexusRecoveryPlan,type OmpContract,type OmpContinuation,type PresetBinding,type PresetRevision,type PresetTrigger,type TokenEstimator,type NarrativePreferenceProfile} from '@tavern/core'
 import {resolvePresetPlan} from './preset-plan.ts'
 import {macroRuntime,type MacroEvent,type MacroIdentity} from './macros.ts'
@@ -34,6 +35,7 @@ type Request={
   readonly prefixContract?:OmpContract
   readonly trackerRepair?:NexusRecoveryPlan
   readonly historyIds?:readonly string[];readonly budgetConfig?:BudgetConfig
+  readonly personaDepth?:{depth:number;message:Message}
   readonly runtimeLore?:ReadonlyMap<Message,string>
   // Runtime lorebook entries placed at a chat depth, in emission order.
   readonly runtimeDepth?:readonly {readonly id:string;readonly message:Message;readonly depth:number}[]
@@ -121,7 +123,7 @@ export function compileBound(request:Request):BoundResult {
   const wirePrefix=prefix+continueSeparator
   const activeOutputs=new Map(activation.outputs.map(item=>[item.module,item.stage]))
   const relative:{line:BoundTrace;messages:readonly Message[]}[]=[]
-  const depth:{line:BoundTrace;message:Message;boundary:number;order:number;index:number}[]=[]
+  const depth:(DepthKey & {line:BoundTrace;message:Message})[]=[]
   const history=markers.chatHistory.messages
   const n=history.length+Number(!!prefix)
   const consumed=new Set<ContextSlot>()
@@ -168,9 +170,19 @@ export function compileBound(request:Request):BoundResult {
       if(placement==='relative')relative.push({line,messages:[message]})
       else {
         if(line.depth!>n)line.reason='clamped'
-        depth.push({line,message,boundary:line.boundary!,order:line.injectionOrder,index:line.sourceIndex!})
+        depth.push({line,message,boundary:line.boundary!,order:line.injectionOrder,componentRank:0,index:line.sourceIndex!})
       }
     }
+  }
+  if(request.personaDepth){
+    const {message,depth:distance}=request.personaDepth
+    const boundary=Math.max(0,n-distance)
+    let id='context/persona-depth'
+    while(definitions.has(id))id+='/context'
+    const line:BoundTrace={id,source:'personaDescription',effectiveRole:message.role,placement:'depth',
+      depth:distance,boundary,reason:distance>n?'clamped':'included',cost:0,position:null}
+    trace.push(line)
+    depth.push({line,message,boundary,order:100,componentRank:2,index:0})
   }
   if(!anchor){
     anchor={id:'context/chatHistory',reason:'implicit-history',source:'chatHistory',cost:0,position:null,depth:null,placement:'relative'}
@@ -188,18 +200,17 @@ export function compileBound(request:Request):BoundResult {
     mode==='continue'&&!nudge&&!activation.outputs.some(item=>item.stage==='continuation')?
     'Continue the final reply without repeating it.':mode==='impersonate'&&!impersonation&&!activation.ordered.some(module=>module.id==='obs-X01')?
       'Draft only the next message in the user persona’s voice.':null
-  const presetDepth=depth.length
   for(const [index,item] of (request.runtimeDepth??[]).entries()){
     if(definitions.has(item.id))report('duplicate-block','blocked')
     const line:BoundTrace={id:item.id,source:'worldInfoDepth',sourceRole:item.message.role,effectiveRole:item.message.role,
       reason:item.depth>n?'clamped':'included',position:null,depth:item.depth,cost:0,placement:'depth',
       boundary:Math.max(0,n-item.depth),injectionOrder:100}
     trace.push(line)
-    depth.push({line,message:item.message,boundary:line.boundary!,order:100,index:presetDepth+index+1048576})
+    depth.push({line,message:item.message,boundary:line.boundary!,order:100,componentRank:1,index})
   }
   // A depth boundary is measured in original turns plus the locked prefix. Injections never shift its index.
-  depth.sort((a,b)=>a.boundary-b.boundary||a.order-b.order||a.index-b.index)
-  const presetInjections=depth.filter(item=>item.line.source!=='worldInfoDepth')
+  depth.sort(compareDepth)
+  const presetInjections=depth.filter(item=>item.componentRank!==1)
   if(binding.strategy==='compatibility'&&presetInjections.some((item,index)=>index>0&&presetInjections[index-1]?.boundary===item.boundary)){
     report('compatibility-depth-ties','limited')
   }

@@ -7,7 +7,7 @@ import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './per
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
 import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validLoreSettings,validManualMemoryText} from '@tavern/core'
-import {readMemoryHead,readMemoryWindow} from './memory-window.ts'
+import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
 type Table = keyof State
 const tables = Object.keys(emptyState()) as Table[]
@@ -350,6 +350,7 @@ export class SqliteRepository implements Repository {
   }
   readMemoryWindow(branch:string,limit:number){return readMemoryWindow(this.db,branch,limit)}
   readMemoryHead(branch:string){return readMemoryHead(this.db,branch)}
+  readMemoryReferences(branch:string,cursor:string,stop:string|null){return readMemoryReferences(this.db,branch,cursor,stop)}
   write<T>(change: (s: State) => T): T {
     const db = this.db
     db.exec('BEGIN IMMEDIATE')

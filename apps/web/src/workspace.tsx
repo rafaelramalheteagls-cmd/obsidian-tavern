@@ -274,6 +274,11 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
         {t('Automatic Memory — Shadow Mode','Memória automática — modo sombra')}</label>
       <p>{t('Experimental, for single-character sessions. Local Inspector only; no prompt changes or extra requests.',
         'Experimental, para sessões com um personagem. Só no Inspector local; não altera prompts nem faz solicitações extras.')}</p>
+      <label><input type="checkbox" checked={prefs.memoryCatalog===true} disabled={!prefs.memoryShadow}
+        onChange={e=>update('memoryCatalog',e.target.checked)}/>
+        {t('Persistent revision catalog (experimental)','Catálogo persistente de revisões (experimental)')}</label>
+      <p>{t('Turning off the catalog pauses indexing; it does not delete existing files. Clearing the Shadow index also deletes the derived catalog.',
+        'Desativar o catálogo pausa a indexação, mas não apaga os arquivos. Limpar o índice do modo sombra também apaga o catálogo derivado.')}</p>
       <ClearShadowIndex t={t}/>
       <button className="outline preferenceReset" onClick={()=>reset('workspace')}>{t('Reset workspace','Restaurar espaço de trabalho')}</button>
     </section>
@@ -290,11 +295,12 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
 
 
 function ClearShadowIndex({t}:{t:Translator}){
-  const [confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[result,setResult]=useState<boolean|null>(null)
+  type Cleanup={cleared:boolean;shadowCleared:boolean;catalogCleared:boolean}
+  const [confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[result,setResult]=useState<Cleanup|null>(null)
   async function clear(){
     setBusy(true)
-    try{setResult((await api<{cleared:boolean}>('inspect/memory-shadow/clear',{})).cleared)}
-    catch{setResult(false)}
+    try{setResult(await api<Cleanup>('inspect/memory-shadow/clear',{}))}
+    catch{setResult({cleared:false,shadowCleared:false,catalogCleared:false})}
     finally{setBusy(false);setConfirm(false)}
   }
   return <div>
@@ -304,7 +310,11 @@ function ClearShadowIndex({t}:{t:Translator}){
       <button type="button" className="outline" disabled={busy} onClick={()=>void clear()}>{t('Confirm clear index','Confirmar limpeza do índice')}</button>
       <button type="button" className="outline" disabled={busy} onClick={()=>setConfirm(false)}>{t('Cancel','Cancelar')}</button>
     </div>:<button type="button" className="outline" onClick={()=>{setResult(null);setConfirm(true)}}>{t('Clear shadow index','Limpar índice do modo sombra')}</button>}
-    {result!==null&&<p role="status">{result?t('Shadow index cleared.','Índice do modo sombra limpo.'):
-      t('Could not clear the local index.','Não foi possível limpar o índice local.')}</p>}
+    {result!==null&&<p role="status">{result.cleared?t('Shadow index cleared.','Índice do modo sombra limpo.'):
+      result.shadowCleared?t('Shadow index cleared. The revision catalog could not be cleared; retry after closing any app using it.',
+        'Índice do modo sombra limpo. Não foi possível limpar o catálogo de revisões; tente novamente após fechar o aplicativo que o estiver usando.'):
+      result.catalogCleared?t('Revision catalog cleared. The Shadow index could not be cleared; retry after closing any app using it.',
+        'Catálogo de revisões limpo. Não foi possível limpar o índice do modo sombra; tente novamente após fechar o aplicativo que o estiver usando.'):
+      t('Could not clear either local store.','Não foi possível limpar nenhum dos dois armazenamentos locais.')}</p>}
   </div>
 }

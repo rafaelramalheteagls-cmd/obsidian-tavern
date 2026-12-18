@@ -20,7 +20,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const persona=context.persona
   if(persona!==undefined){
     actors.user=persona?.revision.fields.name??'the user'
-    actors.persona=persona?.revision.fields.description??''
+    actors.persona=persona?.revision.placement?'':persona?.revision.fields.description??''
     if(context.actor==='traveler')actors.speaker=actors.user!
     actors.version=actors.version!.replace(/traveler-1$/,persona?.revision.id??'no-persona')
   }
@@ -61,6 +61,12 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     modules.push({id:'session/opening',template:'{{sessionopening}}',role:'assistant',place:'before',priority:30})
   }
   if(persona){
+    const {placement,fields}=persona.revision
+    if(placement?.mode==='depth'&&fields.description.trim()){
+      values.personadepth=fields.description
+      modules.push({id:'persona/description',template:'{{personadepth}}',role:placement.role,
+        place:'depth',depth:placement.depth,required:true,component:'persona'})
+    }
     // Local notes, tags, and avatar references are outside the model projection.
     for(const field of ['background','appearance','personality'] as const){
       const content=persona.revision.fields[field]
@@ -91,7 +97,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const policy=actual?.budgetConfig?.policy
   const mayTrim=policy&&(policy.kind==='history-priority'||policy.kind==='adaptive'&&policy.priorities.includes('history'))
   const protectedDepth=mayTrim?Math.min(length,policy.protect+Number(!!context.prefix)):length
-  const literal=runtime?.blocks.filter(item=>(item.placement.depth??0)<=protectedDepth)
+  const literal=runtime?.blocks.filter(item=>!mayTrim||(item.placement.depth??0)<=protectedDepth)
     .map(({id,placement,content})=>({id,...placement,content}))
   const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,
     prefix:context.prefix,contextLimit:actual?.contextLimit??contextLimit,output:actual?.output??output,

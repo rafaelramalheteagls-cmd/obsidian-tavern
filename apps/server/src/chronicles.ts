@@ -19,6 +19,7 @@ export function manualMemoryView(state:State,config:SessionConfiguration|undefin
 export function sessionVersion(config:SessionConfiguration):SessionVersion {
   return {id:config.id,number:config.number,created:config.created,characterRevision:config.characterRevision,
     personaRevision:config.persona?.revision??null,personaMode:config.persona===undefined?'legacy':config.persona?'pinned':'none',
+    ...(config.explicitNoPersona&&!config.persona?{explicitNoPersona:true}:{}),
     opening:config.opening.kind,...(config.preset===undefined?{}:{preset:config.preset})}
 }
 export function summarizeSession(state:State,branchId:string):SessionSummary|undefined {
@@ -170,12 +171,13 @@ export class ChronicleService {
     if(request.personaRevision!==undefined)persona=this.persona(request.personaRevision,'session')
     else if(campaign.defaultPersonaRevision)persona=this.persona(campaign.defaultPersonaRevision,'campaign')
     else {
-      const resolved=resolvePersona(this.repo.readPersonas?.()??emptyPersonas())
+      const resolved=resolvePersona(this.repo.readPersonas?.()??emptyPersonas(),{character:card?.character??null})
       persona=resolved.source==='none'?null:resolved
     }
     const branch=this.app.execute(owner,{op:'create',key:request.key,title:request.title,
       ...(characterRevision?{characterRevision}:{}),persona,...(request.presetFree?{presetFree:true}:{}),
-      workspace:{campaign:campaign.id,provider:request.provider,opening:this.opening(request.opening,card),intent}})
+      workspace:{campaign:campaign.id,provider:request.provider,opening:this.opening(request.opening,card),intent,
+        ...(request.personaRevision===null?{explicitNoPersona:true}:{})}})
     return {branch}
   }
   /** Imports a SillyTavern JSONL transcript as a new unfiled chronicle with accepted history. */
@@ -186,7 +188,7 @@ export class ChronicleService {
     // The character can differ on a re-import, so an existing chronicle is found by its receipt, not re-created.
     const existing=this.repo.read().receipts['op-'+request.key]?.result
     const branch=existing&&this.repo.read().branches[existing]?existing:this.create(owner,{key:request.key,campaign:unfiledCampaign,
-      title:request.title,characterRevision:request.characterRevision,provider:null,opening:{kind:'empty'}}).branch
+      title:request.title,characterRevision:request.characterRevision,personaRevision:request.personaRevision,provider:null,opening:{kind:'empty'}}).branch
     const fallback=chat.created??this.now()
     const turns=chat.turns.map(turn=>({role:turn.role,texts:turn.texts,selected:turn.selected,at:turn.at??fallback}))
     const state=this.repo.read(),current=state.branches[branch]
@@ -194,13 +196,18 @@ export class ChronicleService {
     const key=request.key.slice(0,72)+'-import'
     const repeated=Boolean(state.receipts['op-'+key])
     if(!repeated)this.app.execute(owner,{op:'import',key,guard:guardOf(current),turns})
-    // A re-import may now know the character (imported later or already in the library): link it once.
+    // Fill missing links only. A later configuration can represent an explicit choice of no persona.
     const session=state.sessions[current.story]!,configuration=state.sessionConfigurations[session.configuration]
     let linked=Boolean(configuration?.characterRevision),relinked=false
-    if(!linked&&request.characterRevision&&repeated){
+    const attachPersona=repeated&&configuration?.number===1&&!configuration.explicitNoPersona&&!configuration.persona&&request.personaRevision
+    if(repeated&&request.personaRevision&&!attachPersona&&configuration?.persona?.revision!==request.personaRevision)
+      chat.warnings.push('persona-kept')
+    if(repeated&&((!linked&&request.characterRevision)||attachPersona)){
       this.update({id:session.id,expectedConfiguration:session.configuration,title:session.title,campaign:session.campaign,
-        provider:session.provider,characterRevision:request.characterRevision})
-      linked=relinked=true
+        provider:session.provider,characterRevision:configuration?.characterRevision??request.characterRevision,
+        ...(attachPersona?{personaRevision:attachPersona}:{})})
+      linked=linked||!!request.characterRevision
+      relinked=true
     }
     return {branch,turns:turns.length,alternatives:turns.reduce((sum,turn)=>sum+turn.texts.length-1,0),warnings:chat.warnings,linked,repeated,relinked}
   }
@@ -215,14 +222,15 @@ export class ChronicleService {
       ensure(session.configuration===request.expectedConfiguration,'stale')
       this.requireIdle(state,session.id)
       const current=state.sessionConfigurations[session.configuration]!
-      const personaChanged=persona!==undefined&&(current.persona===undefined||(current.persona?.revision??null)!==(persona?.revision??null))
+      const personaChanged=persona===null?current.persona!==null||!current.explicitNoPersona:
+        persona!==undefined&&(current.persona?.revision!==persona.revision||!!current.explicitNoPersona)
       if(current.characterRevision!==request.characterRevision||personaChanged){
         const id=this.nextId()
         const priorGreeting=current.opening.kind==='original'?this.character(current.characterRevision)?.fields.firstMessage:undefined
         const opening:Opening=current.opening.kind!=='original'?current.opening:priorGreeting?.trim()?
           {kind:'first',index:0,text:priorGreeting}:{kind:'empty'}
-        state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now()),opening,
-          characterRevision:request.characterRevision,...(personaChanged?{persona}:{})}
+        state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now(),personaChanged?persona:undefined),
+          opening,characterRevision:request.characterRevision}
         session.configuration=id
       }
       session.title=request.title

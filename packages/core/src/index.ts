@@ -4,7 +4,7 @@ export {manualMemoryAt,manualMemoryMetadata,resolveManualMemory,validManualMemor
 export type {Campaign,Session,SessionConfiguration,Opening} from './chronicles.ts'
 import type {LorebookRepository} from './lorebooks.ts'
 export * from './lorebooks.ts'
-export {privateJsonKey,privateJsonText,scriptJsonKey} from './portable-json.ts'
+export {privateJsonKey,privateJsonText,redactPrivateFragments,scriptJsonKey} from './portable-json.ts'
 import type {CharacterRepository,CharacterRevision} from './characters.ts'
 import type {CompilationProvenance,PresetRepository} from './presets.ts'
 export * from './presets.ts'
@@ -58,10 +58,13 @@ export type State = {
   campaigns:Record<string,Campaign>;sessions:Record<string,Session>;sessionConfigurations:Record<string,SessionConfiguration>
 }
 export type MemoryWindow={state:State;path:Revision[];character?:CharacterRevision}
+export type MemoryHead={guard:Guard;configuration:string;story:string}
+export type MemoryReferences={head:MemoryHead;refs:{revision:string;source:string}[];visited:string[];next:string|null}
 export interface Repository extends Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
   read(): State
   readMemoryWindow?(branch:string, limit:number):MemoryWindow
-  readMemoryHead?(branch:string):{guard:Guard;configuration:string;story:string}|undefined
+  readMemoryHead?(branch:string):MemoryHead|undefined
+  readMemoryReferences?(branch:string,cursor:string,stop:string|null):MemoryReferences|undefined
   write<T>(change: (draft: State) => T): T
   close(): void
 }

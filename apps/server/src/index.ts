@@ -10,7 +10,7 @@ import {resolveManualMemory} from '@tavern/core'
 
 export type Command = { key:string } & (
   | { op:'create'; title:string; characterRevision?:string; persona?:PersonaBinding|null;presetFree?:true|undefined;
-      workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string} }
+      workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string;explicitNoPersona?:true} }
   | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'accept'|'acceptPartial'|'discard'; attempt:string }
   | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
@@ -27,7 +27,8 @@ export class Narrative {
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
     const stored=receipt&&state.stories[receipt.result]
-    const resolution=resolvePersona(this.repo.readPersonas?.()??emptyPersonas(),selection)
+    const character=request.characterRevision?this.repo.readLibrary?.().characterRevisions[request.characterRevision]?.character:null
+    const resolution=resolvePersona(this.repo.readPersonas?.()??emptyPersonas(),{...selection,character:character??null})
     // A retry must use the original binding even if the global head has changed meanwhile.
     const persona=stored?stored.persona:resolution.source!=='none'?resolution:request.sample?undefined:null
     const {sample,...command}=request
@@ -74,7 +75,8 @@ export class Narrative {
           s.sessions[story.id]={id:story.id,campaign:campaign.id,title:story.title,
             configuration:story.id,provider:c.workspace.provider,lastOpened:at}
           s.sessionConfigurations[story.id]={id:story.id,session:story.id,number:1,prior:null,created:at,
-            characterRevision:story.characterRevision??null,persona:story.persona??null,opening:c.workspace.opening}
+            characterRevision:story.characterRevision??null,persona:story.persona??null,opening:c.workspace.opening,
+            ...(c.workspace.explicitNoPersona?{explicitNoPersona:true}:{})}
         }else {
           ensure(!s.campaigns[unfiledCampaign]?.archived,'campaign-unavailable')
           adoptChronicle(s,story)

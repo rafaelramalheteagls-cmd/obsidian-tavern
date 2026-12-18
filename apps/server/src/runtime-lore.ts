@@ -1,4 +1,4 @@
-import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,parseOmp,type CharacterRevision,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
+import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,missingNexusPlan,parseOmp,type CharacterRevision,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
   type SessionConfiguration,type State,type TokenEstimator} from '@tavern/core'
 import {planLore,type LoreEffect,type LoreTrigger,type SourceName} from '@tavern/lore-engine'
 import {historicalOmp,ompSource} from './omp-history.ts'
@@ -62,7 +62,10 @@ export function loreSources(repo:Repository,state:State,config:SessionConfigurat
     }
     ensure(row.text.length<=8192,'lore-plan-limit')
     const parsed=parseOmp(row.text,contract)
-    ensure(parsed.structure==='valid','invalid-lore-input')
+    // A Continue may start from accepted prose whose Nexus is repairable but
+    // not yet present. Scan only parser-proven prose; malformed or unverified
+    // tracker markup still fails closed.
+    ensure(parsed.structure==='valid'||parsed.structure==='incomplete'&&missingNexusPlan(row.text,contract),'invalid-lore-input')
     return parsed.elements.flatMap(part=>part.kind==='prose'?[row.text.slice(part.span.start,part.span.end)]:[]).join('\n')
   })
   return {loreInput:{consent:config.loreConsent,pins,ancestry,books:repo.readLorebooks(),

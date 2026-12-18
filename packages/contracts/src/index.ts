@@ -206,7 +206,7 @@ export const workspacePreferences=z.strictObject({
   left:z.int().min(0).max(3),right:z.int().min(0).max(3),
   leftOpen:z.boolean(),rightOpen:z.boolean(),focus:z.boolean(),
   narrative:z.enum(['narrow','standard','wide']),accessExpanded:z.boolean(),language:locale,
-  exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),
+  exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),
   narrativeFont:z.enum(narrativeFonts).default('serif'),narrativeSize:z.enum(narrativeSizes).default('default'),
   narrativeSpacing:z.enum(narrativeSpacing).default('default'),showAvatars:z.boolean().default(true),showCampaignCovers:z.boolean().default(true),
   ompRendering:z.boolean().default(true),ompRaw:z.boolean().default(false),ompNexusOpen:z.boolean().default(false),
@@ -222,6 +222,12 @@ export const workspaceDefaults=workspacePreferences.parse({...workspaceLayoutDef
 export type MemoryShadowContext={session:string;branch:string;head:string;epoch:number;configuration:string}
 export const sameMemoryShadowContext=(a:MemoryShadowContext|null,b:MemoryShadowContext|null)=>!!a&&!!b&&
   a.session===b.session&&a.branch===b.branch&&a.head===b.head&&a.epoch===b.epoch&&a.configuration===b.configuration
+export const memoryCatalogRequest=z.strictObject({branch:id,rebuild:z.literal(true).optional()})
+export type MemoryCatalogReport={
+  status:'disabled'|'unsupported'|'stale'|'unavailable'|'ready';context:MemoryShadowContext|null;generation:number;
+  integrity:'unchecked'|'incremental'|'canonical'|'repaired';change:'none'|'verified'|'built'|'rebuilt'|'appended';
+  count:number;bytes:number;updated:number|null
+}
 export const memoryShadowRequest=z.strictObject({
   branch:id, query:z.string().trim().max(240).refine(s=>!s.includes('\0')).optional(),
   strategy:z.enum(['hybrid','deterministic']).optional(), rebuild:z.literal(true).optional()
@@ -295,6 +301,8 @@ export const setPersonaDefault=z.strictObject({id:z.uuid().nullable()})
 export type PersonaFields=z.infer<typeof personaFields>
 export type PersonaRevision={
   id:string;persona:string;prior:string|null;number:number;created:number;fields:PersonaFields
+  placement?:{mode:'disabled'}|{mode:'depth';depth:number;role:'system'|'user'|'assistant'}
+  imported?:{key:string;name:string;descriptor:unknown;defaultPersona:boolean;fingerprint:string}
 }
 export type PersonaCard={
   id:string;revision:string;number:number;name:string;description:string;avatar:string|null
@@ -336,7 +344,7 @@ export type ManualMemoryReceipt={configuration:SessionVersion;memory:ManualMemor
 export type CampaignCard=z.infer<typeof campaignSave> & {id:string;archived:boolean;recent:number;sessionCount:number}
 export type SessionVersion={
   preset?:import('./engine.ts').EngineBinding|null;
-  id:string;number:number;created:number;characterRevision:string|null;personaRevision:string|null;personaMode:'legacy'|'pinned'|'none'
+  id:string;number:number;created:number;characterRevision:string|null;personaRevision:string|null;personaMode:'legacy'|'pinned'|'none';explicitNoPersona?:true
   opening:'original'|'empty'|'first'|'alternate'
 }
 export type SessionCard={
