@@ -222,7 +222,11 @@ export function decodeWorldInfo(bytes:Uint8Array,dialect:WorldInfoDialect,bookId
   let sourceOrder:string[]=[]
   const original=readJson(bytes,lorebookFileLimit,(member,keys)=>{if(member==='entries')sourceOrder=keys})
   const input=object(original,'world-info-book')
-  ensure(!('spec' in input)&&!('spec_version' in input)&&!('character_book' in input),'world-info-shape')
+  // A card is never read as a world file. Some exporters leave an empty `character_book` beside the entries; that one is inert.
+  const book=input.character_book
+  const leftover=book===null||isObject(book)&&(Object.keys(book).length===0||Array.isArray(book.entries)&&book.entries.length===0)
+  ensure(!('spec' in input)&&!('spec_version' in input)&&(!('character_book' in input)||leftover),'world-info-shape')
+  if('character_book' in input)delete input.character_book
   const diagnostics:WorldInfoDiagnostic[]=[]
   const root=object(sanitize(input,diagnostics))
   const raw=root.entries

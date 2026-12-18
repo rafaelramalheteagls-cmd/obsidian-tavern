@@ -6,7 +6,7 @@ import './st-migration.css'
 
 type Kind='character'|'world'|'chat'
 type Found={file:File;path:string;kind:Kind;name:string;character?:string}
-type Outcome={path:string;name:string;status:'imported'|'skipped'|'failed';detail:string;unlinked?:boolean}
+type Outcome={path:string;name:string;status:'imported'|'skipped'|'failed';detail:string;unlinked?:boolean;warn?:boolean}
 type Filter='all'|'failed'|'unlinked'
 const fileLimits={character:20*1024*1024,world:1024*1024,chat:16*1024*1024}
 const order:Kind[]=['character','world','chat']
@@ -35,11 +35,11 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     'file-too-large':t('File is larger than the import limit.','O arquivo é maior que o limite de importação.'),
     'chat-jsonl':t('Not a valid SillyTavern chat file.','Não é um arquivo de chat válido do SillyTavern.'),
     'chat-shape':t('Unrecognized chat format.','Formato de chat não reconhecido.'),
-    'chat-empty':t('The chat has no messages to import.','O chat não tem mensagens para importar.'),
     'chat-size':t('The chat has too many messages.','O chat tem mensagens demais.'),
     'chat-file-size':t('The chat file is empty or too large.','O arquivo de chat está vazio ou é grande demais.'),
     'card-json':t('Not a valid character card.','Não é um cartão de personagem válido.'),
     'card-png':t('This PNG has no character card inside.','Este PNG não tem um cartão de personagem dentro.'),
+    'world-info-shape':t('Unrecognized lorebook format.','Formato de lorebook não reconhecido.'),
     'lorebook-file-size':t('The lorebook file is too large.','O arquivo de lorebook é grande demais.'),
     'invalid-request':t('The file could not be read.','Não foi possível ler o arquivo.'),
   }
@@ -65,13 +65,17 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     // Chats link to cards imported now, or else to library characters with the same name.
     const characters=new Map(known.map(item=>[normalize(item.name),item.revision]))
     const remember=(names:string[],revision:string)=>names.forEach(name=>characters.set(normalize(name),revision))
-    const record=(item:Found,status:Outcome['status'],detail:string,unlinked=false)=>{
-      log.push({path:item.path,name:label(item),status,detail,...(unlinked?{unlinked}:{})});setOutcomes([...log])
+    const record=(item:Found,status:Outcome['status'],detail:string,unlinked=false,warn=unlinked)=>{
+      log.push({path:item.path,name:label(item),status,detail,...(unlinked?{unlinked}:{}),...(warn?{warn}:{})});setOutcomes([...log])
     }
     const ordered=[...selected].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind))
     for(const [index,item] of ordered.entries()){
       try{
-        if(item.file.size>fileLimits[item.kind])throw Error('file-too-large')
+        if(item.file.size>fileLimits[item.kind]){
+          const mb=(bytes:number)=>(bytes/1024/1024).toFixed(bytes<10*1024*1024?1:0)+' MB'
+          record(item,'failed',t('File is ','O arquivo tem ')+mb(item.file.size)+t('; the limit is ','; o limite é ')+mb(fileLimits[item.kind])+'.')
+          setProgress(index+1);continue
+        }
         if(item.kind==='character'){
           const preview:CardImportPreview=await previewCardFile(item.file)
           const same=preview.duplicates.find(match=>match.match==='same-file')
@@ -102,12 +106,19 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
           const parts=[result.turns+' '+t('messages','mensagens')]
           if(result.alternatives)parts.push(result.alternatives+' '+t('alternatives','alternativas'))
           if(!result.linked)parts.push(t('no linked character','sem personagem vinculado'))
+          if(result.warnings.includes('long-messages-truncated'))
+            parts.push(t('very long messages shortened to 32,000 characters','mensagens muito longas cortadas em 32 mil caracteres'))
+          if(result.warnings.includes('long-alternatives-dropped'))
+            parts.push(t('swipes over 32,000 characters left out','swipes com mais de 32 mil caracteres deixados de fora'))
           record(item,result.repeated&&!result.relinked?'skipped':'imported',
             (result.repeated?(result.relinked?t('Linked to character','Vinculado ao personagem'):t('Already imported','Já importado'))+' · ':'')+parts.join(' · '),
-            !result.linked)
+            !result.linked,!result.linked||result.warnings.some(code=>code.startsWith('long-')))
         }
       }catch(error){
-        record(item,'failed',reason(error instanceof Error?error.message:'invalid-request'))
+        const code=error instanceof Error?error.message:'invalid-request'
+        // A chat with only a header or empty messages has nothing to bring over: that is not a failure.
+        if(code==='chat-empty')record(item,'skipped',t('Empty chat: nothing to import','Chat vazio: nada para importar'))
+        else record(item,'failed',reason(code))
       }
       setProgress(index+1)
     }
@@ -178,7 +189,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
       <ul className="stLog">{visible.map(item=><li key={item.path} data-status={item.status}>
         <span className="mark" aria-hidden="true">{{imported:'✓',skipped:'–',failed:'✗'}[item.status]}</span>
         <span className="name" title={item.path}>{item.name}</span>
-        <span className={'detail'+(item.unlinked&&item.status!=='failed'?' warnText':'')}>{item.detail}</span>
+        <span className={'detail'+(item.warn&&item.status!=='failed'?' warnText':'')}>{item.detail}</span>
       </li>)}</ul>
     </div>}
   </section>

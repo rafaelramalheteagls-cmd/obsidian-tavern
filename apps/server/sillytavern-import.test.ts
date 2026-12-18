@@ -113,3 +113,28 @@ test('a re-import links an unlinked chronicle to a character that is now known, 
   expect(state.sessionConfigurations[state.sessions[story]!.configuration]?.characterRevision).toBe(card.revision.id)
   expect(Object.keys(state.sessions).length).toBe(sessions)
 })
+
+test('runaway messages are shortened or left out instead of failing the whole chat',()=>{
+  const huge='x'.repeat(61000)
+  const chat=decodeSillyTavernChat(bytes(jsonl({user_name:'U',character_name:'C'},
+    {name:'C',mes:'Short opening.'},{name:'U',is_user:true,mes:huge},
+    {name:'C',mes:'Kept answer',swipe_id:0,swipes:['Kept answer','y'.repeat(240000),'Other answer']})))
+  expect(chat.turns[1]!.texts[0]!.length).toBe(32000)
+  expect(chat.turns[2]).toMatchObject({texts:['Kept answer','Other answer'],selected:0})
+  expect(chat.warnings).toEqual(expect.arrayContaining(['long-messages-truncated','long-alternatives-dropped']))
+  const repo=new MemoryRepository()
+  const service=new ChronicleService(new Narrative(repo,()=>1000),()=>false,()=>false,()=>1000)
+  expect(service.importSillyTavern('owner',{key:'st-long',title:'Long',characterRevision:null,
+    text:jsonl({user_name:'U'},{name:'C',mes:huge})}).warnings).toContain('long-messages-truncated')
+})
+
+test('a world file with an empty leftover character_book imports; a card never does',()=>{
+  const studio=new LorebookStudio(new MemoryRepository())
+  const entries={0:{uid:0,key:['mech'],keysecondary:[],comment:'Mech',content:'A tall machine.',constant:false,selective:true,
+    insertion_order:100,enabled:true,use_regex:false,position:0,extensions:{}}}
+  const text=JSON.stringify({name:'Robots',description:'',entries,creator:'',character_book:{},talkativeness:'0.5',fav:false,tags:[]})
+  expect(studio.stage('owner',{dialect:'sillytavern-1.19.1',text})).toMatchObject({name:'Robots',count:1})
+  for(const book of [{entries:{0:{keys:['a'],content:'b'}}},{name:'x'}])
+    expect(()=>studio.stage('owner',{dialect:'sillytavern-1.19.1',text:JSON.stringify({entries,character_book:book})})).toThrow('world-info-shape')
+  expect(()=>studio.stage('owner',{dialect:'sillytavern-1.19.1',text:JSON.stringify({spec:'chara_card_v2',entries})})).toThrow('world-info-shape')
+})

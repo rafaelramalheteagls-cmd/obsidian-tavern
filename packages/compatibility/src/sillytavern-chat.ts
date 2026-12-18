@@ -6,6 +6,8 @@ export const chatFileLimit=16*1024*1024
 export const chatMessageLimit=10000
 export const chatSwipeLimit=64
 export const chatTextLimit=128*1024
+/** The longest message the narrative engine accepts (world-engine reduceTurn). */
+export const turnTextLimit=32000
 
 export type ImportedChatTurn={
   role:'user'|'assistant'
@@ -16,7 +18,7 @@ export type ImportedChatTurn={
   at:number|null
 }
 export type ImportedChatWarning='system-messages-skipped'|'hidden-messages-kept'|'empty-messages-skipped'|
-  'swipes-truncated'|'invalid-dates'|'consecutive-roles-kept'
+  'swipes-truncated'|'invalid-dates'|'consecutive-roles-kept'|'long-alternatives-dropped'|'long-messages-truncated'
 export type ImportedChat={
   userName:string|null
   characterName:string|null
@@ -80,6 +82,17 @@ export function decodeSillyTavernChat(bytes:Uint8Array):ImportedChat{
           texts=[keep,...texts.filter((_,i)=>i!==selected).slice(0,chatSwipeLimit-1)];selected=0
         }
       }
+    }
+    // Runaway generations can exceed the engine limit: drop such alternatives, and shorten the one on the path.
+    if(texts.some((item,i)=>i!==selected&&item.length>turnTextLimit)){
+      warnings.add('long-alternatives-dropped')
+      const chosen=texts[selected]!
+      texts=texts.filter((item,i)=>i===selected||item.length<=turnTextLimit)
+      selected=texts.indexOf(chosen)
+    }
+    if(texts[selected]!.length>turnTextLimit){
+      warnings.add('long-messages-truncated')
+      texts=texts.map((item,i)=>i===selected?item.slice(0,turnTextLimit).replace(/\p{Surrogate}$/u,''):item)
     }
     // Deduplicate identical alternatives while keeping the selected text on the path.
     const keep=texts[selected]!
