@@ -146,12 +146,13 @@ async function selectChronicle(page:Page,name:string,title=name){
   await button(page,name).click()
   await expect(page.locator('header h1')).toHaveText(title)
 }
-async function authorizeFixture(page:Page,connected=true){
+async function authorizeFixture(page:Page,connected=true,limited=false){
   // The fixture profile starts with standing access; replace it with an explicit free-access grant.
-  // After an explicit grant is revoked by a profile change, access stays paused and Connect is offered directly.
+  // A limited grant ended by a profile change stays paused; an unlimited one falls back to standing access.
   if(connected)await button(page,'Disconnect').click()
   await page.getByText('Optional limits',{exact:true}).click()
   await page.getByRole('combobox',{name:'Billing policy',exact:true}).selectOption('free')
+  if(limited)await page.getByRole('checkbox',{name:'Limit requests'}).check()
   await button(page,'Connect').click()
   await expect(button(page,'Disconnect')).toBeVisible()
 }
@@ -270,8 +271,8 @@ test('edits saved defaults explicitly, preserves the branch and verifies the new
   release.resolve()
   await expect(dialog).toHaveCount(0)
   await expect(trigger(page)).toBeFocused()
-  await expect(toolbar(page).getByRole('button',{name:'Disconnected',exact:true})).toBeVisible()
-  await expect(button(page,'Send')).toBeDisabled()
+  // Saved parameters replace the explicit unlimited grant with standing access; no second Connect is needed.
+  await expect(toolbar(page).getByRole('button',{name:'Connected',exact:true})).toBeVisible()
   await expect(composer(page)).toHaveValue('An unsent amber harbor draft.')
   await expect(page.getByText('1 / 2')).toBeVisible()
   expect(await feed.evaluate(el=>el.scrollTop)).toBe(top)
@@ -291,7 +292,8 @@ test('edits saved defaults explicitly, preserves the branch and verifies the new
   await expect(page.getByRole('spinbutton',{name:'Context limit'})).toHaveValue('16333')
   await expect(page.getByRole('spinbutton',{name:'Response limit'})).toHaveValue('513')
   await expect(page.getByRole('checkbox',{name:'Streaming',exact:true})).not.toBeChecked()
-  await connect(page,false)
+  await button(page,'Back to chat').click()
+  await expect(toolbar(page).getByRole('button',{name:'Connected',exact:true})).toBeVisible()
   f.hold()
   await button(page,'Send').click()
   await expect.poll(()=>f.calls.length).toBe(1)
@@ -303,7 +305,8 @@ test('edits saved defaults explicitly, preserves the branch and verifies the new
   respond(outgoing.response,outgoing.body)
   await accepted(page)
   await expect(trigger(page)).toBeEnabled()
-  expect(f.activations).toEqual(['confirmed-free','confirmed-free'])
+  // One explicit Connect only: saving parameters did not require reconnecting.
+  expect(f.activations).toEqual(['confirmed-free'])
   expect(f.providerActions).toEqual(['/api/live/direct'])
   expect(f.outside).toEqual([])
 })
@@ -359,7 +362,7 @@ test('keeps immutable model, session and preset precedence in the actual request
 test('recovers refused or lost saves and ignores an old authorization response',async({page,fixture:f})=>{
   test.setTimeout(70000)
   await toolbar(page).getByRole('button',{name:'Connected',exact:true}).click()
-  await authorizeFixture(page)
+  await authorizeFixture(page,true,true)
   const captured=gate(),release=gate()
   await page.route('**/api/access/status',async route=>{
     const old=await route.fetch()
