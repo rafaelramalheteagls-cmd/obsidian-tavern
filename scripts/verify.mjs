@@ -44,30 +44,14 @@ function publishPointer(name, id, contents){
   writeFileSync(tmp,contents,{flag:'wx',mode:0o600})
   renameSync(tmp,resolve(base,name))
 }
-function evidence(){
-  if(args.length!==1)fail('Usage: verify:evidence -- docs/evidence/<task>')
-  const dir=localPath(args[0],resolve(root,'docs/evidence'))
-  const index=readFileSync(resolve(dir,'INDEX.md'),'utf8')
-  const names=[...new Set([...index.matchAll(/\]\(([^)\s]+\.png)\)/gi)].map(m=>m[1]))]
-  if(!names.length)fail('No indexed PNG links')
-  for(const name of names){
-    const file=realpathSync(resolve(dir,name))
-    if(!inside(file,dir))fail('PNG outside evidence directory')
-    const b=readFileSync(file)
-    if(b.length<33||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||b.toString('ascii',12,16)!=='IHDR'||b.readUInt32BE(8)!==13||!b.readUInt32BE(16)||!b.readUInt32BE(20))fail('Invalid PNG header: '+name)
-    console.log(name+' '+b.readUInt32BE(16)+'x'+b.readUInt32BE(20))
-  }
-  console.log('Indexed PNG headers checked: '+names.length+'; visual/reproduction/privacy review still required.')
-}
 function main(){
-  if(mode==='evidence'){evidence();return}
   if(mode==='report'){
     if(args.length)fail('No arguments expected')
     const result=json(resolve(base,'latest.json'))
     if(!result)fail('No completed verification summary')
     console.log(JSON.stringify(result,null,2));return
   }
-  if(!['quick','focused','full'].includes(mode))fail('Expected quick, focused, full, evidence or report')
+  if(!['quick','focused','full'].includes(mode))fail('Expected quick, focused, full or report')
   let steps
   if(mode==='focused'){
     const [kind,...files]=args

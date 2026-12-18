@@ -18,11 +18,3 @@ export function snapshot(root) {
   return { branch, head, tree, dirty }
 }
 
-export function changedPaths(root, base, head, dirty = false) {
-  const diff = (...refs) => git(root, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '--no-renames', '-z', ...refs, '--']).split('\0')
-  const paths = diff(base, head)
-  if (dirty) {
-    paths.push(...diff('--cached', head), ...diff(), ...git(root, ['ls-files', '--others', '--exclude-standard', '-z']).split('\0'))
-  }
-  return [...new Set(paths.filter(Boolean))].sort()
-}

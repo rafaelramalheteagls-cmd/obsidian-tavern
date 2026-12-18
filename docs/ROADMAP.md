@@ -1,9 +1,8 @@
 # Product roadmap
 
 ## Now
-- Reconcile main (bulk SillyTavern migration and simplified connections) with the tested OBS-014.4A.1 lorebook branch (f024155; 731 tests reported on its earlier base, not the combined main). Verify the combined application; do not lose either set of changes.
-- Fix confirmed connection consent and migration integrity issues without adding repetitive dialogs.
-- Make imported lorebooks usable: regex keys, configurable context budget, common external metadata and recursion.
+- Make imported lorebooks usable: regex keys, configurable runtime context budget (fixed at 512 today), common external metadata (camelCase extension dialects, priority/probability/selectiveLogic) and recursion.
+- Validate migration against real SillyTavern folders; personas, presets and group chats are not migrated yet.
 
 Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental.
 

@@ -145,10 +145,11 @@ test('book-level controls fail closed, empty extensions and scan depth zero are 
   expect(decisions()).toEqual(['selective-mismatch','included'])
   revision.card={scan_depth:0,recursive_scanning:false}
   expect(decisions()).toEqual(['no-match','included'])
-  for(const card of [{recursive_scanning:true},{token_budget:0}] as Value[]){
-    revision.card=card
-    expect(decisions()).toEqual(['unsupported','unsupported'])
-  }
+  revision.card={recursive_scanning:true}
+  expect(decisions()).toEqual(['unsupported','unsupported'])
+  // A zero book budget is a cap, not an unsupported rule: matching still runs, admission does not.
+  revision.card={token_budget:0}
+  expect(decisions()).toEqual(['selective-mismatch','budget-excluded'])
   revision.card={}
   revision.unmapped={extensions:{futureRule:true}}
   expect(decisions()).toEqual(['unsupported','unsupported'])
@@ -161,4 +162,15 @@ test('rejects malformed fixture labels, invalid advanced types and over-limit de
   expect(()=>run([{settings:{sticky:false}}])).toThrow('invalid-lore-input')
   expect(()=>run([{settings:{scanDepth:129}}])).toThrow('lore-plan-limit')
   expect(()=>run([{keys:Array<string>(129).fill('')}])).toThrow('lore-plan-limit')
+})
+test('book token_budget caps that book only and keeps the global budget',()=>{
+  const state=emptyLorebooks(),a=add(state,1,[{order:3},{order:2}]),b=add(state,2,[{order:1}])
+  const cost=fallback.message({role:'system',content:'lit'})
+  state.lorebookRevisions[a.revision]!.card={token_budget:cost}
+  const plan=planLore(state,{pins:[a,b],budget:10*cost},{ancestry:['dock']})
+  expect(plan.trace.map(d=>[d.book,d.reason])).toEqual([[a.book,'included'],[a.book,'budget-excluded'],[b.book,'included']])
+  expect(plan.used).toBe(2*cost)
+  state.lorebookRevisions[a.revision]!.card={token_budget:0}
+  expect(planLore(state,{pins:[a],budget:10*cost},{ancestry:['dock']}).trace.map(d=>[d.reason,d.unsupported]))
+    .toEqual([['budget-excluded',null],['budget-excluded',null]])
 })

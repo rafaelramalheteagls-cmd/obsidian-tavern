@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {characterRecordLimit,characterSelection,saveCharacter,saveCollection,type CharacterCard,type CharacterEditor,type CharacterLibrary} from '@tavern/contracts'
-import {ensure,type CardSource,type Character,type CharacterFields,type CharacterRepository,type LibraryState,type Repository} from '@tavern/core'
+import {ensure,type CardSource,type Character,type CharacterFields,type CharacterRepository,type CharacterRevision,type LibraryState,
+  type LorebookRepository,type LorebookState,type Repository} from '@tavern/core'
 
 function hasLibrary(repo:Repository):repo is Repository & CharacterRepository {
   return typeof repo.readLibrary==='function'&&typeof repo.writeLibrary==='function'
@@ -68,12 +69,13 @@ export class CharacterLibraryService {
       ...(prior?.lorebooks===undefined?{}:{lorebooks:prior.lorebooks})}
     character.revision=id
   }
-  save(input:unknown,source?:CardSource){
+  // link runs in the same commit as the new revision, so a failed lorebook write leaves no character change.
+  save(input:unknown,source?:CardSource,link?:(lorebooks:LorebookState,revision:CharacterRevision)=>void){
     const {id,expectedRevision,fields,tags,collections}=saveCharacter.parse(input)
     ensure(Buffer.byteLength(JSON.stringify(fields),'utf8')<=characterRecordLimit,'character-too-large')
     ensure(!!id===!!expectedRevision,'stale')
     for(const asset of [fields.avatar,fields.cover])if(asset)ensure(this.assetExists(asset),'unknown-asset')
-    const key=this.repo.writeLibrary(state=>{
+    const write=(state:LibraryState,lorebooks?:LorebookState)=>{
       const character:Character=id?this.require(state,id):
         {id:this.nextId(),revision:'',created:this.now(),archived:false,favorite:false,tags:[],collections:[]}
       if(id)ensure(character.revision===expectedRevision,'stale')
@@ -83,8 +85,16 @@ export class CharacterLibraryService {
       for(const collection of character.collections)ensure(Object.hasOwn(state.collections,collection),'unknown-collection')
       if(source||!current||JSON.stringify(current.fields)!==JSON.stringify(fields))this.revise(state,character,fields,source)
       state.characters[character.id]=character
+      if(link){
+        const revision=state.characterRevisions[character.revision]!
+        ensure(lorebooks&&revision.id!==current?.id,'invalid-lorebook-binding')
+        link(lorebooks,revision)
+      }
       return character.id
-    })
+    }
+    const repo=this.repo as Partial<LorebookRepository>
+    ensure(!link||repo.writeLibraryLorebooks,'invalid-lorebook-binding')
+    const key:string=link?repo.writeLibraryLorebooks!((state,books)=>write(state,books)):this.repo.writeLibrary(state=>write(state))
     return this.editor(key)
   }
   select(input:unknown){

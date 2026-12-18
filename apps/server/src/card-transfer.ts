@@ -7,15 +7,16 @@ import {characterRecordLimit,cardTicket,characterFields,characterTags,confirmCar
 import {ensure,type CardSource} from '@tavern/core'
 import type {CharacterAssets} from './character-assets.ts'
 import type {CharacterLibraryService} from './characters.ts'
+import {embeddedLore,type EmbeddedLore,type LorebookStudio} from './lorebooks.ts'
 
 const lifetime=5*60*1000
-type StagedImport={preview:CardImportPreview;expires:number;fields:CharacterFields;tags:string[];source:CardSource;image?:Buffer}
+type StagedImport={preview:CardImportPreview;expires:number;fields:CharacterFields;tags:string[];source:CardSource;image?:Buffer;lore?:EmbeddedLore}
 type StagedExport={preview:CardExportPreview;expires:number;body:Buffer;type:string}
 export class CardTransfer {
   private imports=new Map<string,StagedImport>()
   private exports=new Map<string,StagedExport>()
   constructor(private library:CharacterLibraryService,private assets:CharacterAssets,
-    private referenced:(id:string)=>boolean,private now=Date.now){}
+    private referenced:(id:string)=>boolean,private now=Date.now,private lore?:LorebookStudio|null){}
 
   private cache<T extends {expires:number}>(map:Map<string,T>,owner:string,value:T){
     for(const [key,item] of map)if(item.expires<=this.now())map.delete(key)
@@ -44,10 +45,17 @@ export class CardTransfer {
       Buffer.byteLength(JSON.stringify({fields,source}),'utf8')<=2*characterRecordLimit,'character-too-large')
     const image=decoded.image?await this.assets.normalize(Buffer.from(decoded.image)):undefined
     const duplicates=this.library.matchesCard(fields.name,digest)
+    // Embedded books stay inert data; association is offered only when they decode for the Studio.
+    let lore:EmbeddedLore|undefined
+    if(this.lore&&fields.lorebook){
+      const dialect=format==='v2'||origin==='v2'?'card-v2':format==='v3'||origin==='v3'?'card-v3':null
+      try{lore=embeddedLore(fields.lorebook,dialect)}catch{warnings.push('lore-undecodable')}
+    }
     const preview:CardImportPreview={ticket:randomUUID(),format,container,name:fields.name,description:fields.description,
       greetings:fields.alternateGreetings.length,loreEntries:Array.isArray(fields.lorebook?.entries)?fields.lorebook.entries.length:0,
-      tags,image:!!image,warnings,duplicates}
-    this.cache(this.imports,owner,{preview,expires:this.now()+lifetime,fields,tags,source,...(image?{image}:{})})
+      tags,image:!!image,warnings,duplicates,...(lore?{lorebook:{dialect:lore.dialect,entries:lore.book.entries.length,
+        diagnostics:lore.source.diagnostics,existing:this.lore!.existing(lore)}}:{})}
+    this.cache(this.imports,owner,{preview,expires:this.now()+lifetime,fields,tags,source,...(image?{image}:{}),...(lore?{lore}:{})})
     return preview
   }
   image(owner:string,ticket:string){
@@ -64,6 +72,8 @@ export class CardTransfer {
       current=this.library.editor(choice.id)
       ensure(current.character.revision===choice.expectedRevision,'stale')
     }
+    const lore=pending.lore,studio=this.lore
+    if(choice.lorebook)ensure(lore&&studio,'no-embedded-lorebook')
     const stored=pending.image?this.assets.storeNormalized(pending.image):undefined
     try{
       const fields={...pending.fields,privateNotes:current?.revision.fields.privateNotes??'',
@@ -71,7 +81,7 @@ export class CardTransfer {
       const result=this.library.save({
         ...(choice.mode==='revision'?{id:choice.id,expectedRevision:choice.expectedRevision}:{}),
         fields,tags:pending.tags,collections:current?.character.collections??[]
-      },pending.source)
+      },pending.source,choice.lorebook?(books,revision)=>{revision.lorebooks=studio!.attach(books,lore!,revision.lorebooks??[]).pins}:undefined)
       this.imports.delete(owner)
       return {id:result.character.id,revisionId:result.character.revision,revision:result.revision.number,name:result.revision.fields.name,archived:result.character.archived}
     }catch(error){

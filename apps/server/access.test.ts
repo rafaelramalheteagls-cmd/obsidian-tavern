@@ -107,10 +107,19 @@ test('persistent ordinary access has explicit unlimited limits and preserves exa
   const restored=fresh();restored.pair('new')
   expect(restored.status('new')).toEqual(scope)
   profiles.save({...profile,model:'changed-model'})
-  expect(restored.describe('new')).toEqual({scope:null,reason:'profile-changed'})
-  // An explicit grant ended by a profile change stays paused across a restart.
-  const disconnected=fresh();disconnected.pair('later')
-  expect(disconnected.describe('later')).toEqual({scope:null,reason:'revoked'})
+  // An unlimited grant has nothing to widen: a profile edit moves to standing access instead of pausing.
+  const next=restored.status('new')
+  expect(next).toMatchObject({profileId:profile.id,requests:null,tokens:null,minutes:null})
+  expect(next?.version).not.toBe(scope.version)
+  const later=fresh();later.pair('later')
+  expect(later.status('later')?.version).toBe(next?.version)
+})
+
+test('standing access records no billing consent the owner never gave',()=>{
+  const {access}=setup()
+  const standing=access.status('one')
+  expect(standing).not.toBeNull()
+  expect(standing).not.toHaveProperty('consent')
 })
 
 test('restores the exact remaining limits and permissions from a pre-hotfix v4 record',()=>{

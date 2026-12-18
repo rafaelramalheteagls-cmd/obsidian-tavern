@@ -152,7 +152,9 @@ test('connects with unlimited local limits, restores on restart and explicitly d
     await expect(header.getByRole('button',{name:'Connected',exact:true})).toBeVisible()
     const restored=await enabled()
     expect(restored).toMatchObject({operations:[...operations],requests:null,tokens:null,minutes:null,remaining:null,available:null,expires:null,
-      remember:true,consent:'approve-charges',profileId:access!.profileId})
+      remember:true,profileId:access!.profileId})
+    // Standing access records no billing consent the owner did not give.
+    expect(restored).not.toHaveProperty('consent')
     expect(await enabled()).toEqual(restored)
     expect(requests).toHaveLength(7)
     expect(browserSends).toHaveLength(7)
