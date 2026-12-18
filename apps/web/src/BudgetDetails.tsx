@@ -115,6 +115,9 @@ export function BudgetDetails({inspection,t}:{inspection:Inspection;t:Translator
       </details>}
       {usage&&<p>{t('Provider-reported input / output / reasoning','Entrada / saída / raciocínio informados pelo provedor')} ·
         {' '+[usage.reportedInput,usage.reportedOutput,usage.reportedReasoning].map(value=>value===null?'—':show(value)).join(' / ')}</p>}
+      {usage&&(usage.reportedCacheRead!==undefined||usage.reportedCacheWrite!==undefined)&&<p>
+        {t('Prompt cache read / write','Cache de prompt lido / gravado')} ·
+        {' '+[usage.reportedCacheRead,usage.reportedCacheWrite].map(value=>value==null?'—':show(value)).join(' / ')}</p>}
     </details>}
   </section>
 }

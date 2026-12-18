@@ -7,7 +7,8 @@
 Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental.
 
 ## Next
-- Provider presets, native Anthropic and Gemini adapters, model discovery.
+- Native Gemini adapter (provider presets and native Anthropic Messages are done; the adapter interface is shared).
+- Anthropic follow-ups: tool use, image input and explicit thinking or effort controls per model.
 - Persona, preset and regex migration; CHARX.
 - Practical RP validation, rich chat panels, performance and context optimization.
 

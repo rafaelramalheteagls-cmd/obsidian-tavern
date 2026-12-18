@@ -1,16 +1,19 @@
 import type {Connection} from './index.ts'
 
-/** Wire protocol Tavern speaks to the endpoint. Only OpenAI-compatible Chat Completion is implemented today. */
-export type ProviderProtocol='openai-compatible'
-/** A provider's own API, recorded so the UI can say it is not used yet. */
-export type NativeProtocol={api:'anthropic-messages'|'gemini-generate-content';status:'planned'}
+/** Wire protocol Tavern speaks to the endpoint. A profile without one uses OpenAI-compatible Chat Completions. */
+export type ProviderProtocol=NonNullable<Connection['protocol']>
+/** A provider's own API: available ones are offered as a protocol choice; planned ones are only described. */
+export type NativeProtocol={api:'anthropic-messages';status:'available'}|{api:'gemini-generate-content';status:'planned'}
 export type ProviderGroup='cloud'|'local'|'custom'
 
 export type ProviderPreset={
   id:string
   name:string
   group:ProviderGroup
+  /** Default protocol for a new profile. */
   protocol:ProviderProtocol
+  /** Protocols the owner may choose between, when there is more than one. */
+  protocols?:readonly ProviderProtocol[]
   /** Default endpoint. Empty for a custom endpoint. Always editable. */
   base:string
   auth:Connection['auth']
@@ -21,8 +24,6 @@ export type ProviderPreset={
   note?:{en:string;pt:string}
 }
 
-const sampling={en:'Leave Temperature and Top P unchecked for recent Claude models; the compatibility endpoint rejects them.',
-  pt:'Deixe Temperatura e Top P desmarcados em modelos Claude recentes; o endpoint de compatibilidade os recusa.'}
 
 /** Defaults only populate the form. Saved profiles keep their own base URL, authentication and model. */
 export const providerPresets:readonly ProviderPreset[]=[
@@ -35,8 +36,8 @@ export const providerPresets:readonly ProviderPreset[]=[
     example:'llama-3.3-70b-versatile'},
   {id:'nvidia',name:'NVIDIA NIM',group:'cloud',protocol:'openai-compatible',base:'https://integrate.api.nvidia.com/v1',auth:'required',
     example:'meta/llama-3.3-70b-instruct'},
-  {id:'anthropic',name:'Anthropic',group:'cloud',protocol:'openai-compatible',base:'https://api.anthropic.com/v1',auth:'required',
-    example:'claude-sonnet-4-5',native:{api:'anthropic-messages',status:'planned'},note:sampling},
+  {id:'anthropic',name:'Anthropic',group:'cloud',protocol:'anthropic-messages',protocols:['anthropic-messages','openai-compatible'],
+    base:'https://api.anthropic.com/v1',auth:'required',example:'claude-sonnet-4-5',native:{api:'anthropic-messages',status:'available'}},
   {id:'gemini',name:'Google Gemini',group:'cloud',protocol:'openai-compatible',base:'https://generativelanguage.googleapis.com/v1beta/openai',
     auth:'required',example:'gemini-2.5-flash',native:{api:'gemini-generate-content',status:'planned'}},
   {id:'koboldcpp',name:'KoboldCpp',group:'local',protocol:'openai-compatible',base:'http://127.0.0.1:5001/v1',auth:'keyless',example:'koboldcpp'},

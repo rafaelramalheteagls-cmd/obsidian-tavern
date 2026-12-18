@@ -68,7 +68,8 @@ export async function generate(app:Narrative,gateway:Gateway,owner:string,id:str
     if(event.type==='completed') completed=true
   }
   const accounting={estimatedInput:compiled.budget.input,estimatedOutput:(estimator??gateway.estimator??fallback).output(visible),
-    reportedInput:usage?.input??null,reportedOutput:usage?.output??null,reportedReasoning:usage?.reasoning??null}
+    reportedInput:usage?.input??null,reportedOutput:usage?.output??null,reportedReasoning:usage?.reasoning??null,
+    ...(usage?.cacheRead!==undefined||usage?.cacheWrite!==undefined?{reportedCacheRead:usage?.cacheRead??null,reportedCacheWrite:usage?.cacheWrite??null}:{})}
   const evidence={compiled,usage,accounting,visible,finishReason:reason,completed}
   if(signal.aborted||cancelled)return {status:app.cancel(owner,id),error:'',...evidence}
   const end = completed && (reason==='stop'||reason==='length') ? reason :

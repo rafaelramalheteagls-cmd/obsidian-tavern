@@ -10,7 +10,7 @@ import {openWorkspaceNavigation} from './navigation.ts'
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1280,height:900}})
 
-test('provider presets fill editable defaults, label native protocols and save without contacting providers',async({page,context})=>{
+test('provider presets fill editable defaults, offer native Anthropic and save without contacting providers',async({page,context})=>{
   const root=mkdtempSync(join(tmpdir(),'tavern-ui-providers-'))
   const host=await openLocal(new MemoryRepository(),undefined,true,root)
   const foreign:string[]=[]
@@ -38,33 +38,72 @@ test('provider presets fill editable defaults, label native protocols and save w
     await expect(base).toHaveValue('https://api.groq.com/openai/v1')
     await expect(name).toHaveValue('Groq')
     await expect(protocol).toContainText('OpenAI-compatible Chat Completions')
+    await expect(form.getByLabel('Protocol',{exact:true})).toHaveCount(0)
     await expect(apiKey).toBeVisible()
 
-    // Native APIs are named but never offered as working; the name the owner already has is kept.
+    // A name that is still the previous suggestion follows the new pick; Anthropic defaults to its native API.
     await provider.selectOption('anthropic')
     await expect(base).toHaveValue('https://api.anthropic.com/v1')
-    await expect(name).toHaveValue('Groq')
-    await expect(protocol).toContainText('Native Anthropic Messages API: not available yet')
+    await expect(name).toHaveValue('Anthropic')
+    const choice=form.getByLabel('Protocol',{exact:true})
+    await expect(choice).toHaveValue('anthropic-messages')
+    await expect(protocol).toContainText('Native Anthropic Messages API')
+    await expect(protocol).toContainText('prompt caching')
+    await expect(page.getByLabel(/^Prompt caching/)).toBeChecked()
+    await choice.selectOption('openai-compatible')
+    await expect(page.getByLabel(/^Prompt caching/)).toHaveCount(0)
+    await expect(protocol).toContainText('OpenAI-compatible Chat Completions')
+    await expect(protocol).toContainText('compatibility endpoint rejects them')
+    await choice.selectOption('anthropic-messages')
+
+    // A name the owner typed is kept; native Gemini is described, never offered.
+    await name.fill('My Claude')
     await provider.selectOption('gemini')
+    await expect(name).toHaveValue('My Claude')
     await expect(protocol).toContainText('Native Gemini API: not available yet')
+    await expect(form.getByLabel('Protocol',{exact:true})).toHaveCount(0)
 
     // Endpoints stay editable; an unknown URL is shown as a custom endpoint.
     await base.fill('https://llm.example.com/v1')
     await expect(provider).toHaveValue('custom')
     await expect(protocol).not.toContainText('Native')
 
-    await provider.selectOption('ollama')
-    await expect(base).toHaveValue('http://127.0.0.1:11434/v1')
-    await expect(protocol).toContainText('Runs on this computer')
-    await expect(apiKey).toHaveCount(0)
-    await expect(form.getByLabel('Authentication')).toHaveValue('keyless')
-    await form.getByLabel('Manual model ID').fill('llama3.2')
+    await provider.selectOption('anthropic')
+    await expect(name).toHaveValue('My Claude')
+    await form.getByLabel('Manual model ID').fill('claude-opus-5')
     await button('Save connection').click()
     await expect(page.getByRole('status').filter({hasText:'Profile saved locally.'})).toBeVisible()
-    // The saved profile is recognized from its URL when reopened, with no stored provider field.
+
+    // Local URLs are always keyless: no key field, a fixed authentication choice and a local hint.
     await button('New profile').click()
-    await expect(page.getByRole('region',{name:'Connection setup'}).getByLabel('Provider',{exact:true})).toHaveValue('custom')
-    await page.getByRole('region',{name:'Provider profiles'}).getByRole('button',{name:'Groq'}).click()
+    const local=page.getByRole('region',{name:'Connection setup'})
+    await local.getByLabel('API base URL').fill('http://localhost:9000/v1')
+    await expect(local.getByLabel('Authentication')).toHaveValue('keyless')
+    await expect(local.getByLabel('Authentication')).toBeDisabled()
+    await expect(page.getByText('Local backends on this computer are used without an API key.')).toBeVisible()
+    await expect(page.getByText('synthetic connection')).toHaveCount(0)
+    await local.getByLabel('Provider',{exact:true}).selectOption('ollama')
+    await expect(local.getByLabel('API base URL')).toHaveValue('http://127.0.0.1:11434/v1')
+    await expect(local.getByLabel('Display name')).toHaveValue('Ollama')
+    await expect(local.locator('#provider-protocol')).toContainText('Runs on this computer')
+    await expect(apiKey).toHaveCount(0)
+    await local.getByLabel('Manual model ID').fill('llama3.2')
+    await button('Save connection').click()
+    await expect(page.getByRole('status').filter({hasText:'Profile saved locally.'})).toBeVisible()
+
+    // Saved profiles reopen with their provider and protocol.
+    const profiles=page.getByRole('region',{name:'Provider profiles'})
+    await profiles.getByRole('button',{name:'My Claude'}).click()
+    await expect(page.getByRole('region',{name:'Connection setup'}).getByLabel('Provider',{exact:true})).toHaveValue('anthropic')
+    await expect(page.getByRole('region',{name:'Connection setup'}).getByLabel('Protocol',{exact:true})).toHaveValue('anthropic-messages')
+    // Turning prompt caching off is saved with the profile.
+    await page.getByLabel(/^Prompt caching/).uncheck()
+    await button('Save connection').click()
+    await expect(page.getByRole('status').filter({hasText:'Profile saved locally.'})).toBeVisible()
+    await profiles.getByRole('button',{name:'Ollama'}).click()
+    await profiles.getByRole('button',{name:'My Claude'}).click()
+    await expect(page.getByLabel(/^Prompt caching/)).not.toBeChecked()
+    await profiles.getByRole('button',{name:'Ollama'}).click()
     await expect(page.getByRole('region',{name:'Connection setup'}).getByLabel('Provider',{exact:true})).toHaveValue('ollama')
 
     await button('Language').click()
@@ -72,8 +111,11 @@ test('provider presets fill editable defaults, label native protocols and save w
     const pt=page.getByRole('region',{name:'Configuração da conexão'})
     await expect(pt.getByLabel('Provedor',{exact:true})).toHaveValue('ollama')
     await expect(pt.locator('#provider-protocol')).toContainText('Roda neste computador')
+    await expect(page.getByText('Back-ends locais neste computador são usados sem chave de API.')).toBeVisible()
     await pt.getByLabel('Provedor',{exact:true}).selectOption('anthropic')
-    await expect(pt.locator('#provider-protocol')).toContainText('API nativa Anthropic Messages: ainda indisponível')
+    await expect(pt.getByLabel('Protocolo',{exact:true})).toHaveValue('anthropic-messages')
+    await expect(pt.locator('#provider-protocol')).toContainText('API nativa Anthropic Messages')
+    await expect(pt.locator('#provider-protocol')).toContainText('cache de prompt')
     expect(foreign).toEqual([])
   }finally{await host.close()}
 })

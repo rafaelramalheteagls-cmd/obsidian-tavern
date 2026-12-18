@@ -121,7 +121,9 @@ export type Completion = {
   output:number; reasoning:ReasoningPolicy; choices?:number; temperature?:number; seed?:number
   normalization?:ProjectionPolicy['normalization']
 }
-export type Usage = {source:'provider'; input:number|null; output:number|null; reasoning:number|null; total:number|null}
+export type Usage = {source:'provider'; input:number|null; output:number|null; reasoning:number|null; total:number|null
+  /** Prompt-cache reads and writes, already included in input, when the provider reports them. */
+  cacheRead?:number|null; cacheWrite?:number|null}
 export type Finish = 'stop' | 'length' | 'filtered' | 'tool' | 'unknown'
 export type Progress =
   | {type:'started'; estimate:number}

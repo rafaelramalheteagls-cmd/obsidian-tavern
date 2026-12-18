@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {defaults,modelDefaults,type Inspection} from '@tavern/contracts'
 import {MemoryRepository} from '@tavern/database'
-import {projectRequest} from '@tavern/provider-gateway'
+import {projectRequest,type compatibleRequest} from '@tavern/provider-gateway'
 import {projectRoles} from '@tavern/core'
 import {Narrative,hash} from './src/index.ts'
 import {PresetLibrary} from './src/presets.ts'
@@ -49,7 +49,7 @@ test('shows source-linked canonical and exact projected request using the gatewa
   requireDispatchable(prepared.inspection)
   const plan=inspectArtifact(prepared.inspection,prepared.context,prepared.settings,{gateway:h.gateway,connection:p},'op-'+key)
   const request=completionFor('op-'+key,'normal',plan,p.model,true)
-  const projected=projectRequest(prepared.settings.wireProfile!,request)
+  const projected=projectRequest(prepared.settings.wireProfile!,request) as ReturnType<typeof compatibleRequest>
   expect(plan.pro.request).toMatchObject({bodyHash:hash(projected),messagesHash:hash(projected.messages),
     parameters:{temperature:0.7,max_tokens:256}})
   expect(plan.pro.request?.roles).toEqual(projected.messages.map(item=>item.role))

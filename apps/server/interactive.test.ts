@@ -8,6 +8,7 @@ import { MemoryRepository } from '@tavern/database'
 import { openLocal } from './src/http.ts'
 import { Profiles } from './src/profiles.ts'
 import { LiveReviews } from './src/live.ts'
+import { OwnerAccess } from './src/access.ts'
 import { Narrative,hash } from './src/index.ts'
 import { FakeGateway } from '@tavern/provider-gateway'
 import {ChronicleService} from './src/chronicles.ts'
@@ -73,14 +74,106 @@ test('memory changes invalidate review and the legacy live adapter sends the exa
   io.request.mockImplementation((_options,reply)=>({once(){},on(){},end(value:string){
     body=JSON.parse(value)
     const frame={choices:[{index:0,delta:{content:'The lamp shines.'},finish_reason:'stop'}]}
-    reply(Object.assign(Readable.from(['data: '+JSON.stringify(frame)+'\n\ndata: [DONE]\n\n']),{headers:{},statusCode:200}))
+    // Sockets deliver bytes; a string chunk would trip the body-size accounting and fail the attempt.
+    reply(Object.assign(Readable.from([Buffer.from('data: '+JSON.stringify(frame)+'\n\ndata: [DONE]\n\n')]),{headers:{},statusCode:200}))
   }}))
   const attempt=app.execute('owner',confirmed.prepared!.command)
-  await generate(app,confirmed.gateway,'owner',attempt,new AbortController().signal,async()=>{},true,undefined,confirmed.prepared!.inspection)
+  const result=await generate(app,confirmed.gateway,'owner',attempt,new AbortController().signal,async()=>{},true,undefined,confirmed.prepared!.inspection)
+  expect(result).toMatchObject({status:'accepted',completed:true,finishReason:'stop',visible:'The lamp shines.'})
+  expect(app.view(branch).history.at(-1)).toMatchObject({role:'assistant',text:'The lamp shines.'})
   expect(io.request).toHaveBeenCalledTimes(1)
   expect(hash(body)).toBe(latest.bodyHash)
   expect(body).toMatchObject({messages:latest.inspection.messages})
   expect(latest.inspection.messages[0]!.content).toContain('The lamp is blue.\r\n{{char}}')
+})
+function nativeFixture(){
+  io.request.mockReset()
+  const dir=root(),profiles=new Profiles(dir),secret='synthetic-'+randomUUID()
+  const p={...defaults(randomUUID()),name:'Claude',base:'https://api.anthropic.com/v1',model:'claude-opus-5',
+    protocol:'anthropic-messages' as const,timeoutMs:1000,maxOutput:256,contextLimit:200000}
+  profiles.save(p);profiles.select(p.id)
+  writeFileSync(join(dir,profiles.catalog().profiles[0]!.credentialRef+'.dpapi'),'mock')
+  io.unlock.mockReturnValue(secret)
+  const app=new Narrative(new MemoryRepository(),Date.now)
+  const branch=app.createSession('owner',{key:'anthropic-native-'+randomUUID(),title:'Synthetic',presetFree:true})
+  const live=new LiveReviews(dir,profiles,app,new FakeGateway())
+  const sent:{options:{servername?:string;path?:string;headers?:Record<string,string>};body:{messages:{role:string;content:{text:string}[]}[]}}[]=[]
+  const reply=(text:string)=>io.request.mockImplementationOnce((options,respond)=>({once(){},on(){},end(value:string){
+    sent.push({options,body:JSON.parse(value)})
+    const events=[{type:'message_start',message:{model:'claude-opus-5',usage:{input_tokens:40,cache_creation_input_tokens:300,cache_read_input_tokens:900,output_tokens:1}}},
+      {type:'content_block_delta',index:0,delta:{type:'thinking_delta',thinking:'Where was it?'}},
+      {type:'content_block_delta',index:1,delta:{type:'text_delta',text}},
+      {type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:9}},{type:'message_stop'}]
+    respond(Object.assign(Readable.from([Buffer.from(events.map(e=>'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join(''))]),{headers:{},statusCode:200}))
+  }}))
+  const run=async(mode:'normal'|'continue',text:string,answer:string)=>{
+    const review=live.review('owner',{profileId:p.id,command:{key:randomUUID(),mode,text,guard:app.view(branch).guard}})
+    const confirmed=live.consume('owner',{key:review.key,revision:review.revision},'chat')
+    reply(answer)
+    const attempt=app.execute('owner',confirmed.prepared!.command)
+    const result=await generate(app,confirmed.gateway,'owner',attempt,new AbortController().signal,async()=>{},true,undefined,confirmed.prepared!.inspection)
+    return {review,result}
+  }
+  return {dir,profiles,p,secret,app,branch,live,sent,run,reply}
+}
+test('a native Anthropic profile sends the reviewed Messages body with its own headers and persists the reply',async()=>{
+  const {secret,app,branch,sent,run}=nativeFixture()
+  const {review,result}=await run('normal','Where is the lamp?','The lamp shines.')
+  expect(review.parameters).toMatchObject({model:'claude-opus-5',max_tokens:256})
+  expect(review.inspection.pro?.request?.roles).toEqual(sent[0]!.body.messages.map(m=>m.role))
+  expect(result).toMatchObject({status:'accepted',completed:true,finishReason:'stop',
+    accounting:{reportedInput:1240,reportedOutput:9,reportedCacheRead:900,reportedCacheWrite:300}})
+  expect(sent).toHaveLength(1)
+  expect(hash(sent[0]!.body)).toBe(review.bodyHash)
+  expect(sent[0]!.options).toMatchObject({servername:'api.anthropic.com',path:'/v1/messages',
+    headers:{'x-api-key':secret,'anthropic-version':'2026-10-21'}})
+  expect(sent[0]!.options.headers).not.toHaveProperty('Authorization')
+  expect(sent[0]!.body).toMatchObject({model:'claude-opus-5',max_tokens:256,messages:[{role:'user'}]})
+  expect(app.view(branch).history.at(-1)).toMatchObject({role:'assistant',text:'The lamp shines.'})
+  const text=JSON.stringify(app.view(branch))
+  expect(text).not.toContain('Where was it?')
+  expect(text).not.toContain(secret)
+})
+test('native Continue resumes the accepted reply without prefill and appends the continuation',async()=>{
+  const {dir,profiles,app,branch,live,sent,run,reply}=nativeFixture()
+  await run('normal','Where is the lamp?','The lamp shines')
+  // Continue is dispatched under an owner access grant, as the chat composer does.
+  const access=new OwnerAccess(dir,profiles)
+  access.pair('owner')
+  const {credentialRef:_ref,provisioned:_present,...stored}=profiles.catalog().profiles[0]!
+  const scope=access.activate('owner',{profile:stored,provisioned:true,consent:'approve-charges',
+    settings:{operations:['normal','continue'],requests:null,tokens:null,minutes:null,remember:false,billing:'paid',transient:false}})
+  const permit=live.direct('owner',{version:scope.version,profileId:stored.id,
+    command:{key:randomUUID(),mode:'continue',text:'',guard:app.view(branch).guard}},access)
+  reply(' over the water.')
+  const attempt=app.execute('owner',permit.prepared!.command)
+  const result=await generate(app,permit.gateway,'owner',attempt,new AbortController().signal,async()=>{},true,undefined,permit.prepared!.inspection)
+  expect(result).toMatchObject({status:'accepted',completed:true})
+  expect(hash(sent[1]!.body)).toBe(permit.chat!.bodyHash)
+  // The engine sends the partial reply, then its continue nudge. After a reply the nudge cannot be a native
+  // system turn, so it is the final user turn and Claude Opus 5 never receives a prefill.
+  const turns=sent[1]!.body.messages
+  // The scene instruction sits between the user turn and the reply, so it stays a native system turn.
+  expect(turns.slice(-4).map(m=>[m.role,m.content.map(c=>c.text).join('|')])).toEqual([
+    ['user','Where is the lamp?'],['system','Keep the scene grounded in the river valley.'],
+    ['assistant','The lamp shines'],['user','Continue the final reply without repeating it.']])
+  expect(app.view(branch).history.at(-1)).toMatchObject({role:'assistant',text:'The lamp shines over the water.'})
+})
+test('protocol and prompt-cache changes invalidate a reviewed native request before dispatch',()=>{
+  const {profiles,p,app,branch,live}=nativeFixture()
+  const review=()=>live.review('owner',{profileId:p.id,command:{key:randomUUID(),mode:'normal',text:'Hello',guard:app.view(branch).guard}})
+  const native=review()
+  profiles.save({...p,promptCache:false})
+  expect(()=>live.consume('owner',{key:native.key,revision:native.revision},'chat')).toThrow('stale')
+  const uncached=review()
+  expect(uncached.bodyHash).not.toBe(native.bodyHash)
+  const {protocol:_,...compatible}=p
+  profiles.save(compatible)
+  expect(()=>live.consume('owner',{key:uncached.key,revision:uncached.revision},'chat')).toThrow('stale')
+  const switched=review()
+  expect(switched.bodyHash).not.toBe(native.bodyHash)
+  expect(switched.inspection.pro?.request?.roles?.[0]).toBe('system')
+  expect(io.request).not.toHaveBeenCalled()
 })
 test.each(['stop','cancel-before','cancel-during','timeout','length','interrupted','echo','discover'])(
   'paired interactive production flow with simulated HTTPS %s',async scenario=>{

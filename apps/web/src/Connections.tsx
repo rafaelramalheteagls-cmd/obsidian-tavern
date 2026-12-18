@@ -26,14 +26,18 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const keyInput=useRef<HTMLInputElement>(null)
   const manualModel=useRef<HTMLInputElement>(null)
   const [showKey,setShowKey]=useState(false)
-  const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'>&{provider?:string}>()
+  const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'|'protocol'>&{provider?:string}>()
   const saved=catalog.profiles.find(p=>p.id===selected)
   const demo=selected==='demo'
   const p=saved??{...defaults(selected),timeoutMs:180000}
-  const {base,auth}=draft??p
+  const {base,protocol}=draft??p
   // The provider is inferred from the base URL, so saved profiles need no new field; an explicit pick wins while editing.
   const provider=draft?.provider?providerPreset(draft.provider):detectProvider(base)
-  const credentialAllowed=auth!=='keyless'&&!base.startsWith('http:')
+  // Local backends never receive a stored key, so a local URL is always keyless.
+  const local=base.startsWith('http:')
+  const auth=local?'keyless':(draft??p).auth
+  const native=protocol==='anthropic-messages'
+  const credentialAllowed=auth!=='keyless'&&!local
   const canProbe=!!saved&&!dirty&&catalog.selected===selected&&(saved.auth!=='required'||saved.provisioned)
   const [models,setModels]=useState<string[]>([])
   useEffect(()=>{if(initialSection)focusSection(initialSection)},[initialSection])
@@ -119,7 +123,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     const supported=f.getAll('supported')
     const model=String(f.get('model'))
     const data={id:p.id,name:f.get('name'),base,model,modelProfile:model===p.model?p.modelProfile:undefined,
-      auth:f.get('auth'),inputCeiling:number('inputCeiling'),discovery:f.has('discovery'),streaming:f.has('streaming'),supported,fields:f.getAll('fields'),
+      auth,...(native?{protocol}:{}),...(native&&!f.has('promptCache')?{promptCache:false}:{}),inputCeiling:number('inputCeiling'),discovery:f.has('discovery'),streaming:f.has('streaming'),supported,fields:f.getAll('fields'),
       inline:f.get('inline'),terminal:f.get('terminal'),contextLimit:number('contextLimit'),maxOutput:number('maxOutput'),
       timeoutMs:number('timeoutMs'),temperature:number('temperature'),top_p:number('top_p'),top_k:number('top_k'),
       frequency_penalty:number('frequency_penalty'),presence_penalty:number('presence_penalty'),
@@ -201,9 +205,11 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                 const next=providerPreset(e.target.value)
                 // Fill only defaults: the endpoint stays editable, and a custom pick clears it for the owner's URL.
                 if(next.auth==='keyless')clearKey()
-                setDraft({provider:next.id,base:next.base,auth:next.auth})
+                setDraft({provider:next.id,base:next.base,auth:next.auth,protocol:next.protocol==='openai-compatible'?undefined:next.protocol})
+                // Replace the name only while it is empty or still a suggestion from an earlier pick.
                 const name=e.currentTarget.form?.elements.namedItem('name')
-                if(name instanceof HTMLInputElement&&!name.value.trim()&&next.id!=='custom')name.value=next.name
+                if(name instanceof HTMLInputElement&&next.id!=='custom'&&(!name.value.trim()||providerPresets.some(item=>item.name===name.value)))
+                  name.value=next.name
               }}>
                 {(['cloud','local','custom'] as const).map(group=><optgroup key={group}
                   label={group==='cloud'?t('Cloud providers','Provedores na nuvem'):group==='local'?t('Local backends','Back-ends locais'):t('Other','Outro')}>
@@ -211,24 +217,35 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                     {item.id==='custom'?t('Custom endpoint','Endpoint personalizado'):item.name}</option>)}
                 </optgroup>)}
               </select></label>
+              {(provider.protocols?.length??0)>1||native?<label>{t('Protocol','Protocolo')}<select name="protocol" aria-label={t('Protocol','Protocolo')} aria-describedby="provider-protocol"
+                value={protocol??'openai-compatible'} onChange={e=>{
+                  const next=e.target.value==='anthropic-messages'?'anthropic-messages':undefined
+                  setDraft({...draft,base,auth,protocol:next})
+                }}>
+                <option value="anthropic-messages">{t('Native Anthropic Messages API','API nativa Anthropic Messages')}</option>
+                <option value="openai-compatible">{t('OpenAI-compatible Chat Completions','Chat Completions compatível com OpenAI')}</option>
+              </select></label>:null}
               <div className="connectionType" id="provider-protocol"><span>{t('Protocol','Protocolo')}</span>
-                <strong>{t('OpenAI-compatible Chat Completions','Chat Completions compatível com OpenAI')}</strong>
-                {provider.native&&<span className="nativeProtocol">{provider.native.api==='anthropic-messages'?
-                  t('Native Anthropic Messages API: not available yet. This profile uses Anthropic\'s OpenAI-compatible endpoint.',
-                    'API nativa Anthropic Messages: ainda indisponível. Este perfil usa o endpoint compatível com OpenAI da Anthropic.'):
-                  t('Native Gemini API: not available yet. This profile uses Google\'s OpenAI-compatible endpoint.',
+                <strong>{native?t('Native Anthropic Messages API','API nativa Anthropic Messages'):
+                  t('OpenAI-compatible Chat Completions','Chat Completions compatível com OpenAI')}</strong>
+                {native&&<span>{t('System prompt, prompt caching and separate thinking. Temperature, Top P and Top K are sent only to Claude models that accept them (4.6 and earlier); Continue asks newer models to resume instead of prefilling.',
+                  'Prompt de sistema, cache de prompt e raciocínio separado. Temperatura, Top P e Top K só são enviados aos modelos Claude que os aceitam (4.6 e anteriores); Continuar pede aos modelos mais novos que retomem em vez de pré-preencher.')}</span>}
+                {provider.id==='anthropic'&&!native&&<span>{t('Leave Temperature and Top P unchecked for recent Claude models; the compatibility endpoint rejects them. It also omits thinking and prompt caching.',
+                  'Deixe Temperatura e Top P desmarcados em modelos Claude recentes; o endpoint de compatibilidade os recusa. Ele também omite raciocínio e cache de prompt.')}</span>}
+                {provider.native?.status==='planned'&&<span className="nativeProtocol">
+                  {t('Native Gemini API: not available yet. This profile uses Google\'s OpenAI-compatible endpoint.',
                     'API nativa do Gemini: ainda indisponível. Este perfil usa o endpoint compatível com OpenAI do Google.')}</span>}
                 {provider.group==='local'&&<span>{t('Runs on this computer. No API key is sent.','Roda neste computador. Nenhuma chave de API é enviada.')}</span>}
                 {provider.note&&<span>{t(provider.note.en,provider.note.pt)}</span>}</div>
               <label>{t('API base URL','URL base da API')}<input required name="base" maxLength={256} value={base} autoComplete="off"
                 placeholder={provider.id==='custom'?'https://api.example.com/v1':undefined}
-                onChange={e=>setDraft({auth,base:e.target.value,...(draft?.provider==='custom'?{provider:'custom'}:{})})}/></label>
-              <label>{t('Authentication','Autenticação')}<select name="auth" value={auth} onChange={e=>{
+                onChange={e=>setDraft({auth:(draft??p).auth,protocol,base:e.target.value,...(draft?.provider==='custom'?{provider:'custom'}:{})})}/></label>
+              <label>{t('Authentication','Autenticação')}<select name="auth" value={auth} disabled={local} onChange={e=>{
                 const auth=e.target.value as Connection['auth']
                 if(auth==='keyless')clearKey()
                 setDraft({...draft,base,auth})
               }}>
-                <option value="required">{t('Bearer key required','Chave obrigatória')}</option>
+                <option value="required">{t('API key required','Chave obrigatória')}</option>
                 <option value="optional">{t('Use key if saved','Usar chave se salva')}</option>
                 <option value="keyless">{t('No credential','Sem credencial')}</option>
               </select></label>
@@ -243,8 +260,8 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                   onKeyDown={event=>{if(event.key==='Enter')event.preventDefault()}}/>
                 <button type="button" className="outline" disabled={busy} aria-pressed={showKey} onClick={()=>setShowKey(!showKey)}>
                   {showKey?t('Hide key','Ocultar chave'):t('Show key','Mostrar chave')}</button>
-              </div>:<p>{auth==='keyless'?t('Keyless requests omit authorization.','Solicitações sem chave omitem a autorização.'):
-                t('The local test profile uses a synthetic connection.','O perfil de teste local usa uma conexão sintética.')}</p>}
+              </div>:<p>{local?t('Local backends on this computer are used without an API key.','Back-ends locais neste computador são usados sem chave de API.'):
+                t('Keyless requests omit authorization.','Solicitações sem chave omitem a autorização.')}</p>}
               {credentialAllowed&&!saved&&<p>{t('Save the connection to store the key for this URL.','Salve a conexão para guardar a chave desta URL.')}</p>}
               {(saved?.provisioned||saved&&credentialAllowed)&&<div className="connectionActions">
                 {credentialAllowed&&<button type="button" className="outline" disabled={busy||saved!.base!==base||saved!.auth!==auth} onClick={()=>{
@@ -286,7 +303,9 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
               {input('contextLimit',t('Context limit','Limite de contexto'),p.contextLimit,512,2000000)}
               {input('maxOutput',t('Response limit','Limite da resposta'),p.maxOutput,1,131072)}
             </div>
-            <div className="toggles"><label><input type="checkbox" name="streaming" defaultChecked={p.streaming}/>Streaming</label></div>
+            <div className="toggles"><label><input type="checkbox" name="streaming" defaultChecked={p.streaming}/>Streaming</label>
+              {native&&<label><input type="checkbox" name="promptCache" defaultChecked={p.promptCache!==false}/>
+                {t('Prompt caching (cache reads are cheaper; writes cost slightly more)','Cache de prompt (leituras custam menos; gravações custam um pouco mais)')}</label>}</div>
             <div className="toggles"><label><input type="checkbox" checked={exposedReasoning} onChange={event=>{
               event.stopPropagation()
               setExposedReasoning(event.target.checked)

@@ -24,12 +24,14 @@ test('presets keep destination security: LAN and plain remote HTTP stay rejected
     expect(()=>destination(base)).toThrow('destination')
 })
 
-test('native Anthropic and Gemini APIs are recorded as planned, never operational',()=>{
-  for(const id of ['anthropic','gemini']){
-    const preset=providerPreset(id)
-    expect(preset.protocol).toBe('openai-compatible')
-    expect(preset.native?.status).toBe('planned')
-  }
+test('native Anthropic is a selectable protocol; native Gemini stays planned',()=>{
+  const anthropic=providerPreset('anthropic')
+  expect(anthropic).toMatchObject({protocol:'anthropic-messages',protocols:['anthropic-messages','openai-compatible'],
+    native:{api:'anthropic-messages',status:'available'}})
+  const gemini=providerPreset('gemini')
+  expect(gemini).toMatchObject({protocol:'openai-compatible',native:{status:'planned'}})
+  expect(gemini.protocols).toBeUndefined()
+  expect(providerPresets.filter(preset=>preset.id!=='anthropic').every(preset=>preset.protocol==='openai-compatible')).toBe(true)
   expect(providerPresets.filter(preset=>preset.native).map(preset=>preset.id).sort()).toEqual(['anthropic','gemini'])
 })
 

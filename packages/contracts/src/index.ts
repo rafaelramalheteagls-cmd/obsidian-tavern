@@ -80,7 +80,8 @@ export type Inspection = {
   ledger?:BudgetLedger;effectiveModel?:EffectiveModel|undefined;projectedRoles?:string[]
   projection?:InspectorProjection
   pro?:InspectorArtifact
-  usage?:{estimatedInput:number;estimatedOutput:number;reportedInput:number|null;reportedOutput:number|null;reportedReasoning:number|null}
+  usage?:{estimatedInput:number;estimatedOutput:number;reportedInput:number|null;reportedOutput:number|null;reportedReasoning:number|null
+    reportedCacheRead?:number|null;reportedCacheWrite?:number|null}
   digest:string; mode:string
   budget:{input:number;output:number;margin:number;contextLimit:number;counter:string}
 }
@@ -93,6 +94,10 @@ export const connection = z.strictObject({
   id:z.uuid(), name:z.string().trim().min(1).max(70).regex(/^[^\x00-\x1f]+$/),
   base:z.string().max(256), model:z.string().regex(/^[a-zA-Z0-9_.:/-]{0,128}$/),
   auth:z.enum(['required','optional','keyless']).default('required'),
+  // Absent means OpenAI-compatible Chat Completions, so profiles saved before protocols existed are unchanged.
+  protocol:z.enum(['openai-compatible','anthropic-messages']).optional(),
+  // Native prompt caching. Absent means enabled; only an explicit false turns it off.
+  promptCache:z.boolean().optional(),
   discovery:z.boolean(), contextLimit:z.int().min(512).max(2_000_000),
   modelProfile:modelReference.optional(),
   inputCeiling:z.int().min(1).max(2000000).optional(),
