@@ -5,7 +5,7 @@ import sharp from 'sharp'
 import {characterAssetId} from '@tavern/contracts'
 import {ensure} from '@tavern/core'
 
-export const assetLimit=20*1024*1024
+export const assetLimit=32*1024*1024
 const dimensionLimit=8192
 const storedDimension=2560
 function imageSignature(input:Buffer){

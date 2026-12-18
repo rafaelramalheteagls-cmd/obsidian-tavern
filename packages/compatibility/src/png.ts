@@ -22,7 +22,7 @@ function cardText(type:string,bytes:Uint8Array,inflate?:Inflate){
   return ascii.decode(bytes)
 }
 
-export const cardFileLimit=20*1024*1024
+export const cardFileLimit=32*1024*1024
 export const pngSignature=Uint8Array.from([137,80,78,71,13,10,26,10])
 export const isPng=(bytes:Uint8Array)=>pngSignature.every((value,i)=>bytes[i]===value)
 const ascii=new TextDecoder('latin1')

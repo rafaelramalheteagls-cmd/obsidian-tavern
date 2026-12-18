@@ -8,7 +8,7 @@ type Kind='character'|'world'|'chat'
 type Found={file:File;path:string;kind:Kind;name:string;character?:string}
 type Outcome={path:string;name:string;status:'imported'|'skipped'|'failed';detail:string;unlinked?:boolean;warn?:boolean}
 type Filter='all'|'failed'|'unlinked'
-const fileLimits={character:20*1024*1024,world:1024*1024,chat:16*1024*1024}
+const fileLimits={character:32*1024*1024,world:1024*1024,chat:16*1024*1024}
 const order:Kind[]=['character','world','chat']
 const normalize=(name:string)=>name.normalize('NFKC').trim().toLocaleLowerCase()
 
