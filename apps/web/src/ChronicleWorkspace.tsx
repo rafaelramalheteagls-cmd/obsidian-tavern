@@ -78,7 +78,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
   function openSessionForm(existing?:SessionCard){
     setSessionDraft({title:existing?.title??'',campaign:existing?.campaign??campaignId??'',
       characterRevision:existing?existing.configuration.characterRevision??'':inherit,
-      personaRevision:existing&&existing.configuration.personaMode!=='legacy'?existing.configuration.personaRevision??'':inherit,
+      personaRevision:existing?.configuration.personaRevision??(existing?.configuration.explicitNoPersona?'':inherit),
       provider:existing?.provider??'',opening:'empty'})
     setRequestKey(crypto.randomUUID())
     setEditing(existing?{type:'session',session:existing}:{type:'session'})
@@ -222,7 +222,9 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
               <select aria-label={t('Persona revision','Revisão da persona')} value={sessionDraft.personaRevision}
                 onChange={e=>setSessionDraft(old=>({...old,personaRevision:e.target.value}))}>
                 {!editing.session?<option value={inherit}>{t('Use campaign, character or global default','Usar padrão da campanha, do personagem ou global')}</option>:
-                  editing.session.configuration.personaMode==='legacy'&&<option value={inherit}>{t('Keep original persona behavior','Manter comportamento original da persona')}</option>}
+                  editing.session.configuration.personaMode==='legacy'?<option value={inherit}>{t('Keep original persona behavior','Manter comportamento original da persona')}</option>:
+                  editing.session.configuration.personaMode==='none'&&!editing.session.configuration.explicitNoPersona&&
+                    <option value={inherit}>{t('Keep unspecified','Manter sem definição')}</option>}
                 <option value="">{t('No persona','Sem persona')}</option>
                 {personaOptions.filter(rev=>!rev.archived||rev.id===sessionDraft.personaRevision).map(rev=><option value={rev.id} key={rev.id}>{version(rev.name,rev.number)}</option>)}
               </select></label>

@@ -336,7 +336,7 @@ export type ManualMemoryReceipt={configuration:SessionVersion;memory:ManualMemor
 export type CampaignCard=z.infer<typeof campaignSave> & {id:string;archived:boolean;recent:number;sessionCount:number}
 export type SessionVersion={
   preset?:import('./engine.ts').EngineBinding|null;
-  id:string;number:number;created:number;characterRevision:string|null;personaRevision:string|null;personaMode:'legacy'|'pinned'|'none'
+  id:string;number:number;created:number;characterRevision:string|null;personaRevision:string|null;personaMode:'legacy'|'pinned'|'none';explicitNoPersona?:true
   opening:'original'|'empty'|'first'|'alternate'
 }
 export type SessionCard={

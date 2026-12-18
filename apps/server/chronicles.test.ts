@@ -92,6 +92,40 @@ function mock(calls:Completion[],text:string,reason:'stop'|'length'='stop'):Gate
       yield {version:1,id:request.id,seq:3,type:'completed'}
     }}
 }
+test('persona intent follows explicit choices across character and campaign changes without rewriting history',()=>{
+  const {repo,service,card,persona,newCampaign,startSession}=fixture()
+  const empty=service.campaign({title:'Empty',description:'',cover:null,character:null,
+    defaultCharacterRevision:null,defaultPersonaRevision:null})
+  const defaults=newCampaign('With defaults')
+  const id=startSession(empty.id,'Watch')
+  const update=(expectedConfiguration:string,campaign:string,characterRevision:string|null,personaRevision?:string|null)=>
+    service.update({id,expectedConfiguration,title:'Watch',provider:null,campaign,characterRevision,
+      ...(personaRevision===undefined?{}:{personaRevision})}).configuration
+  const config=(key:string)=>repo.read().sessionConfigurations[key]!
+  const initial=config(id)
+  expect(initial.persona).toBeNull()
+  expect(initial).not.toHaveProperty('explicitNoPersona')
+  expect(update(id,defaults.id,null)).toBe(id)
+  const unchosen=config(update(id,defaults.id,card.revision.id))
+  expect(unchosen.persona).toBeNull()
+  expect(unchosen).not.toHaveProperty('explicitNoPersona')
+  const none=config(update(unchosen.id,defaults.id,card.revision.id,null))
+  expect(none).toMatchObject({prior:unchosen.id,persona:null,explicitNoPersona:true})
+  expect(service.list().sessions[0]!.configuration).toHaveProperty('explicitNoPersona',true)
+  expect(update(none.id,empty.id,card.revision.id,null)).toBe(none.id)
+  const kept=config(update(none.id,empty.id,null))
+  expect(kept).toMatchObject({prior:none.id,persona:null,explicitNoPersona:true})
+  const selected=config(update(kept.id,defaults.id,card.revision.id,persona.revision.id))
+  expect(selected.persona).toEqual({revision:persona.revision.id,source:'session'})
+  expect(selected).not.toHaveProperty('explicitNoPersona')
+  const pinned=config(update(selected.id,empty.id,null))
+  expect(pinned.persona).toEqual(selected.persona)
+  expect(pinned).not.toHaveProperty('explicitNoPersona')
+  const cleared=config(update(pinned.id,defaults.id,card.revision.id,null))
+  expect(cleared).toMatchObject({prior:pinned.id,persona:null,explicitNoPersona:true})
+  for(const previous of [initial,unchosen,none,kept,selected,pinned])expect(config(previous.id)).toStrictEqual(previous)
+})
+
 test('managed sessions pin independent openings, persona and character defaults with safe replay and isolation',async()=>{
   const {app,repo,service,newCampaign,startSession,card,persona}=fixture()
   const a=newCampaign('Harbor bells'),b=newCampaign('Mountain roads')

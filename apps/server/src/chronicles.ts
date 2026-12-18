@@ -19,6 +19,7 @@ export function manualMemoryView(state:State,config:SessionConfiguration|undefin
 export function sessionVersion(config:SessionConfiguration):SessionVersion {
   return {id:config.id,number:config.number,created:config.created,characterRevision:config.characterRevision,
     personaRevision:config.persona?.revision??null,personaMode:config.persona===undefined?'legacy':config.persona?'pinned':'none',
+    ...(config.explicitNoPersona&&!config.persona?{explicitNoPersona:true}:{}),
     opening:config.opening.kind,...(config.preset===undefined?{}:{preset:config.preset})}
 }
 export function summarizeSession(state:State,branchId:string):SessionSummary|undefined {
@@ -221,14 +222,15 @@ export class ChronicleService {
       ensure(session.configuration===request.expectedConfiguration,'stale')
       this.requireIdle(state,session.id)
       const current=state.sessionConfigurations[session.configuration]!
-      const personaChanged=persona!==undefined&&(current.persona===undefined||(current.persona?.revision??null)!==(persona?.revision??null))
+      const personaChanged=persona===null?current.persona!==null||!current.explicitNoPersona:
+        persona!==undefined&&(current.persona?.revision!==persona.revision||!!current.explicitNoPersona)
       if(current.characterRevision!==request.characterRevision||personaChanged){
         const id=this.nextId()
         const priorGreeting=current.opening.kind==='original'?this.character(current.characterRevision)?.fields.firstMessage:undefined
         const opening:Opening=current.opening.kind!=='original'?current.opening:priorGreeting?.trim()?
           {kind:'first',index:0,text:priorGreeting}:{kind:'empty'}
-        state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now()),opening,
-          characterRevision:request.characterRevision,...(personaChanged?{persona}:{})}
+        state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now(),personaChanged?persona:undefined),
+          opening,characterRevision:request.characterRevision}
         session.configuration=id
       }
       session.title=request.title

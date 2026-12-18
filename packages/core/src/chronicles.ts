@@ -31,9 +31,13 @@ export function validManualMemoryText(text:unknown):text is string{
 }
 
 /** Each configuration stores only its own change. A clear shadows earlier revisions. */
-export function nextConfiguration(current:SessionConfiguration,id:string,created:number):SessionConfiguration{
+export function nextConfiguration(current:SessionConfiguration,id:string,created:number,persona?:PersonaBinding|null):SessionConfiguration{
   const {manualMemory:_change,...fields}=current
-  return {...fields,id,prior:current.id,number:current.number+1,created}
+  const next={...fields,id,prior:current.id,number:current.number+1,created}
+  if(persona!==undefined)next.persona=persona
+  if(next.persona)delete next.explicitNoPersona
+  else if(persona===null)next.explicitNoPersona=true
+  return next
 }
 
 export function manualMemoryAt(state:State,configuration:SessionConfiguration|undefined,branch:string){
