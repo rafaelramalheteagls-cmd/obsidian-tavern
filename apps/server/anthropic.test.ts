@@ -23,53 +23,101 @@ test('profiles without a protocol keep the OpenAI-compatible body',()=>{
   expect(chatPath(profile())).toBe('/messages')
 })
 
-test('system, history and mid-conversation instructions keep their order',()=>{
-  const body=anthropicRequest(profile(),request([
-    {role:'system',content:'Card'},{role:'system',content:'Scenario'},
-    {role:'assistant',content:'Greeting'},{role:'user',content:'Hello'},{role:'system',content:'Author note'},
-    {role:'user',content:'  '},{role:'assistant',content:'Reply'},{role:'user',content:'Next'}]))
-  expect(body).toEqual({model:'claude-opus-5',stream:true,max_tokens:512,
-    system:[{type:'text',text:'Card'},{type:'text',text:'Scenario',cache_control:{type:'ephemeral'}}],
-    messages:[
-      {role:'user',content:[{type:'text',text:'[Start]'}]},
-      {role:'assistant',content:[{type:'text',text:'Greeting'}]},
-      {role:'user',content:[{type:'text',text:'Hello'},{type:'text',text:'Author note'}]},
-      {role:'assistant',content:[{type:'text',text:'Reply'}]},
-      {role:'user',content:[{type:'text',text:'Next',cache_control:{type:'ephemeral'}}]}]})
+const text=(t:string,cache=false)=>({type:'text',text:t,...(cache?{cache_control:{type:'ephemeral'}}:{})})
+type Body={system?:unknown;messages:{role:string;content:unknown[]}[]}
+const wire=(model:string,messages:Completion['messages'],extra:Partial<Completion>={},p:Partial<Connection>={})=>
+  anthropicRequest(profile(model,p),request(messages,{model,...extra})) as Body
+// The shape the prompt engine emits for role-play: card and scenario, a greeting, history, an author's note at
+// depth, post-history instructions after the latest user message.
+const scene:Completion['messages']=[
+  {role:'system',content:'Card: Mira, ferry keeper.'},{role:'system',content:'Scenario: the last ferry at dusk.'},
+  {role:'assistant',content:'Mira ties a silver rope to the dock.'},{role:'user',content:'I ask about the crossing.'},
+  {role:'system',content:'[Author note: keep it tense.]'},{role:'assistant',content:'“Two flashes for the far bank.”'},
+  {role:'user',content:'  '},{role:'user',content:'I raise the lantern.'},{role:'system',content:'Stay in character; write one reply.'}]
+
+test('role-play order is kept; native system turns are used only where the model and position allow',()=>{
+  const system=[text('Card: Mira, ferry keeper.'),text('Scenario: the last ferry at dusk.',true)]
+  expect(wire('claude-opus-5',scene)).toEqual({model:'claude-opus-5',stream:true,max_tokens:512,system,messages:[
+    {role:'user',content:[text('[Start]')]},
+    {role:'assistant',content:[text('Mira ties a silver rope to the dock.')]},
+    {role:'user',content:[text('I ask about the crossing.')]},
+    {role:'system',content:[text('[Author note: keep it tense.]')]},
+    {role:'assistant',content:[text('“Two flashes for the far bank.”')]},
+    {role:'user',content:[text('I raise the lantern.',true)]},
+    {role:'system',content:[text('Stay in character; write one reply.')]}]})
+  // Claude Sonnet 5 has no mid-conversation system role: the same text stays in place as user content.
+  expect(wire('claude-sonnet-5',scene).messages).toEqual([
+    {role:'user',content:[text('[Start]')]},
+    {role:'assistant',content:[text('Mira ties a silver rope to the dock.')]},
+    {role:'user',content:[text('I ask about the crossing.'),text('[Author note: keep it tense.]')]},
+    {role:'assistant',content:[text('“Two flashes for the far bank.”')]},
+    {role:'user',content:[text('I raise the lantern.'),text('Stay in character; write one reply.',true)]}])
+  // A note followed by another user turn would be rejected as a system turn, so it is folded in order.
+  expect(wire('claude-opus-5-5',[{role:'user',content:'A'},{role:'system',content:'Note'},{role:'user',content:'B'}]).messages)
+    .toEqual([{role:'user',content:[text('A'),text('Note'),text('B',true)]}])
 })
 
-test('sampling and effort follow the model capabilities',()=>{
+test('continue: prefill where allowed, otherwise a continuation request that keeps the instructions in order',()=>{
+  // Continue as the engine builds it: the partial reply, then the continue nudge.
+  const nudged:Completion['messages']=[...scene.slice(0,8),{role:'assistant',content:'Mira lifts the lantern  '},
+    {role:'system',content:'Continue the final reply without repeating it.'}]
+  expect(wire('claude-opus-5',nudged,{mode:'continue'}).messages.slice(-2)).toEqual([
+    {role:'assistant',content:[text('Mira lifts the lantern  ')]},
+    {role:'user',content:[text('Continue the final reply without repeating it.',true)]}])
+  // Continue prefill: the partial reply is last.
+  const prefilled:Completion['messages']=[...scene,{role:'assistant',content:'Mira lifts the lantern  '}]
+  expect(wire('claude-sonnet-4-5',prefilled,{mode:'continue'}).messages.slice(-2)).toEqual([
+    {role:'user',content:[text('I raise the lantern.'),text('Stay in character; write one reply.')]},
+    {role:'assistant',content:[text('Mira lifts the lantern',true)]}])
+  const recent=wire('claude-opus-5',prefilled,{mode:'continue'}).messages
+  expect(recent.slice(-1)).toEqual([{role:'user',content:[text('I raise the lantern.'),text('Stay in character; write one reply.'),
+    text('Your previous reply was cut off. It ended with:\n\nMira lifts the lantern  \n\nContinue from exactly where it stopped, without repeating any of it.',true)]}])
+  // The author's note stays a native system turn; the trailing instructions fold into the final user turn.
+  expect(recent.filter(turn=>turn.role==='system')).toEqual([{role:'system',content:[text('[Author note: keep it tense.]')]}])
+  // Other modes never end on an assistant turn for models without prefill.
+  expect(wire('claude-opus-5',prefilled,{mode:'impersonate'}).messages.at(-1)).toEqual({role:'user',content:[text('Continue.',true)]})
+})
+
+test('prompt caching is on by default and can be turned off',()=>{
+  const off=wire('claude-opus-5',scene,{},{promptCache:false})
+  expect(JSON.stringify(off)).not.toContain('cache_control')
+  expect(JSON.stringify(wire('claude-opus-5',scene)).match(/cache_control/g)).toHaveLength(2)
+  expect(connection.parse({...profile(),promptCache:false}).promptCache).toBe(false)
+  expect(profile()).not.toHaveProperty('promptCache')
+})
+
+test('sampling and effort are sent only to models that accept them',()=>{
   const supported=['temperature','top_p','top_k','reasoning_effort'] as Connection['supported']
   const extra={supported,temperature:1.4,top_p:0.9,top_k:40,reasoning_effort:'low' as const}
-  const messages=[{role:'user' as const,content:'Hi'}]
-  const recent=anthropicRequest(profile('claude-opus-5',extra),request(messages))
+  const hi=[{role:'user' as const,content:'Hi'}]
+  const recent=wire('claude-opus-5',hi,{},extra)
   expect(recent).not.toHaveProperty('temperature')
   expect(recent).not.toHaveProperty('top_p')
+  expect(recent).not.toHaveProperty('thinking')
   expect(recent).toMatchObject({output_config:{effort:'low'}})
-  const legacy=anthropicRequest(profile('claude-sonnet-4-5',extra),request(messages,{model:'claude-sonnet-4-5'}))
+  expect(wire('claude-sonnet-4-6',hi,{},extra)).toMatchObject({temperature:1,top_p:0.9,top_k:40,output_config:{effort:'low'}})
+  const legacy=wire('claude-sonnet-4-5',hi,{},extra)
   expect(legacy).toMatchObject({temperature:1,top_p:0.9,top_k:40})
-  expect(anthropicModel('claude-sonnet-4-6')).toEqual({prefill:false,sampling:true})
-  expect(anthropicModel('claude-3-7-sonnet-20250219')).toEqual({prefill:true,sampling:true})
-  expect(anthropicModel('claude-opus-4-20250514')).toEqual({prefill:true,sampling:true})
-  expect(anthropicModel('claude-opus-4-7')).toEqual({prefill:false,sampling:false})
-  expect(anthropicModel('claude-fable-5-2')).toEqual({prefill:false,sampling:false})
+  expect(legacy).not.toHaveProperty('output_config')
+  expect(wire('claude-haiku-4-5-20251001',hi,{},extra)).not.toHaveProperty('output_config')
+  expect(wire('claude-opus-4-5-20251101',hi,{},extra)).toMatchObject({output_config:{effort:'low'}})
+  expect(wire('claude-future-9',hi,{},extra)).toEqual({model:'claude-future-9',stream:true,max_tokens:512,messages:[{role:'user',content:[text('Hi',true)]}]})
+  const caps=(prefill:boolean,sampling:boolean,effort:boolean,system:boolean)=>({prefill,sampling,effort,system})
+  expect(anthropicModel('claude-3-7-sonnet-20250219')).toEqual(caps(true,true,false,false))
+  expect(anthropicModel('claude-opus-4-20250514')).toEqual(caps(true,true,false,false))
+  expect(anthropicModel('claude-sonnet-4-6')).toEqual(caps(false,true,true,false))
+  expect(anthropicModel('claude-opus-4-7')).toEqual(caps(false,false,true,false))
+  expect(anthropicModel('claude-opus-4-8')).toEqual(caps(false,false,true,true))
+  expect(anthropicModel('claude-sonnet-5')).toEqual(caps(false,false,true,false))
+  expect(anthropicModel('claude-mythos-preview')).toEqual(caps(false,false,true,false))
+  expect(anthropicModel('anthropic/claude-fable-5-2')).toEqual(caps(false,false,true,true))
   // Settings projection runs with no messages.
-  expect(anthropicRequest(profile(),request([]))).toEqual({model:'claude-opus-5',stream:true,max_tokens:512,messages:[]})
-})
-
-test('continue prefills only where the model allows it',()=>{
-  const messages:Completion['messages']=[{role:'system',content:'Card'},{role:'user',content:'Go on'},{role:'assistant',content:'The lantern  '}]
-  const legacy=anthropicRequest(profile('claude-sonnet-4-5'),request(messages,{model:'claude-sonnet-4-5',mode:'continue'}))
-  expect(legacy.messages.at(-1)).toEqual({role:'assistant',content:[{type:'text',text:'The lantern',cache_control:{type:'ephemeral'}}]})
-  const recent=anthropicRequest(profile(),request(messages,{mode:'continue'}))
-  expect(recent.messages).toHaveLength(1)
-  expect(recent.messages[0]).toMatchObject({role:'user',content:[{type:'text',text:'Go on'},
-    {type:'text',text:expect.stringContaining('ended with:\n\nThe lantern  \n\nContinue from exactly where it stopped')}]})
+  expect(wire('claude-opus-5',[])).toEqual({model:'claude-opus-5',stream:true,max_tokens:512,messages:[]})
 })
 
 test('stream records decode into text, separate thinking, usage and stop reasons',()=>{
   expect(anthropicDecode({type:'message_start',message:{model:'claude-opus-5',usage:{input_tokens:10,cache_creation_input_tokens:5,cache_read_input_tokens:100,output_tokens:1}}},true))
-    .toEqual([{type:'model',id:'claude-opus-5'},{type:'usage',input:115,output:1}])
+    .toEqual([{type:'model',id:'claude-opus-5'},{type:'usage',input:115,output:1,cacheRead:100,cacheWrite:5}])
   expect(anthropicDecode({type:'content_block_delta',index:0,delta:{type:'thinking_delta',thinking:'plan'}},true)).toEqual([{type:'thinking',text:'plan'}])
   expect(anthropicDecode({type:'content_block_delta',index:0,delta:{type:'signature_delta',signature:'sig'}},true)).toEqual([])
   expect(anthropicDecode({type:'content_block_start',index:1,content_block:{type:'redacted_thinking',data:'x'}},true)).toEqual([{type:'thinking',text:''}])
@@ -138,7 +186,7 @@ test('streams a native reply with the Anthropic headers and keeps thinking out o
   const text=events.flatMap(e=>e.type==='textDelta'?[e.text]:[]).join('')
   expect(text).toBe('Mira waves.')
   expect(events.filter(e=>e.type==='reasoningDelta').map(e=>'exposed' in e?e.exposed:undefined)).toEqual([undefined,'Consider the dock.'])
-  expect(events.find(e=>e.type==='usage')).toMatchObject({usage:{source:'provider',input:50,output:12,reasoning:null,total:62}})
+  expect(events.find(e=>e.type==='usage')).toMatchObject({usage:{source:'provider',input:50,output:12,reasoning:null,total:62,cacheRead:30}})
   expect(events.slice(-2).map(e=>e.type==='choiceEnd'?e.reason:e.type)).toEqual(['stop','completed'])
   expect(g.delivery).toMatchObject({returnedModel:'claude-opus-5',httpStatus:200})
 })

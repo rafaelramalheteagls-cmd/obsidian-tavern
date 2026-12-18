@@ -21,7 +21,7 @@ function setup(){
   const input={profile,provisioned:false,settings:{operations:['normal'],requests:2,tokens:1200,minutes:1,remember:false,billing:'free',transient:false},consent:'confirmed-free'}
   return {access,dir,input,profile,profiles,fresh,expire:()=>{time+=60000}}
 }
-test.each(['model','auth','base','parameters','credential','revoke','expiry','selection'])('invalidate owner access on %s',change=>{
+test.each(['model','auth','base','parameters','protocol','prompt-cache','credential','revoke','expiry','selection'])('invalidate owner access on %s',change=>{
   const {access,dir,input,profile,profiles,expire}=setup()
   access.activate('one',input)
   if(change==='expiry')expire()
@@ -30,6 +30,8 @@ test.each(['model','auth','base','parameters','credential','revoke','expiry','se
   if(change==='base')profiles.save({...profile,base:'https://other.example.invalid'})
   if(change==='auth')profiles.save({...profile,auth:'keyless'})
   if(change==='parameters')profiles.save({...profile,temperature:1.2})
+  if(change==='protocol')profiles.save({...profile,protocol:'anthropic-messages'})
+  if(change==='prompt-cache')profiles.save({...profile,promptCache:false})
   if(change==='credential')writeFileSync(join(dir,reference(profile)+'.dpapi'),'fixture')
   if(change==='revoke')access.revoke()
   expect(access.describe('one')).toEqual({scope:null,reason:change==='expiry'?'expired':change==='revoke'?'revoked':change==='credential'?'credential-changed':'profile-changed'})

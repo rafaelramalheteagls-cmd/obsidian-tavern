@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {modelDefaults,defaults} from '@tavern/contracts'
 import {MemoryRepository} from '@tavern/database'
-import {projectRequest} from '@tavern/provider-gateway'
+import {projectRequest,type compatibleRequest} from '@tavern/provider-gateway'
 import type {Completion,ProviderEvent} from '@tavern/core'
 import {Narrative} from './src/index.ts'
 import {ModelLibrary,modelEstimator,modelSettings} from './src/models.ts'
@@ -96,7 +96,7 @@ test('reviews the same normalized wire request used by the mock dispatch and pre
   requireDispatchable(compiled.inspection)
   const request:Completion={id:'fixture',mode:'normal',model:p.model,output:compiled.settings.output,stream:false,reasoning:'disabled',
     messages:compiled.inspection.messages,normalization:'system-as-developer'}
-  const reviewed=projectRequest(compiled.settings.wireProfile!,request)
+  const reviewed=projectRequest(compiled.settings.wireProfile!,request) as ReturnType<typeof compatibleRequest>
   const bodies:unknown[]=[]
   h.gateway.generate=async function*(received):AsyncGenerator<ProviderEvent>{
     bodies.push(projectRequest(compiled.settings.wireProfile!,received))

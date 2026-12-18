@@ -378,7 +378,7 @@ abstract class Compatible extends Base {
     const {response,key}=await this.request('/chat/completions',signal,this.payload(r))
     let pending='',signalHold='',wire='',size=0,exposedSize=0,visible=false,thought=false,ended=false,reported=false
     let stop:Finish='unknown'
-    const used:{input:number|null;output:number|null}={input:null,output:null}
+    const used:{input:number|null;output:number|null;cacheRead?:number|null;cacheWrite?:number|null}={input:null,output:null}
     for await(const frame of frames(response,r.stream,true,event=>this.milestone(event),end=>{evidence.termination=end},reachedLimit)) {
       ensure(!ended,'protocol')
       for(const item of adapter.decode(frame,r.stream)) {
@@ -388,6 +388,8 @@ abstract class Compatible extends Base {
           reported=true
           if(item.input!==undefined)used.input=item.input
           if(item.output!==undefined)used.output=item.output
+          if(item.cacheRead!==undefined)used.cacheRead=item.cacheRead
+          if(item.cacheWrite!==undefined)used.cacheWrite=item.cacheWrite
         } else if(item.type==='thinking') {
           thought=true
           if(this.transient&&item.text&&exposedSize<4096) {
@@ -415,7 +417,8 @@ abstract class Compatible extends Base {
       yield {type:'textDelta',choice:0,text:pending}
     }
     if(reported)yield {type:'usage',usage:{source:'provider',input:used.input,output:used.output,reasoning:null,
-      total:used.input!==null&&used.output!==null?used.input+used.output:null}}
+      total:used.input!==null&&used.output!==null?used.input+used.output:null,
+      ...(used.cacheRead!==undefined?{cacheRead:used.cacheRead}:{}),...(used.cacheWrite!==undefined?{cacheWrite:used.cacheWrite}:{})}}
     if(!visible)yield {type:'choiceEnd',choice:0,reason:stop}
     ensure(visible,thought?'reasoning-only':'empty')
     if(key===null||!wire.includes(key))evidence.wireVisibleSha256=createHash('sha256').update(wire).digest('hex')
@@ -462,6 +465,7 @@ export class LoopbackGateway extends Compatible {
 export type RemoteProfile = StreamPolicy & {
   auth?:'required'|'optional'|'keyless'
   protocol?:'openai-compatible'|'anthropic-messages'|undefined
+  promptCache?:boolean|undefined
   id:string; base:string; model:string; contextLimit:number; maxOutput:number; timeoutMs:number
   discovery:boolean; streaming:boolean; supported:readonly string[]
   temperature:number; top_p:number; top_k?:number|undefined; frequency_penalty:number; presence_penalty:number
@@ -473,6 +477,11 @@ export function nativeAdapter(p:Pick<RemoteProfile,'protocol'>):NativeAdapter|un
 }
 /** The endpoint path a chat request uses, for display. */
 export const chatPath=(p:Pick<RemoteProfile,'protocol'>)=>nativeAdapter(p)?.chatPath??'/chat/completions'
+/** Conversation turns of a projected body with their wire roles, whatever the protocol calls them. */
+export function wireTurns(p:Pick<RemoteProfile,'protocol'>,body:ReturnType<typeof projectRequest>):readonly {role:string}[] {
+  const native=nativeAdapter(p)
+  return native?native.turns(body):(body as ReturnType<typeof compatibleRequest>).messages
+}
 export function projectRequest(p:RemoteProfile,r:Completion) {
   return p.protocol==='anthropic-messages'?anthropicRequest(p,r):compatibleRequest(p,r)
 }

@@ -123,7 +123,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     const supported=f.getAll('supported')
     const model=String(f.get('model'))
     const data={id:p.id,name:f.get('name'),base,model,modelProfile:model===p.model?p.modelProfile:undefined,
-      auth,...(native?{protocol}:{}),inputCeiling:number('inputCeiling'),discovery:f.has('discovery'),streaming:f.has('streaming'),supported,fields:f.getAll('fields'),
+      auth,...(native?{protocol}:{}),...(native&&!f.has('promptCache')?{promptCache:false}:{}),inputCeiling:number('inputCeiling'),discovery:f.has('discovery'),streaming:f.has('streaming'),supported,fields:f.getAll('fields'),
       inline:f.get('inline'),terminal:f.get('terminal'),contextLimit:number('contextLimit'),maxOutput:number('maxOutput'),
       timeoutMs:number('timeoutMs'),temperature:number('temperature'),top_p:number('top_p'),top_k:number('top_k'),
       frequency_penalty:number('frequency_penalty'),presence_penalty:number('presence_penalty'),
@@ -303,7 +303,9 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
               {input('contextLimit',t('Context limit','Limite de contexto'),p.contextLimit,512,2000000)}
               {input('maxOutput',t('Response limit','Limite da resposta'),p.maxOutput,1,131072)}
             </div>
-            <div className="toggles"><label><input type="checkbox" name="streaming" defaultChecked={p.streaming}/>Streaming</label></div>
+            <div className="toggles"><label><input type="checkbox" name="streaming" defaultChecked={p.streaming}/>Streaming</label>
+              {native&&<label><input type="checkbox" name="promptCache" defaultChecked={p.promptCache!==false}/>
+                {t('Prompt caching (cache reads are cheaper; writes cost slightly more)','Cache de prompt (leituras custam menos; gravações custam um pouco mais)')}</label>}</div>
             <div className="toggles"><label><input type="checkbox" checked={exposedReasoning} onChange={event=>{
               event.stopPropagation()
               setExposedReasoning(event.target.checked)

@@ -8,62 +8,77 @@ export const anthropicVersion='2026-10-21'
 export const anthropicSamplingVersion='2023-06-01'
 
 type Block={type:'text';text:string;cache_control?:{type:'ephemeral'}}
-type Turn={role:'user'|'assistant';content:Block[]}
+type Turn={role:'user'|'assistant'|'system';content:Block[]}
 
+// Model lists follow the Anthropic docs (Mid-conversation system messages, Effort, Using the Messages API).
+const dated='(?:-\\d{8})?$'
+const family=(pattern:string)=>new RegExp('^claude-(?:'+pattern+')'+dated)
+const prefillModels=family('(?:opus|sonnet|haiku)-4(?:-[15])?')
+const legacyModels=/^claude-(?:instant|2|3)(?:[-.]|$)/
+const samplingModels=family('(?:opus|sonnet|haiku)-4-6')
+const effortModels=family('fable-5(?:-[12])?|mythos-(?:5(?:-[12])?|preview)|opus-5(?:-5)?|sonnet-5(?:-5)?|haiku-5-5|opus-4-[5-8]|sonnet-4-6')
+const systemModels=family('fable-5(?:-[12])?|mythos-5(?:-[12])?|opus-5(?:-5)?|sonnet-5-5|haiku-5-5|opus-4-8')
 /**
  * Capabilities inferred from the model ID. Unknown and future models get the conservative answer:
- * no assistant prefill and no sampling parameters.
+ * no prefill, no sampling, no effort and no mid-conversation system role.
  */
 export function anthropicModel(model:string) {
   const id=model.replace(/^anthropic\//,'')
-  // Claude 2/3.x and the Claude 4, 4.1 and 4.5 generations accept a final assistant message (prefill).
-  const prefill=/^claude-(?:instant|2|3)(?:[-.]|$)/.test(id)||/^claude-(?:opus|sonnet|haiku)-4(?:-[15])?(?:-\d{8})?$/.test(id)
+  // Claude 2/3.x and Claude 4, 4.1 and 4.5 accept a final assistant message (prefill).
+  const prefill=legacyModels.test(id)||prefillModels.test(id)
   // Claude 4.6 rejects prefill but still accepts temperature, top_p and top_k. Claude 4.7+ and Mythos do not.
-  const sampling=prefill||/^claude-(?:opus|sonnet|haiku)-4-6(?:-\d{8})?$/.test(id)
-  return {prefill,sampling}
+  const sampling=prefill||samplingModels.test(id)
+  return {prefill,sampling,effort:effortModels.test(id),system:systemModels.test(id)}
 }
 
 const continuation=(partial:string)=>
   'Your previous reply was cut off. It ended with:\n\n'+partial+'\n\nContinue from exactly where it stopped, without repeating any of it.'
 
+function merged(turns:readonly Turn[]) {
+  const out:Turn[]=[]
+  for(const turn of turns) {
+    const last=out.at(-1)
+    if(last?.role===turn.role)last.content.push(...turn.content)
+    else out.push({role:turn.role,content:[...turn.content]})
+  }
+  return out
+}
+
 export function anthropicRequest(p:RemoteProfile,r:Completion):NativeBody {
   ensure(r.model===p.model && r.seed===undefined && r.temperature===undefined && r.output<=p.maxOutput,'unsupported')
   const caps=anthropicModel(p.model)
-  const system:Block[]=[], turns:Turn[]=[]
-  const push=(role:Turn['role'],text:string)=>{
-    if(!text.trim())return
-    const last=turns.at(-1)
-    // Anthropic merges consecutive same-role turns; merging here keeps each source as its own block, in order.
-    if(last?.role===role)last.content.push({type:'text',text})
-    else turns.push({role,content:[{type:'text',text}]})
-  }
+  const system:Block[]=[]
+  let turns:Turn[]=[]
   let leading=true
   for(const m of r.messages) {
     if(leading&&m.role==='system'){if(m.content.trim())system.push({type:'text',text:m.content});continue}
     leading=false
-    // Mid-conversation system turns are model-gated on the API, so they travel as user-role instructions in place.
-    push(m.role==='assistant'?'assistant':'user',m.content)
+    if(m.content.trim())turns.push({role:m.role,content:[{type:'text',text:m.content}]})
   }
+  turns=merged(turns)
   const last=turns.at(-1)
   if(last?.role==='assistant') {
-    if(caps.prefill&&r.mode==='continue') {
-      // Prefill must not end with whitespace.
-      const block=last.content.at(-1)!
-      block.text=block.text.trimEnd()
-    } else if(r.mode==='continue') {
-      // Newer models reject prefill: ask for a continuation instead, as the API guide recommends.
-      const partial=last.content.at(-1)!
+    const tail=last.content.at(-1)!
+    if(caps.prefill) tail.text=tail.text.trimEnd() // Prefill must not end with whitespace.
+    else if(r.mode==='continue') {
+      // Newer models reject prefill: ask for a continuation of the partial reply, as the API guide recommends.
       last.content.pop()
       if(!last.content.length)turns.pop()
-      push('user',continuation(partial.text))
-    } else if(!caps.prefill) push('user','Continue.')
-    else last.content.at(-1)!.text=last.content.at(-1)!.text.trimEnd()
+      turns.push({role:'user',content:[{type:'text',text:continuation(tail.text)}]})
+    } else turns.push({role:'user',content:[{type:'text',text:'Continue.'}]})
   }
+  // A system turn is native only where the model accepts one: right after a user turn, followed by an
+  // assistant turn or the end. Elsewhere it travels as user content at the same position.
+  turns=merged(turns.map((turn,i)=>turn.role!=='system'||caps.system&&turns[i-1]?.role==='user'&&
+    (i===turns.length-1||turns[i+1]?.role==='assistant')?turn:{role:'user',content:turn.content}))
   // The conversation must open with a user turn.
   if(turns[0]?.role==='assistant'||!turns.length&&system.length)turns.unshift({role:'user',content:[{type:'text',text:'[Start]'}]})
-  // Prompt caching: the stable system prefix and the conversation so far. Short prompts are simply not cached.
-  if(system.length)system.at(-1)!.cache_control={type:'ephemeral'}
-  if(turns.length)turns.at(-1)!.content.at(-1)!.cache_control={type:'ephemeral'}
+  // Prompt caching: the stable system prefix and the conversation up to its latest user or assistant turn.
+  if(p.promptCache!==false) {
+    if(system.length)system.at(-1)!.cache_control={type:'ephemeral'}
+    const latest=turns.findLast(turn=>turn.role!=='system')
+    if(latest)latest.content.at(-1)!.cache_control={type:'ephemeral'}
+  }
 
   const params:Record<string,unknown>={}
   if(caps.sampling) {
@@ -71,7 +86,7 @@ export function anthropicRequest(p:RemoteProfile,r:Completion):NativeBody {
     if(p.supported.includes('top_p'))params.top_p=p.top_p
     if(p.supported.includes('top_k')&&p.top_k!==undefined)params.top_k=p.top_k
   }
-  if(p.supported.includes('reasoning_effort')&&p.reasoning_effort)params.output_config={effort:p.reasoning_effort}
+  if(caps.effort&&p.supported.includes('reasoning_effort')&&p.reasoning_effort)params.output_config={effort:p.reasoning_effort}
   return {model:p.model,stream:r.stream,max_tokens:r.output,...params,...(system.length?{system}:{}),messages:turns}
 }
 
@@ -107,8 +122,10 @@ function usage(u:unknown):WireEvent[] {
   const v=u as Record<string,unknown>
   const input=count(v.input_tokens)
   // Total input is uncached input plus cache writes and reads.
-  const total=input===null?null:input+(count(v.cache_creation_input_tokens)??0)+(count(v.cache_read_input_tokens)??0)
-  return [{type:'usage',...(v.input_tokens===undefined?{}:{input:total}),...(v.output_tokens===undefined?{}:{output:count(v.output_tokens)})}]
+  const cacheWrite=count(v.cache_creation_input_tokens),cacheRead=count(v.cache_read_input_tokens)
+  const total=input===null?null:input+(cacheWrite??0)+(cacheRead??0)
+  return [{type:'usage',...(v.input_tokens===undefined?{}:{input:total}),...(v.output_tokens===undefined?{}:{output:count(v.output_tokens)}),
+    ...(v.cache_read_input_tokens===undefined?{}:{cacheRead}),...(v.cache_creation_input_tokens===undefined?{}:{cacheWrite})}]
 }
 function block(b:Record<string,unknown>):WireEvent[] {
   if(b.type==='text')return text(b.text)?[{type:'text',text:b.text as string}]:[]
@@ -159,5 +176,6 @@ export const anthropic:NativeAdapter={
   headers:(key,body)=>({...(key===null?{}:{'x-api-key':key}),
     'anthropic-version':sampled(body)?anthropicSamplingVersion:anthropicVersion}),
   payload:anthropicRequest,
+  turns:body=>Array.isArray(body.messages)?body.messages as {role:string}[]:[],
   decode:anthropicDecode,
 }

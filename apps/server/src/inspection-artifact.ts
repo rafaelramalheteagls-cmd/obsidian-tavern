@@ -1,6 +1,6 @@
 import type {Connection,Inspection,InspectorArtifact,InspectorContext,InspectorProjection,InspectorRequest} from '@tavern/contracts'
 import {projectRoles,type Completion,type Gateway} from '@tavern/core'
-import {LoopbackGateway,projectRequest} from '@tavern/provider-gateway'
+import {LoopbackGateway,projectRequest,wireTurns} from '@tavern/provider-gateway'
 import type {PlanSettings} from './bound-planner.ts'
 import type {PromptPlan} from './planner.ts'
 import {hash,type Narrative} from './index.ts'
@@ -42,14 +42,15 @@ function legacyProjection(plan:Inspection):InspectorProjection{
 }
 const safeParameters=['model','stream','max_tokens','temperature','top_p','top_k','min_p','frequency_penalty',
   'presence_penalty','reasoning_effort','repetition_penalty','n','seed']
-export function wireArtifact(body:ReturnType<typeof projectedBody>,request:Completion):InspectorRequest{
+export function wireArtifact(body:ReturnType<typeof projectedBody>,request:Completion,protocol?:Connection['protocol']):InspectorRequest{
   if(!body)return {kind:'local-completion',parameters:{model:request.model,stream:request.stream,max_tokens:request.output},
     roles:projectRoles(request.messages,request.normalization).map(message=>message.role)}
   const parameters:InspectorRequest['parameters']={}
   for(const [key,value] of Object.entries(body)){
     if(safeParameters.includes(key)&&(typeof value==='string'||typeof value==='boolean'||typeof value==='number'))parameters[key]=value
   }
-  return {kind:'http-body',parameters,roles:body.messages.map(message=>message.role),bodyHash:hash(body),messagesHash:hash(body.messages)}
+  const turns=wireTurns({protocol},body)
+  return {kind:'http-body',parameters,roles:turns.map(message=>message.role),bodyHash:hash(body),messagesHash:hash(turns)}
 }
 export function inspectArtifact(plan:PromptPlan,context:Input,settings:PlanSettings,target:InspectionTarget,id:string,
   kind:InspectorArtifact['kind']='preview'):InspectorPlan{
@@ -58,6 +59,6 @@ export function inspectArtifact(plan:PromptPlan,context:Input,settings:PlanSetti
   const request=completionFor(id,plan.mode,plan,meta.model,settings.generation.stream===true)
   const projection='projection' in plan&&plan.projection?plan.projection:legacyProjection(plan)
   return {...plan,pro:{context:meta,kind,...projection,
-    ...(dispatchable?{request:wireArtifact(projectedBody(request,settings,target),request)}:{}),
+    ...(dispatchable?{request:wireArtifact(projectedBody(request,settings,target),request,(settings.wireProfile??target.connection)?.protocol)}:{}),
     ...('omp' in plan&&plan.omp?{omp:plan.omp}:{}),...('ompContinuation' in plan&&plan.ompContinuation?{continuation:plan.ompContinuation}:{})}}
 }

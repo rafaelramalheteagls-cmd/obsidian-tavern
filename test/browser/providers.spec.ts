@@ -49,7 +49,9 @@ test('provider presets fill editable defaults, offer native Anthropic and save w
     await expect(choice).toHaveValue('anthropic-messages')
     await expect(protocol).toContainText('Native Anthropic Messages API')
     await expect(protocol).toContainText('prompt caching')
+    await expect(page.getByLabel(/^Prompt caching/)).toBeChecked()
     await choice.selectOption('openai-compatible')
+    await expect(page.getByLabel(/^Prompt caching/)).toHaveCount(0)
     await expect(protocol).toContainText('OpenAI-compatible Chat Completions')
     await expect(protocol).toContainText('compatibility endpoint rejects them')
     await choice.selectOption('anthropic-messages')
@@ -94,6 +96,13 @@ test('provider presets fill editable defaults, offer native Anthropic and save w
     await profiles.getByRole('button',{name:'My Claude'}).click()
     await expect(page.getByRole('region',{name:'Connection setup'}).getByLabel('Provider',{exact:true})).toHaveValue('anthropic')
     await expect(page.getByRole('region',{name:'Connection setup'}).getByLabel('Protocol',{exact:true})).toHaveValue('anthropic-messages')
+    // Turning prompt caching off is saved with the profile.
+    await page.getByLabel(/^Prompt caching/).uncheck()
+    await button('Save connection').click()
+    await expect(page.getByRole('status').filter({hasText:'Profile saved locally.'})).toBeVisible()
+    await profiles.getByRole('button',{name:'Ollama'}).click()
+    await profiles.getByRole('button',{name:'My Claude'}).click()
+    await expect(page.getByLabel(/^Prompt caching/)).not.toBeChecked()
     await profiles.getByRole('button',{name:'Ollama'}).click()
     await expect(page.getByRole('region',{name:'Connection setup'}).getByLabel('Provider',{exact:true})).toHaveValue('ollama')
 

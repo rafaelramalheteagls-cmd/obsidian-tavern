@@ -8,11 +8,13 @@ export type WireEvent =
   | {type:'text';text:string}
   // Reasoning stays separate from visible text. An empty string marks redacted or omitted reasoning.
   | {type:'thinking';text:string}
-  | {type:'usage';input?:number|null;output?:number|null}
+  // Input includes cache reads and writes, which are also reported on their own when known.
+  | {type:'usage';input?:number|null;output?:number|null;cacheRead?:number|null;cacheWrite?:number|null}
   | {type:'stop';reason:Finish}
   | {type:'end'}
 
-export type NativeBody = Record<string,unknown> & {messages:{role:string}[]}
+/** A native request body. Each protocol keeps its own conversation shape (Anthropic messages, Gemini contents). */
+export type NativeBody = Record<string,unknown>
 
 /**
  * A protocol other than OpenAI-compatible Chat Completions. The gateway keeps destination checks,
@@ -25,6 +27,8 @@ export interface NativeAdapter {
   /** Authentication and version headers. The key is only sent to the approved destination. */
   headers(key:string|null,body?:object):Record<string,string>
   payload(p:RemoteProfile,r:Completion):NativeBody
+  /** Conversation turns with their wire roles, for the request inspector. */
+  turns(body:NativeBody):readonly {role:string}[]
   /** Throws an allowlisted gateway error code for provider error records. */
   decode(frame:Record<string,unknown>,stream:boolean):WireEvent[]
 }
