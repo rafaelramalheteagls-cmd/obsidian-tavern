@@ -198,6 +198,7 @@ function App(){
       tr('Reconnect in API Connections before sending.','Reconecte em Conexões de API antes de enviar.'),
     'credential-unavailable':tr('Check the saved credential.','Verifique a credencial salva.'),
     'compilation-blocked':tr('Compilation blocked. Check the Prompt Inspector.','Compilação bloqueada. Confira o Inspetor de prompt.'),
+    'message-limit':tr('An emitted message exceeds 32,000 characters. Shorten the active prompt content.','Uma mensagem do prompt ultrapassa 32.000 caracteres. Encurte o conteúdo ativo.'),
     'lore-plan-limit':tr('Runtime lore exceeded its scan limit. Shorten the input or disable runtime lore in Bindings.',
       'A lore excedeu o limite de busca. Encurte a entrada ou desative a lore na geração em Vínculos.'),
     'invalid-lore-input':tr('The selected history or lore cannot be scanned safely. Check Bindings.',

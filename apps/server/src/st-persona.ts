@@ -1,5 +1,5 @@
 import {readJson,safeTree} from '@tavern/compatibility'
-import {personaFields,sillyTavernPersonaImport} from '@tavern/contracts'
+import {personaDescriptionLimit,personaFields,sillyTavernPersonaImport} from '@tavern/contracts'
 import {ensure,redactPrivateFragments,type PersonaRevision} from '@tavern/core'
 import {hash} from './index.ts'
 
@@ -16,6 +16,7 @@ export function decodePersona(input:unknown){
   const raw=readJson(new TextEncoder().encode(descriptor))
   ensure(raw&&typeof raw==='object'&&!Array.isArray(raw),'persona-format')
   const original=raw.description
+  ensure(typeof original!=='string'||original.length<=personaDescriptionLimit,'persona-description-limit')
   if(typeof original==='string')raw.description=redactPrivateFragments(original)
   const clean=safeTree(raw,true)
   const data=clean.value

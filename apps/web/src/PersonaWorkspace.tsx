@@ -1,5 +1,5 @@
 import {useEffect,useState,type ReactNode} from 'react'
-import {personaFields,type PersonaCard,type PersonaEditor,type PersonaFields,type PersonaLibrary} from '@tavern/contracts'
+import {personaDescriptionLimit,personaFields,type PersonaCard,type PersonaEditor,type PersonaFields,type PersonaLibrary} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
 import {PersonaImport} from './PersonaImport.tsx'
@@ -36,6 +36,10 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
     finally{setBusy(false)}
   }
   function save(){
+    if(fields.description.length>personaDescriptionLimit){
+      setError(t('Description exceeds 32,768 characters. Nothing was truncated.','Descrição acima de 32.768 caracteres. Nenhum texto foi cortado.'))
+      return
+    }
     const parsed=personaFields.safeParse(fields)
     if(!parsed.success){
       setError(t('Enter a name and check the field limits.','Digite um nome e confira os limites dos campos.'))
@@ -52,7 +56,7 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
   }
   function text(key:'description'|'background'|'appearance'|'personality'|'privateNotes',label:string,prompt=true){
     return <label className="editorField"><span>{label}</span>
-      <textarea aria-label={label} maxLength={6000} value={fields[key]} onChange={e=>change(key,e.target.value)}/>
+      <textarea aria-label={label} maxLength={key==='description'?undefined:6000} value={fields[key]} onChange={e=>change(key,e.target.value)}/>
       {prompt&&<small>{t('Prompt field','Campo do prompt')}</small>}
     </label>
   }

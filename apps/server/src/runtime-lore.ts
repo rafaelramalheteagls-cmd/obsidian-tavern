@@ -1,4 +1,4 @@
-import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,missingNexusPlan,parseOmp,type CharacterRevision,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
+import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,missingNexusPlan,parseOmp,type CharacterRevision,type LorebookPin,type LorebookState,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
   type SessionConfiguration,type State,type TokenEstimator} from '@tavern/core'
 import {planLore,type LoreEffect,type LoreTrigger,type SourceName} from '@tavern/lore-engine'
 import {historicalOmp,ompSource} from './omp-history.ts'
@@ -43,12 +43,17 @@ export function loreEffects(state:State,history:readonly Revision[]):LoreEffect[
   return effects.reverse()
 }
 
+type LoreSources={loreHistoryOmitted?:true;loreInput?:{
+  consent:string;pins:LorebookPin[];ancestry:(string|null)[];books:LorebookState;effects:LoreEffect[];
+  position:number;seed:string;settings?:LoreSettings
+}}
 export function loreSources(repo:Repository,state:State,config:SessionConfiguration|undefined,story:string,
-  history:Revision[],excluded=false){
+  history:Revision[],excluded=false):LoreSources{
   if(!config?.loreConsent||excluded)return {}
   const pins=config.lorebooks
   ensure(config.session===story&&pins?.length&&repo.readLorebooks,'invalid-lorebook-binding')
   // Every supported rule reads the last 0..128 messages, independently of placement.
+  let omittedOmp=false
   const ancestry=history.slice(-128).map(row=>{
     ensure(row.story===story&&(row.role==='assistant'||row.role==='user'),'stale')
     if(row.attempt)ensure(state.attempts[row.attempt]?.status==='accepted','stale')
@@ -60,15 +65,19 @@ export function loreSources(repo:Repository,state:State,config:SessionConfigurat
       ensure(!/<\/?obs_/i.test(row.text),'invalid-lore-input')
       return row.text
     }
-    ensure(row.text.length<=8192,'lore-plan-limit')
+    ensure(attempt?.status==='accepted','stale')
+    // Do not feed any part of an ambiguous accepted OMP reply to lore. Keep
+    // its slot, so scan depth and timed effects remain on the canonical path.
+    // Continuation safety is still enforced by the prompt compiler.
+    if(row.text.length>8192){omittedOmp=true;return null}
     const parsed=parseOmp(row.text,contract)
-    // A Continue may start from accepted prose whose Nexus is repairable but
-    // not yet present. Scan only parser-proven prose; malformed or unverified
-    // tracker markup still fails closed.
-    ensure(parsed.structure==='valid'||parsed.structure==='incomplete'&&missingNexusPlan(row.text,contract),'invalid-lore-input')
+    if(parsed.structure!=='valid'&&!(parsed.structure==='incomplete'&&missingNexusPlan(row.text,contract))){
+      omittedOmp=true
+      return null
+    }
     return parsed.elements.flatMap(part=>part.kind==='prose'?[row.text.slice(part.span.start,part.span.end)]:[]).join('\n')
   })
-  return {loreInput:{consent:config.loreConsent,pins,ancestry,books:repo.readLorebooks(),
+  return {...(omittedOmp?{loreHistoryOmitted:true as const}:{}),loreInput:{consent:config.loreConsent,pins,ancestry,books:repo.readLorebooks(),
     effects:loreEffects(state,history),position:history.length,seed:story+'/'+(history.at(-1)?.id??'root'),
     ...(config.loreSettings?{settings:config.loreSettings}:{})}}
 }

@@ -208,6 +208,10 @@ export function CardTransferPanel({character,t,onBack,onImported}:{
           <p>{imported.lorebook.entries} {t('entries','entradas')} · {imported.lorebook.diagnostics.length} {t('diagnostics','diagnósticos')}
             {' · '}{t('Existing sessions are not changed. Runtime lore still requires consent per session.',
               'Sessões existentes não são alteradas. A lore na geração ainda exige consentimento por sessão.')}</p>
+          {imported.lorebook.runtime?<p>
+            {t('Eligible','Aptas')}: {imported.lorebook.runtime.eligible} · {t('Disabled','Desativadas')}: {imported.lorebook.runtime.disabled} · {t('Blocked','Bloqueadas')}: {imported.lorebook.runtime.blocked}
+            {' '}{t('Eligibility does not override entry settings or token budgets.','Estar apta não ignora as regras nem o orçamento de tokens.')}
+          </p>:imported.lorebook.runtime===null&&<p>{t('Runtime eligibility could not be checked.','Não foi possível conferir a elegibilidade para execução.')}</p>}
         </fieldset>}
         <button className="primary" disabled={busy||!choice} onClick={confirm}>{t('Confirm import','Confirmar importação')}</button>
       </section>

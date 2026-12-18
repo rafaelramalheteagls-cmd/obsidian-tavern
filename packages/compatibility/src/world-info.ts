@@ -1,4 +1,4 @@
-import {ensure,lorebookFileLimit,type Json} from '@tavern/core'
+import {ensure,inertEmbeddedLoreField,lorebookFileLimit,type Json} from '@tavern/core'
 import {isObject,object,readJson,safeTree,type JsonObject} from './json.ts'
 
 export type WorldInfoDialect='sillytavern-1.19.1'|'card-v2'|'card-v3'
@@ -208,8 +208,19 @@ function readEntry(raw:Json,dialect:WorldInfoDialect,bookId:string,index:number,
   const shared=fields(unmapped,sharedFields,path)
   const card=st?{}:fields(unmapped,cardEntryFields,path)
   const unmappedExtensions=st?{}:extensions
-  reportUnmapped(diagnostics,unmapped,path)
-  reportUnmapped(diagnostics,unmappedExtensions,extensionPath)
+  if(st)reportUnmapped(diagnostics,unmapped,path)
+  else{
+    // Report exact, inert fields without moving or discarding their originals.
+    if(inertEmbeddedLoreField('card/priority',card.priority,settings))report(diagnostics,path+'/priority','inert-default')
+    for(const [bag,values,location] of [['unmapped',unmapped,path],['unmappedExtensions',unmappedExtensions,extensionPath]] as const){
+      let unknown=false
+      for(const [key,value] of Object.entries(values)){
+        if(inertEmbeddedLoreField(bag+'/'+key,value,settings))report(diagnostics,location+'/'+key,'inert-default')
+        else unknown=true
+      }
+      if(unknown)report(diagnostics,location,'unmapped-fields')
+    }
+  }
   return {identity:{bookId,entry:uid===undefined?{kind:'index',value:index}:{kind:'uid',value:String(uid)}},
     ...(uid===undefined?{}:{uid}),keys,content,...(order===undefined?{}:{order}),
     ...(enabled===undefined?{}:{enabled:st?!enabled:enabled}),...(useRegex===undefined?{}:{useRegex}),

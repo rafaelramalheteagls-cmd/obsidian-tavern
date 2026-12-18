@@ -18,7 +18,7 @@ export type LoreSelection={
 // One accepted generation on the selected path and the entries it actually placed in the prompt.
 export type LoreEffect={readonly at:number;readonly observedAt?:number;readonly entries:readonly {readonly entry:string;readonly sticky:boolean}[]}
 export type AuthorizedScan={
-  readonly ancestry:readonly string[] // oldest first, already selected, accepted and audience-filtered
+  readonly ancestry:readonly (string|null)[] // oldest first; null is an unscannable slot, never an empty match target
   readonly current?:string
   readonly trigger?:LoreTrigger
   readonly sources?:Partial<Record<SourceName,string>>
@@ -98,7 +98,7 @@ function roll(...parts:string[]){
   return (hash>>>0)/4294967296
 }
 
-type Corpus={text:string[];lower:string[]}
+type Corpus={text:(string|null)[];lower:(string|null)[]}
 type State={rule:Rule;decision:LoreDecision;primary:boolean[];secondary:boolean[];done:boolean;held:boolean;matched:LoreMatch|null}
 
 export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:AuthorizedScan,
@@ -125,6 +125,7 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
   valid(typeof sources==='object'&&sources!==null&&Object.entries(sources).every(([name,text])=>
     (sourceNames as readonly string[]).includes(name)&&typeof text==='string'))
   const lines=(scan.current===undefined?[...scan.ancestry]:[...scan.ancestry,scan.current]).map(text=>{
+    if(text===null)return null
     valid(typeof text==='string')
     limit(text.length<=8192)
     return text.normalize('NFC')
@@ -159,7 +160,7 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
     }
     return evaluations[low]??now
   }
-  const corpus=(texts:string[]):Corpus=>({text:texts,lower:texts.map(line=>line.toLowerCase())})
+  const corpus=(texts:(string|null)[]):Corpus=>({text:texts,lower:texts.map(line=>line?.toLowerCase()??null)})
   const sourceCorpus=new Map(Object.entries(sources).map(([name,text])=>{
     limit(text.length<=65536)
     return [name,corpus([text.normalize('NFC')])]
@@ -205,16 +206,16 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
   function scanKeys(state:State,lines:Corpus){
     const {rule}=state
     const recent=rule.caseSensitive?lines.text:lines.lower
-    const size=recent.reduce((sum,line)=>sum+line.length+1,0)
+    const size=recent.reduce((sum,line)=>sum+(line===null?0:line.length+1),0)
     const test=(matcher:Matcher)=>{
       if(matcher.regex){
         const regex=matcher.regex
-        return lines.text.some(line=>testRegex(regex,line,chargeRegex))
+        return lines.text.some(line=>line!==null&&testRegex(regex,line,chargeRegex))
       }
       const literal=(rule.caseSensitive?matcher.key:matcher.key.toLowerCase()).normalize('NFC')
       // Native search over the text plus the key; a whole-word automaton pass is charged only when it runs.
       charge(size+literal.length)
-      return recent.some(line=>contains(line,literal,rule.whole,table(literal),charge))
+      return recent.some(line=>line!==null&&contains(line,literal,rule.whole,table(literal),charge))
     }
     rule.primary.forEach((matcher,index)=>{if(!state.primary[index])state.primary[index]=test(matcher)})
     rule.secondary.forEach((matcher,index)=>{if(!state.secondary[index])state.secondary[index]=test(matcher)})

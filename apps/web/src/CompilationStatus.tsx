@@ -30,6 +30,8 @@ const labels:Record<string,[string,string]>={
   'unsupported-marker-placement':['Context markers require relative placement and an empty template.','Marcadores de contexto exigem posição relativa e modelo vazio.'],
   'context-overflow':['The plan exceeds the available input or output budget. Reduce enabled content or adjust the approved limits.',
     'O plano ultrapassa o orçamento de entrada ou saída. Reduza o conteúdo ativo ou ajuste os limites aprovados.'],
+  'lore-history-omp-skipped':['Lore skipped an unsafe historical reply. Your story and lore settings are unchanged. Regenerate or select another reply if you need its keys to count.',
+    'O lore ignorou uma resposta antiga com estrutura insegura. A história e as configurações foram preservadas. Regenere ou selecione outra resposta se precisar usar suas chaves.'],
   'manual-memory-overflow':['Shorten or disable Manual memory before sending.','Encurte ou desative a memória manual antes de enviar.'],
   'empty-prompt':['The selected modules and context produced no messages.','Os módulos e o contexto selecionados não produziram mensagens.'],
   'message-limit':['A message or the message count exceeds the provider-independent limit.','Uma mensagem ou a quantidade de mensagens ultrapassa o limite.']

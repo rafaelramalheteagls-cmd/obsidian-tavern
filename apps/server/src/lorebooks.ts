@@ -6,7 +6,7 @@ import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type St
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
 import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,
   type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
-import {defaultLoreSettings,ensure,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
+import {defaultLoreSettings,emptyLorebooks,ensure,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
   type LorebookDiagnostic,type LorebookPin,type LorebookRepository,type LorebookRevision,type LorebookState,type Repository} from '@tavern/core'
 
 const standalone='sillytavern-1.19.1'
@@ -311,6 +311,19 @@ export class LorebookStudio {
     return this.reusable(this.repo.readLorebooks(),staged)?.book??null
   }
   // Pin the revision holding this exact payload (creating a book if none does); an existing pin to that book is kept as is.
+  associationStatus(staged:EmbeddedLore){
+    const state=emptyLorebooks(),book=this.newBook(state)
+    this.revise(state,book,staged.book,staged.book.entries.map(()=>randomUUID()),staged.source)
+    try{
+      const rows=entryStatus(state,{book:book.id,revision:book.revision})
+      const result={eligible:0,disabled:0,blocked:0}
+      rows.forEach((row,index)=>{
+        const status=staged.book.entries[index]?.enabled===false?'disabled':row.unsupported?'blocked':'eligible'
+        result[status]++
+      })
+      return result
+    }catch{return null}
+  }
   attach(state:LorebookState,staged:Staged,pins:readonly LorebookPin[]):{book:string;pins:LorebookPin[]}{
     const match=this.reusable(state,staged)
     if(match&&pins.some(pin=>pin.book===match.book))return {book:match.book,pins:[...pins]}

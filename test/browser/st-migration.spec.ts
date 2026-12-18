@@ -96,7 +96,7 @@ for(const pt of [false,true])test('recovers a failed avatar upload without dupli
   await expect(page.locator('.personaCard img')).toBeVisible()
   await expect(page.locator('.personaCard')).toHaveCount(1)
   await panel.screenshot({path:shots+(pt?'retry-pt':'retry-en')+'.png'})
-  const tooLong={...backup,persona_descriptions:{'fern.png':{description:'x'.repeat(6001)}}}
+  const tooLong={...backup,persona_descriptions:{'fern.png':{description:'x'.repeat(32_769)}}}
   await panel.locator('input[type=file]').setInputFiles([{...file,buffer:Buffer.from(JSON.stringify(tooLong))},image])
   await submit.click()
   await expect(panel.getByRole('status')).toContainText(pt?'Nenhum texto foi cortado':'Nothing was truncated')
@@ -248,4 +248,22 @@ test('links embedded card lorebooks and keeps a different same-name world as its
   await panel.getByRole('button',{name:'Import 2 files'}).click()
   await expect(panel.getByRole('status')).toContainText('✓ 0 imported')
   await expect(panel.getByRole('status')).toContainText('2 already present')
+})
+
+
+test('imports a full UTF-8 persona TXT and rejects excess without cutting it',async({page})=>{
+  await openWorkspaceNavigation(page)
+  await page.getByRole('link',{name:'Personas',exact:true}).click()
+  const panel=page.locator('details').filter({hasText:'SillyTavern'})
+  await panel.locator('summary').click()
+  const text='Cartógrafa 🏮\r\n'+'Antiga torre do cais.\r\n'.repeat(530)
+  expect(text.length).toBeGreaterThan(10_121)
+  const picker=panel.getByLabel('Backup and avatars')
+  await picker.setInputFiles({name:'Long persona.txt',mimeType:'text/plain',buffer:Buffer.from(text)})
+  await panel.getByRole('button',{name:'Import persona',exact:true}).click()
+  await expect(panel.getByRole('status')).toContainText('Imported')
+  expect(Object.values(repo.readPersonas().personaRevisions)[0]?.fields.description).toBe(text)
+  await picker.setInputFiles({name:'oversized.txt',mimeType:'text/plain',buffer:Buffer.from('x'.repeat(32_769))})
+  await expect(panel.getByRole('status')).toContainText('Nothing was truncated')
+  expect(Object.values(repo.readPersonas().personaRevisions)).toHaveLength(1)
 })

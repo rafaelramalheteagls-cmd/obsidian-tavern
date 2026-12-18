@@ -54,7 +54,7 @@ export class CardTransfer {
     const preview:CardImportPreview={ticket:randomUUID(),format,container,name:fields.name,description:fields.description,
       greetings:fields.alternateGreetings.length,loreEntries:Array.isArray(fields.lorebook?.entries)?fields.lorebook.entries.length:0,
       tags,image:!!image,warnings,duplicates,...(lore?{lorebook:{dialect:lore.dialect,entries:lore.book.entries.length,
-        diagnostics:lore.source.diagnostics,existing:this.lore!.existing(lore)}}:{})}
+        diagnostics:lore.source.diagnostics,existing:this.lore!.existing(lore),runtime:this.lore!.associationStatus(lore)}}:{})}
     this.cache(this.imports,owner,{preview,expires:this.now()+lifetime,fields,tags,source,...(image?{image}:{}),...(lore?{lore}:{})})
     return preview
   }

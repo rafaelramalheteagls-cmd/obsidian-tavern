@@ -20,7 +20,7 @@ export function classifySillyTavernPath(path:string):SillyTavernFile{
 export const sillyTavernPersonaImport=z.strictObject({
   key:z.string().min(1).max(512).regex(/^[^/\\\x00]+$/),
   characters:z.array(z.uuid()).max(1000).default([]),
-  name:z.string().max(100),descriptor:z.string().max(65536),defaultPersona:z.boolean(),
+  name:z.string().max(100),descriptor:z.string().max(224*1024),defaultPersona:z.boolean(),
   avatar:z.string().regex(/^[a-f0-9]{64}$/).nullable()
 })
 export type PersonaImportReceipt={revision:string|null;repeated:boolean;collision:boolean;warnings:string[]}

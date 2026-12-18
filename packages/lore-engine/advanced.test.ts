@@ -226,3 +226,10 @@ test('overlapping group index keeps discovery order and never revives an earlier
     {order:10,settings:{group:'second'}}]
   expect(reasons(rules)).toEqual(['included','group-lost','included','group-lost'])
 })
+
+
+test('an unscannable slot consumes depth but does not match empty or historical keys',()=>{
+  expect(reasons([{keys:['/^$/']},{keys:['dock'],settings:{scanDepth:1}}],{ancestry:['dock',null]}))
+    .toEqual(['no-match','no-match'])
+  expect(reasons([{keys:['/^$/']}],{ancestry:['']})).toEqual(['included'])
+})
