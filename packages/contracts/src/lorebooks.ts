@@ -19,7 +19,8 @@ export const lorebookSave=z.strictObject({
 })
 export const lorebookRevert=lorebookHead.extend({revision:key})
 export const lorebookArchive=lorebookHead.extend({archived:z.boolean()})
-export const lorebookImport=z.strictObject({dialect:studioDialect,text:z.string().max(1024*1024)})
+// `name` names a file whose JSON has none, as SillyTavern's worlds/*.json do (the file name is the book name).
+export const lorebookImport=z.strictObject({dialect:studioDialect,text:z.string().max(1024*1024),name:z.string().trim().min(1).max(120).optional()})
 export const lorebookExtract=z.strictObject({character:targetKey,revision:targetKey,dialect:studioDialect})
 export const lorebookConfirm=z.strictObject({ticket:key,accept:z.literal(true),target:lorebookHead.optional()})
 export const lorebookExport=z.strictObject({book:key,revision:key,dialect:studioDialect,accept:z.boolean().optional()})

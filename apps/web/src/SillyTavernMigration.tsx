@@ -56,11 +56,11 @@ export function SillyTavernMigration({t,onBack,onDone}:{t:Translator;onBack:()=>
           }
         }else if(item.kind==='world'){
           const preview=await api<{ticket:string;name:string;count:number;targetCandidates:unknown[]}>('lorebooks/import',
-            {dialect:'sillytavern-1.19.1',text:await item.file.text()})
+            {dialect:'sillytavern-1.19.1',text:await item.file.text(),name:item.name.slice(0,120)})
           if(preview.targetCandidates.length){
             record(item,'skipped',t('A lorebook with this name or file already exists','Já existe um lorebook com este nome ou arquivo'))
           }else{
-            await api('lorebooks/confirm',{ticket:preview.ticket})
+            await api('lorebooks/confirm',{ticket:preview.ticket,accept:true})
             record(item,'imported',(preview.name||item.name)+' · '+preview.count+' '+t('entries','entradas'))
           }
         }else{

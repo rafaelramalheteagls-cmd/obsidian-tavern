@@ -5,6 +5,7 @@ import {decodeSillyTavernChat} from '@tavern/compatibility'
 import {classifySillyTavernPath} from '@tavern/contracts'
 import {Narrative} from './src/index.ts'
 import {ChronicleService} from './src/chronicles.ts'
+import {LorebookStudio} from './src/lorebooks.ts'
 
 const jsonl=(...lines:unknown[])=>lines.map(line=>JSON.stringify(line)).join('\n')
 const synthetic=jsonl(
@@ -74,4 +75,19 @@ test('imports a transcript as accepted history with native swipes, idempotently'
   const count=Object.keys(repo.read().revisions).length
   expect(service.importSillyTavern('owner',request).branch).toBe(receipt.branch)
   expect(Object.keys(repo.read().revisions).length).toBe(count)
+})
+
+test('imports a nameless SillyTavern world file under its file name, and a re-import is recognized',()=>{
+  const studio=new LorebookStudio(new MemoryRepository())
+  // SillyTavern worlds/*.json keep entries keyed by uid and carry no book name of their own.
+  const text=JSON.stringify({entries:{0:{uid:0,key:['ferry'],keysecondary:[],comment:'Ferry',content:'The ferry runs at dusk.',
+    constant:false,selective:true,order:100,position:0,disable:false}}})
+  const preview=studio.stage('owner',{dialect:'sillytavern-1.19.1',text,name:'Crossing'})
+  expect(preview).toMatchObject({name:'Crossing',count:1,targetCandidates:[]})
+  // The migration panel confirms exactly like this.
+  studio.confirm('owner',{ticket:preview.ticket,accept:true})
+  expect(studio.catalog().books.map(book=>book.name)).toEqual(['Crossing'])
+  const again=studio.stage('owner',{dialect:'sillytavern-1.19.1',text,name:'Crossing'})
+  expect(again.targetCandidates).toHaveLength(1)
+  expect(()=>studio.confirm('owner',{ticket:again.ticket})).toThrow()
 })
