@@ -78,7 +78,7 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
                 const file=event.currentTarget.files?.[0]
                 event.currentTarget.value=''
                 if(file)void run(async()=>{
-                  if(file.size>20*1024*1024)throw Error('asset-size')
+                  if(file.size>32*1024*1024)throw Error('asset-size')
                   const {id}=await uploadCharacterAsset(file)
                   setUploads(items=>[...new Set([...items,id])])
                   change('avatar',id)

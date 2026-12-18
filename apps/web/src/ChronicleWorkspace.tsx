@@ -123,7 +123,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
   }
   function upload(file:File){
     void run(async()=>{
-      if(file.size>20*1024*1024)throw Error('asset-size')
+      if(file.size>32*1024*1024)throw Error('asset-size')
       const {id}=await uploadCharacterAsset(file)
       setCampaignDraft(old=>({...old,cover:id}))
       setDirty(true)

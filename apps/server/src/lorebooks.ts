@@ -214,8 +214,8 @@ export class LorebookStudio {
     return this.read({book:request.book})
   }
   stage(owner:string,input:unknown){
-    const {dialect,text}=lorebookImport.parse(input)
-    return this.review(owner,encoder.encode(text),dialect,'json')
+    const {dialect,text,name}=lorebookImport.parse(input)
+    return this.review(owner,encoder.encode(text),dialect,'json',name)
   }
   extract(owner:string,input:unknown){
     const {character,revision,dialect}=lorebookExtract.parse(input)
@@ -227,10 +227,11 @@ export class LorebookStudio {
     ensure(!sourceDialect||dialect==='card-'+sourceDialect,'invalid-lorebook-dialect')
     return this.review(owner,encoder.encode(JSON.stringify(card.fields.lorebook)),dialect,'character')
   }
-  private review(owner:string,bytes:Uint8Array,dialect:WorldInfoBook['dialect'],kind:'json'|'character'){
+  private review(owner:string,bytes:Uint8Array,dialect:WorldInfoBook['dialect'],kind:'json'|'character',fallback?:string){
     this.imports.delete(owner)
     ensure(bytes.byteLength<=lorebookFileLimit,'lorebook-file-size')
     const ticket=randomUUID(),book=decodeWorldInfo(bytes,dialect,ticket)
+    if(fallback&&!book.details.name?.trim())book.details={...book.details,name:fallback}
     const projection=projectWorldInfo(book,dialect)
     ensure(projection.ok,'invalid-lorebook')
     const diagnostics=[...new Map([...book.diagnostics,...projection.diagnostics]

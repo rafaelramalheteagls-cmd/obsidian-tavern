@@ -1,0 +1,55 @@
+.stMigration{max-width:880px;margin-inline:auto}
+.stMigration .characterHeading p{max-width:62ch}
+.stPick{display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px dashed #4a4a55;border-radius:14px;background:#191a20;cursor:pointer;transition:border-color .15s,background .15s}
+.stPick:hover,.stPick:focus-within{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 5%,#191a20)}
+.stPick[aria-disabled=true]{cursor:default;opacity:.6}
+.stPick input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.stPickIcon{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#25262d;color:var(--gold);font-size:20px;flex-shrink:0}
+.stPick strong{display:block;color:#f3e6da;font-size:14px}
+.stPick small{display:block;margin-top:3px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.stPick .outline{margin-left:auto;padding:8px 14px;pointer-events:none;flex-shrink:0}
+.stKinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border:0;padding:0;margin:0}
+.stKinds legend{color:#efc8a7;font-size:13px;font-weight:600;margin-bottom:10px;padding:0}
+.stKind{position:relative;display:grid;align-content:start;gap:4px;padding:14px 16px;border:1px solid var(--edge);border-radius:12px;background:#191a20;cursor:pointer;transition:border-color .15s,background .15s}
+.stKind:has(input:checked){border-color:color-mix(in srgb,var(--gold) 60%,transparent);background:color-mix(in srgb,var(--gold) 7%,#191a20)}
+.stKind:has(input:disabled){cursor:default;opacity:.5}
+.stKind input{position:absolute;top:14px;right:14px}
+.stKind b{font:600 26px/1 Georgia,serif;color:#f7e8da}
+.stKind span{color:#e2ddd8;font-weight:600}
+.stKind small{color:var(--muted);font-size:12px;line-height:1.45;padding-right:4px}
+.stActions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stActions p{color:var(--muted);font-size:12px}
+.stActions .primary{min-height:44px;padding:0 22px;background:#edbf98;color:#2e211c;font-weight:650;border:0}
+.stActions .primary:hover:not(:disabled){background:#f3cba9;color:#2e211c}
+.stProgress{display:grid;gap:10px}
+.stProgress progress{width:100%;height:8px;appearance:none;border:0;border-radius:99px;background:#2a2b32;overflow:hidden}
+.stProgress progress::-webkit-progress-bar{background:#2a2b32;border-radius:99px}
+.stProgress progress::-webkit-progress-value{background:var(--gold);border-radius:99px;transition:width .2s}
+.stProgress progress::-moz-progress-bar{background:var(--gold);border-radius:99px}
+.stStats{display:flex;gap:8px;flex-wrap:wrap}
+.stStat{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:12px;font-weight:600;background:#25262d;color:#d8d3ce;border:1px solid transparent}
+.stStat[data-tone=ok]{color:#9fd8a9;border-color:#2f5338;background:#1b2a1f}
+.stStat[data-tone=skip]{color:#c9c6ce}
+.stStat[data-tone=warn]{color:#e8c98a;border-color:#5a4a28;background:#2a2418}
+.stStat[data-tone=fail]{color:#f0a4a4;border-color:#5a2e2e;background:#2b1b1d}
+.stFilters{display:flex;gap:6px;flex-wrap:wrap}
+.stFilters button{padding:6px 12px;border:1px solid var(--edge);background:transparent;color:#c9c6ce;font-size:12px}
+.stFilters button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:color-mix(in srgb,var(--gold) 9%,transparent)}
+.stLog{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto;border:1px solid var(--edge);border-radius:12px;background:#17181d}
+.stLog li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 10px;padding:10px 14px;border-bottom:1px solid #26272e;font-size:13px}
+.stLog li:last-child{border-bottom:0}
+.stLog .mark{grid-row:span 2;font-weight:700;text-align:center}
+.stLog [data-status=imported] .mark{color:#8fd19b}
+.stLog [data-status=skipped] .mark{color:#8f8d97}
+.stLog [data-status=failed] .mark{color:#ef8f8f}
+.stLog .name{color:#ece7e2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stLog .detail{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.stLog [data-status=failed] .detail{color:#e9a3a3}
+.stLog .warnText{color:#e1c385}
+.stEmpty{padding:18px;text-align:center;color:var(--muted);font-size:13px}
+@media (max-width:720px){
+  .stKinds{grid-template-columns:minmax(0,1fr)}
+  .stPick{flex-wrap:wrap}
+  .stPick .outline{margin-left:0}
+  .stActions .primary{width:100%}
+}

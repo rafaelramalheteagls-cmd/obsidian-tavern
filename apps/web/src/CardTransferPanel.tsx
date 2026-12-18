@@ -97,7 +97,7 @@ export function CardTransferPanel({character,t,onBack,onImported}:{
     abandon(imported?.ticket)
     setFile(selected);setImported(undefined);setChoice('');setSuccess('');setDetails('')
     void work(async()=>{
-      if(selected.size>20*1024*1024)throw Error('card-file-size')
+      if(selected.size>32*1024*1024)throw Error('card-file-size')
       const result=await previewCardFile(selected,useFallback)
       setImported(result)
       if(!result.duplicates.length)setChoice('new')

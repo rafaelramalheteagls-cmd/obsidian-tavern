@@ -4,6 +4,7 @@ import {api} from './api.ts'
 import {assetUrl,CharacterEditor,characterError,kindLabel} from './CharacterEditor.tsx'
 import type {Translator} from './workspace.tsx'
 import {CardTransferPanel} from './CardTransferPanel.tsx'
+import {SillyTavernMigration} from './SillyTavernMigration.tsx'
 import {Icon} from './icons.tsx'
 
 const empty:LibraryData={characters:[],collections:[]}
@@ -17,6 +18,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
 }){
   const [library,setLibrary]=useState<LibraryData>(empty)
   const [loading,setLoading]=useState(true)
+  const [migrate,setMigrate]=useState(false)
   const [transfer,setTransfer]=useState<{character?:CharacterCard}>()
   const [editor,setEditor]=useState<EditorData|null|undefined>(initial)
   const [view,setView]=useState<LibraryView>(()=>localStorage.getItem(viewKey)==='list'?'list':'grid')
@@ -117,7 +119,8 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
   return <main className="workspace characterWorkspace">
     <header>{toolbar}<h1>{t('Characters','Personagens')}</h1></header>
     <div className="characterScroll">
-      {transfer?<CardTransferPanel character={transfer.character} t={t} onBack={()=>setTransfer(undefined)}
+      {migrate?<SillyTavernMigration t={t} known={library.characters.filter(item=>!item.archived).map(item=>({name:item.name,revision:item.revision}))} onBack={()=>setMigrate(false)} onDone={()=>reload()}/>:
+      transfer?<CardTransferPanel character={transfer.character} t={t} onBack={()=>setTransfer(undefined)}
         onImported={async archived=>{await reload();setGroup(archived?'archived':'active');setCollection('');setTag('');setSearch('');setKind('')}}/>:
       editor!==undefined?<CharacterEditor data={editor} collections={library.collections} t={t} language={language}
         dirtyChanged={dirtyChanged} onSave={()=>void reload().catch(e=>setError(characterError(e,t)))}
@@ -126,6 +129,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
           <div><h2>{t('Character library','Biblioteca de personagens')}</h2>
             <p>{library.characters.filter(item=>!item.archived).length} {t('active','ativos')}</p></div>
           <div className="libraryActions"><button className="outline" disabled={busy} onClick={()=>setTransfer({})}>{t('Import card','Importar cartão')}</button>
+          <button className="outline" disabled={busy} onClick={()=>setMigrate(true)}>{t('Import from SillyTavern','Importar do SillyTavern')}</button>
           <button className="primary" disabled={busy} onClick={()=>setEditor(null)}><Icon name="plus"/>{t('New character','Novo personagem')}</button></div>
         </div>
         <section className="libraryFilters" aria-label={t('Character filters','Filtros de personagens')}>

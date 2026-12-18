@@ -17,6 +17,7 @@ export type Command = { key:string } & (
   | { op:'editPartial'; attempt:string; text:string }
   | { op:'fork'|'rollback'|'select'|'repair-nexus'; guard:Guard; target:string }
   | { op:'edit'; guard:Guard; target:string; text:string }
+  | { op:'import'; guard:Guard; turns:chat.ImportTurn[] }
 )
 export const hash = (value:unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
@@ -138,6 +139,7 @@ export class Narrative {
       case 'discard': return chat.discard(s,c.attempt,owner)
       case 'editPartial': return chat.revisePartial(s,c.attempt,owner,c.text)
       case 'select': this.writable(s,c.guard.branch);return chat.select(s,c.guard,c.target)
+      case 'import': this.writable(s,c.guard.branch);return chat.importTurns(s,c.guard,'i'+id.slice(2),c.turns,reduceTurn).head
       case 'repair-nexus': {
         this.writable(s,c.guard.branch)
         const branch=chat.active(s,c.guard)

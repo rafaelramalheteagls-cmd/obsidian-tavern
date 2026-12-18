@@ -88,7 +88,7 @@ export function CharacterEditor({data,collections,t,language,dirtyChanged,onClos
   async function upload(which:AssetKey,file:File){
     setBusy(true);setError('')
     try {
-      if(file.size>20*1024*1024)throw Error('asset-size')
+      if(file.size>32*1024*1024)throw Error('asset-size')
       const {id}=await uploadCharacterAsset(file)
       setUploads(before=>[...before,id])
       update(which,id)

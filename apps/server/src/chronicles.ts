@@ -1,7 +1,9 @@
 import {randomUUID} from 'node:crypto'
-import {campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
+import {sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
+import {decodeSillyTavernChat} from '@tavern/compatibility'
+import {ensureUnfiled,guardOf,unfiledCampaign} from '@tavern/core'
 import {ompSource} from './omp-history.ts'
 import {manualMemoryAt,matches,nextConfiguration,pathTo,validManualMemoryText,type Branch} from '@tavern/core'
 
@@ -175,6 +177,32 @@ export class ChronicleService {
       ...(characterRevision?{characterRevision}:{}),persona,...(request.presetFree?{presetFree:true}:{}),
       workspace:{campaign:campaign.id,provider:request.provider,opening:this.opening(request.opening,card),intent}})
     return {branch}
+  }
+  /** Imports a SillyTavern JSONL transcript as a new unfiled chronicle with accepted history. */
+  importSillyTavern(owner:string,input:unknown):SillyTavernChatReceipt{
+    const request=sillyTavernChatImport.parse(input)
+    const chat=decodeSillyTavernChat(new TextEncoder().encode(request.text))
+    if(!this.repo.read().campaigns[unfiledCampaign])this.repo.write(state=>{ensureUnfiled(state,this.now())})
+    // The character can differ on a re-import, so an existing chronicle is found by its receipt, not re-created.
+    const existing=this.repo.read().receipts['op-'+request.key]?.result
+    const branch=existing&&this.repo.read().branches[existing]?existing:this.create(owner,{key:request.key,campaign:unfiledCampaign,
+      title:request.title,characterRevision:request.characterRevision,provider:null,opening:{kind:'empty'}}).branch
+    const fallback=chat.created??this.now()
+    const turns=chat.turns.map(turn=>({role:turn.role,texts:turn.texts,selected:turn.selected,at:turn.at??fallback}))
+    const state=this.repo.read(),current=state.branches[branch]
+    ensure(current,'unknown-branch')
+    const key=request.key.slice(0,72)+'-import'
+    const repeated=Boolean(state.receipts['op-'+key])
+    if(!repeated)this.app.execute(owner,{op:'import',key,guard:guardOf(current),turns})
+    // A re-import may now know the character (imported later or already in the library): link it once.
+    const session=state.sessions[current.story]!,configuration=state.sessionConfigurations[session.configuration]
+    let linked=Boolean(configuration?.characterRevision),relinked=false
+    if(!linked&&request.characterRevision&&repeated){
+      this.update({id:session.id,expectedConfiguration:session.configuration,title:session.title,campaign:session.campaign,
+        provider:session.provider,characterRevision:request.characterRevision})
+      linked=relinked=true
+    }
+    return {branch,turns:turns.length,alternatives:turns.reduce((sum,turn)=>sum+turn.texts.length-1,0),warnings:chat.warnings,linked,repeated,relinked}
   }
   update(input:unknown){
     const request=sessionUpdate.parse(input)

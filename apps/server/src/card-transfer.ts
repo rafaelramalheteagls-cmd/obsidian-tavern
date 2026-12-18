@@ -73,7 +73,7 @@ export class CardTransfer {
         fields,tags:pending.tags,collections:current?.character.collections??[]
       },pending.source)
       this.imports.delete(owner)
-      return {id:result.character.id,revision:result.revision.number,name:result.revision.fields.name,archived:result.character.archived}
+      return {id:result.character.id,revisionId:result.character.revision,revision:result.revision.number,name:result.revision.fields.name,archived:result.character.archived}
     }catch(error){
       if(stored?.created&&!this.referenced(stored.id))this.assets.remove(stored.id,this.referenced)
       throw error
