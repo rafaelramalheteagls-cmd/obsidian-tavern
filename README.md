@@ -4,7 +4,7 @@ An independent, local-first AI roleplay platform built around a modular Chat Com
 
 **Current development phase: Phase 4 — SillyTavern compatibility.** The planned Phase 3 experience and Obsidian Prompt Engine scope has been integrated. Phase 4 extends lorebook support, regex compatibility, macro coverage and migration formats in reviewed increments.
 
-**Latest integrated milestone:** OBS-014.2A — Isolated Regex Execution Engine ([PR #23](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/pull/23)). The latest local Windows offline regression reported 521 passing tests (440 Vitest and 81 Playwright), with no reported failures, skips or retries. Coordinator review was static; tests were not independently rerun. Regex execution remains an internal synthetic experiment, not an enabled chat feature.
+**Current integrated features:** bulk SillyTavern migration (including conversations and swipes), simplified connections, loopback backends and experimental HTML/CSS chat panels. Lorebook functional fixes on OBS-014.4A.1 await reconciliation with main; combined verification is pending.
 
 ## What Tavern supports today
 
@@ -14,7 +14,7 @@ An independent, local-first AI roleplay platform built around a modular Chat Com
 - **Structured narrative:** OMP tracker and diegetic-schema presentation, read-only scene dashboards and explicitly reviewed recovery for supported tracker structures. These observations are not yet an authoritative persistent World Engine.
 - **Lorebook Studio:** versioned local books, editor, reviewed import/export, immutable revision bindings, read-only activation simulator and explicit session-level runtime activation for the supported deterministic subset. Binding or importing a book does not enable it.
 - **Writing and memory tools:** local spelling support, explicitly authorized auxiliary writing operations, and branch-aware user-authored manual memory. Automatic memory extraction and semantic retrieval remain planned.
-- **Connections and privacy:** offline demo, OpenAI-compatible Chat Completion connections, host-side credential handling, separate live authorization, streaming and cancellation. Saving or selecting a profile does not contact a provider.
+- **Connections and privacy:** offline demo, OpenAI-compatible Chat Completion connections, host-side credential handling, simplified connection setup, streaming and cancellation. Connection authorization is under review.
 
 ## Quick start (Windows)
 
