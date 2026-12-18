@@ -20,3 +20,6 @@ export function publishEvidence(s: State, jobId: string, evidence: Omit<Memory,'
   s.memories[job.id] = { ...evidence, id:job.id, version:1 }
   return job.status = 'published'
 }
+
+export {normalizeShadow,shadowSignals} from './shadow.ts'
+export type {ShadowEvidence,ShadowKind,ShadowSource} from './shadow.ts'
