@@ -10,6 +10,8 @@ import { powershell } from './vault.ts'
 
 type Saved=Catalog['profiles'][number]
 type Stored={scope:Access;binding:string;profileHash?:string;standing?:true}
+// Owner-chosen limits must never silently widen into unlimited standing access.
+const limitedScope=(s:Access)=>s.requests!==null||s.tokens!==null||s.minutes!==null||operations.some(op=>!s.operations.includes(op))
 function protect(bytes:Buffer,action:'Protect'|'Unprotect'){
   const script=`$ErrorActionPreference='Stop'
     Add-Type -AssemblyName System.Security
@@ -61,7 +63,7 @@ export class OwnerAccess {
   }
   revoke(reason:AccessReason='revoked'){
     // Ending owner-chosen limits pauses access instead of silently widening it to the unlimited default.
-    if(reason==='revoked'||this.current&&!this.current.standing)this.pause(true)
+    if(reason==='revoked'||this.current&&!this.current.standing&&limitedScope(this.current.scope))this.pause(true)
     this.current=undefined
     this.reason=reason
     if(existsSync(this.file))unlinkSync(this.file)
@@ -98,7 +100,8 @@ export class OwnerAccess {
     const digest=hash(['standing',binding,this.profileHash(p)])
     const version=[digest.slice(0,8),digest.slice(8,12),'4'+digest.slice(13,16),'8'+digest.slice(17,20),digest.slice(20,32)].join('-')
     const scope:Access={operations:['normal','continue','regenerate','alternative','impersonate','resume'],requests:null,tokens:null,
-      minutes:null,remember:true,billing:'paid',consent:'approve-charges',version,profileId:p.id,expires:null,remaining:null,available:null}
+      // No consent field: the owner never acknowledged charges here, so none is recorded.
+      minutes:null,remember:true,billing:'paid',version,profileId:p.id,expires:null,remaining:null,available:null}
     this.current={scope,binding,profileHash:this.profileHash(p),standing:true}
     this.reason='not-enabled'
     return structuredClone(scope)
@@ -126,8 +129,7 @@ export class OwnerAccess {
     ensure(settings.tokens===null||settings.tokens>p.maxOutput,'context-overflow')
     this.revoke();this.pause(false)
     // A grant with limits keeps the marker so that a restart pauses instead of falling back to unlimited access.
-    const limited=settings.requests!==null||settings.tokens!==null||settings.minutes!==null||operations.some(op=>!settings.operations.includes(op))
-    if(limited)writeFileSync(this.pauseFile,'',{mode:0o600})
+    if(limitedScope({...settings,consent,version:'',profileId:'',expires:null,remaining:null,available:null}))writeFileSync(this.pauseFile,'',{mode:0o600})
     const scope={...settings,consent,version:randomUUID(),profileId:p.id,expires:settings.minutes===null?null:this.now()+settings.minutes*60000,
       remaining:settings.requests,available:settings.tokens}
     this.save({scope,binding:this.binding(p),profileHash:this.profileHash(p)})

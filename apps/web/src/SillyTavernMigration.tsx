@@ -84,18 +84,20 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
             remember([item.name,preview.name],same.revision)
             record(item,'skipped',t('Already in the library','Já está na biblioteca'))
           }else{
-            const result=await api<{revisionId:string;name:string}>('cards/import/confirm',{ticket:preview.ticket,mode:'new'})
+            const result=await api<{revisionId:string;name:string}>('cards/import/confirm',
+              {ticket:preview.ticket,mode:'new',...(preview.lorebook?{lorebook:true}:{})})
             remember([item.name,result.name],result.revisionId)
-            record(item,'imported',t('Character added','Personagem adicionado'))
+            record(item,'imported',t('Character added','Personagem adicionado')+(preview.lorebook?' · '+t('embedded lorebook linked','lorebook incorporado vinculado'):''))
           }
         }else if(item.kind==='world'){
-          const preview=await api<{ticket:string;name:string;count:number;targetCandidates:unknown[]}>('lorebooks/import',
+          const preview=await api<{ticket:string;name:string;count:number;targetCandidates:unknown[];existing?:string}>('lorebooks/import',
             {dialect:'sillytavern-1.19.1',text:await item.file.text(),name:item.name.slice(0,120)})
-          if(preview.targetCandidates.length){
-            record(item,'skipped',t('A lorebook with this name already exists','Já existe um lorebook com este nome'))
+          // Only identical content counts as already imported; a different book with the same name is kept as its own book.
+          if(preview.existing){
+            record(item,'skipped',t('Already in the library','Já está na biblioteca'))
           }else{
             await api('lorebooks/confirm',{ticket:preview.ticket,accept:true})
-            record(item,'imported',preview.count+' '+t('entries','entradas'))
+            record(item,'imported',preview.count+' '+t('entries','entradas')+(preview.targetCandidates.length?' · '+t('kept separate from a lorebook with the same name','mantido separado de um lorebook com o mesmo nome'):''))
           }
         }else{
           const text=await item.file.text()

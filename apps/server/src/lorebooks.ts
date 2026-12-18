@@ -5,8 +5,8 @@ import {loreSimulation,type SimulationResult} from '@tavern/contracts'
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
 import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,
   type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
-import {ensure,lorebookFileLimit,nextConfiguration,type Json,type Lorebook,type LorebookDiagnostic,type LorebookRepository,
-  type LorebookRevision,type LorebookState,type Repository} from '@tavern/core'
+import {ensure,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
+  type LorebookDiagnostic,type LorebookPin,type LorebookRepository,type LorebookRevision,type LorebookState,type Repository} from '@tavern/core'
 
 const standalone='sillytavern-1.19.1'
 const lifetime=5*60*1000
@@ -78,7 +78,24 @@ function editEntry(entry:StudioEntry,previous:WorldInfoEntry|undefined,dialect:W
     settings:{...settings,...(depth===undefined?{}:{depth})},shared}
 }
 
-type Stage={preview:StudioReview;expires:number;book:WorldInfoBook;source:LorebookRevision['source']}
+type Staged={book:WorldInfoBook;source:LorebookRevision['source']}
+type Stage=Staged & {preview:StudioReview;expires:number;character?:{id:string;revision:string}}
+export type EmbeddedLore=Staged & {dialect:'card-v2'|'card-v3'}
+
+function decodeStaged(bytes:Uint8Array,dialect:WorldInfoBook['dialect'],kind:'json'|'character'):Staged{
+  ensure(bytes.byteLength<=lorebookFileLimit,'lorebook-file-size')
+  const book=decodeWorldInfo(bytes,dialect,randomUUID())
+  const projection=projectWorldInfo(book,dialect)
+  ensure(projection.ok,'invalid-lorebook')
+  const diagnostics=[...new Map([...book.diagnostics,...projection.diagnostics]
+    .map(item=>[item.reason+item.path,item])).values()]
+  return {book,source:{kind,digest:digest(bytes),diagnostics}}
+}
+// Same bytes and digest as Studio extraction, so either path recognizes the other's book.
+export function embeddedLore(lorebook:Json|null|undefined,dialect:'card-v2'|'card-v3'|null):EmbeddedLore|undefined{
+  if(!lorebook||!dialect)return
+  return {...decodeStaged(encoder.encode(JSON.stringify(lorebook)),dialect,'character'),dialect}
+}
 
 export class LorebookStudio {
   private imports=new Map<string,Stage>()
@@ -215,7 +232,7 @@ export class LorebookStudio {
   }
   stage(owner:string,input:unknown){
     const {dialect,text,name}=lorebookImport.parse(input)
-    return this.review(owner,encoder.encode(text),dialect,'json',name)
+    return this.review(owner,encoder.encode(text),dialect,'json',{fallback:name})
   }
   extract(owner:string,input:unknown){
     const {character,revision,dialect}=lorebookExtract.parse(input)
@@ -225,18 +242,13 @@ export class LorebookStudio {
     const format=card.source?.format,origin=card.source?.origin
     const sourceDialect=format==='v2'||format==='v3'?format:origin
     ensure(!sourceDialect||dialect==='card-'+sourceDialect,'invalid-lorebook-dialect')
-    return this.review(owner,encoder.encode(JSON.stringify(card.fields.lorebook)),dialect,'character')
+    return this.review(owner,encoder.encode(JSON.stringify(card.fields.lorebook)),dialect,'character',{character:{id:character,revision}})
   }
-  private review(owner:string,bytes:Uint8Array,dialect:WorldInfoBook['dialect'],kind:'json'|'character',fallback?:string){
+  private review(owner:string,bytes:Uint8Array,dialect:WorldInfoBook['dialect'],kind:'json'|'character',
+    {fallback,character}:{fallback?:string|undefined,character?:Stage['character']}={}){
     this.imports.delete(owner)
-    ensure(bytes.byteLength<=lorebookFileLimit,'lorebook-file-size')
-    const ticket=randomUUID(),book=decodeWorldInfo(bytes,dialect,ticket)
+    const {book,source}=decodeStaged(bytes,dialect,kind),ticket=book.bookId,{diagnostics}=source
     if(fallback&&!book.details.name?.trim())book.details={...book.details,name:fallback}
-    const projection=projectWorldInfo(book,dialect)
-    ensure(projection.ok,'invalid-lorebook')
-    const diagnostics=[...new Map([...book.diagnostics,...projection.diagnostics]
-      .map(item=>[item.reason+item.path,item])).values()]
-    const source={kind,digest:digest(bytes),diagnostics}
     const state=this.repo.readLorebooks(),related=new Set(Object.values(state.lorebookRevisions)
       .filter(revision=>revision.source.digest===source.digest).map(revision=>revision.book))
     const name=book.details.name??'',normalized=normalizeName(name)
@@ -246,14 +258,65 @@ export class LorebookStudio {
     })
     for(const [key,value] of this.imports)if(value.expires<=this.now())this.imports.delete(key)
     ensure(this.imports.size<8,'lorebook-stage-full')
-    const preview={ticket,name,description:(book.details.description??'').slice(0,360),count:book.entries.length,dialect,
-      diagnostics,targetCandidates}
-    this.imports.set(owner,{preview,source,book,expires:this.now()+lifetime})
+    const preview:StudioReview={ticket,name,description:(book.details.description??'').slice(0,360),count:book.entries.length,dialect,
+      diagnostics,targetCandidates,...(character?{attachable:true}:{})}
+    const existing=this.reusable(state,{book,source})?.book
+    if(existing)preview.existing=existing
+    this.imports.set(owner,{preview,source,book,expires:this.now()+lifetime,...(character?{character}:{})})
     return preview
   }
+  // Edits carry the import digest forward, so the digest only narrows candidates; the stored payload must match exactly.
+  private reusable(state:LorebookState,staged:Staged){
+    const {dialect,details,card,unmapped,entries}=staged.book
+    const want=JSON.stringify([dialect,details,card,unmapped,entries.map(({identity:_,...value})=>value)])
+    return Object.values(state.lorebookRevisions).filter(revision=>revision.source.digest===staged.source.digest&&
+      state.lorebooks[revision.book]?.archived===false&&JSON.stringify([revision.dialect,revision.details,revision.card,
+        revision.unmapped,revision.entries.map(item=>item.value)])===want)
+      .sort((x,y)=>Number(state.lorebooks[y.book]!.revision===y.id)-Number(state.lorebooks[x.book]!.revision===x.id)||y.number-x.number)[0]
+  }
+  existing(staged:Staged){
+    return this.reusable(this.repo.readLorebooks(),staged)?.book??null
+  }
+  // Pin the revision holding this exact payload (creating a book if none does); an existing pin to that book is kept as is.
+  attach(state:LorebookState,staged:Staged,pins:readonly LorebookPin[]):{book:string;pins:LorebookPin[]}{
+    const match=this.reusable(state,staged)
+    if(match&&pins.some(pin=>pin.book===match.book))return {book:match.book,pins:[...pins]}
+    let pin:LorebookPin
+    if(match)pin={book:match.book,revision:match.id}
+    else{
+      const book=this.newBook(state)
+      this.revise(state,book,staged.book,staged.book.entries.map(()=>randomUUID()),staged.source)
+      pin={book:book.id,revision:book.revision}
+    }
+    ensure(pins.length<lorebookBindingLimit,'invalid-lorebook-binding')
+    return {book:pin.book,pins:[...pins,pin]}
+  }
+  private attachCharacter(stage:Stage){
+    const character=stage.character
+    ensure(character&&this.repo.writeLibraryLorebooks,'invalid-lorebook-binding')
+    return this.repo.writeLibraryLorebooks((library:LibraryState,state:LorebookState)=>{
+      const card=library.characters[character.id]
+      ensure(card&&!card.archived,'unknown-character')
+      ensure(card.revision===character.revision,'stale')
+      const current=library.characterRevisions[card.revision]!
+      const {book,pins}=this.attach(state,stage,current.lorebooks??[])
+      if(JSON.stringify(pins)!==JSON.stringify(current.lorebooks??[])){
+        const id=randomUUID()
+        library.characterRevisions[id]={...current,id,prior:current.id,number:current.number+1,created:this.now(),lorebooks:pins}
+        card.revision=id
+      }
+      return book
+    })
+  }
   confirm(owner:string,input:unknown){
-    const {ticket,target}=lorebookConfirm.parse(input),stage=this.imports.get(owner)
+    const {ticket,target,attach}=lorebookConfirm.parse(input),stage=this.imports.get(owner)
     ensure(stage?.preview.ticket===ticket&&stage.expires>this.now(),'lorebook-stage-expired')
+    if(attach){
+      ensure(!target,'invalid-lorebook-target')
+      const id=this.attachCharacter(stage)
+      this.imports.delete(owner)
+      return this.read({book:id})
+    }
     if(target)ensure(stage.preview.targetCandidates.some(item=>item.id===target.book&&item.revision===target.expectedRevision&&
       item.epoch===target.epoch),'invalid-lorebook-target')
     const id=this.repo.writeLorebooks(state=>{

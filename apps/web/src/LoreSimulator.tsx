@@ -20,7 +20,9 @@ function Decision({item,t}:{item:SimulationResult['trace'][number];t:Translator}
   const logic=[t('any','qualquer'),t('not all','nem todas'),t('none','nenhuma'),t('all','todas')]
   return <>
     <strong>{reasons[reason]}</strong> · {cost===null?t('Cost unavailable','Custo indisponível'):cost+' tokens'}
-    {unsupported&&<p>{t('Unsupported rule','Regra incompatível')} — {warnings[unsupported]}</p>}
+    {unsupported&&<p>{t('Unsupported rule','Regra incompatível')} — {warnings[unsupported]}
+      {item.blocking.length>0&&<>{' · '}{t('Blocking fields','Campos bloqueantes')}: {item.blocking.map((path,index)=>
+        <code key={path}>{index?', ':''}{path}</code>)}</>}</p>}
     <div>{placement?positions[placement.position]+' · '+roles[placement.role]:t('Placement unavailable','Posição indisponível')}
       {' · '}{t('Order','Ordem')} {item.order}</div>
     <div>{e.constant?t('Constant','Constante'):t('Primary match','Correspondência primária')+' — '+

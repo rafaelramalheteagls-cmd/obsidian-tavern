@@ -1,4 +1,4 @@
-import type {Json} from './characters.ts'
+import type {Json,LibraryState} from './characters.ts'
 
 export const lorebookFileLimit=1024*1024
 export const lorebookEntryLimit=1024
@@ -14,7 +14,7 @@ export type RuntimeLore={
 export type LoreProvenance={digest:string;payload:string;runtime:RuntimeLore}
 export type LorebookDiagnostic={
   path:string
-  reason:'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'|'target-default'
+  reason:'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'|'target-default'|'inert-default'
 }
 export type Lorebook={id:string;revision:string;archived:boolean;epoch:number}
 export type LorebookRevision={
@@ -31,4 +31,6 @@ export const emptyLorebooks=():LorebookState=>({lorebooks:{},lorebookRevisions:{
 export interface LorebookRepository {
   readLorebooks():LorebookState
   writeLorebooks<T>(change:(state:LorebookState)=>T):T
+  // One commit for changes that create a book and pin it to a character revision.
+  writeLibraryLorebooks?<T>(change:(library:LibraryState,lorebooks:LorebookState)=>T):T
 }

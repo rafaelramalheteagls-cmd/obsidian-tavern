@@ -70,8 +70,9 @@ export function LiveAccess({profile,t,access,selected,dirty,busy,setBusy,restric
     <details className="advancedConnection">
       <summary>{t('Optional limits','Limites opcionais')}</summary>
       {access?<div className="advancedConnectionFields">
-        <p>{access.remember?t('Restores after restart','Restaura após reiniciar'):t('This session only','Somente nesta sessão')} · {access.billing==='paid'?
-          t('Possible provider charges acknowledged','Possíveis cobranças reconhecidas'):t('Free access declared by owner','Acesso gratuito declarado pelo responsável')}</p>
+        <p>{access.remember?t('Restores after restart','Restaura após reiniciar'):t('This session only','Somente nesta sessão')} · {access.consent===undefined?
+          t('Connected by default; your provider account sets any charges','Conectado por padrão; sua conta no provedor define eventuais cobranças'):
+          access.billing==='paid'?t('Possible provider charges acknowledged','Possíveis cobranças reconhecidas'):t('Free access declared by owner','Acesso gratuito declarado pelo responsável')}</p>
         <p>{access.remaining===null?t('No request limit','Sem limite de solicitações'):access.remaining+' '+t('requests left','solicitações restantes')} ·
           {' '+(access.available===null?t('No cumulative token limit','Sem limite acumulado de tokens'):access.available+' '+t('estimated tokens left','tokens estimados restantes'))}</p>
         <p>{access.expires===null?t('No expiration','Sem vencimento'):t('Expires','Expira')+' '+new Date(access.expires).toLocaleString(t('en','pt-BR'))}</p>

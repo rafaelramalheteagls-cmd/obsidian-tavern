@@ -6,6 +6,7 @@ import { openLocal } from '../../apps/server/src/http.ts'
 import { SqliteRepository } from '../../packages/database/src/index.ts'
 import { restrictNetwork } from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {v2Fixture} from '../fixtures/card-fixtures.ts'
 
 let host:Awaited<ReturnType<typeof openLocal>>
 const shots='test-results/st-migration/'
@@ -109,4 +110,23 @@ test('chats imported later link to a character that is already in the library',a
   await expect(panel.getByText(/^Linked to character|^Already imported/)).toHaveCount(0)
   await page.setViewportSize({width:390,height:844})
   await page.screenshot({path:shots+'05-linked-mobile-en.png',fullPage:true})
+})
+
+test('links embedded card lorebooks and keeps a different same-name world as its own book',async({page})=>{
+  await page.setViewportSize({width:1280,height:900})
+  const root=join(mkdtempSync(join(tmpdir(),'tavern-st-')),'default-user')
+  for(const dir of ['characters','worlds'])mkdirSync(join(root,dir),{recursive:true})
+  writeFileSync(join(root,'characters/Harbor Keeper.json'),JSON.stringify(v2Fixture('Harbor Keeper')))
+  writeFileSync(join(root,'worlds/Harbor markers.json'),JSON.stringify({name:'Harbor markers',entries:{0:{uid:0,key:['dock'],
+    keysecondary:[],comment:'Dock',content:'A different dock entry.',constant:false,selective:true,order:100,position:0,disable:false}}}))
+  await open(page)
+  const panel=page.getByRole('region',{name:'Import from SillyTavern'})
+  await panel.locator('input[type=file]').setInputFiles(root)
+  await panel.getByRole('button',{name:'Import 2 files'}).click()
+  await expect(panel.getByRole('status')).toContainText('✓ 2 imported')
+  await expect(panel.getByText(/embedded lorebook linked/)).toBeVisible()
+  await expect(panel.getByText(/kept separate from a lorebook with the same name/)).toBeVisible()
+  await panel.getByRole('button',{name:'Import 2 files'}).click()
+  await expect(panel.getByRole('status')).toContainText('✓ 0 imported')
+  await expect(panel.getByRole('status')).toContainText('2 already present')
 })
