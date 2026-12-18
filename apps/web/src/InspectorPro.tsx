@@ -132,7 +132,7 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
           <dl className="inspectFacts">{stats.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           {current.runtimeLore&&<RuntimeReport runtime={current.runtimeLore} t={t}/>}
           {current.manualMemory&&<MemoryProvenance memory={current.manualMemory} t={t}/>}
-          {memoryShadow&&!review&&!retained&&<MemoryShadow key={view.guard.branch+':'+view.guard.epoch} branch={view.guard.branch} t={t}/>}
+          {memoryShadow&&!review&&!retained&&<MemoryShadow key={JSON.stringify([view.guard,view.session?.configuration.id])} view={view} t={t}/>}
           <Fingerprint label="SHA-256" value={current.digest} t={t} copy={copy}/>
           {historical?<p>{t('This is retained application evidence. Check attempt history for recorded transport or usage.',
             'Esta é uma evidência retida pelo aplicativo. Consulte a tentativa para ver transporte ou uso registrado.')}</p>:

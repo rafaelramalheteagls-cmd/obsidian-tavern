@@ -1,12 +1,10 @@
 import {createHash} from 'node:crypto'
-import {DatabaseSync} from 'node:sqlite'
-import {join} from 'node:path'
-import {ensure,guardOf,matches,pathTo,type Guard,type Repository,type Revision,type State} from '@tavern/core'
+import {ensure,guardOf,pathTo,type Guard,type Repository,type Revision,type State} from '@tavern/core'
 import {normalizeShadow,shadowSignals,type ShadowEvidence,type ShadowSource} from '@tavern/memory-engine'
-import type {MemoryShadowReport} from '@tavern/contracts'
+import {sameMemoryShadowContext,type MemoryShadowContext,type MemoryShadowReport} from '@tavern/contracts'
+import {ShadowIndex} from './memory-shadow-index.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 
-const indexFile='memory-shadow-v1.sqlite'
 const windowSize=256
 const budget=384
 const maxSnippets=5
@@ -16,26 +14,28 @@ function terms(value:string){
   return [...new Set(normalizeShadow(value).match(/[\p{L}\p{N}]{2,}/gu)??[])].filter(word=>!stop.has(word)).slice(0,24)
 }
 const stop=new Set('where is are the now what who has have owns holds holding does did was were of for at in and on to which this me tell please quest goal objective inventory possession location tem quem onde agora qual quais esta estar com das dos para que uma uns fica objetivo missao localizacao posse inventario'.split(' '))
-type Row=ShadowEvidence&{revision:string;position:number}
+type Row=ShadowEvidence&{revision:string;position:number;assertedInSource:boolean}
 type Scope={state:State;guard:Guard;story:string;scope:string;character:string;configuration:string;path:Revision[]}
 
 export class ShadowMemory {
-  private db:DatabaseSync|undefined
-  constructor(private repo:Repository,private root:string,private enabled:()=>boolean){}
-  close(){
-    this.db?.close()
-    this.db=undefined
+  private readonly index:ShadowIndex
+  // The only cache of parsed content lives in-process and is filled from accepted
+  // canonical text. Persistent rows are bookkeeping, never a source of evidence.
+  private readonly cache=new Map<string,ShadowSource>()
+  private generation=0
+  constructor(private repo:Repository,root:string,private enabled:()=>boolean){this.index=new ShadowIndex(root)}
+  close(){this.cache.clear();this.index.close();this.generation++}
+  clear(){this.close();this.index.clear()}
+  private head(branch:string):MemoryShadowContext|null{
+    const tip=this.repo.readMemoryHead?this.repo.readMemoryHead(branch):(()=>{
+      const state=this.repo.read(), b=state.branches[branch]
+      const configuration=b&&state.sessions[b.story]?.configuration
+      return b&&configuration?{guard:guardOf(b),configuration,story:b.story}:undefined
+    })()
+    return tip?{session:tip.story,...tip.guard,configuration:tip.configuration}:null
   }
-  private storage(){
-    if(this.db)return this.db
-    const db=new DatabaseSync(join(this.root,indexFile),{enableForeignKeyConstraints:true})
-    try{
-      db.exec(`PRAGMA trusted_schema=OFF; CREATE TABLE IF NOT EXISTS evidence (
-        story TEXT NOT NULL, scope TEXT NOT NULL, revision TEXT NOT NULL, source TEXT NOT NULL, signals TEXT NOT NULL,
-        PRIMARY KEY(story, scope, revision)
-      ) STRICT;`)
-      return this.db=db
-    }catch(e){db.close();throw e}
+  context(branch:string){
+    return {context:this.enabled()?this.head(branch):null,indexGeneration:this.generation}
   }
   private scope(branch:string):Scope|undefined{
     const window=this.repo.readMemoryWindow?.(branch,windowSize)
@@ -64,35 +64,28 @@ export class ShadowMemory {
     return {attempt,edited:source?.id!==revision.id}
   }
   private collect(s:Scope,rebuild=false){
-    // All writes happen after acceptance and outside the canonical transaction.
-    // Read and write only the current canonical ancestry, never search the cache globally.
-    const db=this.storage(), read=db.prepare('SELECT signals FROM evidence WHERE story=? AND scope=? AND revision=? AND source=?')
-    const write=db.prepare('INSERT OR REPLACE INTO evidence VALUES (?,?,?,?,?)')
     let presets:ReturnType<NonNullable<Repository['readPresets']>>|undefined
-    const rows:{revision:string;source:ShadowSource}[]=[]
-    let changed=false
-    try{
-      if(rebuild){db.exec('BEGIN');changed=true;db.prepare('DELETE FROM evidence WHERE story=? AND scope=?').run(s.story,s.scope)}
-      for(const revision of s.path){
-        const accepted=this.accepted(s,revision)
-        if(!accepted)continue
-        const plan=accepted.attempt.compilation
-        if(!plan?.omp&&plan?.policy==='preset-3.4')presets??=this.repo.readPresets?.()
-        const contract=historicalOmp(accepted.attempt,presets)
-        const source=createHash('sha256').update(JSON.stringify([revision.text,contract,accepted.edited])).digest('hex')
-        const cached=read.get(s.story,s.scope,revision.id,source)
-        let signals:ShadowSource
-        if(cached)signals=JSON.parse(String(cached.signals)) as ShadowSource
-        else{
-          signals=shadowSignals(revision.text,s.character,contract,!accepted.edited)
-          if(!changed){db.exec('BEGIN');changed=true}
-          write.run(s.story,s.scope,revision.id,source,JSON.stringify(signals))
-        }
-        rows.push({revision:revision.id,source:signals})
+    const rows:{revision:string;source:ShadowSource}[]=[], members:string[]=[]
+    for(const revision of s.path){
+      const accepted=this.accepted(s,revision)
+      // Keep the position of non-eligible accepted history as an uncertainty boundary.
+      if(!accepted){rows.push({revision:revision.id,source:{rules:[],tracker:[],uncertain:[],custodyCues:[],foreignItems:[]}});continue}
+      members.push(revision.id)
+      const plan=accepted.attempt.compilation
+      if(!plan?.omp&&plan?.policy==='preset-3.4')presets??=this.repo.readPresets?.()
+      const contract=historicalOmp(accepted.attempt,presets)
+      const hash=createHash('sha256').update(JSON.stringify([s.story,s.scope,revision.id,revision.text,contract,accepted.edited])).digest('hex')
+      let signals=rebuild?undefined:this.cache.get(hash)
+      if(!signals){
+        signals=shadowSignals(revision.text,s.character,contract,!accepted.edited)
+        this.cache.set(hash,signals)
+        if(this.cache.size>1024)this.cache.delete(this.cache.keys().next().value!)
       }
-      if(changed)db.exec('COMMIT')
-      return rows
-    }catch(error){if(changed)db.exec('ROLLBACK');throw error}
+      rows.push({revision:revision.id,source:signals})
+    }
+    this.index.sync({session:s.story,...s.guard,configuration:s.configuration},
+      members,branch=>this.head(branch),rebuild)
+    return rows
   }
   warm(branch:string){
     if(!this.enabled())return
@@ -100,12 +93,14 @@ export class ShadowMemory {
   }
   inspect(branch:string,query:string,rulesOnly:boolean,rebuild:boolean):MemoryShadowReport{
     const started=performance.now()
+    let context:MemoryShadowContext|null=null
     const finish=(reason:MemoryShadowReport['reason'],evidence:MemoryShadowReport['evidence']=[],tokens=0):MemoryShadowReport=>
-      ({enabled:this.enabled(),strategy:rulesOnly?'deterministic':'hybrid',reason,evidence,tokens,elapsedMs:performance.now()-started,window:windowSize})
+      ({enabled:this.enabled(),strategy:rulesOnly?'deterministic':'hybrid',reason,evidence,tokens,elapsedMs:performance.now()-started,window:windowSize,context,indexGeneration:this.generation})
     if(!this.enabled())return finish('disabled')
     try{
       const scope=this.scope(branch)
       if(!scope)return finish('unsupported-scope')
+      context={session:scope.story,...scope.guard,configuration:scope.configuration}
       const state=new Map<string,Row>()
       const rows=this.collect(scope,rebuild)
       for(const [position,{revision,source}] of rows.entries()){
@@ -115,7 +110,7 @@ export class ShadowMemory {
           grouped.set(key,[...grouped.get(key)??[],row])
         }
         for(const [key,row] of state){
-          if(source.uncertain.includes(row.kind)&&!grouped.has(key)&&row.state!=='contradictory')
+          if((source.uncertain.includes(row.kind)||row.kind==='possession'&&source.custodyCues.some(item=>same(item,row.key)))&&!grouped.has(key)&&row.state!=='contradictory')
             state.set(key,{...row,state:'possibly-stale'})
         }
         for(const [key,claims] of grouped){
@@ -124,15 +119,24 @@ export class ShadowMemory {
           const direct=prose.at(-1), proposed=tracker.at(-1), prior=state.get(key)
           const row=direct??proposed!
           const distinct=new Set(tracker.map(x=>normalizeShadow(x.value))).size>1
-          const conflict=distinct||!!(proposed&&direct&&!same(proposed.value,direct.value))
-          if(conflict)state.set(key,{...row,value:'',state:'contradictory',origin:direct?'both':'omp',revision,position})
-          else if(direct)state.set(key,{...direct,origin:proposed?'both':'prose',revision,position})
+          const foreign=row.kind==='possession'&&source.foreignItems.some(item=>same(item,row.key))
+          const conflict=foreign||distinct||!!(proposed&&direct&&!same(proposed.value,direct.value))
+          if(conflict)state.set(key,{...row,value:'',state:'contradictory',origin:direct?'both':'omp',revision,position,assertedInSource:!!direct})
+          else if(direct){
+            const uncertain=source.uncertain.includes(direct.kind)||
+              direct.kind==='possession'&&source.custodyCues.some(item=>same(item,direct.key))
+            state.set(key,{...direct,state:uncertain?'possibly-stale':'confirmed',
+              origin:proposed?'both':'prose',revision,position,assertedInSource:true})
+          }
           // Tracker-only inventory must not expose an item name first seen in an untrusted tracker.
           else if((!prior&&row.kind==='possession')||prior?.state==='contradictory')continue
           else if(prior&&(!same(prior.value,row.value)||source.uncertain.includes(row.kind)))
             state.set(key,{...prior,state:'possibly-stale'})
-          else if(!prior)state.set(key,{...row,revision,position})
+          else if(!prior)state.set(key,{...row,revision,position,assertedInSource:false})
         }
+      }
+      for(const [key,row] of state){
+        if(row.state==='confirmed'&&row.revision!==scope.guard.head)state.set(key,{...row,state:'last-known'})
       }
       const question=terms(query)
       const q=normalizeShadow(query)
@@ -151,19 +155,15 @@ export class ShadowMemory {
       let tokens=0
       for(const {row} of ranked){
         // A withheld state supplies only provenance and reason, not the stale/tracker-only value.
-        const value=row.state==='confirmed'?row.value:null
+        const value=row.state==='confirmed'||row.state==='last-known'&&row.assertedInSource?row.value:null
         const cost=Math.ceil(Buffer.byteLength([row.key,value].filter(Boolean).join(' '),'utf8')/3)+4
         if(tokens+cost>budget)continue
-        evidence.push({kind:row.kind,key:row.key,value,state:row.state,origin:row.origin,revision:row.revision,
+        evidence.push({kind:row.kind,key:row.key,value,state:row.state,origin:row.origin,revision:row.revision,audience:'unverified',assertedInSource:row.assertedInSource,
           span:{start:row.start,end:row.end}})
         tokens+=cost
         if(evidence.length===maxSnippets)break
       }
-      const current=this.repo.readMemoryHead?this.repo.readMemoryHead(branch):(()=>{
-        const state=this.repo.read(),guard=state.branches[branch]
-        return guard&&{guard,configuration:state.sessions[scope.story]?.configuration}
-      })()
-      if(!current||!matches(current.guard,scope.guard)||current.configuration!==scope.configuration)return finish('stale-view')
+      if(!sameMemoryShadowContext(this.head(branch),context))return finish('stale-view')
       if(!evidence.length)return finish('no-match')
       return finish(evidence.some(row=>row.state==='confirmed')?'recovered':'withheld',evidence,tokens)
     }catch(error){

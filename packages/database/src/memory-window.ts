@@ -17,7 +17,9 @@ function reader(db:DatabaseSync){
 export function readMemoryHead(db:DatabaseSync,branch:string){
   const row=db.prepare(`SELECT b.data AS branch, json_extract(s.data,'$.configuration') AS configuration
     FROM branches b JOIN sessions s ON s.id=json_extract(b.data,'$.story') WHERE b.id=?`).get(branch)
-  return row?{guard:guardOf(JSON.parse(String(row.branch))),configuration:String(row.configuration)}:undefined
+  if(!row)return
+  const b=JSON.parse(String(row.branch)) as State['branches'][string]
+  return {guard:guardOf(b),configuration:String(row.configuration),story:b.story}
 }
 
 // Production storage is JSON rows keyed by immutable IDs. Select only a bounded ancestry,

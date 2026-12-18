@@ -522,11 +522,21 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const result=plan(context,resolved.contextLimit,resolved.output,resolved.estimator,resolved)
       return {...inspectArtifact(result,context,resolved,target,'preview'),last:false}
     }
+    api.post('/inspect/memory-shadow/clear',async(req,res)=>{
+      ensure(typeof req.body==='object'&&req.body!==null&&Object.keys(req.body).length===0,'invalid-request')
+      res.header('cache-control','no-store')
+      if(!shadow)return {cleared:false}
+      try{shadow.clear();return {cleared:true}}catch{return {cleared:false}}
+    })
+    api.get<{Params:{branch:string}}>('/inspect/memory-shadow-context/:branch',async(req,res)=>{
+      res.header('cache-control','no-store')
+      return shadow?.context(id.parse(req.params.branch))??{context:null,indexGeneration:0}
+    })
     api.post('/inspect/memory-shadow',async(req,res)=>{
       const {branch,query,strategy,rebuild}=memoryShadowRequest.parse(req.body)
       res.header('cache-control','no-store')
       return shadow?.inspect(branch,query??'',strategy==='deterministic',rebuild===true)??
-        {enabled:false,strategy:'hybrid',reason:'disabled',evidence:[],tokens:0,elapsedMs:0,window:256}
+        {enabled:false,strategy:'hybrid',reason:'disabled',evidence:[],tokens:0,elapsedMs:0,window:256,context:null,indexGeneration:0}
     })
     api.get<{Params:{branch:string}}>('/inspect/:branch',async req=>localInspection(id.parse(req.params.branch),session(req).owner))
     api.post('/inspect/preview',async req=>{
@@ -583,6 +593,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       if(cmd.op==='repair-nexus')ensure(!active.size&&!cmd.text,'invalid-request')
       const result=app.execute(session(req).owner,cmd.op==='edit'?{...cmd,op:'edit'}:{...cmd,op:cmd.op})
       const branch=cmd.op==='edit'||cmd.op==='fork'||cmd.op==='repair-nexus'?result:cmd.guard.branch
+      if(cmd.op==='rollback')shadow?.warm(result)
       shadow?.warm(branch)
       return {branch}
     })

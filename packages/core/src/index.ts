@@ -61,7 +61,7 @@ export type MemoryWindow={state:State;path:Revision[];character?:CharacterRevisi
 export interface Repository extends Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
   read(): State
   readMemoryWindow?(branch:string, limit:number):MemoryWindow
-  readMemoryHead?(branch:string):{guard:Guard;configuration:string}|undefined
+  readMemoryHead?(branch:string):{guard:Guard;configuration:string;story:string}|undefined
   write<T>(change: (draft: State) => T): T
   close(): void
 }

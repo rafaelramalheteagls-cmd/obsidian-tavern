@@ -212,6 +212,9 @@ export const workspaceLayoutDefaults={left:1,right:1,leftOpen:true,rightOpen:tru
 export const workspaceDefaults=workspacePreferences.parse({...workspaceLayoutDefaults,narrative:'standard',accessExpanded:true,language:'en'})
 
 
+export type MemoryShadowContext={session:string;branch:string;head:string;epoch:number;configuration:string}
+export const sameMemoryShadowContext=(a:MemoryShadowContext|null,b:MemoryShadowContext|null)=>!!a&&!!b&&
+  a.session===b.session&&a.branch===b.branch&&a.head===b.head&&a.epoch===b.epoch&&a.configuration===b.configuration
 export const memoryShadowRequest=z.strictObject({
   branch:id, query:z.string().trim().max(240).refine(s=>!s.includes('\0')).optional(),
   strategy:z.enum(['hybrid','deterministic']).optional(), rebuild:z.literal(true).optional()
@@ -219,8 +222,9 @@ export const memoryShadowRequest=z.strictObject({
 export type MemoryShadowReport={
   enabled:boolean;strategy:'hybrid'|'deterministic';reason:'disabled'|'unsupported-scope'|'no-match'|'withheld'|'recovered'|'unavailable'|'stale-view'
   evidence:{kind:'possession'|'location'|'goal';key:string;value:string|null;
-    state:'confirmed'|'last-known'|'possibly-stale'|'contradictory';origin:'prose'|'omp'|'both';revision:string;
+    state:'confirmed'|'last-known'|'possibly-stale'|'contradictory';audience:'unverified';assertedInSource:boolean;origin:'prose'|'omp'|'both';revision:string;
     span:{start:number;end:number}}[];
+  context:MemoryShadowContext|null;indexGeneration:number;
   tokens:number;elapsedMs:number;window:number
 }
 

@@ -274,6 +274,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
         {t('Automatic Memory — Shadow Mode','Memória automática — modo sombra')}</label>
       <p>{t('Experimental, for single-character sessions. Local Inspector only; no prompt changes or extra requests.',
         'Experimental, para sessões com um personagem. Só no Inspector local; não altera prompts nem faz solicitações extras.')}</p>
+      <ClearShadowIndex t={t}/>
       <button className="outline preferenceReset" onClick={()=>reset('workspace')}>{t('Reset workspace','Restaurar espaço de trabalho')}</button>
     </section>
     <section id="settings-language" tabIndex={-1} className="panel personalSetting">
@@ -285,4 +286,25 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       </label>
     </section>
   </>
+}
+
+
+function ClearShadowIndex({t}:{t:Translator}){
+  const [confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[result,setResult]=useState<boolean|null>(null)
+  async function clear(){
+    setBusy(true)
+    try{setResult((await api<{cleared:boolean}>('inspect/memory-shadow/clear',{})).cleared)}
+    catch{setResult(false)}
+    finally{setBusy(false);setConfirm(false)}
+  }
+  return <div>
+    <p>{t('Turning shadow mode off stops indexing but does not erase the local index. Clearing it does not change chat history or manual memory.',
+      'Desativar o modo sombra interrompe a indexação, mas não apaga o índice local. Limpar o índice não altera o histórico nem a memória manual.')}</p>
+    {confirm?<div>
+      <button type="button" className="outline" disabled={busy} onClick={()=>void clear()}>{t('Confirm clear index','Confirmar limpeza do índice')}</button>
+      <button type="button" className="outline" disabled={busy} onClick={()=>setConfirm(false)}>{t('Cancel','Cancelar')}</button>
+    </div>:<button type="button" className="outline" onClick={()=>{setResult(null);setConfirm(true)}}>{t('Clear shadow index','Limpar índice do modo sombra')}</button>}
+    {result!==null&&<p role="status">{result?t('Shadow index cleared.','Índice do modo sombra limpo.'):
+      t('Could not clear the local index.','Não foi possível limpar o índice local.')}</p>}
+  </div>
 }

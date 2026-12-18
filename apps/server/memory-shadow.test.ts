@@ -1,12 +1,14 @@
 import {randomUUID} from 'node:crypto'
 import {once} from 'node:events'
-import {existsSync,mkdtempSync,readFileSync,statSync} from 'node:fs'
+import {existsSync,mkdtempSync,readFileSync,statSync,writeFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {expect,test} from 'vitest'
 import {workspaceDefaults,type MemoryShadowReport} from '@tavern/contracts'
-import type {CharacterKind,Mode} from '@tavern/core'
+import {adoptChronicle,guardOf,type CharacterKind,type Mode} from '@tavern/core'
+import * as chat from '@tavern/chat-engine'
+import {reduceTurn} from '@tavern/world-engine'
 import {SqliteRepository} from '@tavern/database'
 import {LoopbackGateway} from '@tavern/provider-gateway'
 import {completeOmp,loomContract,ompPreset,opening,prose} from '../../test/fixtures/omp.ts'
@@ -124,7 +126,7 @@ test.each([false,true])('raw request bytes unchanged, manual memory retained and
         snapshots.push(provider.bodies.slice(count))
         if(enabled){
           const db=new DatabaseSync(join(dir,file),{readOnly:true})
-          try{expect(JSON.stringify(db.prepare('SELECT signals FROM evidence').all())).not.toContain('PRIVATE_REASONING_84')}finally{db.close()}
+          try{expect(JSON.stringify(db.prepare('SELECT * FROM evidence').all())).not.toContain('PRIVATE_REASONING_84')}finally{db.close()}
         }
       }finally{await host.close()}
     }
@@ -203,7 +205,7 @@ test('native HTTP lifecycle reprojects selected ancestry, handles cancellations 
       expect(JSON.stringify(await report())).not.toContain('LateCanary')
     }
     const db=new DatabaseSync(join(dir,file),{readOnly:true})
-    const all=JSON.stringify(db.prepare('SELECT signals FROM evidence').all());db.close()
+    const all=JSON.stringify(db.prepare('SELECT * FROM evidence').all());db.close()
     expect(all).not.toMatch(/DiscardCanary|LateCanary|PRIVATE_REASONING_84/)
     const before=statSync(join(dir,file)).mtimeMs
     await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:false}))
@@ -259,5 +261,157 @@ test('Continue reuses the pinned historical OMP contract across the real accepte
     expect(repo.read().attempts[revision.attempt!]?.compilation?.omp?.mode).toBe('continue')
     const report=await result<MemoryShadowReport>(await call('inspect/memory-shadow',{branch,query:'Where is Mira?'}))
     expect(report.evidence[0]).toMatchObject({value:'East platform',origin:'both',state:'confirmed',revision:revision.id})
+  }finally{await host.close();await provider.close()}
+})
+
+test.each([
+  ['R02 English', 'For the narrator alone. Mira is at Raven Lodge.', 'Raven Lodge'],
+  ['R02 português', 'Só o narrador sabe disso. Mira tem a chave azul.', 'chave azul']
+])('%s does not index narrator-only text',async(_name,text,secret)=>{
+  const dir=root(),{app,repo,branch}=prepare(dir,false),provider=await mock()
+  const host=await openLocal(repo,provider.gateway,false,dir)
+  try{
+    const {call}=await pair(host)
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true}))
+    provider.reply(text)
+    expect(await (await call('generate',{key:randomUUID(),mode:'normal',text:'The tide turns.',guard:app.view(branch).guard})).text()).toContain('"status":"accepted"')
+    const report=await result<MemoryShadowReport>(await call('inspect/memory-shadow',{branch}))
+    expect(JSON.stringify(report)).not.toContain(secret)
+    if(existsSync(join(dir,file)))expect(readFileSync(join(dir,file)).includes(secret)).toBe(false)
+  }finally{await host.close();await provider.close()}
+})
+
+test('R05 abstains on an incompatible inventory owner without naming the other character',async()=>{
+  const dir=root(),{app,repo,branch}=prepare(dir,true),provider=await mock()
+  const host=await openLocal(repo,provider.gateway,false,dir)
+  try{
+    const {call}=await pair(host)
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true}))
+    provider.reply(ompFixture().replace('Owner: Mira','Owner: Rowan').replace('Mira holds the copper lantern.','Mira segura a copper lantern.'))
+    expect(await (await call('generate',{key:randomUUID(),mode:'normal',text:'The tide turns.',guard:app.view(branch).guard})).text()).toContain('"status":"accepted"')
+    const report=await result<MemoryShadowReport>(await call('inspect/memory-shadow',{branch,query:'Quem ficou com copper lantern?'}))
+    expect(report.evidence).toContainEqual(expect.objectContaining({kind:'possession',state:'contradictory',value:null}))
+    expect(JSON.stringify(report)).not.toContain('Rowan')
+  }finally{await host.close();await provider.close()}
+})
+
+test('R06 withholds old possession and location after indirect bilingual transitions',async()=>{
+  const dir=root(),{app,repo,branch}=prepare(dir,false),provider=await mock()
+  const host=await openLocal(repo,provider.gateway,false,dir)
+  try{
+    const {call}=await pair(host)
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true}))
+    for(const text of ['Mira is at Raven Lodge. Mira tem a chave azul.', 'By dawn the lodge stood empty. Mira boarded the train. A chave azul agora repousava no bolso de Rui.']){
+      provider.reply(text)
+      expect(await (await call('generate',{key:randomUUID(),mode:'normal',text:'The tide turns.',guard:app.view(branch).guard})).text()).toContain('"status":"accepted"')
+    }
+    const report=await result<MemoryShadowReport>(await call('inspect/memory-shadow',{branch}))
+    for(const kind of ['location','possession'])expect(report.evidence).toContainEqual(expect.objectContaining({kind,state:'possibly-stale',value:null}))
+    expect(JSON.stringify(report)).not.toMatch(/Raven Lodge|Rui/)
+    expect(report.evidence.every(item=>item.audience==='unverified'&&item.assertedInSource)).toBe(true)
+  }finally{await host.close();await provider.close()}
+})
+
+test('R01 ignores legacy derived values and recovers an unreadable sidecar without touching canonical history',async()=>{
+  const dir=root(),{app,repo,branch}=prepare(dir,false),provider=await mock()
+  const path=join(dir,file)
+  // A legacy index with a foreign value is an input fixture, never canonical evidence.
+  const legacy=new DatabaseSync(path)
+  legacy.exec('CREATE TABLE evidence(story TEXT,scope TEXT,revision TEXT,source TEXT,signals TEXT,PRIMARY KEY(story,scope,revision))')
+  legacy.prepare('INSERT INTO evidence VALUES (?,?,?,?,?)').run(branch,'legacy','old','old','{"rules":[{"value":"South Pier"}]}')
+  legacy.close()
+  const host=await openLocal(repo,provider.gateway,false,dir)
+  try{
+    const {call}=await pair(host)
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true}))
+    provider.reply('Mira is at North Pier.')
+    expect(await (await call('generate',{key:randomUUID(),mode:'normal',text:'The tide turns.',guard:app.view(branch).guard})).text()).toContain('"status":"accepted"')
+    const expectNorth=async(rebuild?:true)=>{
+      const report=await result<MemoryShadowReport>(await call('inspect/memory-shadow',{branch,...(rebuild?{rebuild}:{})}))
+      expect(report.evidence).toContainEqual(expect.objectContaining({kind:'location',value:'North Pier'}))
+      expect(JSON.stringify(report)).not.toContain('South Pier')
+    }
+    await expectNorth()
+    const disk=readFileSync(path)
+    expect(disk.includes('South Pier')).toBe(false)
+    expect(disk.includes('North Pier')).toBe(false)
+    const damaged=new DatabaseSync(path)
+    try{damaged.prepare('UPDATE evidence SET revision=?').run('invalid-revision-pointer')}finally{damaged.close()}
+    await expectNorth()
+    const repaired=new DatabaseSync(path,{readOnly:true})
+    try{expect(repaired.prepare('SELECT revision FROM evidence').get()?.revision).toBe(app.view(branch).guard.head)}finally{repaired.close()}
+    const before=app.view(branch).guard
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:false}))
+    writeFileSync(path,'not a sqlite file')
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true}))
+    await expectNorth(true)
+    expect(app.view(branch).guard).toEqual(before)
+  }finally{await host.close();await provider.close()}
+})
+
+
+test('R04/R07 keeps only the recent window, preserves valid sibling membership, and can clear while off',async()=>{
+  const dir=root(),prepared=prepare(dir,false),{app,repo}=prepared,provider=await mock()
+  const branch='window'
+  const characterRevision=app.view(prepared.branch).configuration!.characterRevision!
+  repo.write(state=>{
+    chat.create(state,branch,'Synthetic Quay window',42)
+    const story=state.stories[branch]!
+    story.characterRevision=characterRevision
+    adoptChronicle(state,story)
+    for(let i=0;i<256;i++){
+      const id='window-'+i
+      chat.begin(state,guardOf(state.branches[branch]!), 'normal',id,'fixture',i,'The tide turns.',reduceTurn)
+      state.attempts[id]!.configuration=state.sessions[branch]!.configuration
+      chat.finish(state,id,'fixture',i===0?'Mira inicia a missão Aurora.':'The tide turns again.','stop',false)
+      chat.accept(state,id,'fixture',false,i,reduceTurn)
+    }
+  })
+  const path=join(dir,file),old='a-window-0'
+  const host=await openLocal(repo,provider.gateway,false,dir)
+  const count=(query:string,...args:string[])=>{
+    const db=new DatabaseSync(path,{readOnly:true})
+    try{return Number(db.prepare(query).get(...args)?.n)}finally{db.close()}
+  }
+  try{
+    const {call}=await pair(host)
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true}))
+    const report=(b=branch)=>call('inspect/memory-shadow',{branch:b,query:'missão Aurora'}).then(result<MemoryShadowReport>)
+    expect((await report()).evidence[0]?.key).toBe('Aurora')
+    expect(count('SELECT count(*) AS n FROM evidence')).toBe(256)
+    const {branch:fork}=await result(await call('action',{op:'fork',key:randomUUID(),guard:app.view(branch).guard,target:old}))
+    provider.reply('The tide turns again.')
+    expect(await (await call('generate',{key:randomUUID(),mode:'normal',text:'The tide turns.',guard:app.view(branch).guard})).text()).toContain('"status":"accepted"')
+    expect((await report()).reason).toBe('no-match')
+    expect((await report(fork)).evidence[0]?.key).toBe('Aurora')
+    expect(count('SELECT count(*) AS n FROM evidence WHERE branch=?',branch)).toBe(256)
+    expect(count('SELECT count(*) AS n FROM evidence WHERE revision=? AND branch=?',old,branch)).toBe(0)
+    expect(count('SELECT count(*) AS n FROM evidence WHERE revision=? AND branch=?',old,fork)).toBe(1)
+    const guard=app.view(branch).guard
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:false}))
+    expect(existsSync(path)).toBe(true)
+    expect(await result(await call('inspect/memory-shadow/clear',{}))).toEqual({cleared:true})
+    expect(existsSync(path)).toBe(false)
+    expect((await report()).reason).toBe('disabled')
+    expect(existsSync(path)).toBe(false)
+    expect(app.view(branch).guard).toEqual(guard)
+  }finally{await host.close();await provider.close()}
+})
+
+
+test('R06 a silent later revision does not reconfirm the last narrative assertion',async()=>{
+  const dir=root(),{app,repo,branch}=prepare(dir,false),provider=await mock()
+  const host=await openLocal(repo,provider.gateway,false,dir)
+  try{
+    const {call}=await pair(host)
+    await result(await call('workspace/preferences',{...workspaceDefaults,memoryShadow:true}))
+    for(const text of ['Mira is at the station.','The clouds gather.']){
+      provider.reply(text)
+      expect(await (await call('generate',{key:randomUUID(),mode:'normal',text:'The tide turns.',guard:app.view(branch).guard})).text()).toContain('"status":"accepted"')
+    }
+    const report=await result<MemoryShadowReport>(await call('inspect/memory-shadow',{branch,query:'Where is Mira?'}))
+    expect(report.reason).toBe('withheld')
+    expect(report.evidence[0]).toMatchObject({state:'last-known',value:'station',assertedInSource:true,audience:'unverified'})
+    expect(report.context).toMatchObject({session:branch,...app.view(branch).guard,configuration:app.view(branch).configuration!.id})
   }finally{await host.close();await provider.close()}
 })
