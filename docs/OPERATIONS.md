@@ -28,7 +28,7 @@ After setup, double-click **Start Tavern.cmd**. It switches to this checkout, ex
 
 From PowerShell in `E:\Obsidian-Tavern` run `.\tavern.cmd start open`. The server prints a numeric loopback address with an ephemeral port. Windows opens the private pairing link in the default browser. Look for “Local browser paired.” If the handler fails, stop with Ctrl+C and run `.\tavern.cmd start` to open the printed private link manually. A bare local address works only in a paired browser. Never share the fragment. Stop the service before starting another instance on its data root.
 
-The prepared BeaverNet chat is separate from the default data and the earlier NVIDIA validations. See the [Phase 1.2 report](PHASE_1_2_REPORT.md) for its PowerShell commands and exact reviewed messages. Launch and inspection do not contact a provider.
+The prepared BeaverNet chat is separate from the default data and the earlier NVIDIA validations. See the [Phase 1.2 report](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_1_2_REPORT.md) for its PowerShell commands and exact reviewed messages. Launch and inspection do not contact a provider.
 
 ## First session
 
@@ -86,7 +86,7 @@ Only check parameters the provider supports. Unchecked options are omitted. Cust
 
 ## Disposable practice
 
-Run `.\tavern.cmd start practice` for the [manual checklist](PHASE_1_3_MANUAL_CHECKLIST.md). The application uses `.data\phase-1.3-practice` only. The local fixture was prepared in this checkout. In a fresh checkout initialize it once with `.\tavern.cmd start prepare-practice` after building. Preparation refuses existing directories. Use the in-app credential controls for this environment. The optional recovery script selects the same practice root with `-Practice`.
+Run `.\tavern.cmd start practice` for the [manual checklist](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_1_3_MANUAL_CHECKLIST.md). The application uses `.data\phase-1.3-practice` only. The local fixture was prepared in this checkout. In a fresh checkout initialize it once with `.\tavern.cmd start prepare-practice` after building. Preparation refuses existing directories. Use the in-app credential controls for this environment. The optional recovery script selects the same practice root with `-Practice`.
 
 To reset only practice, revoke access, remove its local credential in API Connections, stop Tavern, and verify the exact practice folder contains `practice-v1`. Rename **only** `.data\phase-1.3-practice` to a unique private archive name under `.data` in Explorer. Prepare a new practice folder as above. Keep old private copies protected. Never reset the parent, the normal database, `beaver-preview` or `nim-validation`. No reservation files are required for ordinary use.
 

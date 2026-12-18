@@ -48,7 +48,7 @@ The V2 JSON rules follow the [V2 specification](https://github.com/malfoyslastna
 | OMP rendering | The reviewed v1 registry supports 16 trackers and 17 diegetic schemas. Unified and Immersive consume the same bounded structural output. Exact raw text and contract provenance remain accessible. | Scene intent and changing World fields may require interpretation. Real model compliance and semantic validity require owner observation. World simulation, memory extraction and automatic state proposals remain future work. |
 | Model profile and wire settings | Pinned revisions track capability assumptions, context policies and exact local projected parameters. Preview compares strategies and independent canonical/projected sequences without dispatch. | Runtime availability, provider-specific parameters, tokenizer accuracy and actual behavior require verification for the owner's connection. |
 
-[Source inventory](OBSIDIAN_PRESET_INVENTORY.md) · [Consolidation report](PHASE_3_8_CONSOLIDATION_REPORT.md)
+[Source inventory](OBSIDIAN_PRESET_INVENTORY.md) · [Consolidation report](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_3_8_CONSOLIDATION_REPORT.md)
 
 ## Transactional migration and round-trip rules
 
