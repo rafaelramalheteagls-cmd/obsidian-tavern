@@ -1,0 +1,67 @@
+import type {Connection} from './index.ts'
+
+/** Wire protocol Tavern speaks to the endpoint. Only OpenAI-compatible Chat Completion is implemented today. */
+export type ProviderProtocol='openai-compatible'
+/** A provider's own API, recorded so the UI can say it is not used yet. */
+export type NativeProtocol={api:'anthropic-messages'|'gemini-generate-content';status:'planned'}
+export type ProviderGroup='cloud'|'local'|'custom'
+
+export type ProviderPreset={
+  id:string
+  name:string
+  group:ProviderGroup
+  protocol:ProviderProtocol
+  /** Default endpoint. Empty for a custom endpoint. Always editable. */
+  base:string
+  auth:Connection['auth']
+  /** Illustrative model ID for the placeholder; never saved automatically. */
+  example:string
+  native?:NativeProtocol
+  /** Short localized hint shown under the provider picker. */
+  note?:{en:string;pt:string}
+}
+
+const sampling={en:'Leave Temperature and Top P unchecked for recent Claude models; the compatibility endpoint rejects them.',
+  pt:'Deixe Temperatura e Top P desmarcados em modelos Claude recentes; o endpoint de compatibilidade os recusa.'}
+
+/** Defaults only populate the form. Saved profiles keep their own base URL, authentication and model. */
+export const providerPresets:readonly ProviderPreset[]=[
+  {id:'openai',name:'OpenAI',group:'cloud',protocol:'openai-compatible',base:'https://api.openai.com/v1',auth:'required',example:'gpt-4.1-mini'},
+  {id:'openrouter',name:'OpenRouter',group:'cloud',protocol:'openai-compatible',base:'https://openrouter.ai/api/v1',auth:'required',
+    example:'anthropic/claude-sonnet-4.5'},
+  {id:'deepseek',name:'DeepSeek',group:'cloud',protocol:'openai-compatible',base:'https://api.deepseek.com/v1',auth:'required',example:'deepseek-chat'},
+  {id:'mistral',name:'Mistral',group:'cloud',protocol:'openai-compatible',base:'https://api.mistral.ai/v1',auth:'required',example:'mistral-large-latest'},
+  {id:'groq',name:'Groq',group:'cloud',protocol:'openai-compatible',base:'https://api.groq.com/openai/v1',auth:'required',
+    example:'llama-3.3-70b-versatile'},
+  {id:'nvidia',name:'NVIDIA NIM',group:'cloud',protocol:'openai-compatible',base:'https://integrate.api.nvidia.com/v1',auth:'required',
+    example:'meta/llama-3.3-70b-instruct'},
+  {id:'anthropic',name:'Anthropic',group:'cloud',protocol:'openai-compatible',base:'https://api.anthropic.com/v1',auth:'required',
+    example:'claude-sonnet-4-5',native:{api:'anthropic-messages',status:'planned'},note:sampling},
+  {id:'gemini',name:'Google Gemini',group:'cloud',protocol:'openai-compatible',base:'https://generativelanguage.googleapis.com/v1beta/openai',
+    auth:'required',example:'gemini-2.5-flash',native:{api:'gemini-generate-content',status:'planned'}},
+  {id:'koboldcpp',name:'KoboldCpp',group:'local',protocol:'openai-compatible',base:'http://127.0.0.1:5001/v1',auth:'keyless',example:'koboldcpp'},
+  {id:'ollama',name:'Ollama',group:'local',protocol:'openai-compatible',base:'http://127.0.0.1:11434/v1',auth:'keyless',example:'llama3.2'},
+  {id:'lmstudio',name:'LM Studio',group:'local',protocol:'openai-compatible',base:'http://127.0.0.1:1234/v1',auth:'keyless',example:'local-model'},
+  {id:'llamacpp',name:'llama.cpp server',group:'local',protocol:'openai-compatible',base:'http://127.0.0.1:8080/v1',auth:'keyless',example:'local-model'},
+  {id:'custom',name:'Custom endpoint',group:'custom',protocol:'openai-compatible',base:'',auth:'required',example:'model-id'},
+]
+
+const byId=new Map(providerPresets.map(preset=>[preset.id,preset]))
+export function providerPreset(id:string):ProviderPreset{return byId.get(id)??byId.get('custom')!}
+
+const loopbackHosts=new Set(['127.0.0.1','localhost','[::1]'])
+/** Infer the preset from a saved base URL, so existing profiles need no new field. Unknown URLs are custom. */
+export function detectProvider(base:string):ProviderPreset{
+  const trimmed=base.trim().replace(/\/+$/,'')
+  if(!trimmed)return providerPreset('custom')
+  const exact=providerPresets.find(preset=>preset.base&&preset.base===trimmed)
+  if(exact)return exact
+  let url:URL
+  try{url=new URL(trimmed)}catch{return providerPreset('custom')}
+  // Local backends are matched by port, whichever loopback spelling the owner used.
+  if(url.protocol==='http:'&&loopbackHosts.has(url.hostname)){
+    const local=providerPresets.find(preset=>preset.group==='local'&&new URL(preset.base).port===url.port)
+    return local??providerPreset('custom')
+  }
+  return providerPresets.find(preset=>preset.group==='cloud'&&new URL(preset.base).host===url.host)??providerPreset('custom')
+}
