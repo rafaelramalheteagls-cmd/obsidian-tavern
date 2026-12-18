@@ -137,7 +137,7 @@ async function generation(file:string,dir:string,enabled:boolean){
   mock.listen(0,'127.0.0.1')
   await once(mock,'listening')
   const {port}=mock.address() as {port:number}
-  const host=await openLocal(repo,new LoopbackGateway({base:'http://127.0.0.1:'+port+'/v1',approvedPort:port,syntheticKey:'fixture'}),false,dir)
+  const host=await openLocal(repo,new LoopbackGateway({base:'http://127.0.0.1:'+port+'/v1',approvedPort:port,syntheticKey:'synthetic-catalog-fixture'}),false,dir)
   const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
   async function req(route:string,body?:unknown){
     const response=await fetch(host.origin+'/api/'+route,{headers,...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})})
