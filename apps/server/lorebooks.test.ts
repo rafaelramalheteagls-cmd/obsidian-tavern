@@ -156,8 +156,8 @@ test('accepts and migrates v5 backups and rejects corrupted lineage and unsafe n
 test('reviews bounded sanitized imports, creates distinct duplicate identities and requires exact reviewed replacement',()=>{
   const studio=new LorebookStudio(new MemoryRepository())
   const text=JSON.stringify(fixture)
-  expect(()=>studio.stage('owner',{dialect,text:'x'.repeat(256*1024+1)})).toThrow()
-  expect(()=>studio.stage('owner',{dialect,text:'é'.repeat(140000)})).toThrow('lorebook-file-size')
+  expect(()=>studio.stage('owner',{dialect,text:'x'.repeat(1024*1024+1)})).toThrow()
+  expect(()=>studio.stage('owner',{dialect,text:'é'.repeat(540000)})).toThrow('lorebook-file-size')
   expect(()=>studio.stage('owner',{dialect,text:'{"entries":{},"entries":{}}'})).toThrow('card-json-duplicate')
   const preview=studio.stage('owner',{dialect,text})
   expect(studio.catalog().books).toHaveLength(0)

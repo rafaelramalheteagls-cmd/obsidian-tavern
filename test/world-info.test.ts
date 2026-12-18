@@ -55,7 +55,7 @@ describe('World Info structural import',()=>{
       card:{case_sensitive:false},settings:{caseSensitive:null,depth:0,scanDepth:0,cooldown:null},
       unmappedExtensions:{future:{mood:'静'}}})
     expect(decode(exportBook(book).bytes,v2)).toEqual(book)
-    expect(()=>decode(embedded([item]),v3)).toThrow('world-info-required')
+    expect(decode(embedded([item]),v3).entries[0]?.useRegex).toBe(false)
     expect(()=>decode(embedded([{...item,id:'luz'}]),v2)).toThrow('/id')
     const bookV3=decode(embedded([{...item,id:'luz',use_regex:false}]),v3)
     expect(bookV3.entries[0]).toMatchObject({uid:'luz',useRegex:false})
@@ -107,7 +107,7 @@ describe('World Info structural import',()=>{
     ['duplicate nested key','{"entries":{"0":{"uid":0,"uid":0}}}','card-json-duplicate'],
     ['unsafe object key','{"entries":{},"constructor":{}}','card-json-key'],
     ['ambiguous envelope','{"entries":{},"spec":"chara_card_v2"}','world-info-shape'],
-    ['wrong entries type','{"entries":[]}','world-info-shape'],
+    ['wrong entries type','{"entries":false}','world-info-shape'],
     ['mismatched UID','{"entries":{"0":{"uid":1,"key":[],"content":""}}}','world-info-uid-mismatch'],
     ['missing UID','{"entries":{"0":{"key":[],"content":""}}}','world-info-required'],
     ['scalar keys','{"entries":{"0":{"uid":0,"key":"a","content":""}}}','/key'],
@@ -127,7 +127,7 @@ describe('World Info structural import',()=>{
   })
 
   it('fails closed on hostile size, nesting, entry/list counts, invalid UTF-8 and credential-like identities',()=>{
-    expect(()=>decode(new Uint8Array(256*1024+1))).toThrow('card-json-size')
+    expect(()=>decode(new Uint8Array(1024*1024+1))).toThrow('card-json-size')
     expect(()=>decode(text.encode(`{"entries":{},"tooDeep":${'['.repeat(40)}0${']'.repeat(40)}}`))).toThrow('card-json-complexity')
     expect(()=>decode(json({entries:{},wide:Array(24000).fill(null)}))).toThrow('card-json-complexity')
     expect(()=>decode(embedded(Array(1025).fill(cardEntry)),v2)).toThrow('world-info-entry-limit')
@@ -185,7 +185,21 @@ describe('World Info semantic export',()=>{
       {path:'/entries/0/uid',reason:'required-target-field'}
     ]})
     const original=decode(standalone())
-    original.entries[0]!.content='x'.repeat(256*1024)
+    original.entries[0]!.content='x'.repeat(1024*1024)
     expect(()=>projectWorldInfo(original,st)).toThrow('card-json-size')
   })
+})
+
+it('preserves explicit null roles and unsupported placements without selecting a role or placement',()=>{
+  const dialect='sillytavern-1.19.1'
+  const entry={uid:9,key:['a'],content:'fixture',role:null,position:'after_char',unknown:42}
+  const book=decodeWorldInfo(new TextEncoder().encode(JSON.stringify({entries:[entry]})),dialect,'book')
+  expect(book.entries[0]).toMatchObject({position:'after-character',unmapped:{role:null,unknown:42}})
+  expect(book.entries[0]).not.toHaveProperty('role')
+  const result=projectWorldInfo(book,dialect)
+  expect(result.ok&&JSON.parse(new TextDecoder().decode(result.bytes))).toEqual({entries:{9:{...entry,position:1}}})
+  const raw={entries:[{keys:[],content:'inert',enabled:true,insertion_order:0,position:''}]}
+  const item=decodeWorldInfo(new TextEncoder().encode(JSON.stringify(raw)),'card-v3','book').entries[0]
+  expect(item).toMatchObject({useRegex:false,unmapped:{position:''}})
+  expect(item).not.toHaveProperty('cardPosition')
 })

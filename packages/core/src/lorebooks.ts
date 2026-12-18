@@ -1,6 +1,6 @@
 import type {Json} from './characters.ts'
 
-export const lorebookFileLimit=256*1024
+export const lorebookFileLimit=1024*1024
 export const lorebookEntryLimit=1024
 export const lorebookBindingLimit=32
 export const lorebookDialects=['sillytavern-1.19.1','card-v2','card-v3'] as const

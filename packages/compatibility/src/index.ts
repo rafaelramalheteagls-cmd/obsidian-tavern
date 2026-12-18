@@ -1,6 +1,7 @@
 import {characterKinds,ensure,type CardSource,type CharacterFields,type Json} from '@tavern/core'
-import {isObject,jsonLimit,object,readJson,safeTree,type JsonObject} from './json.ts'
-import {isPng,cardFileLimit,rasterPng,scanPng,strictBase64} from './png.ts'
+import {isObject,object,readJson,safeTree,type JsonObject} from './json.ts'
+import {decodeWorldInfo,keyedCardEntry,normalizePlacement} from './world-info.ts'
+import {cardJsonLimit,type Inflate,isPng,cardFileLimit,rasterPng,scanPng,strictBase64} from './png.ts'
 
 export {attachCard,cardFileLimit} from './png.ts'
 export type CardFormat=CardSource['format']
@@ -65,18 +66,68 @@ function lorebook(value:Json,format:'v2'|'v3'){
     for(const key of ['case_sensitive','selective','constant'])optional(entry[key],'boolean')
     optional(entry.priority,'number')
     if(entry.secondary_keys!==undefined)strings(entry.secondary_keys)
-    ensure(entry.position===undefined||entry.position==='before_char'||entry.position==='after_char','card-lorebook')
+    ensure(entry.position===undefined||typeof entry.position==='string'||typeof entry.position==='number','card-lorebook')
   }
   return book
 }
 
 type ParsedCard={fields:CharacterFields;tags:string[];origin:CardSource['origin'];outer:JsonObject;extra:JsonObject;warnings:string[];format:CardFormat}
-function parse(input:Json):ParsedCard {
-  const sanitized=safeTree(input)
-  const root=object(sanitized.value)
-  ensure(root.spec===nativeSpec||root.spec==='chara_card_v2'||root.spec==='chara_card_v3','card-format')
+function normalizeExternal(root:JsonObject,warnings:string[],entryOrder?:string[]){
+  if(root.spec===nativeSpec)return root
+  if(root.spec===undefined&&root.data===undefined&&root.spec_version===undefined&&
+    typeof root.name==='string'&&typeof root.description==='string'&&
+    ('first_mes' in root||'mes_example' in root||'personality' in root)&&!('entries' in root)){
+    root={spec:'chara_card_v2',spec_version:'2.0',data:root}
+    warnings.push('v1-upgrade')
+  }
+  ensure(root.spec==='chara_card_v2'||root.spec==='chara_card_v3','card-format')
   const data=object(root.data)
+  const v3=root.spec==='chara_card_v3'
+  let changed=false
+  function supply(target:JsonObject,key:string,value:Json){
+    if(target[key]===undefined){target[key]=value;changed=true}
+  }
+  supply(root,'spec_version',v3?'3.0':'2.0')
+  for(const key of Object.values(fieldMap)){
+    const mirror=root[key]??(key==='creator_notes'?data.creatorcomment??root.creatorcomment:undefined)
+    if(key!=='name'||typeof mirror==='string')supply(data,key,mirror??'')
+  }
+  for(const key of ['tags','alternate_greetings'])supply(data,key,root[key]??[])
+  if(v3)supply(data,'group_only_greetings',[])
+  supply(data,'extensions',{})
+  if(data.character_book===null)delete data.character_book
+  if(data.character_book!==undefined){
+    const book=object(data.character_book,'card-lorebook')
+    supply(book,'extensions',{})
+    if(isObject(book.entries)){
+      const keyed=book.entries
+      book.entries=(entryOrder??Object.keys(keyed)).map(key=>keyedCardEntry(keyed[key],key))
+      changed=true
+    }
+    ensure(Array.isArray(book.entries)&&book.entries.length<=1024,'card-lorebook')
+    for(const item of book.entries){
+      const entry=object(item,'card-lorebook')
+      supply(entry,'extensions',{})
+      if(v3)supply(entry,'use_regex',false)
+      if(normalizePlacement(entry))changed=true
+    }
+    try{
+      const decoded=decodeWorldInfo(new TextEncoder().encode(JSON.stringify(book)),v3?'card-v3':'card-v2','embedded')
+      if(decoded.diagnostics.some(item=>item.reason==='unsupported-value'))warnings.push('lore-unsupported')
+    }catch{throw Error('card-lorebook')}
+  }
+  if(changed)warnings.push('community-defaults')
+  return root
+}
+function parse(bytes:Uint8Array):ParsedCard {
+  let entryOrder:string[]|undefined
+  const input=readJson(bytes,cardJsonLimit,(member,keys)=>{
+    if(member==='entries')entryOrder=keys
+  },['data','character_book'])
+  const sanitized=safeTree(input)
   const warnings:string[]=[]
+  const root=normalizeExternal(object(sanitized.value),warnings,entryOrder)
+  const data=object(root.data)
   if(sanitized.redacted)warnings.push('privacy-filtered')
   const text=Object.fromEntries(Object.entries(fieldMap).map(([internal,wire])=>[internal,
     string(data[root.spec===nativeSpec?internal:wire])])) as Pick<CharacterFields,keyof typeof fieldMap>
@@ -97,8 +148,8 @@ function parse(input:Json):ParsedCard {
       if(origin==='v3')checkedV3(extra)
     }
     return {format:'native',fields:{...base,kind:data.kind as CharacterFields['kind'],
-      alternateGreetings:strings(data.alternateGreetings,16),lorebook:data.lorebook===null?null:object(data.lorebook),
-      extensions:object(data.extensions)},tags:strings(data.tags,24),origin,outer,extra,warnings}
+      alternateGreetings:strings(data.alternateGreetings,128),lorebook:data.lorebook===null?null:object(data.lorebook),
+      extensions:object(data.extensions)},tags:strings(data.tags,128),origin,outer,extra,warnings}
   }
   ensure(root.spec==='chara_card_v2'||root.spec==='chara_card_v3','card-format')
   const format=root.spec==='chara_card_v2'?'v2':'v3'
@@ -111,24 +162,27 @@ function parse(input:Json):ParsedCard {
   }
   if(Object.keys(outer).some(key=>mirrorKeys.has(key)&&
       JSON.stringify(outer[key])!==JSON.stringify(data[ignoredMirrors[key]??key])))warnings.push('legacy-conflict')
-  return {format,origin:format,outer,extra,warnings,tags:strings(data.tags,24),
-    fields:{...base,kind:'character',alternateGreetings:strings(data.alternate_greetings,16),
+  return {format,origin:format,outer,extra,warnings,tags:strings(data.tags,128),
+    fields:{...base,kind:'character',alternateGreetings:strings(data.alternate_greetings,128),
       lorebook:data.character_book===undefined?null:lorebook(data.character_book,format),extensions:object(data.extensions)}}
 }
 
 export type DecodedCard=ParsedCard & {container:'json'|'png';image?:Uint8Array}
-export function decodeCard(bytes:Uint8Array,useV2Fallback=false):DecodedCard {
+export function decodeCard(bytes:Uint8Array,useV2Fallback=false,inflate?:Inflate):DecodedCard {
   ensure(bytes.length>0&&bytes.length<=cardFileLimit,'card-file-size')
   if(!isPng(bytes)){
     ensure(!useV2Fallback,'card-format')
-    return {...parse(readJson(bytes)),container:'json'}
+    return {...parse(bytes),container:'json'}
   }
-  const png=scanPng(bytes)
+  const png=scanPng(bytes,inflate)
   const {ccv3,chara}=png.payloads
   ensure(ccv3!==undefined||chara!==undefined,'card-png-missing')
   function payload(value:string,format:'v2'|'v3'){
-    const card=parse(readJson(strictBase64(value)))
-    ensure(card.format===format,'card-format')
+    const failure=png.invalid[format==='v3'?'ccv3':'chara']
+    if(failure)throw Error(failure)
+    const card=parse(strictBase64(value))
+    if(format==='v2'&&card.format==='v3'&&ccv3===undefined)card.warnings.push('v3-chara')
+    else ensure(card.format===format,'card-format')
     return card
   }
   let card:ParsedCard
@@ -158,6 +212,7 @@ export function decodeCard(bytes:Uint8Array,useV2Fallback=false):DecodedCard {
       card.warnings.push('explicit-v2-fallback')
     }
   }
+  if(png.duplicate)card.warnings.push('duplicate-payload')
   card.warnings.push('normalized-image')
   return {...card,container:'png',image:rasterPng(bytes,png.imageRanges)}
 }
@@ -230,6 +285,7 @@ export function projectCard(fields:CharacterFields,tags:string[],source:CardSour
     const headers=entriesOf(outer,key=>!rootKeys.has(key))
     for(const key of Object.keys(headers))if(mirrorKeys.has(key)){
       const nested=data[ignoredMirrors[key]??key]
+      if(JSON.stringify(headers[key])!==JSON.stringify(nested))warnings.push('legacy-refreshed')
       if(nested===undefined)delete headers[key]
       else headers[key]=nested
     }
@@ -237,9 +293,9 @@ export function projectCard(fields:CharacterFields,tags:string[],source:CardSour
   }
   const encoder=new TextEncoder()
   const pretty=JSON.stringify(card,null,2)
-  const text=encoder.encode(pretty).length<=jsonLimit?pretty:JSON.stringify(card)
+  const text=encoder.encode(pretty).length<=cardJsonLimit?pretty:JSON.stringify(card)
   // Re-use the importer to certify the projected wire object, including JSON bounds.
-  parse(readJson(encoder.encode(text)))
+  parse(encoder.encode(text))
   return {text,warnings:[...new Set(warnings)]}
 }
 

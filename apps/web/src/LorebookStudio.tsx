@@ -165,7 +165,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
       setReview(await api<StudioReview>(path+'extract',{character:card.id,revision:card.revision,dialect:card.dialect??dialect}))
       return
     }
-    if(!file||file.size>256*1024)throw new RequestError('lorebook-file-size')
+    if(!file||file.size>1024*1024)throw new RequestError('lorebook-file-size')
     let text:string
     try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
     catch{throw new RequestError('card-json')}
@@ -228,7 +228,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   const errors:Record<string,string>={
     stale:t('This item changed in another window. Reload the current version before trying again.','Este item mudou em outra janela. Recarregue a versão atual antes de tentar novamente.'),
     'lorebook-stage-expired':t('The review expired. Preview the source again.','A revisão expirou. Faça uma nova prévia da fonte.'),
-    'lorebook-file-size':t('Choose JSON no larger than 256 KiB.','Escolha um JSON de até 256 KiB.'),
+    'lorebook-file-size':t('Choose JSON no larger than 1 MiB.','Escolha um JSON de até 1 MiB.'),
     'card-json-size':t('This lorebook exceeds the supported size.','Este livro excede o tamanho permitido.'),
     'lorebook-edit-redacted':t('Remove credential-like data or script fields before saving.','Remova dados semelhantes a credenciais ou campos de script antes de salvar.'),
     'lorebook-edit-metadata':t('A placement or role change would overwrite imported metadata. Undo that change to save.',

@@ -47,7 +47,7 @@ test('previews and confirms PNG imports, handles duplicates and reviews a lossy 
       return canvas.toDataURL('image/png').split(',')[1]!
     }),'base64')
     const v2=Buffer.from(attachCard(clean,'chara',JSON.stringify(v2Fixture())))
-    const malformed=Buffer.from(attachCard(clean,'ccv3',JSON.stringify({...v2Fixture(),spec:'chara_card_v3',spec_version:'3.0'})))
+    const malformed=Buffer.from(attachCard(clean,'ccv3',JSON.stringify({...v2Fixture(),data:{name:42},spec:'chara_card_v3',spec_version:'3.0'})))
     const good=Buffer.from(attachCard(clean,'ccv3',JSON.stringify(v3Fixture())))
     const split=clean.length-12
     const mixed=Buffer.concat([clean.subarray(0,split),malformed.subarray(split,-12),v2.subarray(split,-12),clean.subarray(-12)])
@@ -103,6 +103,66 @@ test('previews and confirms PNG imports, handles duplicates and reviews a lossy 
     await choose('celia-v3.png',good)
     await expect(panel).toContainText('Célia da Névoa')
     await screenshot('06-import-mobile')
+  }finally{
+    await host.close()
+    rmSync(root,{recursive:true,force:true})
+  }
+})
+
+for(const pt of [false,true])test('edits and exports a long community card in '+(pt?'pt-BR':'EN'),async({page,context})=>{
+  const root=mkdtempSync(join(tmpdir(),'tavern-community-'))
+  const repo=new SqliteRepository(join(root,'isolated.sqlite'),undefined,true)
+  const host=await openLocal(repo,undefined,true,root)
+  const t=(en:string,br:string)=>pt?br:en
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  const outside:string[]=[]
+  try{
+    await context.route('**/*',route=>{
+      if(new URL(route.request().url()).origin===host.origin)return route.continue()
+      outside.push('external')
+      return route.abort()
+    })
+    await context.routeWebSocket('**/*',ws=>ws.close())
+    await page.goto(host.link)
+    await openWorkspaceNavigation(page)
+    if(pt){
+      await button('API Connections').click()
+      await button('Language').click()
+      await page.getByLabel('Interface language',{exact:true}).selectOption('pt-BR')
+      await openWorkspaceNavigation(page)
+    }
+    await page.getByRole('link',{name:t('Characters','Personagens'),exact:true}).click()
+    if(pt)await page.setViewportSize({width:390,height:844})
+    await button(t('Import card','Importar cartão')).click()
+    const description='A lighthouse by the bay. '.repeat(703)
+    const data={name:'Beacon',description,character_book:null,extensions:{vendor:{enabled:false}},
+      source:['https://example.invalid/never'],creator_notes:'<script>fetch("https://example.invalid/never")</script>'}
+    await page.getByLabel(t('Select card file','Selecionar arquivo do cartão'),{exact:true}).setInputFiles({
+      name:'beacon.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({spec:'chara_card_v3',data}))})
+    await expect(page.locator('.transferWarnings')).toContainText(t('Missing fields','Campos ausentes'))
+    await expect(page.locator('.transferPreview')).toContainText('Beacon')
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
+    await expect(page.locator('body')).not.toContainText('#pair=')
+    await page.screenshot({path:'test-results/community/'+t('desktop-en','mobile-pt')+'.png',animations:'disabled'})
+    await button(t('Confirm import','Confirmar importação')).click()
+    await expect(page.getByRole('heading',{name:t('Import complete','Importação concluída')})).toBeVisible()
+    await button(t('Back to library','Voltar à biblioteca')).click()
+    await button(t('Open editor','Abrir editor')).click()
+    await button(t('Definition','Definição')).click()
+    const field=page.getByLabel(t('Description','Descrição'),{exact:true})
+    await expect(field).toHaveValue(description)
+    await field.fill(description+'✓')
+    await button(t('Save character','Salvar personagem')).click()
+    await expect(page.locator('.characterEditor')).toContainText(t('Character saved','Personagem salvo'))
+    await button(t('Back to library','Voltar à biblioteca')).click()
+    await button(t('Export Beacon','Exportar Beacon')).click()
+    await page.getByLabel(t('Export format','Formato de exportação'),{exact:true}).selectOption('v3-json')
+    await button(t('Review export','Revisar exportação')).click()
+    const [file]=await Promise.all([page.waitForEvent('download'),button(t('Download card','Baixar cartão')).click()])
+    const saved=decodeCard(readFileSync(await file.path()))
+    expect(saved.fields).toMatchObject({description:description+'✓',extensions:data.extensions,lorebook:null})
+    expect(saved.extra.source).toEqual(data.source)
+    expect(outside).toEqual([])
   }finally{
     await host.close()
     rmSync(root,{recursive:true,force:true})

@@ -6,7 +6,7 @@ const maximumNodes=24000
 export type JsonObject={ [key:string]:Json }
 const forbiddenKeys=new Set(['__proto__','prototype','constructor'])
 
-export function readJson(bytes:Uint8Array,limit=jsonLimit,onRootObjectMemberKeys?:(member:string,keys:string[])=>void):Json {
+export function readJson(bytes:Uint8Array,limit=jsonLimit,onRootObjectMemberKeys?:(member:string,keys:string[])=>void,parentPath:readonly string[]=[]):Json {
   ensure(bytes.length>0&&bytes.length<=limit,'card-json-size')
   let text:string
   let parsed:Json
@@ -26,7 +26,7 @@ export function readJson(bytes:Uint8Array,limit=jsonLimit,onRootObjectMemberKeys
     }
     throw Error('card-json')
   }
-  function value(depth:number,rootMember?:string){
+  function value(depth:number,rootMember?:string,onPath=true){
     ensure(depth<=maximumDepth&&++nodes<=maximumNodes,'card-json-complexity')
     skip()
     const char=text[index]
@@ -35,16 +35,17 @@ export function readJson(bytes:Uint8Array,limit=jsonLimit,onRootObjectMemberKeys
       const end=char==='{'?'}':']'
       const keys=new Set<string>()
       while(text[index]!==end){
-        let member:string|undefined
+        let member:string|undefined,childOnPath=false
         if(char==='{'){
           skip()
           const key=JSON.parse(quoted()) as string
           ensure(!forbiddenKeys.has(key),'card-json-key')
           ensure(!keys.has(key),'card-json-duplicate')
           keys.add(key);skip();index++
-          if(depth===0&&onRootObjectMemberKeys)member=key
+          childOnPath=onPath&&parentPath[depth]===key
+          if(onPath&&depth===parentPath.length&&onRootObjectMemberKeys)member=key
         }
-        value(depth+1,member);skip()
+        value(depth+1,member,childOnPath);skip()
         if(text[index]===',')index++
       }
       index++

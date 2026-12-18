@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {characterSelection,saveCharacter,saveCollection,type CharacterCard,type CharacterEditor,type CharacterLibrary} from '@tavern/contracts'
+import {characterRecordLimit,characterSelection,saveCharacter,saveCollection,type CharacterCard,type CharacterEditor,type CharacterLibrary} from '@tavern/contracts'
 import {ensure,type CardSource,type Character,type CharacterFields,type CharacterRepository,type LibraryState,type Repository} from '@tavern/core'
 
 function hasLibrary(repo:Repository):repo is Repository & CharacterRepository {
@@ -70,7 +70,7 @@ export class CharacterLibraryService {
   }
   save(input:unknown,source?:CardSource){
     const {id,expectedRevision,fields,tags,collections}=saveCharacter.parse(input)
-    ensure(Buffer.byteLength(JSON.stringify(fields),'utf8')<=256*1024,'character-too-large')
+    ensure(Buffer.byteLength(JSON.stringify(fields),'utf8')<=characterRecordLimit,'character-too-large')
     ensure(!!id===!!expectedRevision,'stale')
     for(const asset of [fields.avatar,fields.cover])if(asset)ensure(this.assetExists(asset),'unknown-asset')
     const key=this.repo.writeLibrary(state=>{

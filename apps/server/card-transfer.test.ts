@@ -1,11 +1,12 @@
 import {expect,test} from 'vitest'
-import {existsSync,mkdtempSync} from 'node:fs'
+import {existsSync,mkdtempSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
-import {crc32} from 'node:zlib'
+import {crc32,deflateSync} from 'node:zlib'
 import sharp from 'sharp'
 import {attachCard,decodeCard,projectCard,cardFileLimit} from '@tavern/compatibility'
 import {MemoryRepository,SqliteRepository} from '@tavern/database'
 import {v2Fixture,v3Fixture} from '../../test/fixtures/card-fixtures.ts'
+import {LorebookStudio} from './src/lorebooks.ts'
 import {CardTransfer} from './src/card-transfer.ts'
 import {CharacterAssets} from './src/character-assets.ts'
 import {CharacterLibraryService} from './src/characters.ts'
@@ -84,7 +85,7 @@ test('PNG identifies verified V2 and V3 payloads, validates preference and offer
   const image=await png()
   const v2=cardPng(image,'chara',v2Fixture())
   const valid=cardPng(image,'ccv3',v3Fixture('Célia da Travessia'))
-  const markerOnly=cardPng(image,'ccv3',{...v2Fixture(),spec:'chara_card_v3',spec_version:'3.0'})
+  const markerOnly=cardPng(image,'ccv3',{...v2Fixture(),data:{name:42},spec:'chara_card_v3',spec_version:'3.0'})
   expect(decodeCard(v2).container).toBe('png')
   expect(decodeCard(valid).format).toBe('v3')
   const combined=dual(image,v2,valid)
@@ -96,7 +97,7 @@ test('PNG identifies verified V2 and V3 payloads, validates preference and offer
   const recovered=decodeCard(recovery,true)
   expect(recovered.warnings).toContain('explicit-v2-fallback')
   expect(await sharp(Buffer.from(recovered.image!)).metadata()).toMatchObject({width:32,height:16})
-  expect(()=>decodeCard(dual(image,v2,v2))).toThrow('card-png-duplicate')
+  expect(decodeCard(dual(image,v2,v2)).warnings).toContain('duplicate-payload')
 })
 
 test('refuses malformed, ambiguous, oversized or unsafe card data',async()=>{
@@ -104,11 +105,11 @@ test('refuses malformed, ambiguous, oversized or unsafe card data',async()=>{
   expect(()=>decodeCard(Buffer.from('{"spec":"a","s\\u0070ec":"b"}'))).toThrow('card-json-duplicate')
   expect(()=>decodeCard(Buffer.from('{"nested":{"__proto__":{}}}'))).toThrow('card-json-key')
   expect(()=>decodeCard(Buffer.from('['.repeat(40)+'0'+']'.repeat(40)))).toThrow('card-json-complexity')
-  expect(()=>decodeCard(Buffer.alloc(256*1024+1))).toThrow('card-json-size')
+  expect(()=>decodeCard(Buffer.alloc(2*1024*1024+1))).toThrow('card-json-size')
   expect(()=>decodeCard(new Uint8Array(cardFileLimit+1))).toThrow('card-file-size')
   expect(()=>decodeCard(bytes({...v3Fixture(),spec_version:'3.1'}))).toThrow('card-version')
   const malformed=v3Fixture()
-  expect(()=>decodeCard(bytes({...malformed,data:{...malformed.data,group_only_greetings:undefined}}))).toThrow('card-shape')
+  expect(()=>decodeCard(bytes({...malformed,data:{...malformed.data,group_only_greetings:[42]}}))).toThrow('card-shape')
   const image=await png()
   expect(()=>decodeCard(image)).toThrow('card-png-missing')
   const card=cardPng(image,'chara',v2Fixture())
@@ -212,4 +213,89 @@ test('card HTTP access requires pairing and CSRF, filters credentials and confir
     expect(result).not.toMatch(/CANARY|HIDDEN NOTES|regex_scripts|Authorization|providerProfiles/)
     expect(JSON.parse(result).data.extensions.public_note).toBe('safe')
   }finally{await host.close()}
+})
+
+test('V1 and incomplete V3 normalize without changing authored text or accepting malformed fields',()=>{
+  const legacy={name:'Beacon',description:'  coast\r\n',first_mes:'Welcome',creatorcomment:'Credit'}
+  expect(decodeCard(bytes(legacy))).toMatchObject({format:'v2',warnings:['v1-upgrade','community-defaults'],
+    fields:{description:legacy.description,creatorNotes:'Credit',alternateGreetings:[],extensions:{},lorebook:null}})
+  const data={name:'Sky',description:'a'.repeat(17565),character_book:null}
+  expect(decodeCard(bytes({spec:'chara_card_v3',data}))).toMatchObject({
+    fields:{description:data.description,alternateGreetings:[],lorebook:null},extra:{group_only_greetings:[]}})
+  expect(()=>decodeCard(bytes({spec:'chara_card_v3',data:{...data,alternate_greetings:'x'}}))).toThrow('card-shape')
+  expect(()=>decodeCard(bytes({name:'unrelated',description:'book',entries:[]}))).toThrow('card-format')
+})
+
+test('large community cards keep embedded entries on one revision and reject invalid books before writes',async()=>{
+  const dir=root(),repo=new SqliteRepository(join(dir,'isolated.sqlite'))
+  try{
+    const assets=new CharacterAssets(dir),library=new CharacterLibraryService(repo,id=>assets.has(id))
+    const transfer=new CardTransfer(library,assets,id=>library.usesAsset(id)),studio=new LorebookStudio(repo)
+    const item={...v2Fixture().data.character_book.entries[0],position:1,extensions:{role:null,vendor:0}}
+    const data={name:'Sky',description:'🌊'.repeat(9000),alternate_greetings:Array(95).fill('x'.repeat(12000)),
+      tags:Array.from({length:29},(_,i)=>'tag'+i),extensions:{vendor:{test:false},regex_scripts:[{script:'never'}]},
+      character_book:{entries:{18:item}}}
+    const card=(patch:object)=>bytes({spec:'chara_card_v3',data:{...data,...patch}})
+    await expect(transfer.preview('owner',card({character_book:{entries:[item,item]}}))).rejects.toThrow('card-lorebook')
+    await expect(transfer.preview('owner',card({description:'x'.repeat(131073)}))).rejects.toThrow()
+    expect(Object.keys(repo.readLibrary().characters)).toHaveLength(0)
+    const preview=await transfer.preview('owner',card({}))
+    expect(preview).toMatchObject({loreEntries:1,greetings:95})
+    const saved=transfer.confirm('owner',{ticket:preview.ticket,mode:'new'})
+    const {revision}=library.editor(saved.id)
+    expect(revision.fields.extensions).toEqual(data.extensions)
+    expect(studio.catalog().books).toHaveLength(0)
+    expect(studio.extract('owner',{character:saved.id,revision:revision.id,dialect:'card-v3'}).count).toBe(1)
+    const review=await transfer.reviewExport('owner',{id:saved.id,revision:revision.id,target:'v3-json'})
+    expect(review.warnings).toContain('scripts-excluded')
+    const result=decodeCard(transfer.download('owner',{ticket:review.ticket}).body)
+    expect(result.tags).toEqual(data.tags)
+    expect(result.fields).toMatchObject({description:data.description,alternateGreetings:data.alternate_greetings,
+      extensions:{vendor:{test:false}},lorebook:{entries:[{...item,position:'after_char',use_regex:false}]}})
+  }finally{repo.close()}
+})
+
+test('server decodes bounded zTXt and international text and keeps first matching PNG chunk',async()=>{
+  const image=await png(),dir=root(),assets=new CharacterAssets(dir)
+  const transfer=new CardTransfer(new CharacterLibraryService(new MemoryRepository(),()=>false),assets,()=>false)
+  function embedded(type:string,header:number[],body:Buffer){
+    const data=Buffer.concat([Buffer.from(type+'ccv3\0'),Buffer.from(header),body])
+    const size=Buffer.alloc(4),crc=Buffer.alloc(4)
+    size.writeUInt32BE(data.length-4);crc.writeUInt32BE(crc32(data))
+    return Buffer.concat([image.subarray(0,-12),size,data,crc,image.subarray(-12)])
+  }
+  const raw=Buffer.from(bytes(v3Fixture('First')).toString('base64')),zip=deflateSync(raw)
+  const first=embedded('zTXt',[0],zip)
+  for(const card of [first,embedded('iTXt',[0,0,101,110,0,0],raw),embedded('iTXt',[1,0,0,0],zip)])
+    expect(await transfer.preview('owner',card)).toMatchObject({name:'First',image:true})
+  const second=cardPng(image,'ccv3',v3Fixture('Second'))
+  expect(await transfer.preview('owner',dual(image,first,second))).toMatchObject({name:'First',warnings:expect.arrayContaining(['duplicate-payload'])})
+  const bad=embedded('zTXt',[0],Buffer.from('bad'))
+  await expect(transfer.preview('owner',bad)).rejects.toThrow('card-png-metadata')
+  await expect(transfer.preview('owner',embedded('iTXt',[1,0],zip))).rejects.toThrow('card-png-metadata')
+  await expect(transfer.preview('owner',embedded('zTXt',[0],deflateSync(Buffer.alloc(3*1024*1024))))).rejects.toThrow('card-png-metadata')
+  const mixed=dual(image,bad,cardPng(image,'chara',v2Fixture()))
+  await expect(transfer.preview('owner',mixed)).rejects.toThrow('card-v2-recovery')
+  expect((await transfer.preview('owner',mixed,true)).warnings).toContain('explicit-v2-fallback')
+})
+
+test('keyed embedded entries keep wire order and identity, including a single legacy V3 PNG chunk',async()=>{
+  const entry={keys:[],enabled:false,insertion_order:0,content:'lamp',position:4,extensions:{role:2}}
+  const data={name:'Buoy',character_book:{entries:{first:entry,second:entry}}}
+  const text=JSON.stringify({spec:'chara_card_v3',data}).replace('"first":','"12":').replace('"second":','"2":')
+  const decoded=decodeCard(attachCard(await png(),'chara',text))
+  expect(decoded.warnings).toContain('v3-chara')
+  expect(decoded.fields.lorebook?.entries).toMatchObject([{id:12,extensions:{position:4,role:2}},{id:2}])
+})
+
+test('a failed library write leaves no card, extracted book or newly stored avatar',async()=>{
+  const dir=root(),repo=new MemoryRepository(),assets=new CharacterAssets(dir)
+  const library=new CharacterLibraryService(repo,id=>assets.has(id),Date.now,()=>{throw Error('synthetic failure')})
+  const transfer=new CardTransfer(library,assets,id=>library.usesAsset(id))
+  const preview=await transfer.preview('owner',cardPng(await png(),'ccv3',v3Fixture()))
+  expect(preview.loreEntries).toBe(1)
+  expect(()=>transfer.confirm('owner',{ticket:preview.ticket,mode:'new'})).toThrow('synthetic failure')
+  expect(Object.keys(repo.readLibrary().characterRevisions)).toHaveLength(0)
+  expect(Object.keys(repo.readLorebooks().lorebooks)).toHaveLength(0)
+  expect(readdirSync(join(dir,'character-assets'))).toEqual([])
 })

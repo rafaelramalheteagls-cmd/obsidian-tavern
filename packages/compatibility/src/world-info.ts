@@ -1,10 +1,10 @@
-import {ensure,type Json} from '@tavern/core'
-import {isObject,jsonLimit,object,readJson,safeTree,type JsonObject} from './json.ts'
+import {ensure,lorebookFileLimit,type Json} from '@tavern/core'
+import {isObject,object,readJson,safeTree,type JsonObject} from './json.ts'
 
 export type WorldInfoDialect='sillytavern-1.19.1'|'card-v2'|'card-v3'
 export type WorldInfoDiagnostic={
   path:string
-  reason:'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'
+  reason:'target-default'|'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'
 }
 
 const standalone='sillytavern-1.19.1'
@@ -136,11 +136,34 @@ function enumField<T extends string|number,V extends string|number>(
   return mapped
 }
 
+export function keyedCardEntry(value:Json|undefined,key:string){
+  const entry=object(value,'card-lorebook')
+  if(entry.id===undefined)entry.id=String(Number(key))===key&&Number.isSafeInteger(Number(key))?Number(key):key
+  ensure(String(entry.id)===key,'card-lorebook')
+  return entry
+}
+
+// Keep unknown declarations in the unmapped bag, which blocks runtime projection.
+export function normalizePlacement(entry:JsonObject){
+  if(entry.position===0||entry.position==='0')entry.position='before_char'
+  else if(entry.position===1||entry.position==='1')entry.position='after_char'
+  else if(typeof entry.position==='number'&&isObject(entry.extensions)&&
+    (entry.extensions.position===undefined||entry.extensions.position===entry.position)){
+    entry.extensions.position=entry.position
+    delete entry.position
+  }else return false
+  return true
+}
+
 function readEntry(raw:Json,dialect:WorldInfoDialect,bookId:string,index:number,diagnostics:WorldInfoDiagnostic[]):WorldInfoEntry {
   const path=`/entries/${index}`
   const st=dialect===standalone
   const unmapped=object(raw,`world-info-entry ${path}`)
   // Standalone extensions may be independent of the flattened fields.
+  if(!st){
+    if(unmapped.extensions===undefined)unmapped.extensions={}
+    normalizePlacement(unmapped)
+  }
   const extensions=st?unmapped:object(take(unmapped,'extensions',isObject,path),`world-info-extensions ${path}`)
   const extensionPath=st?path:`${path}/extensions`
   const uid=take(unmapped,st?'uid':'id',(value):value is number|string=>
@@ -149,15 +172,25 @@ function readEntry(raw:Json,dialect:WorldInfoDialect,bookId:string,index:number,
   const content=take(unmapped,'content',string,path)
   const order=take(unmapped,st?'order':'insertion_order',number,path)
   const enabled=take(unmapped,st?'disable':'enabled',boolean,path)
+  if(dialect==='card-v3'&&unmapped.use_regex===undefined){
+    unmapped.use_regex=false
+    report(diagnostics,path+'/use_regex','target-default')
+  }
   const useRegex=dialect==='card-v3'?take(unmapped,'use_regex',boolean,path):undefined
   ensure(keys!==undefined&&content!==undefined&&(st?uid!==undefined:order!==undefined&&enabled!==undefined)
     &&(dialect!=='card-v3'||useRegex!==undefined),`world-info-required ${path}`)
 
   const secondaryKeys=take(unmapped,st?'keysecondary':'secondary_keys',strings,path)
-  const cardPosition=st?undefined:enumField(unmapped,'position',string,
+  if(typeof extensions.position==='string'&&/^[0-7]$/.test(extensions.position))extensions.position=Number(extensions.position)
+  if(extensions.position==='before_char')extensions.position=0
+  if(extensions.position==='after_char')extensions.position=1
+  const cardPosition=st?undefined:enumField(unmapped,'position',(value):value is string|number=>string(value)||number(value),
     raw=>cardPositions.find(position=>position===raw),path,diagnostics)
-  const position=enumField(extensions,'position',number,raw=>positions[raw],extensionPath,diagnostics)
-  const role=enumField(extensions,'role',number,raw=>roles[raw],extensionPath,diagnostics)
+  const position=enumField(extensions,'position',(value):value is string|number=>string(value)||number(value),
+    raw=>number(raw)?positions[raw]:positions.find(position=>position===raw),extensionPath,diagnostics)
+  // Preserve explicit null as unsupported metadata. It must never imply a system role.
+  if(extensions.role===null)report(diagnostics,extensionPath+'/role','unsupported-value')
+  const role=extensions.role===null?undefined:enumField(extensions,'role',number,raw=>roles[raw],extensionPath,diagnostics)
   const logic=enumField(extensions,'selectiveLogic',number,raw=>logicValues.find(value=>value===raw),extensionPath,diagnostics)
   const settings:WorldInfoEntry['settings']=fields(extensions,stFields,extensionPath,st?undefined:extensionNames)
   if(logic!==undefined)settings.selectiveLogic=logic
@@ -187,7 +220,7 @@ export function decodeWorldInfo(bytes:Uint8Array,dialect:WorldInfoDialect,bookId
   checkDialect(dialect)
   ensure(string(bookId)&&bookId.length>0&&bookId.length<=256&&!safeTree(bookId).redacted,'world-info-book-id')
   let sourceOrder:string[]=[]
-  const original=readJson(bytes,jsonLimit,(member,keys)=>{if(member==='entries')sourceOrder=keys})
+  const original=readJson(bytes,lorebookFileLimit,(member,keys)=>{if(member==='entries')sourceOrder=keys})
   const input=object(original,'world-info-book')
   ensure(!('spec' in input)&&!('spec_version' in input)&&!('character_book' in input),'world-info-shape')
   const diagnostics:WorldInfoDiagnostic[]=[]
@@ -195,16 +228,18 @@ export function decodeWorldInfo(bytes:Uint8Array,dialect:WorldInfoDialect,bookId
   const raw=root.entries
   delete root.entries
   const st=dialect===standalone
-  ensure(st?isObject(raw):Array.isArray(raw),'world-info-shape')
-  ensure(st?sourceOrder.length<=entryLimit:(raw as Json[]).length<=entryLimit,'world-info-entry-limit')
-  const candidates=isObject(raw)?sourceOrder.map(key=>raw[key]):raw as Json[]
+  ensure(isObject(raw)||Array.isArray(raw),'world-info-shape')
+  const candidates=isObject(raw)?sourceOrder.map(key=>raw[key]):raw
+  ensure(candidates.length<=entryLimit,'world-info-entry-limit')
+  if(!st&&isObject(raw))ensure(candidates.every(item=>isObject(item)&&'keys' in item),'world-info-shape')
   const used=new Set<string>()
   const entries=candidates.map((candidate,index)=>{
     ensure(candidate!==undefined,`world-info-entry /entries/${index}`)
+    if(!st&&isObject(raw))keyedCardEntry(candidate,sourceOrder[index]!)
     const entry=readEntry(candidate,dialect,bookId,index,diagnostics)
     if(entry.uid!==undefined){
       const key=String(entry.uid)
-      ensure(!st||sourceOrder[index]===key,`world-info-uid-mismatch /entries/${index}`)
+      ensure(!st||Array.isArray(raw)||sourceOrder[index]===key,`world-info-uid-mismatch /entries/${index}`)
       ensure(!used.has(key),`world-info-duplicate-uid /entries/${index}`)
       used.add(key)
     }
@@ -213,6 +248,7 @@ export function decodeWorldInfo(bytes:Uint8Array,dialect:WorldInfoDialect,bookId
   const details=fields(root,bookFields,'')
   const card=st?{}:fields(root,cardBookFields,'')
   if(!st){
+    if(root.extensions===undefined)root.extensions={}
     const extensions=object(root.extensions,'world-info-extensions /')
     const {extensions:_,...rest}=root
     reportUnmapped(diagnostics,extensions,'/extensions')
