@@ -51,7 +51,9 @@ function seed(file:string,turns:number){
     chat.accept(state,key,'fixture',false,i,reduceTurn)
     heads.push(guardOf(state.branches[branch]!))
   }
-  const db=new DatabaseSync(file,{enableForeignKeyConstraints:true})
+  // Fixture-load only: avoid quadratic deferred-FK bookkeeping while inserting
+  // forward links. Verify every FK after the bulk write, before benchmarking.
+  const db=new DatabaseSync(file,{enableForeignKeyConstraints:false})
   try{
     db.exec('BEGIN IMMEDIATE')
     for(const table of Object.keys(state) as (keyof typeof state)[]){
