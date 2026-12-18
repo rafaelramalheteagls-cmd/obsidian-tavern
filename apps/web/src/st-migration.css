@@ -4,11 +4,14 @@
 .stPick:hover,.stPick:focus-within{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 5%,#191a20)}
 .stPick[aria-disabled=true]{cursor:default;opacity:.6}
 .stPick input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.personaImport summary{cursor:pointer}
+.personaImport > :is(label,button,p){margin-top:12px}
+.personaImport p{overflow-wrap:anywhere}
 .stPickIcon{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#25262d;color:var(--gold);font-size:20px;flex-shrink:0}
 .stPick strong{display:block;color:#f3e6da;font-size:14px}
 .stPick small{display:block;margin-top:3px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .stPick .outline{margin-left:auto;padding:8px 14px;pointer-events:none;flex-shrink:0}
-.stKinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border:0;padding:0;margin:0}
+.stKinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;border:0;padding:0;margin:0}
 .stKinds legend{color:#efc8a7;font-size:13px;font-weight:600;margin-bottom:10px;padding:0}
 .stKind{position:relative;display:grid;align-content:start;gap:4px;padding:14px 16px;border:1px solid var(--edge);border-radius:12px;background:#191a20;cursor:pointer;transition:border-color .15s,background .15s}
 .stKind:has(input:checked){border-color:color-mix(in srgb,var(--gold) 60%,transparent);background:color-mix(in srgb,var(--gold) 7%,#191a20)}

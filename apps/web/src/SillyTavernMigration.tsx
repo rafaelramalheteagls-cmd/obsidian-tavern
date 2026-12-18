@@ -2,14 +2,15 @@ import {useState} from 'react'
 import {classifySillyTavernPath,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
 import {api,previewCardFile} from './api.ts'
 import type {Translator} from './workspace.tsx'
+import {characterLinks,importPersona,personaError,PersonaLinks,profileSettings,readPersonas} from './PersonaImport.tsx'
 import './st-migration.css'
 
-type Kind='character'|'world'|'chat'
-type Found={file:File;path:string;kind:Kind;name:string;character?:string}
+type Kind='persona'|'character'|'world'|'chat'
+type Found={entries?:Awaited<ReturnType<typeof readPersonas>>;images?:Map<string,File>;file:File;path:string;kind:Kind;name:string;character?:string}
 type Outcome={path:string;name:string;status:'imported'|'skipped'|'failed';detail:string;unlinked?:boolean;warn?:boolean}
 type Filter='all'|'failed'|'unlinked'
-const fileLimits={character:32*1024*1024,world:1024*1024,chat:16*1024*1024}
-const order:Kind[]=['character','world','chat']
+const fileLimits={persona:16*1024*1024,character:32*1024*1024,world:1024*1024,chat:16*1024*1024}
+const order:Kind[]=['character','world','persona','chat']
 const normalize=(name:string)=>name.normalize('NFKC').trim().toLocaleLowerCase()
 
 async function digest(text:string){
@@ -25,7 +26,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
 }){
   const [found,setFound]=useState<Found[]>([])
   const [folder,setFolder]=useState('')
-  const [include,setInclude]=useState<Record<Kind,boolean>>({character:true,world:true,chat:true})
+  const [include,setInclude]=useState<Record<Kind,boolean>>({persona:true,character:true,world:true,chat:true})
   const [busy,setBusy]=useState(false)
   const [progress,setProgress]=useState(0)
   const [total,setTotal]=useState(0)
@@ -44,17 +45,31 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     'invalid-request':t('The file could not be read.','Não foi possível ler o arquivo.'),
   }
   const reason=(code:string)=>reasons[code]??t('Import failed','Falha na importação')+' ('+code+')'
-  function pick(list:FileList|null){
+  async function pick(list:FileList|null){
+    setBusy(true)
+    const files=Array.from(list??[])
+    const roots=new Set<string>()
+    for(const file of files){
+      const path=relative(file),match=/^(.*\/)(?:User Avatars|chats|characters|worlds)\//.exec(path)
+      if(match)roots.add(match[1]!)
+    }
+    const images=new Map(files.filter(file=>relative(file).includes('/User Avatars/')).map(file=>[relative(file),file]))
     setOutcomes([]);setProgress(0);setFilter('all')
     const items:Found[]=[]
     let root=''
-    for(const file of list??[]){
+    for(const file of files){
       const path=relative(file),kind=classifySillyTavernPath(path)
       root||=path.split('/')[0]??''
+      if(kind.kind==='ignored'&&profileSettings(path,roots)){
+        try{
+          const entries=await readPersonas(file,true)
+          if(entries.length)items.push({file,path,kind:'persona',name:file.name,entries,images})
+        }catch{items.push({file,path,kind:'persona',name:file.name})}
+      }
       if(kind.kind==='ignored')continue
       items.push({file,path,kind:kind.kind,name:kind.name,...(kind.kind==='chat'?{character:kind.character}:{})})
     }
-    setFolder(root);setFound(items)
+    setFolder(root);setFound(items);setBusy(false)
   }
   const count=(kind:Kind)=>found.filter(item=>item.kind===kind).length
   const selected=found.filter(item=>include[item.kind])
@@ -62,9 +77,19 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     if(busy||!selected.length)return
     setBusy(true);setOutcomes([]);setProgress(0);setTotal(selected.length);setFilter('all')
     const log:Outcome[]=[]
+    const profiles=new Map<string,PersonaLinks>()
+    const cards=new Map<string,string|null>()
+    function rememberCard(item:Found,id:string){
+      const path=item.path.replace(/\.json$/i,'.png')
+      cards.set(path,cards.has(path)&&cards.get(path)!==id?null:id)
+    }
     // Chats link to cards imported now, or else to library characters with the same name.
+    const profileCharacters=new Map<string,string>()
     const characters=new Map(known.map(item=>[normalize(item.name),item.revision]))
-    const remember=(names:string[],revision:string)=>names.forEach(name=>characters.set(normalize(name),revision))
+    function remember(item:Found,name:string,revision:string){
+      const root=item.path.slice(0,item.path.lastIndexOf('/characters/')+1)
+      for(const alias of [item.name,name])profileCharacters.set(root+normalize(alias),revision)
+    }
     const record=(item:Found,status:Outcome['status'],detail:string,unlinked=false,warn=unlinked)=>{
       log.push({path:item.path,name:label(item),status,detail,...(unlinked?{unlinked}:{}),...(warn?{warn}:{})});setOutcomes([...log])
     }
@@ -76,17 +101,45 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
           record(item,'failed',t('File is ','O arquivo tem ')+mb(item.file.size)+t('; the limit is ','; o limite é ')+mb(fileLimits[item.kind])+'.')
           setProgress(index+1);continue
         }
-        if(item.kind==='character'){
+        if(item.kind==='persona'){
+          if(!item.entries){
+            setProgress(index+1)
+            record(item,'failed',t('Invalid persona settings','Configurações de personas inválidas'))
+            continue
+          }
+          const root=item.path.slice(0,-item.file.name.length)
+          const links=new PersonaLinks()
+          profiles.set(root,links)
+          const details:string[]=[]
+          let failed=false,added=false,warn=false
+          for(const entry of item.entries){
+            try{
+              const image=item.images?.get(root+'User Avatars/'+entry.key)
+              const result=await importPersona(entry,image,t,id=>cards.get(root+'characters/'+id)??undefined)
+              links.add(entry,result.revision,result.characters)
+              details.push(result.detail)
+              added||=!result.repeated||result.warnings.includes('avatar-added')
+              warn||=result.warn
+            }catch(error){
+              failed=true
+              links.add(entry,null,characterLinks(entry.descriptor))
+              details.push(entry.key+' · '+personaError(error,t))
+            }
+          }
+          record(item,failed?'failed':added?'imported':'skipped',details.join(' | '),false,warn)
+        }else if(item.kind==='character'){
           const preview:CardImportPreview=await previewCardFile(item.file)
           const same=preview.duplicates.find(match=>match.match==='same-file')
           if(same){
             void api('cards/cancel',{ticket:preview.ticket}).catch(()=>{})
-            remember([item.name,preview.name],same.revision)
+            if(!same.archived)rememberCard(item,same.id)
+            remember(item,preview.name,same.revision)
             record(item,'skipped',t('Already in the library','Já está na biblioteca'))
           }else{
-            const result=await api<{revisionId:string;name:string}>('cards/import/confirm',
+            const result=await api<{id:string;revisionId:string;name:string}>('cards/import/confirm',
               {ticket:preview.ticket,mode:'new',...(preview.lorebook?{lorebook:true}:{})})
-            remember([item.name,result.name],result.revisionId)
+            rememberCard(item,result.id)
+            remember(item,result.name,result.revisionId)
             record(item,'imported',t('Character added','Personagem adicionado')+(preview.lorebook?' · '+t('embedded lorebook linked','lorebook incorporado vinculado'):''))
           }
         }else if(item.kind==='world'){
@@ -101,11 +154,18 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
           }
         }else{
           const text=await item.file.text()
-          const characterRevision=characters.get(normalize(item.character??''))??null
+          const root=item.path.slice(0,item.path.lastIndexOf('/chats/')+1)
+          const name=normalize(item.character??'')
+          const characterRevision=profileCharacters.get(root+name)??characters.get(name)??null
+          const {warnings,...selection}=(profiles.get(root)??new PersonaLinks()).resolve(text,item.character??'')
           const result=await api<SillyTavernChatReceipt>('sessions/import/sillytavern',{
-            key:'st-'+await digest(item.path+'\n'+text),title:label(item).slice(0,120),text,characterRevision
+            key:'st-'+await digest(item.path+'\n'+text),title:label(item).slice(0,120),text,characterRevision,...selection
           })
           const parts=[result.turns+' '+t('messages','mensagens')]
+          if(warnings.includes('missing-lock'))parts.push(t('Chat persona lock unavailable','Trava de persona indisponível'))
+          if(warnings.includes('ambiguous'))parts.push(t('Multiple persona links. Using local defaults','Várias personas vinculadas. Usando padrões locais'))
+          if(warnings.includes('unavailable'))parts.push(t('Persona unavailable. Using local defaults','Persona indisponível. Usando padrões locais'))
+          if(result.warnings.includes('persona-kept'))parts.push(t('Existing persona choice kept','Escolha de persona existente mantida'))
           if(result.alternatives)parts.push(result.alternatives+' '+t('alternatives','alternativas'))
           if(!result.linked)parts.push(t('no linked character','sem personagem vinculado'))
           if(result.warnings.includes('long-messages-truncated'))
@@ -113,8 +173,8 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
           if(result.warnings.includes('long-alternatives-dropped'))
             parts.push(t('swipes over 32,000 characters left out','swipes com mais de 32 mil caracteres deixados de fora'))
           record(item,result.repeated&&!result.relinked?'skipped':'imported',
-            (result.repeated?(result.relinked?t('Linked to character','Vinculado ao personagem'):t('Already imported','Já importado'))+' · ':'')+parts.join(' · '),
-            !result.linked,!result.linked||result.warnings.some(code=>code.startsWith('long-')))
+            (result.repeated?(result.relinked?t('Links updated','Vínculos atualizados'):t('Already imported','Já importado'))+' · ':'')+parts.join(' · '),
+            !result.linked,!result.linked||!!warnings.length||result.warnings.some(code=>code==='persona-kept'||code.startsWith('long-')))
         }
       }catch(error){
         const code=error instanceof Error?error.message:'invalid-request'
@@ -134,6 +194,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
   const unlinked=outcomes.filter(item=>item.unlinked).length
   const visible=outcomes.filter(item=>filter==='all'||(filter==='failed'?item.status==='failed':item.unlinked))
   const kinds:Record<Kind,{title:string;hint:string}>={
+    persona:{title:t('Personas','Personas'),hint:t('From settings.json and User Avatars. Fills an empty default.','De settings.json e User Avatars. Define o padrão se estiver vazio.')},
     character:{title:t('Characters','Personagens'),hint:t('Cards from characters/. Identical cards are reused.','Cartões de characters/. Cartões idênticos são reaproveitados.')},
     world:{title:t('Lorebooks','Lorebooks'),hint:t('World info from worlds/. Imported inactive.','World info de worlds/. Entram inativos.')},
     chat:{title:t('Chats','Chats'),hint:t('Chats from chats/, linked to characters with the same name.','Chats de chats/, vinculados a personagens com o mesmo nome.')},
@@ -141,8 +202,8 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
   return <section className="panel stMigration" aria-label={t('Import from SillyTavern','Importar do SillyTavern')}>
     <header className="characterHeading">
       <div><h2>{t('Import from SillyTavern','Importar do SillyTavern')}</h2>
-        <p>{t('Bring characters, lorebooks and chats from your SillyTavern data. Nothing in SillyTavern is changed, and running it again does not duplicate anything.',
-          'Traga personagens, lorebooks e chats dos seus dados do SillyTavern. Nada no SillyTavern é alterado, e importar de novo não duplica nada.')}</p></div>
+        <p>{t('Bring personas, characters, lorebooks and chats from your SillyTavern data. Nothing in SillyTavern is changed, and running it again does not duplicate anything.',
+          'Traga personas, personagens, lorebooks e chats dos seus dados do SillyTavern. Nada no SillyTavern é alterado, e importar de novo não duplica nada.')}</p></div>
       <div className="libraryActions"><button className="outline" disabled={busy} onClick={onBack}>{t('Back','Voltar')}</button></div>
     </header>
     <label className="stPick" aria-disabled={busy}>
@@ -154,12 +215,12 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
       <span className="outline">{folder?t('Change','Trocar'):t('Choose folder','Escolher pasta')}</span>
       <input type="file" multiple disabled={busy} {...{webkitdirectory:'',directory:''}} onChange={event=>pick(event.target.files)}/>
     </label>
-    {folder&&!found.length&&<p className="stEmpty">{t('No characters, lorebooks or chats were found. Choose the "default-user" folder inside SillyTavern\'s "data" folder.',
-      'Nenhum personagem, lorebook ou chat encontrado. Escolha a pasta "default-user" dentro da pasta "data" do SillyTavern.')}</p>}
+    {folder&&!found.length&&<p className="stEmpty">{t('No personas, characters, lorebooks or chats were found. Choose the "default-user" folder inside SillyTavern\'s "data" folder.',
+      'Nenhuma persona, personagem, lorebook ou chat encontrado. Escolha a pasta "default-user" dentro da pasta "data" do SillyTavern.')}</p>}
     {found.length>0&&<>
       <fieldset className="stKinds" disabled={busy}>
         <legend>{t('What to import','O que importar')}</legend>
-        {order.map(kind=><label key={kind} className="stKind">
+        {order.filter(kind=>kind!=='persona'||count(kind)>0).map(kind=><label key={kind} className="stKind">
           <input type="checkbox" checked={include[kind]&&count(kind)>0} disabled={!count(kind)}
             onChange={event=>setInclude({...include,[kind]:event.target.checked})}/>
           <b>{count(kind)}</b><span>{kinds[kind].title}</span><small>{kinds[kind].hint}</small>

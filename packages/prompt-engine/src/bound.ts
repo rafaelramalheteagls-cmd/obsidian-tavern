@@ -34,6 +34,7 @@ type Request={
   readonly prefixContract?:OmpContract
   readonly trackerRepair?:NexusRecoveryPlan
   readonly historyIds?:readonly string[];readonly budgetConfig?:BudgetConfig
+  readonly personaDepth?:{depth:number;message:Message}
   readonly runtimeLore?:ReadonlyMap<Message,string>
   readonly manualMemory?:ManualMemoryInput
 }
@@ -169,6 +170,17 @@ export function compileBound(request:Request):BoundResult {
         depth.push({line,message,boundary:line.boundary!,order:line.injectionOrder,index:line.sourceIndex!})
       }
     }
+  }
+  if(request.personaDepth){
+    const {message,depth:distance}=request.personaDepth
+    const boundary=Math.max(0,n-distance)
+    let id='context/persona-depth'
+    while(definitions.has(id))id+='/context'
+    const line:BoundTrace={id,source:'personaDescription',effectiveRole:message.role,placement:'depth',
+      depth:distance,boundary,reason:distance>n?'clamped':'included',cost:0,position:null}
+    trace.push(line)
+    // SillyTavern appends extension text after preset text at equal role/order.
+    depth.push({line,message,boundary,order:100,index:Number.MAX_SAFE_INTEGER})
   }
   if(!anchor){
     anchor={id:'context/chatHistory',reason:'implicit-history',source:'chatHistory',cost:0,position:null,depth:null,placement:'relative'}
