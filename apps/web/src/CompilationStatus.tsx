@@ -38,7 +38,9 @@ const labels:Record<string,[string,string]>={
     'A lore pulou prosa do histórico que excedeu o orçamento de busca. A resposta original não foi alterada.'],
   'manual-memory-overflow':['Shorten or disable Manual memory before sending.','Encurte ou desative a memória manual antes de enviar.'],
   'empty-prompt':['The selected modules and context produced no messages.','Os módulos e o contexto selecionados não produziram mensagens.'],
-  'message-limit':['A message or the message count exceeds the provider-independent limit.','Uma mensagem ou a quantidade de mensagens ultrapassa o limite.']
+  'message-limit':['A message or the message count exceeds the provider-independent limit.','Uma mensagem ou a quantidade de mensagens ultrapassa o limite.'],
+  'message-count-limit':['The projected prompt exceeds 2,048 messages after pruning eligible turns.','O prompt projetado ultrapassa 2.048 mensagens após podar os turnos elegíveis.'],
+  'message-length-limit':['A projected message exceeds 32,000 UTF-16 units.','Uma mensagem projetada ultrapassa 32.000 unidades UTF-16.']
 }
 export function diagnosticText(code:string,t:Translator){return labels[code]?t(...labels[code]!):code}
 export function CompilationStatus({inspection,t,children}:{inspection:Inspection;t:Translator;children?:ReactNode}){

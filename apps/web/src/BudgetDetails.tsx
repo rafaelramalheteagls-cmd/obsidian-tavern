@@ -69,8 +69,8 @@ export function BudgetDetails({inspection,t}:{inspection:Inspection;t:Translator
         [t('Available input budget','Orçamento de entrada disponível'),ledger.inputLimit],
         [t('Protected input estimate','Estimativa da entrada protegida'),admission?.requiredInput]
       ] as const).map(([label,value])=>value===undefined?null:<div key={label}><dt>{label}</dt><dd>{show(value)}</dd></div>)}</dl>
-      {ledger.historyTurns.removed>0&&<p>{t('The oldest eligible complete turns were removed first to fit the input budget.',
-        'Os turnos completos elegíveis mais antigos foram retirados primeiro para caber no orçamento de entrada.')}</p>}
+      {ledger.historyTurns.removed>0&&<p>{t('The oldest eligible complete turns were removed first to fit the token or message limit.',
+        'Os turnos completos elegíveis mais antigos foram retirados primeiro para caber no limite de tokens ou de mensagens.')}</p>}
       {inspection.dispatchEligible===false&&<p>{t('This plan is blocked and will not be sent.',
         'Este plano está bloqueado e não será enviado.')}</p>}
       <p>{t('Removing a turn from the prompt does not delete it from history or guarantee future recall.',

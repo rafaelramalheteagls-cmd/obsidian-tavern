@@ -143,8 +143,10 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       context.mode,actual.budgetConfig)
     allocation.ledger.excluded=result.trace.filter(row=>row.position===null)
       .map(({id,reason,cost})=>({id,reason,cost}))
-    const structural=[...allocation.diagnostics,...(actual.problems??[]),
-      ...(result.messageLimit||exceedsMessageLimit(allocation.messages)?['message-limit']:[])]
+    const sizeDiagnostic=actual.budgetConfig?.longCampaign?
+      (result.messageLimit&&!allocation.diagnostics.includes('message-length-limit')?'message-length-limit':null):
+      (result.messageLimit||exceedsMessageLimit(allocation.messages)?'message-limit':null)
+    const structural=[...allocation.diagnostics,...(actual.problems??[]),...(sizeDiagnostic?[sizeDiagnostic]:[])]
     const cause=budgetDiagnostic(allocation.ledger.assessment!,!!structural.length)
     const blockers=[...structural,...(cause?[cause]:[])].map(code=>({code,severity:'blocked' as const}))
     for(const row of result.trace)if(row.position!==null){

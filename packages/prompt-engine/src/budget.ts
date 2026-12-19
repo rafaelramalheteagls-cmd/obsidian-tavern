@@ -1,5 +1,6 @@
 import {projectRoles,type BudgetCategory,type BudgetConfig,type BudgetCost,type BudgetLedger,type BudgetAssessment,type Message,type Mode,type TokenEstimator} from '@tavern/core'
 
+import {historyAdmission} from './history-admission.ts'
 import {manualMemoryId} from './manual-memory.ts'
 
 export const requestMessageLimit=2048
@@ -60,6 +61,7 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
     group.push(entry);groups.set(entry.unit.group,group)
   }
   const protectedGroups=new Set([...groups.keys()].slice(-policy.protect))
+  if(config.longCampaign)for(const [group,entries] of groups)if(entries.some(item=>item.unit.locked))protectedGroups.add(group)
   const omitted=new Set<number>()
   const selected=()=>indexed.filter(item=>!omitted.has(item.position))
   function project(items:Item[]){
@@ -94,27 +96,48 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
   let projected=project(indexed)
   const input=()=>counter.input(projected.result.map(item=>item.message))
   let total=input()
-  const additive=counter.additive&&projection.consecutive!=='merge'
-  const priorities=config.longCampaign||policy.kind==='history-priority'?['history'] as const:policy.kind==='adaptive'?policy.priorities:[]
-  const reasons:Record<BudgetCategory,string>={history:'oldest-eligible-turn',lorebook:'optional-lorebook',
-    examples:'optional-examples','optional-modules':'optional-module'}
-  for(const category of priorities){
-    if(total<=inputLimit)break
-    const batches=category==='history'?[...groups].filter(([key])=>!protectedGroups.has(key)).map(([,items])=>items):
-      indexed.filter(item=>item.unit.optional===category&&!item.unit.locked).map(item=>[item])
-    // Work in the declared order. Only the final projection can determine exact estimator and framing costs.
-    for(const batch of batches){
-      if(total<=inputLimit)break
-      for(const {position,message,unit} of batch){
-        omitted.add(position)
-        const cost=counter.message(message)
-        if(additive)total-=cost
-        removed.push({id:unit.id,reason:reasons[category],cost,policy:policy.kind,category,...(unit.group?{group:unit.group}:{})})
+  if(config.longCampaign){
+    if(total>inputLimit||projected.result.length>requestMessageLimit){
+      const admission=historyAdmission(projected.result,messages,counter,projection.consecutive==='merge',total)
+      for(const [group,batch] of groups){
+        if(admission.count<=requestMessageLimit&&admission.input()<=inputLimit)break
+        if(protectedGroups.has(group))continue
+        for(const {position,message,unit} of batch){
+          omitted.add(position)
+          admission.remove(position)
+          removed.push({id:unit.id,reason:'oldest-eligible-turn',cost:counter.message(message),policy:policy.kind,
+            category:'history',group})
+        }
       }
-      if(!additive){projected=project(selected());total=input()}
+      // The authoritative projection independently produces the final messages,
+      // framing, role diagnostics and source positions. Never dispatch the tracker.
+      if(omitted.size){projected=project(selected());total=input()}
     }
+    if(projected.result.length>requestMessageLimit)projected.diagnostics.add('message-count-limit')
+    if(projected.result.some(item=>item.message.content.length>requestMessageUnits))projected.diagnostics.add('message-length-limit')
+  }else{
+    const additive=counter.additive&&projection.consecutive!=='merge'
+    const priorities=policy.kind==='history-priority'?['history'] as const:policy.kind==='adaptive'?policy.priorities:[]
+    const reasons:Record<BudgetCategory,string>={history:'oldest-eligible-turn',lorebook:'optional-lorebook',
+      examples:'optional-examples','optional-modules':'optional-module'}
+    for(const category of priorities){
+      if(total<=inputLimit)break
+      const batches=category==='history'?[...groups].filter(([key])=>!protectedGroups.has(key)).map(([,items])=>items):
+        indexed.filter(item=>item.unit.optional===category&&!item.unit.locked).map(item=>[item])
+      // Work in the declared order. Only the final projection can determine exact estimator and framing costs.
+      for(const batch of batches){
+        if(total<=inputLimit)break
+        for(const {position,message,unit} of batch){
+          omitted.add(position)
+          const cost=counter.message(message)
+          if(additive)total-=cost
+          removed.push({id:unit.id,reason:reasons[category],cost,policy:policy.kind,category,...(unit.group?{group:unit.group}:{})})
+        }
+        if(!additive){projected=project(selected());total=input()}
+      }
+    }
+    if(additive&&omitted.size){projected=project(selected());total=input()}
   }
-  if(additive&&omitted.size){projected=project(selected());total=input()}
   const cost:BudgetLedger['costs']={protocol:0,modules:0,character:0,persona:0,lorebook:0,state:0,history:0,overhead:0}
   const required=(unit:BudgetUnit)=>!unit.optional||unit.locked||protectedGroups.has(unit.group??'')||
     !!config.longCampaign&&unit.optional!=='history'

@@ -91,7 +91,7 @@ export function Diagnostics({inspection,t}:{inspection:Inspection;t:Translator})
   const grouped=new Map<string,NonNullable<Inspection['diagnostics']>>()
   function group(code:string){
     if(code.includes('macro'))return t('Macros','Macros')
-    if(code.includes('budget')||code.includes('overflow')||code==='message-limit')return t('Context limits','Limites de contexto')
+    if(code.includes('budget')||code.includes('overflow')||(code==='message-limit'||code==='message-count-limit'||code==='message-length-limit'))return t('Context limits','Limites de contexto')
     if(code.startsWith('omp-')||code.startsWith('missing-continue'))return t('Output contracts','Contratos de saída')
     if(code.startsWith('model-')||code.includes('prefill')||code.includes('role'))return t('Provider compatibility','Compatibilidade do provedor')
     return t('Configuration and activation','Configuração e ativação')
