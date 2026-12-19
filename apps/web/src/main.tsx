@@ -1,4 +1,4 @@
-import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps,type ReactNode } from 'react'
+import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,ManualMemoryReceipt } from '@tavern/contracts'
 import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
@@ -25,6 +25,8 @@ import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
 import {applied,classicSurfaces,paletteStyle} from './appearance.ts'
 import {campaignTitle} from './campaign-title.ts'
+import {Modal} from './Modal.tsx'
+import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
 import './palette.css'
 
 const LorebookStudio=lazy(()=>import('./LorebookStudio.tsx'))
@@ -49,15 +51,6 @@ type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
 type ParameterSave={base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
 type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:string;kind:'error'|'status'}}
 type StreamedOmp={contract:OmpContract;text:string;parsed:ParsedOmpResponse}
-function Modal({title,close,children,workspace=false,busy=false,className}:{title:string;close:()=>void;children:ReactNode;workspace?:boolean;busy?:boolean;className?:string}) {
-  const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{const d=ref.current!;d.showModal();return()=>d.close()},[])
-  return <dialog ref={ref} className={workspace?'inspectorDialog':className} aria-label={title}
-    onCancel={e=>{e.preventDefault();if(!busy)close()}}
-    onClick={e=>{if(!busy&&e.target===ref.current)close()}}>
-    {workspace?children:<div className="modalBody"><h2>{title}</h2>{children}</div>}
-  </dialog>
-}
 function App(){
   const {prefs,update,reset,commit,status:workspaceStatus,load:loadWorkspace,saveDictionary}=useWorkspacePreferences()
   const language=prefs.language
@@ -1320,39 +1313,13 @@ function App(){
         </Suspense>:
         <p role="status">{viewStatus==='loading'?tr('Loading scene...','Carregando cena...'):
           tr('Scene unavailable. Reopen the conversation.','Cena indisponível. Reabra a conversa.')}</p>)}
-      {route==='engine'?<dl>
-        <div><dt>{tr('Engine view','Área do motor')}</dt><dd>{engineContext?.view}</dd></div>
-        {engineContext?.preset&&<><div><dt>{tr('Preset','Preset')}</dt><dd>{engineContext.preset}</dd></div>
-          <div><dt>{tr('Revision','Revisão')}</dt><dd>{engineContext.revision}{engineContext.dirty?' · '+tr('Draft','Rascunho'):''}</dd></div>
-          <div><dt>{tr('Order scope','Escopo da ordem')}</dt><dd>{engineContext.scope}</dd></div>
-          <div><dt>{tr('Enabled modules','Módulos ativados')}</dt><dd>{engineContext.enabled}</dd></div></>}
-        <div><dt>{tr('Prompt integration','Integração de prompt')}</dt><dd>{tr('Offline activation preview','Prévia de ativação offline')}</dd></div>
-      </dl>:<dl>
-        <div><dt>{tr('Chronicle','Crônica')}</dt><dd>{current?.title}</dd></div>
-        <div><dt>{tr('Branch','Ramificação')}</dt><dd>{current&&(branchName(current)||t.main)}</dd></div>
-        <div><dt>{tr('Messages','Mensagens')}</dt><dd>{messages.length}</dd></div>
-        {choices.length>0&&<div><dt>{tr('Selected reply','Resposta selecionada')}</dt><dd>{index+1} {tr('of','de')} {choices.length}</dd></div>}
-        <div><dt>{tr('Generation mode','Modo de geração')}</dt>
-          <dd>{profile?connectionLabel:t.online}</dd></div>
-        {view.session&&<>
-          <div><dt>{tr('Campaign','Campanha')}</dt><dd>{campaignTitle(view.session.campaign,view.session.campaignTitle,tr)}</dd></div>
-          <div><dt>{tr('Session configuration','Configuração da sessão')}</dt><dd>{view.session.configuration.number}
-            {view.session.generationConfiguration&&<small>{tr('Selected reply used configuration','Resposta selecionada usou a configuração')} {view.session.generationConfiguration.number}</small>}
-          </dd></div>
-          <div><dt>{tr('Active preset','Preset ativo')}</dt><dd><span>{view.presetStatus?
-            view.presetStatus.name+' · '+(view.presetStatus.strategy==='native'?tr('Native','Nativa'):tr('Compatibility','Compatibilidade')):
-            tr('Preset-free','Sem preset')}</span>
-            {view.presetStatus?.available&&!archived&&<button className="outline usePreferred" disabled={locked} onClick={()=>void saveRoleplayDefault(view.guard.branch)}>
-              {tr('Use for new chats','Usar em novas conversas')}</button>}</dd></div>
-          {roleplayDefault&&<div><dt>{tr('Default for new chats','Padrão para novas conversas')}</dt><dd>{roleplayDefault.name}
-            <button className="outline usePreferred" disabled={locked} onClick={()=>void saveRoleplayDefault(null)}>{tr('Clear default','Limpar padrão')}</button></dd></div>}
-          <div><dt>{tr('Preferred provider','Provedor preferido')}</dt><dd>{preferred?.name??(view.session.provider?tr('Unavailable','Indisponível'):tr('No preference','Sem preferência'))}
-            {preferred&&preferred.id!==catalog.selected&&!archived&&<button className="outline usePreferred" disabled={profileSwitchBlocked||connectionSync!=='ready'} onClick={()=>void selectConnection(preferred.id)}>{tr('Use preferred profile','Usar perfil preferido')}</button>}</dd></div>
-        </>}
-        {persona!==undefined&&<div><dt>{tr('Persona','Persona')}</dt><dd>{persona?.name??tr('No persona','Sem persona')}
-          {persona&&<small>{tr('Pinned revision','Revisão fixada')} {persona.revision}</small>}</dd></div>}
-        {profile&&<div><dt>{tr('Provider profile','Perfil do provedor')}</dt><dd>{profile.name}<small>{profile.model}</small></dd></div>}
-      </dl>}
+      {route==='engine'?<EngineDetails context={engineContext} tr={tr}/>:
+        <SessionDetails tr={tr} view={view} chronicle={current?.title} branch={current?(branchName(current)||t.main):undefined}
+          messageCount={messages.length} choices={choices} index={index} generationLabel={profile?connectionLabel:t.online}
+          archived={archived} locked={locked} useForNewChats={()=>void saveRoleplayDefault(view.guard.branch)}
+          defaultName={roleplayDefault?.name} clearDefault={()=>void saveRoleplayDefault(null)}
+          preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
+          usePreferred={id=>void selectConnection(id)} profile={profile}/>}
     </aside>
     {dialog==='search'&&<Suspense fallback={<p role="status">{tr('Loading search…','Carregando busca…')}</p>}>
       <LibrarySearch t={tr} branch={view.guard.branch} session={view.session?.id} close={dismissSearch} choose={chooseSearch}/>
