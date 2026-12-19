@@ -26,6 +26,7 @@ import './style.css'
 import {applied,classicSurfaces,paletteStyle} from './appearance.ts'
 import {campaignTitle} from './campaign-title.ts'
 import {Modal} from './Modal.tsx'
+import {Welcome} from './Welcome.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
 import './palette.css'
 
@@ -61,6 +62,8 @@ function App(){
   const mode=route==='chat'?'tavern':'studio'
   const [campaignId,setCampaignId]=useState<string>()
   const [settingsSection,setSettingsSection]=useState<'generation'|'models'>()
+  const [startProvider,setStartProvider]=useState<string>()
+  const [startMigration,setStartMigration]=useState(false)
   const [searchTarget,setSearchTarget]=useState<SearchDestination>()
   const [destinationKey,setDestinationKey]=useState(0)
   const searchTrigger=useRef<HTMLButtonElement|null>(null)
@@ -1084,6 +1087,7 @@ function App(){
       }} initial={catalog} language={language}
       onChange={data=>{accessRead.current++;applyCatalog(data);setReviewProfile(undefined);setConnectionError('')}} back={backToChat}
       selectionBusy={connectionSync!=='ready'} selectConnection={selectConnection} selectionNotice={connectionNotice} initialSection={settingsSection}
+      startProvider={startProvider} onStarted={()=>setStartProvider(undefined)}
       supervised={supervised} setSupervised={next=>setReviewProfile(next?profile?.id:undefined)} restricted={accessReason==='restricted'}
       connectionReason={inactiveReason} connectionError={connectionError} exposedReasoning={exposedReasoning}
       setExposedReasoning={value=>update('exposedReasoning',value)}
@@ -1107,7 +1111,7 @@ function App(){
         }}/></Suspense>:
     route==='personas'?<PersonaWorkspace key={destinationKey} initial={searchTarget?.route==='personas'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
       canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}/>:
-    route==='characters'?<CharacterLibrary key={destinationKey} initial={searchTarget?.route==='characters'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
+    route==='characters'?<CharacterLibrary key={destinationKey} startMigration={startMigration} onMigrationStarted={()=>setStartMigration(false)} initial={searchTarget?.route==='characters'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
       canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} onPlay={async branch=>{
         if(navigate('chat'))await change(branch)
       }}/>:route==='home'||route==='chronicles'?<ChronicleWorkspace
@@ -1321,6 +1325,10 @@ function App(){
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
           usePreferred={id=>void selectConnection(id)} profile={profile}/>}
     </aside>
+    {prefs.welcome==='pending'&&<Welcome t={tr} language={language} setLanguage={setLanguage}
+      skip={()=>update('welcome','done')}
+      choose={path=>{update('welcome','done');if(path==='import'){setStartMigration(true);navigate('characters')}else navigate('chat')}}
+      connect={provider=>{update('welcome','done');setStartProvider(provider);navigate('settings')}}/>}
     {dialog==='search'&&<Suspense fallback={<p role="status">{tr('Loading search…','Carregando busca…')}</p>}>
       <LibrarySearch t={tr} branch={view.guard.branch} session={view.session?.id} close={dismissSearch} choose={chooseSearch}/>
     </Suspense>}

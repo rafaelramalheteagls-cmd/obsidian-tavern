@@ -11,14 +11,17 @@ const empty:LibraryData={characters:[],collections:[]}
 const viewKey='tavern.characters.layout'
 type LibraryView='grid'|'list'
 type Operation='archive'|'restore'|'favorite'|'unfavorite'|'duplicate'|'collect'|'uncollect'
-export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPlay,initial}:{
+export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPlay,initial,startMigration=false,onMigrationStarted}:{
   initial?:EditorData|undefined
+  /** Opens the SillyTavern folder import directly, e.g. from the first-run guide. */
+  startMigration?:boolean;onMigrationStarted?:()=>void
   t:Translator;language:string;toolbar:ReactNode;canLeave:()=>boolean
   dirtyChanged:(value:boolean)=>void;onPlay:(branch:string)=>Promise<void>
 }){
   const [library,setLibrary]=useState<LibraryData>(empty)
   const [loading,setLoading]=useState(true)
-  const [migrate,setMigrate]=useState(false)
+  const [migrate,setMigrate]=useState(startMigration)
+  useEffect(()=>{if(startMigration)onMigrationStarted?.()},[])
   const [transfer,setTransfer]=useState<{character?:CharacterCard}>()
   const [editor,setEditor]=useState<EditorData|null|undefined>(initial)
   const [view,setView]=useState<LibraryView>(()=>localStorage.getItem(viewKey)==='list'?'list':'grid')
