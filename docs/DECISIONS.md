@@ -245,6 +245,10 @@ Use CSSTree 3.1.0 with the locked source-map-js 1.3.0 for the isolated test only
 
 Use pinned CSSTree 3.1.0 in the existing isolated projection worker, with mdn-data 2.12.2 and locked source-map-js 1.3.0. Explicit snapshot-bound CSS grants enable checked serialization into Shadow adopted sheets and inline CSSOM properties. Retain the semantic frame and unchanged host CSP. Limits are provisional. No production selection. [Evidence](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/evidence/obs-014.3b.4b/INDEX.md)
 
+## 2026-12-19 · Android app runs on the phone
+
+Prioritize an installable Android app that runs the whole host on the device for online providers, replacing the Termux workflow, with the same features as Windows. Stage 1 separates host interfaces without behavior change; app shell, WASM SQLite and Keystore dependencies need approval before stage 2. Supersedes the carried rule that Android follows the World and Memory engines. [Plan](ANDROID.md)
+
 ## Product direction carried from the pre-v5 coordination log
 
 Process and merge records were retired with Lean v5; these product decisions remain in force unless the roadmap supersedes them.
