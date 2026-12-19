@@ -37,7 +37,12 @@ jobs:
         run: |
           powershell.exe -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Security"
           node -e "0"
+      # Regex display jobs run in a fresh worker process under a 2 s wall-clock budget that
+      # includes process launch. Run the files that assert success within that budget on
+      # their own, so parallel test workers cannot starve the launch.
       - name: Unit tests
-        run: pnpm test
+        run: pnpm test --exclude apps/server/regex-service.test.ts --exclude apps/server/regex-consent.test.ts
+      - name: Regex worker tests (no parallel files)
+        run: pnpm test --no-file-parallelism apps/server/regex-service.test.ts apps/server/regex-consent.test.ts
       - name: Production build
         run: pnpm build
