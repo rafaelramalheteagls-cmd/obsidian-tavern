@@ -49,6 +49,32 @@ test('uses Adaptive category priority and respects the protected history minimum
   expect(result.messages[0]).toEqual(instruction)
   expect(result.messages.at(-1)).toEqual(history.at(-1))
 })
+
+test('long campaigns prune only full oldest pairs and reserve recent complete turns separately from current input',()=>{
+  const opening=message('assistant','Pinned greeting')
+  const ambiguous=[message('user','Imported question'),message('assistant','Answer one'),message('assistant','Answer two')]
+  const prefix=message('assistant','Locked continuation')
+  const lore=message('system','Still active lore')
+  const all=[opening,history[0]!,history[1]!,...ambiguous,...history.slice(2)]
+  const ids=['opening','old-u','old-a','import-u','import-a','import-extra','recent-u','recent-a','current']
+  const input=[instruction,lore,...all,prefix]
+  const units:BudgetUnit[]=[mandatory,{id:'lore',category:'lorebook',optional:'lorebook'},
+    ...historyBudgetUnits(all,ids,true),{id:'prefix',category:'history',locked:true}]
+  const keep=[instruction,lore,opening,...ambiguous,...history.slice(2),prefix]
+  const required=fallback.input(keep)
+  const config=configure({longCampaign:true,policy:{kind:'history-priority',protect:1,priorities:[]},reasoning:32})
+  const limits={...capacity,contextLimit:10000,inputCeiling:required}
+  const planned=allocateBudget(input,units,fallback,limits,'continue',config)
+  expect(planned.messages).toEqual(keep)
+  expect(planned.ledger.historyTurns).toEqual({total:4,included:3,removed:1,minimumRecent:1})
+  expect(planned.ledger.assessment?.requiredInput).toBe(required)
+  expect(planned.ledger.removed.map(row=>row.id)).toEqual(['old-u','old-a'])
+  const blocked=allocateBudget(input,units,fallback,{...limits,inputCeiling:required-1},'continue',config)
+  expect(blocked.ledger.assessment).toMatchObject({blocker:'input-ceiling-overflow',requiredInput:required})
+  expect(blocked.messages).toEqual(keep)
+  expect(allocateBudget(input,units,fallback,{...limits,maxOutput:127},'continue',config).ledger.assessment?.blocker)
+    .toBe('output-reservation-overflow')
+})
 test('joins only explicitly permitted same-role messages and records the authoritative role normalization',()=>{
   const input=[instruction,message('system','Also required'),...history.slice(-1)]
   const units=[mandatory,mandatory,turns.at(-1)!]

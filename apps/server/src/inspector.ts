@@ -109,7 +109,7 @@ export function compareCompilation(app:Narrative,owner:string,input:ComparisonRe
         const policy={...budget.policy,kind:choice.budget,priorities:budget.policy.priorities.length?budget.policy.priorities:
           ['history','lorebook','examples','optional-modules'] as typeof budget.policy.priorities}
         const model=effective.effective
-        return {...effective,budgetConfig:{...budget,policy},...(model?{effective:{...model,budget:policy}}:{})}
+        return {...effective,previewBudgetOverride:true as const,budgetConfig:{...budget,policy},...(model?{effective:{...model,budget:policy}}:{})}
       }}
       const scratch=new Narrative({read:()=>state,write:mutate=>mutate(state),
         ...(app.repo.readLorebooks?{readLorebooks:()=>app.repo.readLorebooks!()}:{}),

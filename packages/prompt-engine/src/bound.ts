@@ -158,7 +158,7 @@ export function compileBound(request:Request):BoundResult {
       if(slot==='chatHistory'){anchor=line;relative.push({line,messages:[]});continue}
       if(mode==='impersonate'&&slot!=='personaDescription'){line.reason='impersonate-context';continue}
       const projection=markers[slot]
-      if(projection.state==='message-limit'){reject(line,'message-limit');continue}
+      if(projection.state==='message-limit'){reject(line,request.budgetConfig?.longCampaign?'message-length-limit':'message-limit');continue}
       if(projection.state!=='available'){line.reason=projection.state;continue}
       if(projection.messages.length===1)line.effectiveRole=projection.messages[0]!.role
       relative.push({line,messages:projection.messages})
@@ -189,7 +189,8 @@ export function compileBound(request:Request):BoundResult {
     anchor={id:'context/chatHistory',reason:'implicit-history',source:'chatHistory',cost:0,position:null,depth:null,placement:'relative'}
     trace.push(anchor);relative.push({line:anchor,messages:[]})
   }
-  if(mode!=='impersonate'&&markers.chatHistory.state==='message-limit')reject(anchor,'message-limit')
+  if(mode!=='impersonate'&&markers.chatHistory.state==='message-limit')
+    reject(anchor,request.budgetConfig?.longCampaign?'message-length-limit':'message-limit')
   const nudge=mode==='continue'&&prefix&&!request.trackerRepair&&revision.source.continue_prefill!==true?modeText('continue_nudge_prompt'):undefined
   const missingTracker=ompTrackers.find(schema=>schema.id===request.trackerRepair?.category)
   const modeControl=request.trackerRepair?
@@ -218,7 +219,7 @@ export function compileBound(request:Request):BoundResult {
   }
   const messages:Message[]=[]
   const units:BudgetUnit[]=[]
-  const historyUnits=historyBudgetUnits(history,request.historyIds??[])
+  const historyUnits=historyBudgetUnits(history,request.historyIds??[],request.budgetConfig?.longCampaign)
   function unit(line:BoundTrace):BudgetUnit{
     const module=line.module?definitions.get(line.module)?.module:undefined
     const slot=line.source
@@ -295,8 +296,8 @@ export function compileBound(request:Request):BoundResult {
     if(!positions.length)line.reason='budget'
   }
   if(!budget.messages.length)report('empty-prompt','blocked')
-  const rawMessageCountExceeded=messages.length>requestMessageLimit
-  if(rawMessageCountExceeded||exceedsMessageLimit(budget.messages))report('message-limit','blocked')
+  if(!request.budgetConfig?.longCampaign&&(messages.length>requestMessageLimit||exceedsMessageLimit(budget.messages)))
+    report('message-limit','blocked')
   if(![contextLimit,output,margin].every(value=>Number.isSafeInteger(value)&&value>=0))report('invalid-budget','blocked')
   const assessment=budget.ledger.assessment!
   const cause=budgetDiagnostic(assessment,diagnostics.some(item=>item.severity==='blocked'))

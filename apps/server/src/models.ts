@@ -77,7 +77,10 @@ export function modelSettings(base:PlanSettings,library:Pick<ModelLibrary,'find'
   return {...base,resolve:context=>{
     const choice=context.configuration?.model
     const ref=choice?.profile??connection?.modelProfile
-    if(!ref)return choice?{...base,problems:['model-profile-required']}:base
+    if(!ref){
+      const historyOnly=choice?.longCampaign&&choice.output===undefined&&choice.temperature===undefined&&!choice.usePreset&&!choice.budget
+      return choice&&!historyOnly?{...base,problems:['model-profile-required']}:base
+    }
     const item=library?.find(ref)
     if(!item)return {...base,problems:['unknown-model-profile']}
     const {fields:m}=item
@@ -99,7 +102,7 @@ export function modelSettings(base:PlanSettings,library:Pick<ModelLibrary,'find'
       maxOutput:m.maxOutput<(base.maxOutput??base.output)?'model-capability':'provider-limit',
       stream:m.streaming?'connection-or-local-gateway':'model-capability',
       counter:counter.unavailable?'fallback':'model-profile',margin:'model-profile',reasoning:'model-profile',
-      budget:choice?.budget?'session':'model-profile'}
+      budget:choice?.longCampaign||choice?.budget?'session':'model-profile'}
     const contextLimit=Math.min(base.contextLimit,m.context)
     const cap=Math.min(base.maxOutput??base.output,m.maxOutput)
     const presetOutput=imported?.openai_max_tokens
@@ -136,7 +139,7 @@ export function modelSettings(base:PlanSettings,library:Pick<ModelLibrary,'find'
         ...(sampling.repetition_penalty===undefined?{}:{repetition_penalty:Number(sampling.repetition_penalty)})}
     }
     const projection={roles:m.roles,system:m.system,consecutive:m.consecutive,normalization:m.normalization,continuation:m.continuation}
-    const budget=choice?.budget??m.budget
+    const budget=choice?.longCampaign?{kind:'history-priority' as const,protect:choice.longCampaign.protect,priorities:[]}:choice?.budget??m.budget
     const separate=m.reasoning!=='none'&&m.reasoningAccounting!=='included'?m.reasoningReserve:0
     const settings:JsonRecord={model:m.model,stream,contextLimit,configuredContext:m.context,providerContextLimit:base.contextLimit,
       output,maxOutput:cap,counter:counter.estimator.id,

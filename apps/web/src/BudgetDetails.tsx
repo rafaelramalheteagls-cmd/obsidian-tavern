@@ -59,6 +59,23 @@ export function BudgetDetails({inspection,t}:{inspection:Inspection;t:Translator
   const policy=ledger?.policy==='adaptive'?t('Adaptive Budget','Orçamento adaptativo'):ledger?.policy==='history-priority'?
     t('History Priority','Prioridade para histórico'):t('Strict','Estrita')
   return <section className="budgetDetails" aria-label={t('Context budget','Orçamento de contexto')}>
+    {ledger?.historyTurns&&<section aria-label={t('Long campaign history','Histórico da campanha longa')}>
+      <h4>{t('Long campaign profile','Perfil de campanha longa')} · {policy}</h4>
+      <dl>{([
+        [t('Turns in this history path','Turnos neste caminho do histórico'),ledger.historyTurns.total],
+        [t('Turns included in the plan','Turnos incluídos no plano'),ledger.historyTurns.included],
+        [t('Turns removed from the plan','Turnos retirados do plano'),ledger.historyTurns.removed],
+        [t('Minimum recent complete turns protected','Mínimo de turnos completos recentes protegidos'),ledger.historyTurns.minimumRecent],
+        [t('Available input budget','Orçamento de entrada disponível'),ledger.inputLimit],
+        [t('Protected input estimate','Estimativa da entrada protegida'),admission?.requiredInput]
+      ] as const).map(([label,value])=>value===undefined?null:<div key={label}><dt>{label}</dt><dd>{show(value)}</dd></div>)}</dl>
+      {ledger.historyTurns.removed>0&&<p>{t('The oldest eligible complete turns were removed first to fit the token or message limit.',
+        'Os turnos completos elegíveis mais antigos foram retirados primeiro para caber no limite de tokens ou de mensagens.')}</p>}
+      {inspection.dispatchEligible===false&&<p>{t('This plan is blocked and will not be sent.',
+        'Este plano está bloqueado e não será enviado.')}</p>}
+      <p>{t('Removing a turn from the prompt does not delete it from history or guarantee future recall.',
+        'Retirar um turno do prompt não o apaga do histórico nem garante lembrança futura.')}</p>
+    </section>}
     {effectiveModel&&<details data-budget-part="model">
       <summary>{t('Effective model configuration','Configuração efetiva do modelo')}</summary>
       <p><strong>{effectiveModel.label}</strong> · {effectiveModel.evidence==='configured'?t('Configured assumption','Suposição configurada'):
