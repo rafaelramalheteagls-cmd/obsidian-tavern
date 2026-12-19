@@ -7,6 +7,7 @@ import {compileBound,type ContextProjection} from '@tavern/prompt-engine'
 import {projectRequest,wireParameters} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
+import {identityNames,projectIdentity,projectOpening} from './character-identity.ts'
 
 export type PlanSettings={
   readonly contextLimit:number;readonly output:number;readonly estimator:TokenEstimator
@@ -52,14 +53,15 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   const binding=configuration?.preset
   ensure(binding&&preset&&configuration,'invalid-preset-binding')
   const cast=project(actor)
+  const names=identityNames(context,cast)
   const knownPersona=persona?.revision.fields
   const placement=persona?.revision.placement
   const personaText=knownPersona?[placement?'':knownPersona.name,placement?'':knownPersona.description,knownPersona.background,
     knownPersona.appearance,knownPersona.personality].filter(value=>value.trim()).join('\n'):
     persona===undefined?cast.user+': '+cast.persona:undefined
   const fields=character?.fields
-  const opening=configuration.opening
-  const greeting='text' in opening?opening.text:opening.kind==='original'?fields?.firstMessage:undefined
+  const greeting=projectOpening(context,names)
+  const narrative=(value:string|undefined)=>value===undefined?undefined:projectIdentity(value,names)
   const accepted:Message[]=history.map(item=>({role:item.role,content:item.text}))
   if(mode!=='impersonate'&&greeting?.trim())accepted.unshift({role:'assistant',content:greeting})
   // The existing built-in lore provider is eligible only for the demo cast on this lineage.
@@ -79,21 +81,21 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     return source(legacy,unavailable)
   }
   // Example-message entries wrap the examples marker, so presets place them with the examples.
-  const examples=[...runtimeLore('examples-start'),...text(fields?.exampleDialogue),...runtimeLore('examples-end')]
+  const examples=[...runtimeLore('examples-start'),...text(narrative(fields?.exampleDialogue)),...runtimeLore('examples-end')]
   const runtimeDepth=(runtime?.blocks??[]).filter(block=>block.placement.position==='at-depth')
     .map(({id,placement,content})=>({id,depth:placement.depth??0,message:{role:placement.role,content}}))
   const markers={
     worldInfoBefore:world('before-character',lore.filter(item=>item.reason==='included').flatMap(item=>text(item.text)),!!fields),
     personaDescription:source(text(personaText)),
-    charDescription:source(text(fields?fields.name+(fields.description.trim()?': '+fields.description:''):cast.char+': '+cast.character)),
-    charPersonality:source(text(fields?.personality),!fields),scenario:source(text(fields?.scenario),!fields),
+    charDescription:source(text(fields?names.char+(fields.description.trim()?': '+projectIdentity(fields.description,names):''):cast.char+': '+cast.character)),
+    charPersonality:source(text(narrative(fields?.personality)),!fields),scenario:source(text(narrative(fields?.scenario)),!fields),
     worldInfoAfter:world('after-character',[],true),dialogueExamples:source(examples,!fields&&!examples.length),
     chatHistory:source(accepted)
   }
   const result=compileBound({runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
-      {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{user:knownPersona?.name??(persona===undefined?cast.user:'the user'),
-    char:fields?.name??cast.char,persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,
+      {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{...names,
+    persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,
     output:settings.output,margin:settings.margin??128,...(settings.maxOutput===undefined?{}:{maxOutput:settings.maxOutput}),
     ...(settings.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling}),
     ...(settings.budgetConfig?{budgetConfig:settings.budgetConfig}:{}),

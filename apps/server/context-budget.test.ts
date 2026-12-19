@@ -39,13 +39,13 @@ function fixture(description:string,bound:boolean){
 }
 
 for(const bound of [false,true])for(const n of [8191,8192,8193,12942]){
-  test((bound?'preset':'standard')+' keeps literal card '+n+' and persona 10121 units intact',()=>{
+  test((bound?'preset':'standard')+' projects card '+n+' without truncating it or the 10121-unit persona',()=>{
     const original=textOf(n,'\r\n{{user}} CARD-END'),h=fixture(original,bound)
     const p=prepareGeneration(h.app,h.owner,h.command(),h.settings).inspection
     expect(p.dispatchEligible).toBe(true)
-    expect(p.messages.filter(message=>message.content.includes(original))).toHaveLength(1)
+    expect(p.messages.filter(message=>message.content.includes(original.replace('{{user}}','Kael')))).toHaveLength(1)
     expect(p.messages.filter(message=>message.content.includes(h.persona))).toHaveLength(1)
-    expect(p.messages.some(message=>message.content.includes('{{user}} CARD-END'))).toBe(true)
+    expect(p.messages.some(message=>message.content.includes('{{user}} CARD-END'))).toBe(false)
     expect(p.messages.every(message=>message.content.length<=32000)).toBe(true)
   })
 }

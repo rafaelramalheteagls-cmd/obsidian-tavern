@@ -4,24 +4,27 @@ import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
 import { allocateBudget,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
+import {identityNames,projectIdentity,projectOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
 export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings) {
   settings=settings?.resolve?.(context)??settings
   if(context.configuration?.preset)return boundPlan(context,settings??{contextLimit,output,estimator,generation:{}})
-  const actors:Record<string,string> = project(context.actor)
+  const cast=project(context.actor)
+  const names=identityNames(context,cast)
+  const actors:Record<string,string> = {...cast}
   const custom=context.character
   if(custom){
-    actors.char=custom.fields.name
+    actors.char=names.char
     actors.character=''
     if(context.actor==='guide') actors.speaker=custom.fields.name
-    actors.version=custom.id+'/'+actors.version!
+    actors.version=custom.id+'/'+actors.version
   }
   const persona=context.persona
   if(persona!==undefined){
-    actors.user=persona?.revision.fields.name??'the user'
+    actors.user=names.user
     actors.persona=persona?.revision.placement?'':persona?.revision.fields.description??''
-    if(context.actor==='traveler')actors.speaker=actors.user!
+    if(context.actor==='traveler')actors.speaker=actors.user
     actors.version=actors.version!.replace(/traveler-1$/,persona?.revision.id??'no-persona')
   }
   const lore = custom?[]:activate(context.history.map(r=>r.text))
@@ -33,6 +36,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     {id:'continue',template:'Continue the final reply without repeating it.',role:'system',place:'tail',modes:['continue'],required:true},
     {id:'draft',template:'Draft a message for {{user}}.',role:'system',place:'tail',modes:['impersonate'],required:true}
   ]
+  const greeting=projectOpening(context,names)
   if(custom){
     const fields=custom.fields
     // Only named prompt fields may cross this boundary. JSON metadata and notes stay local.
@@ -46,9 +50,12 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       {field:'postHistoryInstructions',role:'system',place:'tail',priority:65}
     ] as const
     for(const [index,block] of blocks.entries()){
-      const content=fields[block.field]
       if(custom.source&&(block.field==='systemPrompt'||block.field==='postHistoryInstructions'))continue
-      if(!content.trim()||(block.field==='firstMessage'&&context.configuration&&context.configuration.opening.kind!=='original'))continue
+      const raw=fields[block.field]
+      const content=block.field==='firstMessage'?
+        (!context.configuration||context.configuration.opening.kind==='original'?greeting??'':''):
+        block.field==='systemPrompt'||block.field==='postHistoryInstructions'?raw:projectIdentity(raw,names)
+      if(!content.trim())continue
       const id='card/'+block.field,key='card'+String.fromCharCode(97+index)
       if(block.field==='description'){
         modules.push({id,template:'',cardDescription:content,role:block.role,place:block.place,priority:block.priority})
@@ -60,8 +67,8 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     modules.splice(modules.findIndex(module=>module.id==='voice'),1)
   }
   const opening=context.configuration?.opening
-  if(opening&&'text' in opening){
-    values.sessionopening=opening.text
+  if(opening&&'text' in opening&&greeting!==undefined){
+    values.sessionopening=greeting
     modules.push({id:'session/opening',template:'{{sessionopening}}',role:'assistant',place:'before',priority:30})
   }
   if(persona){
