@@ -1,23 +1,54 @@
 # Product roadmap
 
-## Now
-- Lorebook follow-ups: author's-note and outlet positions, `characterFilter`, vector activation and automation IDs stay preserved but inactive; joined-buffer (cross-message) matching and per-swipe probability rerolls are not implemented.
-- SillyTavern personas can be selected from a backup or migrated with user settings, avatars and matching character/chat links. Author’s Note placement falls back to the prompt with a warning. Persona lorebook references are retained for later integration.
-- Validate migration against real SillyTavern folders. Presets and group chats are not migrated yet.
+## Direction
 
-Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental.
+Make Tavern better than SillyTavern for long stories while staying easy for people who have never used a roleplay frontend. Design rule: **simple by default, deep on demand**. A Simple mode shows chat, characters and connection; Advanced mode exposes presets, modules, lorebook rules and the Inspector. Nothing advanced is removed, only revealed when needed.
+
+The groups below are priorities, not gates. Each change still ships with its own focused acceptance criteria.
+
+Success measures: time from download to first message under 5 minutes; new users connect a provider without help; SillyTavern migration completes without failures.
+
+## Now — First ten minutes (new users)
+1. **One-click Windows install and launch:** no terminal, no manual pairing link for the local owner.
+2. **Guided first run:** language, then one of three paths: try the demo, connect an AI, or import from SillyTavern.
+3. **Connection wizard:** visual cards for OpenRouter, OpenAI, Anthropic, Gemini, Ollama, KoboldCpp and LM Studio, automatic connection test and a suggested model.
+4. **Starter characters** ready to chat, plus "create a character from a short description".
+5. **Simple and Advanced modes**, Simple by default.
+6. **Plain language:** review interface terms (Chronicles, Nexus, OMP, Engine, presets), one-line help where concepts are hard, and empty states that explain the next step. EN and PT-BR together.
+
+## Next — What SillyTavern users still miss
+1. Group chats, starting with simple turn order.
+2. Author's Note, and the lorebook positions still inactive: author's-note and outlet positions, `characterFilter`; joined-buffer (cross-message) matching and per-swipe probability rerolls.
+3. Preset and regex migration, CHARX import.
+4. Text-completion backends with instruct templates for local models.
+5. Quick replies, search inside a chat and chat export.
+6. Native adapter follow-ups: image input, tool use, Gemini safety settings and explicit thinking controls per model.
+
+## Then — Beyond SillyTavern
+1. **Automatic memory in prompts:** source-linked summaries the owner can review or turn off, built on the Shadow pilot below.
+2. **World Engine:** inventory, relationships and quests derived from structured responses and confirmed by the owner.
+3. **Story map:** a visual tree of branches with one-click return to any choice.
+4. **Continuity repair:** editing the past flags later summaries and knowledge that are no longer supported.
+5. **"Why did the model say this?"** in plain language, on top of Inspector Pro.
+6. **Automatic context:** one short-to-long memory control instead of manual budgets.
+
+## Later — Platform
+- Desktop app with installer and automatic updates (pairs with Now 1), one-click backup.
+- Android packaging and device validation.
+- Extensions only if sandboxed and explicitly permitted.
+- Creator tools, Laboratory integration and release.
+
+Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental. Persona lorebook references are retained for later integration; persona Author's Note placement falls back to the prompt with a warning.
 
 ## Done recently
+- Migration validated against a real SillyTavern 1.19.1 folder (431 files, no failures, idempotent re-import). Chats in numbered folders now link by speaker name (PR #63).
+- GitHub Actions CI on Windows: type check, unit tests and build (PR #61). Browser tests still run locally.
+- First split of `http.ts` and `main.tsx` into route and panel modules (PR #62). Localized built-in campaign title and refreshed README (PR #60).
 - Long campaign context profile (PR #58): opt-in session override that drops only the oldest complete turns while protecting greeting, current input, Continue prefix, recent turns, character/persona, manual memory, active lore and instructions; oversized protected plans block without dispatch; Inspector shows the history decision in EN/PT-BR.
 - Card identity placeholders (PR #57): user/char placeholders resolved in authorized card fields and openings in both planners, without running macros over card content or rewriting history or originals.
 - Context budget diagnostics (PR #56): reports whether context capacity, an input ceiling or output reservation blocked generation; imported card descriptions are projected literally within the per-message limit.
 - Import and lore stabilization (PR #55): non-repairable historical OMP skipped only for lore matching, legacy embedded lore metadata preserved, UTF-8 persona TXT import with descriptions up to 32,768 units.
 - Lorebook Engine A.2 (PR #54): configurable session budget (tokens or share of available context, with cap), regex keys in a linear-time matcher, secondary logic, recursion with per-entry controls and step limits, probability, inclusion groups, sticky/cooldown/delay from accepted path history, generation triggers, extra scan sources, example and depth positions in both planners, advanced-rule editing and per-entry runtime status in the Studio.
-
-## Next
-- Native adapter follow-ups (provider presets and native Anthropic Messages and Gemini APIs are done): tool use, image input, Gemini safety settings, and explicit thinking controls per model.
-- Preset and regex migration, CHARX.
-- Practical RP validation, rich chat panels, performance and context optimization.
 
 ## Automatic Memory pilot (R&D-009.1, PR #50)
 
@@ -32,8 +63,5 @@ Performance limit: canonical scanning yields between pages, but SQLite publicati
 Non-blocking follow-ups
 - **N01** — Discard delayed Inspector context checks after history changes and cancel pending checks when a report is replaced. A stale result can appear until the next check.
 - **N02** — Remove orphaned revision references when rebuilding the derived SQLite index after logical corruption. Canonical history remains the source of evidence.
-
-## Later
-- World and Memory engines, creator tools, Laboratory integration, desktop/mobile packaging and release.
 
 Use focused acceptance criteria for each change, not phase gates. Keep technical references where useful. Historical plans and evidence remain available at [pre-v5 main](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/tree/37ee48314110c8367692dfef2266d2ad4fec0629/docs).
