@@ -1184,7 +1184,9 @@ function App(){
         <div className="inner">
           <section className={'scene'+(showIntro?'':' compact')}><div><div className="eyebrow">{t.scene}</div>
             <h2>{managedOpening?(character?.name??view.session?.campaignTitle??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
-          {greeting&&<article className="row"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
+          {view.openingIssue&&<p role="status">{tr('The projected opening exceeds 32,000 UTF-16 units. Its original text was kept.',
+            'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}
+          {greeting&&!view.openingIssue&&<article className="row"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
             <h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3><NarrativeText text={greeting}/>
             {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
               <button disabled={generationLocked} onClick={()=>remote?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}

@@ -5,7 +5,9 @@ import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manua
 
 export type Block = {
   id:string; template:string; role:Message['role']; place:'before'|'depth'|'tail'
-  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'; longPersona?:boolean;cardDescription?:string
+  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'; longPersona?:boolean
+  /** Preprojected narrative data; null means it exceeded the message limit. */
+  narrative?:string|null
 }
 export type Request = {
   estimator?:TokenEstimator; modules:readonly Block[]; order:readonly string[]; values:Readonly<Record<string,string>>
@@ -56,6 +58,7 @@ function compileLegacy(r:Request) {
   ensure(definitions.size === r.modules.length && definitions.size <= 128 &&
     r.order.length === definitions.size && new Set(r.order).size === definitions.size,'invalid-order')
   const trace = new Map<string,Trace>()
+  let oversizedNarrative=false
   const units: Unit[] = []
   function add(u:Unit) {
     ensure(!trace.has(u.id),'duplicate-block')
@@ -91,10 +94,16 @@ function compileLegacy(r:Request) {
       return
     }
     ensure(Number.isSafeInteger(m.depth ?? 0) && (m.depth ?? 0)>=0,'invalid-depth')
-    // Card descriptions are imported data, not macro templates. Keep the shared message limit.
-    if(m.cardDescription!==undefined)ensure(m.id==='card/description'&&m.template===''&&
-      !exceedsMessageLimit([{role:m.role,content:m.cardDescription}]),'message-limit')
-    add({id,role:m.role,content:m.cardDescription??expand(m.template,r.values,m.longPersona),index,place:m.place,
+    if(m.narrative!==undefined){
+      ensure(m.template==='','invalid-module')
+      if(m.narrative===null||m.narrative.length>requestMessageUnits){
+        oversizedNarrative=true
+        trace.set(id,{id,reason:'message-limit',cost:0,position:null,depth:null})
+        if(examples&&id==='card/exampleDialogue')inject('examples-end')
+        return
+      }
+    }
+    add({id,role:m.role,content:m.narrative??expand(m.template,r.values,m.longPersona),index,place:m.place,
       required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0,
       componentRank:m.component==='persona'?2:0})
     if(examples&&id==='card/exampleDialogue')inject('examples-end')
@@ -137,8 +146,8 @@ function compileLegacy(r:Request) {
     manualMemoryTokens:memory?counter.message(memory):0})
   if(!r.retainAll&&budgetAssessment.blocker)budgetAssessment.requiredInput=counter.input(ordered.filter(u=>u.required))
   const budgetBlocked=!r.retainAll&&!!budgetAssessment.blocker
-  const messageLimit=!r.retainAll&&exceedsMessageLimit(ordered)
-  const blocked=budgetBlocked||messageLimit
+  const messageLimit=oversizedNarrative||!r.retainAll&&exceedsMessageLimit(ordered)
+  const blocked=budgetBlocked||!r.retainAll&&messageLimit
   const messages = ordered.map(({id,role,content},position)=>{
     if(!blocked)trace.get(id)!.position = position
     return {role,content}
@@ -152,6 +161,7 @@ function compileLegacy(r:Request) {
 export {resolvePresetPlan} from './preset-plan.ts'
 export {ompContract,sameOmpShape} from './omp-contract.ts'
 export {allocateBudget,budgetDiagnostic,exceedsMessageLimit,historyBudgetUnits,strictBudget,type BudgetUnit} from './budget.ts'
+export {requestMessageUnits} from './budget.ts'
 
 
 export {compileBound,contextSlots} from './bound.ts'

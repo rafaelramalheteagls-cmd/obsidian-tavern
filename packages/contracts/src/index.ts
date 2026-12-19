@@ -47,6 +47,7 @@ export const start = z.strictObject({
   (!command.completeTrackers||(command.mode==='continue'&&command.text==='')))
 export const stop = z.strictObject({ attempt:id })
 export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?:PersonaSpeaker|null;
+  openingIssue?:'message-limit'
   manualMemory?:ManualMemoryView
   guard:z.infer<typeof guard>; coins:number
   history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;panelEligible?:true;omp?:OmpContract;

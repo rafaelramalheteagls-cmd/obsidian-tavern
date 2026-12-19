@@ -27,6 +27,8 @@ import {CompilationBlocked,prepareGeneration,requireDispatchable} from './prepar
 
 import { LiveReviews } from './live.ts'
 import {ChronicleService,historicalSpeakers,manualMemoryView,summarizeSession} from './chronicles.ts'
+import {identityNames,projectOpening} from './character-identity.ts'
+import {project} from '@tavern/character-engine'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {classifyOmpContinuation,missingNexusPlan,nexusEvidence,parseOmp,rewrapNexusContinuity} from '@tavern/core'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
@@ -458,13 +460,16 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const candidate=a?{attempt:a.id,text:state.candidates[a.id]!.text,partial:a.status==='partial',profile:a.profile,
         ...(candidateOmp?{omp:candidateOmp}:{})}:undefined
       const version=v.character
-      const character=version?{name:version.fields.name,firstMessage:version.fields.firstMessage,
+      const names=identityNames(v,project('guide'))
+      const opening=projectOpening(v,names)
+      const character=version?{name:version.fields.name,firstMessage:opening??'',
         avatar:version.fields.avatar,revision:version.number}:undefined
       const persona=v.persona?{name:v.persona.revision.fields.name,avatar:v.persona.revision.fields.avatar,
         revision:v.persona.revision.number,source:v.persona.source}:v.persona
-      const info=summarizeSession(state,req.params.branch)
+      const info=summarizeSession(state,req.params.branch,opening??null)
       const memory=manualMemoryView(state,v.configuration,state.branches[v.guard.branch]!)
-      const {messages,openingSpeaker}=historicalSpeakers(repo,state,v.history,info)
+      const messages=historicalSpeakers(repo,state,v.history)
+      const openingSpeaker=opening?{name:names.char,avatar:version?.fields.avatar??null}:undefined
       const hasDisplayRules=!!v.preset&&scriptsOf(v.preset).length>0
       // app.view returns the selected path after the root. Only locally accepted
       // completions with an exact candidate and committed snapshot may project.
@@ -496,6 +501,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const ompContinue=tail&&current?.sequence?(prior&&!sameOmpShape(prior,current)?'ambiguous':
         classifyOmpContinuation(tail.text,current)):undefined
       return {...(info?{session:{...info,...(openingSpeaker?{openingSpeaker}:{})}}:{}),
+        ...(opening===null?{openingIssue:'message-limit' as const}:{}),
         ...(memory?{manualMemory:memory}:{}),
         ...(persona!==undefined?{persona}:{}),...(character?{character}:{}),...(candidate?{candidate}:{}),
         ...(ompContinue?{ompContinue}:{}),...(canRepair?{repairNexus:'continuity-wrappers' as const}:
@@ -670,9 +676,10 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       }
       if(!prior)ensure(![...active.values()].some(run=>run.owner===owner),'session-busy')
       const sessionConfiguration=configuration?state.sessionConfigurations[configuration]:undefined
+      const characterRevision=sessionConfiguration?sessionConfiguration.characterRevision:story?state.stories[story]?.characterRevision:null
       const enabledMemory=manualMemoryAt(state,sessionConfiguration,command.guard.branch)?.enabled
       const prepared=approved?.prepared??(()=>{
-        if(prior||!command.inspectionDigest&&!sessionConfiguration?.preset&&!sessionConfiguration?.model&&!enabledMemory&&!sessionConfiguration?.loreConsent)return undefined
+        if(prior||!command.inspectionDigest&&!characterRevision&&!sessionConfiguration?.preset&&!sessionConfiguration?.model&&!enabledMemory&&!sessionConfiguration?.loreConsent)return undefined
         const staged=prepareGeneration(app,owner,command,modelSettings(gatewaySettings(gateway),models,undefined,tokenizers))
         return {...staged,inspection:inspectArtifact(staged.inspection,staged.context,staged.settings,{gateway},attempt)}
       })()
