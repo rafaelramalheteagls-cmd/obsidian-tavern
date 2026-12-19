@@ -9,7 +9,7 @@ import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manua
 export const contextSlots=['worldInfoBefore','personaDescription','charDescription','charPersonality','scenario',
   'worldInfoAfter','dialogueExamples','chatHistory'] as const
 export type ContextSlot=(typeof contextSlots)[number]
-export type ContextProjection={readonly state:'available'|'empty'|'unavailable';readonly messages:readonly Message[]}
+export type ContextProjection={readonly state:'available'|'empty'|'unavailable'|'message-limit';readonly messages:readonly Message[]}
 export type BoundDiagnostic={code:string;severity:'blocked'|'limited';module?:string}
 export type BoundTrace={
   id:string;reason:string;cost:number;position:number|null;depth:number|null
@@ -158,6 +158,7 @@ export function compileBound(request:Request):BoundResult {
       if(slot==='chatHistory'){anchor=line;relative.push({line,messages:[]});continue}
       if(mode==='impersonate'&&slot!=='personaDescription'){line.reason='impersonate-context';continue}
       const projection=markers[slot]
+      if(projection.state==='message-limit'){reject(line,'message-limit');continue}
       if(projection.state!=='available'){line.reason=projection.state;continue}
       if(projection.messages.length===1)line.effectiveRole=projection.messages[0]!.role
       relative.push({line,messages:projection.messages})
@@ -188,6 +189,7 @@ export function compileBound(request:Request):BoundResult {
     anchor={id:'context/chatHistory',reason:'implicit-history',source:'chatHistory',cost:0,position:null,depth:null,placement:'relative'}
     trace.push(anchor);relative.push({line:anchor,messages:[]})
   }
+  if(mode!=='impersonate'&&markers.chatHistory.state==='message-limit')reject(anchor,'message-limit')
   const nudge=mode==='continue'&&prefix&&!request.trackerRepair&&revision.source.continue_prefill!==true?modeText('continue_nudge_prompt'):undefined
   const missingTracker=ompTrackers.find(schema=>schema.id===request.trackerRepair?.category)
   const modeControl=request.trackerRepair?

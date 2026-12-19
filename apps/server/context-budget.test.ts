@@ -51,7 +51,9 @@ for(const bound of [false,true])for(const n of [8191,8192,8193,12942]){
 }
 test('keeps the independent message limit even for an imported literal description',()=>{
   const h=fixture(textOf(32001,' END'),false)
-  expect(()=>prepareGeneration(h.app,h.owner,h.command(),h.settings)).toThrow('message-limit')
+  const plan=prepareGeneration(h.app,h.owner,h.command(),h.settings).inspection
+  expect(plan.dispatchEligible).toBe(false)
+  expect(plan.diagnostics).toContainEqual({code:'message-limit',severity:'blocked'})
 })
 
 for(const bound of [false,true]){

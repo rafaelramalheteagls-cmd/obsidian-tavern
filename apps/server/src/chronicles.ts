@@ -22,7 +22,7 @@ export function sessionVersion(config:SessionConfiguration):SessionVersion {
     ...(config.explicitNoPersona&&!config.persona?{explicitNoPersona:true}:{}),
     opening:config.opening.kind,...(config.preset===undefined?{}:{preset:config.preset})}
 }
-export function summarizeSession(state:State,branchId:string):SessionSummary|undefined {
+export function summarizeSession(state:State,branchId:string,openingText:string|null=null):SessionSummary|undefined {
   const branch=state.branches[branchId]
   const session=branch&&state.sessions[branch.story]
   if(!session)return undefined
@@ -32,7 +32,7 @@ export function summarizeSession(state:State,branchId:string):SessionSummary|und
   const historical=attempt?state.sessionConfigurations[attempt.configuration??session.id]:undefined
   return {id:session.id,campaign:campaign.id,campaignTitle:campaign.title,archived:campaign.archived,provider:session.provider,
     configuration:sessionVersion(config),...(historical?{generationConfiguration:sessionVersion(historical)}:{}),
-    openingText:'text' in config.opening?config.opening.text:null}
+    openingText}
 }
 
 function sourceAttempt(state:State,message:Revision){
@@ -48,10 +48,10 @@ function sourceAttempt(state:State,message:Revision){
   return undefined
 }
 
-export function historicalSpeakers(repo:Repository,state:State,history:Revision[],summary?:SessionSummary){
+export function historicalSpeakers(repo:Repository,state:State,history:Revision[]){
   // Only public display fields are projected, from the historical binding rather than the active configuration.
   const characters=repo.readLibrary?.().characterRevisions,personas=repo.readPersonas?.().personaRevisions
-  const messages=history.map(message=>{
+  return history.map(message=>{
     const {id,role,text}=message
     const attempt=sourceAttempt(state,message)
     const config=attempt?.configuration?state.sessionConfigurations[attempt.configuration]:undefined
@@ -62,10 +62,6 @@ export function historicalSpeakers(repo:Repository,state:State,history:Revision[
       role==='user'&&persona?personas?.[persona.revision]?.fields:undefined
     return {id,role,text,...(fields?{speaker:{name:fields.name,avatar:fields.avatar}}:{})}
   })
-  const original=summary&&state.sessionConfigurations[summary.id]?.characterRevision
-  const fields=original?characters?.[original]?.fields:undefined
-  const openingSpeaker=fields&&summary?.openingText?{name:fields.name,avatar:fields.avatar}:undefined
-  return {messages,openingSpeaker}
 }
 
 export class ChronicleService {

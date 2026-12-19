@@ -52,24 +52,24 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     for(const [index,block] of blocks.entries()){
       if(custom.source&&(block.field==='systemPrompt'||block.field==='postHistoryInstructions'))continue
       const raw=fields[block.field]
-      const content=block.field==='firstMessage'?
-        (!context.configuration||context.configuration.opening.kind==='original'?greeting??'':''):
-        block.field==='systemPrompt'||block.field==='postHistoryInstructions'?raw:projectIdentity(raw,names)
-      if(!content.trim())continue
       const id='card/'+block.field,key='card'+String.fromCharCode(97+index)
-      if(block.field==='description'){
-        modules.push({id,template:'',cardDescription:content,role:block.role,place:block.place,priority:block.priority})
-      }else{
-        values[key]=content
+      if(block.field==='systemPrompt'||block.field==='postHistoryInstructions'){
+        if(!raw.trim())continue
+        values[key]=raw
         modules.push({id,template:'{{'+key+'}}',role:block.role,place:block.place,priority:block.priority})
+      }else{
+        const content=block.field==='firstMessage'?
+          (!context.configuration||context.configuration.opening.kind==='original'?greeting:undefined):
+          raw.trim()?projectIdentity(raw,names):undefined
+        if(content!==null&&!content?.trim())continue
+        modules.push({id,template:'',narrative:content,role:block.role,place:block.place,priority:block.priority})
       }
     }
     modules.splice(modules.findIndex(module=>module.id==='voice'),1)
   }
   const opening=context.configuration?.opening
   if(opening&&'text' in opening&&greeting!==undefined){
-    values.sessionopening=greeting
-    modules.push({id:'session/opening',template:'{{sessionopening}}',role:'assistant',place:'before',priority:30})
+    modules.push({id:'session/opening',template:'',narrative:greeting,role:'assistant',place:'before',priority:30})
   }
   if(persona){
     const {placement,fields}=persona.revision
@@ -138,7 +138,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     allocation.ledger.excluded=result.trace.filter(row=>row.position===null)
       .map(({id,reason,cost})=>({id,reason,cost}))
     const structural=[...allocation.diagnostics,...(actual.problems??[]),
-      ...(exceedsMessageLimit(allocation.messages)?['message-limit']:[])]
+      ...(result.messageLimit||exceedsMessageLimit(allocation.messages)?['message-limit']:[])]
     const cause=budgetDiagnostic(allocation.ledger.assessment!,!!structural.length)
     const blockers=[...structural,...(cause?[cause]:[])].map(code=>({code,severity:'blocked' as const}))
     for(const row of result.trace)if(row.position!==null){

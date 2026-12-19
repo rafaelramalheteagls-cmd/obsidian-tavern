@@ -3,7 +3,7 @@ import type {Connection} from '@tavern/contracts'
 import {ensure,fallback,type BudgetConfig,type BudgetLedger,type EffectiveModel,type Gateway,type JsonRecord,type Message,type ModelPlanProvenance,type ModelProfileReference,type TokenEstimator} from '@tavern/core'
 import {project} from '@tavern/character-engine'
 import {activate} from '@tavern/lore-engine'
-import {compileBound,type ContextProjection} from '@tavern/prompt-engine'
+import {compileBound,requestMessageUnits,type ContextProjection} from '@tavern/prompt-engine'
 import {projectRequest,wireParameters} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
@@ -45,6 +45,10 @@ function source(messages:readonly Message[],unavailable=false):ContextProjection
 function text(value:string|undefined):Message[]{
   return value?.trim()?[{role:'system',content:value}]:[]
 }
+const oversized:ContextProjection={state:'message-limit',messages:[]}
+function narrativeSource(value:string|null|undefined,unavailable=false){
+  return value===null?oversized:source(text(value),unavailable)
+}
 type Inputs=ReturnType<Narrative['context']>
 
 /** Project only model-visible fields from the immutable records already selected by Narrative. */
@@ -60,10 +64,11 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     knownPersona.appearance,knownPersona.personality].filter(value=>value.trim()).join('\n'):
     persona===undefined?cast.user+': '+cast.persona:undefined
   const fields=character?.fields
-  const greeting=projectOpening(context,names)
-  const narrative=(value:string|undefined)=>value===undefined?undefined:projectIdentity(value,names)
+  const greeting=mode==='impersonate'?undefined:projectOpening(context,names)
+  const narrative=(value:string|undefined,limit=requestMessageUnits)=>
+    !value?.trim()||mode==='impersonate'?undefined:projectIdentity(value,names,limit)
   const accepted:Message[]=history.map(item=>({role:item.role,content:item.text}))
-  if(mode!=='impersonate'&&greeting?.trim())accepted.unshift({role:'assistant',content:greeting})
+  if(greeting?.trim())accepted.unshift({role:'assistant',content:greeting})
   // The existing built-in lore provider is eligible only for the demo cast on this lineage.
   const lore=fields||mode==='impersonate'?[]:activate(history.map(item=>item.text))
   const runtime=runtimePlan(context,settings.estimator,
@@ -81,16 +86,18 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     return source(legacy,unavailable)
   }
   // Example-message entries wrap the examples marker, so presets place them with the examples.
-  const examples=[...runtimeLore('examples-start'),...text(narrative(fields?.exampleDialogue)),...runtimeLore('examples-end')]
+  const exampleText=narrative(fields?.exampleDialogue)
+  const examples=[...runtimeLore('examples-start'),...text(exampleText??undefined),...runtimeLore('examples-end')]
+  const description=narrative(fields?.description,requestMessageUnits-(names.char.length+2))
   const runtimeDepth=(runtime?.blocks??[]).filter(block=>block.placement.position==='at-depth')
     .map(({id,placement,content})=>({id,depth:placement.depth??0,message:{role:placement.role,content}}))
   const markers={
     worldInfoBefore:world('before-character',lore.filter(item=>item.reason==='included').flatMap(item=>text(item.text)),!!fields),
     personaDescription:source(text(personaText)),
-    charDescription:source(text(fields?names.char+(fields.description.trim()?': '+projectIdentity(fields.description,names):''):cast.char+': '+cast.character)),
-    charPersonality:source(text(narrative(fields?.personality)),!fields),scenario:source(text(narrative(fields?.scenario)),!fields),
-    worldInfoAfter:world('after-character',[],true),dialogueExamples:source(examples,!fields&&!examples.length),
-    chatHistory:source(accepted)
+    charDescription:narrativeSource(description===null?null:fields?names.char+(description?.trim()?': '+description:''):cast.char+': '+cast.character),
+    charPersonality:narrativeSource(narrative(fields?.personality),!fields),scenario:narrativeSource(narrative(fields?.scenario),!fields),
+    worldInfoAfter:world('after-character',[],true),dialogueExamples:exampleText===null?oversized:source(examples,!fields&&!examples.length),
+    chatHistory:greeting===null?{state:'message-limit' as const,messages:accepted}:source(accepted)
   }
   const result=compileBound({runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
@@ -99,7 +106,7 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     output:settings.output,margin:settings.margin??128,...(settings.maxOutput===undefined?{}:{maxOutput:settings.maxOutput}),
     ...(settings.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling}),
     ...(settings.budgetConfig?{budgetConfig:settings.budgetConfig}:{}),
-    historyIds:[...(mode!=='impersonate'&&greeting?.trim()?['opening/'+configuration.id]:[]),...history.map(item=>item.id)],
+    historyIds:[...(greeting?.trim()?['opening/'+configuration.id]:[]),...history.map(item=>item.id)],
     ...(context.manualMemory?{manualMemory:context.manualMemory}:{}),
     ...(context.prefixContract?{prefixContract:context.prefixContract}:{}),
     ...(context.trackerRepair?{trackerRepair:context.trackerRepair}:{})})

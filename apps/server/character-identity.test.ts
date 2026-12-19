@@ -29,13 +29,13 @@ test('only flat standalone identity tokens are substituted, exactly once',()=>{
 })
 
 function fixture(bound:boolean,opening:'original'|'first'|'alternate'|'empty'='original',
-  description='CARD {{user}} / {{char}} '+locked,user:string|null=personaName){
+  description='CARD {{user}} / {{char}} '+locked,user:string|null=personaName,greeting?:string){
   const repo=new MemoryRepository(),app=new Narrative(repo,()=>42),owner='identity'
   repo.write(state=>{ensureUnfiled(state,0)})
   const service=new ChronicleService(app,()=>false,()=>false)
   const cards=new CharacterLibraryService(repo,()=>false),personas=new PersonaService(repo,()=>false)
   const createCard=(name:string,desc:string)=>cards.save({fields:{name,kind:'character',description:desc,
-    personality:'PERSONALITY {{user}}',scenario:'SCENARIO {{char}}',firstMessage:first,alternateGreetings:[alternate],
+    personality:'PERSONALITY {{user}}',scenario:'SCENARIO {{char}}',firstMessage:greeting??first,alternateGreetings:[greeting??alternate],
     exampleDialogue:'EXAMPLE {{user}}',systemPrompt:'SYSTEM-PRIVATE {{user}}',postHistoryInstructions:'POST-PRIVATE {{char}}',
     creatorNotes:'CREATOR-PRIVATE {{user}}',privateNotes:'PRIVATE {{user}}',creator:'',characterVersion:'',lorebook:null,
     extensions:{private:'EXTENSION-PRIVATE {{char}}'},avatar:null,cover:null},tags:[],collections:[]},source)
@@ -135,10 +135,30 @@ for(const bound of [false,true]){
     const adjustment=bound?cardName.length+2:0
     const edge=(n:number)=>fixture(bound,'empty','x'.repeat(n-adjustment-user.length)+'{{user}}',user)
     expect(edge(32000).preview().inspection.messages.some(m=>m.content.length===32000)).toBe(true)
-    if(bound){
-      const tooLarge=edge(32001).preview().inspection
-      expect(tooLarge.dispatchEligible).toBe(false)
-      expect(tooLarge.diagnostics.map(d=>d.code)).toContain('message-limit')
-    }else expect(()=>edge(32001).preview()).toThrow('message-limit')
+    const tooLarge=edge(32001).preview().inspection
+    expect(tooLarge.dispatchEligible).toBe(false)
+    expect(tooLarge.diagnostics.map(d=>d.code)).toContain('message-limit')
   })
+
+  for(const opening of ['original','alternate'] as const)
+    test.each([8192,8193,32000,32001])((bound?'preset':'standard')+' '+opening+' projected greeting of %i units',units=>{
+      const user='Z'.repeat(100),greeting='x'.repeat(units-user.length)+'{{user}}'
+      const h=fixture(bound,opening,'Card',user,greeting)
+      const before=h.repo.read()
+      const out=h.preview().inspection
+      expect(out.dispatchEligible).toBe(units<=32000)
+      if(units<=32000)expect(out.messages).toContainEqual({role:'assistant',content:'x'.repeat(units-user.length)+user})
+      else{
+        expect(out.messages).toEqual([])
+        expect(out.diagnostics.map(d=>d.code)).toContain('message-limit')
+        if(bound)expect(h.preview('impersonate').inspection.dispatchEligible).toBe(true)
+      }
+      expect(h.repo.read()).toEqual(before)
+      expect(h.calls).toEqual([])
+    })
 }
+
+test('uses the expanded size, not the raw size, and rejects large expansion without a truncated result',()=>{
+  expect(projectIdentity('{{user}}'.repeat(4100),{user:'Z',char:'C'})).toBe('Z'.repeat(4100))
+  expect(projectIdentity('{{user}}'.repeat(16384),{user:'Z'.repeat(100),char:'C'})).toBeNull()
+})
