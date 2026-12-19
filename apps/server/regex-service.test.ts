@@ -1,10 +1,14 @@
-import {expect,test} from 'vitest'
+import {beforeAll,expect,test} from 'vitest'
 import {projectPresetRegex} from '@tavern/compatibility'
 import type {Json} from '@tavern/core'
 import {literalPreset} from '../../test/fixtures/compilation.ts'
 import {reviewOmpPreset} from '../../test/fixtures/omp-reference.ts'
 import {inspectVisual,limits} from './src/regex-profile.ts'
-import {runDisplay} from './src/regex-service.ts'
+import {runDisplay,warmRegexWorker} from './src/regex-service.ts'
+
+// Real worker processes: start one outside the display deadline so a cold runner
+// cannot turn the first display into a timeout fallback.
+beforeAll(async()=>{expect(await warmRegexWorker()).toBe(true)},60_000)
 
 type Patch=Record<string,Json>
 const base={scriptName:'Synthetic',findRegex:'/a/gu',replaceString:'b',disabled:false,

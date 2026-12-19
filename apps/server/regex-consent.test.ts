@@ -1,7 +1,7 @@
 import type {ExperimentalDecision} from '@tavern/contracts'
 import {LocalDisplay} from './src/local-display.ts'
 import {engineFixture} from '../../test/fixtures/engine-reference.ts'
-import {expect,test,vi} from 'vitest'
+import {beforeAll,expect,test,vi} from 'vitest'
 import {MemoryRepository} from '@tavern/database'
 import {move} from '@tavern/core'
 import {Narrative} from './src/index.ts'
@@ -9,6 +9,10 @@ import {EngineManager} from './src/engine.ts'
 import {openLocal} from './src/http.ts'
 import {RegexConsent} from './src/regex-consent.ts'
 import * as service from './src/regex-service.ts'
+
+// Real worker processes: start one outside the display deadline so a cold runner
+// cannot turn the first display into a timeout fallback.
+beforeAll(async()=>{expect(await service.warmRegexWorker()).toBe(true)},60_000)
 
 function setup(){
   const repo=new MemoryRepository(),engine=new EngineManager(repo),app=new Narrative(repo,()=>42)
