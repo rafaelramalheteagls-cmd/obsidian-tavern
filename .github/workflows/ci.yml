@@ -30,6 +30,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Type check and package boundaries
         run: pnpm check
+      # Cold Windows runners can take seconds to start PowerShell with DPAPI and the
+      # first Node child process; tests keep their production timeouts.
+      - name: Warm up PowerShell and Node child processes
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Security"
+          node -e "0"
       - name: Unit tests
         run: pnpm test
       - name: Production build
