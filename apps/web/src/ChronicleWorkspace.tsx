@@ -2,6 +2,7 @@ import {useEffect,useState,type FormEvent,type ReactNode} from 'react'
 import type {CampaignCard,Catalog,Chronicles,SessionCard} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
+import {campaignTitle} from './campaign-title.ts'
 import {Icon} from './icons.tsx'
 import type {Translator} from './workspace.tsx'
 
@@ -136,7 +137,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
         {!card.cover&&<Icon name="book"/>}
       </div>
       <div className="characterCardBody">
-        <h3>{card.title}</h3>
+        <h3>{campaignTitle(card.id,card.title,t)}</h3>
         {card.description&&<p className="cardDescription">{card.description}</p>}
         <p className="characterCardMeta">{card.sessionCount} {card.sessionCount===1?t('session','sessão'):t('sessions','sessões')} · {date(card.recent)}</p>
         <button className="outline" onClick={()=>{setEditing(undefined);setCampaign(card.id)}}>{t('Open campaign','Abrir campanha')}</button>
@@ -146,8 +147,8 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
   const chosenCharacter=characterOptions.find(r=>r.id===(sessionDraft.characterRevision===inherit?
     data.campaigns.find(c=>c.id===sessionDraft.campaign)?.defaultCharacterRevision:sessionDraft.characterRevision))
   const available=data.campaigns.filter(card=>(archived?card.archived:!card.archived)&&
-    (card.title+' '+card.description).toLocaleLowerCase(language).includes(search.trim().toLocaleLowerCase(language)))
-    .sort((a,b)=>sort==='name'?a.title.localeCompare(b.title,language):b.recent-a.recent)
+    (campaignTitle(card.id,card.title,t)+' '+card.description).toLocaleLowerCase(language).includes(search.trim().toLocaleLowerCase(language)))
+    .sort((a,b)=>sort==='name'?campaignTitle(a.id,a.title,t).localeCompare(campaignTitle(b.id,b.title,t),language):b.recent-a.recent)
   return <main className={'workspace characterWorkspace chronicleWorkspace'+(home?' homeWorkspace':'')}>
     <header>{toolbar}<h1>{home?t('Home','Início'):t('Chronicles','Crônicas')}</h1></header>
     <div className="characterScroll">
@@ -209,7 +210,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
             onChange={e=>setSessionDraft(old=>({...old,title:e.target.value}))}/></label>
           <label className="editorField">{t('Campaign','Campanha')}<select aria-label={t('Campaign','Campanha')} value={sessionDraft.campaign}
             onChange={e=>setSessionDraft(old=>({...old,campaign:e.target.value,opening:'empty'}))}>
-            {active.map(card=><option value={card.id} key={card.id}>{card.title}</option>)}</select></label>
+            {active.map(card=><option value={card.id} key={card.id}>{campaignTitle(card.id,card.title,t)}</option>)}</select></label>
           <div className="fields">
             <label className="editorField">{t('Character revision','Revisão do personagem')}
               <select aria-label={t('Character revision','Revisão do personagem')} value={sessionDraft.characterRevision}
@@ -255,7 +256,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
       </form>:
       campaign?<><div className="characterHeading">
         <div><button className="outline chronicleBack" onClick={()=>setCampaign()}>{t('All campaigns','Todas as campanhas')}</button>
-          <h2>{campaign.title}</h2></div>
+          <h2>{campaignTitle(campaign.id,campaign.title,t)}</h2></div>
         <div className="libraryActions">
           {!campaign.archived&&<><button className="outline" onClick={()=>openCampaignForm(campaign)}>{t('Edit campaign','Editar campanha')}</button>
             <button className="primary" onClick={()=>openSessionForm()}><Icon name="plus"/>{t('New session','Nova sessão')}</button></>}

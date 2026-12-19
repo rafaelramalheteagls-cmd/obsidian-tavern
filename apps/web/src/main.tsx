@@ -24,6 +24,7 @@ import {MessageActions} from './MessageActions.tsx'
 import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
 import {applied,classicSurfaces,paletteStyle} from './appearance.ts'
+import {campaignTitle} from './campaign-title.ts'
 import './palette.css'
 
 const LorebookStudio=lazy(()=>import('./LorebookStudio.tsx'))
@@ -1183,7 +1184,7 @@ function App(){
       <div className="feed" data-panels={active} ref={feed} onScroll={e=>rememberChatScroll(e.currentTarget)}>
         <div className="inner">
           <section className={'scene'+(showIntro?'':' compact')}><div><div className="eyebrow">{t.scene}</div>
-            <h2>{managedOpening?(character?.name??view.session?.campaignTitle??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
+            <h2>{managedOpening?(character?.name??(view.session&&campaignTitle(view.session.campaign,view.session.campaignTitle,tr))??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
           {view.openingIssue&&<p role="status">{tr('The projected opening exceeds 32,000 UTF-16 units. Its original text was kept.',
             'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}
           {greeting&&!view.openingIssue&&<article className="row"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
@@ -1334,7 +1335,7 @@ function App(){
         <div><dt>{tr('Generation mode','Modo de geração')}</dt>
           <dd>{profile?connectionLabel:t.online}</dd></div>
         {view.session&&<>
-          <div><dt>{tr('Campaign','Campanha')}</dt><dd>{view.session.campaignTitle}</dd></div>
+          <div><dt>{tr('Campaign','Campanha')}</dt><dd>{campaignTitle(view.session.campaign,view.session.campaignTitle,tr)}</dd></div>
           <div><dt>{tr('Session configuration','Configuração da sessão')}</dt><dd>{view.session.configuration.number}
             {view.session.generationConfiguration&&<small>{tr('Selected reply used configuration','Resposta selecionada usou a configuração')} {view.session.generationConfiguration.number}</small>}
           </dd></div>

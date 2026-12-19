@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest'
 import {characters,chronicles,personas,presets,prepareRows,searchRows,pageSize,queryLimit,type SearchRow} from '../apps/web/src/library-search.ts'
+import {campaignTitle} from '../apps/web/src/campaign-title.ts'
 
 const campaign:SearchRow={id:'pier',kind:'campaign',labels:[],name:'São Tomé',archived:false}
 const rows=prepareRows([campaign,{...campaign,id:'quay',name:'Straße العربية',archived:true}])
@@ -45,5 +46,20 @@ describe('saved metadata search',()=>{
     expect(searchRows(prepareRows(data),'port mira ramificacao','branch',true,0).results[0]?.item)
       .toMatchObject({id:'f',session:'s',configuration:'cfg',name:'Ramificação'})
     expect(JSON.stringify(data)).not.toContain('excluded')
+  })
+  it('localizes the built-in unfiled campaign title until the owner renames it',()=>{
+    const pt=(_:string,b:string)=>b, en=(a:string)=>a
+    expect(campaignTitle('unfiled','Unfiled chronicles',pt)).toBe('Crônicas sem campanha')
+    expect(campaignTitle('unfiled','Unfiled chronicles',en)).toBe('Unfiled chronicles')
+    expect(campaignTitle('unfiled','Minhas histórias',pt)).toBe('Minhas histórias')
+    expect(campaignTitle('other','Unfiled chronicles',pt)).toBe('Unfiled chronicles')
+    const base={archived:false,description:'',recent:1,sessionCount:1,cover:null,character:null,
+      defaultCharacterRevision:null,defaultPersonaRevision:null}
+    const data=chronicles({characters:[],personas:[],campaigns:[{...base,id:'unfiled',title:'Unfiled chronicles'}],
+      sessions:[{id:'s',title:'Mira',campaign:'unfiled',configuration:{id:'cfg',number:1,created:1,characterRevision:null,
+        personaRevision:null,personaMode:'none',opening:'empty'},configurations:[],provider:null,lastOpened:0,
+        branches:[{id:'s',name:'Main'}]}]},pt)
+    expect(data.find(row=>row.kind==='campaign')?.name).toBe('Crônicas sem campanha')
+    expect(data.find(row=>row.kind==='session')?.labels).toEqual(['Crônicas sem campanha'])
   })
 })
