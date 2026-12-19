@@ -6,15 +6,18 @@ Make Tavern better than SillyTavern for long stories while staying easy for peop
 
 The groups below are priorities, not gates. Each change still ships with its own focused acceptance criteria.
 
-Success measures: time from download to first message under 5 minutes; new users connect a provider without help; SillyTavern migration completes without failures.
+Success measures: time from download to first message under 5 minutes; new users connect a provider without help; SillyTavern migration completes without failures; the same features on Windows and Android.
 
 ## Now — First ten minutes (new users)
-1. **One-click Windows install and launch:** no terminal, no manual pairing link for the local owner.
-2. **Guided first run:** language, then one of three paths: try the demo, connect an AI, or import from SillyTavern.
-3. **Connection wizard:** visual cards for OpenRouter, OpenAI, Anthropic, Gemini, Ollama, KoboldCpp and LM Studio, automatic connection test and a suggested model.
+1. **Android app, everything on the phone** for online providers, without Termux or a computer left on ([plan](ANDROID.md)). Stage 1: host interfaces behind the current server; stage 2: device proof of concept; stage 3: parity.
+2. **Guided first run** (started in PR #66): language, then try the demo, connect an AI, or import from SillyTavern.
+3. **Connection wizard:** provider cards are in (PR #66); next, automatic connection test and a suggested model.
 4. **Starter characters** ready to chat, plus "create a character from a short description".
 5. **Simple and Advanced modes**, Simple by default.
 6. **Plain language:** review interface terms (Chronicles, Nexus, OMP, Engine, presets), one-line help where concepts are hard, and empty states that explain the next step. EN and PT-BR together.
+7. **One-click Windows install and launch:** no terminal, no manual pairing link for the local owner.
+
+Rule for all new work: domain logic goes into the engine packages, not `apps/server`, so each feature works on both platforms.
 
 ## Next — What SillyTavern users still miss
 1. Group chats, starting with simple turn order.
@@ -33,8 +36,8 @@ Success measures: time from download to first message under 5 minutes; new users
 6. **Automatic context:** one short-to-long memory control instead of manual budgets.
 
 ## Later — Platform
-- Desktop app with installer and automatic updates (pairs with Now 1), one-click backup.
-- Android packaging and device validation.
+- Desktop app with installer and automatic updates (pairs with Now 7), one-click backup.
+- Sync between phone and PC libraries.
 - Extensions only if sandboxed and explicitly permitted.
 - Creator tools, Laboratory integration and release.
 
