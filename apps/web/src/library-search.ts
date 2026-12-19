@@ -1,5 +1,6 @@
 import type {CharacterLibrary,Chronicles,EngineLibraryItem,PersonaLibrary} from '@tavern/contracts'
 import type {Translator} from './workspace.tsx'
+import {campaignTitle} from './campaign-title.ts'
 
 export const sources=['characters','personas','engine','chronicles'] as const
 export type Source=typeof sources[number]
@@ -38,16 +39,16 @@ export function chronicles(data:Chronicles,t:Translator):SearchRow[]{
     ['Recovery',t('Recovery','Recuperação')],['Edit',t('Edit','Edição')]])
   const campaigns=new Map(data.campaigns.map(item=>[item.id,item]))
   const rows:SearchRow[]=data.campaigns.map(({id,title,archived,description})=>({
-    kind:'campaign',id,name:title,archived,description,labels:[]
+    kind:'campaign',id,name:campaignTitle(id,title,t),archived,description,labels:[]
   }))
   for(const session of data.sessions){
     const parent=campaigns.get(session.campaign)
     if(!parent)throw Error('unavailable-campaign')
     const scope={session:session.id,campaign:parent.id,archived:parent.archived,configuration:session.configuration.id}
-    rows.push({...scope,kind:'session',name:session.title,id:session.id,labels:[parent.title]})
+    rows.push({...scope,kind:'session',name:session.title,id:session.id,labels:[campaignTitle(parent.id,parent.title,t)]})
     for(const branch of session.branches){
       rows.push({...scope,kind:'branch',name:names.get(branch.name)??branch.name,id:branch.id,
-        labels:[parent.title,session.title],terms:[branch.name]})
+        labels:[campaignTitle(parent.id,parent.title,t),session.title],terms:[branch.name]})
     }
   }
   return rows
