@@ -77,7 +77,7 @@ test('blocks macrolike syntax intact, unknown and duplicate markers, and budgets
   const squeezed=compileBound({revision:guide,binding,mode:'normal',markers,prefix:'',contextLimit:140,output:128,margin:128})
   expect(squeezed.status).toBe('blocked')
   expect(squeezed.messages).toEqual([])
-  expect(squeezed.diagnostics.some(item=>item.code==='context-overflow')).toBe(true)
+  expect(squeezed.diagnostics.some(item=>item.code==='output-reservation-overflow')).toBe(true)
 })
 
 function make(custom?:PresetRevision){

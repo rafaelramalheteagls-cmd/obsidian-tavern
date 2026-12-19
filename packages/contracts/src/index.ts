@@ -79,7 +79,7 @@ export type Inspection = {
   diagnostics?:{code:string;severity:'blocked'|'limited';module?:string}[]
   macroEvents?:{module:string;type:string;offset:number;sequence:number;effect:string;variable?:string}[]
   rawTemplateTokens?:number;expandedTemplateTokens?:number;contracts?:string[]
-  ledger?:BudgetLedger;effectiveModel?:EffectiveModel|undefined;projectedRoles?:string[]
+  ledger?:BudgetLedger;budgetAssessment?:import('@tavern/core/models').BudgetAssessment;effectiveModel?:EffectiveModel|undefined;projectedRoles?:string[]
   projection?:InspectorProjection
   pro?:InspectorArtifact
   usage?:{estimatedInput:number;estimatedOutput:number;reportedInput:number|null;reportedOutput:number|null;reportedReasoning:number|null

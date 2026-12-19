@@ -60,7 +60,7 @@ test('Continue retains incomplete or complete prefixes as opaque text and uses S
   const limited=prompt('normal',fixture,'',250)
   expect(limited.messages).toEqual([])
   expect(limited.expandedTemplateTokens).toBeGreaterThan(0)
-  expect(limited.diagnostics).toContainEqual({code:'context-overflow',severity:'blocked'})
+  expect(limited.diagnostics).toContainEqual({code:'output-reservation-overflow',severity:'blocked'})
 })
 
 test('player draft contains X01 and the expanded external prompt while excluding NPC context and output contracts',()=>{

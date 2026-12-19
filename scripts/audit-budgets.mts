@@ -63,7 +63,7 @@ for(const turns of lengths)for(const mode of modes){
       historyIds:history.map((_,index)=>'synthetic-turn-'+String(index+1).padStart(3,'0'))})
     const {ledger}=result
     const blocked=result.diagnostics.filter(item=>item.severity==='blocked').map(item=>item.code)
-    assert(blocked.every(code=>code==='context-overflow'))
+    assert(blocked.every(code=>code===(capacity<output+128?'output-reservation-overflow':'context-overflow')))
     const row={order,strategy,turns,mode,policy:policy.kind,capacity,output,compiled:ledger.compiled,input:ledger.input,
       overhead:ledger.costs.overhead,mandatory:ledger.costs.protocol,remaining:ledger.remaining,removed:ledger.removed.length,
       blocked:!!blocked.length,rawTemplate:result.rawTemplateTokens,expandedTemplate:result.expandedTemplateTokens}

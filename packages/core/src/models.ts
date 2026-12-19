@@ -18,6 +18,12 @@ export type BudgetConfig={
   policy:BudgetPolicy;projection:ProjectionPolicy;reasoning:number;uncertainty:string
 }
 export type BudgetCost='protocol'|'modules'|'character'|'persona'|'lorebook'|'state'|'history'|'overhead'
+export type BudgetBlocker='context-overflow'|'input-ceiling-overflow'|'output-reservation-overflow'
+export type BudgetAssessment={
+  blocker:BudgetBlocker|null;contextInputLimit:number;configuredInputCeiling?:number;maximumOutput?:number;
+  requiredContentTokens:number;requiredInput?:number;retainedBlocks:number;prunedBlocks:number;
+  manualMemoryTokens:number;withoutManualMemory?:{input:number;fits:boolean;retainedBlocks?:number;prunedBlocks?:number}
+}
 export type BudgetLedger={
   policy:BudgetPolicy['kind'];contextLimit:number;output:number;margin:number;reasoning:number;
   input:number;remaining:number;inputLimit:number;compiled:number;projected:number;
@@ -25,7 +31,7 @@ export type BudgetLedger={
   removed:{id:string;reason:string;cost:number;policy:BudgetPolicy['kind'];category?:BudgetCategory;group?:string}[];
   excluded:{id:string;reason:string;cost:number}[];
   transformations:{kind:string;positions:number[]}[];
-  overflow:boolean;outputReserved:boolean
+  overflow:boolean;outputReserved:boolean;assessment?:BudgetAssessment
 }
 export type EffectiveModel={
   profile:ModelRef;label:string;evidence:'configured'|'verified-local';evidenceNote:string;settings:JsonRecord;

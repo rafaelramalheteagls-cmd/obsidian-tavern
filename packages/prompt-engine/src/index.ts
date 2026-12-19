@@ -1,10 +1,11 @@
 import {compareDepth,type DepthRank} from './depth-order.ts'
 import { ensure, fallback, type TokenEstimator, type Mode, type Message, type Revision } from '@tavern/core'
+import {assessBudget,exceedsMessageLimit,requestMessageUnits} from './budget.ts'
 import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manual-memory.ts'
 
 export type Block = {
   id:string; template:string; role:Message['role']; place:'before'|'depth'|'tail'
-  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'; longPersona?:boolean
+  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'; longPersona?:boolean;cardDescription?:string
 }
 export type Request = {
   estimator?:TokenEstimator; modules:readonly Block[]; order:readonly string[]; values:Readonly<Record<string,string>>
@@ -13,6 +14,9 @@ export type Request = {
   retainAll?:boolean
   manualMemory?:ManualMemoryInput
   inputCeiling?:number
+  inputCeilingPruning?:'always'|'with-manual-memory'
+  maxOutput?:number
+  inspectOverflow?:boolean
 }
 type Unit = Message & {id:string; place:Block['place']|'history'; index:number; depth:number; order:number; priority:number; required:boolean; componentRank?:DepthRank}
 type Trace = {id:string; reason:string; cost:number; position:number|null; depth:number|null}
@@ -30,9 +34,24 @@ export function expand(template:string, values:Request['values'], longPersona=fa
   return output
 }
 export function compile(r:Request) {
+  const result=compileLegacy(r)
+  if(!r.retainAll&&result.budgetAssessment.blocker&&result.budgetAssessment.blocker!=='output-reservation-overflow'&&
+    result.budgetAssessment.manualMemoryTokens){
+    const {manualMemory:_,...withoutMemory}=r
+    const other=compileLegacy({...withoutMemory,inspectOverflow:true})
+    result.budgetAssessment.withoutManualMemory={input:other.budget.input,fits:!other.budgetBlocked&&!other.messageLimit,
+      retainedBlocks:other.budgetAssessment.retainedBlocks,prunedBlocks:other.budgetAssessment.prunedBlocks}
+  }
+  return result
+}
+
+function compileLegacy(r:Request) {
   ensure([r.contextLimit,r.output,r.margin].every(n=>Number.isSafeInteger(n) && n>=0) && r.output>0,'invalid-budget')
   const counter=r.estimator??fallback
-  const remaining = Math.min(r.contextLimit-r.output-r.margin,r.inputCeiling??Infinity)
+  // This is a policy, not the result of evaluating a previous plan. Reevaluate it
+  // for the request being compiled, including a counterfactual without the note.
+  const pruneToCeiling=r.inputCeilingPruning!=='with-manual-memory'||r.manualMemory?.reason==='included'
+  const remaining = Math.min(r.contextLimit-r.output-r.margin,pruneToCeiling?r.inputCeiling??Infinity:Infinity)
   const definitions = new Map(r.modules.map(m=>[m.id,m]))
   ensure(definitions.size === r.modules.length && definitions.size <= 128 &&
     r.order.length === definitions.size && new Set(r.order).size === definitions.size,'invalid-order')
@@ -72,7 +91,10 @@ export function compile(r:Request) {
       return
     }
     ensure(Number.isSafeInteger(m.depth ?? 0) && (m.depth ?? 0)>=0,'invalid-depth')
-    add({id,role:m.role,content:expand(m.template,r.values,m.longPersona),index,place:m.place,
+    // Card descriptions are imported data, not macro templates. Keep the shared message limit.
+    if(m.cardDescription!==undefined)ensure(m.id==='card/description'&&m.template===''&&
+      !exceedsMessageLimit([{role:m.role,content:m.cardDescription}]),'message-limit')
+    add({id,role:m.role,content:m.cardDescription??expand(m.template,r.values,m.longPersona),index,place:m.place,
       required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0,
       componentRank:m.component==='persona'?2:0})
     if(examples&&id==='card/exampleDialogue')inject('examples-end')
@@ -94,7 +116,7 @@ export function compile(r:Request) {
     // Only the built-in estimator guarantees additive per-message costs.
     cost = counter===fallback ? cost-trace.get(unit.id)!.cost : counter.input(units.filter(x=>!omitted.has(x.id)))
   }
-  ensure(memory||r.retainAll||cost<=remaining,'context-overflow')
+  ensure(memory||r.retainAll||r.inspectOverflow||cost<=remaining,'context-overflow')
   const group = (place:Unit['place'])=>units.filter(u=>u.place===place && !omitted.has(u.id))
   const history = group('history')
   const injections = group('depth').map(unit=>({unit,boundary:Math.max(0,history.length-unit.depth),
@@ -110,20 +132,26 @@ export function compile(r:Request) {
     if (history[i]) ordered.push(history[i]!)
   }
   ordered.push(...group('tail'))
-  const blocked=!!memory&&!r.retainAll&&cost>remaining
+  const budgetAssessment=assessBudget(r,0,cost,{requiredContentTokens:ordered.filter(u=>u.required)
+    .reduce((sum,u)=>sum+counter.output(u.content),0),retainedBlocks:ordered.length,prunedBlocks:omitted.size,
+    manualMemoryTokens:memory?counter.message(memory):0})
+  if(!r.retainAll&&budgetAssessment.blocker)budgetAssessment.requiredInput=counter.input(ordered.filter(u=>u.required))
+  const budgetBlocked=!r.retainAll&&!!budgetAssessment.blocker
+  const messageLimit=!r.retainAll&&exceedsMessageLimit(ordered)
+  const blocked=budgetBlocked||messageLimit
   const messages = ordered.map(({id,role,content},position)=>{
     if(!blocked)trace.get(id)!.position = position
     return {role,content}
   })
   ensure(counter.input(messages) === cost,'ledger-mismatch')
-  return {messages:blocked?[]:messages,trace:[...trace.values()],mode:r.mode,...(blocked?{memoryOverflow:true as const}:{}),
+  return {messages:blocked?[]:messages,trace:[...trace.values()],mode:r.mode,budgetAssessment,budgetBlocked,messageLimit,
     budget:{input:cost,contextLimit:r.contextLimit,output:r.output,margin:r.margin,counter:counter.id}}
 }
 
 
 export {resolvePresetPlan} from './preset-plan.ts'
 export {ompContract,sameOmpShape} from './omp-contract.ts'
-export {allocateBudget,historyBudgetUnits,strictBudget,type BudgetUnit} from './budget.ts'
+export {allocateBudget,budgetDiagnostic,exceedsMessageLimit,historyBudgetUnits,strictBudget,type BudgetUnit} from './budget.ts'
 
 
 export {compileBound,contextSlots} from './bound.ts'

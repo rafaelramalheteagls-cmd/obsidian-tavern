@@ -43,9 +43,12 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
     let destination:HTMLElement|undefined
     if(id==='model'||id==='budget'){
       const entries=document.querySelectorAll<HTMLDetailsElement>('#inspect-budget .budgetDetails>details')
-      const detail=id==='model'&&current.effectiveModel?entries[0]:id==='budget'?entries[current.effectiveModel?1:0]:undefined
+      const parts=[...entries]
+      const assessment=parts.find(entry=>entry.dataset.budgetPart==='assessment')
+      const detail=id==='model'?parts.find(entry=>entry.dataset.budgetPart==='model'):
+        parts.find(entry=>entry.dataset.budgetPart==='ledger')??assessment
       if(detail){
-        for(const entry of entries)entry.open=entry===detail
+        for(const entry of parts)entry.open=entry===detail||id==='budget'&&entry===assessment
         destination=detail.querySelector('summary')??undefined
       }
     }
@@ -161,7 +164,7 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
         <section id="inspect-budget" className="inspectSection" tabIndex={-1}>
           <h3>{t('Context Budget','Orçamento de contexto')}</h3>
           <BudgetDetails inspection={current} t={t}/>
-          {!ledger&&<p>{t('Detailed budget ledger unavailable for this artifact.','O detalhamento do orçamento está indisponível para este artefato.')}</p>}
+          {!ledger&&!current.budgetAssessment&&<p>{t('Detailed budget ledger unavailable for this artifact.','O detalhamento do orçamento está indisponível para este artefato.')}</p>}
         </section>
         <section id="inspect-omp" className="inspectSection" tabIndex={-1}>
           <h3>{t('OMP Contracts','Contratos OMP')}</h3>
