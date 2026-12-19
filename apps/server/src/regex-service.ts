@@ -117,6 +117,16 @@ function schedule(work:Work,deadline:number,signal?:AbortSignal,current?:()=>boo
   })
 }
 
+/**
+ * Starts one empty worker job outside any display deadline. Each display job spawns a fresh,
+ * restricted Node process, and the first launch on a cold machine can take longer than the
+ * 2 s display budget. Warming loads the runtime and worker files without running any rule.
+ */
+export async function warmRegexWorker(timeoutMs=30_000):Promise<boolean>{
+  const reply=await schedule({input:'',rules:[]},performance.now()+timeoutMs)
+  return typeof reply==='object'&&!('failure' in reply)
+}
+
 /** Restricted display worker. No preset lookup, activation or persisted consent. */
 export async function runDisplay(request:Request):Promise<DisplayResult>{
   const started=performance.now()
