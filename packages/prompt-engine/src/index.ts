@@ -14,7 +14,7 @@ export type Request = {
   retainAll?:boolean
   manualMemory?:ManualMemoryInput
   inputCeiling?:number
-  pruneToInputCeiling?:boolean
+  inputCeilingPruning?:'always'|'with-manual-memory'
   maxOutput?:number
   inspectOverflow?:boolean
 }
@@ -39,7 +39,8 @@ export function compile(r:Request) {
     result.budgetAssessment.manualMemoryTokens){
     const {manualMemory:_,...withoutMemory}=r
     const other=compileLegacy({...withoutMemory,inspectOverflow:true})
-    result.budgetAssessment.withoutManualMemory={input:other.budget.input,fits:!other.budgetBlocked&&!other.messageLimit}
+    result.budgetAssessment.withoutManualMemory={input:other.budget.input,fits:!other.budgetBlocked&&!other.messageLimit,
+      retainedBlocks:other.budgetAssessment.retainedBlocks,prunedBlocks:other.budgetAssessment.prunedBlocks}
   }
   return result
 }
@@ -47,7 +48,10 @@ export function compile(r:Request) {
 function compileLegacy(r:Request) {
   ensure([r.contextLimit,r.output,r.margin].every(n=>Number.isSafeInteger(n) && n>=0) && r.output>0,'invalid-budget')
   const counter=r.estimator??fallback
-  const remaining = Math.min(r.contextLimit-r.output-r.margin,r.pruneToInputCeiling===false?Infinity:r.inputCeiling??Infinity)
+  // This is a policy, not the result of evaluating a previous plan. Reevaluate it
+  // for the request being compiled, including a counterfactual without the note.
+  const pruneToCeiling=r.inputCeilingPruning!=='with-manual-memory'||r.manualMemory?.reason==='included'
+  const remaining = Math.min(r.contextLimit-r.output-r.margin,pruneToCeiling?r.inputCeiling??Infinity:Infinity)
   const definitions = new Map(r.modules.map(m=>[m.id,m]))
   ensure(definitions.size === r.modules.length && definitions.size <= 128 &&
     r.order.length === definitions.size && new Set(r.order).size === definitions.size,'invalid-order')

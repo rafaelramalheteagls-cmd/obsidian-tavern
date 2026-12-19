@@ -7,6 +7,7 @@ import {CharacterLibraryService} from './src/characters.ts'
 import {PersonaService} from './src/personas.ts'
 import {ChronicleService} from './src/chronicles.ts'
 import {PresetLibrary} from './src/presets.ts'
+import {LorebookStudio} from './src/lorebooks.ts'
 import {gatewaySettings} from './src/bound-planner.ts'
 import {prepareGeneration,requireDispatchable} from './src/prepare-generation.ts'
 import {generate} from './src/generation.ts'
@@ -118,3 +119,74 @@ for(const turns of [10,50,100,500])test('whole-turn pruning for '+turns+' pairs 
   expect(h.repo.read()).toEqual(before)
   expect(h.calls).toEqual([])
 })
+
+function counterfactualFixture(bound:boolean,runtime:boolean){
+  const repo=new MemoryRepository(),app=new Narrative(repo,()=>42),owner='counterfactual'
+  const branch=app.createSession(owner,{key:'review',title:'Counterfactual review',presetFree:true})
+  const view=()=>app.view(branch)
+  app.execute(owner,{op:'import',key:'older',guard:view().guard,turns:Array.from({length:2},(_,i)=>[
+    {role:'user' as const,at:2*i,selected:0,texts:['Earlier question '+i+' '+('I check the quay and the tide. ').repeat(12)]},
+    {role:'assistant' as const,at:2*i+1,selected:0,texts:['Earlier answer '+i+' '+('The keeper secures the lamp and waits. ').repeat(22)]}
+  ]).flat()})
+  if(bound){
+    const library=new PresetLibrary(repo),preset=literalPreset()
+    library.save('Test preset',preset)
+    library.bindSession(branch,view().configuration!.id,{preset:preset.preset,revision:preset.id,strategy:'native',order:'main'})
+  }
+  if(runtime){
+    const studio=new LorebookStudio(repo),target={kind:'session',id:branch}
+    const saved=studio.save({name:'Test lore',entries:[{keys:['changed'],enabled:true,content:'A lantern marks the pier.'}]})
+    const pins=[{book:saved.summary.id,revision:saved.revision}]
+    studio.bind({...target,pins,expectedRevision:studio.binding(target).revision})
+    studio.bind({...target,pins,expectedRevision:studio.binding(target).revision,runtime:true})
+  }
+  const service=new ChronicleService(app,()=>false,()=>false)
+  const calls:Parameters<typeof captureGateway>[0]=[],gateway=captureGateway(calls)
+  const settings=gatewaySettings(gateway)
+  const preview=(limits:Partial<typeof settings>={})=>prepareGeneration(app,owner,
+    {mode:'normal',key:'check',guard:view().guard,configuration:view().configuration!.id,text:'What changed?'},{...settings,...limits}).inspection
+  const memory=(text:string,enabled:boolean)=>service.saveMemory({session:branch,guard:view().guard,
+    expectedConfiguration:view().configuration!.id,text,enabled})
+  const assessment=(p:ReturnType<typeof preview>)=>'ledger' in p?p.ledger!.assessment!:p.budgetAssessment
+  return {repo,calls,preview,memory,assessment}
+}
+
+test('220-token ceiling counterfactual agrees with actually disabling the note without runtime lore',()=>{
+  const h=counterfactualFixture(false,false),text='Recall the ferry. '.repeat(100)
+  h.memory(text,true)
+  const snapshot=h.repo.read(), withNote=h.preview({inputCeiling:220})
+  expect(h.repo.read()).toEqual(snapshot)
+  h.memory(text,false)
+  const without=h.preview({inputCeiling:220})
+  expect(without.runtimeLore).toBeUndefined()
+  expect(without.budget.input).toBe(934)
+  expect(without.dispatchEligible).toBe(false)
+  expect(h.assessment(withNote).withoutManualMemory).toEqual({input:934,fits:false,retainedBlocks:8,prunedBlocks:0})
+  expect(withNote.diagnostics).toEqual([{code:'input-ceiling-overflow',severity:'blocked'}])
+  expect(withNote.messages).toEqual([])
+  expect(without.messages).toEqual([])
+  expect(h.calls).toEqual([])
+})
+
+for(const bound of [false,true])for(const runtime of [false,true])for(const ceiling of [false,true])for(const decisive of [false,true]){
+  test(`real note toggle: preset=${bound} lore=${runtime} ceiling=${ceiling} decisive=${decisive}`,()=>{
+    const h=counterfactualFixture(bound,runtime)
+    const input=h.preview().budget.input,available=decisive?input:25
+    const limits=ceiling?{inputCeiling:available}:{contextLimit:available+128+128}
+    const text='Keep this note separate. '.repeat(190)
+    h.memory(text,true)
+    const before=h.repo.read(),withNote=h.preview(limits)
+    expect(withNote.dispatchEligible).toBe(false)
+    expect(h.repo.read()).toEqual(before)
+    h.memory(text,false)
+    const after=h.repo.read(),without=h.preview(limits)
+    expect(Boolean(without.runtimeLore)).toBe(runtime)
+    expect(without.dispatchEligible).toBe(decisive)
+    const {retainedBlocks,prunedBlocks}=h.assessment(without)
+    expect(h.assessment(withNote).withoutManualMemory).toEqual({
+      input:without.budget.input,fits:without.dispatchEligible,retainedBlocks,prunedBlocks})
+    expect(withNote.diagnostics.some(x=>x.code==='manual-memory-overflow')).toBe(decisive)
+    expect(h.repo.read()).toEqual(after)
+    expect(h.calls).toEqual([])
+  })
+}

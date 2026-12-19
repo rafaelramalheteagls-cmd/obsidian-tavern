@@ -109,7 +109,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     estimator:actual?.estimator??estimator,margin,retainAll:specialized,
     ...(memory?{manualMemory:memory}:{}),inspectOverflow:true,
     ...(settings?.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling,
-      pruneToInputCeiling:!!runtime||memory?.reason==='included'}),
+      inputCeilingPruning:runtime?'always':'with-manual-memory'}),
     ...(settings?.maxOutput===undefined?{}:{maxOutput:settings.maxOutput})})
   if(actual){
     const historyUnits=historyBudgetUnits(context.history.map(row=>({role:row.role,content:row.text})),context.history.map(row=>'turn/'+row.id))

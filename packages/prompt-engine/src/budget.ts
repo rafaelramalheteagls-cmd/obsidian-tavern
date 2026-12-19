@@ -41,7 +41,8 @@ export function allocateBudget(messages:readonly Message[],units:readonly Budget
     const other=allocate(messages.filter((_,i)=>units[i]?.id!==manualMemoryId),units.filter(unit=>unit.id!==manualMemoryId),
       counter,limits,mode,config)
     assessment.withoutManualMemory={input:other.ledger.input,fits:!other.ledger.overflow&&!other.diagnostics.length&&
-      !!other.messages.length&&!exceedsMessageLimit(other.messages)}
+      !!other.messages.length&&!exceedsMessageLimit(other.messages),
+      retainedBlocks:other.ledger.assessment!.retainedBlocks,prunedBlocks:other.ledger.removed.length}
   }
   return result
 }

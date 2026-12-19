@@ -22,7 +22,7 @@ export type BudgetBlocker='context-overflow'|'input-ceiling-overflow'|'output-re
 export type BudgetAssessment={
   blocker:BudgetBlocker|null;contextInputLimit:number;configuredInputCeiling?:number;maximumOutput?:number;
   requiredContentTokens:number;requiredInput?:number;retainedBlocks:number;prunedBlocks:number;
-  manualMemoryTokens:number;withoutManualMemory?:{input:number;fits:boolean}
+  manualMemoryTokens:number;withoutManualMemory?:{input:number;fits:boolean;retainedBlocks?:number;prunedBlocks?:number}
 }
 export type BudgetLedger={
   policy:BudgetPolicy['kind'];contextLimit:number;output:number;margin:number;reasoning:number;

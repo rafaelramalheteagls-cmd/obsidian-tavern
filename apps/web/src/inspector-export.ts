@@ -68,7 +68,8 @@ export function safeInspectorExport(inspection?:Inspection,history?:AttemptInspe
         configuredInputCeiling:number(a.configuredInputCeiling),maximumOutput:number(a.maximumOutput),
         requiredContentTokens:number(a.requiredContentTokens),requiredInput:number(a.requiredInput),retainedBlocks:number(a.retainedBlocks),
         prunedBlocks:number(a.prunedBlocks),manualMemoryTokens:number(a.manualMemoryTokens),
-        withoutManualMemory:a.withoutManualMemory?{input:number(a.withoutManualMemory.input),fits:booleans(a.withoutManualMemory.fits)}:undefined}
+        withoutManualMemory:a.withoutManualMemory?{input:number(a.withoutManualMemory.input),fits:booleans(a.withoutManualMemory.fits),
+          retainedBlocks:number(a.withoutManualMemory.retainedBlocks),prunedBlocks:number(a.withoutManualMemory.prunedBlocks)}:undefined}
     })():undefined,
     activation:plan?.trace.slice(0,512).map(row=>({id:identifier(row.id),category:identifier(row.category),reason:identifier(row.reason),
       rule:identifier(row.rule),cost:number(row.cost),enabled:booleans(row.enabled),selected:booleans(row.selected)})),
