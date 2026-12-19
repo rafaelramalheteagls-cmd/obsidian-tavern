@@ -8,7 +8,11 @@
 Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental.
 
 ## Done recently
-- Lorebook Engine A.2 (PR #54, awaiting final integration review): configurable session budget (tokens or share of available context, with cap), regex keys in a linear-time matcher, secondary logic, recursion with per-entry controls and step limits, probability, inclusion groups, sticky/cooldown/delay from accepted path history, generation triggers, extra scan sources, example and depth positions in both planners, advanced-rule editing and per-entry runtime status in the Studio.
+- Long campaign context profile (PR #58): opt-in session override that drops only the oldest complete turns while protecting greeting, current input, Continue prefix, recent turns, character/persona, manual memory, active lore and instructions; oversized protected plans block without dispatch; Inspector shows the history decision in EN/PT-BR.
+- Card identity placeholders (PR #57): user/char placeholders resolved in authorized card fields and openings in both planners, without running macros over card content or rewriting history or originals.
+- Context budget diagnostics (PR #56): reports whether context capacity, an input ceiling or output reservation blocked generation; imported card descriptions are projected literally within the per-message limit.
+- Import and lore stabilization (PR #55): non-repairable historical OMP skipped only for lore matching, legacy embedded lore metadata preserved, UTF-8 persona TXT import with descriptions up to 32,768 units.
+- Lorebook Engine A.2 (PR #54): configurable session budget (tokens or share of available context, with cap), regex keys in a linear-time matcher, secondary logic, recursion with per-entry controls and step limits, probability, inclusion groups, sticky/cooldown/delay from accepted path history, generation triggers, extra scan sources, example and depth positions in both planners, advanced-rule editing and per-entry runtime status in the Studio.
 
 ## Next
 - Native adapter follow-ups (provider presets and native Anthropic Messages and Gemini APIs are done): tool use, image input, Gemini safety settings, and explicit thinking controls per model.
