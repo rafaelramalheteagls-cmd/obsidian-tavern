@@ -1,0 +1,72 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openLocal } from '../../apps/server/src/http.ts'
+import { SqliteRepository } from '../../packages/database/src/index.ts'
+import { restrictNetwork } from '../network.ts'
+
+let host:Awaited<ReturnType<typeof openLocal>>
+let root:string
+
+test.beforeAll(()=>restrictNetwork())
+test.afterEach(async()=>{await host.close()})
+
+async function launch(context:BrowserContext,page:Page,welcome:boolean){
+  root=mkdtempSync(join(tmpdir(),'tavern-welcome-'))
+  host=await openLocal(new SqliteRepository(join(root,'ui.sqlite'),undefined,true),undefined,true,root,undefined,[],{welcome})
+  await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+  await context.routeWebSocket('**/*',ws=>ws.close())
+  await page.goto(host.link)
+}
+const saved=()=>JSON.parse(readFileSync(join(root,'workspace-preferences.json'),'utf8')) as {welcome?:string;language:string}
+
+test('existing and test installs never see the welcome guide',async({context,page})=>{
+  await launch(context,page,false)
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('textbox',{name:'Write a message…'}).or(page.getByPlaceholder('Write a message…'))).toBeVisible()
+  await expect(page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})).toHaveCount(0)
+  expect(saved().welcome).toBeUndefined()
+})
+
+test('a fresh install chooses Portuguese and goes straight to the SillyTavern import',async({context,page})=>{
+  await launch(context,page,true)
+  const dialog=page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button',{name:'Português (BR)'}).click()
+  const pt=page.getByRole('dialog',{name:'Boas-vindas ao Obsidian Tavern'})
+  await expect(pt.getByRole('button',{name:'Português (BR)'})).toHaveAttribute('aria-pressed','true')
+  await pt.getByRole('button',{name:/Trazer meus dados do SillyTavern/}).click()
+  await expect(page.getByRole('region',{name:'Importar do SillyTavern'})).toBeVisible()
+  await expect(pt).toHaveCount(0)
+  await expect.poll(()=>saved()).toMatchObject({welcome:'done',language:'pt-BR'})
+  await page.reload()
+  await expect(page.getByRole('dialog',{name:'Boas-vindas ao Obsidian Tavern'})).toHaveCount(0)
+})
+
+test('connecting an AI opens a new profile prefilled for the chosen provider',async({context,page})=>{
+  await launch(context,page,true)
+  const dialog=page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})
+  await dialog.getByRole('button',{name:/Connect an AI/}).click()
+  const providers=page.getByRole('dialog',{name:'Choose your AI'})
+  await expect(providers.getByRole('button',{name:/OpenRouter.*Good first choice/})).toBeVisible()
+  await providers.getByRole('button',{name:/^Ollama/}).click()
+  await expect(page.getByRole('heading',{name:'New profile',level:2})).toBeVisible()
+  await expect(page.getByText('Start Ollama on this computer, enter the model name and save.')).toBeVisible()
+  await expect(page.getByLabel('Display name')).toHaveValue('Ollama')
+  await expect(page.getByRole('combobox',{name:'Provider'})).toHaveValue('ollama')
+  await expect.poll(()=>saved().welcome).toBe('done')
+})
+
+test('trying the demo or skipping closes the guide for good',async({context,page})=>{
+  await launch(context,page,true)
+  await page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'}).getByRole('button',{name:/Try it now/}).click()
+  await expect(page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})).toHaveCount(0)
+  await expect.poll(()=>saved().welcome).toBe('done')
+  await host.close()
+  await launch(context,page,true)
+  await expect(page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})).toHaveCount(0)
+  await expect.poll(()=>saved().welcome).toBe('done')
+})

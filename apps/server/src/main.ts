@@ -28,7 +28,7 @@ if(command==='prepare-practice'){
   const repo=new SqliteRepository(db,undefined,true)
   try { repo.backup(resolve(path)); console.log('Backup verified.') } finally { repo.close() }
 } else if (!command || ((command==='open'||command==='practice'||command==='phase3-practice') && process.platform==='win32')) {
-  const host=await openLocal(new SqliteRepository(db,undefined,true),undefined,true,root,()=>console.log('Local browser paired.'))
+  const host=await openLocal(new SqliteRepository(db,undefined,true),undefined,true,root,()=>console.log('Local browser paired.'),[],{welcome:true})
   console.log('Tavern is listening on '+host.origin+' · Ctrl+C to stop')
   const printLink=()=>console.log('Open this single-use local link within ten minutes. Keep it private.\n'+host.link)
   if(command==='open'||command==='practice'||command==='phase3-practice') {

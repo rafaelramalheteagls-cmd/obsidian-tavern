@@ -1,0 +1,16 @@
+dialog.welcomeDialog{width:min(720px,94vw)}
+.welcomeDialog h3{margin:18px 0 10px;color:#efc8a7;font-size:13px;font-weight:600}
+.welcomeLanguage{display:flex;gap:8px;margin:14px 0 18px}
+.welcomeLanguage button{padding:8px 14px;border-radius:99px;border:1px solid var(--edge);background:#191a20}
+.welcomeLanguage button[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,#191a20);color:#f7e8da}
+.welcomePaths{display:grid;gap:12px}
+.welcomePath,.welcomeProvider{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:14px;row-gap:3px;text-align:left;
+  padding:14px 16px;border:1px solid var(--edge);border-radius:12px;background:#191a20;cursor:pointer;transition:border-color .15s,background .15s}
+.welcomePath:hover,.welcomePath:focus-visible,.welcomeProvider:hover,.welcomeProvider:focus-visible{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 6%,#191a20)}
+.welcomePath span{grid-row:span 2;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#25262d;color:var(--gold);font-size:18px}
+.welcomePath strong,.welcomeProvider strong{color:#f3e6da;font-size:15px}
+.welcomePath small,.welcomeProvider small{color:var(--muted);font-size:12.5px;line-height:1.45}
+.welcomeProviders{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr));gap:10px}
+.welcomeProvider{grid-template-columns:1fr;align-content:start}
+.welcomeProvider em{font-style:normal;font-size:11px;color:#2e211c;background:#edbf98;border-radius:99px;padding:2px 8px;justify-self:start}
+.welcomeDialog .end{margin-top:20px;gap:10px}

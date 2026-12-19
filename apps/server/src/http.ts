@@ -45,7 +45,7 @@ import {lorebookRoutes} from './routes-lorebooks.ts'
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
-  tokenizers:readonly LocalTokenizer[]=[]) {
+  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean}={}) {
   const profiles=dataRoot ? new Profiles(dataRoot) : undefined
   const assets=dataRoot?new CharacterAssets(dataRoot):undefined
   const library=assets?CharacterLibraryService.open(repo,id=>assets.has(id)):null
@@ -74,7 +74,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     !Object.keys(initial.stories).length&&!Object.keys(initial.campaigns).length&&
     !Object.keys(repo.readPresets?.().presets??{}).length&&!Object.keys(repo.readLibrary?.().characters??{}).length&&
     !Object.keys(repo.readPersonas?.().personas??{}).length)
-    saveWorkspace(workspacePath,{...workspaceDefaults,autoRepairNexus:true})
+    saveWorkspace(workspacePath,{...workspaceDefaults,autoRepairNexus:true,...(options.welcome?{welcome:'pending' as const}:{})})
   const autoRepair=()=>workspace?.autoRepairNexus===true
   const shadow=dataRoot?new ShadowMemory(repo,dataRoot,()=>workspace?.memoryShadow===true):undefined
   const catalogMemoryEnabled=()=>workspace?.memoryShadow===true&&workspace?.memoryCatalog===true
@@ -166,6 +166,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         if(!next.writingDictionary&&workspace?.writingDictionary)next.writingDictionary=workspace.writingDictionary
         if(next.memoryShadow===undefined&&workspace?.memoryShadow!==undefined)next.memoryShadow=workspace.memoryShadow
         if(next.memoryCatalog===undefined&&workspace?.memoryCatalog!==undefined)next.memoryCatalog=workspace.memoryCatalog
+        if(next.welcome===undefined&&workspace?.welcome!==undefined)next.welcome=workspace.welcome
         const saved=saveWorkspace(workspacePath,next)
         if(saved.memoryShadow!==true)shadow?.close()
         if(!catalogMemoryEnabled())memoryCatalog?.close()

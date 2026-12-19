@@ -7,10 +7,12 @@ import type { Access, AccessReason } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
 
 export function Connections({initial:catalog,language,onChange,back,access,setAccess,personalSettings,modelSettings,toolbar,
-  selectConnection,selectionBusy,selectionNotice,initialSection,
+  selectConnection,selectionBusy,selectionNotice,initialSection,startProvider,onStarted,
   supervised,setSupervised,restricted,connectionReason,connectionError,exposedReasoning,setExposedReasoning}:{
   selectConnection:(id:string)=>Promise<boolean>;selectionBusy:boolean;selectionNotice:ReactNode
   initialSection:'generation'|'models'|undefined
+  /** Opens a new profile prefilled for this provider preset, e.g. from the first-run guide. */
+  startProvider?:string|undefined;onStarted?:()=>void
   personalSettings:ReactNode;modelSettings:(apply:(catalog:Catalog)=>void)=>ReactNode;toolbar:ReactNode;access:Access|null;setAccess:(value:Access|null,reason?:AccessReason)=>void
   supervised:boolean;setSupervised:(value:boolean)=>void;restricted:boolean;connectionReason:string;connectionError:string
   exposedReasoning:boolean;setExposedReasoning:(value:boolean)=>void
@@ -26,7 +28,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const keyInput=useRef<HTMLInputElement>(null)
   const manualModel=useRef<HTMLInputElement>(null)
   const [showKey,setShowKey]=useState(false)
-  const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'|'protocol'>&{provider?:string}>()
+  const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'|'protocol'>&{provider?:string;name?:string}>()
   const saved=catalog.profiles.find(p=>p.id===selected)
   const demo=selected==='demo'
   const p=saved??{...defaults(selected),timeoutMs:180000}
@@ -42,6 +44,17 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const canProbe=!!saved&&!dirty&&catalog.selected===selected&&(saved.auth!=='required'||saved.provisioned)
   const [models,setModels]=useState<string[]>([])
   useEffect(()=>{if(initialSection)focusSection(initialSection)},[initialSection])
+  useEffect(()=>{
+    if(!startProvider)return
+    const preset=providerPreset(startProvider)
+    choose(crypto.randomUUID())
+    setDraft({provider:preset.id,base:preset.base,auth:preset.auth,protocol:preset.protocol==='openai-compatible'?undefined:preset.protocol,
+      ...(preset.id==='custom'?{}:{name:preset.name})})
+    setStatus(preset.id==='custom'?t('Enter the address of your endpoint, a model and save.','Informe o endereço do seu endpoint, um modelo e salve.'):
+      preset.group==='local'?t('Start '+preset.name+' on this computer, enter the model name and save.','Abra o '+preset.name+' neste computador, informe o nome do modelo e salve.'):
+      t('Paste your '+preset.name+' API key, enter a model and save.','Cole sua chave de API do '+preset.name+', informe um modelo e salve.'))
+    onStarted?.()
+  },[startProvider])
   function focusSection(id:string){
     const section=document.getElementById('settings-'+id)
     section?.scrollIntoView({block:'start'})
@@ -201,7 +214,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
           <section className="panel connectionSetup" aria-label={t('Connection setup','Configuração da conexão')}>
             <h3>{t('Connection setup','Configuração da conexão')}</h3>
             <div className="fields">
-              {input('name',t('Display name','Nome de exibição'),p.name)}
+              {input('name',t('Display name','Nome de exibição'),draft?.name??p.name)}
               <label>{t('Provider','Provedor')}<select aria-label={t('Provider','Provedor')} aria-describedby="provider-protocol" value={provider.id} onChange={e=>{
                 const next=providerPreset(e.target.value)
                 // Fill only defaults: the endpoint stays editable, and a custom pick clears it for the owner's URL.
