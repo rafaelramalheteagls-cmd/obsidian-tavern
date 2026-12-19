@@ -2,7 +2,7 @@ import {expect,test} from 'vitest'
 import {MemoryRepository} from '@tavern/database'
 import {pathTo} from '@tavern/core'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
-import {classifySillyTavernPath} from '@tavern/contracts'
+import {classifySillyTavernPath,sillyTavernChatSpeaker} from '@tavern/contracts'
 import {Narrative} from './src/index.ts'
 import {ChronicleService} from './src/chronicles.ts'
 import {LorebookStudio} from './src/lorebooks.ts'
@@ -50,6 +50,17 @@ test('classifies SillyTavern data folder paths',()=>{
   expect(classifySillyTavernPath('data/default-user/backups/chat.jsonl').kind).toBe('ignored')
   expect(classifySillyTavernPath('data/default-user/thumbnails/characters/a.png').kind).toBe('ignored')
   expect(classifySillyTavernPath('data/default-user/settings.json').kind).toBe('ignored')
+})
+
+test('finds the first character speaker in a SillyTavern chat',()=>{
+  const lines=(...rows:unknown[])=>rows.map(row=>JSON.stringify(row)).join('\n')
+  expect(sillyTavernChatSpeaker(lines({user_name:'You',character_name:'unused'},{name:'You',is_user:true,mes:'Hi'},
+    {name:'Narrator',is_system:true,mes:'Night falls.'},{name:' Overlord RPG ',is_user:false,mes:'Welcome.'}))).toBe('Overlord RPG')
+  expect(sillyTavernChatSpeaker(lines({user_name:'You'},{name:'You',is_user:true,mes:'Hi'}))).toBeUndefined()
+  expect(sillyTavernChatSpeaker('not json\n'+lines({name:'Fox',mes:'x'}))).toBeUndefined()
+  expect(sillyTavernChatSpeaker(lines({name:'',mes:'x'},{name:'x'.repeat(201),mes:'x'},{name:7,mes:'x'}))).toBeUndefined()
+  expect(sillyTavernChatSpeaker(lines(...Array.from({length:300},()=>({name:'You',is_user:true,mes:'x'})),{name:'Fox',mes:'x'}))).toBeUndefined()
+  expect(sillyTavernChatSpeaker(lines({name:'Fox',mes:'z'.repeat(2048)}),256,1024)).toBeUndefined()
 })
 
 test('imports a transcript as accepted history with native swipes, idempotently',()=>{

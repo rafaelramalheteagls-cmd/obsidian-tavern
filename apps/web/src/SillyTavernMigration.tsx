@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {classifySillyTavernPath,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
+import {classifySillyTavernPath,sillyTavernChatSpeaker,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
 import {api,previewCardFile} from './api.ts'
 import type {Translator} from './workspace.tsx'
 import {characterLinks,importPersona,personaError,PersonaLinks,profileSettings,readPersonas} from './PersonaImport.tsx'
@@ -156,7 +156,13 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
           const text=await item.file.text()
           const root=item.path.slice(0,item.path.lastIndexOf('/chats/')+1)
           const name=normalize(item.character??'')
-          const characterRevision=profileCharacters.get(root+name)??characters.get(name)??null
+          const byFolder=profileCharacters.get(root+name)??characters.get(name)
+          // SillyTavern suffixes a chat folder with a number when card files collide ("Name1").
+          // Only then fall back to the speaker name in the messages, and only if it is that base name.
+          const speaker=byFolder?'':normalize(sillyTavernChatSpeaker(text)??'')
+          const suffixed=!!speaker&&name.length>speaker.length&&name.startsWith(speaker)&&/^\d+$/.test(name.slice(speaker.length))
+          const bySpeaker=suffixed?profileCharacters.get(root+speaker)??characters.get(speaker):undefined
+          const characterRevision=byFolder??bySpeaker??null
           const {warnings,...selection}=(profiles.get(root)??new PersonaLinks()).resolve(text,item.character??'')
           const result=await api<SillyTavernChatReceipt>('sessions/import/sillytavern',{
             key:'st-'+await digest(item.path+'\n'+text),title:label(item).slice(0,120),text,characterRevision,...selection
@@ -168,6 +174,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
           if(result.warnings.includes('persona-kept'))parts.push(t('Existing persona choice kept','Escolha de persona existente mantida'))
           if(result.alternatives)parts.push(result.alternatives+' '+t('alternatives','alternativas'))
           if(!result.linked)parts.push(t('no linked character','sem personagem vinculado'))
+          else if(bySpeaker)parts.push(t('linked by the character name in its messages','vinculado pelo nome do personagem nas mensagens'))
           if(result.warnings.includes('long-messages-truncated'))
             parts.push(t('very long messages shortened to 32,000 characters','mensagens muito longas cortadas em 32 mil caracteres'))
           if(result.warnings.includes('long-alternatives-dropped'))

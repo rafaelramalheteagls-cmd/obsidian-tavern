@@ -17,6 +17,29 @@ export function classifySillyTavernPath(path:string):SillyTavernFile{
   return {kind:'ignored'}
 }
 
+/**
+ * Name of the first character message in a SillyTavern chat (JSONL), or undefined.
+ * SillyTavern adds a numeric suffix to a chat folder when card file names collide, so the
+ * speaker name can still match a card after the folder name no longer does. Bounded scan.
+ */
+export function sillyTavernChatSpeaker(text:string,maxLines=256,maxLine=1024*1024):string|undefined{
+  let start=0
+  for(let line=0;line<maxLines&&start<text.length;line++){
+    let end=text.indexOf('\n',start)
+    if(end<0)end=text.length
+    const raw=end-start<=maxLine?text.slice(start,end).trim():''
+    start=end+1
+    if(!raw)continue
+    let row:unknown
+    try{row=JSON.parse(raw)}catch{return undefined}
+    if(typeof row!=='object'||row===null||Array.isArray(row)||!('mes' in row))continue
+    const {name,is_user,is_system}=row as {name?:unknown;is_user?:unknown;is_system?:unknown}
+    if(is_user===true||is_system===true)continue
+    if(typeof name==='string'&&name.trim()&&name.length<=200)return name.trim()
+  }
+  return undefined
+}
+
 export const sillyTavernPersonaImport=z.strictObject({
   key:z.string().min(1).max(512).regex(/^[^/\\\x00]+$/),
   characters:z.array(z.uuid()).max(1000).default([]),

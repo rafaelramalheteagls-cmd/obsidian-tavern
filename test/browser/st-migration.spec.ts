@@ -231,6 +231,36 @@ test('chats imported later link to a character that is already in the library',a
   await page.screenshot({path:shots+'05-linked-mobile-en.png',fullPage:true})
 })
 
+test('links a chat in a numbered folder by the character name in its messages, and only then',async({page})=>{
+  await page.setViewportSize({width:1280,height:900})
+  const root=join(mkdtempSync(join(tmpdir(),'tavern-st-')),'default-user')
+  for(const dir of ['characters','chats/Fox1','chats/Nobody1','chats/Stranger'])mkdirSync(join(root,dir),{recursive:true})
+  writeFileSync(join(root,'characters/Fox.json'),JSON.stringify(v2Fixture('Fox')))
+  const chat=(speaker:string)=>jsonl({user_name:'Traveler',character_name:'unused'},
+    {name:'Traveler',is_user:true,mes:'Hello?'},{name:speaker,is_user:false,mes:'Evening.'})
+  writeFileSync(join(root,'chats/Fox1/2026-12-18@01h05m22s.jsonl'),chat('Fox'))
+  writeFileSync(join(root,'chats/Nobody1/2026-12-18@01h05m22s.jsonl'),chat('Nobody'))
+  writeFileSync(join(root,'chats/Stranger/2026-12-18@01h05m22s.jsonl'),chat('Fox'))
+  await open(page)
+  const panel=page.getByRole('region',{name:'Import from SillyTavern'})
+  await panel.locator('input[type=file]').setInputFiles(root)
+  await panel.getByRole('button',{name:'Import 4 files'}).click()
+  await expect(panel.getByRole('status')).toContainText('4/4')
+  await expect(panel.getByRole('status')).toContainText('✓ 4 imported')
+  await expect(panel.getByRole('status')).toContainText('2 without character')
+  await panel.getByRole('button',{name:'All',exact:true}).click()
+  await expect(panel.getByText(/linked by the character name in its messages/)).toHaveCount(1)
+  const fox=Object.values(repo.readLibrary().characters).find(card=>!card.archived)!
+  const state=repo.read()
+  const linked=(folder:string)=>{
+    const session=Object.values(state.sessions).find(item=>item.title.startsWith(folder+' '))!
+    return state.sessionConfigurations[session.configuration]!.characterRevision
+  }
+  expect(linked('Fox1')).toBe(fox.revision)
+  expect(linked('Nobody1')).toBeNull()
+  expect(linked('Stranger')).toBeNull()
+})
+
 test('links embedded card lorebooks and keeps a different same-name world as its own book',async({page})=>{
   await page.setViewportSize({width:1280,height:900})
   const root=join(mkdtempSync(join(tmpdir(),'tavern-st-')),'default-user')
