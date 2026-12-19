@@ -203,6 +203,8 @@ function App(){
       'A lore excedeu o limite de busca. Encurte a entrada ou desative a lore na geração em Vínculos.'),
     'invalid-lore-input':tr('The selected history or lore cannot be scanned safely. Check Bindings.',
       'Não foi possível analisar o histórico ou a lore com segurança. Confira os vínculos.'),
+    'input-ceiling-overflow':tr('The retained input exceeds the configured input ceiling.','A entrada retida excede o teto de entrada configurado.'),
+    'output-reservation-overflow':tr('The output reservation exceeds the active budget.','A reserva de saída excede o orçamento ativo.'),
     'manual-memory-overflow':tr('Shorten or disable Manual memory before sending.','Encurte ou desative a memória manual antes de enviar.'),
     'reasoning-only':tr('No visible narrative received.','Nenhuma narrativa visível recebida.'),
     'rate-limit':tr('Provider rate limit reached','Limite de requisições atingido'),
@@ -511,7 +513,9 @@ function App(){
   function showBlocked(error:unknown){
     if(error instanceof RequestError&&error.inspection?.status==='blocked'){
       setReview(undefined);setInspection(error.inspection);setLastPlan(false);setDialog('prompt')
-      if(error.inspection.diagnostics?.some(item=>item.code==='manual-memory-overflow'))setMessage(labels['manual-memory-overflow']!)
+      const budgetCode=error.inspection.diagnostics?.find(item=>['manual-memory-overflow','input-ceiling-overflow',
+        'output-reservation-overflow','context-overflow'].includes(item.code))?.code
+      if(budgetCode&&labels[budgetCode])setMessage(labels[budgetCode]!)
     }
   }
   async function prepare(retryTurn?:string){

@@ -383,7 +383,8 @@ test('unlimited connection keeps per-request context checks and reasoning opt-in
     }
     const oversized=await send('A'.repeat(7500),false)
     expect(oversized.ok).toBe(false)
-    expect((await oversized.json()).code).toBe('context-overflow')
+    expect(await oversized.json()).toMatchObject({code:'compilation-blocked',inspection:{dispatchEligible:false,messages:[],
+      diagnostics:[{code:'context-overflow',severity:'blocked'}]}})
     expect(dispatches).toBe(0)
     const first=await (await send('Where is the boat?',false)).text()
     expect(first).toContain('Across the quay.')

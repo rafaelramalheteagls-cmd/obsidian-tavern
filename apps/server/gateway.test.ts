@@ -245,7 +245,8 @@ test('T05 unsatisfiable mandatory input makes zero HTTP calls',async()=>{
   const app=new Narrative(new MemoryRepository(),()=>1)
   const branch=app.execute('me',{op:'create',key:'story',title:'test'})
   const id=app.execute('me',{op:'begin',key:'begin',mode:'normal',text:'a'.repeat(30000),guard:app.view(branch).guard})
-  await expect(generate(app,gateway,'me',id,signal(),async()=>{})).rejects.toThrow('context-overflow')
+  await expect(generate(app,gateway,'me',id,signal(),async()=>{})).rejects.toMatchObject({message:'compilation-blocked',
+    inspection:{dispatchEligible:false,messages:[],diagnostics:[{code:'context-overflow',severity:'blocked'}]}})
   expect(requests).toEqual([])
   expect(app.repo.read().attempts[id]?.status).toBe('failed')
 })

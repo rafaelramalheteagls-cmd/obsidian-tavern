@@ -1,4 +1,11 @@
-import {projectRoles,type BudgetCategory,type BudgetConfig,type BudgetCost,type BudgetLedger,type Message,type Mode,type TokenEstimator} from '@tavern/core'
+import {projectRoles,type BudgetCategory,type BudgetConfig,type BudgetCost,type BudgetLedger,type BudgetAssessment,type Message,type Mode,type TokenEstimator} from '@tavern/core'
+
+import {manualMemoryId} from './manual-memory.ts'
+
+export const requestMessageLimit=2048
+export const requestMessageUnits=32_000
+export const exceedsMessageLimit=(messages:readonly Message[])=>
+  messages.length>requestMessageLimit||messages.some(message=>message.content.length>requestMessageUnits)
 
 export const strictBudget:BudgetConfig={
   policy:{kind:'strict',protect:2,priorities:[]},
@@ -9,8 +16,38 @@ export type BudgetUnit={id:string;category:Exclude<BudgetCost,'overhead'>;option
 type Item={message:Message;position:number;unit:BudgetUnit}
 type Limits={contextLimit:number;inputCeiling?:number;output:number;maxOutput?:number;margin:number}
 
+export function assessBudget(limits:Limits,reasoning:number,input:number,counts:Pick<BudgetAssessment,
+  'requiredContentTokens'|'retainedBlocks'|'prunedBlocks'|'manualMemoryTokens'>):BudgetAssessment {
+  const contextInputLimit=limits.contextLimit-limits.output-limits.margin-reasoning
+  const ceiling=limits.inputCeiling??Infinity
+  const blocker=limits.output<=0||limits.output>(limits.maxOutput??Infinity)||contextInputLimit<0?
+    'output-reservation-overflow':input>Math.min(contextInputLimit,ceiling)?
+      (ceiling<contextInputLimit?'input-ceiling-overflow':'context-overflow'):null
+  return {blocker,contextInputLimit,...(limits.inputCeiling===undefined?{}:{configuredInputCeiling:limits.inputCeiling}),
+    ...(limits.maxOutput===undefined?{}:{maximumOutput:limits.maxOutput}),...counts}
+}
+
+// Attribute causality only when the same policy and projection admit the counterfactual.
+export function budgetDiagnostic(assessment:BudgetAssessment,otherBlockers=false){
+  return !assessment.blocker?null:assessment.withoutManualMemory?.fits&&!otherBlockers?
+    'manual-memory-overflow':assessment.blocker
+}
+
 export function allocateBudget(messages:readonly Message[],units:readonly BudgetUnit[],counter:TokenEstimator,
   limits:Limits,mode:Mode,config=strictBudget){
+  const result=allocate(messages,units,counter,limits,mode,config)
+  const assessment=result.ledger.assessment!
+  if(assessment.blocker&&assessment.blocker!=='output-reservation-overflow'&&units.some(unit=>unit.id===manualMemoryId)){
+    const other=allocate(messages.filter((_,i)=>units[i]?.id!==manualMemoryId),units.filter(unit=>unit.id!==manualMemoryId),
+      counter,limits,mode,config)
+    assessment.withoutManualMemory={input:other.ledger.input,fits:!other.ledger.overflow&&!other.diagnostics.length&&
+      !!other.messages.length&&!exceedsMessageLimit(other.messages)}
+  }
+  return result
+}
+
+function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counter:TokenEstimator,
+  limits:Limits,mode:Mode,config:BudgetConfig){
   const {policy,projection,reasoning,uncertainty}=config
   const inputLimit=Math.min(limits.inputCeiling??Infinity,limits.contextLimit-limits.output-limits.margin-reasoning)
   const indexed=messages.map((message,position)=>({message,position,unit:units[position]??{id:'message/'+position,category:'modules' as const}}))
@@ -78,25 +115,32 @@ export function allocateBudget(messages:readonly Message[],units:readonly Budget
   }
   if(additive&&omitted.size){projected=project(selected());total=input()}
   const cost:BudgetLedger['costs']={protocol:0,modules:0,character:0,persona:0,lorebook:0,state:0,history:0,overhead:0}
+  const required=(unit:BudgetUnit)=>!unit.optional||unit.locked||protectedGroups.has(unit.group??'')
+  let requiredContentTokens=0
   for(const item of projected.result){
     let remaining=counter.output(item.message.content)
     for(const [index,position] of item.index.entries()){
       const unit=indexed[position]!
       const share=index===item.index.length-1?remaining:Math.min(remaining,counter.output(unit.message.content))
       cost[unit.unit.category]+=share
+      if(required(unit.unit))requiredContentTokens+=share
       remaining-=share
     }
   }
   cost.overhead=total-Object.values(cost).reduce((sum,value)=>sum+value,0)
   const outputReserved=limits.output>0&&limits.output<=(limits.maxOutput??Infinity)&&inputLimit>=0
+  const retained=selected()
+  const memory=retained.find(item=>item.unit.id===manualMemoryId)
+  const assessment=assessBudget(limits,reasoning,total,{requiredContentTokens,retainedBlocks:retained.length,
+    prunedBlocks:removed.length,manualMemoryTokens:memory?counter.message(memory.message):0})
+  if(assessment.blocker)assessment.requiredInput=counter.input(project(retained.filter(item=>required(item.unit))).result.map(item=>item.message))
   const overflow=!outputReserved||total>inputLimit
   const chosen=projected.result.map(item=>item.message)
   const ledger:BudgetLedger={policy:policy.kind,contextLimit:limits.contextLimit,output:limits.output,margin:limits.margin,reasoning,
     input:total,remaining:inputLimit-total,inputLimit,compiled:counter.input(messages),projected:total,counter:counter.id,uncertainty,
-    costs:cost,removed,excluded:[],transformations:projected.transformations,overflow,outputReserved}
+    costs:cost,removed,excluded:[],transformations:projected.transformations,overflow,outputReserved,assessment}
   const positions=new Map<number,number>()
   projected.result.forEach((item,index)=>{for(const old of item.index)positions.set(old,index)})
-  const retained=selected()
   const source=(unit:BudgetUnit)=>({id:unit.id,trace:unit.trace??unit.id,category:unit.category,...(unit.group?{group:unit.group}:{})})
   return {messages:chosen,ledger,positions,diagnostics:[...projected.diagnostics],roles:projectRoles(chosen,projection.normalization).map(item=>item.role),
     projection:{

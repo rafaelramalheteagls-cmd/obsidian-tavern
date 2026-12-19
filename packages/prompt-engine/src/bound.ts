@@ -3,7 +3,7 @@ import {budgetOptionalModule,classifyOmpContinuation,fallback,ompTrackers,type B
 import {resolvePresetPlan} from './preset-plan.ts'
 import {macroRuntime,type MacroEvent,type MacroIdentity} from './macros.ts'
 import {ompContract,sameOmpShape} from './omp-contract.ts'
-import {allocateBudget,historyBudgetUnits,type BudgetUnit} from './budget.ts'
+import {allocateBudget,budgetDiagnostic,exceedsMessageLimit,requestMessageLimit,historyBudgetUnits,type BudgetUnit} from './budget.ts'
 import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manual-memory.ts'
 
 export const contextSlots=['worldInfoBefore','personaDescription','charDescription','charPersonality','scenario',
@@ -293,9 +293,12 @@ export function compileBound(request:Request):BoundResult {
     if(!positions.length)line.reason='budget'
   }
   if(!budget.messages.length)report('empty-prompt','blocked')
-  if(messages.length>2048||budget.messages.some(message=>message.content.length>32000))report('message-limit','blocked')
-  if(![contextLimit,output,margin].every(value=>Number.isSafeInteger(value)&&value>=0)||output<1||
-    budget.ledger.overflow)report(memory?'manual-memory-overflow':'context-overflow','blocked')
+  const rawMessageCountExceeded=messages.length>requestMessageLimit
+  if(rawMessageCountExceeded||exceedsMessageLimit(budget.messages))report('message-limit','blocked')
+  if(![contextLimit,output,margin].every(value=>Number.isSafeInteger(value)&&value>=0))report('invalid-budget','blocked')
+  const assessment=budget.ledger.assessment!
+  const cause=budgetDiagnostic(assessment,diagnostics.some(item=>item.severity==='blocked'))
+  if(cause)report(cause,'blocked')
   const blocked=diagnostics.some(item=>item.severity==='blocked')
   if(blocked)for(const line of trace){line.position=null;delete line.positions}
   return {messages:blocked?[]:budget.messages,trace,mode,trigger:activation.trigger,status:blocked?'blocked':'compiled',

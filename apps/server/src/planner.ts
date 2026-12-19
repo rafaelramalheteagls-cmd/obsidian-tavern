@@ -2,7 +2,7 @@ import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
-import { allocateBudget,compile,historyBudgetUnits,manualMemoryId,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import { allocateBudget,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import { hash, type Narrative } from './index.ts'
 
@@ -50,8 +50,12 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       if(custom.source&&(block.field==='systemPrompt'||block.field==='postHistoryInstructions'))continue
       if(!content.trim()||(block.field==='firstMessage'&&context.configuration&&context.configuration.opening.kind!=='original'))continue
       const id='card/'+block.field,key='card'+String.fromCharCode(97+index)
-      values[key]=content
-      modules.push({id,template:'{{'+key+'}}',role:block.role,place:block.place,priority:block.priority})
+      if(block.field==='description'){
+        modules.push({id,template:'',cardDescription:content,role:block.role,place:block.place,priority:block.priority})
+      }else{
+        values[key]=content
+        modules.push({id,template:'{{'+key+'}}',role:block.role,place:block.place,priority:block.priority})
+      }
     }
     modules.splice(modules.findIndex(module=>module.id==='voice'),1)
   }
@@ -103,8 +107,10 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,
     prefix:context.prefix,contextLimit:actual?.contextLimit??contextLimit,output:actual?.output??output,
     estimator:actual?.estimator??estimator,margin,retainAll:specialized,
-    ...(memory?{manualMemory:memory}:{}),
-    ...((runtime||memory?.reason==='included')&&settings?.inputCeiling!==undefined?{inputCeiling:settings.inputCeiling}:{})})
+    ...(memory?{manualMemory:memory}:{}),inspectOverflow:true,
+    ...(settings?.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling,
+      pruneToInputCeiling:!!runtime||memory?.reason==='included'}),
+    ...(settings?.maxOutput===undefined?{}:{maxOutput:settings.maxOutput})})
   if(actual){
     const historyUnits=historyBudgetUnits(context.history.map(row=>({role:row.role,content:row.text})),context.history.map(row=>'turn/'+row.id))
     const rows=new Map(historyUnits.map(row=>[row.id,row]))
@@ -124,10 +130,10 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       context.mode,actual.budgetConfig)
     allocation.ledger.excluded=result.trace.filter(row=>row.position===null)
       .map(({id,reason,cost})=>({id,reason,cost}))
-    const blockers=[...allocation.diagnostics,...(actual.problems??[]),
-      ...(allocation.ledger.overflow?[memory?.reason==='included'?'manual-memory-overflow':'context-overflow']:[]),
-      ...(allocation.messages.length>2048||allocation.messages.some(item=>item.content.length>32000)?['message-limit']:[])]
-      .map(code=>({code,severity:'blocked' as const}))
+    const structural=[...allocation.diagnostics,...(actual.problems??[]),
+      ...(exceedsMessageLimit(allocation.messages)?['message-limit']:[])]
+    const cause=budgetDiagnostic(allocation.ledger.assessment!,!!structural.length)
+    const blockers=[...structural,...(cause?[cause]:[])].map(code=>({code,severity:'blocked' as const}))
     for(const row of result.trace)if(row.position!==null){
       const projected=allocation.positions.get(row.position)
       row.position=projected??null
@@ -138,18 +144,21 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     const activation=runtime?.finish(result.trace,!!blockers.length)
     const digest=hash(['model-3.6',actors.version,context.guard,context.base,context.configuration?.id,context.mode,
       actual.generation,actual.effective,messages,allocation.ledger,allocation.roles,diagnostics,...(activation?[activation]:[]),...(memory?[provenance]:[])])
-    return {...result,...activation,...provenance,messages,assets:actors.version,lore:lore.map(({id,reason})=>({id,reason})),
+    return {...result,budgetAssessment:allocation.ledger.assessment!,...activation,...provenance,messages,assets:actors.version,lore:lore.map(({id,reason})=>({id,reason})),
       ledger:allocation.ledger,projectedRoles:blockers.length?[]:allocation.roles,
       ...(blockers.length?{}:{projection:allocation.projection}),
       budget:{...result.budget,input:allocation.ledger.input},digest,status:blockers.length?'blocked' as const:'compiled' as const,
       diagnostics,dispatchEligible:!blockers.length,policy:'model-3.6',
       ...modelArtifact(actual,allocation.ledger,digest,context.configuration?.id??'')}
   }
-  const {memoryOverflow,...native}=result
-  const activation=runtime?.finish(result.trace,!!memoryOverflow)
+  const {budgetBlocked,messageLimit,...native}=result
+  const cause=budgetDiagnostic(native.budgetAssessment,messageLimit)
+  const blocked=budgetBlocked||messageLimit
+  const activation=runtime?.finish(result.trace,blocked)
   return {...native,...activation,...provenance,policy:'native-1',assets:actors.version,lore:lore.map(({id,reason})=>({id,reason})),
-    dispatchEligible:!memoryOverflow,status:memoryOverflow?'blocked' as const:'compiled' as const,
-    diagnostics:[...(memoryOverflow?[{code:'manual-memory-overflow',severity:'blocked' as const}]:[]),...loreNotices],
+    dispatchEligible:!blocked,status:blocked?'blocked' as const:'compiled' as const,
+    diagnostics:[...(messageLimit?[{code:'message-limit',severity:'blocked' as const}]:[]),
+      ...(cause?[{code:cause,severity:'blocked' as const}]:[]),...loreNotices],
     effectiveModel:undefined as EffectiveModel|undefined,modelPlan:undefined as ModelPlanProvenance|undefined,
     digest:hash(['native-1',actors.version,context.guard,result,...(activation?[activation]:[]),...(context.configuration?[context.configuration.id]:[]),
       ...(memory?[context.base,provenance]:[]),...(loreNotices.length?[loreNotices]:[])])}

@@ -225,7 +225,8 @@ test('long persona import preserves exact Unicode, line endings and older revisi
   const context=app.context('owner',attempt)
   const native=plan(context,80_000,128)
   expect(native.messages.filter(x=>x.content.includes(text))).toHaveLength(1)
-  expect(()=>plan(context,512,128)).toThrow('context-overflow')
+  expect(plan(context,512,128)).toMatchObject({dispatchEligible:false,messages:[],
+    diagnostics:[{code:'context-overflow',severity:'blocked'}]})
   const preset=literalPreset(),binding={preset:preset.preset,revision:preset.id,order:'main',strategy:'native'} as const
   const bound=plan({...context,preset,configuration:{...context.configuration!,preset:binding}},80_000,128)
   expect(bound.messages.filter(x=>x.content.includes(text))).toHaveLength(1)

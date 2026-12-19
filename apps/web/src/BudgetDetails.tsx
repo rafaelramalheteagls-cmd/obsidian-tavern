@@ -28,6 +28,8 @@ export const modelDiagnostics:Record<string,[string,string]>={
   'model-protected-role':['Joining would change a protected message boundary.','A união mudaria um limite protegido entre mensagens.'],
   'model-continue':['This model profile blocks Continue requests.','Este perfil de modelo bloqueia solicitações de continuação.'],
   'model-loopback-policy':['The local wire fixture cannot represent this compatibility policy.','A fixture de transporte local não representa esta política.'],
+  'input-ceiling-overflow':['The retained input exceeds the configured input ceiling.','A entrada retida excede o teto de entrada configurado.'],
+  'output-reservation-overflow':['The output reservation is invalid for this context or provider limit.','A reserva de saída não cabe no contexto ou excede o limite do provedor.'],
   'context-overflow':['The plan exceeds the available input or output budget. Reduce eligible context or adjust the approved limits.','O plano ultrapassa o orçamento disponível. Reduza o contexto elegível ou ajuste os limites aprovados.']
 }
 const costLabels={
@@ -45,7 +47,8 @@ const valueLabels:Record<string,[string,string]>={
 }
 export function BudgetDetails({inspection,t}:{inspection:Inspection;t:Translator}){
   const {ledger,effectiveModel,usage}=inspection
-  if(!ledger&&!effectiveModel)return null
+  const admission=ledger?.assessment??inspection.budgetAssessment
+  if(!ledger&&!effectiveModel&&!admission)return null
   const show=(value:number)=>new Intl.NumberFormat(t('en-US','pt-BR')).format(value)
   const grouped=new Map<string,NonNullable<Inspection['ledger']>['removed']>()
   for(const entry of ledger?.removed??[]){
@@ -56,7 +59,7 @@ export function BudgetDetails({inspection,t}:{inspection:Inspection;t:Translator
   const policy=ledger?.policy==='adaptive'?t('Adaptive Budget','Orçamento adaptativo'):ledger?.policy==='history-priority'?
     t('History Priority','Prioridade para histórico'):t('Strict','Estrita')
   return <section className="budgetDetails" aria-label={t('Context budget','Orçamento de contexto')}>
-    {effectiveModel&&<details>
+    {effectiveModel&&<details data-budget-part="model">
       <summary>{t('Effective model configuration','Configuração efetiva do modelo')}</summary>
       <p><strong>{effectiveModel.label}</strong> · {effectiveModel.evidence==='configured'?t('Configured assumption','Suposição configurada'):
         t('Verified local fixture','Fixture local verificada')}</p>
@@ -71,7 +74,32 @@ export function BudgetDetails({inspection,t}:{inspection:Inspection;t:Translator
       {!!effectiveModel.warnings.length&&<ul>{effectiveModel.warnings.map(warning=><li key={warning}>{warnings[warning]?
         t(...warnings[warning]!):warning.startsWith('parameter-omitted:')?t('Omitted unsupported parameter','Parâmetro incompatível omitido')+' · '+warning.split(':')[1]:warning}</li>)}</ul>}
     </details>}
-    {ledger&&<details>
+    {admission&&<details data-budget-part="assessment" open={!!admission.blocker}>
+      <summary>{t('Budget limits and retained content','Limites de orçamento e conteúdo retido')}</summary>
+      {admission.blocker&&<p className="budgetNotice">{t(...modelDiagnostics[admission.blocker]!)}</p>}
+      <dl>{([
+        [t('Input space after reservations','Espaço de entrada após reservas'),admission.contextInputLimit],
+        [t('Configured input ceiling','Teto de entrada configurado'),admission.configuredInputCeiling],
+        [t('Maximum output','Saída máxima'),admission.maximumOutput],
+        [t('Required retained content (before per-message framing)','Conteúdo obrigatório retido (sem o custo por mensagem)'),admission.requiredContentTokens],
+        [t('Estimated input for required content alone','Estimativa de entrada apenas do conteúdo obrigatório'),admission.requiredInput],
+        [t('Retained blocks','Blocos retidos'),admission.retainedBlocks],
+        [t('Pruned blocks','Blocos podados'),admission.prunedBlocks],
+        [t('Manual memory estimate, counted alone','Estimativa da memória manual, contada isoladamente'),admission.manualMemoryTokens],
+        [t('Input estimate without manual memory','Estimativa de entrada sem memória manual'),admission.withoutManualMemory?.input]
+      ] as const).map(([label,value])=>value===undefined?null:<div key={label}><dt>{label}</dt><dd>{show(value)}</dd></div>)}</dl>
+      {admission.requiredInput!==undefined&&admission.blocker!=='output-reservation-overflow'&&
+        admission.requiredInput>Math.min(admission.contextInputLimit,admission.configuredInputCeiling??Infinity)&&
+        <p>{t('Even the required content alone exceeds the available input budget.',
+          'Mesmo sozinho, o conteúdo obrigatório excede a entrada disponível.')}</p>}
+      {admission.withoutManualMemory&&<p>{admission.withoutManualMemory.fits?
+        t('The budget would fit without the note. Other diagnostics may still block generation.',
+          'O orçamento caberia sem a nota. Outros diagnósticos ainda podem bloquear a geração.'):
+        t('Removing the note alone does not make this plan eligible.','Remover apenas a nota não torna o plano elegível.')}</p>}
+      {!ledger&&!!inspection.trace.filter(item=>item.reason==='budget').length&&<ul>{inspection.trace.filter(item=>item.reason==='budget')
+        .map(item=><li key={item.id}><code>{item.id}</code> · {show(item.cost)} {t('tokens removed','tokens removidos')}</li>)}</ul>}
+    </details>}
+    {ledger&&<details data-budget-part="ledger">
       <summary>{t('Context budget ledger','Detalhamento do orçamento de contexto')} · {policy}</summary>
       <p>{ledger.uncertainty==='local-tokenizer-estimated-framing'?t('Local tokenizer with estimated framing.','Tokenizador local com formato estimado.'):
         t('Estimated tokens. Provider tokenization may differ.','Tokens estimados. A tokenização do provedor pode ser diferente.')}</p>

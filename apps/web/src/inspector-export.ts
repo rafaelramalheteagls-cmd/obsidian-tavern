@@ -62,6 +62,14 @@ export function safeInspectorExport(inspection?:Inspection,history?:AttemptInspe
       removedCount:ledger.removed.length,excludedCount:ledger.excluded.length}:
       plan?.budget?{input:number(plan.budget.input),output:number(plan.budget.output),contextLimit:number(plan.budget.contextLimit),
         margin:number(plan.budget.margin),counter:identifier(plan.budget.counter)}:undefined,
+    budgetAssessment:(ledger?.assessment??plan?.budgetAssessment)?(()=>{
+      const a=(ledger?.assessment??plan?.budgetAssessment)!
+      return {blocker:identifier(a.blocker??undefined),contextInputLimit:number(a.contextInputLimit),
+        configuredInputCeiling:number(a.configuredInputCeiling),maximumOutput:number(a.maximumOutput),
+        requiredContentTokens:number(a.requiredContentTokens),requiredInput:number(a.requiredInput),retainedBlocks:number(a.retainedBlocks),
+        prunedBlocks:number(a.prunedBlocks),manualMemoryTokens:number(a.manualMemoryTokens),
+        withoutManualMemory:a.withoutManualMemory?{input:number(a.withoutManualMemory.input),fits:booleans(a.withoutManualMemory.fits)}:undefined}
+    })():undefined,
     activation:plan?.trace.slice(0,512).map(row=>({id:identifier(row.id),category:identifier(row.category),reason:identifier(row.reason),
       rule:identifier(row.rule),cost:number(row.cost),enabled:booleans(row.enabled),selected:booleans(row.selected)})),
     macros:plan?.macroEvents?.slice(0,400).map(row=>({module:identifier(row.module),type:identifier(row.type),
