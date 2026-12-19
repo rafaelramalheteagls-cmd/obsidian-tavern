@@ -1,5 +1,4 @@
-import {scriptsOf} from './regex-studio.ts'
-import {displayEligible,LocalDisplay} from './local-display.ts'
+import {LocalDisplay} from './local-display.ts'
 import {RegexConsent} from './regex-consent.ts'
 import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
@@ -13,7 +12,6 @@ import { OwnerAccess } from './access.ts'
 import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
-import {retryableTurn} from '@tavern/chat-engine'
 import { retrieve } from '@tavern/memory-engine'
 import { existsSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -23,22 +21,15 @@ import { Narrative,hash } from './index.ts'
 import { generate } from './generation.ts'
 import { plan } from './planner.ts'
 import {gatewaySettings,profileSettings} from './bound-planner.ts'
-import {CompilationBlocked,prepareGeneration,requireDispatchable} from './prepare-generation.ts'
-
+import {prepareGeneration,requireDispatchable} from './prepare-generation.ts'
 import { LiveReviews } from './live.ts'
-import {ChronicleService,historicalSpeakers,manualMemoryView,summarizeSession} from './chronicles.ts'
-import {identityNames,projectOpening} from './character-identity.ts'
-import {project} from '@tavern/character-engine'
-import {historicalOmp,ompSource} from './omp-history.ts'
-import {classifyOmpContinuation,missingNexusPlan,nexusEvidence,parseOmp,rewrapNexusContinuity} from '@tavern/core'
-import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
+import {ChronicleService} from './chronicles.ts'
+import {nexusEvidence,parseOmp} from '@tavern/core'
 import {CardTransfer} from './card-transfer.ts'
-import {readJson} from '@tavern/compatibility'
-import {EngineManager,engineErrors,engineBodyLimit,presetFileLimit} from './engine.ts'
+import {EngineManager} from './engine.ts'
 import {PersonaService} from './personas.ts'
 import {CharacterLibraryService} from './characters.ts'
-import {CharacterAssets,assetLimit} from './character-assets.ts'
-import {characterAssetId,playCharacter} from '@tavern/contracts'
+import {CharacterAssets} from './character-assets.ts'
 import { Profiles } from './profiles.ts'
 import { deleteCredential,storeCredential } from './vault.ts'
 import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
@@ -46,6 +37,11 @@ import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspec
 import {ShadowMemory} from './memory-shadow.ts'
 import {MemoryCatalog} from './memory-catalog.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
+import {chatView} from './chat-view.ts'
+import {errorReply} from './http-errors.ts'
+import {engineRoutes} from './routes-engine.ts'
+import {libraryRoutes} from './routes-library.ts'
+import {lorebookRoutes} from './routes-lorebooks.ts'
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
@@ -121,11 +117,8 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     return s
   }
   server.setErrorHandler((err,_req,res)=>{
-    const message=err instanceof Error ? err.message : ''
-    const code=['invalid-lore-input','lore-plan-limit','unknown-lorebook','unknown-lorebook-revision','invalid-lorebook-entry','invalid-lorebook-binding',
-      'archived-lorebook','lorebook-file-size','lorebook-library-full','lorebook-stage-full','lorebook-stage-expired',
-      'invalid-lorebook-target','lorebook-edit-redacted','lorebook-edit-metadata','no-embedded-lorebook','invalid-lorebook-dialect','compilation-blocked','no-prose','unsupported',...engineErrors,'card-json','card-json-size','card-json-complexity','card-json-key','card-json-duplicate','card-shape','card-lorebook','card-format','card-version','card-file-size','card-png','card-png-crc','card-png-metadata','card-png-duplicate','card-png-missing','card-v2-recovery','card-base64','card-animation','card-stage-full','card-stage-expired','card-target-mismatch','stale','key-conflict','unauthorized','forbidden','unknown-branch','context-overflow','invalid-balance','invalid-text','destination','delete-credential-first','authorization-required','credential-unavailable','credential-storage','model-required','budget-exhausted','operation-not-authorized','timeout','rate-limit','quota','permission','upstream','network','tls','dns','redirect','empty','protocol','unknown-character','unknown-character-revision','character-too-large','archived-character','unknown-collection','collection-name-taken','too-many-collections','asset-size','asset-dimensions','asset-in-use','asset-busy','unknown-asset','unsafe-asset-path','animated-image','invalid-image','persona-description-limit','message-limit','unknown-persona','unknown-persona-revision','archived-persona','campaign-unavailable','campaign-archived','session-busy','invalid-session','invalid-opening','invalid-character-binding','invalid-persona-binding','unknown-profile','invalid-campaign-character','chat-file-size','chat-jsonl','chat-size','chat-shape','chat-empty','invalid-import'].includes(message)?message:'invalid-request'
-    res.code(typeof err==='object'&&err!==null&&'statusCode' in err&&err.statusCode===413?413:code==='unauthorized'?401:code==='forbidden'?403:['stale','key-conflict'].includes(code)?409:400).send({code,...(err instanceof CompilationBlocked?{inspection:err.inspection}:{})})
+    const {status,body}=errorReply(err)
+    res.code(status).send(body)
   })
   server.addHook('onRequest',async(req,res)=>{
     res.headers({
@@ -162,76 +155,8 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       if(req.method==='POST')for(const s of sessions.values())s.display.check()
     })
     api.get('/session',async req=>({csrf:session(req).csrf}))
-    if(lorebooks){
-      const bodyLimit=3*1024*1024
-      api.get('/lorebooks',async()=>lorebooks.catalog())
-      api.post('/lorebooks/simulate',{bodyLimit:64*1024},async req=>lorebooks.simulate(req.body))
-      api.get('/lorebooks/editor',async req=>lorebooks.read(req.query))
-      api.post('/lorebooks/save',{bodyLimit},async req=>lorebooks.save(req.body))
-      api.post('/lorebooks/revert',async req=>lorebooks.revert(req.body))
-      api.post('/lorebooks/archive',async req=>lorebooks.archive(req.body))
-      api.post('/lorebooks/import',{bodyLimit},async req=>lorebooks.stage(session(req).owner,req.body))
-      api.post('/lorebooks/extract',async req=>lorebooks.extract(session(req).owner,req.body))
-      api.post('/lorebooks/confirm',async req=>lorebooks.confirm(session(req).owner,req.body))
-      api.post('/lorebooks/export',async req=>lorebooks.export(req.body))
-      api.get('/lorebooks/binding',async req=>lorebooks.binding(req.query))
-      api.post('/lorebooks/binding',async req=>lorebooks.bind(req.body))
-    }
-    if(engine){
-      api.get('/engine',async()=>engine.list())
-      api.get('/engine/editor',async req=>engine.read(req.query))
-      api.get('/engine/regex',async req=>engine.inspectRegex(req.query))
-      api.post('/engine/regex',{bodyLimit:engineBodyLimit},async req=>engine.saveRegex(req.body))
-      await api.register(async simulation=>{
-        const bodyLimit=104*1024
-        simulation.removeContentTypeParser('application/json')
-        simulation.addContentTypeParser('application/json',{parseAs:'buffer',bodyLimit},(_req,bytes,done)=>{
-          if(!Buffer.isBuffer(bytes))return done(Error('invalid-request'))
-          let body
-          try{body=readJson(bytes,bodyLimit)}catch{return done(Error('invalid-request'))}
-          done(null,body)
-        })
-        simulation.post('/engine/regex/consent',{bodyLimit:4096},async req=>{
-          ensure(req.url==='/api/engine/regex/consent','invalid-request')
-          return session(req).regex.request(req.body)
-        })
-        simulation.post('/engine/regex/display',{bodyLimit:4096},async(req,res)=>{
-          ensure(req.url==='/api/engine/regex/display','invalid-request')
-          const owner=session(req)
-          const controller=new AbortController()
-          const cancel=()=>controller.abort()
-          const expiry=setTimeout(cancel,Math.max(0,owner.expires-Date.now()))
-          res.raw.once('close',cancel)
-          if(res.raw.destroyed)cancel()
-          try{
-            const result=await owner.display.request(req.body,controller.signal,()=>session(req)===owner)
-            return 'granted' in result?{...result,expires:owner.expires}:result
-          }finally{
-            clearTimeout(expiry)
-            res.raw.off('close',cancel)
-          }
-        })
-        simulation.post('/engine/regex/simulate',{bodyLimit},async(req,res)=>{
-          ensure(req.url==='/api/engine/regex/simulate','invalid-request')
-          const controller=new AbortController()
-          const cancel=()=>controller.abort()
-          res.raw.once('close',cancel)
-          if(res.raw.destroyed)cancel()
-          try{return await engine.simulateRegex(req.body,controller.signal)}
-          finally{res.raw.off('close',cancel)}
-        })
-      })
-      api.get('/engine/bindings',async()=>engine.bindings())
-      api.post('/engine/create',async req=>engine.create(req.body))
-      api.post('/engine/save',{bodyLimit:engineBodyLimit},async req=>engine.save(req.body))
-      api.post('/engine/duplicate',async req=>engine.duplicate(req.body))
-      api.post('/engine/archive',async req=>engine.archive(req.body))
-      api.post('/engine/restore',async req=>engine.restore(req.body))
-      api.post('/engine/import',{bodyLimit:presetFileLimit},async req=>engine.stage(session(req).owner,req.body as Buffer))
-      api.post('/engine/confirm',async req=>engine.confirm(session(req).owner,req.body))
-      api.post('/engine/bind',async req=>engine.bind(req.body))
-      api.post('/engine/preview',{bodyLimit:engineBodyLimit},async req=>engine.preview(req.body))
-    }
+    if(lorebooks)lorebookRoutes(api,lorebooks,session)
+    if(engine)await engineRoutes(api,engine,session)
     if(workspacePath){
       api.get('/workspace/preferences',async()=>workspace)
       api.post('/workspace/preferences',async req=>{
@@ -341,51 +266,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         return {configuration:result}
       })
     }
-    if(library&&assets){
-      api.get('/characters',async()=>library.list())
-      api.get<{Params:{id:string};Querystring:{revision?:string}}>('/characters/:id',async req=>
-        library.editor(id.parse(req.params.id),req.query.revision===undefined?undefined:id.parse(req.query.revision)))
-      api.post('/characters',{bodyLimit:3*1024*1024},async req=>library.save(req.body))
-      api.post('/characters/selection',async req=>library.select(req.body))
-      api.post('/characters/collections',async req=>library.collection(req.body))
-      api.post('/characters/play',async req=>{
-        const command=playCharacter.parse(req.body)
-        const revision=library.forPlay(command.id)
-        return {branch:app.createSession(session(req).owner,{key:command.key,
-          title:revision.fields.name,characterRevision:revision.id})}
-      })
-    }
-    if(personas){
-      api.get('/personas',async()=>personas.list())
-      api.get<{Params:{id:string};Querystring:{revision?:string}}>('/personas/:id',async req=>
-        personas.editor(id.parse(req.params.id),req.query.revision===undefined?undefined:id.parse(req.query.revision)))
-      api.post('/personas',{bodyLimit:256*1024},async req=>personas.save(req.body))
-      api.post('/personas/import/sillytavern',{bodyLimit:256*1024},async req=>personas.importSillyTavern(req.body))
-      api.post('/personas/action',async req=>personas.act(req.body))
-      api.post('/personas/default',async req=>personas.setDefault(req.body))
-    }
-    if(assets&&(library||personas)){
-      api.post('/character-assets',{bodyLimit:assetLimit},async req=>assets.upload(req.body as Buffer))
-      api.get<{Params:{id:string}}>('/character-assets/:id',async(req,res)=>
-        res.type('image/webp').send(assets.read(characterAssetId.parse(req.params.id))))
-      api.post('/character-assets/remove',async req=>{
-        assets.remove(characterAssetId.parse(req.body),usedAsset)
-        return {removed:true}
-      })
-    }
-    if(cards){
-      api.post('/cards/import/preview',{bodyLimit:assetLimit},async req=>cards.preview(session(req).owner,req.body as Buffer))
-      api.post('/cards/import/recover-v2',{bodyLimit:assetLimit},async req=>cards.preview(session(req).owner,req.body as Buffer,true))
-      api.get<{Params:{ticket:string}}>('/cards/import/image/:ticket',async(req,res)=>
-        res.type('image/webp').send(cards.image(session(req).owner,req.params.ticket)))
-      api.post('/cards/import/confirm',async req=>cards.confirm(session(req).owner,req.body))
-      api.post('/cards/cancel',async req=>cards.cancel(session(req).owner,req.body))
-      api.post('/cards/export/preview',async req=>cards.reviewExport(session(req).owner,req.body))
-      api.post('/cards/export/download',async(req,res)=>{
-        const ready=cards.download(session(req).owner,req.body)
-        return res.type(ready.type).header('content-disposition','attachment; filename="'+ready.preview.filename+'"').send(ready.body)
-      })
-    }
+    libraryRoutes(api,{library,personas,assets,cards,usedAsset},app,session)
     api.get('/chronicles',async()=>chronicles.list())
     api.post('/campaigns',async req=>chronicles.campaign(req.body))
     api.post('/campaigns/archive',async req=>{
@@ -450,67 +331,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         return {saved:true}
       })
     })
-    api.get<{Params:{branch:string}}>('/chats/:branch',async(req):Promise<View>=>{
-      const v=app.view(id.parse(req.params.branch))
-      const state=repo.read()
-      const a=Object.values(state.attempts).filter(a=>a.owner===session(req).owner && matches(a,v.guard) &&
-        (a.status==='partial'||a.status==='ready') && a.mode!=='impersonate').sort((a,b)=>b.created-a.created)[0]
-      const presets=repo.readPresets?.()
-      const candidateOmp=historicalOmp(a,presets)
-      const candidate=a?{attempt:a.id,text:state.candidates[a.id]!.text,partial:a.status==='partial',profile:a.profile,
-        ...(candidateOmp?{omp:candidateOmp}:{})}:undefined
-      const version=v.character
-      const names=identityNames(v,project('guide'))
-      const opening=projectOpening(v,names)
-      const character=version?{name:version.fields.name,firstMessage:opening??'',
-        avatar:version.fields.avatar,revision:version.number}:undefined
-      const persona=v.persona?{name:v.persona.revision.fields.name,avatar:v.persona.revision.fields.avatar,
-        revision:v.persona.revision.number,source:v.persona.source}:v.persona
-      const info=summarizeSession(state,req.params.branch,opening??null)
-      const memory=manualMemoryView(state,v.configuration,state.branches[v.guard.branch]!)
-      const messages=historicalSpeakers(repo,state,v.history)
-      const openingSpeaker=opening?{name:names.char,avatar:version?.fields.avatar??null}:undefined
-      const hasDisplayRules=!!v.preset&&scriptsOf(v.preset).length>0
-      // app.view returns the selected path after the root. Only locally accepted
-      // completions with an exact candidate and committed snapshot may project.
-      const selected=info&&!info.archived&&matches(state.branches[v.guard.branch]!,v.guard)&&
-        v.history[0]?.parent===state.stories[info.id]?.root&&v.history.every(r=>r.story===info.id)
-      const history=messages.map((message,index)=>{
-        const revision=v.history[index]
-        const source=ompSource(state,revision)
-        const omp=source&&historicalOmp(source,presets)
-        const original=revision?.derived&&revision.kind==='repair-nexus'?state.revisions[revision.derived]:undefined
-        const repair=original?{automatic:revision?.automaticRepair===true,originalText:original.text}:undefined
-        const eligible=revision&&!omp&&displayEligible(state,revision)
-        const panelEligible=selected&&eligible&&revision.role==='assistant'&&source&&source.mode===revision.kind&&
-          state.candidates[source.id]?.text===revision.text&&state.snapshots[revision.id]?.revision===revision.id
-        return {...message,...(hasDisplayRules&&eligible?{displayEligible:true as const}:{}),
-          ...(panelEligible?{panelEligible:true as const}:{}),...(omp?{omp}:{}),...(repair?{repair}:{})}
-      })
-      const tail=history.at(-1)
-      const binding=v.configuration?.preset
-      const current=tail?.role==='assistant'&&binding?.strategy==='native'&&v.preset?
-        ompContract(v.preset,resolvePresetPlan(v.preset,binding,'continue'),'continue',tail.text,'omp' in tail?tail.omp:undefined):
-        undefined
-      const prior=tail&&'omp' in tail?tail.omp:undefined
-      const retryTurn=a?undefined:retryableTurn(state,v.guard)
-      const lastAttempt=tail&&v.history.at(-1)?.attempt
-      const canRepair=prior&&tail&&lastAttempt&&state.attempts[lastAttempt]?.status==='accepted'&&rewrapNexusContinuity(tail.text,prior)
-      const canComplete=prior&&tail&&lastAttempt&&current?.sequence&&sameOmpShape(prior,current)&&
-        state.attempts[lastAttempt]?.status==='accepted'&&missingNexusPlan(tail.text,prior)
-      const ompContinue=tail&&current?.sequence?(prior&&!sameOmpShape(prior,current)?'ambiguous':
-        classifyOmpContinuation(tail.text,current)):undefined
-      return {...(info?{session:{...info,...(openingSpeaker?{openingSpeaker}:{})}}:{}),
-        ...(opening===null?{openingIssue:'message-limit' as const}:{}),
-        ...(memory?{manualMemory:memory}:{}),
-        ...(persona!==undefined?{persona}:{}),...(character?{character}:{}),...(candidate?{candidate}:{}),
-        ...(ompContinue?{ompContinue}:{}),...(canRepair?{repairNexus:'continuity-wrappers' as const}:
-          canComplete?{repairNexus:'missing-nexus' as const,...(canComplete.category?{repairCategory:canComplete.category}:{})}:{}),
-        ...(v.configuration?.model!==undefined?{model:v.configuration.model}:{}),
-        ...(retryTurn?{retryTurn}:{}),...(binding?{presetStatus:{name:v.preset?.name??binding.preset,
-          strategy:binding.strategy,available:bindingMatches(binding,v.preset),...(hasDisplayRules?{hasDisplayRules:true}:{})}}:{}),
-        guard:v.guard,coins:v.coins,history,alternatives:v.alternatives.map(r=>r.id)}
-    })
+    api.get<{Params:{branch:string}}>('/chats/:branch',async(req):Promise<View>=>chatView(app,repo,req.params.branch,session(req).owner))
     function inspectionSettings(){
       const catalog=profiles?.catalog()
       const connection=catalog?.profiles.find(item=>item.id===catalog.selected)
