@@ -218,7 +218,7 @@ export function compileBound(request:Request):BoundResult {
   }
   const messages:Message[]=[]
   const units:BudgetUnit[]=[]
-  const historyUnits=historyBudgetUnits(history,request.historyIds??[])
+  const historyUnits=historyBudgetUnits(history,request.historyIds??[],request.budgetConfig?.longCampaign)
   function unit(line:BoundTrace):BudgetUnit{
     const module=line.module?definitions.get(line.module)?.module:undefined
     const slot=line.source
@@ -295,7 +295,7 @@ export function compileBound(request:Request):BoundResult {
     if(!positions.length)line.reason='budget'
   }
   if(!budget.messages.length)report('empty-prompt','blocked')
-  const rawMessageCountExceeded=messages.length>requestMessageLimit
+  const rawMessageCountExceeded=!request.budgetConfig?.longCampaign&&messages.length>requestMessageLimit
   if(rawMessageCountExceeded||exceedsMessageLimit(budget.messages))report('message-limit','blocked')
   if(![contextLimit,output,margin].every(value=>Number.isSafeInteger(value)&&value>=0))report('invalid-budget','blocked')
   const assessment=budget.ledger.assessment!

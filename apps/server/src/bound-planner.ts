@@ -14,6 +14,7 @@ export type PlanSettings={
   readonly generation:JsonRecord;readonly model?:ModelProfileReference;readonly inputCeiling?:number;readonly maxOutput?:number
   readonly margin?:number;readonly budgetConfig?:BudgetConfig;readonly effective?:EffectiveModel;readonly wireProfile?:Connection
   readonly problems?:readonly string[];readonly resolve?:(context:Inputs)=>PlanSettings
+  readonly previewBudgetOverride?:true
 }
 export function modelArtifact(settings:PlanSettings,ledger:BudgetLedger,digest:string,configuration:string){
   const result:{effectiveModel?:EffectiveModel;modelPlan?:ModelPlanProvenance}={}

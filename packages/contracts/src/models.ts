@@ -39,7 +39,7 @@ export const modelFields=z.strictObject({
 export const saveModel=z.strictObject({id:z.uuid(),expected:z.uuid().nullable(),fields:modelFields})
 export const sessionModel=z.strictObject({
   profile:modelReference.optional(),output:z.int().min(1).max(131072).optional(),budget:contextBudget.optional(),
-  usePreset:z.boolean().optional(),temperature:z.number().min(0).max(2).optional()
+  usePreset:z.boolean().optional(),temperature:z.number().min(0).max(2).optional(),longCampaign:contextBudget.pick({protect:true}).optional()
 })
 export const bindSessionModel=z.strictObject({branch:z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),
   configuration:z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),model:sessionModel.nullable()})

@@ -95,7 +95,7 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
   const input=()=>counter.input(projected.result.map(item=>item.message))
   let total=input()
   const additive=counter.additive&&projection.consecutive!=='merge'
-  const priorities=policy.kind==='history-priority'?['history'] as const:policy.kind==='adaptive'?policy.priorities:[]
+  const priorities=config.longCampaign||policy.kind==='history-priority'?['history'] as const:policy.kind==='adaptive'?policy.priorities:[]
   const reasons:Record<BudgetCategory,string>={history:'oldest-eligible-turn',lorebook:'optional-lorebook',
     examples:'optional-examples','optional-modules':'optional-module'}
   for(const category of priorities){
@@ -116,7 +116,8 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
   }
   if(additive&&omitted.size){projected=project(selected());total=input()}
   const cost:BudgetLedger['costs']={protocol:0,modules:0,character:0,persona:0,lorebook:0,state:0,history:0,overhead:0}
-  const required=(unit:BudgetUnit)=>!unit.optional||unit.locked||protectedGroups.has(unit.group??'')
+  const required=(unit:BudgetUnit)=>!unit.optional||unit.locked||protectedGroups.has(unit.group??'')||
+    !!config.longCampaign&&unit.optional!=='history'
   let requiredContentTokens=0
   for(const item of projected.result){
     let remaining=counter.output(item.message.content)
@@ -134,12 +135,17 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
   const memory=retained.find(item=>item.unit.id===manualMemoryId)
   const assessment=assessBudget(limits,reasoning,total,{requiredContentTokens,retainedBlocks:retained.length,
     prunedBlocks:removed.length,manualMemoryTokens:memory?counter.message(memory.message):0})
-  if(assessment.blocker)assessment.requiredInput=counter.input(project(retained.filter(item=>required(item.unit))).result.map(item=>item.message))
+  if(assessment.blocker||config.longCampaign)assessment.requiredInput=counter.input(project(retained.filter(item=>required(item.unit))).result.map(item=>item.message))
   const overflow=!outputReserved||total>inputLimit
   const chosen=projected.result.map(item=>item.message)
   const ledger:BudgetLedger={policy:policy.kind,contextLimit:limits.contextLimit,output:limits.output,margin:limits.margin,reasoning,
     input:total,remaining:inputLimit-total,inputLimit,compiled:counter.input(messages),projected:total,counter:counter.id,uncertainty,
     costs:cost,removed,excluded:[],transformations:projected.transformations,overflow,outputReserved,assessment}
+  if(config.longCampaign){
+    const present=new Set(indexed.flatMap(({unit})=>unit.category==='history'&&unit.group?[unit.group]:[]))
+    const pruned=new Set(removed.flatMap(row=>row.category==='history'&&row.group?[row.group]:[]))
+    ledger.historyTurns={total:present.size,included:present.size-pruned.size,removed:pruned.size,minimumRecent:policy.protect}
+  }
   const positions=new Map<number,number>()
   projected.result.forEach((item,index)=>{for(const old of item.index)positions.set(old,index)})
   const source=(unit:BudgetUnit)=>({id:unit.id,trace:unit.trace??unit.id,category:unit.category,...(unit.group?{group:unit.group}:{})})
@@ -153,7 +159,27 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
     }}
 }
 
-export function historyBudgetUnits(messages:readonly Message[],ids:readonly string[]):BudgetUnit[]{
+export function historyBudgetUnits(messages:readonly Message[],ids:readonly string[],longCampaign?:true):BudgetUnit[]{
+  if(longCampaign){
+    const units:BudgetUnit[]=messages.map((_,index)=>({id:ids[index]??'history/'+index,category:'history'}))
+    // Only an unambiguous, complete user/assistant pair may be pruned. Keep orphaned
+    // openings, incomplete turns, and unusual imported groups out of the pruning pool.
+    let start=-1
+    const endTurn=(end:number)=>{
+      if(start<0)return
+      const group=units[start]!.id
+      const complete=end===start+2&&messages[start+1]?.role==='assistant'
+      for(let index=start;index<end;index++){
+        const unit=units[index]!
+        unit.group=group
+        if(complete)unit.optional='history'
+        if(index===messages.length-1&&messages[index]?.role==='user')unit.locked=true
+      }
+    }
+    for(let index=0;index<messages.length;index++)if(messages[index]!.role==='user'){endTurn(index);start=index}
+    endTurn(messages.length)
+    return units
+  }
   let current='prelude'
   return messages.map((message,index)=>{
     const id=ids[index]??'history/'+index

@@ -58,6 +58,8 @@ export default function ModelProfiles({t,view,catalog,applyCatalog,changed}:{
   const [temperature,setTemperature]=useState('')
   const [usePreset,setUsePreset]=useState(false)
   const [sessionBudget,setSessionBudget]=useState<Budget>()
+  const [longCampaign,setLongCampaign]=useState(false)
+  const [campaignProtect,setCampaignProtect]=useState(2)
   const connection=catalog.profiles.find(item=>item.id===catalog.selected)
   const canOverride=!!(assignment||connection?.modelProfile)
   const refresh=()=>api<Models>('model-profiles').then(setList)
@@ -66,6 +68,8 @@ export default function ModelProfiles({t,view,catalog,applyCatalog,changed}:{
     setAssignment(view?.model?.profile?.revision??'')
     setOutput(view?.model?.output?.toString()??'');setTemperature(view?.model?.temperature?.toString()??'')
     setUsePreset(!!view?.model?.usePreset);setSessionBudget(view?.model?.budget)
+    setLongCampaign(!!view?.model?.longCampaign)
+    setCampaignProtect(view?.model?.longCampaign?.protect??2)
   },[view?.session?.configuration.id])
   function update<K extends keyof ModelFields>(key:K,value:ModelFields[K]){
     setFields(prev=>prev?{...prev,[key]:value}:prev)
@@ -96,8 +100,10 @@ export default function ModelProfiles({t,view,catalog,applyCatalog,changed}:{
     if(!view?.session)return
     const item=list.revisions.find(row=>row.revision===assignment)
     const profile=item?{id:item.id,revision:item.revision}:undefined
-    const model=clear?null:{profile,output:output?Number(output):undefined,budget:sessionBudget,usePreset,
-      temperature:temperature?Number(temperature):undefined}
+    const model=clear||!canOverride&&!longCampaign?null:{profile,output:canOverride&&output?Number(output):undefined,
+      budget:canOverride?sessionBudget:undefined,
+      usePreset:canOverride&&usePreset,temperature:canOverride&&temperature?Number(temperature):undefined,
+      ...(longCampaign?{longCampaign:{protect:campaignProtect}}:{})}
     void perform(async()=>{
       await api('model-profiles/bind',{branch:view.guard.branch,configuration:view.session!.configuration.id,model})
       changed();setStatus(t('Session configuration saved.','Configuração da sessão salva.'))
@@ -207,13 +213,19 @@ export default function ModelProfiles({t,view,catalog,applyCatalog,changed}:{
         {canOverride&&<><label>{t('Session output override','Limite de saída da sessão')}<input type="number" min={1} max={131072} value={output} onChange={e=>setOutput(e.target.value)}/></label>
         <label>{t('Session temperature override','Temperatura da sessão')}<input type="number" min={0} max={2} step=".01" value={temperature} onChange={e=>setTemperature(e.target.value)}/></label></>}
       </div>
+      <div className="toggles"><label><input type="checkbox" checked={longCampaign} onChange={e=>setLongCampaign(e.target.checked)}/>
+        {t('Long campaign profile','Perfil de campanha longa')}</label></div>
+      {longCampaign&&<><label>{t('Protected recent turns','Turnos recentes protegidos')}<input type="number" min={1} max={50}
+        value={campaignProtect} onChange={e=>setCampaignProtect(Number(e.target.value))}/></label>
+        <p>{t('History Priority removes only old complete turns from the prompt. It does not delete chat history or guarantee recall.',
+          'A Prioridade para histórico só retira do prompt turnos antigos completos. Isso não apaga o histórico nem garante lembrança futura.')}</p></>}
       {canOverride&&<><div className="toggles"><label><input type="checkbox" checked={usePreset} onChange={e=>setUsePreset(e.target.checked)}/>
         {t('Allow preset values to fill unset defaults','Permitir que o preset preencha padrões indefinidos')}</label>
-        <label><input type="checkbox" checked={!!sessionBudget} onChange={e=>setSessionBudget(e.target.checked?modelDefaults().budget:undefined)}/>
-          {t('Override session budget policy','Alterar a política de orçamento da sessão')}</label></div>
-      {sessionBudget&&<BudgetChoice value={sessionBudget} change={setSessionBudget} t={t}/>}</>}
+        {!longCampaign&&<label><input type="checkbox" checked={!!sessionBudget} onChange={e=>setSessionBudget(e.target.checked?modelDefaults().budget:undefined)}/>
+          {t('Override session budget policy','Alterar a política de orçamento da sessão')}</label>}</div>
+      {!longCampaign&&sessionBudget&&<BudgetChoice value={sessionBudget} change={setSessionBudget} t={t}/>}</>}
       <div className="modelAssignmentActions">
-        <button className="outline" type="button" disabled={busy||!assignment&&!connection?.modelProfile}
+        <button className="outline" type="button" disabled={busy||!canOverride&&!longCampaign&&!view.model?.longCampaign}
           onClick={()=>bindSession()}>{t('Apply to current session','Aplicar à sessão atual')}</button>
         <button className="outline" type="button" disabled={busy||!view.model} onClick={()=>bindSession(true)}>{t('Clear session override','Limpar ajuste da sessão')}</button>
       </div></>:<p>{t('Open a session to configure its model override.','Abra uma sessão para configurar seu modelo.')}</p>}

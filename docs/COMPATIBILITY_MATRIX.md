@@ -40,6 +40,12 @@ The V2 JSON rules follow the [V2 specification](https://github.com/malfoyslastna
 
 ## Phase 3 reference boundary
 
+### Long campaign context profile (VFI-003-R3)
+
+In Settings → Model Profiles → Session override, enable Long campaign profile, set the minimum recent complete turns (1–50), and apply it to the current session. No model profile or extra provider is required. The session stores the opt-in in a new immutable configuration revision and reuses the History Priority policy without overwriting any pre-existing budget policy. Turning it off restores the session or model policy that would otherwise apply. This does not change provider limits, reservations, or token estimation.
+
+The opt-in removes only the oldest complete user/assistant pairs when input would exceed the effective budget. It preserves the greeting, current input, locked Continue prefix, recent complete turns, and unmatched or ambiguous imported groups. The existing Lorebook selection still runs against canonical sources, and selected lore is not reduced by this history policy. Persona, card, instructions, protocol and eligible manual memory remain protected. If the retained plan does not fit, generation is blocked. The Inspector counts user-led turns on the selected prompt path (including a current input where applicable) and labels what was removed from the plan, not from storage. Pruning is not memory retrieval and does not guarantee future recall.
+
 ### Card identity placeholders (VFI-003-R2)
 
 Before budgeting, both planners substitute only `{{user}}` and `{{char}}` in eligible descriptions, personalities, scenarios, example dialogue and card greetings. They use the compilation's pinned character and persona names. Explicit no-persona uses the existing “the user” label, while an unresolved legacy binding retains its legacy fallback. The chosen original or alternate greeting stays pinned as source text. The read API and both planners use the same server projection. On a character change, the projected opening's speaker and placeholders use the character and persona of the configuration being read or compiled; the opening source and the speakers and text of accepted messages do not change. An empty opening stays empty, and an imported chat transcript is already history, not a greeting template. The preset's narrower Impersonate projection is unchanged.

@@ -9,13 +9,13 @@ export type ModelRef={id:string;revision:string}
 export type BudgetCategory='history'|'lorebook'|'examples'|'optional-modules'
 export type BudgetPolicy={kind:'strict'|'history-priority'|'adaptive';protect:number;priorities:BudgetCategory[]}
 export type SessionModel={profile?:ModelRef|undefined;output?:number|undefined;budget?:BudgetPolicy|undefined;
-  usePreset?:boolean|undefined;temperature?:number|undefined}
+  usePreset?:boolean|undefined;temperature?:number|undefined;longCampaign?:{protect:number}|undefined}
 export type ProjectionPolicy={
   roles:WireRole[];system:'allow'|'leading-only';consecutive:'allow'|'block'|'merge';
   normalization:'exact'|'system-as-developer';continuation:'allow'|'block'
 }
 export type BudgetConfig={
-  policy:BudgetPolicy;projection:ProjectionPolicy;reasoning:number;uncertainty:string
+  policy:BudgetPolicy;projection:ProjectionPolicy;reasoning:number;uncertainty:string;longCampaign?:true
 }
 export type BudgetCost='protocol'|'modules'|'character'|'persona'|'lorebook'|'state'|'history'|'overhead'
 export type BudgetBlocker='context-overflow'|'input-ceiling-overflow'|'output-reservation-overflow'
@@ -32,6 +32,7 @@ export type BudgetLedger={
   excluded:{id:string;reason:string;cost:number}[];
   transformations:{kind:string;positions:number[]}[];
   overflow:boolean;outputReserved:boolean;assessment?:BudgetAssessment
+  historyTurns?:{total:number;included:number;removed:number;minimumRecent:number}
 }
 export type EffectiveModel={
   profile:ModelRef;label:string;evidence:'configured'|'verified-local';evidenceNote:string;settings:JsonRecord;

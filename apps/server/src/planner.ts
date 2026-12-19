@@ -2,13 +2,18 @@ import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
-import { allocateBudget,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import { allocateBudget,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {identityNames,projectIdentity,projectOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
 export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings) {
   settings=settings?.resolve?.(context)??settings
+  const longCampaign=context.configuration?.model?.longCampaign
+  if(longCampaign&&!settings?.previewBudgetOverride){
+    const base=settings??{contextLimit,output,estimator,generation:{}}
+    settings={...base,budgetConfig:{...(base.budgetConfig??strictBudget),policy:{kind:'history-priority',...longCampaign,priorities:[]},longCampaign:true}}
+  }
   if(context.configuration?.preset)return boundPlan(context,settings??{contextLimit,output,estimator,generation:{}})
   const cast=project(context.actor)
   const names=identityNames(context,cast)
@@ -106,7 +111,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const length=context.history.length+Number(!!context.prefix)
   // Adaptive trimming can remove whole turns. Only target boundaries guaranteed to survive it.
   const policy=actual?.budgetConfig?.policy
-  const mayTrim=policy&&(policy.kind==='history-priority'||policy.kind==='adaptive'&&policy.priorities.includes('history'))
+  const mayTrim=!actual?.budgetConfig?.longCampaign&&policy&&(policy.kind==='history-priority'||policy.kind==='adaptive'&&policy.priorities.includes('history'))
   const protectedDepth=mayTrim?Math.min(length,policy.protect+Number(!!context.prefix)):length
   const loreNotices=loreHistoryDiagnostics(context,runtime?.historyLimited)
   const literal=runtime?.blocks.filter(item=>!mayTrim||(item.placement.depth??0)<=protectedDepth)
@@ -119,7 +124,8 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       inputCeilingPruning:runtime?'always':'with-manual-memory'}),
     ...(settings?.maxOutput===undefined?{}:{maxOutput:settings.maxOutput})})
   if(actual){
-    const historyUnits=historyBudgetUnits(context.history.map(row=>({role:row.role,content:row.text})),context.history.map(row=>'turn/'+row.id))
+    const historyUnits=historyBudgetUnits(context.history.map(row=>({role:row.role,content:row.text})),context.history.map(row=>'turn/'+row.id),
+      actual.budgetConfig?.longCampaign)
     const rows=new Map(historyUnits.map(row=>[row.id,row]))
     const units:BudgetUnit[]=result.trace.filter(row=>row.position!==null).sort((a,b)=>a.position!-b.position!).map(row=>{
       const id=row.id
