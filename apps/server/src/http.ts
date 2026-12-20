@@ -30,7 +30,9 @@ import {PersonaService} from './personas.ts'
 import {CharacterLibraryService} from './characters.ts'
 import {CharacterAssets} from './character-assets.ts'
 import { Profiles } from './profiles.ts'
-import { deleteCredential,storeCredential } from './vault.ts'
+import { DesktopVault } from './desktop-vault.ts'
+import { DesktopGrantStore } from './access.ts'
+import type { CredentialVault,GrantStore } from './platform.ts'
 import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
 import {ShadowMemory} from './memory-shadow.ts'
@@ -46,7 +48,7 @@ import {Routes,StatusReply,type EventSink,type HostRequest} from './host-routes.
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
-  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean}={}) {
+  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore}={}) {
   const profiles=dataRoot ? new Profiles(dataRoot) : undefined
   const assets=dataRoot?new CharacterAssets(dataRoot):undefined
   const library=assets?CharacterLibraryService.open(repo,id=>assets.has(id)):null
@@ -85,8 +87,9 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const chronicles=new ChronicleService(app,id=>!!assets?.has(id),id=>!!profiles?.catalog().profiles.some(p=>p.id===id))
   if(Object.values(initial.stories).some(story=>!initial.sessions[story.id]))
     repo.write(state=>{for(const story of Object.values(state.stories))adoptChronicle(state,story)})
-  const live=profiles && dataRoot ? new LiveReviews(dataRoot,profiles,app,gateway,Date.now,models,tokenizers) : undefined
-  const access=dataRoot && profiles?new OwnerAccess(dataRoot,profiles):undefined
+  const vault=options.vault??(dataRoot?new DesktopVault(dataRoot):undefined)
+  const live=profiles && dataRoot && vault ? new LiveReviews(dataRoot,profiles,app,gateway,Date.now,models,tokenizers,vault) : undefined
+  const access=dataRoot && profiles && vault?new OwnerAccess(dataRoot,profiles,Date.now,options.grants??new DesktopGrantStore(dataRoot),vault):undefined
   const server = Fastify({logger:false,bodyLimit:48*1024,requestTimeout:15000})
   server.addContentTypeParser('application/octet-stream',{parseAs:'buffer'},(_req,body,done)=>done(null,body))
   let code = secret()
@@ -110,7 +113,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const active = new Map<string,{controller:AbortController;owner:string}>()
   let checkingConnection=0
   const grammar=dataRoot&&profiles&&live?new GrammarService(dataRoot,profiles,repo,gateway,
-    ()=>!!active.size||live.awaitingApproval||!!checkingConnection,models,tokenizers):undefined
+    ()=>!!active.size||live.awaitingApproval||!!checkingConnection,models,tokenizers,Date.now,vault):undefined
   const session = (req:FastifyRequest) => {
     const token=req.headers.cookie?.match(/(?:^|;\s*)ot=([a-f0-9]{48})(?:;|$)/)?.[1]
     const s=token && sessions.get(token)
@@ -230,8 +233,8 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
           ensure(!active.size,'authorization-required')
           live.clear();lastPlans.clear();access.revoke('credential-changed')
         }
-        if(change.operation==='save')storeCredential(dataRoot,profile,change.key)
-        else deleteCredential(dataRoot,profile)
+        if(change.operation==='save')await vault!.store(profile,change.key)
+        else await vault!.remove(profile)
         return profiles.catalog()
       })
       routes.post('/live/dismiss',async req=>{live.dismiss(req.session().owner,req.body);return {closed:true}})
