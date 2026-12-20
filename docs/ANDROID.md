@@ -11,17 +11,50 @@ What ties the host to Node and Windows today (`apps/server`, about 6,000 lines i
 | Concern | Desktop today | Android target |
 |---|---|---|
 | Transport | Fastify on 127.0.0.1, pairing link, cookie + CSRF | In-app dispatcher: `api()`/`stream()` call route handlers directly; no open port |
-| Storage | `node:sqlite` (`DatabaseSync`), JSON files via `node:fs` | WASM SQLite on OPFS in a dedicated worker (synchronous access handles); a small file-store interface for JSON documents |
+| Storage | `node:sqlite` (`DatabaseSync`), JSON files via `node:fs` | WASM SQLite on OPFS (SAH pool VFS) in a dedicated worker, synchronous like today; a small file-store interface for JSON documents |
 | Credentials | Windows DPAPI through PowerShell (`vault.ts`, `access.ts`) | Android Keystore through a native plugin; same "bound to destination" rule |
-| Provider calls | Node `fetch` | Native HTTP through the app shell (avoids browser CORS limits), still only to the configured destination |
+| Provider calls | Node `fetch` | Small native streaming plugin (not `CapacitorHttp`, which buffers) inside a foreground service while generating, still only to the configured destination |
 | Regex display isolation | Restricted child Node process with `--permission` and a 2 s deadline | Dedicated worker with no network or storage access, terminated at the deadline |
 | Images | `sharp` (card PNG decode/encode, avatars) | Canvas / `createImageBitmap` in the app, same size and format limits |
 | Hashing / IDs | `node:crypto` (`createHash`, `randomUUID`, `randomBytes`) | Web Crypto (`crypto.subtle`, `crypto.randomUUID`, `getRandomValues`) |
 
+## Feasibility spike (2026-12-19)
+
+A throwaway Capacitor 9.2.0 app (not committed) ran on the Android 17 emulator (API 37, WebView 145) against a local mock of an OpenAI-style SSE endpoint. Real provider CORS was checked with credential-free preflight requests only.
+
+| Question | Result |
+|---|---|
+| SQLite WASM on OPFS (`@sqlite.org/sqlite-wasm` 3.55.0, SAH pool VFS) | Works with the synchronous API in a worker. 5,000 messages of about 1.5 KB inserted in one transaction in 0.3–0.8 s; 50 reads of 100 rows in 53–80 ms; 10,000 messages = 15.8 MB. WAL is not available in this VFS; rollback journal is used. |
+| Data survives restart and reinstall (`install -r`) | Yes: the second run opened with the 5,000 rows from the first. |
+| App killed in the middle of a write | Worker terminated before commit: the 500 uncommitted rows were rolled back and `quick_check` was `ok`. |
+| Streaming with WebView `fetch` | Incremental (30 tokens spread over 6.1 s, first after 230 ms). Abort closes the server connection after 5 tokens. Only works for providers that allow CORS. |
+| Streaming with a native plugin (about 90 lines of Java, `HttpURLConnection`) | Incremental with the same timing, ignores CORS, and cancel closes the server connection. Capacitor's built-in `CapacitorHttp` buffers whole responses and is not suitable for generation. |
+| Provider CORS (preflight from `https://localhost`) | Allowed: OpenRouter, OpenAI, Gemini, DeepSeek, Mistral, Groq. Refused: NVIDIA NIM (no `Access-Control-Allow-Origin`), Anthropic (needs its direct-browser header). The native plugin is therefore required, and is the single path for all providers. |
+| Regex isolation | Blob worker terminated at the 2 s deadline on catastrophic backtracking; cold start about 13 ms. The blob worker inherits the page CSP: a URL outside `connect-src` was refused. With all provider traffic native, the app CSP can deny every network connection from web code. |
+| Screen off 15 s, then app in background 15 s, during a 60 s stream (emulator) | Both transports delivered all 60 tokens with no gap; JS timers kept running. The emulator does not reproduce vendor freezing; see the real device below. |
+
+### Real device: Samsung Galaxy A56 (Android 17, One UI, WebView 159)
+
+The short tests matched the emulator: SQLite open in 361 ms, 5,000 messages inserted in 318 ms, rollback after a kill with `quick_check` ok, incremental streaming and cancellation on both transports, the 2 s regex deadline and CSP inheritance.
+
+Screen locked and app in background are different on a real Samsung:
+
+| Run | Result |
+|---|---|
+| Without a foreground service: 150 s stream, screen off 60 s, then background 60 s | Samsung's app freezer (FreeCess) froze the whole process, including the native thread. The stream never completed: the native request failed with a read timeout after the app returned, and the fetch stream never finished. JS was paused while the lock screen showed. |
+| With a `dataSync` foreground service started for the generation (ongoing "Generating reply…" notification) | Both transports received all 150 tokens with the screen off and the app in background. JS timers were still suspended for about 65 s, but native reading continued and events were delivered when JS resumed. |
+
+Consequences for the product:
+- A generation in progress runs inside a foreground service with a visible notification, started when the request starts and stopped when it ends or is cancelled. Android 13+ needs notification permission for the notification to appear; the service works either way.
+- Stream reading and accumulation stay native, so the text keeps arriving while JS is paused; the UI catches up when it resumes.
+- If the process is still killed (low memory, user swipes the app away), the generation is treated as cancelled: no partial message is accepted, and the owner can retry or continue.
+
+Still open: a large real campaign size; Keystore plugin choice. Stage 1 keeps the synchronous repository contract.
+
 ## Stages
 
 1. **Host interfaces (no visible change).** Introduce interfaces for storage, file store, credential vault, outbound HTTP, regex sandbox, image codec and crypto. Move the route handlers out of Fastify registration into framework-free handlers (`(session, body) → reply | stream`). The Fastify server becomes the Windows adapter of those handlers. New domain logic goes into the engine packages, not into `apps/server`.
-2. **Android proof of concept.** App shell (Capacitor, pending dependency approval) with the existing React UI, an in-app dispatcher and the Android adapters. Scope: connect OpenRouter or NIM, chat with streaming, characters with card import, lorebooks, personas. Validated on a real device.
+2. **Android proof of concept.** App shell (Capacitor, approved for the spike; product use still needs approval) with the existing React UI, an in-app dispatcher and the Android adapters. Scope: connect OpenRouter or NIM, chat with streaming, characters with card import, lorebooks, personas. Validated on a real device.
 3. **Parity.** The remaining features in Settings, Inspector, Regex Studio, memory and Studio panels; backup export/import between phone and PC; device tests in CI where possible.
 
 ## Known differences
