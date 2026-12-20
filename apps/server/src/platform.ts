@@ -23,3 +23,15 @@ export interface GrantStore{
   save(data:Uint8Array):void
   clear():void
 }
+
+/** Small named documents in the data folder (preferences, connections, markers). Names are plain file names. */
+export interface DocumentStore{
+  /** UTF-8 text, or null when absent. */
+  read(name:string):string|null
+  /** Atomically replaces the document; owner-only. */
+  write(name:string,text:string):void
+  /** Creates the document; throws if it already exists. */
+  create(name:string,text:string):void
+  exists(name:string):boolean
+  remove(name:string):void
+}

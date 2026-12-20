@@ -5,12 +5,12 @@ import { join } from 'node:path'
 import { accessScope,activation,operations,type Access,type AccessReason,type AccessState,type Catalog } from '@tavern/contracts'
 import { ensure } from '@tavern/core'
 import { hash } from './index.ts'
-import type { Profiles } from './profiles.ts'
+import { restrictedRoot,type Profiles } from './profiles.ts'
 import { powershell } from './vault.ts'
-import { DesktopVault } from './desktop-vault.ts'
 import type { CredentialVault,GrantStore } from './platform.ts'
 
 type Saved=Catalog['profiles'][number]
+const pauseFile='live-access.paused'
 type Stored={scope:Access;binding:string;profileHash?:string;standing?:true}
 // Owner-chosen limits must never silently widen into unlimited standing access.
 const limitedScope=(s:Access)=>s.requests!==null||s.tokens!==null||s.minutes!==null||operations.some(op=>!s.operations.includes(op))
@@ -45,15 +45,13 @@ export class OwnerAccess {
   private paused=false
   // Holds no secret. While present, a restart never brings back unlimited standing access on its own:
   // it records an explicit disconnect, or owner-chosen limits that must not widen after a restart.
-  private pauseFile:string
   private restricted:boolean
   constructor(private root:string,private profiles:Profiles,private now=Date.now,
-    private grants:GrantStore=new DesktopGrantStore(root),private vault:CredentialVault=new DesktopVault(root)) {
-    this.pauseFile=join(root,'live-access.paused')
-    if(existsSync(this.pauseFile)){this.paused=true;this.reason='revoked'}
-    this.restricted=['owner-validation.json','owner-validation.lock','first-nim-attempt.lock','second-nim-streaming.lock']
-      .some(name=>existsSync(join(root,name)))
+    private grants:GrantStore=new DesktopGrantStore(root),private vault:CredentialVault=profiles.vault) {
+    if(this.documents.exists(pauseFile)){this.paused=true;this.reason='revoked'}
+    this.restricted=restrictedRoot(this.documents)
   }
+  private get documents(){return this.profiles.documents}
   private selected(){
     const c=this.profiles.catalog()
     return c.profiles.find(p=>p.id===c.selected)
@@ -120,8 +118,8 @@ export class OwnerAccess {
   }
   private pause(persist:boolean){
     this.paused=persist
-    if(persist)writeFileSync(this.pauseFile,'',{mode:0o600})
-    else if(existsSync(this.pauseFile))unlinkSync(this.pauseFile)
+    if(persist)this.documents.write(pauseFile,'')
+    else this.documents.remove(pauseFile)
   }
   private profileHash({credentialRef,provisioned,...profile}:Saved){return hash(profile)}
   describe(owner:string):AccessState {
@@ -141,7 +139,7 @@ export class OwnerAccess {
     ensure(settings.tokens===null||settings.tokens>p.maxOutput,'context-overflow')
     this.revoke();this.pause(false)
     // A grant with limits keeps the marker so that a restart pauses instead of falling back to unlimited access.
-    if(limitedScope({...settings,consent,version:'',profileId:'',expires:null,remaining:null,available:null}))writeFileSync(this.pauseFile,'',{mode:0o600})
+    if(limitedScope({...settings,consent,version:'',profileId:'',expires:null,remaining:null,available:null}))this.documents.write(pauseFile,'')
     const scope={...settings,consent,version:randomUUID(),profileId:p.id,expires:settings.minutes===null?null:this.now()+settings.minutes*60000,
       remaining:settings.requests,available:settings.tokens}
     this.save({scope,binding:this.binding(p),profileHash:this.profileHash(p)})

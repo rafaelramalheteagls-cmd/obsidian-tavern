@@ -1,14 +1,12 @@
 import type { Connection } from '@tavern/contracts'
 import { ProductionGateway,isWritingOperation,type Permit } from '@tavern/provider-gateway'
 import { ensure,type TokenEstimator } from '@tavern/core'
-import { Profiles } from './profiles.ts'
-import { DesktopVault } from './desktop-vault.ts'
+import type { Profiles } from './profiles.ts'
 import type { CredentialVault } from './platform.ts'
 
 // Only the host can mint a permit after consuming a reviewed operation.
-export function production(root:string,permit:Permit,check?:(p:Connection)=>void,effective?:Connection,counter?:TokenEstimator,
-  vault:CredentialVault=new DesktopVault(root)) {
-  const profiles=new Profiles(root)
+export function production(profiles:Profiles,permit:Permit,check?:(p:Connection)=>void,effective?:Connection,counter?:TokenEstimator,
+  vault:CredentialVault=profiles.vault) {
   const selected=()=>{
     const catalog=profiles.catalog()
     const p=catalog.profiles.find(p=>p.id===catalog.selected)
@@ -29,9 +27,8 @@ export function production(root:string,permit:Permit,check?:(p:Connection)=>void
 
 // A separate constructor keeps the selected-profile rule above unconditional.
 // Recheck even keyless bindings and recheck after DNS before opening a socket.
-export function productionGrammar(root:string,permit:import('@tavern/provider-gateway').GrammarPermit,
-  effective:Connection,verify:()=>void,counter:TokenEstimator,vault:CredentialVault=new DesktopVault(root)){
-  const profiles=new Profiles(root)
+export function productionGrammar(profiles:Profiles,permit:import('@tavern/provider-gateway').GrammarPermit,
+  effective:Connection,verify:()=>void,counter:TokenEstimator,vault:CredentialVault=profiles.vault){
   const saved=()=>{
     ensure(isWritingOperation(permit.operation)&&permit.expires>Date.now()&&permit.bodyHash,'authorization-required')
     const profile=profiles.catalog().profiles.find(item=>item.id===permit.profileId)
