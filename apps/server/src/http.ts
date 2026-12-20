@@ -43,6 +43,7 @@ import {engineRoutes} from './routes-engine.ts'
 import {libraryRoutes} from './routes-library.ts'
 import {lorebookRoutes} from './routes-lorebooks.ts'
 import {mountRoutes} from './fastify-routes.ts'
+import {Routes} from './host-routes.ts'
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
@@ -156,11 +157,13 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       if(req.method==='POST')for(const s of sessions.values())s.display.check()
     })
     api.get('/session',async req=>({csrf:session(req).csrf}))
+    // Host-neutral routes; mounted below, after the hooks of this scope.
+    const routes=new Routes<Session>()
     if(lorebooks)await mountRoutes(api,lorebookRoutes<Session>(lorebooks),session)
     if(engine)await mountRoutes(api,engineRoutes<Session>(engine),session)
     if(workspacePath){
-      api.get('/workspace/preferences',async()=>workspace)
-      api.post('/workspace/preferences',async req=>{
+      routes.get('/workspace/preferences',async()=>workspace)
+      routes.post('/workspace/preferences',async req=>{
         const next=workspacePreferences.parse(req.body)
         // Legacy full-preference writes omit fields they cannot manage.
         if(!next.appearance&&workspace?.appearance)next.appearance=workspace.appearance
@@ -186,16 +189,11 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       return {csrf}
     })
     if(grammar){
-      api.post('/writing/grammar/review',async req=>grammar.review(session(req),req.body))
-      api.post('/writing/grammar/cancel',async req=>grammar.cancel(session(req),req.body))
-      api.post('/writing/grammar/confirm',async(req,res)=>{
-        const connection=new AbortController()
-        const disconnect=()=>connection.abort()
-        res.raw.once('close',disconnect)
-        try{
-          ensure(!res.raw.destroyed,'forbidden')
-          return await grammar.confirm(session(req),req.body,connection.signal)
-        }finally{res.raw.removeListener('close',disconnect)}
+      routes.post('/writing/grammar/review',async req=>grammar.review(req.session(),req.body))
+      routes.post('/writing/grammar/cancel',async req=>grammar.cancel(req.session(),req.body))
+      routes.post('/writing/grammar/confirm',async req=>{
+        ensure(!req.signal.aborted,'forbidden')
+        return await grammar.confirm(req.session(),req.body,req.signal)
       })
       api.addHook('preHandler',async req=>{
         const path=req.url.split('?')[0]!
@@ -207,23 +205,23 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       })
     }
     if(profiles && live && access && dataRoot) {
-      api.get('/access/status',async req=>access.describe(session(req).owner))
-      api.get('/access',async req=>access.status(session(req).owner))
-      api.post('/access',async req=>{
+      routes.get('/access/status',async req=>access.describe(req.session().owner))
+      routes.get('/access',async req=>access.status(req.session().owner))
+      routes.post('/access',async req=>{
         ensure(!active.size,'authorization-required')
         live.clear()
-        return access.activate(session(req).owner,req.body)
+        return access.activate(req.session().owner,req.body)
       })
-      api.post('/access/revoke',async req=>{
-        const owner=session(req).owner
+      routes.post('/access/revoke',async req=>{
+        const owner=req.session().owner
         access.revoke();live.clear()
         for(const [id,task] of active)if(task.owner===owner){task.controller.abort();app.cancel(owner,id)}
         return {revoked:true}
       })
-      api.get('/connections',async()=>profiles.catalog())
-      api.post('/connections',async req=>{live.clear();lastPlans.clear();access.revoke('profile-changed');return profiles.save(req.body)})
-      api.post('/connections/select',async req=>{live.clear();lastPlans.clear();access.revoke('profile-changed');return profiles.select(id.parse(req.body))})
-      api.post('/connections/credential',{bodyLimit:8*1024},async req=>{
+      routes.get('/connections',async()=>profiles.catalog())
+      routes.post('/connections',async req=>{live.clear();lastPlans.clear();access.revoke('profile-changed');return profiles.save(req.body)})
+      routes.post('/connections/select',async req=>{live.clear();lastPlans.clear();access.revoke('profile-changed');return profiles.select(id.parse(req.body))})
+      routes.post('/connections/credential',{bodyLimit:8*1024},async req=>{
         const change=credentialChange.parse(req.body)
         const catalog=profiles.catalog()
         const profile=catalog.profiles.find(item=>item.id===change.profileId)
@@ -237,30 +235,30 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         else deleteCredential(dataRoot,profile)
         return profiles.catalog()
       })
-      api.post('/live/dismiss',async req=>{live.dismiss(session(req).owner,req.body);return {closed:true}})
-      api.post('/live/review',async req=>live.review(session(req).owner,req.body))
-      api.post('/live/models/review',async req=>live.models(session(req).owner,id.parse(req.body)))
-      api.post('/live/models/confirm',async req=>{
-        const {gateway}=live.consume(session(req).owner,req.body,'models')
+      routes.post('/live/dismiss',async req=>{live.dismiss(req.session().owner,req.body);return {closed:true}})
+      routes.post('/live/review',async req=>live.review(req.session().owner,req.body))
+      routes.post('/live/models/review',async req=>live.models(req.session().owner,id.parse(req.body)))
+      routes.post('/live/models/confirm',async req=>{
+        const {gateway}=live.consume(req.session().owner,req.body,'models')
         checkingConnection++
         try{return await gateway.discoverModels(new AbortController().signal)}finally{checkingConnection--}
       })
-      api.post('/connections/test/review',async req=>live.test(session(req).owner,id.parse(req.body)))
-      api.post('/connections/test/confirm',async req=>{
-        const {testConnection}=live.consume(session(req).owner,req.body,'test')
+      routes.post('/connections/test/review',async req=>live.test(req.session().owner,id.parse(req.body)))
+      routes.post('/connections/test/confirm',async req=>{
+        const {testConnection}=live.consume(req.session().owner,req.body,'test')
         ensure(testConnection,'authorization-required')
         checkingConnection++
         try{return await testConnection(new AbortController().signal)}finally{checkingConnection--}
       })
-      api.post('/connections/models',async req=>{
+      routes.post('/connections/models',async req=>{
         ensure(req.body==='demo' && gateway instanceof FakeGateway,'authorization-required')
         return gateway.discoverModels(AbortSignal.timeout(1000))
       })
     }
     if(models){
-      api.get('/model-profiles',async()=>models.list())
-      api.post('/model-profiles',async req=>models.save(req.body))
-      api.post('/model-profiles/bind',async req=>{
+      routes.get('/model-profiles',async()=>models.list())
+      routes.post('/model-profiles',async req=>models.save(req.body))
+      routes.post('/model-profiles/bind',async req=>{
         const result=models.bind(req.body)
         live?.clear()
         lastPlans.clear()
@@ -269,29 +267,29 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       })
     }
     await mountRoutes(api,libraryRoutes<Session>({library,personas,assets,cards,usedAsset},app),session)
-    api.get('/chronicles',async()=>chronicles.list())
-    api.post('/campaigns',async req=>chronicles.campaign(req.body))
-    api.post('/campaigns/archive',async req=>{
+    routes.get('/chronicles',async()=>chronicles.list())
+    routes.post('/campaigns',async req=>chronicles.campaign(req.body))
+    routes.post('/campaigns/archive',async req=>{
       const result=chronicles.archive(req.body)
       for(const s of sessions.values())s.display.close()
       return result
     })
-    api.post('/sessions',async req=>chronicles.create(session(req).owner,req.body))
-    api.post('/sessions/import/sillytavern',{bodyLimit:17*1024*1024},async req=>
-      chronicles.importSillyTavern(session(req).owner,req.body))
-    api.post('/sessions/update',async req=>{
+    routes.post('/sessions',async req=>chronicles.create(req.session().owner,req.body))
+    routes.post('/sessions/import/sillytavern',{bodyLimit:17*1024*1024},async req=>
+      chronicles.importSillyTavern(req.session().owner,req.body))
+    routes.post('/sessions/update',async req=>{
       const result=chronicles.update(req.body)
       for(const s of sessions.values())s.display.invalidateSession(result.id)
       lastPlans.clear()
       return result
     })
-    api.post('/sessions/resume',async req=>chronicles.resume(req.body))
-    api.post('/sessions/manual-memory',{bodyLimit:64*1024},async req=>{
+    routes.post('/sessions/resume',async req=>chronicles.resume(req.body))
+    routes.post('/sessions/manual-memory',{bodyLimit:64*1024},async req=>{
       const result=chronicles.saveMemory(req.body)
-      lastPlans.delete(session(req).owner)
+      lastPlans.delete(req.session().owner)
       return result
     })
-    api.post('/sessions/manual-memory/estimate',{bodyLimit:64*1024},async req=>{
+    routes.post('/sessions/manual-memory/estimate',{bodyLimit:64*1024},async req=>{
       const {guard,expectedConfiguration,text}=manualMemoryEstimate.parse(req.body)
       const view=app.view(guard.branch)
       ensure(matches(view.guard,guard)&&view.configuration?.id===expectedConfiguration,'stale')
@@ -302,18 +300,18 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const estimator=(settings.resolve?.(context)??settings).estimator
       return {tokens:estimator.output(text)}
     })
-    api.get('/chats',async()=>{
+    routes.get('/chats',async()=>{
       const s=repo.read()
       return Object.values(s.branches).map((b):ChatItem=>({
         branch:b.branch, title:s.sessions[b.story]?.title??s.stories[b.story]!.title, branchName:b.name,created:s.stories[b.story]!.created
       })).reverse().sort((a,b)=>b.created-a.created)
     })
-    api.post('/chats',async req=>({branch:app.createSession(session(req).owner,createChat.parse(req.body))}))
-    api.get('/roleplay/default',async()=>{
+    routes.post('/chats',async req=>({branch:app.createSession(req.session().owner,createChat.parse(req.body))}))
+    routes.get('/roleplay/default',async()=>{
       const binding=repo.read().campaigns[unfiledCampaign]?.defaultPreset
       return binding?{binding,name:repo.readPresets?.().presetRevisions[binding.revision]?.name??binding.preset}:null
     })
-    api.post('/roleplay/default',async req=>{
+    routes.post('/roleplay/default',async req=>{
       const branch=typeof req.body==='object'&&req.body!==null&&Object.keys(req.body).length===1&&
         'clear' in req.body&&req.body.clear===true?null:id.parse(req.body)
       return repo.write(state=>{
@@ -333,7 +331,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         return {saved:true}
       })
     })
-    api.get<{Params:{branch:string}}>('/chats/:branch',async(req):Promise<View>=>chatView(app,repo,req.params.branch,session(req).owner))
+    routes.get('/chats/:branch',async (req):Promise<View>=>chatView(app,repo,req.params.branch!,req.session().owner))
     function inspectionSettings(){
       const catalog=profiles?.catalog()
       const connection=catalog?.profiles.find(item=>item.id===catalog.selected)
@@ -357,58 +355,54 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const result=plan(context,resolved.contextLimit,resolved.output,resolved.estimator,resolved)
       return {...inspectArtifact(result,context,resolved,target,'preview'),last:false}
     }
-    api.post('/inspect/memory-shadow/clear',async(req,res)=>{
+    routes.post('/inspect/memory-shadow/clear',async req=>{
       ensure(typeof req.body==='object'&&req.body!==null&&Object.keys(req.body).length===0,'invalid-request')
-      res.header('cache-control','no-store')
       if(!shadow||!memoryCatalog)return {cleared:false,shadowCleared:false,catalogCleared:false}
       let shadowCleared=false,catalogCleared=false
       try{shadow.clear();shadowCleared=true}catch{/* Report partial cleanup. */}
       try{memoryCatalog.clear();catalogCleared=true}catch{/* A locked file may need a later retry. */}
       return {cleared:shadowCleared&&catalogCleared,shadowCleared,catalogCleared}
     })
-    api.post('/inspect/memory-catalog',async(req,res)=>{
+    routes.post('/inspect/memory-catalog',async req=>{
       const {branch,rebuild}=memoryCatalogRequest.parse(req.body)
-      res.header('cache-control','no-store')
       return memoryCatalog?.inspect(branch,rebuild===true)??null
     })
-    api.get<{Params:{branch:string}}>('/inspect/memory-shadow-context/:branch',async(req,res)=>{
-      res.header('cache-control','no-store')
-      return {...(shadow?.context(id.parse(req.params.branch))??{context:null,indexGeneration:0}),catalogGeneration:memoryCatalog?.generation??0}
+    routes.get('/inspect/memory-shadow-context/:branch',async req=>{
+      return {...(shadow?.context(id.parse(req.params.branch!))??{context:null,indexGeneration:0}),catalogGeneration:memoryCatalog?.generation??0}
     })
-    api.post('/inspect/memory-shadow',async(req,res)=>{
+    routes.post('/inspect/memory-shadow',async req=>{
       const {branch,query,strategy,rebuild}=memoryShadowRequest.parse(req.body)
-      res.header('cache-control','no-store')
       return shadow?.inspect(branch,query??'',strategy==='deterministic',rebuild===true)??
         {enabled:false,strategy:'hybrid',reason:'disabled',evidence:[],tokens:0,elapsedMs:0,window:256,context:null,indexGeneration:0}
     })
-    api.get<{Params:{branch:string}}>('/inspect/:branch',async req=>localInspection(id.parse(req.params.branch),session(req).owner))
-    api.post('/inspect/preview',async req=>{
+    routes.get('/inspect/:branch',async req=>localInspection(id.parse(req.params.branch!),req.session().owner))
+    routes.post('/inspect/preview',async req=>{
       const command=start.parse(req.body)
       const {target,settings}=inspectionSettings()
-      const prepared=prepareGeneration(app,session(req).owner,command,settings,target.connection?.id)
+      const prepared=prepareGeneration(app,req.session().owner,command,settings,target.connection?.id)
       return inspectArtifact(prepared.inspection,prepared.context,prepared.settings,target,'op-'+command.key)
     })
-    api.post('/inspect/activation',async req=>{
+    routes.post('/inspect/activation',async req=>{
       const {target,settings}=inspectionSettings()
       return activationInspection(app,start.parse(req.body),settings,target)
     })
-    api.get<{Params:{branch:string}}>('/inspect/options/:branch',async req=>comparisonOptions(app,models,id.parse(req.params.branch)))
-    api.post('/inspect/compare',async req=>{
+    routes.get('/inspect/options/:branch',async req=>comparisonOptions(app,models,id.parse(req.params.branch!)))
+    routes.post('/inspect/compare',async req=>{
       const {target,settings}=inspectionSettings()
-      return compareCompilation(app,session(req).owner,inspectComparison.parse(req.body),settings,target)
+      return compareCompilation(app,req.session().owner,inspectComparison.parse(req.body),settings,target)
     })
-    api.get<{Params:{branch:string}}>('/inspect/history/:branch',async req=>inspectorHistory.choices(app,id.parse(req.params.branch)))
-    api.get<{Params:{branch:string;attempt:string}}>('/inspect/history/:branch/:attempt',async req=>
-      inspectorHistory.detail(app,id.parse(req.params.branch),session(req).owner,id.parse(req.params.attempt)))
-    api.get<{Params:{branch:string}}>('/inspect/quick/:branch',async req=>{
-      const result=localInspection(id.parse(req.params.branch),session(req).owner)
+    routes.get('/inspect/history/:branch',async req=>inspectorHistory.choices(app,id.parse(req.params.branch!)))
+    routes.get('/inspect/history/:branch/:attempt',async req=>
+      inspectorHistory.detail(app,id.parse(req.params.branch!),req.session().owner,id.parse(req.params.attempt!)))
+    routes.get('/inspect/quick/:branch',async req=>{
+      const result=localInspection(id.parse(req.params.branch!),req.session().owner)
       return {budget:result.budget,last:result.last,status:'status' in result?result.status:'compiled',
         messages:result.messages.length,diagnostics:'diagnostics' in result?result.diagnostics.length:0,
         ...('ledger' in result?{remaining:result.ledger.remaining,reasoning:result.ledger.reasoning}:{})}
     })
-    api.get<{Params:{branch:string}}>('/budget/:branch',async req=>{
-      const v=app.view(id.parse(req.params.branch))
-      const recent=lastPlans.get(session(req).owner)
+    routes.get('/budget/:branch',async req=>{
+      const v=app.view(id.parse(req.params.branch!))
+      const recent=lastPlans.get(req.session().owner)
       if(recent?.branch===v.guard.branch&&recent.epoch===v.guard.epoch&&
         recent.plan.pro.context.configuration===(v.configuration?.id??null))return recent.plan.budget
       const catalog=profiles?.catalog()
@@ -422,22 +416,22 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         ...(manualMemory?{manualMemory}:{}),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
         settings.contextLimit,settings.output,settings.estimator,settings).budget
     })
-    api.post('/candidate',async req=>{
+    routes.post('/candidate',async req=>{
       const {key,attempt,decision}=resolveCandidate.parse(req.body)
       const item=repo.read().attempts[attempt]
       ensure(item && item.mode!=='impersonate' && !active.size,'invalid-request')
       const op=decision==='discard'?'discard':item.status==='partial'?'acceptPartial':'accept'
-      app.execute(session(req).owner,{op,key,attempt})
+      app.execute(req.session().owner,{op,key,attempt})
       if(op==='accept'){
         shadow?.warm(item.branch)
         if(catalogMemoryEnabled())memoryCatalog?.enqueue(item.branch)
       }
       return {branch:item.branch}
     })
-    api.post('/action',async req=>{
+    routes.post('/action',async req=>{
       const cmd=action.parse(req.body)
       if(cmd.op==='repair-nexus')ensure(!active.size&&!cmd.text,'invalid-request')
-      const result=app.execute(session(req).owner,cmd.op==='edit'?{...cmd,op:'edit'}:{...cmd,op:cmd.op})
+      const result=app.execute(req.session().owner,cmd.op==='edit'?{...cmd,op:'edit'}:{...cmd,op:cmd.op})
       const branch=cmd.op==='edit'||cmd.op==='fork'||cmd.op==='repair-nexus'?result:cmd.guard.branch
       if(cmd.op==='rollback')shadow?.warm(result)
       shadow?.warm(branch)
@@ -447,14 +441,15 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       }
       return {branch}
     })
-    api.post('/cancel',async req=>{
+    routes.post('/cancel',async req=>{
       const {attempt}=stop.parse(req.body)
-      const owner=session(req).owner
+      const owner=req.session().owner
       const status=app.cancel(owner,attempt)
       const running=active.get(attempt)
       if (running?.owner===owner) running.controller.abort()
       return {status}
     })
+    await mountRoutes(api,routes,session)
     api.post('/generate',(req,res)=>dispatch(req,res,false))
     if(live) api.post('/live/send',(req,res)=>dispatch(req,res,true))
     if(live && access)api.post('/live/direct',(req,res)=>dispatch(req,res,true,true))
