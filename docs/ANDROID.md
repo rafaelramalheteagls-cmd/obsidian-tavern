@@ -13,7 +13,7 @@ What ties the host to Node and Windows today (`apps/server`, about 6,000 lines i
 | Transport | Fastify on 127.0.0.1, pairing link, cookie + CSRF | In-app dispatcher: `api()`/`stream()` call route handlers directly; no open port |
 | Storage | `node:sqlite` (`DatabaseSync`), JSON files via `node:fs` | WASM SQLite on OPFS (SAH pool VFS) in a dedicated worker, synchronous like today; a small file-store interface for JSON documents |
 | Credentials | Windows DPAPI through PowerShell (`vault.ts`, `access.ts`) | Android Keystore through a native plugin; same "bound to destination" rule |
-| Provider calls | Node `fetch` | Small native streaming plugin (not `CapacitorHttp`, which buffers), still only to the configured destination |
+| Provider calls | Node `fetch` | Small native streaming plugin (not `CapacitorHttp`, which buffers) inside a foreground service while generating, still only to the configured destination |
 | Regex display isolation | Restricted child Node process with `--permission` and a 2 s deadline | Dedicated worker with no network or storage access, terminated at the deadline |
 | Images | `sharp` (card PNG decode/encode, avatars) | Canvas / `createImageBitmap` in the app, same size and format limits |
 | Hashing / IDs | `node:crypto` (`createHash`, `randomUUID`, `randomBytes`) | Web Crypto (`crypto.subtle`, `crypto.randomUUID`, `getRandomValues`) |
@@ -31,9 +31,25 @@ A throwaway Capacitor 9.2.0 app (not committed) ran on the Android 17 emulator (
 | Streaming with a native plugin (about 90 lines of Java, `HttpURLConnection`) | Incremental with the same timing, ignores CORS, and cancel closes the server connection. Capacitor's built-in `CapacitorHttp` buffers whole responses and is not suitable for generation. |
 | Provider CORS (preflight from `https://localhost`) | Allowed: OpenRouter, OpenAI, Gemini, DeepSeek, Mistral, Groq. Refused: NVIDIA NIM (no `Access-Control-Allow-Origin`), Anthropic (needs its direct-browser header). The native plugin is therefore required, and is the single path for all providers. |
 | Regex isolation | Blob worker terminated at the 2 s deadline on catastrophic backtracking; cold start about 13 ms. The blob worker inherits the page CSP: a URL outside `connect-src` was refused. With all provider traffic native, the app CSP can deny every network connection from web code. |
-| Screen off 15 s, then app in background 15 s, during a 60 s stream | Both transports delivered all 60 tokens with no gap; JS timers kept running; `visibilitychange` fired for each transition. |
+| Screen off 15 s, then app in background 15 s, during a 60 s stream (emulator) | Both transports delivered all 60 tokens with no gap; JS timers kept running. The emulator does not reproduce vendor freezing; see the real device below. |
 
-Still open: a real phone with battery optimization (Doze, vendor app killers) and longer backgrounding; a large real campaign size; Keystore plugin choice. Stage 1 keeps the synchronous repository contract.
+### Real device: Samsung Galaxy A56 (Android 17, One UI, WebView 159)
+
+The short tests matched the emulator: SQLite open in 361 ms, 5,000 messages inserted in 318 ms, rollback after a kill with `quick_check` ok, incremental streaming and cancellation on both transports, the 2 s regex deadline and CSP inheritance.
+
+Screen locked and app in background are different on a real Samsung:
+
+| Run | Result |
+|---|---|
+| Without a foreground service: 150 s stream, screen off 60 s, then background 60 s | Samsung's app freezer (FreeCess) froze the whole process, including the native thread. The stream never completed: the native request failed with a read timeout after the app returned, and the fetch stream never finished. JS was paused while the lock screen showed. |
+| With a `dataSync` foreground service started for the generation (ongoing "Generating reply…" notification) | Both transports received all 150 tokens with the screen off and the app in background. JS timers were still suspended for about 65 s, but native reading continued and events were delivered when JS resumed. |
+
+Consequences for the product:
+- A generation in progress runs inside a foreground service with a visible notification, started when the request starts and stopped when it ends or is cancelled. Android 13+ needs notification permission for the notification to appear; the service works either way.
+- Stream reading and accumulation stay native, so the text keeps arriving while JS is paused; the UI catches up when it resumes.
+- If the process is still killed (low memory, user swipes the app away), the generation is treated as cancelled: no partial message is accepted, and the owner can retry or continue.
+
+Still open: a large real campaign size; Keystore plugin choice. Stage 1 keeps the synchronous repository contract.
 
 ## Stages
 
