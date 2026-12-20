@@ -42,6 +42,7 @@ import {errorReply} from './http-errors.ts'
 import {engineRoutes} from './routes-engine.ts'
 import {libraryRoutes} from './routes-library.ts'
 import {lorebookRoutes} from './routes-lorebooks.ts'
+import {mountRoutes} from './fastify-routes.ts'
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
@@ -155,8 +156,8 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       if(req.method==='POST')for(const s of sessions.values())s.display.check()
     })
     api.get('/session',async req=>({csrf:session(req).csrf}))
-    if(lorebooks)lorebookRoutes(api,lorebooks,session)
-    if(engine)await engineRoutes(api,engine,session)
+    if(lorebooks)await mountRoutes(api,lorebookRoutes<Session>(lorebooks),session)
+    if(engine)await mountRoutes(api,engineRoutes<Session>(engine),session)
     if(workspacePath){
       api.get('/workspace/preferences',async()=>workspace)
       api.post('/workspace/preferences',async req=>{
@@ -267,7 +268,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         return {configuration:result}
       })
     }
-    libraryRoutes(api,{library,personas,assets,cards,usedAsset},app,session)
+    await mountRoutes(api,libraryRoutes<Session>({library,personas,assets,cards,usedAsset},app),session)
     api.get('/chronicles',async()=>chronicles.list())
     api.post('/campaigns',async req=>chronicles.campaign(req.body))
     api.post('/campaigns/archive',async req=>{

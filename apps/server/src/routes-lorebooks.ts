@@ -1,18 +1,19 @@
-import type {FastifyInstance,FastifyRequest} from 'fastify'
+import {Routes,type Session} from './host-routes.ts'
 import type {LorebookStudio} from './lorebooks.ts'
 
-export function lorebookRoutes(api:FastifyInstance,lorebooks:LorebookStudio,session:(req:FastifyRequest)=>{owner:string}){
+export function lorebookRoutes<S extends Session>(lorebooks:LorebookStudio,routes=new Routes<S>()){
   const bodyLimit=3*1024*1024
-  api.get('/lorebooks',async()=>lorebooks.catalog())
-  api.post('/lorebooks/simulate',{bodyLimit:64*1024},async req=>lorebooks.simulate(req.body))
-  api.get('/lorebooks/editor',async req=>lorebooks.read(req.query))
-  api.post('/lorebooks/save',{bodyLimit},async req=>lorebooks.save(req.body))
-  api.post('/lorebooks/revert',async req=>lorebooks.revert(req.body))
-  api.post('/lorebooks/archive',async req=>lorebooks.archive(req.body))
-  api.post('/lorebooks/import',{bodyLimit},async req=>lorebooks.stage(session(req).owner,req.body))
-  api.post('/lorebooks/extract',async req=>lorebooks.extract(session(req).owner,req.body))
-  api.post('/lorebooks/confirm',async req=>lorebooks.confirm(session(req).owner,req.body))
-  api.post('/lorebooks/export',async req=>lorebooks.export(req.body))
-  api.get('/lorebooks/binding',async req=>lorebooks.binding(req.query))
-  api.post('/lorebooks/binding',async req=>lorebooks.bind(req.body))
+  return routes
+    .get('/lorebooks',()=>lorebooks.catalog())
+    .post('/lorebooks/simulate',{bodyLimit:64*1024},req=>lorebooks.simulate(req.body))
+    .get('/lorebooks/editor',req=>lorebooks.read(req.query))
+    .post('/lorebooks/save',{bodyLimit},req=>lorebooks.save(req.body))
+    .post('/lorebooks/revert',req=>lorebooks.revert(req.body))
+    .post('/lorebooks/archive',req=>lorebooks.archive(req.body))
+    .post('/lorebooks/import',{bodyLimit},req=>lorebooks.stage(req.session().owner,req.body))
+    .post('/lorebooks/extract',req=>lorebooks.extract(req.session().owner,req.body))
+    .post('/lorebooks/confirm',req=>lorebooks.confirm(req.session().owner,req.body))
+    .post('/lorebooks/export',req=>lorebooks.export(req.body))
+    .get('/lorebooks/binding',req=>lorebooks.binding(req.query))
+    .post('/lorebooks/binding',req=>lorebooks.bind(req.body))
 }
