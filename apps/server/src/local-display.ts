@@ -5,6 +5,8 @@ import {RegexConsent} from './regex-consent.ts'
 import {historicalOmp} from './omp-history.ts'
 import {savedProjection,scriptsOf} from './regex-studio.ts'
 import {runDisplay} from './regex-service.ts'
+import type {RegexSandbox} from './platform.ts'
+import {nodeRegexSandbox} from './regex-sandbox.ts'
 
 type Scope=NonNullable<ExperimentalDecision['scope']>
 type Decision={scope:Scope;version:string;granted:boolean;guard:Guard;controller:AbortController}
@@ -24,7 +26,7 @@ export function displayEligible(state:State,source:Revision){
 export class LocalDisplay {
   private readonly decisions=new Map<string,Decision>()
   private readonly running=new Set<()=>void>()
-  constructor(private readonly repo:Repository,private readonly pins:RegexConsent){}
+  constructor(private readonly repo:Repository,private readonly pins:RegexConsent,private readonly sandbox:RegexSandbox=nodeRegexSandbox){}
 
   invalidateSession(session:string){
     for(const [branch,decision] of this.decisions)if(decision.scope.session===session){
@@ -109,7 +111,7 @@ export class LocalDisplay {
         try{
           ensure(current(),'stale')
           const result=await runDisplay({profile:'synthetic-display-v2',definitions,input:source.text,
-            placement:source.role==='user'?1:2,depth:path.length-index-1,operation:'display',signal:abort,current})
+            placement:source.role==='user'?1:2,depth:path.length-index-1,operation:'display',signal:abort,current},this.sandbox)
           ensure(current(),'stale')
           return result.status==='ok'&&result.text!==source.text?{status:'ok',text:result.text}:{status:'original'}
         }finally{this.running.delete(check)}

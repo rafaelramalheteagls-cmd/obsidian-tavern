@@ -35,3 +35,14 @@ export interface DocumentStore{
   exists(name:string):boolean
   remove(name:string):void
 }
+
+export type SandboxFailure='timeout'|'cancelled'|'internal-failure'
+/**
+ * Runs one display regex batch (regex-transform.ts) away from the host thread. The payload is a JSON Work
+ * batch; the result is the raw JSON reply text, which the host validates. Implementations must stop the
+ * work when the deadline (a performance.now() time) passes or the signal aborts, refuse replies over
+ * maxReplyBytes, give the batch no network, files or host state, and settle only once the work has stopped.
+ */
+export interface RegexSandbox{
+  run(payload:string,options:{deadline:number;maxReplyBytes:number;signal?:AbortSignal|undefined}):Promise<{text:string}|SandboxFailure>
+}
