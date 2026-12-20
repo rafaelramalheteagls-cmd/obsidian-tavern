@@ -523,8 +523,8 @@ export class ProductionGateway extends Compatible {
   readonly #profile:RemoteProfile
   #permit:Permit|GrammarPermit|undefined
   readonly #grammar=new WeakMap<Completion,WritingOperation>()
-  readonly #resolve:()=>string|null
-  constructor(p:RemoteProfile,resolve:()=>string|null,permit?:Permit|GrammarPermit,override:TokenEstimator=fallback,mark?:Observe) {
+  readonly #resolve:()=>string|null|Promise<string|null>
+  constructor(p:RemoteProfile,resolve:()=>string|null|Promise<string|null>,permit?:Permit|GrammarPermit,override:TokenEstimator=fallback,mark?:Observe) {
     super(Date.now,p.timeoutMs)
     destination(p.base)
     this.#profile=structuredClone(p)
@@ -557,7 +557,7 @@ export class ProductionGateway extends Compatible {
         !!p.model&&(grant.operation==='chat'||isWritingOperation(grant.operation)&&!!grant.bodyHash)),'authorization-required')
     this.#permit=undefined
     if(grant.bodyHash) ensure(body && createHash('sha256').update(JSON.stringify(body)).digest('hex')===grant.bodyHash,'authorization-required')
-    const key=p.auth==='keyless'&&!isWritingOperation(grant.operation)?null:this.#resolve()
+    const key=p.auth==='keyless'&&!isWritingOperation(grant.operation)?null:await this.#resolve()
     ensure(key===null ? p.auth==='optional'||p.auth==='keyless' : /^[!-~]{8,1024}$/.test(key),'credential-unavailable')
     const native=this.native
     const wirePath=native?(path==='/models'?native.modelsPath:native.chatPath(p.model,stream)):path

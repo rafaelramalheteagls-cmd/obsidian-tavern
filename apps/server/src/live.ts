@@ -12,6 +12,8 @@ import { production } from './production.ts'
 import type { Profiles } from './profiles.ts'
 import {modelSettings,type LocalTokenizer,type ModelLibrary} from './models.ts'
 import {completionFor,inspectArtifact,projectedBody} from './inspection-artifact.ts'
+import {DesktopVault} from './desktop-vault.ts'
+import type {CredentialVault} from './platform.ts'
 
 type Saved=Catalog['profiles'][number]
 type Pending={key:string;revision:string;expires:number;binding:string;owner:string;profile:Saved;operation:Permit['operation'];
@@ -24,7 +26,8 @@ export class LiveReviews {
   // Optional owner-only scope in an isolated data root. It can only restrict access.
   private readonly scope?:{profileHash:string;bodyHash:string}
   constructor(private root:string,private profiles:Profiles,private app:Narrative,
-    private local:Gateway,private now=Date.now,private modelsLibrary?:ModelLibrary,private tokenizers:readonly LocalTokenizer[]=[]) {
+    private local:Gateway,private now=Date.now,private modelsLibrary?:ModelLibrary,private tokenizers:readonly LocalTokenizer[]=[],
+    private vault:CredentialVault=new DesktopVault(root)) {
     const path=join(root,'owner-validation.json')
     if(existsSync(path))this.scope=JSON.parse(readFileSync(path,'utf8'))
   }
@@ -46,7 +49,7 @@ export class LiveReviews {
   // The strict loopback mock is only injected by the local test host; real local backends use the production path.
   private usesTestDouble(p:Saved){return p.base.startsWith('http:')&&this.local instanceof LoopbackGateway&&this.local.matches(p.base)}
   private binding(p:Saved) {
-    const cipher=p.provisioned && p.auth!=='keyless'?readFileSync(join(this.root,p.credentialRef+'.dpapi')).toString('base64'):null
+    const cipher=p.provisioned && p.auth!=='keyless'?this.vault.fingerprint(p):null
     return hash([p,cipher])
   }
   private compile(owner:string,command:Start,p:Saved,resume?:string) {
@@ -124,7 +127,7 @@ export class LiveReviews {
     const gateway=local?this.local:production(this.root,{profileId:p.id,base:p.base,model:p.model,
       operation,transient,expires:pending.expires,...(chat?{bodyHash:chat.bodyHash}:{})},snapshot=>{
       ensure(hash(snapshot)===hash(p) && this.binding(p)===pending.binding,'stale')
-    },checked?.prepared.settings.wireProfile,checked?.prepared.settings.estimator)
+    },checked?.prepared.settings.wireProfile,checked?.prepared.settings.estimator,this.vault)
     // The existing strict loopback mock is only injectable by the local test host.
     const scoped:Gateway=local?{capabilities:{...gateway.capabilities,contextLimit:p.contextLimit},
       responseTokens:p.maxOutput,get delivery(){return gateway.delivery},generate:gateway.generate.bind(gateway),

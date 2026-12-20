@@ -60,3 +60,4 @@ export function unlock(root:string,p:Connection) {
     } finally { bytes.fill(0) }
   } catch { throw Error('credential-unavailable') }
 }
+

@@ -2,10 +2,12 @@ import type { Connection } from '@tavern/contracts'
 import { ProductionGateway,isWritingOperation,type Permit } from '@tavern/provider-gateway'
 import { ensure,type TokenEstimator } from '@tavern/core'
 import { Profiles } from './profiles.ts'
-import { unlock } from './vault.ts'
+import { DesktopVault } from './desktop-vault.ts'
+import type { CredentialVault } from './platform.ts'
 
 // Only the host can mint a permit after consuming a reviewed operation.
-export function production(root:string,permit:Permit,check?:(p:Connection)=>void,effective?:Connection,counter?:TokenEstimator) {
+export function production(root:string,permit:Permit,check?:(p:Connection)=>void,effective?:Connection,counter?:TokenEstimator,
+  vault:CredentialVault=new DesktopVault(root)) {
   const profiles=new Profiles(root)
   const selected=()=>{
     const catalog=profiles.catalog()
@@ -21,14 +23,14 @@ export function production(root:string,permit:Permit,check?:(p:Connection)=>void
   return new ProductionGateway(projected,()=>{
     ensure(JSON.stringify(selected())===JSON.stringify(snapshot),'authorization-required')
     if(snapshot.auth==='optional' && !snapshot.provisioned) return null
-    return unlock(root,snapshot)
+    return vault.unlock(snapshot)
   },permit,counter)
 }
 
 // A separate constructor keeps the selected-profile rule above unconditional.
 // Recheck even keyless bindings and recheck after DNS before opening a socket.
 export function productionGrammar(root:string,permit:import('@tavern/provider-gateway').GrammarPermit,
-  effective:Connection,verify:()=>void,counter:TokenEstimator){
+  effective:Connection,verify:()=>void,counter:TokenEstimator,vault:CredentialVault=new DesktopVault(root)){
   const profiles=new Profiles(root)
   const saved=()=>{
     ensure(isWritingOperation(permit.operation)&&permit.expires>Date.now()&&permit.bodyHash,'authorization-required')
@@ -44,6 +46,6 @@ export function productionGrammar(root:string,permit:import('@tavern/provider-ga
   return new ProductionGateway(effective,()=>{
     const current=saved()
     if(current.auth==='keyless'||current.auth==='optional'&&!current.provisioned)return null
-    return unlock(root,current)
+    return vault.unlock(current)
   },permit,counter,event=>{if(event==='dnsResolved')saved()})
 }
