@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import { destination,isWritingOperation,remoteRequest,type RequestPath,type Observe,type GrammarPermit,type Permit,type WritingOperation } from './destination.ts'
+import { destination,isWritingOperation,remoteRequest,type HttpTransport,type RequestPath,type Observe,type GrammarPermit,type Permit,type WritingOperation } from './destination.ts'
+import { nodeTransport } from './node-transport.ts'
 import { ensure, fallback, projectRoles,type TokenEstimator, type Completion, type Finish, type Gateway, type Progress, type ProviderEvent, type ProviderDelivery } from '@tavern/core'
 import { anthropic, anthropicRequest } from './anthropic.ts'
 import { gemini, geminiRequest } from './gemini.ts'
@@ -433,7 +434,8 @@ abstract class Compatible extends Base {
   }
 }
 
-export { destination, isLoopbackBase, isWritingOperation, publicAddress, type GrammarPermit, type Permit, type Milestone } from './destination.ts'
+export { destination, isLoopbackBase, isWritingOperation, publicAddress, type GrammarPermit, type Permit, type Milestone, type HttpRequest, type HttpTransport } from './destination.ts'
+export { nodeTransport } from './node-transport.ts'
 export { anthropic, anthropicDecode, anthropicModel, anthropicRequest, anthropicVersion, anthropicSamplingVersion } from './anthropic.ts'
 export { gemini, geminiDecode, geminiModel, geminiModels, geminiParameters, geminiRequest } from './gemini.ts'
 export type { NativeAdapter, NativeBody, WireEvent } from './native.ts'
@@ -524,13 +526,16 @@ export class ProductionGateway extends Compatible {
   #permit:Permit|GrammarPermit|undefined
   readonly #grammar=new WeakMap<Completion,WritingOperation>()
   readonly #resolve:()=>string|null|Promise<string|null>
-  constructor(p:RemoteProfile,resolve:()=>string|null|Promise<string|null>,permit?:Permit|GrammarPermit,override:TokenEstimator=fallback,mark?:Observe) {
+  readonly #transport:HttpTransport
+  constructor(p:RemoteProfile,resolve:()=>string|null|Promise<string|null>,permit?:Permit|GrammarPermit,override:TokenEstimator=fallback,mark?:Observe,
+    transport:HttpTransport=nodeTransport) {
     super(Date.now,p.timeoutMs)
     destination(p.base)
     this.#profile=structuredClone(p)
     this.policy=this.#profile
     this.native=nativeAdapter(p)
     this.#resolve=resolve
+    this.#transport=transport
     this.transient=permit?.operation==='chat'&&permit.transient===true
     this.#permit=permit?{...permit}:undefined
     this.capabilities=Object.freeze({model:p.model,contextLimit:p.contextLimit,maxOutput:p.maxOutput,streaming:p.streaming,maxChoices:1})
@@ -561,7 +566,7 @@ export class ProductionGateway extends Compatible {
     ensure(key===null ? p.auth==='optional'||p.auth==='keyless' : /^[!-~]{8,1024}$/.test(key),'credential-unavailable')
     const native=this.native
     const wirePath=native?(path==='/models'?native.modelsPath:native.chatPath(p.model,stream)):path
-    const response=await remoteRequest(p.base,wirePath,key,signal,body,status=>{
+    const response=await remoteRequest(this.#transport,p.base,wirePath,key,signal,body,status=>{
       if(status===null) this.#attempts++
       else this.#httpStatus=status
       if(path==='/chat/completions')this.observed(status)

@@ -1,8 +1,4 @@
 import { ensure } from '@tavern/core'
-import { isIPv4 } from 'node:net'
-import { lookup } from 'node:dns/promises'
-import { request } from 'node:https'
-import { request as plainRequest } from 'node:http'
 
 /** Local backends (KoboldCpp, Ollama, LM Studio, llama.cpp) the owner points at on this computer. */
 const loopbackBase=/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::[1-9]\d{0,4})?(?:\/[a-zA-Z0-9_.-]+)*$/
@@ -11,7 +7,6 @@ export function isLoopbackBase(base:string){
   const port=Number(new URL(base).port||80)
   return port>0&&port<=65535
 }
-import { Readable } from 'node:stream'
 
 export function destination(base:string) {
   if(isLoopbackBase(base))return new URL(base)
@@ -23,6 +18,7 @@ export function destination(base:string) {
     !/\/(?:models|completions)$/.test(url.pathname),'destination')
   return url
 }
+const isIPv4=(ip:string)=>/^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/.test(ip)
 export function publicAddress(addresses:string[]) {
   ensure(addresses.length>0 && addresses.every(ip=>{
     if(!isIPv4(ip)) return false
@@ -47,74 +43,27 @@ export function isWritingOperation(operation:unknown):operation is WritingOperat
 export type GrammarPermit = Readonly<DestinationGrant & {operation:WritingOperation;bodyHash:string;transient?:false}>
 export type RequestPath='/models'|'/chat/completions'|'/messages'|'/models?limit=1000'|'/models?pageSize=1000'|
   `/models/${string}:generateContent`|`/models/${string}:streamGenerateContent?alt=sse`
+export type HttpRequest={
+  /** A destination already checked by destination(). */
+  url:URL;path:string;method:'GET'|'POST';headers:Readonly<Record<string,string>>;body?:string
+  signal:AbortSignal;observe?:((status:number|null)=>void)|undefined;mark?:Observe|undefined
+}
+/**
+ * Opens one provider request. Implementations (Node on desktop, a native plugin on Android) must:
+ * resolve the host and connect only to a public address (publicAddress) unless the base is loopback;
+ * verify TLS for the original host name; never follow redirects; never open a socket after `signal` aborts;
+ * stream the body as it arrives; and reject with 'dns', 'tls', 'network', 'redirect', 'empty' or 'interrupted'.
+ * `mark('dnsResolved')` runs after resolution and before any connection: if it throws, nothing is sent.
+ */
+export interface HttpTransport{request(request:HttpRequest):Promise<Response>}
+
 const bearer=(key:string|null):Record<string,string>=>key===null?{}:{Authorization:'Bearer '+key}
 /** Native protocols pass their own authentication headers; the default is an OpenAI-style bearer key. */
-export async function remoteRequest(base:string,path:RequestPath,key:string|null,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe,auth=bearer(key)) {
+export async function remoteRequest(transport:HttpTransport,base:string,path:RequestPath,key:string|null,signal:AbortSignal,body?:object,
+  observe?:(status:number|null)=>void,mark?:Observe,auth=bearer(key)) {
   const url=destination(base)
   signal.throwIfAborted()
-  if(url.protocol==='http:')return loopbackRequest(url,path,auth,signal,body,observe,mark)
-  mark?.('dnsStart')
-  // DNS itself may outlive cancellation. Never open a socket after the deadline.
-  const addresses=await new Promise<Awaited<ReturnType<typeof lookup>>[]>((resolve,reject)=>{
-    const abort=()=>reject(Error('interrupted'))
-    signal.addEventListener('abort',abort,{once:true})
-    lookup(url.hostname,{all:true,family:4}).then(resolve,()=>reject(Error('dns')))
-      .finally(()=>signal.removeEventListener('abort',abort))
-  })
-  mark?.('dnsResolved')
-  const ip=publicAddress(addresses.map(a=>a.address))
-  signal.throwIfAborted()
-  return new Promise<Response>((resolve,reject)=>{
-    observe?.(null)
-    const req=request({hostname:ip,port:443,servername:url.hostname,agent:false,rejectUnauthorized:true,
-      path:(url.pathname==='/'?'':url.pathname)+path,method:body?'POST':'GET',signal,
-      headers:{host:url.hostname,...auth,'Content-Type':'application/json','Accept-Encoding':'identity'}},res=>{
-        const status=res.statusCode??500
-        observe?.(status)
-        mark?.('headers')
-        if(status>=300 && status<400){res.destroy();reject(Error('redirect'));return}
-        const headers=new Headers()
-        if(res.headers['retry-after']) headers.set('Retry-After',String(res.headers['retry-after']))
-        if(status===204||status===205){res.destroy();reject(Error('empty'));return}
-        const stream=Readable.toWeb(res) as ReadableStream<Uint8Array>
-        if(mark) res.once('data',()=>mark('firstBodyByte'))
-        resolve(new Response(stream,{status,headers}))
-      })
-    if(mark) {
-      req.once('socket',socket=>{
-        socket.once('connect',()=>mark('tcpConnected'))
-        socket.once('secureConnect',()=>mark('tlsSecure'))
-      })
-      req.once('finish',()=>mark('bodyWritten'))
-    }
-    req.on('error',(err:NodeJS.ErrnoException)=>{
-      const tls=/^(ERR_TLS_|ERR_SSL_|CERT_|DEPTH_|UNABLE_TO_|SELF_SIGNED_)/.test(err?.code??'')
-      reject(Error(tls?'tls':'network'))
-    })
-    req.end(body?JSON.stringify(body):undefined)
-  })
-}
-
-function loopbackRequest(url:URL,path:string,auth:Record<string,string>,signal:AbortSignal,body?:object,observe?:(status:number|null)=>void,mark?:Observe){
-  return new Promise<Response>((resolve,reject)=>{
-    observe?.(null)
-    mark?.('dnsResolved')
-    const hostname=url.hostname==='[::1]'?'::1':url.hostname==='localhost'?'127.0.0.1':url.hostname
-    const req=plainRequest({hostname,port:Number(url.port||80),agent:false,signal,
-      path:(url.pathname==='/'?'':url.pathname)+path,method:body?'POST':'GET',
-      headers:{...auth,'Content-Type':'application/json','Accept-Encoding':'identity'}},res=>{
-        const status=res.statusCode??500
-        observe?.(status)
-        mark?.('headers')
-        if(status>=300&&status<400){res.destroy();reject(Error('redirect'));return}
-        if(status===204||status===205){res.destroy();reject(Error('empty'));return}
-        const headers=new Headers()
-        if(res.headers['retry-after'])headers.set('Retry-After',String(res.headers['retry-after']))
-        if(mark)res.once('data',()=>mark('firstBodyByte'))
-        resolve(new Response(Readable.toWeb(res) as ReadableStream<Uint8Array>,{status,headers}))
-      })
-    req.once('socket',socket=>socket.once('connect',()=>mark?.('tcpConnected')))
-    req.on('error',()=>reject(Error('network')))
-    req.end(body?JSON.stringify(body):undefined)
-  })
+  return transport.request({url,path,method:body?'POST':'GET',signal,observe,mark,
+    headers:{...auth,'Content-Type':'application/json','Accept-Encoding':'identity'},
+    ...(body?{body:JSON.stringify(body)}:{})})
 }

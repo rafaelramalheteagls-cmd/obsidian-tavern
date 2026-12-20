@@ -22,7 +22,7 @@ export function production(profiles:Profiles,permit:Permit,check?:(p:Connection)
     ensure(JSON.stringify(selected())===JSON.stringify(snapshot),'authorization-required')
     if(snapshot.auth==='optional' && !snapshot.provisioned) return null
     return vault.unlock(snapshot)
-  },permit,counter)
+  },permit,counter,undefined,profiles.transport)
 }
 
 // A separate constructor keeps the selected-profile rule above unconditional.
@@ -44,5 +44,5 @@ export function productionGrammar(profiles:Profiles,permit:import('@tavern/provi
     const current=saved()
     if(current.auth==='keyless'||current.auth==='optional'&&!current.provisioned)return null
     return vault.unlock(current)
-  },permit,counter,event=>{if(event==='dnsResolved')saved()})
+  },permit,counter,event=>{if(event==='dnsResolved')saved()},profiles.transport)
 }
