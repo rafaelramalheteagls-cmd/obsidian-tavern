@@ -1,5 +1,5 @@
-import type {FastifyInstance,FastifyRequest} from 'fastify'
 import {characterAssetId,id,playCharacter} from '@tavern/contracts'
+import {BinaryReply,Routes,bytes,type Session} from './host-routes.ts'
 import type {CardTransfer} from './card-transfer.ts'
 import {type CharacterAssets,assetLimit} from './character-assets.ts'
 import type {CharacterLibraryService} from './characters.ts'
@@ -9,51 +9,49 @@ import type {Narrative} from './index.ts'
 export type LibraryServices={library:CharacterLibraryService|null;personas:PersonaService|null;
   assets:CharacterAssets|undefined;cards:CardTransfer|null;usedAsset:(id:string)=>boolean}
 
-export function libraryRoutes(api:FastifyInstance,{library,personas,assets,cards,usedAsset}:LibraryServices,app:Narrative,
-  session:(req:FastifyRequest)=>{owner:string}){
-  if(library&&assets){
-    api.get('/characters',async()=>library.list())
-    api.get<{Params:{id:string};Querystring:{revision?:string}}>('/characters/:id',async req=>
-      library.editor(id.parse(req.params.id),req.query.revision===undefined?undefined:id.parse(req.query.revision)))
-    api.post('/characters',{bodyLimit:3*1024*1024},async req=>library.save(req.body))
-    api.post('/characters/selection',async req=>library.select(req.body))
-    api.post('/characters/collections',async req=>library.collection(req.body))
-    api.post('/characters/play',async req=>{
+const revision=(query:unknown)=>{
+  const value=(query as {revision?:string}|undefined)?.revision
+  return value===undefined?undefined:id.parse(value)
+}
+const buffer=(body:unknown)=>Buffer.from(bytes(body))
+
+export function libraryRoutes<S extends Session>({library,personas,assets,cards,usedAsset}:LibraryServices,app:Narrative,routes=new Routes<S>()){
+  if(library&&assets)routes
+    .get('/characters',()=>library.list())
+    .get('/characters/:id',req=>library.editor(id.parse(req.params.id),revision(req.query)))
+    .post('/characters',{bodyLimit:3*1024*1024},req=>library.save(req.body))
+    .post('/characters/selection',req=>library.select(req.body))
+    .post('/characters/collections',req=>library.collection(req.body))
+    .post('/characters/play',req=>{
       const command=playCharacter.parse(req.body)
-      const revision=library.forPlay(command.id)
-      return {branch:app.createSession(session(req).owner,{key:command.key,
-        title:revision.fields.name,characterRevision:revision.id})}
+      const character=library.forPlay(command.id)
+      return {branch:app.createSession(req.session().owner,{key:command.key,
+        title:character.fields.name,characterRevision:character.id})}
     })
-  }
-  if(personas){
-    api.get('/personas',async()=>personas.list())
-    api.get<{Params:{id:string};Querystring:{revision?:string}}>('/personas/:id',async req=>
-      personas.editor(id.parse(req.params.id),req.query.revision===undefined?undefined:id.parse(req.query.revision)))
-    api.post('/personas',{bodyLimit:256*1024},async req=>personas.save(req.body))
-    api.post('/personas/import/sillytavern',{bodyLimit:256*1024},async req=>personas.importSillyTavern(req.body))
-    api.post('/personas/action',async req=>personas.act(req.body))
-    api.post('/personas/default',async req=>personas.setDefault(req.body))
-  }
-  if(assets&&(library||personas)){
-    api.post('/character-assets',{bodyLimit:assetLimit},async req=>assets.upload(req.body as Buffer))
-    api.get<{Params:{id:string}}>('/character-assets/:id',async(req,res)=>
-      res.type('image/webp').send(assets.read(characterAssetId.parse(req.params.id))))
-    api.post('/character-assets/remove',async req=>{
+  if(personas)routes
+    .get('/personas',()=>personas.list())
+    .get('/personas/:id',req=>personas.editor(id.parse(req.params.id),revision(req.query)))
+    .post('/personas',{bodyLimit:256*1024},req=>personas.save(req.body))
+    .post('/personas/import/sillytavern',{bodyLimit:256*1024},req=>personas.importSillyTavern(req.body))
+    .post('/personas/action',req=>personas.act(req.body))
+    .post('/personas/default',req=>personas.setDefault(req.body))
+  if(assets&&(library||personas))routes
+    .post('/character-assets',{bodyLimit:assetLimit,binary:true},req=>assets.upload(buffer(req.body)))
+    .get('/character-assets/:id',req=>new BinaryReply('image/webp',assets.read(characterAssetId.parse(req.params.id))))
+    .post('/character-assets/remove',req=>{
       assets.remove(characterAssetId.parse(req.body),usedAsset)
       return {removed:true}
     })
-  }
-  if(cards){
-    api.post('/cards/import/preview',{bodyLimit:assetLimit},async req=>cards.preview(session(req).owner,req.body as Buffer))
-    api.post('/cards/import/recover-v2',{bodyLimit:assetLimit},async req=>cards.preview(session(req).owner,req.body as Buffer,true))
-    api.get<{Params:{ticket:string}}>('/cards/import/image/:ticket',async(req,res)=>
-      res.type('image/webp').send(cards.image(session(req).owner,req.params.ticket)))
-    api.post('/cards/import/confirm',async req=>cards.confirm(session(req).owner,req.body))
-    api.post('/cards/cancel',async req=>cards.cancel(session(req).owner,req.body))
-    api.post('/cards/export/preview',async req=>cards.reviewExport(session(req).owner,req.body))
-    api.post('/cards/export/download',async(req,res)=>{
-      const ready=cards.download(session(req).owner,req.body)
-      return res.type(ready.type).header('content-disposition','attachment; filename="'+ready.preview.filename+'"').send(ready.body)
+  if(cards)routes
+    .post('/cards/import/preview',{bodyLimit:assetLimit,binary:true},req=>cards.preview(req.session().owner,buffer(req.body)))
+    .post('/cards/import/recover-v2',{bodyLimit:assetLimit,binary:true},req=>cards.preview(req.session().owner,buffer(req.body),true))
+    .get('/cards/import/image/:ticket',req=>new BinaryReply('image/webp',cards.image(req.session().owner,req.params.ticket!)))
+    .post('/cards/import/confirm',req=>cards.confirm(req.session().owner,req.body))
+    .post('/cards/cancel',req=>cards.cancel(req.session().owner,req.body))
+    .post('/cards/export/preview',req=>cards.reviewExport(req.session().owner,req.body))
+    .post('/cards/export/download',req=>{
+      const ready=cards.download(req.session().owner,req.body)
+      return new BinaryReply(ready.type,ready.body,{'content-disposition':'attachment; filename="'+ready.preview.filename+'"'})
     })
-  }
+  return routes
 }

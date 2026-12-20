@@ -1,0 +1,35 @@
+import {ensure} from '@tavern/core'
+import type {Route,Routes,Session} from './host-routes.ts'
+
+// In-process dispatcher for hosts without an HTTP server (the Android app):
+// matches a method and path against a route table and calls the handler directly.
+
+export type DispatchRequest<S extends Session>={
+  method:'GET'|'POST';path:string;session:()=>S;body?:unknown;query?:unknown;signal?:AbortSignal
+}
+
+function match<S extends Session>(route:Route<S>,method:string,path:string){
+  if(route.method!==method)return null
+  const pattern=route.path.split('/'),actual=path.split('/')
+  if(pattern.length!==actual.length)return null
+  const params:Record<string,string>={}
+  for(const [index,part] of pattern.entries()){
+    const value=actual[index]!
+    if(part.startsWith(':')){
+      if(!value)return null
+      params[part.slice(1)]=decodeURIComponent(value)
+    }else if(part!==value)return null
+  }
+  return params
+}
+
+export async function dispatch<S extends Session>(routes:Routes<S>,request:DispatchRequest<S>){
+  for(const route of routes.list){
+    const params=match(route,request.method,request.path)
+    if(!params)continue
+    if(route.options.binary)ensure(request.body instanceof Uint8Array,'invalid-request')
+    return route.handle({session:request.session,body:request.body,query:request.query??{},params,
+      signal:request.signal??new AbortController().signal})
+  }
+  throw Error('not-found')
+}
