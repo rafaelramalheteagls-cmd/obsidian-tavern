@@ -2,11 +2,10 @@ import {LocalDisplay} from './local-display.ts'
 import {RegexConsent} from './regex-consent.ts'
 import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
-import Fastify, { type FastifyRequest, type FastifyReply } from 'fastify'
+import Fastify, { type FastifyRequest } from 'fastify'
 import staticFiles from '@fastify/static'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { once } from 'node:events'
 import {GrammarService} from './grammar.ts'
 import { OwnerAccess } from './access.ts'
 import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,
@@ -43,7 +42,7 @@ import {engineRoutes} from './routes-engine.ts'
 import {libraryRoutes} from './routes-library.ts'
 import {lorebookRoutes} from './routes-lorebooks.ts'
 import {mountRoutes} from './fastify-routes.ts'
-import {Routes} from './host-routes.ts'
+import {Routes,StatusReply,type EventSink,type HostRequest} from './host-routes.ts'
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
@@ -449,13 +448,13 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       if (running?.owner===owner) running.controller.abort()
       return {status}
     })
+    routes.stream('/generate',(req,open)=>dispatch(req,open,false))
+    if(live)routes.stream('/live/send',(req,open)=>dispatch(req,open,true))
+    if(live && access)routes.stream('/live/direct',(req,open)=>dispatch(req,open,true,true))
     await mountRoutes(api,routes,session)
-    api.post('/generate',(req,res)=>dispatch(req,res,false))
-    if(live) api.post('/live/send',(req,res)=>dispatch(req,res,true))
-    if(live && access)api.post('/live/direct',(req,res)=>dispatch(req,res,true,true))
-    async function dispatch(req:FastifyRequest,res:FastifyReply,supervised:boolean,direct=false) {
+    async function dispatch(req:HostRequest<Session>,open:()=>EventSink,supervised:boolean,direct=false) {
       ensure(!grammar?.busy,'session-busy')
-      const owner=session(req).owner
+      const owner=req.session().owner
       ensure(supervised || !profiles || profiles.catalog().selected==='demo','authorization-required')
       const requested=direct?directRequest.parse(req.body):null
       const operation=requested?.resume?'resume':requested?.command.mode
@@ -490,7 +489,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const configuration=story?state.sessions[story]?.configuration:undefined
       if(prior&&(state.attempts[attempt]?.compilation||state.attempts[attempt]?.modelPlan||state.attempts[attempt]?.lorePlan||state.attempts[attempt]?.manualMemoryPlan)){
         ensure(state.attempts[attempt]?.owner===owner,'key-conflict')
-        return res.code(409).send({code:'duplicate'})
+        return new StatusReply(409,{code:'duplicate'})
       }
       if(!prior)ensure(![...active.values()].some(run=>run.owner===owner),'session-busy')
       const sessionConfiguration=configuration?state.sessionConfigurations[configuration]:undefined
@@ -505,19 +504,17 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
       const acceptedId=app.execute(owner,prepared?.command??{...command,op:'begin',...(approved?{profile:approved.profile}:{})})
       for(const s of sessions.values())s.display.check()
       ensure(acceptedId===attempt,'invalid-request')
-      if(prior) return res.code(409).send({code:'duplicate'})
+      if(prior) return new StatusReply(409,{code:'duplicate'})
       const controller=new AbortController()
       active.set(attempt,{controller,owner})
+      // A caller that leaves mid-stream cancels the attempt; the host aborts req.signal only before the stream ends.
       const disconnect=()=>{
-        if(!res.raw.writableEnded) {
-          controller.abort()
-          app.cancel(owner,attempt)
-        }
+        controller.abort()
+        app.cancel(owner,attempt)
       }
-      res.raw.once('close',disconnect)
-      res.hijack()
-      res.raw.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
-      res.raw.flushHeaders()
+      req.signal.addEventListener('abort',disconnect,{once:true})
+      if(req.signal.aborted)disconnect()
+      const sink=open()
       let reasoning=false,visibleChunks=0,status='disconnected'
       let observed:InspectorPlan|undefined
       let usage:AttemptInspection['usage']
@@ -552,19 +549,11 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         controller.signal.throwIfAborted()
         if(event.type==='phase' && event.phase==='reasoning')reasoning=true
         if(event.type==='text' && event.text.trim())visibleChunks++
-        if(res.raw.destroyed||res.raw.writableEnded)return
-        if(res.raw.write(JSON.stringify(event)+'\n'))return
-        const deadline=AbortSignal.timeout(5000)
-        try{
-          await once(res.raw,'drain',{signal:AbortSignal.any([controller.signal,deadline])})
-        }catch(error){
-          if(deadline.aborted&&!controller.signal.aborted)res.raw.destroy()
-          throw error
-        }
+        await sink.write(event,controller.signal)
       }
       function finishResponse(event:Extract<StreamItem,{type:'end'}>){
         status=event.status
-        if(!res.raw.destroyed&&!res.raw.writableEnded)res.raw.end(JSON.stringify(event)+'\n')
+        sink.end(event)
       }
       try {
         if(approved) await send({type:'phase',phase:'connecting'})
@@ -603,8 +592,8 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         finishResponse({type:'end',status,...(approved?{transport:deliverySummary}:{})})
       } finally {
         active.delete(attempt)
-        res.raw.removeListener('close',disconnect)
-        if(!res.raw.destroyed&&!res.raw.writableEnded)res.raw.end()
+        req.signal.removeEventListener('abort',disconnect)
+        sink.end()
         const transport=approved?.gateway instanceof ProductionGateway?approved.gateway.transport:null
         deliverySummary??=summarize(status)
         inspectorHistory.record(attempt,{owner,transport:deliverySummary,

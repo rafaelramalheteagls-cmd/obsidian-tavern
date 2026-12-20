@@ -1,7 +1,7 @@
 import {afterEach,describe,expect,it} from 'vitest'
 import Fastify,{type FastifyInstance} from 'fastify'
 import {ensure} from '@tavern/core'
-import {BinaryReply,Routes,StatusReply,bytes} from './src/host-routes.ts'
+import {BinaryReply,Routes,StatusReply,bytes,type EventSink} from './src/host-routes.ts'
 import {mountRoutes} from './src/fastify-routes.ts'
 import {dispatch} from './src/host-dispatch.ts'
 import {errorReply} from './src/http-errors.ts'
@@ -9,7 +9,8 @@ import {errorReply} from './src/http-errors.ts'
 type S={owner:string;expires:number}
 const owner:S={owner:'owner-a',expires:Number.MAX_SAFE_INTEGER}
 
-function table(seen:{signal?:AbortSignal}={}){
+type Seen={signal?:AbortSignal;aborted?:boolean}
+function table(seen:Seen={}){
   return new Routes<S>()
     .get('/items/:id',req=>({id:req.params.id,query:req.query,owner:req.session().owner}))
     .post('/items',req=>({saved:req.body}))
@@ -21,6 +22,26 @@ function table(seen:{signal?:AbortSignal}={}){
       seen.signal=req.signal
       return {aborted:req.signal.aborted}
     })
+    .stream('/events',async(req,open)=>{
+      const body=req.body as {n:number;conflict?:boolean;hold?:boolean}
+      if(body.conflict)return new StatusReply(409,{code:'duplicate'})
+      const sink=open()
+      for(let i=0;i<body.n;i++)await sink.write({type:'text',i},req.signal)
+      if(body.hold){
+        await new Promise(resolve=>req.signal.addEventListener('abort',resolve,{once:true}))
+        seen.aborted=true
+        sink.end()
+        return
+      }
+      sink.end({type:'end'})
+      seen.aborted=req.signal.aborted
+    })
+}
+function memorySink(){
+  const events:unknown[]=[]
+  let closed=false
+  const sink:EventSink={get closed(){return closed},async write(event){events.push(event)},end(event){if(event!==undefined)events.push(event);closed=true}}
+  return {sink,events}
 }
 
 describe('in-app dispatcher',()=>{
@@ -42,6 +63,18 @@ describe('in-app dispatcher',()=>{
     await expect(call('POST','/items/a')).rejects.toThrow('not-found')
     await expect(call('POST','/upload','text')).rejects.toThrow('invalid-request')
   })
+  it('streams events to the in-app channel, or replies before opening it',async()=>{
+    const routes=table()
+    const {sink,events}=memorySink()
+    await dispatch(routes,{method:'POST',path:'/events',body:{n:2},session:()=>owner,open:()=>sink})
+    expect(events).toEqual([{type:'text',i:0},{type:'text',i:1},{type:'end'}])
+    expect(sink.closed).toBe(true)
+    const unused=memorySink()
+    const reply=await dispatch(routes,{method:'POST',path:'/events',body:{n:2,conflict:true},session:()=>owner,open:()=>unused.sink})
+    expect(reply).toEqual(new StatusReply(409,{code:'duplicate'}))
+    expect(unused.events).toEqual([])
+    await expect(dispatch(routes,{method:'POST',path:'/events',body:{n:1},session:()=>owner})).rejects.toThrow('invalid-request')
+  })
   it('propagates the session check',async()=>{
     const routes=table()
     await expect(dispatch(routes,{method:'GET',path:'/items/a',session:()=>{ensure(false,'unauthorized');return owner}}))
@@ -52,7 +85,7 @@ describe('in-app dispatcher',()=>{
 describe('Fastify adapter',()=>{
   let server:FastifyInstance
   afterEach(async()=>{await server.close()})
-  async function serve(seen:{signal?:AbortSignal}={}){
+  async function serve(seen:Seen={}){
     server=Fastify({logger:false})
     server.addContentTypeParser('application/octet-stream',{parseAs:'buffer'},(_req,body,done)=>done(null,body))
     server.setErrorHandler((err,_req,res)=>{const {status,body}=errorReply(err);res.code(status).send(body)})
@@ -85,6 +118,30 @@ describe('Fastify adapter',()=>{
     expect((await strict('/api/strict','{"a":"'+'x'.repeat(80)+'"}')).statusCode).toBe(413)
     // Other routes keep the host JSON parser.
     expect((await strict('/api/items','{"a":1,"a":2}')).json()).toEqual({saved:{a:2}})
+  })
+  it('streams NDJSON and keeps the signal open after a normal end',async()=>{
+    const seen:Seen={}
+    await serve(seen)
+    const reply=await server.inject({method:'POST',url:'/api/events',payload:{n:3}})
+    expect(reply.headers['content-type']).toBe('application/x-ndjson')
+    expect(reply.body.trim().split('\n').map(line=>JSON.parse(line)))
+      .toEqual([{type:'text',i:0},{type:'text',i:1},{type:'text',i:2},{type:'end'}])
+    expect(seen.aborted).toBe(false)
+    const conflict=await server.inject({method:'POST',url:'/api/events',payload:{n:3,conflict:true}})
+    expect(conflict.statusCode).toBe(409)
+    expect(conflict.json()).toEqual({code:'duplicate'})
+  })
+  it('aborts a stream when the caller disconnects mid-stream',async()=>{
+    const seen:Seen={}
+    await serve(seen)
+    const origin=await server.listen({host:'127.0.0.1',port:0})
+    const controller=new AbortController()
+    const response=await fetch(origin+'/api/events',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({n:1,hold:true}),signal:controller.signal})
+    const reader=response.body!.getReader()
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe('{"type":"text","i":0}\n')
+    controller.abort()
+    await expect.poll(()=>seen.aborted).toBe(true)
   })
   it('gives handlers a signal that stays open for a live request',async()=>{
     const seen:{signal?:AbortSignal}={}
