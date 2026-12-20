@@ -34,7 +34,7 @@ export function preflight(root:string,id:string) {
 export async function validateOnce(root:string,id:string,freePrototypeVerified:boolean) {
   const info=preflight(root,id)
   ensure(freePrototypeVerified===true && info.provisioned && !info.consumed,'preflight-blocked')
-  const gateway=production(root,{base,model,profileId:id,expires:Date.now()+30000,operation:'chat'},p=>{
+  const gateway=production(new Profiles(root),{base,model,profileId:id,expires:Date.now()+30000,operation:'chat'},p=>{
     const config=expected(id)
     for(const k of Object.keys(config) as (keyof Connection)[]) ensure(isDeepStrictEqual(p[k],config[k]),'profile-mismatch')
     ensure(p.top_k===undefined && p.reasoning_effort===undefined,'profile-mismatch')

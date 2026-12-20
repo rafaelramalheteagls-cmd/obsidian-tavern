@@ -1,10 +1,10 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
 import { connection, type Connection, type Catalog } from '@tavern/contracts'
 import { ensure } from '@tavern/core'
 import { destination } from '@tavern/provider-gateway'
 import { hash } from './index.ts'
+import type { CredentialVault,DocumentStore } from './platform.ts'
+import { DesktopDocuments } from './desktop-documents.ts'
+import { DesktopVault } from './desktop-vault.ts'
 
 export function approved(value:unknown) {
   const profile=connection.parse(value)
@@ -12,31 +12,35 @@ export function approved(value:unknown) {
   return profile
 }
 export const reference=(p:Connection)=>hash([p.id,p.base])
+/** Owner validation and practice runs mark their data folder; such folders refuse ordinary provider use. */
+export const restrictedRoot=(documents:DocumentStore)=>
+  ['owner-validation.json','owner-validation.lock','first-nim-attempt.lock','second-nim-streaming.lock'].some(name=>documents.exists(name))
+const file='connections.json'
+/** Saved connections. Also carries the platform services that every connection consumer shares. */
 export class Profiles {
-  private readonly path:string
-  constructor(private root:string) {this.path=join(root,'connections.json')}
+  constructor(root:string,readonly documents:DocumentStore=new DesktopDocuments(root),
+    readonly vault:CredentialVault=new DesktopVault(root)) {}
   private read():{selected:string;profiles:Connection[]} {
-    if(!existsSync(this.path)) return {selected:'demo',profiles:[]}
-    const data=JSON.parse(readFileSync(this.path,'utf8'))
+    const text=this.documents.read(file)
+    if(text===null) return {selected:'demo',profiles:[]}
+    const data=JSON.parse(text)
     const profiles:Connection[]=data.profiles.map(approved)
     ensure(data.selected==='demo'||profiles.some(p=>p.id===data.selected),'invalid-profile')
     return {selected:data.selected,profiles}
   }
   private write(data:ReturnType<Profiles['read']>) {
-    const tmp=this.path+'.'+randomUUID()
-    writeFileSync(tmp,JSON.stringify(data),{flag:'wx',mode:0o600})
-    renameSync(tmp,this.path)
+    this.documents.write(file,JSON.stringify(data))
   }
   catalog():Catalog {
     const data=this.read()
-    return {...(existsSync(join(this.root,'practice-v1'))?{practice:true}:{}),selected:data.selected,profiles:data.profiles.map(p=>({...p,credentialRef:reference(p),
-      provisioned:existsSync(join(this.root,reference(p)+'.dpapi'))}))}
+    return {...(this.documents.exists('practice-v1')?{practice:true}:{}),selected:data.selected,profiles:data.profiles.map(p=>({...p,credentialRef:reference(p),
+      provisioned:this.vault.has(p)}))}
   }
   save(value:unknown) {
     const p=approved(value), data=this.read()
     const prev=data.profiles.find(v=>v.id===p.id)
     ensure(prev || data.profiles.length<32,'profile-limit')
-    if(prev && prev.base!==p.base) ensure(!existsSync(join(this.root,reference(prev)+'.dpapi')),'delete-credential-first')
+    if(prev && prev.base!==p.base) ensure(!this.vault.has(prev),'delete-credential-first')
     data.profiles=[...data.profiles.filter(v=>v.id!==p.id),p]
     this.write(data)
     return this.catalog()

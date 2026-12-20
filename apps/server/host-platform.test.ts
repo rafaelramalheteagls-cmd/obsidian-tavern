@@ -1,11 +1,14 @@
 import {expect,test} from 'vitest'
 import {randomUUID} from 'node:crypto'
-import {mkdtempSync} from 'node:fs'
+import {existsSync,mkdtempSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {defaults,type Connection} from '@tavern/contracts'
+import {MemoryRepository} from '@tavern/database'
 import {OwnerAccess} from './src/access.ts'
 import {Profiles} from './src/profiles.ts'
-import type {CredentialVault,GrantStore} from './src/platform.ts'
+import {DesktopDocuments} from './src/desktop-documents.ts'
+import {openLocal} from './src/http.ts'
+import type {CredentialVault,DocumentStore,GrantStore} from './src/platform.ts'
 
 // In-memory platform services, shaped like the ones the Android host will inject.
 function memoryGrants():GrantStore&{data:Uint8Array|null;tampered:boolean}{
@@ -23,6 +26,15 @@ function memoryVault():CredentialVault&{keys:Map<string,string>}{
     async unlock(p){const key=keys.get(id(p));if(!key)throw Error('credential-unavailable');return key},
     has:p=>keys.has(id(p)),
     fingerprint(p){const key=keys.get(id(p));if(!key)throw Error('credential-unavailable');return 'v:'+key.length+':'+key.slice(-4)}}
+}
+function memoryDocuments():DocumentStore&{files:Map<string,string>}{
+  const files=new Map<string,string>()
+  return {files,
+    read:name=>files.get(name)??null,
+    write(name,text){files.set(name,text)},
+    create(name,text){if(files.has(name))throw Error('exists');files.set(name,text)},
+    exists:name=>files.has(name),
+    remove(name){files.delete(name)}}
 }
 function setup(){
   const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
@@ -67,4 +79,53 @@ test('a non-durable grant store never keeps a remembered grant',()=>{
   access.pair('one')
   access.activate('one',input)
   expect(grants.data).toBeNull()
+})
+
+test('connections, provisioning and access markers live in the injected documents and vault',async()=>{
+  const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
+  const documents=memoryDocuments(),vault=memoryVault()
+  const profiles=new Profiles(dir,documents,vault)
+  const profile={...defaults(randomUUID()),name:'Phone',base:'https://mock.example.invalid/v1',model:'mock',auth:'required' as const}
+  profiles.save(profile);profiles.select(profile.id)
+  expect(JSON.parse(documents.files.get('connections.json')!).selected).toBe(profile.id)
+  expect(profiles.catalog().profiles[0]?.provisioned).toBe(false)
+  await vault.store(profile,'synthetic-key-0001')
+  expect(profiles.catalog().profiles[0]?.provisioned).toBe(true)
+  // A stored key binds the destination until it is deleted.
+  expect(()=>profiles.save({...profile,base:'https://other.example.invalid/v1'})).toThrow('delete-credential-first')
+  const access=new OwnerAccess(dir,profiles,()=>1,memoryGrants())
+  access.pair('one')
+  access.revoke()
+  expect(documents.files.has('live-access.paused')).toBe(true)
+  documents.files.set('owner-validation.lock','reserved')
+  const restricted=new OwnerAccess(dir,profiles,()=>1,memoryGrants())
+  restricted.pair('two')
+  expect(restricted.describe('two').reason).toBe('restricted')
+  // Nothing reached the data folder.
+  expect(readdirSync(dir)).toEqual([])
+})
+
+test('a fresh host writes first-run preferences to the injected documents only',async()=>{
+  const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
+  const documents=memoryDocuments()
+  const host=await openLocal(new MemoryRepository(),undefined,false,dir,undefined,[],{welcome:true,documents,vault:memoryVault(),grants:memoryGrants()})
+  try{
+    expect(JSON.parse(documents.files.get('workspace-preferences.json')!).welcome).toBe('pending')
+    expect(existsSync(join(dir,'workspace-preferences.json'))).toBe(false)
+  }finally{await host.close()}
+})
+
+test('desktop documents stay inside the data folder and replace files atomically',()=>{
+  const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
+  const documents=new DesktopDocuments(dir)
+  for(const name of ['','../x.json','a/b.json','.hidden'])expect(()=>documents.write(name,'x')).toThrow('invalid-document')
+  documents.write('a.json','one')
+  documents.write('a.json','two')
+  expect(documents.read('a.json')).toBe('two')
+  expect(readdirSync(dir)).toEqual(['a.json'])
+  documents.create('lock','reserved')
+  expect(()=>documents.create('lock','again')).toThrow()
+  documents.remove('a.json');documents.remove('missing.json')
+  expect(documents.exists('a.json')).toBe(false)
+  expect(documents.read('a.json')).toBeNull()
 })

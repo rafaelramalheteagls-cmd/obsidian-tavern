@@ -12,8 +12,6 @@ import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pa
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
-import { existsSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { FakeGateway, ProductionGateway } from '@tavern/provider-gateway'
 import { recover } from '@tavern/database'
 import { Narrative,hash } from './index.ts'
@@ -32,7 +30,8 @@ import {CharacterAssets} from './character-assets.ts'
 import { Profiles } from './profiles.ts'
 import { DesktopVault } from './desktop-vault.ts'
 import { DesktopGrantStore } from './access.ts'
-import type { CredentialVault,GrantStore } from './platform.ts'
+import type { CredentialVault,DocumentStore,GrantStore } from './platform.ts'
+import { DesktopDocuments } from './desktop-documents.ts'
 import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
 import {ShadowMemory} from './memory-shadow.ts'
@@ -48,8 +47,10 @@ import {Routes,StatusReply,type EventSink,type HostRequest} from './host-routes.
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
-  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore}={}) {
-  const profiles=dataRoot ? new Profiles(dataRoot) : undefined
+  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore}={}) {
+  const documents=options.documents??(dataRoot?new DesktopDocuments(dataRoot):undefined)
+  const vault=options.vault??(dataRoot?new DesktopVault(dataRoot):undefined)
+  const profiles=dataRoot&&documents&&vault ? new Profiles(dataRoot,documents,vault) : undefined
   const assets=dataRoot?new CharacterAssets(dataRoot):undefined
   const library=assets?CharacterLibraryService.open(repo,id=>assets.has(id)):null
   const personas=assets?PersonaService.open(repo,id=>assets.has(id)):null
@@ -60,20 +61,20 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const engine=repo.readPresets&&repo.writePresets?new EngineManager(repo):null
   recover(repo)
   const initial=repo.read()
-  const workspacePath=dataRoot?join(dataRoot,'workspace-preferences.json'):undefined
+  const workspacePath=documents?'workspace-preferences.json':undefined
   function loadWorkspace(){
-    try{return workspacePath?workspacePreferences.parse(JSON.parse(readFileSync(workspacePath,'utf8'))):null}
-    catch{return null}
+    try{
+      const text=workspacePath?documents!.read(workspacePath):null
+      return text===null?null:workspacePreferences.parse(JSON.parse(text))
+    }catch{return null}
   }
   let workspace=loadWorkspace()
   function saveWorkspace(path:string,value:WorkspacePreferences){
-    const temporary=path+'.'+secret()
-    writeFileSync(temporary,JSON.stringify(value),{flag:'wx',mode:0o600})
-    renameSync(temporary,path)
+    documents!.write(path,JSON.stringify(value))
     workspace=value
     return value
   }
-  if(workspacePath&&dataRoot&&!existsSync(workspacePath)&&!existsSync(join(dataRoot,'connections.json'))&&
+  if(workspacePath&&documents&&!documents.exists(workspacePath)&&!documents.exists('connections.json')&&
     !Object.keys(initial.stories).length&&!Object.keys(initial.campaigns).length&&
     !Object.keys(repo.readPresets?.().presets??{}).length&&!Object.keys(repo.readLibrary?.().characters??{}).length&&
     !Object.keys(repo.readPersonas?.().personas??{}).length)
@@ -83,11 +84,10 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const catalogMemoryEnabled=()=>workspace?.memoryShadow===true&&workspace?.memoryCatalog===true
   const memoryCatalog=dataRoot?new MemoryCatalog(repo,dataRoot,catalogMemoryEnabled):undefined
   const app = new Narrative(repo, Date.now,false,autoRepair)
-  const models=dataRoot?new ModelLibrary(dataRoot,app):undefined
+  const models=dataRoot&&documents?new ModelLibrary(dataRoot,app,undefined,undefined,documents):undefined
   const chronicles=new ChronicleService(app,id=>!!assets?.has(id),id=>!!profiles?.catalog().profiles.some(p=>p.id===id))
   if(Object.values(initial.stories).some(story=>!initial.sessions[story.id]))
     repo.write(state=>{for(const story of Object.values(state.stories))adoptChronicle(state,story)})
-  const vault=options.vault??(dataRoot?new DesktopVault(dataRoot):undefined)
   const live=profiles && dataRoot && vault ? new LiveReviews(dataRoot,profiles,app,gateway,Date.now,models,tokenizers,vault) : undefined
   const access=dataRoot && profiles && vault?new OwnerAccess(dataRoot,profiles,Date.now,options.grants??new DesktopGrantStore(dataRoot),vault):undefined
   const server = Fastify({logger:false,bodyLimit:48*1024,requestTimeout:15000})
@@ -103,11 +103,11 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const inspectorHistory=new InspectorHistory()
   const diagnostics: Record<string,unknown>[]=[]
   function record(event:Record<string,unknown>) {
-    if(!dataRoot)return
+    if(!documents)return
     diagnostics.push(event)
     if(diagnostics.length>32) diagnostics.shift()
     try {
-      writeFileSync(join(dataRoot,'live-diagnostics.json'),JSON.stringify(diagnostics,null,2),{mode:0o600})
+      documents.write('live-diagnostics.json',JSON.stringify(diagnostics,null,2))
     } catch { /* Local diagnostics must not affect generation. */ }
   }
   const active = new Map<string,{controller:AbortController;owner:string}>()
@@ -605,11 +605,11 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
         if(transport?.attempts)trace('provider-dispatch-observed',{attempts:transport.attempts,httpStatus:transport.httpStatus})
         const {settings:_settings,returnedModel:_returnedModel,...metadata}=deliverySummary
         trace('terminal',{status,reasoning,transport:approved?metadata:transport,...(usage?{usage}:{})})
-        if(approved?.limited && dataRoot && profiles) {
+        if(approved?.limited && documents && profiles) {
           profiles.select('demo')
-          writeFileSync(join(dataRoot,'owner-validation-result.json'),JSON.stringify({
+          documents.create('owner-validation-result.json',JSON.stringify({
             transport,reasoning,visibleChunks,status,durationMs:Math.round(performance.now()-started)
-          }),{flag:'wx',mode:0o600})
+          }))
         }
       }
     }

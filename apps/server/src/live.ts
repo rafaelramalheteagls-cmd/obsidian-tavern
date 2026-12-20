@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
-import { existsSync,readFileSync,writeFileSync } from 'node:fs'
 import type { OwnerAccess } from './access.ts'
 import { directRequest,approval, reviewRequest, type Catalog, type Start, type Review } from '@tavern/contracts'
 import { ensure,type Gateway } from '@tavern/core'
@@ -12,7 +10,6 @@ import { production } from './production.ts'
 import type { Profiles } from './profiles.ts'
 import {modelSettings,type LocalTokenizer,type ModelLibrary} from './models.ts'
 import {completionFor,inspectArtifact,projectedBody} from './inspection-artifact.ts'
-import {DesktopVault} from './desktop-vault.ts'
 import type {CredentialVault} from './platform.ts'
 
 type Saved=Catalog['profiles'][number]
@@ -27,9 +24,9 @@ export class LiveReviews {
   private readonly scope?:{profileHash:string;bodyHash:string}
   constructor(private root:string,private profiles:Profiles,private app:Narrative,
     private local:Gateway,private now=Date.now,private modelsLibrary?:ModelLibrary,private tokenizers:readonly LocalTokenizer[]=[],
-    private vault:CredentialVault=new DesktopVault(root)) {
-    const path=join(root,'owner-validation.json')
-    if(existsSync(path))this.scope=JSON.parse(readFileSync(path,'utf8'))
+    private vault:CredentialVault=profiles.vault) {
+    const scope=profiles.documents.read('owner-validation.json')
+    if(scope!==null)this.scope=JSON.parse(scope)
   }
   get awaitingApproval(){return !!this.pending&&this.pending.expires>this.now()}
   clear(){this.pending=undefined}
@@ -80,7 +77,7 @@ export class LiveReviews {
     const p=this.selected(profileId)
     const {inspection,body,stream}=this.compile(owner,command,p)
     const parameters=wireParameters(p,body,stream),messages=wireTurns(p,body)
-    if(this.scope) ensure(!existsSync(join(this.root,'owner-validation.lock')) &&
+    if(this.scope) ensure(!this.profiles.documents.exists('owner-validation.lock') &&
       this.scope.bodyHash===hash(body) && this.scope.profileHash===hash({...p,provisioned:false}),'authorization-required')
     return {...this.stage(owner,p,command.key,'chat',{command,digest:inspection.digest,bodyHash:hash(body)}),
       inspection,parameters,messagesHash:hash(messages),bodyHash:hash(body)}
@@ -124,7 +121,7 @@ export class LiveReviews {
     if(chat)ensure(checked?.inspection.digest===chat.digest && hash(checked.body)===chat.bodyHash,'stale')
     const local=this.usesTestDouble(p)
     ensure(local || p.auth!=='required'||p.provisioned,'credential-unavailable')
-    const gateway=local?this.local:production(this.root,{profileId:p.id,base:p.base,model:p.model,
+    const gateway=local?this.local:production(this.profiles,{profileId:p.id,base:p.base,model:p.model,
       operation,transient,expires:pending.expires,...(chat?{bodyHash:chat.bodyHash}:{})},snapshot=>{
       ensure(hash(snapshot)===hash(p) && this.binding(p)===pending.binding,'stale')
     },checked?.prepared.settings.wireProfile,checked?.prepared.settings.estimator,this.vault)
@@ -135,7 +132,7 @@ export class LiveReviews {
     if(this.scope) {
       ensure(chat && operation==='chat' && this.scope.bodyHash===chat.bodyHash &&
         this.scope.profileHash===hash({...p,provisioned:false}),'authorization-required')
-      writeFileSync(join(this.root,'owner-validation.lock'),'reserved',{flag:'wx',flush:true,mode:0o600})
+      this.profiles.documents.create('owner-validation.lock','reserved')
     }
     const testConnection=gateway instanceof ProductionGateway||gateway instanceof LoopbackGateway?gateway.testConnection.bind(gateway):undefined
     return {gateway:scoped,chat,profile:p.id,limited:!!this.scope,prepared:checked?.prepared,testConnection}

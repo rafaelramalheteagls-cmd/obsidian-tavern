@@ -18,9 +18,9 @@ test('host rejects changed selection before decryption',async()=>{
   const root=process.env.TAVERN_TEST_ROOT!
   const profiles=new Profiles(root)
   profiles.save(profile)
-  expect(()=>production(root,grant())).toThrow('authorization-required')
+  expect(()=>production(profiles,grant())).toThrow('authorization-required')
   profiles.select(profile.id)
-  const gateway=production(root,grant())
+  const gateway=production(profiles,grant())
   profiles.save({...profile,timeoutMs:10000})
   await expect(gateway.discoverModels(signal)).rejects.toThrow('authorization-required')
   expect(io.lookup).not.toHaveBeenCalled()

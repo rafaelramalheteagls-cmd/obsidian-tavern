@@ -1,18 +1,21 @@
 import {randomUUID} from 'node:crypto'
-import {existsSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
-import {join} from 'node:path'
 import {bindSessionModel,modelFields,modelReference,modelSampling,parameters,saveModel,type Connection,type ModelFields,type Models,type ModelRevision} from '@tavern/contracts'
 import {ensure,fallback,nextConfiguration,type ModelRef,type TokenEstimator,type JsonRecord} from '@tavern/core'
 import type {Narrative} from './index.ts'
 import {hash} from './index.ts'
 import type {PlanSettings} from './bound-planner.ts'
+import type {DocumentStore} from './platform.ts'
+import {DesktopDocuments} from './desktop-documents.ts'
+
+const file='model-profiles.json'
 
 export class ModelLibrary {
-  private path:string
-  constructor(root:string,private app:Narrative,private next=randomUUID,private now=Date.now){this.path=join(root,'model-profiles.json')}
+  constructor(root:string,private app:Narrative,private next=randomUUID,private now=Date.now,
+    private documents:DocumentStore=new DesktopDocuments(root)){}
   list():Models{
-    if(!existsSync(this.path))return {heads:[],revisions:[]}
-    const items=JSON.parse(readFileSync(this.path,'utf8')) as ModelRevision[]
+    const text=this.documents.read(file)
+    if(text===null)return {heads:[],revisions:[]}
+    const items=JSON.parse(text) as ModelRevision[]
     const heads=new Map<string,ModelRevision>()
     for(const item of items){
       modelReference.parse({id:item.id,revision:item.revision})
@@ -30,9 +33,7 @@ export class ModelLibrary {
     ensure(command.expected===(prior?.revision??null),'stale')
     ensure((prior||heads.length<64)&&revisions.length<4096,'model-limit')
     const item={id:command.id,revision:this.next(),prior:command.expected,number:(prior?.number??0)+1,fields:command.fields}
-    const tmp=this.path+'.'+randomUUID()
-    writeFileSync(tmp,JSON.stringify([...revisions,item]),{flag:'wx',mode:0o600})
-    renameSync(tmp,this.path)
+    this.documents.write(file,JSON.stringify([...revisions,item]))
     return item
   }
   find(ref:ModelRef){
