@@ -129,3 +129,34 @@ test('desktop documents stay inside the data folder and replace files atomically
   expect(documents.exists('a.json')).toBe(false)
   expect(documents.read('a.json')).toBeNull()
 })
+
+test('provider requests go through the injected transport with the approved destination only',async()=>{
+  const {ProductionGateway}=await import('@tavern/provider-gateway')
+  const {production}=await import('./src/production.ts')
+  const seen:import('@tavern/provider-gateway').HttpRequest[]=[]
+  const transport:import('@tavern/provider-gateway').HttpTransport={async request(request){
+    seen.push(request)
+    request.observe?.(null)
+    request.mark?.('dnsResolved')
+    request.observe?.(200)
+    return new Response(JSON.stringify({data:[{id:'phone-model'}]}),{status:200})
+  }}
+  const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
+  const vault=memoryVault()
+  const profiles=new Profiles(dir,memoryDocuments(),vault,transport)
+  const profile={...defaults(randomUUID()),name:'Phone',base:'https://api.example.invalid/v1',model:'phone-model',discovery:true}
+  profiles.save(profile);profiles.select(profile.id)
+  await vault.store(profile,'synthetic-key-0001')
+  const permit=()=>({profileId:profile.id,base:profile.base,model:profile.model,expires:Date.now()+30000,operation:'models' as const})
+  const gateway=production(profiles,permit())
+  expect(await gateway.discoverModels(new AbortController().signal)).toEqual(['phone-model'])
+  expect(seen).toHaveLength(1)
+  expect(seen[0]).toMatchObject({path:'/models',method:'GET',headers:{Authorization:'Bearer synthetic-key-0001','Accept-Encoding':'identity'}})
+  expect(seen[0]!.url.href).toBe('https://api.example.invalid/v1')
+  expect(gateway instanceof ProductionGateway&&gateway.transport).toEqual({attempts:1,httpStatus:200})
+  // A grant is consumed by its one request, and unapproved destinations never reach the transport.
+  await expect(gateway.discoverModels(new AbortController().signal)).rejects.toThrow('authorization-required')
+  expect(()=>new ProductionGateway({...profile,base:'https://10.0.0.1/v1'},()=>null,permit(),undefined,undefined,transport))
+    .toThrow('destination')
+  expect(seen).toHaveLength(1)
+})

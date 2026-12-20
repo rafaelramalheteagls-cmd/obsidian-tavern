@@ -12,7 +12,7 @@ import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pa
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
-import { FakeGateway, ProductionGateway } from '@tavern/provider-gateway'
+import { FakeGateway, ProductionGateway, type HttpTransport } from '@tavern/provider-gateway'
 import { recover } from '@tavern/database'
 import { Narrative,hash } from './index.ts'
 import { generate } from './generation.ts'
@@ -47,10 +47,10 @@ import {Routes,StatusReply,type EventSink,type HostRequest} from './host-routes.
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
-  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore}={}) {
+  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport}={}) {
   const documents=options.documents??(dataRoot?new DesktopDocuments(dataRoot):undefined)
   const vault=options.vault??(dataRoot?new DesktopVault(dataRoot):undefined)
-  const profiles=dataRoot&&documents&&vault ? new Profiles(dataRoot,documents,vault) : undefined
+  const profiles=dataRoot&&documents&&vault ? new Profiles(dataRoot,documents,vault,options.transport) : undefined
   const assets=dataRoot?new CharacterAssets(dataRoot):undefined
   const library=assets?CharacterLibraryService.open(repo,id=>assets.has(id)):null
   const personas=assets?PersonaService.open(repo,id=>assets.has(id)):null

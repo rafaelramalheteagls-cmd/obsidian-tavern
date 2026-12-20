@@ -1,6 +1,6 @@
 import { connection, type Connection, type Catalog } from '@tavern/contracts'
 import { ensure } from '@tavern/core'
-import { destination } from '@tavern/provider-gateway'
+import { destination,nodeTransport,type HttpTransport } from '@tavern/provider-gateway'
 import { hash } from './index.ts'
 import type { CredentialVault,DocumentStore } from './platform.ts'
 import { DesktopDocuments } from './desktop-documents.ts'
@@ -19,7 +19,7 @@ const file='connections.json'
 /** Saved connections. Also carries the platform services that every connection consumer shares. */
 export class Profiles {
   constructor(root:string,readonly documents:DocumentStore=new DesktopDocuments(root),
-    readonly vault:CredentialVault=new DesktopVault(root)) {}
+    readonly vault:CredentialVault=new DesktopVault(root),readonly transport:HttpTransport=nodeTransport) {}
   private read():{selected:string;profiles:Connection[]} {
     const text=this.documents.read(file)
     if(text===null) return {selected:'demo',profiles:[]}
