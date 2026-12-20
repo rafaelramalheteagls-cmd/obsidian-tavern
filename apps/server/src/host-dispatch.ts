@@ -1,11 +1,13 @@
 import {ensure} from '@tavern/core'
-import type {Route,Routes,Session} from './host-routes.ts'
+import type {EventSink,Route,Routes,Session} from './host-routes.ts'
 
 // In-process dispatcher for hosts without an HTTP server (the Android app):
 // matches a method and path against a route table and calls the handler directly.
 
 export type DispatchRequest<S extends Session>={
   method:'GET'|'POST';path:string;session:()=>S;body?:unknown;query?:unknown;signal?:AbortSignal
+  /** Opens the event channel for streaming routes. */
+  open?:()=>EventSink
 }
 
 function match<S extends Session>(route:Route<S>,method:string,path:string){
@@ -28,8 +30,13 @@ export async function dispatch<S extends Session>(routes:Routes<S>,request:Dispa
     const params=match(route,request.method,request.path)
     if(!params)continue
     if(route.options.binary)ensure(request.body instanceof Uint8Array,'invalid-request')
-    return route.handle({session:request.session,body:request.body,query:request.query??{},params,
-      signal:request.signal??new AbortController().signal})
+    const host={session:request.session,body:request.body,query:request.query??{},params,
+      signal:request.signal??new AbortController().signal}
+    if(route.stream){
+      ensure(request.open,'invalid-request')
+      return route.stream(host,request.open)
+    }
+    return route.handle(host)
   }
   throw Error('not-found')
 }
