@@ -1,12 +1,12 @@
-import type {DatabaseSync} from 'node:sqlite'
+import type {SqlDatabase} from './sql.ts'
 import {bindingMatches,emptyPresets,ensure,validatePreset,type PresetRevision,type PresetState,type State} from '@tavern/core'
 import {readRecords,saveRecords,validateRecords} from './library.ts'
 
-export function migratePresets(db:DatabaseSync){
+export function migratePresets(db:SqlDatabase){
   for(const table of Object.keys(emptyPresets()))
     db.exec('CREATE TABLE '+table+'(id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))) STRICT')
 }
-export function loadPresets(db:DatabaseSync):PresetState {
+export function loadPresets(db:SqlDatabase):PresetState {
   return {presets:readRecords(db,'presets'),presetRevisions:readRecords(db,'presetRevisions')}
 }
 export function validatePresets(before:PresetState,after:PresetState){
@@ -26,7 +26,7 @@ export function validatePresets(before:PresetState,after:PresetState){
     if(!Object.hasOwn(before.presetRevisions,revision.id))validatePreset(revision)
   }
 }
-export function writePresets(db:DatabaseSync,before:PresetState,after:PresetState){
+export function writePresets(db:SqlDatabase,before:PresetState,after:PresetState){
   validatePresets(before,after)
   saveRecords(db,'presets',before.presets,after.presets)
   saveRecords(db,'presetRevisions',before.presetRevisions,after.presetRevisions)

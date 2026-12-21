@@ -1,12 +1,12 @@
-import type {DatabaseSync} from 'node:sqlite'
+import type {SqlDatabase} from './sql.ts'
 import {emptyPersonas,ensure,type PersonaState} from '@tavern/core'
 import {readRecords,saveRecords,validateRecords} from './library.ts'
 
-export function migratePersonas(db:DatabaseSync){
+export function migratePersonas(db:SqlDatabase){
   for(const table of Object.keys(emptyPersonas()))
     db.exec('CREATE TABLE '+table+'(id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))) STRICT')
 }
-export function loadPersonas(db:DatabaseSync):PersonaState {
+export function loadPersonas(db:SqlDatabase):PersonaState {
   return {personas:readRecords(db,'personas'),personaRevisions:readRecords(db,'personaRevisions'),
     personaDefaults:readRecords(db,'personaDefaults')}
 }
@@ -31,7 +31,7 @@ export function validatePersonas(before:PersonaState,after:PersonaState){
     ensure(value.id==='global'&&(!target||(Object.hasOwn(after.personas,target)&&!after.personas[target]!.archived)),'invalid-persona-default')
   }
 }
-export function writePersonas(db:DatabaseSync,before:PersonaState,after:PersonaState){
+export function writePersonas(db:SqlDatabase,before:PersonaState,after:PersonaState){
   validatePersonas(before,after)
   saveRecords(db,'personas',before.personas,after.personas)
   saveRecords(db,'personaRevisions',before.personaRevisions,after.personaRevisions)

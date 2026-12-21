@@ -1,4 +1,4 @@
-import type {DatabaseSync} from 'node:sqlite'
+import type {SqlDatabase} from './sql.ts'
 import {emptyLorebooks,ensure,lorebookBindingLimit,lorebookDialects,lorebookEntryLimit,lorebookFileLimit,privateJsonKey,privateJsonText,scriptJsonKey,type LorebookRevision,type LorebookState} from '@tavern/core'
 import {readRecords,saveRecords,validateRecords} from './library.ts'
 
@@ -8,13 +8,13 @@ const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof va
 const strings=(value:unknown)=>Array.isArray(value)&&value.length<=lorebookEntryLimit&&value.every(item=>typeof item==='string')
 const reasons=['unsupported-value','unmapped-fields','private-data-removed','scripts-removed','no-target-field','required-target-field','target-default','inert-default']
 
-export function migrateLorebooks(db:DatabaseSync){
+export function migrateLorebooks(db:SqlDatabase){
   for(const table of tables)db.exec('CREATE TABLE '+table+'(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data))) STRICT')
 }
-export function loadLorebooks(db:DatabaseSync):LorebookState{
+export function loadLorebooks(db:SqlDatabase):LorebookState{
   return {lorebooks:readRecords(db,'lorebooks'),lorebookRevisions:readRecords(db,'lorebookRevisions')}
 }
-export function lookupLorebook(db:DatabaseSync,id:string):LorebookRevision|undefined{
+export function lookupLorebook(db:SqlDatabase,id:string):LorebookRevision|undefined{
   const row=db.prepare('SELECT data FROM lorebookRevisions WHERE id=?').get(id)
   return row?JSON.parse(String(row.data)) as LorebookRevision:undefined
 }
@@ -97,7 +97,7 @@ export function validateLorebooks(before:LorebookState,after:LorebookState){
   const counts=new Map<string,number>(),entryOwners=new Map<string,string>()
   let bytes=0
   for(const revision of revisions){
-    const size=Buffer.byteLength(JSON.stringify(revision))
+    const size=new TextEncoder().encode(JSON.stringify(revision)).length
     bytes+=size
     ensure(size<=4*lorebookFileLimit&&bytes<=32*1024*1024,'lorebook-library-full')
     ensure(validId(revision.id)&&validId(revision.book)&&Object.hasOwn(after.lorebooks,revision.book)&&
@@ -124,7 +124,7 @@ export function validateLorebooks(before:LorebookState,after:LorebookState){
   }
 }
 
-export function writeLorebooks(db:DatabaseSync,before:LorebookState,after:LorebookState){
+export function writeLorebooks(db:SqlDatabase,before:LorebookState,after:LorebookState){
   validateLorebooks(before,after)
   for(const table of tables)saveRecords<LorebookState[typeof table][string]>(db,table,before[table],after[table])
 }
