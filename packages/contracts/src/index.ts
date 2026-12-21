@@ -1,4 +1,4 @@
-import {modelContextLimit} from '@tavern/core/models'
+import {modelContextLimit,modelIdPattern} from '@tavern/core/models'
 import { z } from 'zod'
 import type {OmpContract,OmpContinuation} from './omp.ts'
 import {modelReference,parameters} from './models.ts'
@@ -95,7 +95,7 @@ export type Start = z.infer<typeof start>
 
 export const connection = z.strictObject({
   id:z.uuid(), name:z.string().trim().min(1).max(70).regex(/^[^\x00-\x1f]+$/),
-  base:z.string().max(256), model:z.string().regex(/^[a-zA-Z0-9_.:/-]{0,128}$/),
+  base:z.string().max(256), model:z.string().refine(value=>value===''||modelIdPattern.test(value)),
   auth:z.enum(['required','optional','keyless']).default('required'),
   // Absent means OpenAI-compatible Chat Completions, so profiles saved before protocols existed are unchanged.
   protocol:z.enum(['openai-compatible','anthropic-messages','gemini-generate-content']).optional(),

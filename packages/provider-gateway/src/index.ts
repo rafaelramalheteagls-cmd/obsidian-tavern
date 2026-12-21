@@ -8,7 +8,7 @@ function delay(ms:number,signal?:AbortSignal):Promise<void>{
     signal?.addEventListener('abort',abort,{once:true})
   })
 }
-import { ensure, fallback, sha256Hex, projectRoles,type TokenEstimator, type Completion, type Finish, type Gateway, type Progress, type ProviderEvent, type ProviderDelivery } from '@tavern/core'
+import { ensure, fallback, modelIdPattern, keyShapedModelId, sha256Hex, projectRoles,type TokenEstimator, type Completion, type Finish, type Gateway, type Progress, type ProviderEvent, type ProviderDelivery } from '@tavern/core'
 import { anthropic, anthropicRequest } from './anthropic.ts'
 import { gemini, geminiRequest } from './gemini.ts'
 import type { NativeAdapter } from './native.ts'
@@ -232,8 +232,7 @@ class InlineFilter {
 }
 
 type Path='/models'|'/chat/completions'
-const safeModel=(id:string,key:string|null)=>/^[A-Za-z0-9_.:/-]{1,128}$/.test(id)&&
-  !/(?:^|[/.:])(?:bn-|sk-|nvapi-|hf_|gh[pousr]_)/i.test(id)&&(!key||!id.includes(key))
+const safeModel=(id:string,key:string|null)=>modelIdPattern.test(id)&&!keyShapedModelId(id)&&(!key||!id.includes(key))
 abstract class Compatible extends Base {
   protected mark:Observe|undefined
   protected transient=false
@@ -298,7 +297,7 @@ abstract class Compatible extends Base {
     // echo the key are left out, as discoverInventory does, instead of failing the whole list.
     return this.readInventory(signal,(rows,key)=>[...new Set(rows.flatMap(row=>{
         const id=row&&typeof row==='object'&&!Array.isArray(row)?object(row).id:undefined
-        return typeof id==='string' && /^[a-zA-Z0-9_.:/-]{1,128}$/.test(id) && (key===null||!id.includes(key))?[id]:[]
+        return typeof id==='string' && safeModel(id,key)?[id]:[]
       }))])
   }
   // Host validation uses safe public metadata. Narrative, note text and arbitrary provider fields stay on the wire.
@@ -307,8 +306,7 @@ abstract class Compatible extends Base {
       const models=rows.flatMap(raw=>{
         if(!raw||typeof raw!=='object'||Array.isArray(raw))return []
         const row=object(raw),id=row.id
-        if(typeof id!=='string'||!/^[A-Za-z0-9_.:/ -]{1,128}$/.test(id)||id.trim()!==id||
-          /(?:^|[/.: ])(?:bn-|sk-|nvapi-|hf_|gh[pousr]_)/i.test(id)||(key!==null&&id.includes(key)))return []
+        if(typeof id!=='string'||!safeModel(id,key))return []
         const record=(value:unknown)=>value&&typeof value==='object'&&!Array.isArray(value)?object(value):{}
         const limits=record(row.limits),anon=record(row.anonymous),reasoning=record(row.reasoning)
         const bounded=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0?value:undefined
@@ -320,7 +318,7 @@ abstract class Compatible extends Base {
           typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1000000))
         const rates=Object.fromEntries(Object.entries(record(row.rate_limits)).filter(([name,value])=>
           /^(?:r(?:pm|ph|pd)|concurrency|(?:requests_)?per_(?:minute|hour|day)|max_concurrent(?:_requests)?|concurrent(?:_requests)?)$/.test(name)&&bounded(value)!==undefined))
-        return [{id,compatibleId:/^[a-zA-Z0-9_.:/-]+$/.test(id),unstable:typeof row.unstable==='boolean'?row.unstable:undefined,
+        return [{id,compatibleId:modelIdPattern.test(id),unstable:typeof row.unstable==='boolean'?row.unstable:undefined,
           allowAnonymous:typeof row.allow_anonymous==='boolean'?row.allow_anonymous:undefined,
           context:bounded(limits.context_length??row.context_length??row.context_window??row.max_input_tokens),
           maxOutput:limits.max_tokens===null?null:bounded(limits.max_tokens??row.max_output_tokens??row.max_tokens),anonymousMaxOutput:bounded(anon.max_tokens),rateLimits:rates,

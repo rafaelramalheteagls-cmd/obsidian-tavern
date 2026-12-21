@@ -84,7 +84,7 @@ test('authorized inventory projects bounded metadata and omits unsafe rows and u
   expect(result).toMatchObject({rowsReceived:5,rowsOmitted:3,models:[
     {id:'router/model',compatibleId:true,unstable:false,allowAnonymous:false,context:64000,maxOutput:null,
       anonymousMaxOutput:512,rateLimits:{per_minute:4}},
-    {id:'router/display name',compatibleId:false,rateLimits:{}}]})
+    {id:'router/display name',compatibleId:true,rateLimits:{}}]})
   expect(JSON.stringify(result)).not.toMatch(new RegExp(`${key}|PRIVATE_UPSTREAM_TEXT|unknown|per_hour`))
   await expect(gateway.discoverInventory(signal)).rejects.toThrow('authorization-required')
   expect(io.request).toHaveBeenCalledTimes(1)
