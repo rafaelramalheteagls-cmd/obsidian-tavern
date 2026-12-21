@@ -201,3 +201,31 @@ test('memory indexes use the injected index files and leave the data folder alon
   expect(readdirSync(dir).filter(name=>name.startsWith('memory-'))).toEqual([])
   repo.close()
 })
+
+test('character images are stored in the injected asset files under their checked SHA-256',async()=>{
+  const {CharacterAssets}=await import('./src/character-assets.ts')
+  const {sha256Hex}=await import('@tavern/core')
+  const stored=new Map<string,Uint8Array>()
+  const files:import('./src/platform.ts').AssetFiles={
+    size:id=>stored.get(id)?.length??null,
+    read:id=>stored.get(id)!,
+    create(id,bytes){if(stored.has(id))return false;stored.set(id,new Uint8Array(bytes));return true},
+    remove(id){stored.delete(id)}
+  }
+  const webp=new TextEncoder().encode('RIFF\0\0\0\0WEBPpixels')
+  const codec:import('./src/platform.ts').ImageCodec={async normalize(){return webp},async png(){return new Uint8Array([137,80,78,71])}}
+  const assets=new CharacterAssets(files,codec)
+  const {id}=await assets.upload(Uint8Array.from([137,80,78,71,13,10,26,10,0]))
+  expect(id).toBe(sha256Hex(webp))
+  expect(assets.has(id)).toBe(true)
+  expect(assets.read(id)).toEqual(webp)
+  expect(assets.storeNormalized(webp)).toEqual({id,created:false})
+  // A stored body that no longer matches its name is refused, whatever the adapter returns.
+  stored.set(id,new TextEncoder().encode('RIFF\0\0\0\0WEBPforged'))
+  expect(()=>assets.read(id)).toThrow('unsafe-asset-path')
+  expect(()=>assets.remove(id,()=>true)).toThrow('asset-in-use')
+  assets.remove(id,()=>false)
+  expect(assets.has(id)).toBe(false)
+  expect(()=>assets.read(id)).toThrow('unknown-asset')
+  expect(()=>assets.has('../escape')).toThrow()
+})

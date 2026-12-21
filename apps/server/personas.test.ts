@@ -9,7 +9,7 @@ import {resolvePersona} from '@tavern/core'
 import {defaults,personaFields,type PersonaFields,type View} from '@tavern/contracts'
 import {PersonaService} from './src/personas.ts'
 import {CharacterLibraryService} from './src/characters.ts'
-import {CharacterAssets} from './src/character-assets.ts'
+import {desktopAssets} from './src/desktop-asset-files.ts'
 import {Narrative} from './src/index.ts'
 import {openLocal} from './src/http.ts'
 import {plan} from './src/planner.ts'
@@ -139,7 +139,7 @@ test('HTTP scopes persona data to paired editors and excludes local fields from 
     headers.cookie=pair.headers.get('set-cookie')!.split(';')[0]!
     expect((await post('personas',{fields:fields(),tags:[]})).status).toBe(403)
     headers['x-csrf']=(await (await api('session',{headers})).json() as {csrf:string}).csrf
-    const assets=new CharacterAssets(dir)
+    const assets=desktopAssets(dir)
     const input=await sharp({create:{width:8,height:8,channels:3,background:'#a56142'}}).png().toBuffer()
     const avatar=(await assets.upload(input)).id
     const persona=await (await post('personas',{fields:{...fields(),avatar},tags:['ORGANIZATION ONLY']})).json() as {persona:{id:string}}

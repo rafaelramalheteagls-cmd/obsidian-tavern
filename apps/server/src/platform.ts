@@ -75,3 +75,17 @@ export interface IndexFiles{
   /** Deletes the index and its sidecar files; absent files are ignored. */
   remove(name:string):void
 }
+
+/**
+ * Content-addressed character images. Ids are already validated 64-hex SHA-256 names; the host checks
+ * every read against its id. Implementations must refuse ('unsafe-asset-path') anything but a regular,
+ * single-link file in a real folder, and store new assets atomically.
+ */
+export interface AssetFiles{
+  /** Size in bytes, or null when absent. */
+  size(id:string):number|null
+  read(id:string):Uint8Array
+  /** Stores the bytes when the id is absent; returns whether it created them. */
+  create(id:string,bytes:Uint8Array):boolean
+  remove(id:string):void
+}

@@ -6,7 +6,8 @@ import sharp from 'sharp'
 import {MemoryRepository,SqliteRepository,restore} from '@tavern/database'
 import {characterFields,type CharacterFields} from '@tavern/contracts'
 import {CharacterLibraryService} from './src/characters.ts'
-import {CharacterAssets,assetLimit} from './src/character-assets.ts'
+import {assetLimit} from './src/character-assets.ts'
+import {desktopAssets} from './src/desktop-asset-files.ts'
 import {Narrative} from './src/index.ts'
 import {plan} from './src/planner.ts'
 import {openLocal} from './src/http.ts'
@@ -144,7 +145,7 @@ describe('character library',()=>{
 
 test('normalizes local PNG, JPEG and WebP and honors old asset references',async()=>{
   const dir=root(),repo=new MemoryRepository()
-  const assets=new CharacterAssets(dir)
+  const assets=desktopAssets(dir)
   const library=new CharacterLibraryService(repo,id=>assets.has(id))
   for(const format of ['png','jpeg','webp'] as const){
     const data=await image().toFormat(format).toBuffer()
