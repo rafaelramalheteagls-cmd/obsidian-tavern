@@ -17,6 +17,22 @@ test('an injected sandbox runs the shared transform and the host still validates
   expect(await runDisplay(job,inline)).toMatchObject({status:'ok',text:'bbnbnb',trace:[{reason:'applied',matches:3}]})
   const lying:RegexSandbox={async run(){return {text:JSON.stringify({text:'injected',outcomes:[{reason:'applied',matches:99999}]})}}}
   expect(await runDisplay(job,lying)).toMatchObject({status:'internal-failure',text:'banana'})
+  // The host rechecks the reply size before parsing, even when the adapter ignores maxReplyBytes.
+  let limit=0
+  const oversized:RegexSandbox={async run(payload,options){
+    limit=options.maxReplyBytes
+    const reply=JSON.parse((await inline.run(payload,options) as {text:string}).text)
+    return {text:JSON.stringify(reply)+' '.repeat(options.maxReplyBytes)}
+  }}
+  expect(await runDisplay(job,oversized)).toMatchObject({status:'internal-failure',text:'banana'})
+  const wide:RegexSandbox={async run(_payload,options){
+    // Fewer UTF-16 units than the limit, more UTF-8 bytes.
+    return {text:JSON.stringify({text:'é'.repeat(Math.ceil(options.maxReplyBytes/2)),outcomes:[{reason:'applied',matches:3}]})}
+  }}
+  expect(await runDisplay(job,wide)).toMatchObject({status:'internal-failure',text:'banana'})
+  expect(limit).toBeGreaterThan(0)
+  const malformed:RegexSandbox={async run(){return {} as {text:string}}}
+  expect(await runDisplay(job,malformed)).toMatchObject({status:'internal-failure',text:'banana'})
   const broken:RegexSandbox={run(){throw Error('synthetic')}}
   expect(await runDisplay(job,broken)).toMatchObject({status:'internal-failure',text:'banana'})
   for(const failure of ['timeout','cancelled','internal-failure'] as const)

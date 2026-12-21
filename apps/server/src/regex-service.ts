@@ -79,6 +79,9 @@ function schedule(sandbox:RegexSandbox,work:Work,deadline:number,signal?:AbortSi
       running.then(result=>{
         if(typeof result==='string')return release(result)
         if(performance.now()>=deadline)return release('timeout')
+        // The sandbox enforces the limit too. Recheck here so a faulty adapter cannot hand the host an oversized reply.
+        if(typeof result?.text!=='string'||result.text.length>maxReplyBytes||
+          new TextEncoder().encode(result.text).length>maxReplyBytes)return release('internal-failure')
         let reply:Reply
         try{reply=JSON.parse(result.text)}
         catch{return release('internal-failure')}
