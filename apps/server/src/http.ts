@@ -30,7 +30,7 @@ import {CharacterAssets} from './character-assets.ts'
 import { Profiles } from './profiles.ts'
 import { DesktopVault } from './desktop-vault.ts'
 import { DesktopGrantStore } from './access.ts'
-import type { CredentialVault,DocumentStore,GrantStore,RegexSandbox } from './platform.ts'
+import type { CredentialVault,DocumentStore,GrantStore,ImageCodec,RegexSandbox } from './platform.ts'
 import { DesktopDocuments } from './desktop-documents.ts'
 import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
@@ -47,11 +47,11 @@ import {Routes,StatusReply,type EventSink,type HostRequest} from './host-routes.
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
-  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport;regex?:RegexSandbox}={}) {
+  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport;regex?:RegexSandbox;images?:ImageCodec}={}) {
   const documents=options.documents??(dataRoot?new DesktopDocuments(dataRoot):undefined)
   const vault=options.vault??(dataRoot?new DesktopVault(dataRoot):undefined)
   const profiles=dataRoot&&documents&&vault ? new Profiles(dataRoot,documents,vault,options.transport) : undefined
-  const assets=dataRoot?new CharacterAssets(dataRoot):undefined
+  const assets=dataRoot?new CharacterAssets(dataRoot,options.images):undefined
   const library=assets?CharacterLibraryService.open(repo,id=>assets.has(id)):null
   const personas=assets?PersonaService.open(repo,id=>assets.has(id)):null
   const usedAsset=(id:string)=>!!(library?.usesAsset(id)||personas?.usesAsset(id)||
