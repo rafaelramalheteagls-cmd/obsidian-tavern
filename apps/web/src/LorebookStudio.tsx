@@ -346,7 +346,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   const panels=[['library',t('Library','Biblioteca')],['import',t('Import and extract','Importar e extrair')],['bindings',t('Bindings','Vínculos')],
     ['simulate',t('Simulator','Simulador')]] as const
   return <main className="loreStudio">
-    <header className="tavernHeader">{toolbar}<h1>{t('Lorebook Studio','Estúdio de livros de mundo')}</h1></header>
+    <header className="tavernHeader">{toolbar}<h1>{t('Lorebook Studio','Estúdio de livros de mundo (lorebooks)')}</h1></header>
     <div className="loreBody">
       <p>{t('Binding alone does not activate lore.','Vincular um livro não ativa a lore.')}</p>
       <nav className="loreActions" aria-label={t('Lorebook tools','Ferramentas dos livros de mundo')}>{panels.map(([item,label])=>

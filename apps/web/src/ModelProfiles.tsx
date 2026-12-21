@@ -11,7 +11,7 @@ const samplingLimits={temperature:[0,2,.01],top_p:[0,1,.01],top_k:[1,1000,1],fre
 const roleKeys=['system','assistant','user','developer'] as const
 
 export function BudgetChoice({value,change,t}:{value:Budget;change:(value:Budget)=>void;t:Translator}){
-  const names:Record<Budget['priorities'][number],string>={history:t('History','Histórico'),lorebook:t('Lorebook','Livro de contexto'),
+  const names:Record<Budget['priorities'][number],string>={history:t('History','Histórico'),lorebook:t('Lorebook','Livro de mundo'),
     examples:t('Example dialogue','Diálogo de exemplo'),'optional-modules':t('Optional modules','Módulos opcionais')}
   function move(key:Budget['priorities'][number],difference:number){
     const position=value.priorities.indexOf(key),next=value.priorities.slice(),neighbor=next[position+difference]
@@ -48,6 +48,9 @@ export function BudgetChoice({value,change,t}:{value:Budget;change:(value:Budget
 export default function ModelProfiles({t,view,catalog,applyCatalog,changed}:{
   t:Translator;view:View|undefined;catalog:Catalog;applyCatalog:(catalog:Catalog)=>void;changed:()=>void
 }){
+  // Message roles in the interface language, with the wire name in parentheses.
+  const roleLabel=(role:typeof roleKeys[number])=>({system:t('System','Sistema'),assistant:t('Assistant','Assistente'),
+    user:t('User','Usuário'),developer:t('Developer','Desenvolvedor')})[role]+' ('+role+')'
   const [list,setList]=useState<Models>({heads:[],revisions:[]})
   const [editing,setEditing]=useState<ModelRevision>()
   const [fields,setFields]=useState<ModelFields>()
@@ -182,12 +185,12 @@ export default function ModelProfiles({t,view,catalog,applyCatalog,changed}:{
       </fieldset>
       <fieldset><legend>{t('Provider message compatibility','Compatibilidade de mensagens')}</legend>
         <div className="toggles">{roleKeys.map(role=><label key={role}><input type="checkbox" checked={fields.roles.includes(role)}
-          onChange={e=>update('roles',e.target.checked?[...fields.roles,role]:fields.roles.filter(value=>value!==role))}/>{role}</label>)}</div>
+          onChange={e=>update('roles',e.target.checked?[...fields.roles,role]:fields.roles.filter(value=>value!==role))}/>{roleLabel(role)}</label>)}</div>
         <div className="fields">
           {pick('system',t('System placement','Posição de instruções'),[['allow',t('Allow intermediate system messages','Permitir mensagens de sistema intermediárias')],['leading-only',t('Leading system messages only','Apenas mensagens de sistema iniciais')]])}
           {pick('consecutive',t('Consecutive same-role messages','Mensagens consecutivas com o mesmo papel'),[['allow',t('Keep separate','Manter separadas')],['block',t('Block','Bloquear')],['merge',t('Join with a blank line','Unir com uma linha em branco')]])}
           {pick('normalization',t('Role normalization','Normalização de papéis'),[['exact',t('Keep roles','Manter papéis')],['system-as-developer','system → developer']])}
-          {pick('continuation','Continue',[['allow',t('Allow nudge','Permitir instrução de continuação')],['block',t('Block','Bloquear')]])}
+          {pick('continuation',t('Continue','Continuar'),[['allow',t('Allow nudge','Permitir instrução de continuação')],['block',t('Block','Bloquear')]])}
         </div>
       </fieldset>
       <fieldset><legend>{t('Reasoning and supported parameters','Raciocínio e parâmetros suportados')}</legend>

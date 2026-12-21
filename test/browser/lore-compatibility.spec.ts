@@ -67,7 +67,7 @@ for(const language of ['en','pt-BR'])for(const layout of ['desktop','mobile']){
         expect(studio.catalog().books).toHaveLength(2)
 
         await openWorkspaceNavigation(page)
-        await page.getByRole('link',{name:t('Lorebook Studio','Estúdio de livros de mundo'),exact:true}).click()
+        await page.getByRole('link',{name:t('Lorebook Studio','Estúdio de livros de mundo (lorebooks)'),exact:true}).click()
         const simulator=button(t('Simulator','Simulador'))
         await expect(simulator).toBeEnabled()
         await simulator.press('Enter')

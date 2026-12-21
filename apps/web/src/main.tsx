@@ -1158,7 +1158,7 @@ function App(){
         <button type="button" ref={presetsTrigger} className="toolButton quickPresetsTrigger"
           disabled={locked||!!review||connectionSync!=='ready'||presetWork==='writing'} aria-haspopup="dialog" aria-expanded={dialog==='presets'}
           aria-label={tr('Quick presets and modules','Presets e módulos rápidos')} title={tr('Quick presets and modules','Presets e módulos rápidos')}
-          onClick={openPresets}><Icon name="spark"/><span>{tr('Presets and modules','Presets e módulos')}</span></button>
+          onClick={openPresets}><Icon name="layers"/><span>{tr('Presets and modules','Presets e módulos')}</span></button>
         <button type="button" className="toolButton" disabled={reviewing} onClick={e=>{drawerTrigger.current=e.currentTarget;setDetailsDrawer(false);setMenu(true)}}>
           <Icon name="chat"/><span>{t.chats}</span>
         </button>
@@ -1176,13 +1176,13 @@ function App(){
           <Icon name="people"/><span>{tr('Characters','Personagens')}</span>
         </button>
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('personas')}>
-          <Icon name="people"/><span>{tr('Personas','Personas')}</span>
+          <Icon name="persona"/><span>{tr('Personas','Personas')}</span>
         </button>
         <button type="button" className="toolButton" disabled={reviewing} aria-label={tr('Obsidian Engine','Motor Obsidian')} onClick={()=>navigate('engine')}>
           <Icon name="spark"/><span>{t.engineShort}</span>
         </button>
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('settings')}>
-          <Icon name="sliders"/><span>{tr('Settings','Configurações')}</span>
+          <Icon name="gear"/><span>{tr('Settings','Configurações')}</span>
         </button>
       </nav>}
       <div className="feed" data-panels={active} ref={feed} onScroll={e=>rememberChatScroll(e.currentTarget)}>

@@ -227,7 +227,7 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
               </div>
             </div>
           </article>)}</div>:
-          <div className="libraryEmpty"><Icon name="people"/><p>{library.personas.length?
+          <div className="libraryEmpty"><Icon name="persona"/><p>{library.personas.length?
             t('No personas match these filters.','Nenhuma persona corresponde aos filtros.'):
             t('Create a persona for your side of a chronicle.','Crie uma persona para representar você em uma crônica.')}</p></div>}
       </>}
