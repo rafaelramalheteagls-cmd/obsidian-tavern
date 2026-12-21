@@ -113,7 +113,9 @@ function inertMetadata(name:string,value:unknown,depthPlacement:boolean,standalo
     case 'automationId':case 'automation_id':case 'outletName':case 'outlet_name':return value===''
     case 'role':return value===null&&!depthPlacement
     case 'characterFilter':case 'character_filter':{
-      if(value===null||typeof value!=='object'||Array.isArray(value))return false
+      // SillyTavern 1.20 stores the filter as a list of {type,name,state} items and writes [] for "no filter".
+      if(Array.isArray(value))return value.length===0
+      if(value===null||typeof value!=='object')return false
       const filter=value as Fields
       return known(filter,['isExclude','names','tags'])&&(filter.isExclude===undefined||typeof filter.isExclude==='boolean')&&
         [filter.names,filter.tags].every(list=>list===undefined||Array.isArray(list)&&list.length===0)
