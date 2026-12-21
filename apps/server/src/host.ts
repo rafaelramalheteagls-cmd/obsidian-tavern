@@ -569,6 +569,17 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   function afterPost(){
     for(const s of sessions)s.display.check()
   }
+  // A desktop restart pairs a new owner (it is derived from the pairing secret), which hid an alternative or
+  // partial reply left from before and kept it blocking that session's lorebook changes. The new owner takes
+  // over pending replies whose owner has no open session, so they show again for accept or discard. Nothing is
+  // accepted or discarded here, and replies of a live session are never taken.
+  function adoptPending(owner:string){
+    const live=new Set([...sessions].map(session=>session.owner))
+    const orphaned=(attempt:{owner:string;status:string})=>attempt.owner!==owner&&!live.has(attempt.owner)&&
+      (attempt.status==='ready'||attempt.status==='partial')
+    if(!Object.values(repo.read().attempts).some(orphaned))return
+    repo.write(state=>{for(const attempt of Object.values(state.attempts))if(orphaned(attempt))attempt.owner=owner})
+  }
   function openSession(owner:string,expires:number){
     const session={owner,expires,...pairing()}
     sessions.add(session)
@@ -579,6 +590,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     /** Opens the first owner session; `owner` is derived from the pairing secret. */
     pair(owner:string,expires=Infinity){
       access?.pair(owner)
+      adoptPending(owner)
       return openSession(owner,expires)
     },
     /** Replaces a session, ending its reviews, grammar run and display work. */
