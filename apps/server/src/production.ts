@@ -18,11 +18,11 @@ export function production(profiles:Profiles,permit:Permit,check?:(p:Connection)
   const projected=effective??snapshot
   ensure(projected.id===snapshot.id&&projected.base===snapshot.base&&projected.model===snapshot.model&&
     projected.contextLimit<=snapshot.contextLimit&&projected.maxOutput<=snapshot.maxOutput&&(!projected.streaming||snapshot.streaming),'stale')
-  return new ProductionGateway(projected,()=>{
+  return new ProductionGateway(projected,profiles.transport,()=>{
     ensure(JSON.stringify(selected())===JSON.stringify(snapshot),'authorization-required')
     if(snapshot.auth==='optional' && !snapshot.provisioned) return null
     return vault.unlock(snapshot)
-  },permit,counter,undefined,profiles.transport)
+  },permit,counter)
 }
 
 // A separate constructor keeps the selected-profile rule above unconditional.
@@ -40,9 +40,9 @@ export function productionGrammar(profiles:Profiles,permit:import('@tavern/provi
   ensure(effective.id===initial.id&&effective.model===initial.model&&effective.base===initial.base&&
     effective.auth===initial.auth&&effective.contextLimit<=initial.contextLimit&&effective.maxOutput<=initial.maxOutput&&
     effective.timeoutMs<=initial.timeoutMs&&effective.supported.every(k=>initial.supported.includes(k)),'stale')
-  return new ProductionGateway(effective,()=>{
+  return new ProductionGateway(effective,profiles.transport,()=>{
     const current=saved()
     if(current.auth==='keyless'||current.auth==='optional'&&!current.provisioned)return null
     return vault.unlock(current)
-  },permit,counter,event=>{if(event==='dnsResolved')saved()},profiles.transport)
+  },permit,counter,event=>{if(event==='dnsResolved')saved()})
 }

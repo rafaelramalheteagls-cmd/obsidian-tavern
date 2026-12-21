@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {connection,defaults,type Connection} from '@tavern/contracts'
 import type {Completion,ProviderEvent} from '@tavern/core'
 import {ProductionGateway,chatPath,geminiDecode,geminiModel,geminiRequest,projectRequest,wireTurns,type Permit} from '@tavern/provider-gateway'
+import { nodeTransport } from '@tavern/provider-gateway/node'
 
 // Synthetic data only: no request leaves this computer.
 const key='synthetic-'+randomUUID()
@@ -105,7 +106,7 @@ const sse=(chunks:object[])=>chunks.map(c=>'data: '+JSON.stringify(c)+'\r\n\r\n'
 function gateway(base:string,operation:Permit['operation']='chat',extra:Partial<Connection>={},transient=false) {
   const p={...profile('gemini-3.6-flash',extra),base}
   const permit:Permit={profileId:p.id,base,model:p.model,operation,expires:Date.now()+60000,transient}
-  return new ProductionGateway(p,()=>key,permit)
+  return new ProductionGateway(p,nodeTransport,()=>key,permit)
 }
 async function collect(events:AsyncIterable<ProviderEvent>) {
   const out:ProviderEvent[]=[]

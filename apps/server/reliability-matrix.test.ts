@@ -7,6 +7,7 @@ import {defaults,modelDefaults,type Connection} from '@tavern/contracts'
 import {nexusEvidence,parseOmp} from '@tavern/core'
 import {SqliteRepository} from '@tavern/database'
 import {FakeGateway,ProductionGateway,type compatibleRequest} from '@tavern/provider-gateway'
+import { nodeTransport } from '@tavern/provider-gateway/node'
 import {copperPrompt,copperResponses} from '../../test/fixtures/copper-reach.ts'
 import {Narrative,hash} from './src/index.ts'
 import {profileSettings} from './src/bound-planner.ts'
@@ -76,7 +77,7 @@ test.skipIf(!process.env.TAVERN_ENGINE_REFERENCE)('records independent Copper Re
           JSON.stringify({model:'synthetic-backend',choices:[{index:0,message:{content:mock.visible},finish_reason:mock.finish}],usage})
         respond(Object.assign(Readable.from([Buffer.from(content)]),{headers:{},statusCode:mock.tag==='http-422'?422:200}))
       }}))
-      const gateway=new ProductionGateway(prepared.settings.wireProfile??profile,()=>null,{base:profile.base,profileId:profile.id,
+      const gateway=new ProductionGateway(prepared.settings.wireProfile??profile,nodeTransport,()=>null,{base:profile.base,profileId:profile.id,
         expires:Date.now()+30000,model:profile.model,operation:'chat',bodyHash:hash(wire)},prepared.settings.estimator)
       const attempt=app.execute('fixture',prepared.command)
       const started=performance.now()

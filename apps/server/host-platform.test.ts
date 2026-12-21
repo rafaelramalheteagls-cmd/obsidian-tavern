@@ -156,7 +156,7 @@ test('provider requests go through the injected transport with the approved dest
   expect(gateway instanceof ProductionGateway&&gateway.transport).toEqual({attempts:1,httpStatus:200})
   // A grant is consumed by its one request, and unapproved destinations never reach the transport.
   await expect(gateway.discoverModels(new AbortController().signal)).rejects.toThrow('authorization-required')
-  expect(()=>new ProductionGateway({...profile,base:'https://10.0.0.1/v1'},()=>null,permit(),undefined,undefined,transport))
+  expect(()=>new ProductionGateway({...profile,base:'https://10.0.0.1/v1'},transport,()=>null,permit()))
     .toThrow('destination')
   expect(seen).toHaveLength(1)
 })

@@ -1,6 +1,7 @@
 import { connection, type Connection, type Catalog } from '@tavern/contracts'
 import { ensure } from '@tavern/core'
-import { destination,nodeTransport,type HttpTransport } from '@tavern/provider-gateway'
+import { destination,type HttpTransport } from '@tavern/provider-gateway'
+import { nodeTransport } from '@tavern/provider-gateway/node'
 import { hash } from './index.ts'
 import type { CredentialVault,DocumentStore } from './platform.ts'
 import { DesktopDocuments } from './desktop-documents.ts'

@@ -4,6 +4,7 @@ import {expect,test,vi} from 'vitest'
 import {projectPresetRegex} from '@tavern/compatibility'
 import {literalPreset} from '../../test/fixtures/compilation.ts'
 import {runDisplay} from './src/regex-service.ts'
+import {nodeRegexSandbox} from './src/regex-sandbox.ts'
 
 const control=vi.hoisted(()=>({fail:false,real:false,crash:false,children:[] as (EventEmitter & {
   options:SpawnOptions;kill:()=>boolean;stdout:EventEmitter;data:Buffer;file:string;args:string[]
@@ -35,11 +36,11 @@ const send=(value:unknown)=>current().stdout.emit('data',Buffer.from(JSON.string
 
 test('sanitizes startup and asynchronous failures and sends only bounded execution data',async()=>{
   control.fail=true
-  const result=await runDisplay(job)
+  const result=await runDisplay(job,nodeRegexSandbox)
   control.fail=false
   expect(result).toEqual({status:'internal-failure',text:'a',trace:[
     {identity:[literalPreset().preset,'safe'],index:0,reason:'internal-failure',matches:0}]})
-  const pending=runDisplay(job)
+  const pending=runDisplay(job,nodeRegexSandbox)
   const child=current()
   expect(child.file).toBe(process.execPath)
   expect(child.options.env).toEqual({})
@@ -51,11 +52,11 @@ test('sanitizes startup and asynchronous failures and sends only bounded executi
   child.emit('error',Error('synthetic private detail'))
   child.emit('close',1)
   expect(await pending).toEqual(result)
-  const malformed=runDisplay(job)
+  const malformed=runDisplay(job,nodeRegexSandbox)
   send({text:'partial',outcomes:[{reason:'private detail',matches:1}]})
   current().emit('close',0)
   expect(await malformed).toEqual(result)
-  const overflow=runDisplay(job)
+  const overflow=runDisplay(job,nodeRegexSandbox)
   current().stdout.emit('data',Buffer.alloc(131073))
   expect(current().kill).toHaveBeenCalledWith('SIGKILL')
   current().emit('close',0)
@@ -63,10 +64,10 @@ test('sanitizes startup and asynchronous failures and sends only bounded executi
 })
 
 test('discards late success, keeps slot until actual exit, and cancels after a result before exit',async()=>{
-  const first=runDisplay({...job,deadlineMs:100})
+  const first=runDisplay({...job,deadlineMs:100},nodeRegexSandbox)
   const child=current()
   const controller=new AbortController()
-  const second=runDisplay({...job,signal:controller.signal})
+  const second=runDisplay({...job,signal:controller.signal},nodeRegexSandbox)
   await vi.waitFor(()=>expect(child.kill).toHaveBeenCalledTimes(1))
   send(success)
   child.emit('exit',0)
@@ -78,7 +79,7 @@ test('discards late success, keeps slot until actual exit, and cancels after a r
   controller.abort()
   current().emit('close',0)
   expect(await second).toMatchObject({status:'cancelled',text:'a'})
-  const third=runDisplay(job)
+  const third=runDisplay(job,nodeRegexSandbox)
   send(success)
   current().emit('close',0)
   expect(await third).toMatchObject({status:'ok',text:'b'})
@@ -88,17 +89,17 @@ test('survives an externally killed real child and recovers on a fresh process',
   control.real=true
   try{
     control.crash=true
-    expect(await runDisplay(job)).toMatchObject({status:'internal-failure',text:'a'})
+    expect(await runDisplay(job,nodeRegexSandbox)).toMatchObject({status:'internal-failure',text:'a'})
     control.crash=false
-    expect(await runDisplay(job)).toMatchObject({status:'ok',text:'b'})
+    expect(await runDisplay(job,nodeRegexSandbox)).toMatchObject({status:'ok',text:'b'})
   }finally{control.real=false;control.crash=false}
 })
 
 test('rechecks queued display authority before spawning and releases the shared lane',async()=>{
-  const first=runDisplay(job)
+  const first=runDisplay(job,nodeRegexSandbox)
   const child=current()
   const allowed=vi.fn(()=>false)
-  const queued=runDisplay({...job,current:allowed})
+  const queued=runDisplay({...job,current:allowed},nodeRegexSandbox)
   expect(allowed).not.toHaveBeenCalled()
   send(success)
   child.emit('close',0)

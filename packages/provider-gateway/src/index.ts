@@ -1,8 +1,14 @@
-import { createHash } from 'node:crypto'
-import { setTimeout as wait } from 'node:timers/promises'
 import { destination,isWritingOperation,remoteRequest,type HttpTransport,type RequestPath,type Observe,type GrammarPermit,type Permit,type WritingOperation } from './destination.ts'
-import { nodeTransport } from './node-transport.ts'
-import { ensure, fallback, projectRoles,type TokenEstimator, type Completion, type Finish, type Gateway, type Progress, type ProviderEvent, type ProviderDelivery } from '@tavern/core'
+/** Resolves after `ms`, or rejects with the signal's reason once it aborts. */
+function delay(ms:number,signal?:AbortSignal):Promise<void>{
+  return new Promise((resolve,reject)=>{
+    if(signal?.aborted)return reject(signal.reason)
+    const abort=()=>{clearTimeout(timer);reject(signal!.reason)}
+    const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve()},ms)
+    signal?.addEventListener('abort',abort,{once:true})
+  })
+}
+import { ensure, fallback, sha256Hex, projectRoles,type TokenEstimator, type Completion, type Finish, type Gateway, type Progress, type ProviderEvent, type ProviderDelivery } from '@tavern/core'
 import { anthropic, anthropicRequest } from './anthropic.ts'
 import { gemini, geminiRequest } from './gemini.ts'
 import type { NativeAdapter } from './native.ts'
@@ -78,7 +84,7 @@ export class FakeGateway extends Base {
       /lantern/i.test(last) ? 'Mira holds the blue lantern over the water. “One flash for the ferry, two for the far bank.”' :
         'Mira ties a silver rope to the dock. “The last ferry leaves at dusk. Where are you headed?”'
     for (const part of r.stream ? text.match(/.{1,5}/gs)! : [text]) {
-      if(this.delay) await wait(this.delay,undefined,{signal})
+      if(this.delay) await delay(this.delay,signal)
       yield {type:'textDelta',choice:0,text:part}
     }
     yield {type:'choiceEnd',choice:0,reason:'stop'}
@@ -364,7 +370,7 @@ abstract class Compatible extends Base {
           ensure(state.visible,state.thought?'reasoning-only':'empty')
           // Compare exact provider content with the extracted stream without storing a second response.
           if(n===1&&!state.filter.seen&&(key===null||!state.wire.includes(key)))
-            evidence.wireVisibleSha256=createHash('sha256').update(state.wire).digest('hex')
+            evidence.wireVisibleSha256=sha256Hex(state.wire)
           if(r.stream && this.policy.terminal==='finish-eof') ensure(reason(item.finish_reason)!=='unknown','interrupted')
           state.ended=true
           yield {type:'choiceEnd',choice,reason:reason(item.finish_reason)}
@@ -429,13 +435,12 @@ abstract class Compatible extends Base {
       ...(used.cacheRead!==undefined?{cacheRead:used.cacheRead}:{}),...(used.cacheWrite!==undefined?{cacheWrite:used.cacheWrite}:{})}}
     if(!visible)yield {type:'choiceEnd',choice:0,reason:stop}
     ensure(visible,thought?'reasoning-only':'empty')
-    if(key===null||!wire.includes(key))evidence.wireVisibleSha256=createHash('sha256').update(wire).digest('hex')
+    if(key===null||!wire.includes(key))evidence.wireVisibleSha256=sha256Hex(wire)
     yield {type:'choiceEnd',choice:0,reason:stop}
   }
 }
 
 export { destination, isLoopbackBase, isWritingOperation, publicAddress, type GrammarPermit, type Permit, type Milestone, type HttpRequest, type HttpTransport } from './destination.ts'
-export { nodeTransport } from './node-transport.ts'
 export { anthropic, anthropicDecode, anthropicModel, anthropicRequest, anthropicVersion, anthropicSamplingVersion } from './anthropic.ts'
 export { gemini, geminiDecode, geminiModel, geminiModels, geminiParameters, geminiRequest } from './gemini.ts'
 export type { NativeAdapter, NativeBody, WireEvent } from './native.ts'
@@ -527,8 +532,8 @@ export class ProductionGateway extends Compatible {
   readonly #grammar=new WeakMap<Completion,WritingOperation>()
   readonly #resolve:()=>string|null|Promise<string|null>
   readonly #transport:HttpTransport
-  constructor(p:RemoteProfile,resolve:()=>string|null|Promise<string|null>,permit?:Permit|GrammarPermit,override:TokenEstimator=fallback,mark?:Observe,
-    transport:HttpTransport=nodeTransport) {
+  constructor(p:RemoteProfile,transport:HttpTransport,resolve:()=>string|null|Promise<string|null>,permit?:Permit|GrammarPermit,
+    override:TokenEstimator=fallback,mark?:Observe) {
     super(Date.now,p.timeoutMs)
     destination(p.base)
     this.#profile=structuredClone(p)
@@ -561,7 +566,7 @@ export class ProductionGateway extends Compatible {
       grant.base===p.base && (path==='/models'?(test?grant.operation==='test':p.discovery&&grant.operation==='models'):
         !!p.model&&(grant.operation==='chat'||isWritingOperation(grant.operation)&&!!grant.bodyHash)),'authorization-required')
     this.#permit=undefined
-    if(grant.bodyHash) ensure(body && createHash('sha256').update(JSON.stringify(body)).digest('hex')===grant.bodyHash,'authorization-required')
+    if(grant.bodyHash) ensure(body && sha256Hex(JSON.stringify(body))===grant.bodyHash,'authorization-required')
     const key=p.auth==='keyless'&&!isWritingOperation(grant.operation)?null:await this.#resolve()
     ensure(key===null ? p.auth==='optional'||p.auth==='keyless' : /^[!-~]{8,1024}$/.test(key),'credential-unavailable')
     const native=this.native

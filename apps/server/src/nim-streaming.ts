@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ensure, fallback, type Finish, type Usage } from '@tavern/core'
 import { ProductionGateway, type Milestone } from '@tavern/provider-gateway'
+import { nodeTransport } from '@tavern/provider-gateway/node'
 import { Profiles } from './profiles.ts'
 import { unlock } from './vault.ts'
 import { preflight } from './nim-validation.ts'
@@ -35,7 +36,7 @@ export async function streamOnce(root:string,id:string,freePrototypeVerified:boo
   let start=0
   const elapsed=()=>Math.round((performance.now()-start)*100)/100
   const mark=(event:Event)=>{times[event]??=elapsed()}
-  const gateway=new ProductionGateway(profile,()=>{
+  const gateway=new ProductionGateway(profile,nodeTransport,()=>{
     const current=streamingPreflight(root,id)
     ensure(current.secondConsumed && current.provisioned &&
       JSON.stringify(profiles.catalog().profiles[0])===JSON.stringify(saved),'profile-mismatch')

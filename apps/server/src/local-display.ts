@@ -6,7 +6,6 @@ import {historicalOmp} from './omp-history.ts'
 import {savedProjection,scriptsOf} from './regex-studio.ts'
 import {runDisplay} from './regex-service.ts'
 import type {RegexSandbox} from './platform.ts'
-import {nodeRegexSandbox} from './regex-sandbox.ts'
 
 type Scope=NonNullable<ExperimentalDecision['scope']>
 type Decision={scope:Scope;version:string;granted:boolean;guard:Guard;controller:AbortController}
@@ -26,7 +25,7 @@ export function displayEligible(state:State,source:Revision){
 export class LocalDisplay {
   private readonly decisions=new Map<string,Decision>()
   private readonly running=new Set<()=>void>()
-  constructor(private readonly repo:Repository,private readonly pins:RegexConsent,private readonly sandbox:RegexSandbox=nodeRegexSandbox){}
+  constructor(private readonly repo:Repository,private readonly pins:RegexConsent,private readonly sandbox:RegexSandbox){}
 
   invalidateSession(session:string){
     for(const [branch,decision] of this.decisions)if(decision.scope.session===session){

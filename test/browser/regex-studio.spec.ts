@@ -8,6 +8,7 @@ import {openLocal} from '../../apps/server/src/http.ts'
 import {engineFixture} from '../fixtures/engine-reference.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
 
 test.beforeAll(()=>restrictNetwork())
 for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describe(locale+' '+(mobile?'mobile':'desktop'),()=>{
@@ -28,7 +29,7 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
     const errors:string[]=[]
     page.on('pageerror',e=>errors.push(e.name))
     try{
-      const engine=new EngineManager(repo)
+      const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
       const {ticket}=engine.stage('fixture',Buffer.from(JSON.stringify(fixture)))
       const editor=engine.confirm('fixture',{ticket,name:title})
       const before=repo.readPresets()

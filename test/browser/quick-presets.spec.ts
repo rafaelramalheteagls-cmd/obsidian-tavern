@@ -17,6 +17,7 @@ import {Profiles} from '../../apps/server/src/profiles.ts'
 import {closing,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
 
 const name='Copper Quay Controls'
 const markerText='A warm copper glint marks the far landing.'
@@ -61,7 +62,7 @@ const test=base.extend<{f:Fixture}>({
     const repo=new SqliteRepository(join(root,'synthetic.sqlite'),undefined,true)
     const story=new Narrative(repo,Date.now)
     const library=new PresetLibrary(repo)
-    const engine=new EngineManager(repo)
+    const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
     const profiles=new Profiles(root)
     const models=new ModelLibrary(root,story)
     const preset=quickPreset()

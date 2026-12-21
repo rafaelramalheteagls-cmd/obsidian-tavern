@@ -4,6 +4,7 @@ import {EngineManager} from './src/engine.ts'
 import {ChronicleService} from './src/chronicles.ts'
 import {Narrative} from './src/index.ts'
 import {engineFixture} from '../../test/fixtures/engine-reference.ts'
+import {nodeRegexSandbox} from './src/regex-sandbox.ts'
 
 const create={name:'Harbor',pattern:'wind',replacement:'<b>$1</b>',flags:'giu',enabled:true,
   min:null,max:3,placement:[2],edit:false}
@@ -12,7 +13,7 @@ const row={id:'a',scriptName:'Original',findRegex:'plain',replaceString:'\r\nold
 const scripts=[row,{id:'bad',unmapped:42},{...row,id:'b',findRegex:'/x/z'},
   {...row,id:'c',promptOnly:true},null,{...row,id:'dup'},{id:'dup'},'unknown']
 function imported(rows:unknown[]=scripts){
-  const repo=new MemoryRepository(),engine=new EngineManager(repo)
+  const repo=new MemoryRepository(),engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
   const data=JSON.parse(engineFixture.toString())
   data.extensions.regex_scripts=rows
   const {ticket}=engine.stage('owner',Buffer.from(JSON.stringify(data)))
@@ -100,7 +101,7 @@ test('rejects ambiguous, incomplete, unsafe, malformed or protected patches atom
 })
 
 test('only the current unarchived head accepts a write and session and campaign pins never move',()=>{
-  const repo=new MemoryRepository(),engine=new EngineManager(repo)
+  const repo=new MemoryRepository(),engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
   const {base}=engine.create({name:'Native'})
   const chronicles=new ChronicleService(new Narrative(repo,()=>42),()=>true,()=>true)
   const campaign=chronicles.campaign({title:'Harbor',description:'',cover:null,character:null,defaultCharacterRevision:null,defaultPersonaRevision:null})

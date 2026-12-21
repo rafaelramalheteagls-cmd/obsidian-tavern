@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {connection,defaults,type Connection} from '@tavern/contracts'
 import type {Completion,ProviderEvent} from '@tavern/core'
 import {ProductionGateway,anthropicDecode,anthropicModel,anthropicRequest,chatPath,projectRequest,type Permit} from '@tavern/provider-gateway'
+import { nodeTransport } from '@tavern/provider-gateway/node'
 
 // Synthetic data only: no request leaves this computer.
 const key='synthetic-'+randomUUID()
@@ -147,7 +148,7 @@ const sse=(events:object[])=>events.map(e=>'event: '+(e as {type:string}).type+'
 function gateway(base:string,operation:Permit['operation']='chat',extra:Partial<Connection>={},transient=false) {
   const p={...profile('claude-opus-5',extra),base}
   const permit:Permit={profileId:p.id,base,model:p.model,operation,expires:Date.now()+60000,transient}
-  return {g:new ProductionGateway(p,()=>key,permit),p}
+  return {g:new ProductionGateway(p,nodeTransport,()=>key,permit),p}
 }
 async function collect(events:AsyncIterable<ProviderEvent>) {
   const out:ProviderEvent[]=[]
@@ -264,7 +265,7 @@ test('a sampled legacy request is sent with the API version that still accepts s
     res.end(sse([{type:'content_block_delta',index:0,delta:{type:'text_delta',text:'Hi'}},{type:'message_delta',delta:{stop_reason:'end_turn'}},{type:'message_stop'}]))
   })
   const p={...profile('claude-sonnet-4-5',{supported:['temperature']}),base}
-  const g=new ProductionGateway(p,()=>key,{profileId:p.id,base,model:p.model,operation:'chat',expires:Date.now()+60000})
+  const g=new ProductionGateway(p,nodeTransport,()=>key,{profileId:p.id,base,model:p.model,operation:'chat',expires:Date.now()+60000})
   const events=await collect(g.generate({...turn(),model:'claude-sonnet-4-5'},new AbortController().signal))
   expect(events.at(-1)?.type).toBe('completed')
   expect(version).toBe('2023-06-01')

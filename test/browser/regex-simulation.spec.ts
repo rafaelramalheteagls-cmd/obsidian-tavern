@@ -7,6 +7,7 @@ import {EngineManager} from '../../apps/server/src/engine.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
 
 test.beforeAll(()=>restrictNetwork())
 for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describe(locale+' '+(mobile?'mobile':'desktop'),()=>{
@@ -17,7 +18,7 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
     const root=mkdtempSync(join(tmpdir(),'regex-simulation-'))
     const repo=new SqliteRepository(join(root,'offline.sqlite'),undefined,true)
     const host=await openLocal(repo,undefined,true,root)
-    const engine=new EngineManager(repo)
+    const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
     const t=(en:string,pt:string)=>locale==='en'?en:pt
     const button=(en:string,pt:string)=>page.getByRole('button',{name:t(en,pt),exact:true})
     const title=t('Harbor','Porto')
