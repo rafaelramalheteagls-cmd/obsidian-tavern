@@ -52,7 +52,7 @@ test('connecting an AI opens a new profile prefilled for the chosen provider',as
   await expect(providers.getByRole('button',{name:/OpenRouter.*Good first choice/})).toBeVisible()
   await providers.getByRole('button',{name:/^Ollama/}).click()
   await expect(page.getByRole('heading',{name:'New profile',level:2})).toBeVisible()
-  await expect(page.getByText('Start Ollama on this computer and save. Its models load next.')).toBeVisible()
+  await expect(page.getByText('Start Ollama on this device and save. Its models load next.')).toBeVisible()
   await expect(page.getByLabel('Display name')).toHaveValue('Ollama')
   await expect(page.getByRole('combobox',{name:'Provider'})).toHaveValue('ollama')
   await expect.poll(()=>saved().welcome).toBe('done')
@@ -69,4 +69,25 @@ test('trying the demo or skipping closes the guide for good',async({context,page
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})).toHaveCount(0)
   await expect.poll(()=>saved().welcome).toBe('done')
+})
+
+test('the Android app offers only online services, since the phone refuses plain HTTP',async({context,page})=>{
+  // The Android entry marks the page before the UI loads; init scripts can run before <html> exists.
+  await context.addInitScript(()=>{
+    const mark=()=>{const root=document.documentElement;if(root)root.dataset.platform='android';return !!root}
+    if(!mark())new MutationObserver((_,watch)=>{if(mark())watch.disconnect()}).observe(document,{childList:true})
+  })
+  await launch(context,page,true)
+  const dialog=page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})
+  await expect(dialog.getByRole('button',{name:/Connect an AI.*Use an online service with an API key\.$/})).toBeVisible()
+  await dialog.getByRole('button',{name:/Connect an AI/}).click()
+  const providers=page.getByRole('dialog',{name:'Choose your AI'})
+  await expect(providers.getByRole('button',{name:/OpenRouter.*Good first choice/})).toBeVisible()
+  await expect(providers.getByRole('heading',{name:'On this device'})).toHaveCount(0)
+  await expect(providers.getByRole('button',{name:/^Ollama/})).toHaveCount(0)
+  await providers.getByRole('button',{name:/^OpenRouter/}).click()
+  await expect(page.getByRole('combobox',{name:'Provider'})).toHaveValue('openrouter')
+  const choices=await page.getByRole('combobox',{name:'Provider'}).locator('option').evaluateAll(items=>items.map(item=>(item as HTMLOptionElement).value))
+  expect(choices).toContain('openrouter')
+  expect(choices).not.toContain('ollama')
 })

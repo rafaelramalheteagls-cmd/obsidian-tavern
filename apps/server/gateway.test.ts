@@ -317,3 +317,22 @@ test('opt-in split inline reasoning never reaches private candidates or prose',a
   const hidden=await mock(res=>res.end(frame('<think>private</think>','stop')+done))
   expect((await collect(new LoopbackGateway({...hidden.profile,policy}))).at(-1)).toMatchObject({code:'reasoning-only'})
 })
+
+test('the timeout bounds silence, not a reply that keeps streaming',async()=>{
+  const chunk=(text:string)=>'data: '+JSON.stringify({choices:[{index:0,delta:{content:text},finish_reason:null}]})+'\n\n'
+  const {profile}=await mock((res)=>{
+    res.writeHead(200,{'content-type':'text/event-stream'})
+    let sent=0
+    const timer=setInterval(()=>{
+      if(sent++<8){res.write(chunk('word '));return}
+      clearInterval(timer)
+      res.end('data: '+JSON.stringify({choices:[{index:0,delta:{},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n')
+    },60)
+  })
+  // Eight chunks 60 ms apart take about half a second, well past the 200 ms timeout.
+  const steady=await collect(new LoopbackGateway({...profile,timeoutMs:200}))
+  expect(steady.at(-1)).toMatchObject({type:'completed'})
+  expect(steady.filter(e=>e.type==='textDelta')).toHaveLength(8)
+  const {profile:silent}=await mock((res)=>{res.writeHead(200,{'content-type':'text/event-stream'});res.write(chunk('then nothing'))})
+  expect((await collect(new LoopbackGateway({...silent,timeoutMs:200}))).at(-1)).toMatchObject({code:'timeout'})
+})

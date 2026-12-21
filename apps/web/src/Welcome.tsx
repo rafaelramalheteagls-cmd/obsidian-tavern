@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {providerPresets} from '@tavern/contracts'
 import {Modal} from './Modal.tsx'
+import {phoneApp} from './platform.ts'
 import type {Translator} from './workspace.tsx'
 import './welcome.css'
 
@@ -17,17 +18,18 @@ export function Welcome({t,language,setLanguage,choose,connect,skip}:{
     {id:'demo',icon:'✦',title:t('Try it now','Experimentar agora'),
       text:t('A short offline story. No account or key needed.','Uma história curta e offline. Sem conta e sem chave.')},
     {id:'connect',icon:'⚡',title:t('Connect an AI','Conectar uma IA'),
-      text:t('Use an online service with an API key, or a model running on this computer.','Use um serviço online com chave de API, ou um modelo rodando neste computador.')},
+      text:phoneApp()?t('Use an online service with an API key.','Use um serviço online com chave de API.'):
+        t('Use an online service with an API key, or a model running on this device.','Use um serviço online com chave de API, ou um modelo rodando neste aparelho.')},
     {id:'import',icon:'⇪',title:t('Bring my SillyTavern data','Trazer meus dados do SillyTavern'),
       text:t('Import characters, lorebooks, personas and chats. SillyTavern is not changed.','Importe personagens, lorebooks, personas e chats. O SillyTavern não é alterado.')},
   ]
   const cloud=providerPresets.filter(item=>item.group==='cloud')
-  const local=providerPresets.filter(item=>item.group==='local')
+  const local=phoneApp()?[]:providerPresets.filter(item=>item.group==='local')
   const provider=(item:typeof providerPresets[number])=>
     <button key={item.id} type="button" className="welcomeProvider" onClick={()=>connect(item.id)}>
       <strong>{item.name}</strong>
       {item.id==='openrouter'&&<em>{t('Good first choice','Boa primeira escolha')}</em>}
-      <small>{item.group==='local'?t('Free. Start it on this computer first.','Grátis. Abra o programa neste computador antes.'):
+      <small>{item.group==='local'?t('Free. Start it on this device first.','Grátis. Abra o programa neste aparelho antes.'):
         item.id==='openrouter'?t('Many models with one API key.','Muitos modelos com uma só chave de API.'):t('Needs an API key.','Precisa de uma chave de API.')}</small>
     </button>
   return <Modal title={title} close={skip} className="welcomeDialog">
@@ -50,8 +52,8 @@ export function Welcome({t,language,setLanguage,choose,connect,skip}:{
         'Escolha onde a IA vai rodar. Você pode adicionar outras conexões depois, em Configurações.')}</p>
       <h3>{t('Online services','Serviços online')}</h3>
       <div className="welcomeProviders">{cloud.map(provider)}</div>
-      <h3>{t('On this computer','Neste computador')}</h3>
-      <div className="welcomeProviders">{local.map(provider)}</div>
+      {local.length>0&&<><h3>{t('On this device','Neste aparelho')}</h3>
+      <div className="welcomeProviders">{local.map(provider)}</div></>}
       <div className="end">
         <button type="button" className="outline" onClick={()=>setStep('start')}>{t('Back','Voltar')}</button>
         <button type="button" className="outline" onClick={()=>connect('custom')}>{t('Other address','Outro endereço')}</button>

@@ -3,6 +3,7 @@ import { defaults, detectProvider, parameters, presetBase, providerPreset, provi
 import { api, renew } from './api.ts'
 import {saveConnectionSettings} from './connection-settings.ts'
 import { LiveAccess } from './LiveAccess.tsx'
+import { phoneApp } from './platform.ts'
 import type { Access, AccessReason } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
 
@@ -54,7 +55,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     setDraft({provider:preset.id,base:preset.base,auth:preset.auth,protocol:preset.protocol==='openai-compatible'?undefined:preset.protocol,
       ...(preset.id==='custom'?{}:{name:preset.name})})
     setStatus(preset.id==='custom'?t('Enter the address of your endpoint and save. Its models load next.','Informe o endereço do seu endpoint e salve. Os modelos carregam em seguida.'):
-      preset.group==='local'?t('Start '+preset.name+' on this computer and save. Its models load next.','Abra o '+preset.name+' neste computador e salve. Os modelos carregam em seguida.'):
+      preset.group==='local'?t('Start '+preset.name+' on this device and save. Its models load next.','Abra o '+preset.name+' neste aparelho e salve. Os modelos carregam em seguida.'):
       t('Paste your '+preset.name+' API key and save. The model list loads next.','Cole sua chave de API do '+preset.name+' e salve. A lista de modelos carrega em seguida.'))
     onStarted?.()
   },[startProvider])
@@ -248,7 +249,8 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                 if(name instanceof HTMLInputElement&&next.id!=='custom'&&(!name.value.trim()||providerPresets.some(item=>item.name===name.value)))
                   name.value=next.name
               }}>
-                {(['cloud','local','custom'] as const).map(group=><optgroup key={group}
+                {/* Local backends are kept only when the saved profile already uses one, so it still shows. */}
+                {(['cloud','local','custom'] as const).filter(group=>group!=='local'||!phoneApp()||provider.group==='local').map(group=><optgroup key={group}
                   label={group==='cloud'?t('Cloud providers','Provedores na nuvem'):group==='local'?t('Local backends','Back-ends locais'):t('Other','Outro')}>
                   {providerPresets.filter(item=>item.group===group).map(item=><option key={item.id} value={item.id}>
                     {item.id==='custom'?t('Custom endpoint','Endpoint personalizado'):item.name}</option>)}
@@ -280,7 +282,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                   'Deixe Temperatura e Top P desmarcados em modelos Claude recentes; o endpoint de compatibilidade os recusa. Ele também omite raciocínio e cache de prompt.')}</span>}
                 {provider.id==='gemini'&&!native&&<span>{t('Google\'s OpenAI-compatible endpoint. Thinking stays hidden and cache usage is not reported.',
                   'Endpoint compatível com OpenAI do Google. O raciocínio fica oculto e o uso de cache não é informado.')}</span>}
-                {provider.group==='local'&&<span>{t('Runs on this computer. No API key is sent.','Roda neste computador. Nenhuma chave de API é enviada.')}</span>}
+                {provider.group==='local'&&<span>{t('Runs on this device. No API key is sent.','Roda neste aparelho. Nenhuma chave de API é enviada.')}</span>}
                 {provider.note&&<span>{t(provider.note.en,provider.note.pt)}</span>}</div>
               <label>{t('API base URL','URL base da API')}<input required name="base" maxLength={256} value={base} autoComplete="off"
                 placeholder={provider.id==='custom'?'https://api.example.com/v1':undefined}
@@ -305,7 +307,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                   onKeyDown={event=>{if(event.key==='Enter')event.preventDefault()}}/>
                 <button type="button" className="outline" disabled={busy} aria-pressed={showKey} onClick={()=>setShowKey(!showKey)}>
                   {showKey?t('Hide key','Ocultar chave'):t('Show key','Mostrar chave')}</button>
-              </div>:<p>{local?t('Local backends on this computer are used without an API key.','Back-ends locais neste computador são usados sem chave de API.'):
+              </div>:<p>{local?t('Local backends on this device are used without an API key.','Back-ends locais neste aparelho são usados sem chave de API.'):
                 t('Keyless requests omit authorization.','Solicitações sem chave omitem a autorização.')}</p>}
               {credentialAllowed&&!saved&&<p>{t('Save the connection to store the key for this URL.','Salve a conexão para guardar a chave desta URL.')}</p>}
               {(saved?.provisioned||saved&&credentialAllowed)&&<div className="connectionActions">
@@ -371,7 +373,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
             <h3>{t('Response handling','Tratamento da resposta')}</h3>
             <div className="fields">
               {input('inputCeiling',t('Input ceiling (optional)','Limite de entrada (opcional)'),p.inputCeiling,1,2000000)}
-              {input('timeoutMs',t('Timeout (ms)','Tempo limite (ms)'),p.timeoutMs,1000,180000)}
+              {input('timeoutMs',t('Timeout without a response (ms)','Tempo limite sem resposta (ms)'),p.timeoutMs,1000,180000)}
               <label>{t('Stream ending','Fim do fluxo')}<select name="terminal" defaultValue={p.terminal}><option value="done">[DONE]</option><option value="finish-eof">finish_reason + EOF</option></select></label>
               <label>{t('Inline reasoning filter','Filtro de raciocínio embutido')}<select name="inline" defaultValue={p.inline}><option value="none">{t('None','Nenhum')}</option><option value="think">&lt;think&gt;</option><option value="reasoning">&lt;reasoning&gt;</option></select></label>
             </div>
