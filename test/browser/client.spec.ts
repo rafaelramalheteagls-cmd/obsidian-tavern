@@ -185,7 +185,7 @@ test('BeaverNet synthetic review matches the proposed hash and cannot send witho
   const dialog=page.getByRole('dialog')
   await expect(dialog).toContainText('19be0dc36ec5bc9aa7694a5334ee36ae7b71e0cc1e3833ce6b0f491e782d04ab')
   await expect(dialog).toContainText('3cdfaefe4cb0e5ec15663ba8e66e9df5ecc96d7a0a02c1702f99d6203c94563d')
-  await expect(dialog).toContainText('114 / 4096 tokens')
+  await expect(dialog).toContainText('114 / 16384 tokens')
   await expect(dialog).toContainText('Credential required')
   await expect(dialog).toContainText('blue/DeepSeek-V4.1-Flash')
   await expect(dialog).toContainText('What does the blue lantern mean?')

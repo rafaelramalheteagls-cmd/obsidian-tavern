@@ -1,5 +1,7 @@
 import {expect,test} from '@playwright/test'
+import {once} from 'node:events'
 import {mkdtempSync} from 'node:fs'
+import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {MemoryRepository} from '../../packages/database/src/index.ts'
@@ -128,4 +130,49 @@ test('provider presets fill editable defaults, offer native Anthropic and Gemini
     await expect(pt.locator('#provider-protocol')).toContainText('cache de prompt')
     expect(foreign).toEqual([])
   }finally{await host.close()}
+})
+
+test('saving a connection loads its model list and picking a model saves it, without typing an ID',async({page,context})=>{
+  const root=mkdtempSync(join(tmpdir(),'tavern-ui-model-pick-'))
+  const requests:string[]=[]
+  const provider=createServer((req,res)=>{
+    requests.push(req.method+' '+req.url)
+    res.setHeader('Content-Type','application/json')
+    res.end(JSON.stringify({data:[{id:'vendor/first-model'},{id:'vendor/second-model'}]}))
+  })
+  provider.listen(0,'127.0.0.1')
+  await once(provider,'listening')
+  const address=provider.address()
+  if(!address||typeof address==='string')throw Error('Mock address unavailable')
+  const host=await openLocal(new MemoryRepository(),undefined,true,root)
+  await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  try{
+    await page.goto(host.link)
+    await openWorkspaceNavigation(page)
+    await button('API Connections').click()
+    await button('New profile').click()
+    const form=page.getByRole('region',{name:'Connection setup'})
+    await form.getByLabel('Display name').fill('Local lab')
+    await form.getByLabel('API base URL').fill('http://127.0.0.1:'+address.port+'/v1')
+    // Nothing is contacted before the owner saves.
+    expect(requests).toEqual([])
+    await button('Save connection').click()
+    await expect(page.getByRole('status')).toContainText('Models found · 2 · choose one in Model.')
+    expect(requests).toEqual(['GET /v1/models'])
+    const pick=page.getByLabel('Model selection')
+    await expect(pick).toBeFocused()
+    await pick.selectOption('vendor/second-model')
+    await expect(page.getByRole('status')).toContainText('Profile saved locally.')
+    await expect(form.getByLabel('Manual model ID')).toHaveValue('vendor/second-model')
+    const catalog=await page.evaluate(async()=>(await fetch('/api/connections')).json()) as {selected:string;profiles:{id:string;name:string;model:string}[]}
+    const saved=catalog.profiles.find(item=>item.name==='Local lab')
+    expect(saved?.model).toBe('vendor/second-model')
+    expect(catalog.selected).toBe(saved?.id)
+    // Picking does not fetch the list again.
+    expect(requests).toEqual(['GET /v1/models'])
+  }finally{
+    await host.close()
+    provider.closeAllConnections();provider.close()
+  }
 })

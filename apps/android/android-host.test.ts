@@ -1,3 +1,4 @@
+import {openDelays,retrying} from './src/worker/retry.ts'
 import {describe,expect,test} from 'vitest'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import {createRequire} from 'node:module'
@@ -289,6 +290,22 @@ describe('native transport',()=>{
     streaming.abort()
     await expect(reader.read()).rejects.toThrow('interrupted')
     expect(open.calls.filter(c=>c.method==='cancel')).toHaveLength(1)
+  })
+})
+
+describe('opening local data again after a busy start',()=>{
+  test('retries with the given delays and returns the first success',async()=>{
+    const waits:number[]=[],tries:number[]=[]
+    const value=await retrying(async attempt=>{tries.push(attempt);if(attempt<2)throw Error('busy');return 'open'},[5,10,20],async ms=>{waits.push(ms)})
+    expect(value).toBe('open')
+    expect(tries).toEqual([0,1,2])
+    expect(waits).toEqual([5,10])
+  })
+  test('gives up with the last error once the delays run out',async()=>{
+    let calls=0
+    await expect(retrying(async()=>{calls++;throw Error('still busy '+calls)},[1,1],async()=>{})).rejects.toThrow('still busy 3')
+    expect(calls).toBe(3)
+    expect(openDelays.reduce((sum,ms)=>sum+ms,0)).toBeLessThanOrEqual(12000)
   })
 })
 

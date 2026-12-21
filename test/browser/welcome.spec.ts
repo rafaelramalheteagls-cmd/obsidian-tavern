@@ -52,7 +52,7 @@ test('connecting an AI opens a new profile prefilled for the chosen provider',as
   await expect(providers.getByRole('button',{name:/OpenRouter.*Good first choice/})).toBeVisible()
   await providers.getByRole('button',{name:/^Ollama/}).click()
   await expect(page.getByRole('heading',{name:'New profile',level:2})).toBeVisible()
-  await expect(page.getByText('Start Ollama on this computer, enter the model name and save.')).toBeVisible()
+  await expect(page.getByText('Start Ollama on this computer and save. Its models load next.')).toBeVisible()
   await expect(page.getByLabel('Display name')).toHaveValue('Ollama')
   await expect(page.getByRole('combobox',{name:'Provider'})).toHaveValue('ollama')
   await expect.poll(()=>saved().welcome).toBe('done')

@@ -100,8 +100,10 @@ test('manages a Windows key in the paired UI, keeps it across restart and probes
     const saved=profiles.catalog().profiles.find(item=>item.name==='Synthetic key practice')!
     expect(unlock(root,saved)===key).toBe(true)
     expect(requests).toEqual([])
+    // The saved key makes the model list load at once; the synthetic host never answers, and the save stays reported.
+    await expect(status).toContainText(/^Credential saved\. \S/)
+    await expect(button('Selected')).toBeDisabled()
     await shot('03-encrypted-credential')
-    await button('Select profile').click()
     await expect(button('Connect')).toBeDisabled()
     await apiKey.fill(replacement)
     await confirm('Replace credential','Replace the credential')
