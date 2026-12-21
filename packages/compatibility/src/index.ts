@@ -3,7 +3,7 @@ import {isObject,object,readJson,safeTree,type JsonObject} from './json.ts'
 import {decodeWorldInfo,keyedCardEntry,normalizePlacement} from './world-info.ts'
 import {cardJsonLimit,type Inflate,isPng,cardFileLimit,rasterPng,scanPng,strictBase64} from './png.ts'
 
-export {attachCard,cardFileLimit} from './png.ts'
+export {attachCard,cardFileLimit,prefetchInflate,type AsyncInflate} from './png.ts'
 export type CardFormat=CardSource['format']
 export type CardTarget='native'|'v2-json'|'v2-png'|'v3-json'|'v3-png'
 const nativeSpec='obsidian_tavern_character'

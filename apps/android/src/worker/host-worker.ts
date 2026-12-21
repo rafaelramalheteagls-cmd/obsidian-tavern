@@ -2,6 +2,7 @@ import {openDelays,retrying} from './retry.ts'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import {readJson} from '@tavern/compatibility'
 import {SqlRepository} from '@tavern/database/portable'
+import {streamInflate} from './stream-inflate.ts'
 import {FakeGateway} from '@tavern/provider-gateway'
 import {CharacterAssets} from '@tavern/server/character-assets'
 import {createHost,type HostSession} from '@tavern/server/host'
@@ -42,7 +43,7 @@ async function start(){
   const host=createHost(new SqlRepository(open('/tavern.sqlite3')),{
     root:'android',documents,transport:nativeTransport(relay.native),vault:new KeystoreVault(files,relay.native),grants:sessionGrants(),
     regex:workerSandbox(()=>new Worker(new URL('./regex-worker.ts',import.meta.url),{type:'module'})),
-    assets:new CharacterAssets(new SqlAssets(files),canvasCodec)
+    assets:new CharacterAssets(new SqlAssets(files),canvasCodec),inflateAsync:streamInflate
   },{gateway:new FakeGateway(),welcome:true})
   if(!documents.exists('owner'))documents.create('owner',crypto.randomUUID())
   let session=host.pair(documents.read('owner')!)

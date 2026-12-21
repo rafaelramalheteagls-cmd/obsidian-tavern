@@ -220,10 +220,14 @@ export function compileBound(request:Request):BoundResult {
   const messages:Message[]=[]
   const units:BudgetUnit[]=[]
   const historyUnits=historyBudgetUnits(history,request.historyIds??[],request.budgetConfig?.longCampaign)
+  // Runtime lore keeps its own budget identity wherever it is placed: an entry before or after the examples
+  // is cut, and counted, as lore, never as example dialogue.
+  const loreIds=new Set(request.runtimeLore?.values()??[])
   function unit(line:BoundTrace):BudgetUnit{
     const module=line.module?definitions.get(line.module)?.module:undefined
     const slot=line.source
     if(line.id==='locked-prefix')return {id:line.id,category:'history',locked:true}
+    if(!module&&loreIds.has(line.id))return {id:line.id,category:'lorebook',optional:'lorebook'}
     if(activeOutputs.has(line.id)||module?.tracker||module?.diegetic||module?.category==='generation-mode'||line.id.startsWith('protocol/'))
       return {id:line.id,category:'protocol'}
     if(slot==='personaDescription')return {id:line.id,category:'persona'}

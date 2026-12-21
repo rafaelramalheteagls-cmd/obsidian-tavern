@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest'
+import {streamInflate} from '../android/src/worker/stream-inflate.ts'
 import {existsSync,mkdtempSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {crc32,deflateSync} from 'node:zlib'
@@ -256,9 +257,11 @@ test('large community cards keep embedded entries on one revision and reject inv
   }finally{repo.close()}
 })
 
-test('server decodes bounded zTXt and international text and keeps first matching PNG chunk',async()=>{
+// Desktop inflates with node:zlib; the Android WebView only has an asynchronous DecompressionStream.
+for(const zlib of ['desktop','android'] as const)test('server decodes bounded zTXt and international text and keeps first matching PNG chunk, '+zlib,async()=>{
   const image=await png(),dir=root(),assets=desktopAssets(dir)
-  const transfer=new CardTransfer(new CharacterLibraryService(new MemoryRepository(),()=>false),assets,()=>false,Date.now,null,nodeInflate)
+  const transfer=new CardTransfer(new CharacterLibraryService(new MemoryRepository(),()=>false),assets,()=>false,Date.now,null,
+    zlib==='desktop'?nodeInflate:undefined,zlib==='android'?streamInflate:undefined)
   function embedded(type:string,header:number[],body:Buffer){
     const data=Buffer.concat([Buffer.from(type+'ccv3\0'),Buffer.from(header),body])
     const size=Buffer.alloc(4),crc=Buffer.alloc(4)
