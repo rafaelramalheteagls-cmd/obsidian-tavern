@@ -19,7 +19,7 @@ async function launch(context:BrowserContext,page:Page,welcome:boolean){
   await context.routeWebSocket('**/*',ws=>ws.close())
   await page.goto(host.link)
 }
-const saved=()=>JSON.parse(readFileSync(join(root,'workspace-preferences.json'),'utf8')) as {welcome?:string;language:string}
+const saved=()=>JSON.parse(readFileSync(join(root,'workspace-preferences.json'),'utf8')) as {welcome?:string;language:string;interfaceMode?:string}
 
 test('existing and test installs never see the welcome guide',async({context,page})=>{
   await launch(context,page,false)
@@ -90,4 +90,32 @@ test('the Android app offers only online services, since the phone refuses plain
   const choices=await page.getByRole('combobox',{name:'Provider'}).locator('option').evaluateAll(items=>items.map(item=>(item as HTMLOptionElement).value))
   expect(choices).toContain('openrouter')
   expect(choices).not.toContain('ollama')
+})
+
+test('a fresh install starts Simple; Advanced in Settings brings every tool back, and existing installs stay Advanced',async({context,page})=>{
+  await launch(context,page,true)
+  await page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'}).getByRole('button',{name:/Try it now/}).click()
+  const tools=page.getByRole('navigation',{name:'Tavern tools'})
+  await expect(tools.getByRole('button',{name:'Characters'})).toBeVisible()
+  await expect(tools.getByRole('button',{name:'Settings'})).toBeVisible()
+  for(const name of [/Quick presets and modules/,'Obsidian Engine'])await expect(tools.getByRole('button',{name})).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Quick Inspector'})).toHaveCount(0)
+  await expect(page.locator('.promptBtn')).toHaveCount(0)
+  expect(saved()).toMatchObject({interfaceMode:'simple'})
+  await tools.getByRole('button',{name:'Settings'}).click()
+  const mode=page.getByRole('group',{name:'Interface mode'})
+  await expect(mode.getByRole('radio',{name:/Simple/})).toBeChecked()
+  await expect(page.getByRole('group',{name:'Structured responses'})).toHaveCount(0)
+  await mode.getByRole('radio',{name:/Advanced/}).check()
+  await expect(page.getByRole('group',{name:'Structured responses'})).toBeVisible()
+  await expect.poll(()=>saved()).toMatchObject({interfaceMode:'advanced'})
+  await expect(page.getByRole('navigation',{name:'Workspace navigation'}).getByRole('link',{name:'Obsidian Engine'})).toBeVisible()
+  await page.getByRole('button',{name:'Back to chat'}).click()
+  await expect(tools.getByRole('button',{name:'Obsidian Engine'})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Quick Inspector'})).toBeVisible()
+  // A root saved before the modes existed has no choice recorded and keeps every tool.
+  await host.close()
+  await launch(context,page,false)
+  await expect(page.getByRole('navigation',{name:'Tavern tools'}).getByRole('button',{name:'Obsidian Engine'})).toBeVisible()
+  expect(saved().interfaceMode).toBeUndefined()
 })

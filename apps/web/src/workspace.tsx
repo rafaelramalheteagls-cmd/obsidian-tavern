@@ -157,8 +157,8 @@ export function PanelResize({side,value,onChange,label,controls}:{
     }}/>
 }
 
-export function PrimaryRoutes({route,choose,t,locked}:{
-  route:Route;choose:(route:Route)=>void;t:Translator;locked:boolean
+export function PrimaryRoutes({route,choose,t,locked,advanced=true}:{
+  route:Route;choose:(route:Route)=>void;t:Translator;locked:boolean;advanced?:boolean
 }){
   const items=[
     {route:'home',label:t('Home','Início'),icon:'home'},
@@ -169,8 +169,10 @@ export function PrimaryRoutes({route,choose,t,locked}:{
     {route:'engine',label:t('Obsidian Engine','Motor Obsidian'),icon:'spark'},
     {route:'settings',label:t('Settings','Configurações'),icon:'gear'}
   ] as const
+  // Simple mode keeps the routes a new owner needs; the advanced ones stay reachable from Settings.
+  const shown=advanced?items:items.filter(item=>item.route!=='lorebooks'&&item.route!=='engine')
   return <div className="primaryRoutes" role="navigation" aria-label={t('Workspace navigation','Navegação do espaço de trabalho')}>
-    {items.map(item=><a key={item.route} href={'#'+item.route}
+    {shown.map(item=><a key={item.route} href={'#'+item.route}
       aria-label={item.label} title={item.label} aria-current={route===item.route||(route==='chat'&&item.route==='chronicles')?'page':undefined}
       aria-disabled={locked||undefined} onClick={event=>{
         event.preventDefault()
@@ -198,7 +200,21 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
   const panelWidth=(side:Side,label:string)=><label>{label}<select aria-label={label} value={prefs[side]} onChange={event=>update(side,Number(event.target.value))}>
     {widthSteps[side].map((value,index)=><option key={value} value={index}>{value} px</option>)}
   </select></label>
+  const advanced=prefs.interfaceMode!=='simple'
   return <>
+    <section id="settings-interface" tabIndex={-1} className="panel personalSetting">
+      <h3>{t('Interface mode','Modo da interface')}</h3>
+      <fieldset className="interfaceMode" aria-label={t('Interface mode','Modo da interface')}>
+        <label><input type="radio" name="interface-mode" checked={!advanced} onChange={()=>update('interfaceMode','simple')}/>
+          <span><strong>{t('Simple','Simples')}</strong> · {t('Chat, characters, personas and connection. Best for getting started.',
+            'Conversa, personagens, personas e conexão. Ideal para começar.')}</span></label>
+        <label><input type="radio" name="interface-mode" checked={advanced} onChange={()=>update('interfaceMode','advanced')}/>
+          <span><strong>{t('Advanced','Avançado')}</strong> · {t('Adds the Prompt Inspector, presets and modules, generation parameters, Lorebook Studio and Obsidian Engine.',
+            'Inclui o Inspetor de prompt, presets e módulos, parâmetros de geração, Estúdio de livros de mundo e Motor Obsidian.')}</span></label>
+      </fieldset>
+      <p>{t('Switching only shows or hides tools. Nothing is deleted or turned off.',
+        'Trocar só mostra ou esconde ferramentas. Nada é apagado nem desativado.')}</p>
+    </section>
     <section id="settings-appearance" tabIndex={-1} className="panel personalSetting">
       <h3>{t('Appearance','Aparência')}</h3>
       <div className="appearanceLaunch">
@@ -237,7 +253,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
           </div></article>
         </div>
       </section>
-      <fieldset className="ompPreferences">
+      {advanced&&<fieldset className="ompPreferences">
         <legend>{t('Structured responses','Respostas estruturadas')}</legend>
         <div className="toggles">
           <label><input type="checkbox" checked={prefs.ompRendering} onChange={e=>update('ompRendering',e.target.checked)}/>{t('Render native panels','Renderizar painéis nativos')}</label>
@@ -256,7 +272,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
               e.target.checked?prefs.ompHidden.filter(item=>item!==id):[...prefs.ompHidden,id])}/>{schemaName(id,t)}
           </label>)}</div>
         </details>
-      </fieldset>
+      </fieldset>}
       <button className="outline preferenceReset" onClick={()=>reset('appearance')}>{t('Reset appearance','Restaurar aparência')}</button>
     </section>
     <section id="settings-workspace" tabIndex={-1} className="panel personalSetting">
@@ -270,6 +286,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
         <label><input type="checkbox" checked={prefs.rightOpen} onChange={e=>update('rightOpen',e.target.checked)}/>{t('Show session details on desktop','Mostrar detalhes da sessão no computador')}</label>
         <label><input type="checkbox" checked={prefs.focus} onChange={e=>update('focus',e.target.checked)}/>{t('Focus mode','Modo foco')}</label>
       </div>
+      {advanced&&<>
       <label><input type="checkbox" checked={prefs.memoryShadow===true} onChange={e=>update('memoryShadow',e.target.checked)}/>
         {t('Automatic Memory — Shadow Mode','Memória automática — modo sombra')}</label>
       <p>{t('Experimental, for single-character sessions. Local Inspector only; no prompt changes or extra requests.',
@@ -280,6 +297,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       <p>{t('Turning off the catalog pauses indexing; it does not delete existing files. Clearing the Shadow index also deletes the derived catalog.',
         'Desativar o catálogo pausa a indexação, mas não apaga os arquivos. Limpar o índice do modo sombra também apaga o catálogo derivado.')}</p>
       <ClearShadowIndex t={t}/>
+      </>}
       <button className="outline preferenceReset" onClick={()=>reset('workspace')}>{t('Reset workspace','Restaurar espaço de trabalho')}</button>
     </section>
     <section id="settings-language" tabIndex={-1} className="panel personalSetting">
