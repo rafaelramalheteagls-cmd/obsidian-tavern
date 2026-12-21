@@ -7,10 +7,10 @@ import {defaults,type CharacterFields} from '../../packages/contracts/src/index.
 import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
 import {PersonaService} from '../../apps/server/src/personas.ts'
-import {Profiles} from '../../apps/server/src/profiles.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
@@ -22,7 +22,7 @@ test('Chronicles creates and resumes independent sessions and shows historical c
   const characters=new CharacterLibraryService(repo,()=>true)
   const personas=new PersonaService(repo,()=>true)
   const profile={...defaults(randomUUID()),name:'Harbor profile',base:'https://fixture.example.invalid/v1',model:'synthetic',auth:'keyless'}
-  new Profiles(root).save(profile)
+  desktopProfiles(root).save(profile)
   const card:CharacterFields={name:'Iona Vale',kind:'character',description:'An original harbor keeper.',
     personality:'Attentive to the weather.',scenario:'The low quay after dark.',firstMessage:'The bell has just sounded.',
     alternateGreetings:['Follow the copper lamp to my quay.'],exampleDialogue:'',systemPrompt:'',

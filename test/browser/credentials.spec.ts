@@ -9,10 +9,10 @@ import {defaults} from '../../packages/contracts/src/index.ts'
 import {MemoryRepository} from '../../packages/database/src/index.ts'
 import {LoopbackGateway} from '../../packages/provider-gateway/src/index.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
-import {Profiles} from '../../apps/server/src/profiles.ts'
 import {unlock} from '../../apps/server/src/vault.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
@@ -22,7 +22,7 @@ test('manages a Windows key in the paired UI, keeps it across restart and probes
   test.setTimeout(80000)
   page.setDefaultTimeout(9000)
   const root=mkdtempSync(join(tmpdir(),'tavern-ui-credentials-'))
-  const profiles=new Profiles(root)
+  const profiles=desktopProfiles(root)
   const key='synthetic-'+randomUUID(),replacement='synthetic-'+randomUUID()
   const requests:string[]=[]
   const provider=createServer((req,res)=>{

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { defaults } from '@tavern/contracts'
 import { publicAddress } from '@tavern/provider-gateway'
 import { nodeTransport } from '@tavern/provider-gateway/node'
-import { approved, Profiles,reference } from './src/profiles.ts'
+import {approved,reference} from './src/profiles.ts'
 import { powershell,unlock } from './src/vault.ts'
 
 const profile={...defaults(randomUUID()),name:'Fixture',base:'https://api.example.invalid/v1',model:'manual'}
@@ -32,7 +32,7 @@ test('mixed public and non-public DNS answers fail closed',()=>{
 })
 // This exercises Windows PowerShell and the actual CurrentUser DPAPI implementation.
 test.skipIf(process.platform!=='win32')('Windows DPAPI creation, replacement, binding and deletion with a synthetic secret',()=>{
-  const root=process.env.TAVERN_TEST_ROOT!, catalog=new Profiles(root)
+  const root=process.env.TAVERN_TEST_ROOT!, catalog=desktopProfiles(root)
   catalog.save(profile)
   catalog.select(profile.id)
   const provision=(action:string,key:string)=>{
@@ -64,6 +64,7 @@ import { fallback, type Completion } from '@tavern/core'
 import { generate } from './src/generation.ts'
 import { Narrative } from './src/index.ts'
 import { MemoryRepository } from '@tavern/database'
+import {desktopProfiles} from './src/desktop-platform.ts'
 
 test('profile projection preserves zero and excludes unsupported or protected keys',()=>{
   const p=approved({...profile,temperature:0,top_k:10,reasoning_effort:'medium',supported:['temperature','reasoning_effort','min_p'],custom:{min_p:0.2}})

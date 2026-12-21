@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { SqliteRepository } from '@tavern/database'
 import { practiceRoot } from './src/practice.ts'
-import { Profiles } from './src/profiles.ts'
+import {desktopProfiles} from './src/desktop-platform.ts'
 
 test('practice is opt-in, synthetic, demo-selected and never overwrites an existing directory',()=>{
   const parent=process.env.TAVERN_TEST_ROOT!
@@ -11,7 +11,7 @@ test('practice is opt-in, synthetic, demo-selected and never overwrites an exist
   const root=practiceRoot(parent,true)
   expect(practiceRoot(parent,false)).toBe(root)
   expect(()=>practiceRoot(parent,true)).toThrow()
-  expect(new Profiles(root).catalog()).toMatchObject({practice:true,selected:'demo',profiles:[{
+  expect(desktopProfiles(root).catalog()).toMatchObject({practice:true,selected:'demo',profiles:[{
     base:'https://net.beaverai.org/v1',model:'blue/DeepSeek-V4.1-Flash',auth:'required',provisioned:false,
     discovery:false,timeoutMs:180000,streaming:true,maxOutput:1024,contextLimit:4096,supported:[]
   }]})

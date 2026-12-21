@@ -6,13 +6,13 @@ import { join } from 'node:path'
 import { approval, defaults, type Review, type View } from '@tavern/contracts'
 import { MemoryRepository } from '@tavern/database'
 import { openLocal } from './src/http.ts'
-import { Profiles } from './src/profiles.ts'
 import { LiveReviews } from './src/live.ts'
-import { OwnerAccess } from './src/access.ts'
 import { Narrative,hash } from './src/index.ts'
 import { FakeGateway } from '@tavern/provider-gateway'
 import {ChronicleService} from './src/chronicles.ts'
 import {generate} from './src/generation.ts'
+import {desktopProfiles} from './src/desktop-platform.ts'
+import {desktopAccess} from './src/desktop-platform.ts'
 
 const io=vi.hoisted(()=>({request:vi.fn(),unlock:vi.fn()}))
 vi.mock('node:dns/promises',()=>({lookup:async()=>[{address:'8.8.8.8'}]}))
@@ -22,7 +22,7 @@ const root=()=>mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'chat-'))
 const profile=()=>({...defaults(randomUUID()),name:'Synthetic',base:'https://mock.example.invalid/v1',
   model:'sample',discovery:true,timeoutMs:1000,maxOutput:256,temperature:0,supported:['temperature' as const]})
 test('review refuses changed branch, profile, session, expired or mismatched approval before dispatch',()=>{
-  const dir=root(),profiles=new Profiles(dir),p=profile(),app=new Narrative(new MemoryRepository(),Date.now)
+  const dir=root(),profiles=desktopProfiles(dir),p=profile(),app=new Narrative(new MemoryRepository(),Date.now)
   profiles.save(p);profiles.select(p.id)
   const branch=app.execute('a',{op:'create',title:'Offline',key:'new'})
   let time=10
@@ -50,7 +50,7 @@ test('review refuses changed branch, profile, session, expired or mismatched app
 })
 test('memory changes invalidate review and the legacy live adapter sends the exact newly reviewed body',async()=>{
   io.request.mockReset()
-  const dir=root(),profiles=new Profiles(dir),p={...profile(),auth:'keyless' as const}
+  const dir=root(),profiles=desktopProfiles(dir),p={...profile(),auth:'keyless' as const}
   profiles.save(p);profiles.select(p.id)
   const app=new Narrative(new MemoryRepository(),Date.now)
   const branch=app.createSession('owner',{key:'manual-memory-review',title:'Synthetic',presetFree:true})
@@ -88,7 +88,7 @@ test('memory changes invalidate review and the legacy live adapter sends the exa
 })
 function nativeFixture(){
   io.request.mockReset()
-  const dir=root(),profiles=new Profiles(dir),secret='synthetic-'+randomUUID()
+  const dir=root(),profiles=desktopProfiles(dir),secret='synthetic-'+randomUUID()
   const p={...defaults(randomUUID()),name:'Claude',base:'https://api.anthropic.com/v1',model:'claude-opus-5',
     protocol:'anthropic-messages' as const,timeoutMs:1000,maxOutput:256,contextLimit:200000}
   profiles.save(p);profiles.select(p.id)
@@ -118,7 +118,7 @@ function nativeFixture(){
 }
 test('a native Gemini profile sends the reviewed generateContent body with its key header and persists the reply',async()=>{
   io.request.mockReset()
-  const dir=root(),profiles=new Profiles(dir),secret='synthetic-'+randomUUID()
+  const dir=root(),profiles=desktopProfiles(dir),secret='synthetic-'+randomUUID()
   const p={...defaults(randomUUID()),name:'Gemini',base:'https://generativelanguage.googleapis.com/v1beta',model:'gemini-3.6-flash',
     protocol:'gemini-generate-content' as const,timeoutMs:1000,maxOutput:256,contextLimit:1000000}
   profiles.save(p);profiles.select(p.id)
@@ -178,7 +178,7 @@ test('native Continue resumes the accepted reply without prefill and appends the
   const {dir,profiles,app,branch,live,sent,run,reply}=nativeFixture()
   await run('normal','Where is the lamp?','The lamp shines')
   // Continue is dispatched under an owner access grant, as the chat composer does.
-  const access=new OwnerAccess(dir,profiles)
+  const access=desktopAccess(dir,profiles)
   access.pair('owner')
   const {credentialRef:_ref,provisioned:_present,...stored}=profiles.catalog().profiles[0]!
   const scope=access.activate('owner',{profile:stored,provisioned:true,consent:'approve-charges',
@@ -250,7 +250,7 @@ test.each(['stop','cancel-before','cancel-during','timeout','length','interrupte
       const {branch}=await (await api('chats',{key:'new',title:'Synthetic'})).json() as {branch:string}
       const view=async()=>await (await api('chats/'+branch)).json() as View
       await api('connections',p);await api('connections/select',p.id)
-      const saved=new Profiles(dir).catalog().profiles[0]!
+      const saved=desktopProfiles(dir).catalog().profiles[0]!
       writeFileSync(join(dir,saved.credentialRef+'.dpapi'),'fixture')
       if(scenario==='discover'){
         const {key,revision}=await (await api('live/models/review',p.id)).json() as Review
@@ -280,7 +280,7 @@ test.each(['stop','cancel-before','cancel-during','timeout','length','interrupte
   })
 
 test('owner-only scope pins a single body and blocks discovery and another approval after restart',()=>{
-  const dir=root(),profiles=new Profiles(dir),p={...profile(),auth:'keyless' as const}
+  const dir=root(),profiles=desktopProfiles(dir),p={...profile(),auth:'keyless' as const}
   profiles.save(p)
   const saved=profiles.select(p.id).profiles[0]!
   const app=new Narrative(new MemoryRepository(),Date.now)
@@ -339,7 +339,7 @@ test('connection tests and model listings require separate approvals and honor a
     expect(await (await api(connect+'/confirm',await review(connect))).json()).toEqual({status:200})
     expect(io.unlock).not.toHaveBeenCalled()
 
-    const stored=new Profiles(dir).catalog().profiles[0]!
+    const stored=desktopProfiles(dir).catalog().profiles[0]!
     writeFileSync(join(dir,stored.credentialRef+'.dpapi'),'mock-encrypted-record')
     expect((await api('connections',{...p,auth:'optional'})).ok).toBe(true)
     expect(await (await api(discovery+'/confirm',await review(discovery))).json()).toEqual(['sample-model'])

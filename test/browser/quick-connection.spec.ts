@@ -10,9 +10,9 @@ import { SqliteRepository } from '../../packages/database/src/index.ts'
 import { LoopbackGateway } from '../../packages/provider-gateway/src/index.ts'
 import { openLocal } from '../../apps/server/src/http.ts'
 import { Narrative } from '../../apps/server/src/index.ts'
-import { Profiles } from '../../apps/server/src/profiles.ts'
 import { restrictNetwork } from '../network.ts'
 import { openWorkspaceNavigation } from './navigation.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 function gate() {
   let resolve!: () => void
@@ -94,7 +94,7 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
   if (!addr || typeof addr === 'string') throw Error('Synthetic mock address unavailable')
   const base = 'http://127.0.0.1:' + addr.port + '/v1'
 
-  const profiles = new Profiles(dir)
+  const profiles = desktopProfiles(dir)
   profiles.save({
     ...defaults(randomUUID()),
     name: 'Atlas Harbor',
@@ -409,7 +409,7 @@ test('OBS-002.2.1: quick profile/model selection, continuity, authorization rese
 test('selection reconciles a committed profile when the access refresh fails', async ({ page, context }) => {
   const dir = mkdtempSync(join(tmpdir(), 'tavern-qp-reconcile-'))
   const repo = new SqliteRepository(join(dir, 'reconcile.sqlite'), undefined, true)
-  const profiles = new Profiles(dir)
+  const profiles = desktopProfiles(dir)
   const first = randomUUID()
   profiles.save({ ...defaults(first), name: 'Marsh Watch', model: 'marsh-fixture', base: 'http://127.0.0.1:41000/v1', auth: 'keyless' })
   const host = await openLocal(repo, undefined, true, dir)

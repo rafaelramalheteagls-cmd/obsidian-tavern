@@ -9,9 +9,9 @@ import {defaults,workspacePreferences} from '../../packages/contracts/src/index.
 import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {LoopbackGateway} from '../../packages/provider-gateway/src/index.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
-import {Profiles} from '../../apps/server/src/profiles.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1440,height:900},deviceScaleFactor:1})
@@ -35,7 +35,7 @@ for(const pt of [false,true])test('advanced draft tools and acknowledged diction
   const base='http://127.0.0.1:'+address.port+'/v1'
   const local=new LoopbackGateway({base,approvedPort:address.port,syntheticKey:'synthetic-'+randomUUID()})
   const id=randomUUID()
-  new Profiles(root).save({...defaults(id),name:'Lantern Desk',model:'mock-chat',base,auth:'keyless'})
+  desktopProfiles(root).save({...defaults(id),name:'Lantern Desk',model:'mock-chat',base,auth:'keyless'})
   const repo=new SqliteRepository(join(root,'story.sqlite'),undefined,true)
   const host=await openLocal(repo,local,true,root)
   const modal=page.locator('dialog.writingModal')

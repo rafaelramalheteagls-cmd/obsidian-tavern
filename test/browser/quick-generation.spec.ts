@@ -18,6 +18,7 @@ import {Profiles} from '../../apps/server/src/profiles.ts'
 import {literalPreset} from '../fixtures/compilation.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 const hostname='generation.example.invalid'
 const syntheticAddress='8.8.8.8'
@@ -75,7 +76,7 @@ const test=browserTest.extend<{fixture:Fixture}>({
     const story=new Narrative(repo,Date.now)
     const branch=story.execute('synthetic',{op:'create',key:'main-chronicle',title:'Amber Pier'})
     const pinned=story.execute('synthetic',{op:'create',key:'pinned-chronicle',title:'Tide Archive'})
-    const profiles=new Profiles(root)
+    const profiles=desktopProfiles(root)
     const profile:Connection={...defaults(randomUUID()),name:'Amber Fixture',model:'fixture-chat',base:'https://'+hostname+'/v1',
       auth:'keyless',timeoutMs:9200,contextLimit:16384,inputCeiling:10000,maxOutput:512,discovery:true,
       fields:['reasoning_content','thinking'],inline:'think',terminal:'finish-eof',

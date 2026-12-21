@@ -4,8 +4,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { defaults } from '@tavern/contracts'
-import { Profiles,reference } from './src/profiles.ts'
+import {reference} from './src/profiles.ts'
 import { preflight, validateOnce } from './src/nim-validation.ts'
+import {desktopProfiles} from './src/desktop-platform.ts'
 
 const mock=vi.hoisted(()=>({lookup:vi.fn(),request:vi.fn(),unlock:vi.fn()}))
 vi.mock('node:dns/promises',()=>({lookup:mock.lookup}))
@@ -14,7 +15,7 @@ vi.mock('./src/vault.ts',()=>({unlock:mock.unlock}))
 
 function fixture() {
   const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'runner-'))
-  const db=new Profiles(root),id=randomUUID()
+  const db=desktopProfiles(root),id=randomUUID()
   const profile={...defaults(id),name:'NVIDIA NIM supervised',base:'https://integrate.api.nvidia.com/v1',
     model:'z-ai/glm-5.3-flash',streaming:false,maxOutput:128,inline:'think',fields:['reasoning','reasoning_content','reasoning_details','thinking']}
   const provision=()=>writeFileSync(join(root,reference({...defaults(id),base:profile.base})+'.dpapi'),'mock')

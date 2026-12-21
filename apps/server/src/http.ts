@@ -29,7 +29,8 @@ import {CharacterLibraryService} from './characters.ts'
 import {CharacterAssets} from './character-assets.ts'
 import { Profiles } from './profiles.ts'
 import { DesktopVault } from './desktop-vault.ts'
-import { DesktopGrantStore } from './access.ts'
+import { DesktopGrantStore } from './desktop-grant-store.ts'
+import { nodeTransport } from '@tavern/provider-gateway/node'
 import type { AssetFiles,CredentialVault,DocumentStore,GrantStore,ImageCodec,IndexFiles,RegexSandbox } from './platform.ts'
 import { desktopAssets } from './desktop-asset-files.ts'
 import { sharpCodec } from './sharp-codec.ts'
@@ -56,7 +57,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const regexSandbox=options.regex??nodeRegexSandbox
   const documents=options.documents??(dataRoot?new DesktopDocuments(dataRoot):undefined)
   const vault=options.vault??(dataRoot?new DesktopVault(dataRoot):undefined)
-  const profiles=dataRoot&&documents&&vault ? new Profiles(dataRoot,documents,vault,options.transport) : undefined
+  const profiles=dataRoot&&documents&&vault ? new Profiles({documents,vault,transport:options.transport??nodeTransport}) : undefined
   const assets=options.assets?new CharacterAssets(options.assets,options.images??sharpCodec):dataRoot?desktopAssets(dataRoot,options.images):undefined
   const library=assets?CharacterLibraryService.open(repo,id=>assets.has(id)):null
   const personas=assets?PersonaService.open(repo,id=>assets.has(id)):null

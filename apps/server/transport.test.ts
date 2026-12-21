@@ -5,8 +5,8 @@ import type { Completion } from '@tavern/core'
 import { defaults } from '@tavern/contracts'
 import { ProductionGateway } from '@tavern/provider-gateway'
 import { nodeTransport } from '@tavern/provider-gateway/node'
-import { Profiles } from './src/profiles.ts'
 import { production } from './src/production.ts'
+import {desktopProfiles} from './src/desktop-platform.ts'
 
 const io=vi.hoisted(()=>({lookup:vi.fn(),request:vi.fn()}))
 vi.mock('node:dns/promises',()=>({lookup:io.lookup}))
@@ -17,7 +17,7 @@ const signal=new AbortController().signal
 
 test('host rejects changed selection before decryption',async()=>{
   const root=process.env.TAVERN_TEST_ROOT!
-  const profiles=new Profiles(root)
+  const profiles=desktopProfiles(root)
   profiles.save(profile)
   expect(()=>production(profiles,grant())).toThrow('authorization-required')
   profiles.select(profile.id)

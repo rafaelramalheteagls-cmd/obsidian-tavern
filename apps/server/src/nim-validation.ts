@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { defaults, type Connection } from '@tavern/contracts'
 import { ensure, fallback, type Finish, type Usage } from '@tavern/core'
-import { Profiles } from './profiles.ts'
 import { production } from './production.ts'
+import {desktopProfiles} from './desktop-platform.ts'
 
 // Host only. No startup hook, HTTP route, environment toggle or command-line secret.
 const base='https://integrate.api.nvidia.com/v1'
@@ -17,7 +17,7 @@ const expected=(id:string):Connection=>({...defaults(id),name:'NVIDIA NIM superv
 const marker='first-nim-attempt.lock'
 
 export function preflight(root:string,id:string) {
-  const catalog=new Profiles(root).catalog()
+  const catalog=desktopProfiles(root).catalog()
   const p=catalog.profiles[0]
   ensure(p && catalog.profiles.length===1 && catalog.selected===id && p.id===id,'profile-mismatch')
   const {credentialRef,provisioned,...config}=p
@@ -34,7 +34,7 @@ export function preflight(root:string,id:string) {
 export async function validateOnce(root:string,id:string,freePrototypeVerified:boolean) {
   const info=preflight(root,id)
   ensure(freePrototypeVerified===true && info.provisioned && !info.consumed,'preflight-blocked')
-  const gateway=production(new Profiles(root),{base,model,profileId:id,expires:Date.now()+30000,operation:'chat'},p=>{
+  const gateway=production(desktopProfiles(root),{base,model,profileId:id,expires:Date.now()+30000,operation:'chat'},p=>{
     const config=expected(id)
     for(const k of Object.keys(config) as (keyof Connection)[]) ensure(isDeepStrictEqual(p[k],config[k]),'profile-mismatch')
     ensure(p.top_k===undefined && p.reasoning_effort===undefined,'profile-mismatch')

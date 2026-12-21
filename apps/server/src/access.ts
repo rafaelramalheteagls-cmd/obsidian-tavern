@@ -1,12 +1,7 @@
-import { randomUUID } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
-import { existsSync,readFileSync,renameSync,unlinkSync,writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { accessScope,activation,operations,type Access,type AccessReason,type AccessState,type Catalog } from '@tavern/contracts'
 import { ensure } from '@tavern/core'
 import { hash } from './index.ts'
 import { restrictedRoot,type Profiles } from './profiles.ts'
-import { powershell } from './vault.ts'
 import type { CredentialVault,GrantStore } from './platform.ts'
 
 type Saved=Catalog['profiles'][number]
@@ -14,29 +9,6 @@ const pauseFile='live-access.paused'
 type Stored={scope:Access;binding:string;profileHash?:string;standing?:true}
 // Owner-chosen limits must never silently widen into unlimited standing access.
 const limitedScope=(s:Access)=>s.requests!==null||s.tokens!==null||s.minutes!==null||operations.some(op=>!s.operations.includes(op))
-function protect(bytes:Buffer,action:'Protect'|'Unprotect'){
-  const script=`$ErrorActionPreference='Stop'
-    Add-Type -AssemblyName System.Security
-    $data=[Convert]::FromBase64String([Console]::In.ReadToEnd())
-    $out=[Security.Cryptography.ProtectedData]::${action}($data,[Text.Encoding]::UTF8.GetBytes('Tavern live authorization v1'),'CurrentUser')
-    [Console]::OpenStandardOutput().Write($out,0,$out.Length)`
-  return execFileSync(powershell,['-NoProfile','-NonInteractive','-Command',script],
-    {windowsHide:true,timeout:5000,input:bytes.toString('base64'),stdio:['pipe','pipe','ignore']})
-}
-/** Desktop grant store: a DPAPI-protected file on Windows; not kept across restarts elsewhere. */
-export class DesktopGrantStore implements GrantStore{
-  readonly durable=process.platform==='win32'
-  private file:string
-  // Earlier grants did not cover the campaign/session workflow. Preserve their files and require fresh consent.
-  constructor(root:string){this.file=join(root,'live-access.v4.dpapi')}
-  load(){return existsSync(this.file)?protect(readFileSync(this.file),'Unprotect'):null}
-  save(data:Uint8Array){
-    const tmp=this.file+'.'+randomUUID()
-    writeFileSync(tmp,protect(Buffer.from(data),'Protect'),{flag:'wx',flush:true,mode:0o600})
-    renameSync(tmp,this.file)
-  }
-  clear(){if(existsSync(this.file))unlinkSync(this.file)}
-}
 export class OwnerAccess {
   private current:Stored|undefined
   private owner=''
@@ -46,8 +18,8 @@ export class OwnerAccess {
   // Holds no secret. While present, a restart never brings back unlimited standing access on its own:
   // it records an explicit disconnect, or owner-chosen limits that must not widen after a restart.
   private restricted:boolean
-  constructor(private root:string,private profiles:Profiles,private now=Date.now,
-    private grants:GrantStore=new DesktopGrantStore(root),private vault:CredentialVault=profiles.vault) {
+  constructor(private root:string,private profiles:Profiles,private now:()=>number,
+    private grants:GrantStore,private vault:CredentialVault=profiles.vault) {
     if(this.documents.exists(pauseFile)){this.paused=true;this.reason='revoked'}
     this.restricted=restrictedRoot(this.documents)
   }
@@ -68,7 +40,7 @@ export class OwnerAccess {
     try {
       const data=this.grants.load()
       if(!data)return
-      const saved=JSON.parse(Buffer.from(data).toString())
+      const saved=JSON.parse(new TextDecoder().decode(data))
       const scope=accessScope.parse(saved.scope)
       ensure(scope.remember===true,'forbidden')
       this.current={...saved,scope}
@@ -83,7 +55,7 @@ export class OwnerAccess {
     this.grants.clear()
   }
   private save(next:Stored){
-    if(next.scope.remember&&this.grants.durable)this.grants.save(Buffer.from(JSON.stringify(next)))
+    if(next.scope.remember&&this.grants.durable)this.grants.save(new TextEncoder().encode(JSON.stringify(next)))
     this.current=next
   }
   status(owner:string):Access|null {
@@ -140,7 +112,7 @@ export class OwnerAccess {
     this.revoke();this.pause(false)
     // A grant with limits keeps the marker so that a restart pauses instead of falling back to unlimited access.
     if(limitedScope({...settings,consent,version:'',profileId:'',expires:null,remaining:null,available:null}))this.documents.write(pauseFile,'')
-    const scope={...settings,consent,version:randomUUID(),profileId:p.id,expires:settings.minutes===null?null:this.now()+settings.minutes*60000,
+    const scope={...settings,consent,version:crypto.randomUUID(),profileId:p.id,expires:settings.minutes===null?null:this.now()+settings.minutes*60000,
       remaining:settings.requests,available:settings.tokens}
     this.save({scope,binding:this.binding(p),profileHash:this.profileHash(p)})
     return scope
