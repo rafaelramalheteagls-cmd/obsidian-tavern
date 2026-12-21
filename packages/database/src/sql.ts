@@ -6,6 +6,8 @@ export interface SqlStatement{
   run(...params:SqlValue[]):{changes:number|bigint}
   get(...params:SqlValue[]):SqlRow|undefined
   all(...params:SqlValue[]):SqlRow[]
+  /** Steps through the rows one at a time, so a caller can stop early without reading them all. */
+  iterate(...params:SqlValue[]):Iterable<SqlRow>
 }
 /**
  * One open connection. Statements run synchronously and in order; `exec` runs one or more statements

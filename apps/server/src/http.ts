@@ -30,7 +30,8 @@ import {CharacterAssets} from './character-assets.ts'
 import { Profiles } from './profiles.ts'
 import { DesktopVault } from './desktop-vault.ts'
 import { DesktopGrantStore } from './access.ts'
-import type { CredentialVault,DocumentStore,GrantStore,ImageCodec,RegexSandbox } from './platform.ts'
+import type { CredentialVault,DocumentStore,GrantStore,ImageCodec,IndexFiles,RegexSandbox } from './platform.ts'
+import { DesktopIndexFiles } from './desktop-index-files.ts'
 import { DesktopDocuments } from './desktop-documents.ts'
 import { nodeRegexSandbox } from './regex-sandbox.ts'
 import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
@@ -48,7 +49,7 @@ import {Routes,StatusReply,type EventSink,type HostRequest} from './host-routes.
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
-  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport;regex?:RegexSandbox;images?:ImageCodec}={}) {
+  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport;regex?:RegexSandbox;images?:ImageCodec;indexes?:IndexFiles}={}) {
   // Windows defaults live here; the Android host passes its own adapters.
   const regexSandbox=options.regex??nodeRegexSandbox
   const documents=options.documents??(dataRoot?new DesktopDocuments(dataRoot):undefined)
@@ -83,9 +84,10 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     !Object.keys(repo.readPersonas?.().personas??{}).length)
     saveWorkspace(workspacePath,{...workspaceDefaults,autoRepairNexus:true,...(options.welcome?{welcome:'pending' as const}:{})})
   const autoRepair=()=>workspace?.autoRepairNexus===true
-  const shadow=dataRoot?new ShadowMemory(repo,dataRoot,()=>workspace?.memoryShadow===true):undefined
+  const indexes=options.indexes??(dataRoot?new DesktopIndexFiles(dataRoot):undefined)
+  const shadow=indexes?new ShadowMemory(repo,indexes,()=>workspace?.memoryShadow===true):undefined
   const catalogMemoryEnabled=()=>workspace?.memoryShadow===true&&workspace?.memoryCatalog===true
-  const memoryCatalog=dataRoot?new MemoryCatalog(repo,dataRoot,catalogMemoryEnabled):undefined
+  const memoryCatalog=indexes?new MemoryCatalog(repo,indexes,catalogMemoryEnabled):undefined
   const app = new Narrative(repo, Date.now,false,autoRepair)
   const models=dataRoot&&documents?new ModelLibrary(dataRoot,app,undefined,undefined,documents):undefined
   const chronicles=new ChronicleService(app,id=>!!assets?.has(id),id=>!!profiles?.catalog().profiles.some(p=>p.id===id))

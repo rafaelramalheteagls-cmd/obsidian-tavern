@@ -1,6 +1,5 @@
-import {lstatSync,rmSync} from 'node:fs'
-import {join} from 'node:path'
-import {DatabaseSync} from 'node:sqlite'
+import type {SqlDatabase} from '@tavern/database'
+import type {IndexFiles} from './platform.ts'
 import type {MemoryShadowContext} from '@tavern/contracts'
 
 const maxBranches=32
@@ -13,22 +12,19 @@ function invalidIndex(error:unknown){
 }
 
 export class ShadowIndex {
-  private db:DatabaseSync|undefined
-  private readonly file:string
-  constructor(root:string){this.file=join(root,'memory-shadow-v1.sqlite')}
+  private db:SqlDatabase|undefined
+  private readonly file='memory-shadow-v1.sqlite'
+  constructor(private files:IndexFiles){}
   close(){const db=this.db;this.db=undefined;db?.close()}
   clear(){
     this.close()
     // Fixed filenames under this application's data root only. Never follow a link.
-    for(const suffix of ['','-journal','-wal','-shm'])rmSync(this.file+suffix,{force:true})
+    this.files.remove(this.file)
   }
   private open(){
     if(this.db)return this.db
-    for(const suffix of ['','-journal','-wal','-shm']){
-      const stat=lstatSync(this.file+suffix,{throwIfNoEntry:false})
-      if(stat&&(!stat.isFile()||stat.nlink!==1))throw Error('unsafe-shadow-index-path')
-    }
-    let db=new DatabaseSync(this.file,{enableForeignKeyConstraints:true})
+    this.files.stat(this.file,'unsafe-shadow-index-path')
+    let db=this.files.open(this.file)
     try{
       db.exec('PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON')
       const v=db.prepare('PRAGMA user_version').get()?.user_version
@@ -39,7 +35,7 @@ export class ShadowIndex {
           throw Error('unexpected-shadow-index-schema')
         // Replace the legacy text cache instead of migrating or retaining its payload.
         db.close();this.clear()
-        db=new DatabaseSync(this.file,{enableForeignKeyConstraints:true})
+        db=this.files.open(this.file)
         db.exec(`PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON;
           CREATE TABLE context(branch TEXT PRIMARY KEY, anchor TEXT NOT NULL, sequence INTEGER NOT NULL) STRICT;
           CREATE TABLE evidence(branch TEXT NOT NULL REFERENCES context(branch) ON DELETE CASCADE,

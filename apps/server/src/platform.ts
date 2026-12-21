@@ -1,4 +1,5 @@
 import type {Connection} from '@tavern/contracts'
+import type {SqlDatabase} from '@tavern/database'
 
 // Platform services the host needs from the operating system. The desktop host implements them with
 // DPAPI and files (vault.ts, access.ts); the Android app will implement them with the Keystore and app storage.
@@ -59,4 +60,18 @@ export interface ImageCodec{
   normalize(input:Uint8Array,options:{format:ImageFormat;maxInputDimension:number;maxDimension:number}):Promise<Uint8Array>
   /** Encodes a stored WebP asset, or a plain square placeholder, as PNG for card export. */
   png(input:Uint8Array|{size:number;background:string}):Promise<Uint8Array>
+}
+
+/**
+ * Derived SQLite index files (memory catalog, shadow memory) in the data folder. Names are plain file names.
+ * Opened connections must report SQLite failures as Errors with a numeric `errcode` (the SQLite result code),
+ * as node:sqlite does, so callers can tell a damaged index (rebuilt) from other failures.
+ */
+export interface IndexFiles{
+  /** Whether the index exists and its total size with -journal/-wal/-shm. Throws `unsafe` when any of them is not a regular, single-link file. */
+  stat(name:string,unsafe:string):{exists:boolean;bytes:number}
+  /** Opens the index, creating it when absent, with foreign keys enforced. */
+  open(name:string):SqlDatabase
+  /** Deletes the index and its sidecar files; absent files are ignored. */
+  remove(name:string):void
 }

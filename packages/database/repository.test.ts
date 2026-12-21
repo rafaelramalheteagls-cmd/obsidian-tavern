@@ -11,7 +11,7 @@ function portable(path:string):SqlDatabase{
   const db=new DatabaseSync(path,{enableForeignKeyConstraints:true})
   return {exec:sql=>{db.exec(sql)},close:()=>db.close(),prepare(sql){
     const statement=db.prepare(sql)
-    return {run:(...p)=>({changes:statement.run(...p).changes}),get:(...p)=>statement.get(...p),all:(...p)=>statement.all(...p)}
+    return {run:(...p)=>({changes:statement.run(...p).changes}),get:(...p)=>statement.get(...p),all:(...p)=>statement.all(...p),iterate:(...p)=>statement.iterate(...p)}
   }}
 }
 
