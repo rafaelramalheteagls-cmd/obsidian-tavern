@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 export function inspect(file, source, declared) {
   const [root, name] = file.replaceAll('\\', '/').split('/')
   const pure = name === 'core' || name.endsWith('-engine')
+  // The Android app composes the shared host and the web UI; its own code must stay Node-free.
+  const android = name === 'android' && /^(compatibility|contracts|core|database|database\/portable|provider-gateway|server\/(host|host-dispatch|host-routes|http-errors|platform|regex-profile|regex-transform|character-assets)|web\/main)$/
   const allowed = name === 'server' ? /^(core|contracts|database|compatibility|provider-gateway|(chat|world|memory|prompt|character|lore)-engine)$/
     : ['web','desktop'].includes(name) ? /^contracts$/ : ['contracts','core'].includes(name) ? /^$/ : /^core$/
   const ast = parseSync(file, source)
@@ -23,6 +25,10 @@ export function inspect(file, source, declared) {
       if (name==='server'&&spec==='@tavern/provider-gateway/node'&&Object.hasOwn(declared,'@tavern/provider-gateway')) return
       // The portable repository entry has no node:sqlite; shared host code imports it instead of the main entry.
       if (name==='server'&&spec==='@tavern/database/portable'&&Object.hasOwn(declared,'@tavern/database')) return
+      if (android) {
+        if (!android.test(spec.slice(8)) || !Object.hasOwn(declared, spec.split('/').slice(0,2).join('/'))) deny()
+        return
+      }
       if (!allowed.test(spec.slice(8)) || !Object.hasOwn(declared, spec)) deny()
     } else if (!(spec.startsWith('node:') && ['database','provider-gateway','server'].includes(name)) &&
       (pure || !Object.hasOwn(declared, spec === 'react-dom/client' ? 'react-dom' : spec))) deny()

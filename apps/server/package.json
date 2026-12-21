@@ -2,7 +2,17 @@
   "name": "@tavern/server",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./host-routes": "./src/host-routes.ts",
+    "./http-errors": "./src/http-errors.ts",
+    "./platform": "./src/platform.ts",
+    "./regex-transform": "./src/regex-transform.ts",
+    "./regex-profile": "./src/regex-profile.ts",
+    "./host-dispatch": "./src/host-dispatch.ts",
+    "./character-assets": "./src/character-assets.ts"
+  },
   "dependencies": {
     "@fastify/static": "11.0.0",
     "@tavern/character-engine": "workspace:*",

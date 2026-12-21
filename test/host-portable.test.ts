@@ -8,7 +8,7 @@ import {parseSync} from 'oxc-parser'
 const root=resolve(import.meta.dirname,'..')
 const packageEntry=(spec:string)=>{
   const [,name,...rest]=spec.split('/')
-  const dir=resolve(root,'packages',name!)
+  const dir=[resolve(root,'packages',name!),resolve(root,'apps',name!)].find(candidate=>existsSync(resolve(candidate,'package.json')))!
   const manifest=JSON.parse(readFileSync(resolve(dir,'package.json'),'utf8')) as {exports?:string|Record<string,string>;main?:string}
   const key=rest.length?'./'+rest.join('/'):'.'
   const target=typeof manifest.exports==='string'?(key==='.'?manifest.exports:undefined):manifest.exports?.[key]
@@ -16,7 +16,7 @@ const packageEntry=(spec:string)=>{
   return resolve(dir,target)
 }
 /** Third-party packages the shared host may use; each must run in a WebView. */
-const thirdParty=new Set(['zod'])
+const thirdParty=new Set(['zod','@sqlite.org'])
 
 function graph(entry:string){
   const seen=new Set<string>(),bare=new Set<string>(),problems:string[]=[]
@@ -73,4 +73,12 @@ test('the walk flags Node code, so a pass above means something',()=>{
   expect(problems.some(problem=>problem.includes('desktop-grant-store.ts: node:child_process'))).toBe(true)
   expect(problems.some(problem=>problem.endsWith(': Buffer'))).toBe(true)
   expect(files).toContain('apps/server/src/host.ts')
+})
+
+test('the Android host worker and its adapters are Web-only',()=>{
+  const {files,bare,problems}=graph(resolve(root,'apps/android/src/worker/host-worker.ts'))
+  expect(problems).toEqual([])
+  expect(bare.filter(spec=>!thirdParty.has(spec))).toEqual([])
+  expect(files).toContain('apps/server/src/host.ts')
+  expect(files.filter(file=>/desktop-|regex-sandbox|sharp-codec|node-transport|database\/src\/(index|node)\.ts/.test(file))).toEqual([])
 })

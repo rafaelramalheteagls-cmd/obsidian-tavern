@@ -6,11 +6,11 @@ import tailwindcss from '@tailwindcss/vite'
 
 // Bundle unmodified source data separately. Never import the Node dictionary
 // loaders into browser code or inline large dictionaries into JS.
-function spellingAssets():Plugin{
+export function spellingAssets(webRoot?:string):Plugin{
   let root:string
   return {
     name:'local-spelling-assets',apply:'build',
-    configResolved(config){root=config.root},
+    configResolved(config){root=webRoot??config.root},
     generateBundle(){
       const web=createRequire(join(root,'package.json'))
       const engine=web.resolve('nspell')

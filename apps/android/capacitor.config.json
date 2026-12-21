@@ -1,0 +1,11 @@
+{
+  "appId": "dev.obsidiantavern.app",
+  "appName": "Obsidian Tavern",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
