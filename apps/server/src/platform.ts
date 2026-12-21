@@ -46,3 +46,17 @@ export type SandboxFailure='timeout'|'cancelled'|'internal-failure'
 export interface RegexSandbox{
   run(payload:string,options:{deadline:number;maxReplyBytes:number;signal?:AbortSignal|undefined}):Promise<{text:string}|SandboxFailure>
 }
+
+export type ImageFormat='png'|'jpeg'|'webp'
+/** Image decoding and encoding: sharp on desktop, Canvas/ImageDecoder in the Android WebView. */
+export interface ImageCodec{
+  /**
+   * Decodes one still image whose signature already matched `format`, and re-encodes it as WebP.
+   * It must refuse a different real format or a malformed image ('invalid-image'), either side over
+   * maxInputDimension before decoding the pixels ('asset-dimensions'), and more than one frame ('animated-image');
+   * apply the EXIF orientation; and fit the result inside maxDimension without enlarging it.
+   */
+  normalize(input:Uint8Array,options:{format:ImageFormat;maxInputDimension:number;maxDimension:number}):Promise<Uint8Array>
+  /** Encodes a stored WebP asset, or a plain square placeholder, as PNG for card export. */
+  png(input:Uint8Array|{size:number;background:string}):Promise<Uint8Array>
+}

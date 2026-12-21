@@ -1,9 +1,10 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {lstatSync,mkdirSync,readFileSync,realpathSync,renameSync,unlinkSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import sharp from 'sharp'
 import {characterAssetId} from '@tavern/contracts'
 import {ensure} from '@tavern/core'
+import type {ImageCodec} from './platform.ts'
+import {sharpCodec} from './sharp-codec.ts'
 
 export const assetLimit=32*1024*1024
 const dimensionLimit=8192
@@ -18,7 +19,7 @@ function imageSignature(input:Buffer){
 export class CharacterAssets {
   private decoding=false
   private readonly directory:string
-  constructor(dataRoot:string){
+  constructor(dataRoot:string,private readonly codec:ImageCodec=sharpCodec){
     this.directory=join(realpathSync(dataRoot),'character-assets')
   }
   private path(input:unknown,create=false){
@@ -42,18 +43,14 @@ export class CharacterAssets {
     this.decoding=true
     let pixels:Buffer
     try {
-      const image=sharp(input,{limitInputPixels:dimensionLimit**2,failOn:'warning',animated:false})
-      const meta=await image.metadata()
-      ensure(meta.format===format&&meta.width>0&&meta.height>0,'invalid-image')
-      ensure(meta.width<=dimensionLimit&&meta.height<=dimensionLimit,'asset-dimensions')
-      ensure((meta.pages??1)===1,'animated-image')
-      pixels=await image.rotate().resize(storedDimension,storedDimension,{fit:'inside',withoutEnlargement:true})
-        .webp({quality:88}).toBuffer()
+      pixels=Buffer.from(await this.codec.normalize(input,{format,maxInputDimension:dimensionLimit,maxDimension:storedDimension}))
     }catch(error){
       const known=error instanceof Error?error.message:''
       throw Error(['asset-dimensions','animated-image'].includes(known)?known:'invalid-image')
     }finally{this.decoding=false}
     ensure(pixels.length<=assetLimit,'asset-size')
+    // The codec is a platform adapter. Store only what is recognizably WebP.
+    ensure(imageSignature(pixels)==='webp','invalid-image')
     return pixels
   }
   async upload(input:Buffer){return {id:this.storeNormalized(await this.normalize(input)).id}}
@@ -75,6 +72,10 @@ export class CharacterAssets {
     const bytes=readFileSync(path)
     ensure(createHash('sha256').update(bytes).digest('hex')===id,'unsafe-asset-path')
     return bytes
+  }
+  /** PNG artwork for card export: the stored avatar, or a plain placeholder. */
+  async png(id?:string|null){
+    return Buffer.from(await this.codec.png(id?this.read(id):{size:192,background:'#332a33'}))
   }
   remove(id:string,referenced:(id:string)=>boolean){
     const path=this.path(id)

@@ -1,6 +1,5 @@
 import {inflateSync} from 'node:zlib'
 import {createHash,randomUUID} from 'node:crypto'
-import sharp from 'sharp'
 import {attachCard,decodeCard,projectCard} from '@tavern/compatibility'
 import {characterRecordLimit,cardTicket,characterFields,characterTags,confirmCardImport,reviewCardExport,
   type CardExportPreview,type CardImportPreview,type CharacterFields} from '@tavern/contracts'
@@ -104,9 +103,7 @@ export class CardTransfer {
     const projection=projectCard(fields,card.character.tags,card.revision.source,request.target)
     let body=Buffer.from(projection.text,'utf8')
     if(png){
-      const artwork=fields.avatar?sharp(this.assets.read(fields.avatar)):
-        sharp({create:{width:192,height:192,channels:3,background:'#332a33'}})
-      body=Buffer.from(attachCard(await artwork.png().toBuffer(),
+      body=Buffer.from(attachCard(await this.assets.png(fields.avatar),
         request.target==='v2-png'?'chara':'ccv3',projection.text))
     }
     const filename='character-'+request.target.replace(/-(png|json)$/,'')+(png?'.png':'.json')
