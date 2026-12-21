@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { defaults } from '@tavern/contracts'
 import { publicAddress } from '@tavern/provider-gateway'
+import { nodeTransport } from '@tavern/provider-gateway/node'
 import { approved, Profiles,reference } from './src/profiles.ts'
 import { powershell,unlock } from './src/vault.ts'
 
@@ -75,7 +76,7 @@ test('remote generation and discovery deny missing, expired and mismatched permi
   let reads=0
   const grant={profileId:p.id,base:p.base,model:p.model,expires:Date.now()+10000,operation:'chat' as const}
   for(const permit of [undefined,{...grant,expires:0},{...grant,base:'https://other.invalid'}]) {
-    const g=new ProductionGateway(p,()=>{reads++;throw Error()},permit)
+    const g=new ProductionGateway(p,nodeTransport,()=>{reads++;throw Error()},permit)
     const app=new Narrative(new MemoryRepository(),()=>1)
     const branch=app.execute('me',{op:'create',key:'x',title:'test'})
     const id=app.execute('me',{op:'begin',key:'a',guard:app.view(branch).guard,mode:'normal',text:'test'})

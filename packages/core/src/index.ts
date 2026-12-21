@@ -1,4 +1,5 @@
 import type {Campaign,Session,SessionConfiguration} from './chronicles.ts'
+export {sha256Hex} from './sha256.ts'
 export {adoptChronicle,ensureUnfiled,unfiledCampaign} from './chronicles.ts'
 export {manualMemoryAt,manualMemoryMetadata,resolveManualMemory,validManualMemoryText,manualMemoryLimit,nextConfiguration} from './chronicles.ts'
 export type {Campaign,Session,SessionConfiguration,Opening} from './chronicles.ts'

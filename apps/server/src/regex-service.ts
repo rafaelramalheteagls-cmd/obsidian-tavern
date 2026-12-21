@@ -1,8 +1,6 @@
-import {addAbortListener} from 'node:events'
 import {privateJsonText} from '@tavern/core'
 import type {RegexDefinition} from '@tavern/compatibility'
 import type {RegexSandbox} from './platform.ts'
-import {nodeRegexSandbox} from './regex-sandbox.ts'
 import {expanded,inspectVisual,limits,type Context,type Exclusion,type Failure,type Outcome,type Reply,type Work} from './regex-profile.ts'
 
 
@@ -46,14 +44,16 @@ function schedule(sandbox:RegexSandbox,work:Work,deadline:number,signal?:AbortSi
   const payload=JSON.stringify(work)
   const maxOutput=work.expanded?expanded.output:limits.output
   const maxReplyBytes=work.expanded?expanded.replyBytes:131072
-  if(Buffer.byteLength(payload)>expanded.requestBytes)return Promise.resolve('budget-exceeded')
+  if(new TextEncoder().encode(payload).length>expanded.requestBytes)return Promise.resolve('budget-exceeded')
   return new Promise(resolve=>{
     // While queued, the deadline and signal remove the job. Once started, the sandbox enforces them.
     const timer=setTimeout(()=>dequeue('timeout'),Math.max(1,Math.ceil(deadline-performance.now())))
-    const listener=signal&&addAbortListener(signal,()=>dequeue('cancelled'))
+    const abort=()=>dequeue('cancelled')
+    signal?.addEventListener('abort',abort,{once:true})
+    if(signal?.aborted)queueMicrotask(abort)
     function settle(){
       clearTimeout(timer)
-      listener?.[Symbol.dispose]()
+      signal?.removeEventListener('abort',abort)
     }
     function dequeue(reason:Failure){
       const index=pending.indexOf(start)
@@ -98,13 +98,13 @@ function schedule(sandbox:RegexSandbox,work:Work,deadline:number,signal?:AbortSi
  * restricted Node process, and the first launch on a cold machine can take longer than the
  * 2 s display budget. Warming loads the runtime and worker files without running any rule.
  */
-export async function warmRegexWorker(timeoutMs=30_000,sandbox:RegexSandbox=nodeRegexSandbox):Promise<boolean>{
+export async function warmRegexWorker(timeoutMs:number,sandbox:RegexSandbox):Promise<boolean>{
   const reply=await schedule(sandbox,{input:'',rules:[]},performance.now()+timeoutMs)
   return typeof reply==='object'&&!('failure' in reply)
 }
 
 /** Restricted display worker. No preset lookup, activation or persisted consent. */
-export async function runDisplay(request:Request,sandbox:RegexSandbox=nodeRegexSandbox):Promise<DisplayResult>{
+export async function runDisplay(request:Request,sandbox:RegexSandbox):Promise<DisplayResult>{
   const started=performance.now()
   const {profile,input,definitions,signal,deadlineMs=limits.deadlineMs,depth,operation,placement}=request
   const fail=(status:Failure):DisplayResult=>({status,text:input,trace:[]})

@@ -2,7 +2,7 @@ import {expect,test} from 'vitest'
 import {createServer} from 'node:http'
 import {isLoopbackBase,destination} from '@tavern/provider-gateway'
 import {remoteRequest} from '../../packages/provider-gateway/src/destination.ts'
-import {nodeTransport} from '../../packages/provider-gateway/src/node-transport.ts'
+import {nodeTransport} from '@tavern/provider-gateway/node'
 
 test('local backends on this computer are reachable over plain HTTP; other HTTP hosts are not',async()=>{
   const seen:{url?:string|undefined;auth?:string|undefined}={}

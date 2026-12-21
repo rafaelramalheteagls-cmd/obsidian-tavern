@@ -8,6 +8,7 @@ import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
 import {engineFixture} from '../fixtures/engine-reference.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
 
 test.beforeAll(()=>restrictNetwork())
 for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describe(locale+' '+(mobile?'mobile':'desktop'),()=>{
@@ -18,7 +19,7 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
     const root=mkdtempSync(join(tmpdir(),'regex-persistence-'))
     const repo=new SqliteRepository(join(root,'offline.sqlite'),undefined,true)
     const host=await openLocal(repo,undefined,true,root)
-    const engine=new EngineManager(repo)
+    const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
     const t=(en:string,pt:string)=>locale==='en'?en:pt
     const button=(en:string,pt:string)=>page.getByRole('button',{name:t(en,pt),exact:true})
     const title=t('Harbor','Porto')
@@ -133,7 +134,7 @@ test('keeps imported metadata and edits through successive unsaved duplicates',a
   const root=mkdtempSync(join(tmpdir(),'regex-lineage-'))
   const repo=new SqliteRepository(join(root,'offline.sqlite'),undefined,true)
   const host=await openLocal(repo,undefined,true,root)
-  const engine=new EngineManager(repo)
+  const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
   const original={id:'source',scriptName:'Imported beacon',findRegex:'plain',replaceString:'original',
     placement:[1],markdownOnly:true,promptOnly:false,substituteRegex:0,runOnEdit:false,
     future:{values:['β',false,null],nested:{text:'\r\n preserved '}}}

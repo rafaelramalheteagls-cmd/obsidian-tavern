@@ -2,7 +2,10 @@
   "name": "@tavern/provider-gateway",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node-transport.ts"
+  },
   "dependencies": {
     "@tavern/core": "workspace:*"
   }

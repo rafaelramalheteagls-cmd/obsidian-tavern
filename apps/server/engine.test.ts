@@ -4,10 +4,11 @@ import {Narrative} from './src/index.ts'
 import {ChronicleService} from './src/chronicles.ts'
 import {EngineManager} from './src/engine.ts'
 import {engineFixture,balanced,concise} from '../../test/fixtures/engine-reference.ts'
+import {nodeRegexSandbox} from './src/regex-sandbox.ts'
 
 test('import is bounded, owner-scoped, explicitly confirmed and preserves inert metadata',()=>{
   let now=0
-  const repo=new MemoryRepository(),manager=new EngineManager(repo,()=>now)
+  const repo=new MemoryRepository(),manager=new EngineManager(repo,()=>now,nodeRegexSandbox)
   const input=manager.stage('owner',engineFixture)
   expect(input.orders.map(scope=>scope.id)).toEqual(['100000','100001'])
   expect(input.scripts).toBe(1)
@@ -27,7 +28,7 @@ test('import is bounded, owner-scoped, explicitly confirmed and preserves inert 
 })
 
 test('edits preserve scope, metadata and history; invalid dependencies and stale writes fail',()=>{
-  const repo=new MemoryRepository(),manager=new EngineManager(repo)
+  const repo=new MemoryRepository(),manager=new EngineManager(repo,Date.now,nodeRegexSandbox)
   const stage=manager.stage('owner',engineFixture)
   const old=manager.confirm('owner',{ticket:stage.ticket,name:'Scope fixture'})
   const draft=structuredClone(old.draft)
@@ -66,7 +67,7 @@ test('edits preserve scope, metadata and history; invalid dependencies and stale
 })
 
 test('campaign defaults pin only new sessions and explicit changes preserve historical attempts',()=>{
-  const repo=new MemoryRepository(),manager=new EngineManager(repo)
+  const repo=new MemoryRepository(),manager=new EngineManager(repo,Date.now,nodeRegexSandbox)
   const app=new Narrative(repo,()=>42),chronicles=new ChronicleService(app,()=>true,()=>true)
   const campaign=chronicles.campaign({title:'Harbor',description:'',cover:null,character:null,defaultCharacterRevision:null,defaultPersonaRevision:null})
   const create=(name:string)=>chronicles.create('owner',{key:name,title:name,campaign:campaign.id,provider:null,opening:{kind:'empty'}}).branch

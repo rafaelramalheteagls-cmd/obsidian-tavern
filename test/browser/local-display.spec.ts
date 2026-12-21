@@ -8,12 +8,13 @@ import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
+import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
 
 async function harbor(t:(en:string,pt:string)=>string,replacement='**Light**\n<img src=x onerror=alert(1)>'){
     const root=mkdtempSync(join(tmpdir(),'local-display-'))
     const repo=new SqliteRepository(join(root,'offline.sqlite'),undefined,true)
     const host=await openLocal(repo,undefined,true,root)
-    const engine=new EngineManager(repo)
+    const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
     const app=new Narrative(repo,Date.now)
     const branch=app.createSession('owner',{key:'harbor',title:t('Harbor','Porto')})
     const create={name:'Light',pattern:'lamp',replacement,flags:'gu',

@@ -9,13 +9,14 @@ import {EngineManager} from './src/engine.ts'
 import {openLocal} from './src/http.ts'
 import {RegexConsent} from './src/regex-consent.ts'
 import * as service from './src/regex-service.ts'
+import {nodeRegexSandbox} from './src/regex-sandbox.ts'
 
 // Real worker processes: start one outside the display deadline so a cold runner
 // cannot turn the first display into a timeout fallback.
-beforeAll(async()=>{expect(await service.warmRegexWorker()).toBe(true)},60_000)
+beforeAll(async()=>{expect(await service.warmRegexWorker(30_000,nodeRegexSandbox)).toBe(true)},60_000)
 
 function setup(){
-  const repo=new MemoryRepository(),engine=new EngineManager(repo),app=new Narrative(repo,()=>42)
+  const repo=new MemoryRepository(),engine=new EngineManager(repo,Date.now,nodeRegexSandbox),app=new Narrative(repo,()=>42)
   const initial=engine.create({name:'Harbor'})
   const create={name:'Light',pattern:'lamp',replacement:'star',flags:'gu',enabled:true,min:null,max:3,placement:[2],edit:false}
   const {base}=engine.saveRegex({base:initial.base,remove:[],rows:[{create}]})
@@ -140,7 +141,7 @@ test('paired loopback protects consent, rejects ambiguous bodies and serializes 
 function experiment(){
   const fixture=setup()
   const {repo,app,branch,consent}=fixture
-  const display=new LocalDisplay(repo,consent)
+  const display=new LocalDisplay(repo,consent,nodeRegexSandbox)
   const request=(body:unknown)=>display.request(body,new AbortController().signal,()=>true)
   const inspect=()=>request({action:'inspect',branch}) as Promise<ExperimentalDecision>
   const change=(d:ExperimentalDecision,action='grant')=>request({action,scope:d.scope,expected:d.version,...(action==='grant'?{guard:app.view(branch).guard}:{})}) as Promise<ExperimentalDecision>

@@ -12,11 +12,12 @@ import {EngineManager} from '../../apps/server/src/engine.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
 
 function seed(repo:SqliteRepository){
   const cards=new CharacterLibraryService(repo,()=>false)
   const people=new PersonaService(repo,()=>false)
-  const engine=new EngineManager(repo)
+  const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
   const story=new Narrative(repo,Date.now)
   const chronicles=new ChronicleService(story,()=>false,()=>false)
   const collection=cards.collection({name:'Faróis do Sul'})

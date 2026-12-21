@@ -2,11 +2,12 @@ import {expect,test,vi} from 'vitest'
 import {MemoryRepository} from '@tavern/database'
 import {EngineManager} from './src/engine.ts'
 import {engineFixture} from '../../test/fixtures/engine-reference.ts'
+import {nodeRegexSandbox} from './src/regex-sandbox.ts'
 
 const create={name:'Light',pattern:'lamp',replacement:'star',flags:'gu',enabled:true,min:null,max:3,placement:[2],edit:false}
 const sample={consent:true,input:'lamp lamp',selection:'all',depth:0,placement:2,operation:'display'}
 function setup(rows=[{create},{create:{...create,pattern:'star',replacement:'<b>$0</b>'}}]){
-  const repo=new MemoryRepository(),engine=new EngineManager(repo)
+  const repo=new MemoryRepository(),engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
   const original=engine.create({name:'Port'})
   const {base}=engine.saveRegex({base:original.base,remove:[],rows})
   const controller=new AbortController()
@@ -56,7 +57,7 @@ test('rejects stale completion, supports cancellation and rolls the whole batch 
 })
 
 test('preserves imported trim literals and absent fields, excludes unsupported scopes and rejects opaque batches',async()=>{
-  const engine=new EngineManager(new MemoryRepository())
+  const engine=new EngineManager(new MemoryRepository(),Date.now,nodeRegexSandbox)
   const fixture=JSON.parse(engineFixture.toString())
   const row={id:'a',scriptName:'Lamp',findRegex:'/(lamp)/g',replaceString:'$1',trimStrings:['am'],
     placement:[2],disabled:false,promptOnly:false,markdownOnly:true,substituteRegex:0}

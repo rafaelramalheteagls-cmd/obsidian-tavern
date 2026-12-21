@@ -6,7 +6,6 @@ import {obsidianSourceCategories} from '@tavern/compatibility'
 import {regexSave,regexSimulation,type RegexSimulationResult} from '@tavern/contracts'
 import {runDisplay} from './regex-service.ts'
 import type {RegexSandbox} from './platform.ts'
-import {nodeRegexSandbox} from './regex-sandbox.ts'
 import {inspectRules,patchRules,savedProjection,scriptsOf} from './regex-studio.ts'
 import {resolvePresetPlan} from '@tavern/prompt-engine'
 import {PresetLibrary} from './presets.ts'
@@ -53,7 +52,7 @@ function applyDraft(before:PresetRevision,draft:EngineDraft):PresetRevision{
 export class EngineManager {
   private readonly library:PresetLibrary
   private pending=new Map<string,{ticket:string;expires:number;revision:PresetRevision}>()
-  constructor(private repo:Repository,private now=Date.now,private sandbox:RegexSandbox=nodeRegexSandbox){this.library=new PresetLibrary(repo,randomUUID,now)}
+  constructor(private repo:Repository,private now:()=>number,private sandbox:RegexSandbox){this.library=new PresetLibrary(repo,randomUUID,now)}
   private state(){return this.repo.readPresets!()}
   private find(input:unknown){
     const {preset,revision}=engineRevision.parse(input)

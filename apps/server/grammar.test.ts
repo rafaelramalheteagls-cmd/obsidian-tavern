@@ -8,6 +8,7 @@ import {ModelLibrary} from './src/models.ts'
 import {defaults,modelDefaults,grammarRuns,type GrammarInput,type View} from '@tavern/contracts'
 import {MemoryRepository} from '@tavern/database'
 import {ProductionGateway,FakeGateway,projectRequest} from '@tavern/provider-gateway'
+import { nodeTransport } from '@tavern/provider-gateway/node'
 import {GrammarService,parseCorrections} from './src/grammar.ts'
 import {Narrative,hash} from './src/index.ts'
 import {openLocal} from './src/http.ts'
@@ -90,9 +91,9 @@ test('no narrative or grammar permit can cross operations, change the body or re
   const permit={operation:'writing-grammar' as const,model:p.model,profileId:p.id,base:p.base,
     expires:Date.now()+60000,bodyHash:hash(projectRequest(p,request))}
   const signal=new AbortController().signal
-  const gateway=new ProductionGateway(p,io.unlock,permit)
-  const chat=new ProductionGateway(p,io.unlock,{...permit,operation:'chat'})
-  const translation=new ProductionGateway(p,io.unlock,{...permit,operation:'writing-translation'})
+  const gateway=new ProductionGateway(p,nodeTransport,io.unlock,permit)
+  const chat=new ProductionGateway(p,nodeTransport,io.unlock,{...permit,operation:'chat'})
+  const translation=new ProductionGateway(p,nodeTransport,io.unlock,{...permit,operation:'writing-translation'})
   for(const events of [gateway.generate(request,signal),chat.grammar(request,signal),
     translation.grammar(request,signal,'writing-natural'),translation.grammar(request,signal),
     gateway.grammar({...request,output:32},signal),gateway.grammar(request,signal)]){

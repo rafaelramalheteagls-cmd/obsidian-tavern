@@ -4,6 +4,7 @@ import { PassThrough, Readable } from 'node:stream'
 import type { Completion } from '@tavern/core'
 import { defaults } from '@tavern/contracts'
 import { ProductionGateway } from '@tavern/provider-gateway'
+import { nodeTransport } from '@tavern/provider-gateway/node'
 import { Profiles } from './src/profiles.ts'
 import { production } from './src/production.ts'
 
@@ -27,7 +28,7 @@ test('host rejects changed selection before decryption',async()=>{
 })
 test('mock DNS and HTTPS pin a single vetted address and never follow redirects or retry',async()=>{
   const key='synthetic-'+randomUUID()
-  const make=()=>new ProductionGateway(profile,()=>key,grant())
+  const make=()=>new ProductionGateway(profile,nodeTransport,()=>key,grant())
   io.lookup.mockResolvedValueOnce([{address:'127.0.0.1'}]).mockResolvedValue([{address:'8.8.8.8'}])
   await expect(make().discoverModels(signal)).rejects.toThrow('destination')
   expect(io.request).not.toHaveBeenCalled()
@@ -58,7 +59,7 @@ test.each(['required','optional','keyless'] as const)('authentication %s never e
     reply(Object.assign(Readable.from([Buffer.from('{"data":[{"id":"public"}]}')]),{statusCode:200,headers:{}}))
   }}))
   const resolve=vi.fn(()=>null)
-  const gateway=new ProductionGateway({...profile,auth},resolve,grant())
+  const gateway=new ProductionGateway({...profile,auth},nodeTransport,resolve,grant())
   if(auth==='required'){
     await expect(gateway.discoverModels(signal)).rejects.toThrow('credential-unavailable')
     expect(calls).toHaveLength(0)
@@ -78,7 +79,7 @@ test('authorized inventory projects bounded metadata and omits unsafe rows and u
   io.request.mockImplementation((_opts,reply)=>({on(){},end(){
     reply(Object.assign(Readable.from([Buffer.from(JSON.stringify({data}))]),{statusCode:200,headers:{}}))
   }}))
-  const gateway=new ProductionGateway(profile,()=>key,grant())
+  const gateway=new ProductionGateway(profile,nodeTransport,()=>key,grant())
   const result=await gateway.discoverInventory(signal)
   expect(result).toMatchObject({rowsReceived:5,rowsOmitted:3,models:[
     {id:'router/model',compatibleId:true,unstable:false,allowAnonymous:false,context:64000,maxOutput:null,
@@ -105,7 +106,7 @@ test.each(['complete','cancel','timeout','disconnect'] as const)('mock HTTPS bod
     source.write('data: {"choices":[{"index":0,"delta":{"content":"Fictional reply"},"finish_reason":null}]}\n\n')
     if(outcome==='complete')source.end('data: {"choices":[{"index":0,"delta":null,"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
   }}))
-  const gateway=new ProductionGateway({...profile,timeoutMs:1000,auth:'keyless'},()=>null,{...grant(),operation:'chat'})
+  const gateway=new ProductionGateway({...profile,timeoutMs:1000,auth:'keyless'},nodeTransport,()=>null,{...grant(),operation:'chat'})
   const request:Completion={id:'fixture',model:profile.model,mode:'normal',messages:[{role:'user',content:'Fixture'}],
     output:12,stream:true,reasoning:'disabled'}
   const terminals=[]
