@@ -350,3 +350,23 @@ test('model ids with spaces, colons and backslashes from community networks are 
   for(const model of refused.slice(0,5)) expect(connection.safeParse({...defaults(randomUUID()),name:'BeaverAI',model}).success).toBe(false)
   expect(connection.safeParse({...defaults(randomUUID()),name:'BeaverAI',model:''}).success).toBe(true)
 })
+
+test('inline <think> chunks keep a reply alive past the timeout and stay hidden',async()=>{
+  const chunk=(text:string)=>'data: '+JSON.stringify({choices:[{index:0,delta:{content:text},finish_reason:null}]})+'\n\n'
+  const parts=['<think>',...Array.from({length:8},()=>'weighing the tide '),'</think>','The ferry leaves at dusk.']
+  const {profile}=await mock(res=>{
+    res.writeHead(200,{'content-type':'text/event-stream'})
+    let sent=0
+    const timer=setInterval(()=>{
+      if(sent<parts.length){res.write(chunk(parts[sent++]!));return}
+      clearInterval(timer)
+      res.end('data: '+JSON.stringify({choices:[{index:0,delta:{},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n')
+    },60)
+  })
+  // About 0.6 s of thinking against a 200 ms timeout.
+  const events=await collect(new LoopbackGateway({...profile,timeoutMs:200,policy:{terminal:'done',inline:'think',fields:['reasoning_content']}}))
+  expect(events.at(-1)).toMatchObject({type:'completed'})
+  expect(events.filter(e=>e.type==='reasoningDelta').length).toBeGreaterThanOrEqual(8)
+  const text=events.flatMap(e=>e.type==='textDelta'?[e.text]:[]).join('')
+  expect(text).toBe('The ferry leaves at dusk.')
+})

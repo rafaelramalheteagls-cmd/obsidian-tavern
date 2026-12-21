@@ -51,7 +51,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   useEffect(()=>{
     if(!startProvider)return
     const preset=providerPreset(startProvider)
-    choose(crypto.randomUUID())
+    choose(crypto.randomUUID(),false)
     setDraft({provider:preset.id,base:preset.base,auth:preset.auth,protocol:preset.protocol==='openai-compatible'?undefined:preset.protocol,
       ...(preset.id==='custom'?{}:{name:preset.name})})
     setStatus(preset.id==='custom'?t('Enter the address of your endpoint and save. Its models load next.','Informe o endereço do seu endpoint e salve. Os modelos carregam em seguida.'):
@@ -184,8 +184,11 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
       },true,savedStatus)
     })
   }
-  function choose(value:string){
+  function choose(value:string,ask=true){
     if(value===selected)return
+    // Unsaved edits, or a typed key that was not saved, are lost when another profile opens.
+    const unsaved=dirty||!!keyInput.current?.value
+    if(ask&&unsaved&&!window.confirm(t('Discard unsaved changes to this profile?','Descartar as alterações não salvas deste perfil?')))return
     clearKey();setDraft(undefined);setDirty(false);setSelected(value);setStatus('');setModels([]);setProbeError(false)
   }
   async function selectProfile(id=selected){

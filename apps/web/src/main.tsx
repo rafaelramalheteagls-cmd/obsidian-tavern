@@ -365,16 +365,23 @@ function App(){
     setMenu(false);setMessageMenu(undefined);setMessage('');setFailed(undefined);setCompletedAttempt(undefined);setInspection(undefined);setLastPlan(false);setQuick(false)
     if(!preserveDraft)setText('')
   }
-  async function change(branch:string,preserveDraft=false,memoryChecked=false) {
+  async function change(branch:string,preserveDraft=false,memoryChecked=false,ask=true) {
     if(presetWorkNow.current!=='idle')return
-    if(branch!==view?.guard.branch&&!memoryChecked&&!canLeaveMemory())return
-    clearChat(preserveDraft)
-    try {await refresh(branch)}catch(e){report(e)}
+    const switching=branch!==view?.guard.branch
+    if(switching&&!memoryChecked&&!canLeaveMemory())return
+    // Opening the conversation already on screen keeps the draft. Moving to another one asks first, like
+    // search does; branch actions on a message (fork, roll back) are deliberate and do not ask.
+    // The draft is cleared only once the new view has loaded.
+    const keep=preserveDraft||!switching
+    if(!keep&&ask&&text&&!window.confirm(tr('Discard the unsent draft and switch conversations?',
+      'Descartar o rascunho não enviado e mudar de conversa?')))return
+    clearChat(true)
+    try {if(await refresh(branch)&&!keep)setText('')}catch(e){report(e)}
   }
   async function create(value:string,sample=false,withoutPreset=false){
     if(!canLeaveMemory())return
     const {branch}=await api<{branch:string}>('chats',{key:key(),title:value,...(sample?{sample:true}:{}),...(withoutPreset?{presetFree:true}:{})})
-    await change(branch,false,true)
+    await change(branch,false,true,false)
     navigate('chat')
     close()
     requestAnimationFrame(()=>input.current?.focus())
@@ -500,7 +507,7 @@ function App(){
       setChangingRevision(true)
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
       if(sequence!==refreshSequence.current)return
-      await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'),true);close()
+      await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'),true,false);close()
     }catch(e){
       if(sequence!==refreshSequence.current)return
       report(e)
