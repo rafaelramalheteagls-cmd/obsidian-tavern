@@ -339,7 +339,15 @@ abstract class Compatible extends Base {
         const choice=count(item.index)
         ensure(choice!==null && choice<n,'protocol')
         const state=states[choice]!
-        ensure(!state.ended,'protocol')
+        if(state.ended){
+          // OpenRouter repeats an ended choice with an empty delta to carry usage. Anything with content,
+          // reasoning, tools or another finish after the end is still a protocol error.
+          const late=r.stream?item.delta:item.message
+          const rest=late==null?{}:object(late)
+          ensure(item.finish_reason==null&&(rest.content==null||rest.content==='')&&!rest.tool_calls&&!rest.signature&&
+            !this.policy.fields.some(field=>rest[field]),'protocol')
+          continue
+        }
         // A terminal-only SSE record can carry finish_reason without a delta.
         const m=r.stream&&item.delta==null&&typeof item.finish_reason==='string'?{}:object(r.stream?item.delta:item.message)
         if (this.policy.fields.some(field=>m[field]) || m.signature) {

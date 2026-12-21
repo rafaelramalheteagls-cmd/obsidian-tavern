@@ -135,6 +135,21 @@ test.each([[400,'invalid-request'],[422,'unprocessable'],[429,'rate-limit'],[500
     expect(JSON.stringify([events,gateway.delivery])).not.toContain('HIDDEN_PRIVATE')
     expect(requests).toHaveLength(1)
   })
+test('OpenRouter trailing usage record repeats an ended choice with an empty delta',async()=>{
+  // OpenRouter sends usage after the finish record, inside a choice with an empty delta and no finish_reason.
+  const usage='data: '+JSON.stringify({choices:[{index:0,delta:{content:'',role:'assistant'},finish_reason:null,native_finish_reason:null}],
+    usage:{prompt_tokens:95,completion_tokens:406,total_tokens:501,completion_tokens_details:{reasoning_tokens:309}}})+'\n\n'
+  const {gateway}=await mock(res=>res.end(frame('Visible','stop')+usage+done))
+  const events=await collect(gateway)
+  expect(events.at(-1)?.type).toBe('completed')
+  expect(events.filter(e=>e.type==='textDelta').map(e=>e.text).join('')).toBe('Visible')
+  expect(events.find(e=>e.type==='usage')?.usage).toEqual({source:'provider',input:95,output:406,total:501,reasoning:309})
+  // New text or a different finish after the end is still refused.
+  for(const late of [frame('more'),frame(undefined,'length')]){
+    const again=await mock(res=>res.end(frame('Visible','stop')+late+done))
+    expect((await collect(again.gateway)).at(-1)).toMatchObject({type:'failed',code:'protocol'})
+  }
+})
 test('records finish separately from stream EOF, length and missing visible content',async()=>{
   for(const [body,last,finish] of [
     [frame('Visible','stop'),'failed','stop'],
