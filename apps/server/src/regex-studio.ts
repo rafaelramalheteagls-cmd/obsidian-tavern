@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {randomUUID,byteLength,utf8} from './web.ts'
 import {projectPresetRegex,readJson} from '@tavern/compatibility'
 import type {RegexInspection,regexSave} from '@tavern/contracts'
 import {ensure,privateJsonText,type Json,type PresetRevision} from '@tavern/core'
@@ -89,7 +89,7 @@ export function patchRules(item:PresetRevision,patch:Patch){
         const raw=original[rule.index]!
         ensure(raw&&typeof raw==='object'&&!Array.isArray(raw),invalid)
         // Repeated copies must not amplify a single large unknown field without bound.
-        copyBytes+=Buffer.byteLength(JSON.stringify(raw))
+        copyBytes+=byteLength(JSON.stringify(raw))
         ensure(copyBytes<=limit,invalid)
         return {value:update({...raw,id},entry.changes,rule)}
       }
@@ -122,7 +122,7 @@ export function patchRules(item:PresetRevision,patch:Patch){
   for(const row of ordered.slice(cursor))scripts.push(row.value)
   ensure(scripts.length<=1024,invalid)
   // Duplicates must still fit the aggregate import byte, node and depth budgets.
-  readJson(Buffer.from(JSON.stringify({extensions:{regex_scripts:scripts}})),limit)
+  readJson(utf8(JSON.stringify({extensions:{regex_scripts:scripts}})),limit)
   const regexStudio={scripts,authored}
   const after=inspectRules({...item,regexStudio})
   ensure(after.rules.length===ids.length&&after.rules.every((rule,i)=>rule.id===ids[i]),invalid)

@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {randomUUID,byteLength} from './web.ts'
 import {characterRecordLimit,characterSelection,saveCharacter,saveCollection,type CharacterCard,type CharacterEditor,type CharacterLibrary} from '@tavern/contracts'
 import {ensure,type CardSource,type Character,type CharacterFields,type CharacterRepository,type CharacterRevision,type LibraryState,
   type LorebookRepository,type LorebookState,type Repository} from '@tavern/core'
@@ -72,7 +72,7 @@ export class CharacterLibraryService {
   // link runs in the same commit as the new revision, so a failed lorebook write leaves no character change.
   save(input:unknown,source?:CardSource,link?:(lorebooks:LorebookState,revision:CharacterRevision)=>void){
     const {id,expectedRevision,fields,tags,collections}=saveCharacter.parse(input)
-    ensure(Buffer.byteLength(JSON.stringify(fields),'utf8')<=characterRecordLimit,'character-too-large')
+    ensure(byteLength(JSON.stringify(fields))<=characterRecordLimit,'character-too-large')
     ensure(!!id===!!expectedRevision,'stale')
     for(const asset of [fields.avatar,fields.cover])if(asset)ensure(this.assetExists(asset),'unknown-asset')
     const write=(state:LibraryState,lorebooks?:LorebookState)=>{

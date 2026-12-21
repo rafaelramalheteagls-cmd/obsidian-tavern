@@ -64,12 +64,17 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
 - **Sandbox adapters must always settle.** The regex lane runs one batch at a time, so a sandbox whose promise never settles blocks every later display job. The Android worker adapter must terminate the worker and settle at the deadline or on cancel, even if the worker never answers, and its tests must cover a hung worker, a crashed worker and a cancel during the run. The same rule applies to the native HTTP transport and to any other platform adapter that holds a shared lane.
 - **No Node built-ins in shared host code.** Done for the provider gateway and the regex service: SHA-256 comes from `@tavern/core` (`sha256Hex`), the retry delay and abort listeners use Web APIs, the Node transport is the separate `@tavern/provider-gateway/node` entry, and the Node regex sandbox and transport are chosen in the Windows composition (`openLocal`, `Profiles`). `test/shared-web-apis.test.ts` keeps these files free of Node imports and adapters. The repository itself is portable too: `@tavern/database/portable` (`SqlRepository` over the synchronous `SqlDatabase` interface), with `node:sqlite`, file backup and restore in the desktop `SqliteRepository`. The derived memory indexes (`memory-catalog.ts`, `memory-shadow-index.ts`, `memory-shadow.ts`) open their files through the `IndexFiles` platform interface (`DesktopIndexFiles` on Windows); an Android adapter must report SQLite failures with a numeric `errcode`, as documented there. Character images are stored through the `AssetFiles` interface (`DesktopAssetFiles` on Windows) and `CharacterAssets` itself is Node-free. `Profiles` and `OwnerAccess` take their platform services explicitly; the Windows composition lives in `desktop-platform.ts` (`desktopProfiles`, `desktopAccess`) and `openLocal`, and the DPAPI grant file in `desktop-grant-store.ts`. The Android composition passes its own documents, vault, transport, grants, indexes, assets, codec and regex sandbox.
 
+## Stage 2 progress
+
+- **Shared host composition (`apps/server/src/host.ts`).** `createHost(repo, platform, options)` builds every service, the route tables and the owner sessions with no transport. The Windows server (`http.ts`, `openLocal`) only picks the desktop services and adds Fastify, the pairing link, the session cookie and the CSRF header. The Android app will pair one owner session and call `host.dispatch()` in process; the same before and after POST hooks run as on desktop. `test/host-portable.test.ts` walks the import graph from `host.ts` and fails on any Node built-in, Node global or desktop adapter; `apps/server/host.test.ts` pairs, creates a chat and streams a generation through `dispatch()`.
+- Next: the Android project (Capacitor), the in-app transport behind `apps/web/src/api.ts`, and the Android adapters (OPFS SQLite repository, Keystore vault, native streaming transport with the foreground service, worker regex sandbox, Canvas image codec).
+
 ## Known differences
 
 - SillyTavern migration: pick a `.zip` of the `data/default-user` folder instead of a folder.
 - Local model backends (Ollama, KoboldCpp, LM Studio, llama.cpp) on the phone are out of scope; they can still be reached on the local network later if wanted.
 - Phone and PC keep separate libraries until a sync feature exists; backup files move data between them.
 
-## Dependencies to approve before stage 2
+## Stage 2 dependencies
 
-Capacitor (app shell, Android project, native HTTP), a WASM SQLite build with OPFS support, and a Keystore plugin. Versions will be pinned and recorded in [DEPENDENCIES.md](DEPENDENCIES.md) when approved.
+Approved by the owner on 2026-12-21: Capacitor (app shell, Android project, native HTTP), a WASM SQLite build with OPFS support, and a Keystore plugin. Versions will be pinned and recorded in [DEPENDENCIES.md](DEPENDENCIES.md) when they are added.

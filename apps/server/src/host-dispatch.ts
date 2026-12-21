@@ -25,8 +25,8 @@ function match<S extends Session>(route:Route<S>,method:string,path:string){
   return params
 }
 
-export async function dispatch<S extends Session>(routes:Routes<S>,request:DispatchRequest<S>){
-  for(const route of routes.list){
+export async function dispatch<S extends Session>(routes:Routes<S>|readonly Routes<S>[],request:DispatchRequest<S>){
+  for(const route of (Array.isArray(routes)?routes:[routes]).flatMap(table=>table.list)){
     const params=match(route,request.method,request.path)
     if(!params)continue
     if(route.options.binary)ensure(request.body instanceof Uint8Array,'invalid-request')

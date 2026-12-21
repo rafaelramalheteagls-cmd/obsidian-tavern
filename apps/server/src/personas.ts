@@ -1,6 +1,6 @@
+import {randomUUID} from './web.ts'
 import {decodePersona,sourceFingerprint} from './st-persona.ts'
 import type {PersonaImportReceipt} from '@tavern/contracts'
-import {randomUUID} from 'node:crypto'
 import {personaAction,personaDescriptionLimit,savePersona,setPersonaDefault,type PersonaCard,type PersonaEditor,type PersonaLibrary} from '@tavern/contracts'
 import {ensure,type Persona,type PersonaFields,type PersonaRepository,type PersonaState,type Repository} from '@tavern/core'
 

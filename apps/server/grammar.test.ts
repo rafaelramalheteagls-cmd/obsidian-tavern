@@ -13,6 +13,7 @@ import {GrammarService,parseCorrections} from './src/grammar.ts'
 import {Narrative,hash} from './src/index.ts'
 import {openLocal} from './src/http.ts'
 import {desktopProfiles} from './src/desktop-platform.ts'
+import {DesktopDocuments} from './src/desktop-documents.ts'
 
 const io=vi.hoisted(()=>({lookup:vi.fn(),request:vi.fn(),unlock:vi.fn()}))
 vi.mock('node:dns/promises',()=>({lookup:io.lookup}))
@@ -346,7 +347,7 @@ test('wrong Host, expired or renewed sessions cannot consume an auxiliary approv
 
 test('connection model ceilings and separate reasoning count against the one-shot budget',()=>{
   const f=setup()
-  const models=new ModelLibrary(f.root,f.app)
+  const models=new ModelLibrary(new DesktopDocuments(f.root),f.app)
   const service=new GrammarService(f.root,f.profiles,f.repo,new FakeGateway(),()=>false,models)
   function bind(reasoningReserve:number){
     const model=models.save({id:randomUUID(),expected:null,fields:{...modelDefaults(),name:'Quill',model:f.p.model,

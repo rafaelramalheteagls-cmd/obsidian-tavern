@@ -1,17 +1,15 @@
-import {randomUUID} from 'node:crypto'
+import {randomUUID} from './web.ts'
 import {bindSessionModel,modelFields,modelReference,modelSampling,parameters,saveModel,type Connection,type ModelFields,type Models,type ModelRevision} from '@tavern/contracts'
 import {ensure,fallback,nextConfiguration,type ModelRef,type TokenEstimator,type JsonRecord} from '@tavern/core'
 import type {Narrative} from './index.ts'
 import {hash} from './index.ts'
 import type {PlanSettings} from './bound-planner.ts'
 import type {DocumentStore} from './platform.ts'
-import {DesktopDocuments} from './desktop-documents.ts'
 
 const file='model-profiles.json'
 
 export class ModelLibrary {
-  constructor(root:string,private app:Narrative,private next=randomUUID,private now=Date.now,
-    private documents:DocumentStore=new DesktopDocuments(root)){}
+  constructor(private documents:DocumentStore,private app:Narrative,private next=randomUUID,private now=Date.now){}
   list():Models{
     const text=this.documents.read(file)
     if(text===null)return {heads:[],revisions:[]}

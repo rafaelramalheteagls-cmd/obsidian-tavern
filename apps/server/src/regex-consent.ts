@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {randomUUID} from './web.ts'
 import {regexDisplayConsent,type RegexDisplayScope} from '@tavern/contracts'
 import {bindingMatches,ensure,guardOf,matches,type Repository} from '@tavern/core'
 

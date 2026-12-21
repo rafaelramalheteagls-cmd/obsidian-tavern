@@ -18,6 +18,7 @@ import {ModelLibrary,modelSettings} from './src/models.ts'
 import {phaseThreePractice} from './src/phase-three-practice.ts'
 import {prepareGeneration} from './src/prepare-generation.ts'
 import {PresetLibrary} from './src/presets.ts'
+import {DesktopDocuments} from './src/desktop-documents.ts'
 
 const io=vi.hoisted(()=>({request:vi.fn()}))
 vi.mock('node:dns/promises',()=>({lookup:async()=>[{address:'8.8.8.8'}]}))
@@ -33,7 +34,7 @@ test.skipIf(!process.env.TAVERN_ENGINE_REFERENCE)('records independent Copper Re
     const seed=Object.values(repo.read().sessions)[0]!
     const initial=app.view(seed.id).configuration!.preset!
     const chronicles=new ChronicleService(app,()=>false,()=>false)
-    const presets=new PresetLibrary(repo),models=new ModelLibrary(root,app)
+    const presets=new PresetLibrary(repo),models=new ModelLibrary(new DesktopDocuments(root),app)
     const profiles=['A','B','C','D','F'].map(scenario=>{
       const profile:Connection={...defaults(randomUUID()),model:'synthetic-copper',name:'Offline matrix',auth:'keyless',
         base:'https://mock.example.invalid/v1',maxOutput:4096,contextLimit:32000,streaming:scenario!=='F',

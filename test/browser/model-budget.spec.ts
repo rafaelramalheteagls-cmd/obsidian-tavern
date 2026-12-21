@@ -10,6 +10,7 @@ import {ModelLibrary} from '../../apps/server/src/models.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {DesktopDocuments} from '../../apps/server/src/desktop-documents.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
@@ -18,7 +19,7 @@ test('configures pinned model revisions and inspects strict, history and unsuppo
   test.setTimeout(75000)
   const root=mkdtempSync(join(tmpdir(),'tavern-model-budgets-'))
   const repo=new SqliteRepository(join(root,'offline.sqlite'))
-  const story=new Narrative(repo,()=>42),models=new ModelLibrary(root,story)
+  const story=new Narrative(repo,()=>42),models=new ModelLibrary(new DesktopDocuments(root),story)
   const branch=story.execute('owner',{op:'create',key:'harbor-budget',title:'Harbor Watch'})
   const unsupported=story.execute('owner',{op:'create',key:'signal-budget',title:'Signal Tests'})
   const turn=(target:string,index:number)=>{

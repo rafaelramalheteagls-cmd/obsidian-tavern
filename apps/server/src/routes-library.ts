@@ -13,7 +13,7 @@ const revision=(query:unknown)=>{
   const value=(query as {revision?:string}|undefined)?.revision
   return value===undefined?undefined:id.parse(value)
 }
-const buffer=(body:unknown)=>Buffer.from(bytes(body))
+const buffer=(body:unknown)=>bytes(body)
 
 export function libraryRoutes<S extends Session>({library,personas,assets,cards,usedAsset}:LibraryServices,app:Narrative,routes=new Routes<S>()){
   if(library&&assets)routes

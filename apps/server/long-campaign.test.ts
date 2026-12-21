@@ -12,6 +12,7 @@ import {PresetLibrary} from './src/presets.ts'
 import {gatewaySettings} from './src/bound-planner.ts'
 import {prepareGeneration} from './src/prepare-generation.ts'
 import {plan} from './src/planner.ts'
+import {DesktopDocuments} from './src/desktop-documents.ts'
 
 const choice={longCampaign:{protect:2}}
 const owner='review'
@@ -32,7 +33,7 @@ for(const bound of [false,true])test((bound?'preset':'standard')+' keeps the opt
       selected:0,at:2*index+1}
   ]).flat()})
   const original=view().configuration!.id
-  const lib=new ModelLibrary(root,app)
+  const lib=new ModelLibrary(new DesktopDocuments(root),app)
   const version=lib.bind({branch:rootBranch,configuration:original,model:choice})
   const initial=view().history
   expect(lib.list().heads).toEqual([])
@@ -40,7 +41,7 @@ for(const bound of [false,true])test((bound?'preset':'standard')+' keeps the opt
   repo.close()
   repo=new SqliteRepository(database);app=new Narrative(repo,()=>42)
   try{
-    const reopened=new ModelLibrary(root,app)
+    const reopened=new ModelLibrary(new DesktopDocuments(root),app)
     expect(view().configuration).toMatchObject({id:version,prior:original,model:choice})
     expect(view().history).toEqual(initial)
     const calls:Parameters<typeof captureGateway>[0]=[]
@@ -75,7 +76,7 @@ test('session opt-in still inherits model ceilings, reasoning reservation and pr
   const repo=new SqliteRepository(join(root,'test.sqlite')),app=new Narrative(repo,()=>42)
   try{
     const branch=app.createSession(owner,{key:'campaign',title:'Harbor',presetFree:true})
-    const library=new ModelLibrary(root,app)
+    const library=new ModelLibrary(new DesktopDocuments(root),app)
     const model=library.save({id:randomUUID(),expected:null,fields:{...modelDefaults(),name:'Test',model:'synthetic-model',
       scope:'offline',context:2600,maxOutput:500,margin:128,reasoning:'available',reasoningAccounting:'separate',reasoningReserve:512}})
     const prior={profile:{id:model.id,revision:model.revision},budget:{kind:'strict' as const,protect:7,priorities:[]}}

@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib'
 import { nodeTransport } from '@tavern/provider-gateway/node'
 import { DesktopDocuments } from './desktop-documents.ts'
 import { DesktopGrantStore } from './desktop-grant-store.ts'
@@ -13,3 +14,5 @@ export function desktopProfiles(root:string,options:{documents?:DocumentStore;va
 /** Windows composition of owner access: the DPAPI grant file in `root`. */
 export const desktopAccess=(root:string,profiles:Profiles,now:()=>number=Date.now)=>
   new OwnerAccess(root,profiles,now,new DesktopGrantStore(root))
+/** zlib inflate for compressed PNG card chunks, bounded by the caller's output limit. */
+export const nodeInflate=(data:Uint8Array,maxOutputLength:number)=>new Uint8Array(inflateSync(data,{maxOutputLength}))

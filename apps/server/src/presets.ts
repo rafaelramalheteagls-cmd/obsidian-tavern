@@ -1,13 +1,13 @@
-import {createHash,randomUUID} from 'node:crypto'
+import {randomUUID} from './web.ts'
 import {decodeObsidianPreset} from '@tavern/compatibility'
-import {bindingMatches,ensure,nextConfiguration,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository} from '@tavern/core'
+import {sha256Hex,bindingMatches,ensure,nextConfiguration,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository} from '@tavern/core'
 
 /** Host-only persistence. Import never changes any session or provider settings. */
 export class PresetLibrary {
   constructor(private repository:Repository,private nextId:()=>string=randomUUID,private now=Date.now){}
   stage(bytes:Uint8Array){
     return decodeObsidianPreset(bytes,{preset:this.nextId(),revision:this.nextId(),
-      sha256:createHash('sha256').update(bytes).digest('hex')})
+      sha256:sha256Hex(bytes)})
   }
   save(name:string,revision:PresetRevision,archived?:boolean){
     ensure(this.repository.writePresets,'preset-storage-unavailable')

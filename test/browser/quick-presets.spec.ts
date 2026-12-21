@@ -19,6 +19,7 @@ import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
 import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
+import {DesktopDocuments} from '../../apps/server/src/desktop-documents.ts'
 
 const name='Copper Quay Controls'
 const markerText='A warm copper glint marks the far landing.'
@@ -65,7 +66,7 @@ const test=base.extend<{f:Fixture}>({
     const library=new PresetLibrary(repo)
     const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
     const profiles=desktopProfiles(root)
-    const models=new ModelLibrary(root,story)
+    const models=new ModelLibrary(new DesktopDocuments(root),story)
     const preset=quickPreset()
     library.save(name,preset)
     const binding:EngineBinding={preset:preset.preset,revision:preset.id,order:'fixture',strategy:'native'}

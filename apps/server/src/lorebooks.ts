@@ -1,7 +1,7 @@
-import {createHash,randomUUID} from 'node:crypto'
+import {randomUUID} from './web.ts'
 import {entryStatus,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
 import {loreEffects,scanSources,selectionSettings} from './runtime-lore.ts'
-import {guardOf,matches,pathTo} from '@tavern/core'
+import {sha256Hex,guardOf,matches,pathTo} from '@tavern/core'
 import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type StudioRules} from '@tavern/contracts'
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
 import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,
@@ -13,7 +13,7 @@ const standalone='sillytavern-1.19.1'
 const lifetime=5*60*1000
 const encoder=new TextEncoder()
 const loss=(item:LorebookDiagnostic)=>item.reason==='private-data-removed'||item.reason==='scripts-removed'
-const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex')
+const digest=(bytes:Uint8Array)=>sha256Hex(bytes)
 const normalizeName=(name:string)=>name.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ')
 const head=(book:Lorebook,revision:LorebookRevision):StudioSummary=>({...book,number:revision.number,
   name:revision.details.name??'',description:(revision.details.description??'').slice(0,360),count:revision.entries.length,dialect:revision.dialect})
