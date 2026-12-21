@@ -31,6 +31,8 @@ function check(r:Completion,c:Gateway['capabilities'],counter:TokenEstimator) {
   ensure(counter.input(r.messages)+r.output<=c.contextLimit,'context-overflow')
 }
 
+/** Upper bound for one reply, however steadily it streams. */
+const replyCeiling=20*60*1000
 abstract class Base implements Gateway {
   abstract readonly capabilities:Gateway['capabilities']
   abstract discoverModels(signal:AbortSignal):Promise<string[]>
@@ -44,7 +46,22 @@ abstract class Base implements Gateway {
     let seq = 0
     const event = (p:Progress):ProviderEvent=>({...p,seq:++seq,version:1,id:r.id})
     this.resetDelivery(r)
-    const deadline = AbortSignal.timeout(this.timeout)
+    // The profile timeout bounds silence, not the whole reply: a slow model that keeps streaming text
+    // or reasoning is not cut off, while a stalled one still ends. A fixed ceiling bounds any reply.
+    const expiry = new AbortController()
+    const deadline = expiry.signal
+    const expire = () => expiry.abort()
+    const first = AbortSignal.timeout(this.timeout)
+    first.addEventListener('abort', expire, {once:true})
+    if(first.aborted) expire()
+    let idle:ReturnType<typeof setTimeout>|undefined
+    const ceiling = setTimeout(expire, Math.max(this.timeout, replyCeiling))
+    const extend = () => {
+      if(deadline.aborted) return
+      first.removeEventListener('abort', expire)
+      clearTimeout(idle)
+      idle = setTimeout(expire, this.timeout)
+    }
     const scope = new AbortController()
     const combined = AbortSignal.any([signal, deadline, scope.signal])
     let acquired = false
@@ -58,6 +75,7 @@ abstract class Base implements Gateway {
       combined.throwIfAborted()
       for await(const progress of this.run(r,combined)) {
         combined.throwIfAborted()
+        extend()
         yield event(progress)
       }
       combined.throwIfAborted()
@@ -66,6 +84,9 @@ abstract class Base implements Gateway {
       const code = deadline.aborted?'timeout':safe(err)
       yield event(signal.aborted ? {type:'cancelled'} : failure(code,code==='rate-limit'?this.cooldown:null))
     } finally {
+      first.removeEventListener('abort', expire)
+      clearTimeout(idle)
+      clearTimeout(ceiling)
       scope.abort()
       if (acquired) this.busy = false
     }

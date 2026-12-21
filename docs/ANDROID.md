@@ -86,14 +86,19 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
     - A key saved through `/api/connections/credential` shows the profile as provisioned.
     - Model discovery through the whole chain: 453 OpenRouter models in under a second.
   - **Unit tests:** with a fake plugin (vault binding; transport streaming, redirects, refused addresses, abort before and during the body).
+- **Checked on the Galaxy A56 (2026-12-21), with OpenRouter and the owner's key:**
+  - **Normal chat:** model list, streaming replies in 9–20 s, reopening after a force stop.
+  - **App in the background (home key):** about one minute of streaming. FreeCess skipped freezing the process while the service ran, and the reply arrived up to its output limit.
+  - **Screen off:** a 167 s stream with the screen dozing, with no freeze and no early end.
+  - **Bridge logging:** Capacitor's debug log printed plugin arguments, including the `Authorization` header, so `loggingBehavior` is now `none` (#89). logcat was checked afterwards: no key, no `methodData`.
+  - **Layout:** the app stays below the status bar. On phones, the text and the tool strip are compact (#92).
+- **Timeout:** the profile timeout now bounds the time without any progress (text or reasoning), not the whole reply. A steady slow stream is no longer cut off at 180 s; a fixed 20-minute ceiling still bounds a reply.
+- **Access:** the default access is standing: the selected profile with a saved key is connected again after a restart, with nothing to approve. Access with owner-chosen limits (requests, tokens, expiry) lasts for the app session only, as the UI offers no "remember" option on either platform.
+- **Online services only:** the phone refuses plain HTTP, so the welcome screen and the provider list hide local backends in the app (`data-platform="android"` on the page, `apps/web/src/platform.ts`).
 - **Known issues and limits:**
-  - **Access grants** last for the app session only.
   - **Memory indexes** are not enabled yet.
   - **The regex worker** has been exercised only by unit tests.
-  - **Still to check on the Galaxy A56:**
-    - a real chat with the owner's key;
-    - the screen-off and background run with the service;
-    - whether gateway timers that resume after a Samsung freeze end a reply early.
+  - **Not yet tried on the device:** NVIDIA NIM, BeaverAI, Anthropic and Gemini. They use the same native transport as OpenRouter.
 
 ### Building the app
 
