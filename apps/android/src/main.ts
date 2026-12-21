@@ -1,7 +1,9 @@
+import {bridgeNative} from './native-bridge.ts'
 import {connectHost,inAppImages} from './in-app-fetch.ts'
 
 // Android entry: start the in-app host, route /api to it, then load the same UI as Windows.
-const host=connectHost(new Worker(new URL('./worker/host-worker.ts',import.meta.url),{type:'module'}))
+const worker=new Worker(new URL('./worker/host-worker.ts',import.meta.url),{type:'module'})
+const host=connectHost(worker,bridgeNative(worker))
 inAppImages(host.fetch)
 try{
   await host.ready

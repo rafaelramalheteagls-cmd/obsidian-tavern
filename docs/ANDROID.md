@@ -75,15 +75,26 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
   - **CSP:** the page CSP allows no network connection, and Android cloud backup is off (`allowBackup=false`) so chats are not copied off the device.
   - **Checked on the Android 17 emulator:** first start with the welcome screen, a streamed demo reply, the chat surviving a force stop, and a character image upload.
   - **Tests:** `apps/android/android-host.test.ts` runs the real repository and the host on the WASM SQLite adapter in Node, the file stores, the image headers and the sandbox cases (hung, crashed, cancelled, oversized reply).
-- **Until the next slice:**
-  - **No real provider yet.** The vault refuses to store keys and the transport refuses every call, so only the offline demo works.
+- **Provider connections (`TavernNativePlugin.java`, `keystore-vault.ts`, `native-transport.ts`).** The worker reaches the plugin through the page with a small relay that exposes five methods: `seal`, `open`, `resolve`, `request` and `cancel`.
+  - **Keys:** sealed with an AES-GCM key that stays in the Android Keystore. The associated data is `reference(profile)` (profile id and destination), so a sealed key does not open for another profile or base. Only the sealed text is stored, in `files.sqlite3`.
+  - **Requests:** the host is resolved natively, and the shared `publicAddress()` picks a public IPv4 address. The plugin then speaks HTTP/1.1 on an `SSLSocket` to that address, with SNI and certificate checks for the original host name; `HttpURLConnection` sends no SNI to an IP address. There are no redirects, the body streams to JS as it arrives, and cancel closes the socket. Plain HTTP (local backends) is refused on the phone.
+  - **Foreground service:** a `dataSync` service with a "Generating reply…" notification runs while any request is open. Notification permission is asked at the first request; the service also works without it.
+  - **Checked on the emulator:**
+    - Keystore round trip, and refusal with the wrong binding.
+    - The OpenRouter public model list (967 KB) streamed over the pinned address.
+    - The OpenRouter host name on a Google address is refused with `tls`.
+    - A key saved through `/api/connections/credential` shows the profile as provisioned.
+    - Model discovery through the whole chain reached OpenRouter (see the known issue below).
+  - **Unit tests:** with a fake plugin (vault binding; transport streaming, redirects, refused addresses, abort before and during the body).
+- **Known issues and limits:**
+  - **Model discovery for OpenRouter fails with `protocol` on every platform.** The gateway accepts at most 256 models, and OpenRouter lists more. Typing the model name works.
   - **Access grants** last for the app session only.
-  - **Memory indexes** (shadow memory and catalog) are not enabled.
-  - **The regex worker** has been exercised only by the unit tests, not yet on a device.
-- **Next:**
-  - a Keystore vault (native plugin; the key never stored in web storage);
-  - the native streaming transport with the foreground service, so OpenRouter, NIM and the others work;
-  - then testing on the Galaxy A56.
+  - **Memory indexes** are not enabled yet.
+  - **The regex worker** has been exercised only by unit tests.
+  - **Still to check on the Galaxy A56:**
+    - a real chat with the owner's key;
+    - the screen-off and background run with the service;
+    - whether gateway timers that resume after a Samsung freeze end a reply early.
 
 ### Building the app
 

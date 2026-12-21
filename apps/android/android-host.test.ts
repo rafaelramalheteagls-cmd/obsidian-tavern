@@ -12,6 +12,12 @@ import {SqlAssets,SqlDocuments,prepareFiles} from './src/worker/files.ts'
 import {imageHeader} from './src/worker/canvas-codec.ts'
 import {workerSandbox} from './src/worker/worker-sandbox.ts'
 import type {ImageCodec} from '../server/src/platform.ts'
+import type {Connection} from '@tavern/contracts'
+import {reference} from '../server/src/profiles.ts'
+import {KeystoreVault} from './src/worker/keystore-vault.ts'
+import {nativeTransport} from './src/worker/native-transport.ts'
+import type {Native} from './src/worker/native-client.ts'
+import type {NativeHttpEvent} from './src/protocol.ts'
 
 // sharp belongs to the desktop server; tests borrow it to make real image files.
 const sharp=createRequire(new URL('../server/package.json',import.meta.url))('sharp') as typeof import('../server/node_modules/sharp/lib/index.js')
@@ -167,4 +173,121 @@ test('the shared host runs on the Android storage adapters',async()=>{
     expect(events.at(-1)).toMatchObject({type:'end'})
     expect(await call('GET','/characters')).toBeDefined()
   }finally{await host.close()}
+})
+
+/** A fake native plugin: seals by tagging with the binding, resolves hosts from a table, scripts HTTP events. */
+function fakeNative(addresses:Record<string,string[]>,script:(args:Record<string,unknown>,emit:(event:NativeHttpEvent)=>void)=>void=()=>{}){
+  const listeners=new Map<string,(event:NativeHttpEvent)=>void>()
+  const calls:{method:string;args:Record<string,unknown>}[]=[]
+  const native:Native={
+    async call(method,args){
+      calls.push({method,args})
+      if(method==='seal')return {sealed:'sealed:'+args.binding+':'+btoa(String(args.text))}
+      if(method==='open'){
+        const [tag,binding,text]=String(args.sealed).split(':')
+        if(tag!=='sealed'||binding!==args.binding)throw Error('credential-unavailable')
+        return {text:atob(text!)}
+      }
+      if(method==='resolve'){
+        const found=addresses[String(args.host)]
+        if(!found)throw Error('dns')
+        return {addresses:found}
+      }
+      if(method==='request'){queueMicrotask(()=>script(args,event=>listeners.get(event.id)?.(event)));return null}
+      return null
+    },
+    listen(id,listener){listeners.set(id,listener);return ()=>{listeners.delete(id)}}
+  }
+  return {native,calls}
+}
+const profile=(id:string,base='https://openrouter.ai/api/v1')=>({id,base}) as unknown as Connection
+
+describe('Keystore vault',()=>{
+  test('stores only sealed text bound to the profile and destination',async()=>{
+    const db=memory(),{native}=fakeNative({})
+    const vault=new KeystoreVault(db,native)
+    const a=profile('a')
+    expect(vault.has(a)).toBe(false)
+    await vault.store(a,'sk-or-v1-secretkey')
+    expect(vault.has(a)).toBe(true)
+    expect(JSON.stringify(db.prepare('SELECT * FROM credentials').all())).not.toContain('sk-or-v1-secretkey')
+    expect(await vault.unlock(a)).toBe('sk-or-v1-secretkey')
+    expect(vault.fingerprint(a)).toMatch(/^sealed:/)
+    // Same id, other destination: a different reference, so nothing to unlock.
+    await expect(vault.unlock(profile('a','https://api.example.com/v1'))).rejects.toThrow('credential-unavailable')
+    // A sealed key copied to another profile does not open there.
+    db.prepare('INSERT INTO credentials(reference,sealed) VALUES(?,?)').run(reference(profile('b')),vault.fingerprint(a))
+    await expect(vault.unlock(profile('b'))).rejects.toThrow('credential-unavailable')
+    await expect(vault.store(a,'short')).rejects.toThrow('credential-storage')
+    await vault.remove(a)
+    expect(vault.has(a)).toBe(false)
+    expect(()=>vault.fingerprint(a)).toThrow('credential-unavailable')
+  })
+})
+
+describe('native transport',()=>{
+  const url=new URL('https://openrouter.ai/api/v1')
+  const ok=(args:Record<string,unknown>,emit:(event:NativeHttpEvent)=>void)=>{
+    const id=String(args.id)
+    emit({id,kind:'head',status:200})
+    emit({id,kind:'chunk',data:btoa('data: one\n\n')})
+    emit({id,kind:'chunk',data:btoa('data: two\n\n')})
+    emit({id,kind:'end'})
+  }
+  test('resolves natively, connects to the public address and streams the body',async()=>{
+    const {native,calls}=fakeNative({'openrouter.ai':['104.18.2.115']},ok)
+    const marks:string[]=[],statuses:(number|null)[]=[]
+    const response=await nativeTransport(native).request({url,path:'/chat/completions',method:'POST',headers:{Authorization:'Bearer k'},
+      body:'{}',signal:new AbortController().signal,observe:s=>statuses.push(s),mark:m=>marks.push(m)})
+    expect(await response.text()).toBe('data: one\n\ndata: two\n\n')
+    expect(statuses).toEqual([null,200])
+    expect(marks).toEqual(['dnsStart','dnsResolved','headers','firstBodyByte'])
+    expect(calls.find(c=>c.method==='request')!.args).toMatchObject({host:'openrouter.ai',address:'104.18.2.115',path:'/api/v1/chat/completions',method:'POST',body:'{}'})
+  })
+  test('refuses private addresses, plain http and a failing deadline before connecting',async()=>{
+    const {native,calls}=fakeNative({'openrouter.ai':['192.168.1.5'],'evil.example':['10.0.0.1']},ok)
+    const signal=new AbortController().signal
+    await expect(nativeTransport(native).request({url,path:'/models',method:'GET',headers:{},signal})).rejects.toThrow('destination')
+    await expect(nativeTransport(native).request({url:new URL('http://127.0.0.1:5001'),path:'/models',method:'GET',headers:{},signal})).rejects.toThrow('network')
+    const late=fakeNative({'openrouter.ai':['104.18.2.115']},ok)
+    await expect(nativeTransport(late.native).request({url,path:'/models',method:'GET',headers:{},signal,
+      mark:m=>{if(m==='dnsResolved')throw Error('timeout')}})).rejects.toThrow('timeout')
+    expect([...calls,...late.calls].some(c=>c.method==='request')).toBe(false)
+    await expect(nativeTransport(fakeNative({}).native).request({url,path:'/models',method:'GET',headers:{},signal})).rejects.toThrow('dns')
+  })
+  test('redirects, empty replies and errors before or after the head',async()=>{
+    const head=(status:number,then?:NativeHttpEvent['kind'])=>fakeNative({'openrouter.ai':['104.18.2.115']},(args,emit)=>{
+      const id=String(args.id)
+      emit({id,kind:'head',status,retryAfter:'7'})
+      if(then==='error')emit({id,kind:'error',code:'network',headed:true})
+    }).native
+    const req=(native:Native)=>nativeTransport(native).request({url,path:'/models',method:'GET',headers:{},signal:new AbortController().signal})
+    await expect(req(head(302))).rejects.toThrow('redirect')
+    await expect(req(head(204))).rejects.toThrow('empty')
+    const failing=await req(head(429,'error'))
+    expect(failing.status).toBe(429)
+    expect(failing.headers.get('Retry-After')).toBe('7')
+    await expect(failing.text()).rejects.toThrow('network')
+    const tls=fakeNative({'openrouter.ai':['104.18.2.115']},(args,emit)=>emit({id:String(args.id),kind:'error',code:'tls',headed:false})).native
+    await expect(req(tls)).rejects.toThrow('tls')
+  })
+  test('abort cancels the native request before and during the body',async()=>{
+    const controller=new AbortController()
+    const hanging=fakeNative({'openrouter.ai':['104.18.2.115']},()=>{})
+    const pending=nativeTransport(hanging.native).request({url,path:'/models',method:'GET',headers:{},signal:controller.signal})
+    await new Promise(r=>setTimeout(r,5))
+    controller.abort()
+    await expect(pending).rejects.toThrow('interrupted')
+    expect(hanging.calls.some(c=>c.method==='cancel')).toBe(true)
+    const streaming=new AbortController()
+    const open=fakeNative({'openrouter.ai':['104.18.2.115']},(args,emit)=>{
+      const id=String(args.id);emit({id,kind:'head',status:200});emit({id,kind:'chunk',data:btoa('a')})
+    })
+    const response=await nativeTransport(open.native).request({url,path:'/models',method:'GET',headers:{},signal:streaming.signal})
+    const reader=response.body!.getReader()
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe('a')
+    streaming.abort()
+    await expect(reader.read()).rejects.toThrow('interrupted')
+    expect(open.calls.filter(c=>c.method==='cancel')).toHaveLength(1)
+  })
 })

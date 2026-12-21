@@ -5,15 +5,17 @@ import type {HostAnswer,HostCall} from './protocol.ts'
 
 type Pending={resolve:(response:Response)=>void;reject:(error:unknown)=>void;stream?:ReadableStreamDefaultController<Uint8Array>}
 
-export function connectHost(worker:Worker){
+export function connectHost(worker:Worker,extra?:(answer:HostAnswer)=>boolean){
   let next=1
   const pending=new Map<number,Pending>()
   const encoder=new TextEncoder()
   let markReady:()=>void,markFailed:(reason:string)=>void
   const ready=new Promise<void>((resolve,reject)=>{markReady=resolve;markFailed=reason=>reject(Error(reason))})
   worker.onmessage=({data}:MessageEvent<HostAnswer>)=>{
+    if(extra?.(data))return
     if(data.kind==='ready')return markReady()
     if(data.kind==='failed')return markFailed(data.reason)
+    if(!('id' in data))return
     const call=pending.get(data.id)
     if(!call)return
     if(data.kind==='response'){

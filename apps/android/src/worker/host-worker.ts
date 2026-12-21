@@ -1,7 +1,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import {readJson} from '@tavern/compatibility'
 import {SqlRepository} from '@tavern/database/portable'
-import {FakeGateway,type HttpTransport} from '@tavern/provider-gateway'
+import {FakeGateway} from '@tavern/provider-gateway'
 import {CharacterAssets} from '@tavern/server/character-assets'
 import {createHost,type HostSession} from '@tavern/server/host'
 import {findRoute} from '@tavern/server/host-dispatch'
@@ -12,7 +12,10 @@ import {canvasCodec} from './canvas-codec.ts'
 import {SqlAssets,SqlDocuments,prepareFiles} from './files.ts'
 import {wasmDatabase,type WasmDb} from './wasm-sql.ts'
 import {workerSandbox} from './worker-sandbox.ts'
-import {sessionGrants,unavailableVault} from './pending-platform.ts'
+import {sessionGrants} from './session-grants.ts'
+import {nativeRelay} from './native-client.ts'
+import {KeystoreVault} from './keystore-vault.ts'
+import {nativeTransport} from './native-transport.ts'
 
 // The whole host runs here: SQLite on OPFS needs a dedicated worker for its synchronous access handles.
 // The project types use the DOM library; in a dedicated worker postMessage takes a transfer list.
@@ -20,8 +23,8 @@ const post=(answer:HostAnswer,transfer:Transferable[]=[])=>(postMessage as unkno
 const defaultBodyLimit=48*1024
 const encoder=new TextEncoder()
 
-// Provider calls arrive with the native transport (next stage); until then only the demo gateway runs.
-const noNetwork:HttpTransport={request:async()=>{throw Error('network')}}
+// Keystore and provider requests go through the native plugin, which the page reaches for us.
+const relay=nativeRelay(post)
 
 async function start(){
   const sqlite3=await sqlite3InitModule()
@@ -31,7 +34,7 @@ async function start(){
   prepareFiles(files)
   const documents=new SqlDocuments(files)
   const host=createHost(new SqlRepository(open('/tavern.sqlite3')),{
-    root:'android',documents,transport:noNetwork,vault:unavailableVault,grants:sessionGrants(),
+    root:'android',documents,transport:nativeTransport(relay.native),vault:new KeystoreVault(files,relay.native),grants:sessionGrants(),
     regex:workerSandbox(()=>new Worker(new URL('./regex-worker.ts',import.meta.url),{type:'module'})),
     assets:new CharacterAssets(new SqlAssets(files),canvasCodec)
   },{gateway:new FakeGateway(),welcome:true})
@@ -103,7 +106,9 @@ async function handle(call:Extract<HostCall,{kind:'request'}>,signal:AbortSignal
 }
 
 onmessage=({data}:MessageEvent<HostCall>)=>{
+  if(relay.receive(data))return
   if(data.kind==='abort'){running.get(data.id)?.abort();return}
+  if(data.kind!=='request')return
   const controller=new AbortController()
   running.set(data.id,controller)
   handle(data,controller.signal).catch(error=>{
