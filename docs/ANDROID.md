@@ -84,10 +84,9 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
     - The OpenRouter public model list (967 KB) streamed over the pinned address.
     - The OpenRouter host name on a Google address is refused with `tls`.
     - A key saved through `/api/connections/credential` shows the profile as provisioned.
-    - Model discovery through the whole chain reached OpenRouter (see the known issue below).
+    - Model discovery through the whole chain: 453 OpenRouter models in under a second.
   - **Unit tests:** with a fake plugin (vault binding; transport streaming, redirects, refused addresses, abort before and during the body).
 - **Known issues and limits:**
-  - **Model discovery for OpenRouter fails with `protocol` on every platform.** The gateway accepts at most 256 models, and OpenRouter lists more. Typing the model name works.
   - **Access grants** last for the app session only.
   - **Memory indexes** are not enabled yet.
   - **The regex worker** has been exercised only by unit tests.

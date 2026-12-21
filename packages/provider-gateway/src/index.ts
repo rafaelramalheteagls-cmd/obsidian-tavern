@@ -104,6 +104,10 @@ function reason(value:unknown):Finish {
 type ResponseLimit=NonNullable<ProviderDelivery['responseLimit']>
 type LimitObserved=(limit:ResponseLimit)=>void
 const jsonBodyLimit=1024*1024
+// Model lists are metadata, not narrative: OpenRouter alone lists hundreds of models in about 1 MB.
+// Rows are projected to safe fields before anything leaves the gateway.
+const inventoryBodyLimit=8*1024*1024
+const inventoryRowLimit=4096
 // SSE repeats an envelope around each token, including tokens that never become visible.
 // The independent frame, event and choice-content ceilings still apply.
 const sseBodyLimit=4*1024*1024
@@ -128,9 +132,9 @@ async function* chunks(response:Response,observe?:LimitObserved,maxBytes=jsonBod
     yield decoder.decode()
   } finally { await reader.cancel().catch(()=>{}) }
 }
-async function json(response:Response,observe?:LimitObserved) {
+async function json(response:Response,observe?:LimitObserved,maxBytes=jsonBodyLimit) {
   let raw = ''
-  for await (const chunk of chunks(response,observe)) raw+=chunk
+  for await (const chunk of chunks(response,observe,maxBytes)) raw+=chunk
   ensure(raw.trim(),'empty')
   return parse(raw)
 }
@@ -262,17 +266,18 @@ abstract class Compatible extends Base {
     const deadline=AbortSignal.timeout(this.discoveryTimeout)
     try {
       const {response:res,key}=await this.request('/models',AbortSignal.any([signal,deadline]))
-      const body=await json(res)
+      const body=await json(res,undefined,inventoryBodyLimit)
       const data=this.native?.models?this.native.models(object(body)):body.data
-      ensure(Array.isArray(data)&&data.length<=256,'protocol')
+      ensure(Array.isArray(data)&&data.length<=inventoryRowLimit,'protocol')
       return project(data,key)
     } catch(e) { throw Error(signal.aborted?'cancelled':deadline.aborted?'timeout':safe(e)) }
   }
   async discoverModels(signal:AbortSignal) {
-    return this.readInventory(signal,(rows,key)=>[...new Set(rows.map(row=>{
-        const id=object(row).id
-        ensure(typeof id==='string' && /^[a-zA-Z0-9_.:/-]{1,128}$/.test(id) && (key===null||!id.includes(key)),'protocol')
-        return id
+    // Rows whose id cannot be a model setting (OpenRouter's "~vendor/alias" entries, malformed rows) or that
+    // echo the key are left out, as discoverInventory does, instead of failing the whole list.
+    return this.readInventory(signal,(rows,key)=>[...new Set(rows.flatMap(row=>{
+        const id=row&&typeof row==='object'&&!Array.isArray(row)?object(row).id:undefined
+        return typeof id==='string' && /^[a-zA-Z0-9_.:/-]{1,128}$/.test(id) && (key===null||!id.includes(key))?[id]:[]
       }))])
   }
   // Host validation uses safe public metadata. Narrative, note text and arbitrary provider fields stay on the wire.

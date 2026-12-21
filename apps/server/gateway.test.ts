@@ -77,6 +77,24 @@ test('nonstream JSON retains its separate byte ceiling',async()=>{
   expect((await collect(gateway,{stream:false})).at(-1)).toMatchObject({type:'failed',code:'limit'})
   expect(gateway.delivery?.responseLimit).toBe('body-bytes')
 })
+test('model discovery accepts an OpenRouter-sized list and keeps its own ceilings',async()=>{
+  // About 500 models with metadata, over 1 MB: the size OpenRouter returns today.
+  const row=(i:number)=>({id:'vendor-'+i+'/model-'+i,name:'Model '+i,description:'d'.repeat(2000),context_length:131072,
+    pricing:{prompt:'0.0000001',completion:'0.0000002'},architecture:{modality:'text->text'}})
+  // OpenRouter also lists "~vendor/name-latest" aliases, which are not valid model settings.
+  const large=JSON.stringify({data:[...Array.from({length:500},(_,i)=>row(i)),{...row(0),id:'~google/gemini-latest'},{id:42},null,{id:key}]})
+  expect(large.length).toBeGreaterThan(1024*1024)
+  const ok=await mock(res=>res.end(large))
+  const ids=await ok.gateway.discoverModels(signal())
+  expect(ids).toHaveLength(500)
+  expect(ids[499]).toBe('vendor-499/model-499')
+  expect(ids.join()).not.toContain(key)
+  expect((await ok.gateway.discoverInventory(signal())).models).toHaveLength(500)
+  const tooMany=await mock(res=>res.end(JSON.stringify({data:Array.from({length:4097},(_,i)=>({id:'m'+i}))})))
+  await expect(tooMany.gateway.discoverModels(signal())).rejects.toThrow('protocol')
+  const tooBig=await mock(res=>res.end(JSON.stringify({data:[{id:'m',padding:'x'.repeat(8*1024*1024)}]})))
+  await expect(tooBig.gateway.discoverModels(signal())).rejects.toThrow()
+})
 test('authenticated inventory retains bounded model capabilities without copying arbitrary fields',async()=>{
   const {gateway,requests}=await mock(res=>res.end(JSON.stringify({data:[
     {id:'glm-5.3-flash',context_window:1000000,max_output_tokens:131072,
