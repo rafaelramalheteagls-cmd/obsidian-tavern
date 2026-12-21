@@ -27,11 +27,12 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const [probeError,setProbeError]=useState(false)
   const keyInput=useRef<HTMLInputElement>(null)
   const manualModel=useRef<HTMLInputElement>(null)
+  const modelList=useRef<HTMLSelectElement>(null)
   const [showKey,setShowKey]=useState(false)
   const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'|'protocol'>&{provider?:string;name?:string}>()
   const saved=catalog.profiles.find(p=>p.id===selected)
   const demo=selected==='demo'
-  const p=saved??{...defaults(selected),timeoutMs:180000}
+  const p=saved??{...defaults(selected),timeoutMs:180000,discovery:true}
   const {base,protocol}=draft??p
   // The provider is inferred from the base URL, so saved profiles need no new field; an explicit pick wins while editing.
   const provider=draft?.provider?providerPreset(draft.provider):detectProvider(base)
@@ -50,9 +51,9 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     choose(crypto.randomUUID())
     setDraft({provider:preset.id,base:preset.base,auth:preset.auth,protocol:preset.protocol==='openai-compatible'?undefined:preset.protocol,
       ...(preset.id==='custom'?{}:{name:preset.name})})
-    setStatus(preset.id==='custom'?t('Enter the address of your endpoint, a model and save.','Informe o endereço do seu endpoint, um modelo e salve.'):
-      preset.group==='local'?t('Start '+preset.name+' on this computer, enter the model name and save.','Abra o '+preset.name+' neste computador, informe o nome do modelo e salve.'):
-      t('Paste your '+preset.name+' API key, enter a model and save.','Cole sua chave de API do '+preset.name+', informe um modelo e salve.'))
+    setStatus(preset.id==='custom'?t('Enter the address of your endpoint and save. Its models load next.','Informe o endereço do seu endpoint e salve. Os modelos carregam em seguida.'):
+      preset.group==='local'?t('Start '+preset.name+' on this computer and save. Its models load next.','Abra o '+preset.name+' neste computador e salve. Os modelos carregam em seguida.'):
+      t('Paste your '+preset.name+' API key and save. The model list loads next.','Cole sua chave de API do '+preset.name+' e salve. A lista de modelos carrega em seguida.'))
     onStarted?.()
   },[startProvider])
   function focusSection(id:string){
@@ -60,14 +61,19 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     section?.scrollIntoView({block:'start'})
     section?.focus({preventScroll:true})
   }
+  async function listModels(id:string,chooseNext:boolean,prefix=''){
+    const {key,revision}=await api<Pick<Review,'key'|'revision'>>('live/models/review',id)
+    const ids=await api<string[]>('live/models/confirm',{key,revision})
+    setModels(ids)
+    setStatus(prefix+t('Models found','Modelos encontrados')+' · '+ids.length+(chooseNext&&ids.length?
+      ' · '+t('choose one in Model.','escolha um em Modelo.'):''))
+    if(chooseNext&&ids.length)requestAnimationFrame(()=>modelList.current?.focus())
+  }
   const probe=(operation:'models'|'test')=>void perform(async()=>{
     const path=operation==='models'?'live/models':'connections/test'
-    const {key,revision}=await api<Pick<Review,'key'|'revision'>>(path+'/review',selected)
-    if(operation==='models'){
-      const ids=await api<string[]>(path+'/confirm',{key,revision})
-      setModels(ids)
-      setStatus(t('Models found','Modelos encontrados')+' · '+ids.length)
-    }else{
+    if(operation==='models')await listModels(selected,false)
+    else{
+      const {key,revision}=await api<Pick<Review,'key'|'revision'>>(path+'/review',selected)
       const result=await api<{status:number}>(path+'/confirm',{key,revision})
       setStatus(t('Models endpoint responded','O endpoint de modelos respondeu')+' · HTTP '+result.status)
     }
@@ -83,8 +89,9 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     repetition_penalty:t('Repetition penalty','Penalidade de repetição')
   }
   const update=onChange
-  async function perform(fn:()=>Promise<void>,probed=false){
-    setBusy(true);setStatus('')
+  // `kept` stays in front of the outcome, so an automatic step after a save does not hide that the save worked.
+  async function perform(fn:()=>Promise<void>,probed=false,kept=''){
+    setBusy(true);setStatus(kept)
     try{await fn()}catch(error){
       if(probed)setProbeError(true)
       const issues:Record<string,string>={
@@ -105,8 +112,8 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
         'network':t('The network connection failed.','A conexão de rede falhou.')
       }
       if(error instanceof Error&&error.message==='selection-unverified')return
-      setStatus((error instanceof Error?issues[error.message]:undefined)??
-        t('Action refused. Check the URL, parameter ranges and profile.','Ação recusada. Confira a URL, os valores e o perfil.'))
+      setStatus((kept?kept+' ':'')+((error instanceof Error?issues[error.message]:undefined)??
+        t('Action refused. Check the URL, parameter ranges and profile.','Ação recusada. Confira a URL, os valores e o perfil.')))
     }finally{setBusy(false)}
   }
   function clearKey(){
@@ -127,8 +134,10 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     update(await api<Catalog>('connections/credential',change))
     if(data.selected===profile.id)setAccess(null,'credential-changed')
     clearKey()
-    setStatus(value===undefined?t('Credential deleted.','Credencial excluída.'):profile.provisioned?
-      t('Credential replaced.','Credencial substituída.'):t('Credential saved.','Credencial salva.'))
+    const message=value===undefined?t('Credential deleted.','Credencial excluída.'):profile.provisioned?
+      t('Credential replaced.','Credencial substituída.'):t('Credential saved.','Credencial salva.')
+    setStatus(message)
+    return message
   }
   function save(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -150,22 +159,34 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     }
     const value=credentialAllowed?keyInput.current?.value:''
     if(value&&!approvedKey(value,base,!!saved?.provisioned))return
+    let discover=false,savedStatus=''
     void perform(async()=>{
       const updated=await saveConnectionSettings(data)
       update(updated);setAccess(null,'profile-changed');setDirty(false);setProbeError(false)
       if(saved?.base!==base)setModels([])
+      let target=updated.profiles.find(item=>item.id===p.id)
       if(value){
-        const target=updated.profiles.find(item=>item.id===p.id)
-        if(target)await changeCredential(updated,target,value)
-      }else setStatus(t('Profile saved locally.','Perfil salvo localmente.'))
+        if(target)savedStatus=await changeCredential(updated,target,value)
+        target=target&&{...target,provisioned:true}
+      }else{
+        savedStatus=t('Profile saved locally.','Perfil salvo localmente.')
+        setStatus(savedStatus)
+      }
+      // Like connecting in SillyTavern: once the profile can reach the provider, its model list is loaded for the owner to pick.
+      discover=!!target?.discovery&&(target.auth!=='required'||target.provisioned)&&(!!value||!model||saved?.base!==base)
+    }).then(()=>{
+      if(discover)void perform(async()=>{
+        await selectProfile(p.id)
+        await listModels(p.id,true,savedStatus+' ')
+      },true,savedStatus)
     })
   }
   function choose(value:string){
     if(value===selected)return
     clearKey();setDraft(undefined);setDirty(false);setSelected(value);setStatus('');setModels([]);setProbeError(false)
   }
-  async function selectProfile(){
-    if(!await selectConnection(selected))throw Error('selection-unverified')
+  async function selectProfile(id=selected){
+    if(!await selectConnection(id))throw Error('selection-unverified')
   }
   const input=(name:string,text:string,value:string|number|undefined,min?:number,max?:number,step=1)=>
     <label>{text}<input name={name} type={min===undefined?'text':'number'} min={min} max={max} step={step}
@@ -195,7 +216,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
       <div className="editor">
         <div id="settings-connections" tabIndex={-1} className="connectionTitle"><h2>{demo?offline:saved?.name??t('New profile','Novo perfil')}</h2>
           {(demo||saved)&&<button className="outline" disabled={busy||dirty||catalog.selected===selected}
-            onClick={()=>void perform(async()=>{await selectProfile()
+            onClick={()=>void perform(async()=>{await selectProfile(selected)
               setStatus(demo?offline:t('Profile selected. Connect when ready.','Perfil selecionado. Conecte quando estiver pronto.'))})}>{catalog.selected===selected?t('Selected','Selecionado'):t('Select profile','Selecionar perfil')}</button>}</div>
         {saved&&<LiveAccess key={saved.id} profile={saved} t={t} selected={catalog.selected===selected}
           access={access?.profileId===saved.id?access:null} dirty={dirty} busy={busy} setBusy={setBusy} restricted={restricted}
@@ -288,27 +309,29 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
               {(saved?.provisioned||saved&&credentialAllowed)&&<div className="connectionActions">
                 {credentialAllowed&&<button type="button" className="outline" disabled={busy||saved!.base!==base||saved!.auth!==auth} onClick={()=>{
                   const value=keyInput.current?.value??''
-                  if(saved&&approvedKey(value,saved.base,saved.provisioned))void perform(()=>changeCredential(catalog,saved,value))
+                  if(saved&&approvedKey(value,saved.base,saved.provisioned))void perform(async()=>{await changeCredential(catalog,saved,value)})
                 }}>{saved?.provisioned?t('Replace credential','Substituir credencial'):t('Save credential','Salvar credencial')}</button>}
                 {saved?.provisioned&&<button type="button" className="outline" disabled={busy} onClick={()=>{
                   if(window.confirm(t('Delete the credential for this saved destination?','Excluir a credencial deste destino salvo?')+'\n'+saved.base))
-                    void perform(()=>changeCredential(catalog,saved))
+                    void perform(async()=>{await changeCredential(catalog,saved)})
                 }}>{t('Delete credential','Excluir credencial')}</button>}
               </div>}
             </fieldset>
             <div className="fields">
-              <label>{t('Manual model ID','ID manual do modelo')}<input ref={manualModel} name="model" defaultValue={p.model} maxLength={128} autoComplete="off"
-                placeholder={t('e.g. ','ex.: ')+provider.example}/></label>
-              {models.length>0&&<label>{t('Model selection','Seleção de modelo')}<select value="" onChange={event=>{
+              {models.length>0&&<label>{t('Model','Modelo')}<select ref={modelList} aria-label={t('Model selection','Seleção de modelo')}
+                value={models.includes(manualModel.current?.value??p.model)?manualModel.current?.value??p.model:''} onChange={event=>{
                 if(manualModel.current)manualModel.current.value=event.target.value
-                setDirty(true)
-              }}><option value="" disabled>{t('Choose a fetched model','Escolha um modelo consultado')}</option>
+                // Picking from the list saves at once; no second step.
+                event.currentTarget.form?.requestSubmit()
+              }}><option value="" disabled>{t('Choose a model','Escolha um modelo')}</option>
                 {models.map(model=><option key={model} value={model}>{model}</option>)}</select></label>}
+              <label>{t('Manual model ID','ID manual do modelo')}<input ref={manualModel} name="model" defaultValue={p.model} maxLength={128} autoComplete="off"
+                placeholder={models.length?t('Or type a model ID','Ou digite o ID de um modelo'):t('e.g. ','ex.: ')+provider.example}/></label>
             </div>
             <div className="toggles">
               <label><input type="checkbox" name="discovery" defaultChecked={p.discovery}/>{t('Allow discovery after approval','Permitir descoberta após aprovação')}</label>
             </div>
-            <p>{!saved||dirty?t('Save connection settings before testing or fetching models.','Salve as configurações da conexão antes de testar ou consultar modelos.'):
+            <p>{!saved||dirty?t('Save the connection: the model list loads right after, so you can pick one.','Salve a conexão: a lista de modelos carrega logo em seguida para você escolher.'):
               catalog.selected!==selected?t('Select this profile to test or fetch models.','Selecione este perfil para testar ou consultar modelos.'):
               !canProbe?t('Save the required API key to test or fetch models.','Salve a chave de API obrigatória para testar ou consultar modelos.'):
               t('Test Connection checks the models endpoint. Fetch Models also reads its list. Both require approval and neither sends a chat request.',
