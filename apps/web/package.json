@@ -2,6 +2,9 @@
   "name": "@tavern/web",
   "private": true,
   "type": "module",
+  "exports": {
+    "./main": "./src/main.tsx"
+  },
   "dependencies": {
     "@tavern/contracts": "workspace:*",
     "css-tree": "3.1.0",

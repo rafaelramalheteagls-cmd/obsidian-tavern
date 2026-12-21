@@ -1,0 +1,113 @@
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
+import {readJson} from '@tavern/compatibility'
+import {SqlRepository} from '@tavern/database/portable'
+import {FakeGateway,type HttpTransport} from '@tavern/provider-gateway'
+import {CharacterAssets} from '@tavern/server/character-assets'
+import {createHost,type HostSession} from '@tavern/server/host'
+import {findRoute} from '@tavern/server/host-dispatch'
+import {BinaryReply,StatusReply,type EventSink} from '@tavern/server/host-routes'
+import {errorReply} from '@tavern/server/http-errors'
+import type {HostAnswer,HostCall} from '../protocol.ts'
+import {canvasCodec} from './canvas-codec.ts'
+import {SqlAssets,SqlDocuments,prepareFiles} from './files.ts'
+import {wasmDatabase,type WasmDb} from './wasm-sql.ts'
+import {workerSandbox} from './worker-sandbox.ts'
+import {sessionGrants,unavailableVault} from './pending-platform.ts'
+
+// The whole host runs here: SQLite on OPFS needs a dedicated worker for its synchronous access handles.
+// The project types use the DOM library; in a dedicated worker postMessage takes a transfer list.
+const post=(answer:HostAnswer,transfer:Transferable[]=[])=>(postMessage as unknown as (message:HostAnswer,transfer:Transferable[])=>void)(answer,transfer)
+const defaultBodyLimit=48*1024
+const encoder=new TextEncoder()
+
+// Provider calls arrive with the native transport (next stage); until then only the demo gateway runs.
+const noNetwork:HttpTransport={request:async()=>{throw Error('network')}}
+
+async function start(){
+  const sqlite3=await sqlite3InitModule()
+  const pool=await sqlite3.installOpfsSAHPoolVfs({name:'tavern'})
+  const open=(file:string)=>wasmDatabase(new pool.OpfsSAHPoolDb(file) as unknown as WasmDb)
+  const files=open('/files.sqlite3')
+  prepareFiles(files)
+  const documents=new SqlDocuments(files)
+  const host=createHost(new SqlRepository(open('/tavern.sqlite3')),{
+    root:'android',documents,transport:noNetwork,vault:unavailableVault,grants:sessionGrants(),
+    regex:workerSandbox(()=>new Worker(new URL('./regex-worker.ts',import.meta.url),{type:'module'})),
+    assets:new CharacterAssets(new SqlAssets(files),canvasCodec)
+  },{gateway:new FakeGateway(),welcome:true})
+  if(!documents.exists('owner'))documents.create('owner',crypto.randomUUID())
+  let session=host.pair(documents.read('owner')!)
+  return {host,session:()=>session,renew:()=>{session=host.renew(session)}}
+}
+
+const ready=start()
+ready.then(()=>post({kind:'ready'}),error=>post({kind:'failed',reason:String(error instanceof Error?error.message:error)}))
+const running=new Map<number,AbortController>()
+
+function json(id:number,status:number,value:unknown){
+  const body=encoder.encode(JSON.stringify(value)).buffer as ArrayBuffer
+  post({kind:'response',id,status,type:'application/json',headers:{},body},[body])
+}
+
+async function handle(call:Extract<HostCall,{kind:'request'}>,signal:AbortSignal){
+  const {host,session,renew}=await ready
+  const url=new URL(call.url,'https://localhost')
+  const path=url.pathname.slice('/api'.length)
+  // Pairing, CSRF and cookies are desktop transport concerns; the app has one owner session.
+  if(path==='/session'&&call.method==='GET')return json(call.id,200,{csrf:''})
+  if(path==='/pair'&&call.method==='POST')return json(call.id,200,{paired:true})
+  if(path==='/renew'&&call.method==='POST'){renew();return json(call.id,200,{csrf:''})}
+  const found=findRoute(host.tables,call.method,path)
+  if(!found)return json(call.id,404,{code:'not-found'})
+  const {route}=found
+  const bytes=new Uint8Array(call.body??new ArrayBuffer(0))
+  const limit=route.options.bodyLimit??defaultBodyLimit
+  if(bytes.length>limit)return json(call.id,413,{code:'invalid-request'})
+  let body:unknown
+  if(call.method==='POST'){
+    if(route.options.binary)body=call.type==='application/octet-stream'?bytes:(()=>{throw Error('forbidden')})()
+    else if(call.type!=='application/json')throw Error('forbidden')
+    else if(route.options.boundedJson){
+      if(url.search)throw Error('invalid-request')
+      body=readJson(bytes,limit)
+    }else body=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(bytes))
+  }
+  let opened=false
+  const open=():EventSink=>{
+    opened=true
+    let closed=false
+    post({kind:'stream',id:call.id})
+    return {
+      get closed(){return closed||signal.aborted},
+      async write(event,writeSignal){
+        writeSignal.throwIfAborted()
+        if(!closed)post({kind:'event',id:call.id,line:JSON.stringify(event)})
+      },
+      end(event){
+        if(closed)return
+        if(event!==undefined)post({kind:'event',id:call.id,line:JSON.stringify(event)})
+        closed=true
+        post({kind:'end',id:call.id})
+      }
+    }
+  }
+  const result=await host.dispatch({method:call.method,path,session:session as ()=>HostSession,body,
+    query:Object.fromEntries(url.searchParams),signal,open})
+  if(opened)return
+  if(result instanceof BinaryReply){
+    const copy=result.body.slice().buffer as ArrayBuffer
+    return post({kind:'response',id:call.id,status:200,type:result.type,headers:{...result.headers},body:copy},[copy])
+  }
+  if(result instanceof StatusReply)return json(call.id,result.status,result.body)
+  json(call.id,200,result??null)
+}
+
+onmessage=({data}:MessageEvent<HostCall>)=>{
+  if(data.kind==='abort'){running.get(data.id)?.abort();return}
+  const controller=new AbortController()
+  running.set(data.id,controller)
+  handle(data,controller.signal).catch(error=>{
+    const {status,body}=errorReply(error instanceof SyntaxError?Error('invalid-request'):error)
+    json(data.id,status,body)
+  }).finally(()=>running.delete(data.id))
+}

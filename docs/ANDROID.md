@@ -67,7 +67,36 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
 ## Stage 2 progress
 
 - **Shared host composition (`apps/server/src/host.ts`).** `createHost(repo, platform, options)` builds every service, the route tables and the owner sessions with no transport. The Windows server (`http.ts`, `openLocal`) only picks the desktop services and adds Fastify, the pairing link, the session cookie and the CSRF header. The Android app will pair one owner session and call `host.dispatch()` in process; the same before and after POST hooks run as on desktop. `test/host-portable.test.ts` walks the import graph from `host.ts` and fails on any Node built-in, Node global or desktop adapter; `apps/server/host.test.ts` pairs, creates a chat and streams a generation through `dispatch()`.
-- Next: the Android project (Capacitor), the in-app transport behind `apps/web/src/api.ts`, and the Android adapters (OPFS SQLite repository, Keystore vault, native streaming transport with the foreground service, worker regex sandbox, Canvas image codec).
+- **Android app (`apps/android`), demo mode.** A Capacitor 9.2.0 project with the same React UI as Windows. The whole host runs in a dedicated worker (`src/worker/host-worker.ts`). The pieces:
+  - **Storage:** SQLite WASM 3.55.0 on OPFS (SAH pool VFS). The repository is in `tavern.sqlite3`; documents and character images are in `files.sqlite3`.
+  - **Regex sandbox:** a fresh worker per regex batch. It always settles at the deadline, on cancel or on a crash, and the worker is terminated every time.
+  - **Images:** a Canvas codec that reads dimensions and animation from the file header before decoding.
+  - **UI link:** the page routes the UI's `/api` fetches to the worker, and `<img src="/api/...">` images become object URLs.
+  - **CSP:** the page CSP allows no network connection, and Android cloud backup is off (`allowBackup=false`) so chats are not copied off the device.
+  - **Checked on the Android 17 emulator:** first start with the welcome screen, a streamed demo reply, the chat surviving a force stop, and a character image upload.
+  - **Tests:** `apps/android/android-host.test.ts` runs the real repository and the host on the WASM SQLite adapter in Node, the file stores, the image headers and the sandbox cases (hung, crashed, cancelled, oversized reply).
+- **Until the next slice:**
+  - **No real provider yet.** The vault refuses to store keys and the transport refuses every call, so only the offline demo works.
+  - **Access grants** last for the app session only.
+  - **Memory indexes** (shadow memory and catalog) are not enabled.
+  - **The regex worker** has been exercised only by the unit tests, not yet on a device.
+- **Next:**
+  - a Keystore vault (native plugin; the key never stored in web storage);
+  - the native streaming transport with the foreground service, so OpenRouter, NIM and the others work;
+  - then testing on the Galaxy A56.
+
+### Building the app
+
+```
+pnpm install
+cd apps/android
+pnpm exec vite build
+pnpm exec cap copy android
+cd android
+gradlew.bat assembleDebug
+```
+
+The debug APK is `apps/android/android/app/build/outputs/apk/debug/app-debug.apk`. It needs JDK 21 and the Android SDK (`local.properties` with `sdk.dir`, not committed).
 
 ## Known differences
 
@@ -77,4 +106,4 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
 
 ## Stage 2 dependencies
 
-Approved by the owner on 2026-12-21: Capacitor (app shell, Android project, native HTTP), a WASM SQLite build with OPFS support, and a Keystore plugin. Versions will be pinned and recorded in [DEPENDENCIES.md](DEPENDENCIES.md) when they are added.
+Approved by the owner on 2026-12-21: Capacitor (app shell, Android project, native HTTP), a WASM SQLite build with OPFS support, and a Keystore plugin. Capacitor 9.2.0 and `@sqlite.org/sqlite-wasm` 3.55.0-build1 are pinned in `apps/android/package.json` and listed in [DEPENDENCIES.md](DEPENDENCIES.md); most new entries there come from the Capacitor CLI, a build tool. The Keystore part will be a small plugin of our own unless a maintained one is clearly better.

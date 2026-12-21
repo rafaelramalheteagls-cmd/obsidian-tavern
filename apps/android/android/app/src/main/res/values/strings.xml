@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Obsidian Tavern</string>
+    <string name="title_activity_main">Obsidian Tavern</string>
+    <string name="package_name">dev.obsidiantavern.app</string>
+    <string name="custom_url_scheme">dev.obsidiantavern.app</string>
+</resources>
