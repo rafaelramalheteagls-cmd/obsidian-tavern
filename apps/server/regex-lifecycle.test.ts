@@ -3,7 +3,7 @@ import type {SpawnOptions} from 'node:child_process'
 import {expect,test,vi} from 'vitest'
 import {projectPresetRegex} from '@tavern/compatibility'
 import {literalPreset} from '../../test/fixtures/compilation.ts'
-import {runDisplay} from './src/regex-service.ts'
+import {runDisplay,warmRegexWorker} from './src/regex-service.ts'
 import {nodeRegexSandbox} from './src/regex-sandbox.ts'
 
 const control=vi.hoisted(()=>({fail:false,real:false,crash:false,children:[] as (EventEmitter & {
@@ -88,12 +88,15 @@ test('discards late success, keeps slot until actual exit, and cancels after a r
 test('survives an externally killed real child and recovers on a fresh process',async()=>{
   control.real=true
   try{
+    // A cold real process can take longer than the 2 s display budget on a CI runner.
+    // Warm one outside the deadline first, as the other real-process suites do.
+    expect(await warmRegexWorker(30_000,nodeRegexSandbox)).toBe(true)
     control.crash=true
     expect(await runDisplay(job,nodeRegexSandbox)).toMatchObject({status:'internal-failure',text:'a'})
     control.crash=false
     expect(await runDisplay(job,nodeRegexSandbox)).toMatchObject({status:'ok',text:'b'})
   }finally{control.real=false;control.crash=false}
-})
+},60_000)
 
 test('rechecks queued display authority before spawning and releases the shared lane',async()=>{
   const first=runDisplay(job,nodeRegexSandbox)
