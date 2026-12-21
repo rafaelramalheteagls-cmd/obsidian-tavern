@@ -3,6 +3,7 @@ import {MemoryRepository} from '@tavern/database'
 import {nodeTransport} from '@tavern/provider-gateway/node'
 import type {View} from '@tavern/contracts'
 import {createHost,type HostSession} from './src/host.ts'
+import {Narrative} from './src/index.ts'
 import type {EventSink} from './src/host-routes.ts'
 import type {RegexSandbox} from './src/platform.ts'
 
@@ -51,4 +52,30 @@ test('renewing a session replaces it and keeps the owner',async()=>{
     expect(second.owner).toBe('owner-a')
     expect(second.expires).toBeGreaterThan(first.expires)
   }finally{await host.close()}
+})
+
+test('after a restart a new owner sees the pending reply from before, and a live session keeps its own',async()=>{
+  const repo=new MemoryRepository()
+  const call=(host:ReturnType<typeof createHost>,session:HostSession,method:'GET'|'POST',path:string,body?:unknown)=>
+    host.dispatch({method,path,session:()=>session,body})
+  // Before the restart: a reply cut by the output limit is left pending (partial) by the earlier owner.
+  const app=new Narrative(repo,Date.now,true)
+  const branch=app.createSession('owner-before-restart',{key:'restart',title:'Restart',presetFree:true})
+  const attempt=app.execute('owner-before-restart',{op:'begin',key:'restart-turn',mode:'normal',guard:app.view(branch).guard,text:'Hello there.'})
+  expect(app.finish('owner-before-restart',attempt,'The ferry waits at the','length')).toBe('partial')
+  const pending=repo.read().attempts[attempt]!
+  expect(pending.status).toBe('partial')
+  // A restart pairs a different owner (desktop derives it from the new pairing secret).
+  const after=createHost(repo,{transport:nodeTransport,regex:sandbox})
+  try{
+    const owner=after.pair('owner-after-restart')
+    const shown=await call(after,owner,'GET','/chats/'+branch) as View
+    expect(shown.candidate).toMatchObject({attempt,partial:true})
+    // Shown again, not decided: it stays pending until the owner accepts or discards it.
+    expect(repo.read().attempts[attempt]?.status).toBe('partial')
+    // A second, concurrent session never takes a live session's reply.
+    const other=after.pair('another-live-owner')
+    expect((await call(after,other,'GET','/chats/'+branch) as View).candidate).toBeUndefined()
+    expect((await call(after,owner,'GET','/chats/'+branch) as View).candidate?.attempt).toBe(attempt)
+  }finally{await after.close()}
 })
