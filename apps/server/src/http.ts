@@ -30,7 +30,7 @@ import {CharacterAssets} from './character-assets.ts'
 import { Profiles } from './profiles.ts'
 import { DesktopVault } from './desktop-vault.ts'
 import { DesktopGrantStore } from './access.ts'
-import type { CredentialVault,DocumentStore,GrantStore } from './platform.ts'
+import type { CredentialVault,DocumentStore,GrantStore,RegexSandbox } from './platform.ts'
 import { DesktopDocuments } from './desktop-documents.ts'
 import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
@@ -47,7 +47,7 @@ import {Routes,StatusReply,type EventSink,type HostRequest} from './host-routes.
 const secret = ()=>randomBytes(24).toString('hex')
 type Session = { owner:string; csrf:string; expires:number; regex:RegexConsent; display:LocalDisplay }
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
-  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport}={}) {
+  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport;regex?:RegexSandbox}={}) {
   const documents=options.documents??(dataRoot?new DesktopDocuments(dataRoot):undefined)
   const vault=options.vault??(dataRoot?new DesktopVault(dataRoot):undefined)
   const profiles=dataRoot&&documents&&vault ? new Profiles(dataRoot,documents,vault,options.transport) : undefined
@@ -58,7 +58,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     Object.values(repo.read().campaigns).some(campaign=>campaign.cover===id))
   const lorebooks=LorebookStudio.open(repo)
   const cards=assets&&library?new CardTransfer(library,assets,usedAsset,Date.now,lorebooks):null
-  const engine=repo.readPresets&&repo.writePresets?new EngineManager(repo):null
+  const engine=repo.readPresets&&repo.writePresets?new EngineManager(repo,Date.now,options.regex):null
   recover(repo)
   const initial=repo.read()
   const workspacePath=documents?'workspace-preferences.json':undefined
@@ -96,7 +96,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const pairUntil = Date.now()+10*60*1000
   function pairing(){
     const regex=new RegexConsent(repo)
-    return {regex,display:new LocalDisplay(repo,regex)}
+    return {regex,display:new LocalDisplay(repo,regex,options.regex)}
   }
   const sessions = new Map<string,Session>()
   const lastPlans = new Map<string, {branch:string;epoch:number;attempt:string;plan:InspectorPlan&{usage?:NonNullable<AttemptInspection['usage']>}}>()

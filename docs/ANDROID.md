@@ -57,6 +57,13 @@ Still open: a large real campaign size; Keystore plugin choice. Stage 1 keeps th
 2. **Android proof of concept.** App shell (Capacitor, approved for the spike; product use still needs approval) with the existing React UI, an in-app dispatcher and the Android adapters. Scope: connect OpenRouter or NIM, chat with streaming, characters with card import, lorebooks, personas. Validated on a real device.
 3. **Parity.** The remaining features in Settings, Inspector, Regex Studio, memory and Studio panels; backup export/import between phone and PC; device tests in CI where possible.
 
+## Required before the Android integration
+
+The stage 1 review of the regex sandbox interface (#75) found these items. Each must be done before the Android adapters ship:
+
+- **Sandbox adapters must always settle.** The regex lane runs one batch at a time, so a sandbox whose promise never settles blocks every later display job. The Android worker adapter must terminate the worker and settle at the deadline or on cancel, even if the worker never answers, and its tests must cover a hung worker, a crashed worker and a cancel during the run. The same rule applies to the native HTTP transport and to any other platform adapter that holds a shared lane.
+- **No Node built-ins in shared host code.** `regex-service.ts` still uses `node:events` (`addAbortListener`) and `Buffer.byteLength`, and imports the Node sandbox as its default. `provider-gateway` still uses `node:crypto` and `node:timers/promises`. Replace them with Web APIs (`AbortSignal` listeners, `TextEncoder`, Web Crypto or a small pure SHA-256), and move the Node defaults to the Windows adapter, so the shared code bundles for the WebView.
+
 ## Known differences
 
 - SillyTavern migration: pick a `.zip` of the `data/default-user` folder instead of a folder.

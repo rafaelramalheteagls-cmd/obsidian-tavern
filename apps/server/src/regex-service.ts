@@ -1,13 +1,10 @@
-import {spawn,type ChildProcessByStdio} from 'node:child_process'
-import {fileURLToPath} from 'node:url'
-import type {Readable,Writable} from 'node:stream'
 import {addAbortListener} from 'node:events'
 import {privateJsonText} from '@tavern/core'
 import type {RegexDefinition} from '@tavern/compatibility'
+import type {RegexSandbox} from './platform.ts'
+import {nodeRegexSandbox} from './regex-sandbox.ts'
 import {expanded,inspectVisual,limits,type Context,type Exclusion,type Failure,type Outcome,type Reply,type Work} from './regex-profile.ts'
 
-const entry=fileURLToPath(new URL('./regex-child.ts',import.meta.url))
-const profileFile=fileURLToPath(new URL('./regex-profile.ts',import.meta.url))
 
 type Request=Context & {
   profile:'synthetic-display-v1'|'synthetic-display-v2'
@@ -44,73 +41,52 @@ function validReply(reply:Reply,count:number,maxOutput:number){
   return total<=limits.matches
 }
 
-function schedule(work:Work,deadline:number,signal?:AbortSignal,current?:()=>boolean):Promise<Reply|Failure>{
+function schedule(sandbox:RegexSandbox,work:Work,deadline:number,signal?:AbortSignal,current?:()=>boolean):Promise<Reply|Failure>{
   if(busy&&pending.length>=limits.pending)return Promise.resolve('queue-full')
-  const payload=Buffer.from(JSON.stringify(work))
+  const payload=JSON.stringify(work)
   const maxOutput=work.expanded?expanded.output:limits.output
-  const maxReply=work.expanded?expanded.replyBytes:131072
-  if(payload.length>expanded.requestBytes)return Promise.resolve('budget-exceeded')
+  const maxReplyBytes=work.expanded?expanded.replyBytes:131072
+  if(Buffer.byteLength(payload)>expanded.requestBytes)return Promise.resolve('budget-exceeded')
   return new Promise(resolve=>{
-    let child:ChildProcessByStdio<Writable,Readable,null>|undefined,stopped:Failure|undefined
-    const timer=setTimeout(()=>stop('timeout'),Math.max(1,Math.ceil(deadline-performance.now())))
-    const listener=signal&&addAbortListener(signal,()=>stop('cancelled'))
-    function finish(result:Reply|Failure){
+    // While queued, the deadline and signal remove the job. Once started, the sandbox enforces them.
+    const timer=setTimeout(()=>dequeue('timeout'),Math.max(1,Math.ceil(deadline-performance.now())))
+    const listener=signal&&addAbortListener(signal,()=>dequeue('cancelled'))
+    function settle(){
       clearTimeout(timer)
       listener?.[Symbol.dispose]()
-      resolve(result)
+    }
+    function dequeue(reason:Failure){
+      const index=pending.indexOf(start)
+      if(index<0)return
+      pending.splice(index,1)
+      settle()
+      resolve(reason)
     }
     function release(result:Reply|Failure){
-      finish(result)
+      resolve(result)
       const next=pending.shift()
       if(next)next()
       else busy=false
     }
-    function stop(reason:Failure){
-      if(stopped)return
-      stopped=reason
-      if(child){
-        // A signal request cannot release capacity. Wait for process and pipes to close.
-        if(child.pid&&child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL')
-      }else{
-        const index=pending.indexOf(start)
-        if(index>=0)pending.splice(index,1)
-        finish(reason)
-      }
-    }
     function start(){
+      settle()
       if(performance.now()>=deadline)return release('timeout')
-      try{
-        if(signal?.aborted||(current&&!current()))return release('cancelled')
+      try{if(signal?.aborted||(current&&!current()))return release('cancelled')}
+      catch{return release('cancelled')}
+      let running:ReturnType<RegexSandbox['run']>
+      try{running=sandbox.run(payload,{deadline,maxReplyBytes,signal})}
+      catch{return release('internal-failure')}
+      running.then(result=>{
+        if(typeof result==='string')return release(result)
         if(performance.now()>=deadline)return release('timeout')
-        child=spawn(process.execPath,['--permission','--allow-fs-read='+entry,'--allow-fs-read='+profileFile,
-          '--max-old-space-size=64','--max-semi-space-size=4','--regexp-interpret-all',
-          '--disallow-code-generation-from-strings',entry],{
-          env:{},shell:false,windowsHide:true,stdio:['pipe','pipe','ignore']
-        })
-      }catch{return release('internal-failure')}
-      const chunks:Buffer[]=[]
-      let bytes=0
-      const failed=()=>stop('internal-failure')
-      child.on('error',failed)
-      child.stdin.on('error',failed)
-      child.stdout.on('error',failed)
-      child.stdout.on('data',(chunk:Buffer)=>{
-        if(stopped)return
-        if(performance.now()>=deadline)return stop('timeout')
-        bytes+=chunk.length
-        if(bytes>maxReply)return stop('internal-failure')
-        chunks.push(chunk)
-      })
-      child.once('close',code=>{
-        if(stopped)return release(stopped)
-        if(performance.now()>=deadline)return release('timeout')
-        if(code!==0)return release('internal-failure')
+        // The sandbox enforces the limit too. Recheck here so a faulty adapter cannot hand the host an oversized reply.
+        if(typeof result?.text!=='string'||result.text.length>maxReplyBytes||
+          new TextEncoder().encode(result.text).length>maxReplyBytes)return release('internal-failure')
         let reply:Reply
-        try{reply=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(Buffer.concat(chunks)))}
+        try{reply=JSON.parse(result.text)}
         catch{return release('internal-failure')}
         release(validReply(reply,work.rules.length,maxOutput)?reply:'internal-failure')
-      })
-      child.stdin.end(payload)
+      },()=>release('internal-failure'))
     }
     if(busy)pending.push(start)
     else {busy=true;start()}
@@ -122,13 +98,13 @@ function schedule(work:Work,deadline:number,signal?:AbortSignal,current?:()=>boo
  * restricted Node process, and the first launch on a cold machine can take longer than the
  * 2 s display budget. Warming loads the runtime and worker files without running any rule.
  */
-export async function warmRegexWorker(timeoutMs=30_000):Promise<boolean>{
-  const reply=await schedule({input:'',rules:[]},performance.now()+timeoutMs)
+export async function warmRegexWorker(timeoutMs=30_000,sandbox:RegexSandbox=nodeRegexSandbox):Promise<boolean>{
+  const reply=await schedule(sandbox,{input:'',rules:[]},performance.now()+timeoutMs)
   return typeof reply==='object'&&!('failure' in reply)
 }
 
 /** Restricted display worker. No preset lookup, activation or persisted consent. */
-export async function runDisplay(request:Request):Promise<DisplayResult>{
+export async function runDisplay(request:Request,sandbox:RegexSandbox=nodeRegexSandbox):Promise<DisplayResult>{
   const started=performance.now()
   const {profile,input,definitions,signal,deadlineMs=limits.deadlineMs,depth,operation,placement}=request
   const fail=(status:Failure):DisplayResult=>({status,text:input,trace:[]})
@@ -171,7 +147,7 @@ export async function runDisplay(request:Request):Promise<DisplayResult>{
   const deadline=started+deadlineMs
   if(performance.now()>=deadline)return rollback('timeout')
   if(!rules.length)return {status:'ok',text:input,trace}
-  const result=await schedule({input,rules,...(v2?{expanded:true}:{})},deadline,signal,request.current)
+  const result=await schedule(sandbox,{input,rules,...(v2?{expanded:true}:{})},deadline,signal,request.current)
   if(typeof result==='string')return rollback(result)
   if(signal?.aborted)return rollback('cancelled')
   if(performance.now()>=deadline)return rollback('timeout')

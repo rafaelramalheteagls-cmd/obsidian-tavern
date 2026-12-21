@@ -5,6 +5,8 @@ import {bindingMatches,ensure,type ModuleRevision,type Preset,type PresetRevisio
 import {obsidianSourceCategories} from '@tavern/compatibility'
 import {regexSave,regexSimulation,type RegexSimulationResult} from '@tavern/contracts'
 import {runDisplay} from './regex-service.ts'
+import type {RegexSandbox} from './platform.ts'
+import {nodeRegexSandbox} from './regex-sandbox.ts'
 import {inspectRules,patchRules,savedProjection,scriptsOf} from './regex-studio.ts'
 import {resolvePresetPlan} from '@tavern/prompt-engine'
 import {PresetLibrary} from './presets.ts'
@@ -51,7 +53,7 @@ function applyDraft(before:PresetRevision,draft:EngineDraft):PresetRevision{
 export class EngineManager {
   private readonly library:PresetLibrary
   private pending=new Map<string,{ticket:string;expires:number;revision:PresetRevision}>()
-  constructor(private repo:Repository,private now=Date.now){this.library=new PresetLibrary(repo,randomUUID,now)}
+  constructor(private repo:Repository,private now=Date.now,private sandbox:RegexSandbox=nodeRegexSandbox){this.library=new PresetLibrary(repo,randomUUID,now)}
   private state(){return this.repo.readPresets!()}
   private find(input:unknown){
     const {preset,revision}=engineRevision.parse(input)
@@ -79,7 +81,7 @@ export class EngineManager {
     ensure(!diagnostics.some(d=>d.code==='filtered-source'||d.code==='invalid-container'),'invalid-request')
     const selected=selection==='all'?definitions:definitions.filter(d=>d.identity[1]===selection.id)
     ensure(selection==='all'?selected.length>0&&selected.length===scriptsOf(item).length:selected.length===1,'invalid-request')
-    const result=await runDisplay({profile:'synthetic-display-v2',input,definitions:selected,depth,operation,placement,signal})
+    const result=await runDisplay({profile:'synthetic-display-v2',input,definitions:selected,depth,operation,placement,signal},this.sandbox)
     this.current(base)
     return {status:result.status,text:result.text,trace:result.trace.map(({index,reason,matches})=>({index,reason,matches}))}
   }
