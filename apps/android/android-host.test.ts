@@ -318,3 +318,14 @@ describe('native bridge logging',()=>{
     expect(config.loggingBehavior).toBe('none')
   })
 })
+
+describe('system bars',()=>{
+  // Without viewport-fit=cover Capacitor keeps the WebView between the status and navigation bars,
+  // so the app header never sits under the clock and notification icons.
+  test('the page does not draw under the status bar',async()=>{
+    const {readFileSync}=await import('node:fs')
+    const page=readFileSync(new URL('./index.html',import.meta.url),'utf8')
+    expect(page).toMatch(/name="viewport"/)
+    expect(page).not.toMatch(/viewport-fit=cover/)
+  })
+})

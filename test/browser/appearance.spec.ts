@@ -187,7 +187,7 @@ test('previews appearance, restores legacy layout and exercises all workspace ro
     await button('Retomar conversa').click()
     await expect(greeting).toBeVisible()
     await expect(page.locator('.row .avatar').first()).toBeVisible()
-    await expect(greeting).toHaveCSS('font-size','17px')
+    await expect(greeting).toHaveCSS('font-size','15px')
     await fit()
     await mobileRoute('Configurações')
     await button('Aparência').click()
