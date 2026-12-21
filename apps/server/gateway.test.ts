@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { createHash, randomUUID } from 'node:crypto'
 import type { Completion, Gateway, ProviderEvent } from '@tavern/core'
 import { FakeGateway, LoopbackGateway } from '@tavern/provider-gateway'
+import { connection, defaults } from '@tavern/contracts'
 import { generate } from './src/generation.ts'
 import { Narrative } from './src/index.ts'
 import { MemoryRepository } from '@tavern/database'
@@ -335,4 +336,17 @@ test('the timeout bounds silence, not a reply that keeps streaming',async()=>{
   expect(steady.filter(e=>e.type==='textDelta')).toHaveLength(8)
   const {profile:silent}=await mock((res)=>{res.writeHead(200,{'content-type':'text/event-stream'});res.write(chunk('then nothing'))})
   expect((await collect(new LoopbackGateway({...silent,timeoutMs:200}))).at(-1)).toMatchObject({code:'timeout'})
+})
+
+test('model ids with spaces, colons and backslashes from community networks are listed and kept',async()=>{
+  // Shapes BeaverAI publishes: owners with spaces, Windows paths and quantization tags.
+  const community=['Meus Artis/Gemma 4 31B GemClone','Linkpharm/D:\\Models\\Muse\\Muse-Glimmer-1.5-30B-IQ3_XXS.gguf',
+    'Davizig10jojo/mradermacher/S5-nano-uncensored-GGUF:IQ4_XS','Logicism/Qwen3-1.7B (alias)']
+  const refused=[' leading space','trailing space ','tab\there','~vendor/name-latest','x'.repeat(129),'owner/sk-'+'a'.repeat(20),key]
+  const {gateway}=await mock(res=>res.end(JSON.stringify({data:[...community,...refused].map(id=>({id}))})))
+  expect(await gateway.discoverModels(signal())).toEqual(community)
+  expect((await gateway.discoverInventory(signal())).models.map(m=>m.id)).toEqual(community)
+  for(const model of community) expect(connection.safeParse({...defaults(randomUUID()),name:'BeaverAI',model}).success).toBe(true)
+  for(const model of refused.slice(0,5)) expect(connection.safeParse({...defaults(randomUUID()),name:'BeaverAI',model}).success).toBe(false)
+  expect(connection.safeParse({...defaults(randomUUID()),name:'BeaverAI',model:''}).success).toBe(true)
 })

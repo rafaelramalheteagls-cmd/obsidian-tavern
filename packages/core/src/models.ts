@@ -44,3 +44,14 @@ export type ModelPlanProvenance={
 
 export const projectRoles=(messages:readonly Message[],normalization?:ProjectionPolicy['normalization'])=>
   messages.map(({role,content})=>({role:normalization==='system-as-developer'&&role==='system'?'developer' as const:role,content}))
+
+/**
+ * A model id as providers publish it. It only travels inside the JSON request body (native protocols that put
+ * it in a URL check it again), so any printable ASCII is accepted, including spaces, colons and backslashes:
+ * community networks such as BeaverAI publish ids like "Meus Artis/Gemma 4 31B GemClone". No control
+ * characters, no space at either end, at most 128 characters. A leading "~" marks OpenRouter's
+ * floating "~vendor/name-latest" aliases, which stay out of model settings.
+ */
+export const modelIdPattern=/^[!-}](?:[ -~]{0,126}[!-~])?$/
+/** True for ids that look like an API key or token, which are never kept as a model setting. */
+export const keyShapedModelId=(id:string)=>/(?:^|[/.: \\])(?:bn-|sk-|nvapi-|hf_|gh[pousr]_)/i.test(id)

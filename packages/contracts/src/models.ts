@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import type {BudgetLedger,EffectiveModel,ModelPlanProvenance} from '@tavern/core/models'
+import {modelIdPattern} from '@tavern/core/models'
 export type {BudgetLedger,EffectiveModel,ModelPlanProvenance}
 export const parameters=['temperature','top_p','top_k','frequency_penalty','presence_penalty',
   'reasoning_effort','min_p','repetition_penalty'] as const
@@ -18,7 +19,7 @@ export const contextBudget=z.strictObject({
   priorities:z.array(z.enum(budgetCategories)).max(4).refine(unique)
 })
 export const modelFields=z.strictObject({
-  name:z.string().trim().min(1).max(120),model:z.string().regex(/^[a-zA-Z0-9_.:/-]{1,128}$/),family:z.enum(modelFamilies).optional(),
+  name:z.string().trim().min(1).max(120),model:z.string().regex(modelIdPattern),family:z.enum(modelFamilies).optional(),
   scope:z.union([z.literal('compatible'),z.literal('offline'),z.uuid()]),
   evidence:z.enum(['configured','verified-local']),evidenceNote:z.string().trim().max(240),
   context:z.int().min(512).max(2000000),maxOutput:z.int().min(1).max(131072),defaultOutput:z.int().min(1).max(131072).optional(),
