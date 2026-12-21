@@ -322,7 +322,7 @@ abstract class Compatible extends Base {
     const n=r.choices??1
     const reachedLimit:LimitObserved=limit=>{evidence.responseLimit=limit}
     const {response,key}=await this.request('/chat/completions',signal,this.payload(r))
-    const states=Array.from({length:n},()=>({filter:new InlineFilter(this.policy.inline),pending:'',signalHold:'',wire:'',exposedSize:0,size:0,visible:false,thought:false,ended:false}))
+    const states=Array.from({length:n},()=>({filter:new InlineFilter(this.policy.inline),pending:'',signalHold:'',wire:'',exposedSize:0,size:0,visible:false,thought:false,ended:false,finish:undefined as unknown}))
     for await(const frame of frames(response,r.stream,this.policy.terminal==='finish-eof',event=>this.milestone(event),
       end=>{evidence.termination=end},reachedLimit)) {
       ensure(!frame.error && Array.isArray(frame.choices),'protocol')
@@ -340,12 +340,12 @@ abstract class Compatible extends Base {
         ensure(choice!==null && choice<n,'protocol')
         const state=states[choice]!
         if(state.ended){
-          // OpenRouter repeats an ended choice with an empty delta to carry usage. Anything with content,
-          // reasoning, tools or another finish after the end is still a protocol error.
+          // OpenRouter repeats an ended choice to carry usage: an empty delta and the same finish_reason again.
+          // Anything with content, reasoning, tools or a different finish after the end is still a protocol error.
           const late=r.stream?item.delta:item.message
           const rest=late==null?{}:object(late)
-          ensure(item.finish_reason==null&&(rest.content==null||rest.content==='')&&!rest.tool_calls&&!rest.signature&&
-            !this.policy.fields.some(field=>rest[field]),'protocol')
+          ensure((item.finish_reason==null||item.finish_reason===state.finish)&&(rest.content==null||rest.content==='')&&
+            !rest.tool_calls&&!rest.signature&&!this.policy.fields.some(field=>rest[field]),'protocol')
           continue
         }
         // A terminal-only SSE record can carry finish_reason without a delta.
@@ -386,6 +386,7 @@ abstract class Compatible extends Base {
             evidence.wireVisibleSha256=sha256Hex(state.wire)
           if(r.stream && this.policy.terminal==='finish-eof') ensure(reason(item.finish_reason)!=='unknown','interrupted')
           state.ended=true
+          state.finish=item.finish_reason
           yield {type:'choiceEnd',choice,reason:reason(item.finish_reason)}
         }
       }

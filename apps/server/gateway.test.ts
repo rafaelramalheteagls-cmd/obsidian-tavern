@@ -136,16 +136,21 @@ test.each([[400,'invalid-request'],[422,'unprocessable'],[429,'rate-limit'],[500
     expect(requests).toHaveLength(1)
   })
 test('OpenRouter trailing usage record repeats an ended choice with an empty delta',async()=>{
-  // OpenRouter sends usage after the finish record, inside a choice with an empty delta and no finish_reason.
-  const usage='data: '+JSON.stringify({choices:[{index:0,delta:{content:'',role:'assistant'},finish_reason:null,native_finish_reason:null}],
-    usage:{prompt_tokens:95,completion_tokens:406,total_tokens:501,completion_tokens_details:{reasoning_tokens:309}}})+'\n\n'
-  const {gateway}=await mock(res=>res.end(frame('Visible','stop')+usage+done))
-  const events=await collect(gateway)
-  expect(events.at(-1)?.type).toBe('completed')
-  expect(events.filter(e=>e.type==='textDelta').map(e=>e.text).join('')).toBe('Visible')
-  expect(events.find(e=>e.type==='usage')?.usage).toEqual({source:'provider',input:95,output:406,total:501,reasoning:309})
+  // Shape recorded from OpenRouter (Dec 2026): after the finish record, usage comes in a record that repeats the
+  // choice with an empty delta and the same finish_reason. Other providers send finish_reason null there.
+  const usage=(finish:string|null)=>'data: '+JSON.stringify({id:'gen-1',object:'chat.completion.chunk',model:'vendor/model:free',provider:'Vendor',
+    service_tier:null,choices:[{index:0,delta:{content:'',role:'assistant'},finish_reason:finish,native_finish_reason:finish}],
+    usage:{prompt_tokens:95,completion_tokens:406,total_tokens:501,cost:0,is_byok:false,
+      completion_tokens_details:{reasoning_tokens:309,image_tokens:0,audio_tokens:0}}})+'\n\n'
+  for(const finish of ['stop',null]){
+    const {gateway}=await mock(res=>res.end(frame('Visible','stop')+usage(finish)+done))
+    const events=await collect(gateway)
+    expect(events.at(-1)?.type).toBe('completed')
+    expect(events.filter(e=>e.type==='textDelta').map(e=>e.text).join('')).toBe('Visible')
+    expect(events.find(e=>e.type==='usage')?.usage).toEqual({source:'provider',input:95,output:406,total:501,reasoning:309})
+  }
   // New text or a different finish after the end is still refused.
-  for(const late of [frame('more'),frame(undefined,'length')]){
+  for(const late of [frame('more'),frame(undefined,'length'),usage('length')]){
     const again=await mock(res=>res.end(frame('Visible','stop')+late+done))
     expect((await collect(again.gateway)).at(-1)).toMatchObject({type:'failed',code:'protocol'})
   }
