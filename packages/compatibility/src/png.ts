@@ -94,6 +94,26 @@ export function scanPng(bytes:Uint8Array,inflate?:Inflate):PngResult {
   }
   throw Error('card-png')
 }
+export type AsyncInflate=(bytes:Uint8Array,limit:number)=>Promise<Uint8Array>
+/**
+ * For hosts whose zlib is asynchronous (the Android WebView): inflates up front exactly the compressed card
+ * chunks `scanPng` reads, then returns a synchronous Inflate that serves those results. The first scan only
+ * records requests, so the chunk rules, limits and first-occurrence choice stay in one place.
+ */
+export async function prefetchInflate(bytes:Uint8Array,inflate:AsyncInflate):Promise<Inflate>{
+  const key=(chunk:Uint8Array)=>chunk.byteOffset+':'+chunk.byteLength
+  const wanted:{chunk:Uint8Array;limit:number}[]=[]
+  try{scanPng(bytes,(chunk,limit)=>{wanted.push({chunk,limit});throw Error('deferred')})}catch{/* decodeCard reports it */}
+  const done=new Map<string,Uint8Array|null>()
+  for(const {chunk,limit} of wanted){
+    try{done.set(key(chunk),await inflate(chunk,limit))}catch{done.set(key(chunk),null)}
+  }
+  return (chunk,limit)=>{
+    const result=done.get(key(chunk))
+    ensure(result&&result.length<=limit,'card-png-metadata')
+    return result
+  }
+}
 export function strictBase64(text:string):Uint8Array {
   ensure(text.length>0&&text.length%4===0&&/^[A-Za-z0-9+/]*={0,2}$/.test(text),'card-base64')
   const raw=atob(text)

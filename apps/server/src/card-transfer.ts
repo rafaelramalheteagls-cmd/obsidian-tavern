@@ -1,5 +1,5 @@
 import {randomUUID,byteLength,utf8} from './web.ts'
-import {attachCard,decodeCard,projectCard} from '@tavern/compatibility'
+import {attachCard,decodeCard,prefetchInflate,projectCard,type AsyncInflate} from '@tavern/compatibility'
 import {characterRecordLimit,cardTicket,characterFields,characterTags,confirmCardImport,reviewCardExport,
   type CardExportPreview,type CardImportPreview,type CharacterFields} from '@tavern/contracts'
 import {sha256Hex,ensure,type CardSource} from '@tavern/core'
@@ -16,7 +16,9 @@ export class CardTransfer {
   constructor(private library:CharacterLibraryService,private assets:CharacterAssets,
     private referenced:(id:string)=>boolean,private now=Date.now,private lore?:LorebookStudio|null,
     /** zlib inflate for compressed PNG text chunks. Without it, compressed card chunks are not read. */
-    private inflate?:(bytes:Uint8Array,limit:number)=>Uint8Array){}
+    private inflate?:(bytes:Uint8Array,limit:number)=>Uint8Array,
+    /** Asynchronous inflate, used when there is no synchronous one (Android WebView). */
+    private inflateAsync?:AsyncInflate){}
 
   private cache<T extends {expires:number}>(map:Map<string,T>,owner:string,value:T){
     for(const [key,item] of map)if(item.expires<=this.now())map.delete(key)
@@ -31,7 +33,8 @@ export class CardTransfer {
 
   async preview(owner:string,input:Uint8Array,fallback=false):Promise<CardImportPreview>{
     this.imports.delete(owner)
-    const decoded=decodeCard(input,fallback,this.inflate)
+    const inflate=this.inflate??(this.inflateAsync?await prefetchInflate(input,this.inflateAsync):undefined)
+    const decoded=decodeCard(input,fallback,inflate)
     const fields=characterFields.parse(decoded.fields)
     const tags=[...new Map(characterTags.parse(decoded.tags).map(tag=>[tag.toLowerCase(),tag])).values()]
     const digest=sha256Hex(input)

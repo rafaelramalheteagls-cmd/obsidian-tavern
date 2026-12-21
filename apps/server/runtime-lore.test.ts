@@ -247,3 +247,34 @@ test('a plain reply past the search bound keeps the next turn going and only ski
   // A short message after it still activates lore.
   expect(preview('signal').inspection.runtimeLore?.decisions[0]?.final).toBe('included')
 })
+
+test('lore placed around the examples is budgeted as lore, not as example dialogue',()=>{
+  const {repo,app,id:session,bind,guard,binding,gateway}=fixture()
+  bind();bind(true)
+  const preset=literalPreset(),library=new PresetLibrary(repo)
+  library.save('Budget',preset)
+  library.bindSession(session,binding().revision,{preset:preset.preset,revision:preset.id,strategy:'native',order:'main'})
+  const command={key:randomUUID(),configuration:binding().revision,guard:guard(),mode:'normal' as const,text:'signal'}
+  const settings=gatewaySettings(gateway)
+  const budget=(priorities:('lorebook'|'examples')[])=>({...strictBudget,policy:{...strictBudget.policy,kind:'adaptive' as const,priorities}})
+  const run=(priorities:('lorebook'|'examples')[],inputCeiling?:number)=>prepareGeneration(app,owner,command,
+    {...settings,budgetConfig:budget(priorities),...(inputCeiling===undefined?{}:{inputCeiling})}).inspection
+  type Removed={id:string;category:string;reason:string}
+  const removed=(plan:ReturnType<typeof run>)=>(plan as {ledger?:{removed:Removed[]}}).ledger?.removed??[]
+  const full=run(['lorebook'])
+  const trace=full.trace as {id:string;source?:string;module?:string;reason:string}[]
+  const row=trace.find(item=>item.source==='dialogueExamples'&&item.id!=='context/dialogueExamples'&&!item.module)!
+  expect(row.reason).toBe('included')
+  // Lower the ceiling until the compiled budget has to cut the entry (the lore planner admits it first).
+  let cut
+  for(let ceiling=full.budget.input-1;ceiling>0&&!cut;ceiling-=10){
+    const plan=run(['lorebook'],ceiling)
+    if(plan.runtimeLore?.decisions.find(item=>item.placement?.position==='examples-start')?.final==='budget-excluded')break
+    cut={lore:plan,examples:run(['examples'],ceiling)}
+    if(!removed(plan).some(item=>item.id===row.id))cut=undefined
+  }
+  expect(cut).toBeDefined()
+  // Cutting lore first removes it as lore; cutting example dialogue first never takes it.
+  expect(removed(cut!.lore).find(item=>item.id===row.id)).toMatchObject({category:'lorebook',reason:'optional-lorebook'})
+  expect(removed(cut!.examples).some(item=>item.id===row.id)).toBe(false)
+})

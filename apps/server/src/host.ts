@@ -58,6 +58,8 @@ export type HostPlatform={
   indexes?:IndexFiles|undefined
   /** zlib inflate for compressed PNG card chunks; without it those chunks are not read. */
   inflate?:((bytes:Uint8Array,limit:number)=>Uint8Array)|undefined
+  /** Asynchronous zlib inflate, for hosts without a synchronous one (Android); bounded by `limit`. */
+  inflateAsync?:((bytes:Uint8Array,limit:number)=>Promise<Uint8Array>)|undefined
 }
 export type HostOptions={gateway?:Gateway;tokenizers?:readonly LocalTokenizer[];welcome?:boolean}
 /** POST routes that end a pending grammar review before they run. */
@@ -73,7 +75,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   const usedAsset=(id:string)=>!!(library?.usesAsset(id)||personas?.usesAsset(id)||
     Object.values(repo.read().campaigns).some(campaign=>campaign.cover===id))
   const lorebooks=LorebookStudio.open(repo)
-  const cards=assets&&library?new CardTransfer(library,assets,usedAsset,Date.now,lorebooks,platform.inflate):null
+  const cards=assets&&library?new CardTransfer(library,assets,usedAsset,Date.now,lorebooks,platform.inflate,platform.inflateAsync):null
   const engine=repo.readPresets&&repo.writePresets?new EngineManager(repo,Date.now,regexSandbox):null
   recover(repo)
   const initial=repo.read()

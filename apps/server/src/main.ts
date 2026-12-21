@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { SqliteRepository, restore } from '@tavern/database'
 import { openLocal } from './http.ts'
+import { backupWithSettings,restoreSettings } from './backup-files.ts'
 
 import { practiceRoot } from './practice.ts'
 import { phaseThreePractice } from './phase-three-practice.ts'
@@ -22,11 +23,15 @@ if(command==='prepare-practice'){
   console.log('Synthetic Phase 3 practice ready in demo mode. Launch with tavern.cmd start phase3-practice.')
 } else if(command==='restore' && path) {
   restore(resolve(path),db)
-  console.log('Restored and verified in a new data root.')
+  const settings=restoreSettings(resolve(path),root)
+  console.log('Restored and verified in a new data root.'+(settings.length?' Settings restored: '+settings.join(', ')+'.':''))
 } else if (command==='backup' && path) {
   if(!existsSync(db)) throw Error('Backup requires an existing stories.sqlite')
   const repo=new SqliteRepository(db,undefined,true)
-  try { repo.backup(resolve(path)); console.log('Backup verified.') } finally { repo.close() }
+  try {
+    const settings=backupWithSettings(root,resolve(path),destination=>repo.backup(destination))
+    console.log('Backup verified.'+(settings.length?' Settings saved beside it: '+settings.join(', ')+'.':''))
+  } finally { repo.close() }
 } else if (!command || ((command==='open'||command==='practice'||command==='phase3-practice') && process.platform==='win32')) {
   const host=await openLocal(new SqliteRepository(db,undefined,true),undefined,true,root,()=>console.log('Local browser paired.'),[],{welcome:true})
   console.log('Tavern is listening on '+host.origin+' · Ctrl+C to stop')
