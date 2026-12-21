@@ -8,7 +8,7 @@ import {MemoryRepository,SqliteRepository} from '@tavern/database'
 import {v2Fixture,v3Fixture} from '../../test/fixtures/card-fixtures.ts'
 import {LorebookStudio} from './src/lorebooks.ts'
 import {CardTransfer} from './src/card-transfer.ts'
-import {CharacterAssets} from './src/character-assets.ts'
+import {desktopAssets} from './src/desktop-asset-files.ts'
 import {CharacterLibraryService} from './src/characters.ts'
 import {Narrative} from './src/index.ts'
 import {plan} from './src/planner.ts'
@@ -131,7 +131,7 @@ test('refuses malformed, ambiguous, oversized or unsafe card data',async()=>{
 test('import preview is inert, revision update and duplicate creation are explicit, and export is scoped',async()=>{
   const dir=root(),path=join(dir,'cards.sqlite')
   let repo=new SqliteRepository(path)
-  const assets=new CharacterAssets(dir),library=new CharacterLibraryService(repo,id=>assets.has(id))
+  const assets=desktopAssets(dir),library=new CharacterLibraryService(repo,id=>assets.has(id))
   let time=1
   const transfer=new CardTransfer(library,assets,id=>library.usesAsset(id),()=>time)
   const input=cardPng(await png(),'chara',v2Fixture())
@@ -229,7 +229,7 @@ test('V1 and incomplete V3 normalize without changing authored text or accepting
 test('large community cards keep embedded entries on one revision and reject invalid books before writes',async()=>{
   const dir=root(),repo=new SqliteRepository(join(dir,'isolated.sqlite'))
   try{
-    const assets=new CharacterAssets(dir),library=new CharacterLibraryService(repo,id=>assets.has(id))
+    const assets=desktopAssets(dir),library=new CharacterLibraryService(repo,id=>assets.has(id))
     const transfer=new CardTransfer(library,assets,id=>library.usesAsset(id)),studio=new LorebookStudio(repo)
     const item={...v2Fixture().data.character_book.entries[0],position:1,extensions:{role:null,vendor:0}}
     const data={name:'Sky',description:'🌊'.repeat(9000),alternate_greetings:Array(95).fill('x'.repeat(12000)),
@@ -256,7 +256,7 @@ test('large community cards keep embedded entries on one revision and reject inv
 })
 
 test('server decodes bounded zTXt and international text and keeps first matching PNG chunk',async()=>{
-  const image=await png(),dir=root(),assets=new CharacterAssets(dir)
+  const image=await png(),dir=root(),assets=desktopAssets(dir)
   const transfer=new CardTransfer(new CharacterLibraryService(new MemoryRepository(),()=>false),assets,()=>false)
   function embedded(type:string,header:number[],body:Buffer){
     const data=Buffer.concat([Buffer.from(type+'ccv3\0'),Buffer.from(header),body])
@@ -289,7 +289,7 @@ test('keyed embedded entries keep wire order and identity, including a single le
 })
 
 test('a failed library write leaves no card, extracted book or newly stored avatar',async()=>{
-  const dir=root(),repo=new MemoryRepository(),assets=new CharacterAssets(dir)
+  const dir=root(),repo=new MemoryRepository(),assets=desktopAssets(dir)
   const library=new CharacterLibraryService(repo,id=>assets.has(id),Date.now,()=>{throw Error('synthetic failure')})
   const transfer=new CardTransfer(library,assets,id=>library.usesAsset(id))
   const preview=await transfer.preview('owner',cardPng(await png(),'ccv3',v3Fixture()))

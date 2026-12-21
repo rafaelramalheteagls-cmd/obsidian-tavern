@@ -6,7 +6,7 @@ import {MemoryRepository,SqliteRepository} from '@tavern/database'
 import {v2Fixture} from '../../test/fixtures/card-fixtures.ts'
 import {LorebookStudio} from './src/lorebooks.ts'
 import {CardTransfer} from './src/card-transfer.ts'
-import {CharacterAssets} from './src/character-assets.ts'
+import {desktopAssets} from './src/desktop-asset-files.ts'
 import {CharacterLibraryService} from './src/characters.ts'
 import {Narrative} from './src/index.ts'
 
@@ -17,7 +17,7 @@ function setup(kind:'memory'|'sqlite'='memory'){
   let armed=false
   const fault=(stage:string)=>{if(armed&&stage==='beforeCommit')throw Error('injected-fault')}
   const repo=kind==='memory'?new MemoryRepository(fault):new SqliteRepository(join(dir,'main.sqlite'),fault)
-  const assets=new CharacterAssets(dir),library=new CharacterLibraryService(repo,id=>assets.has(id))
+  const assets=desktopAssets(dir),library=new CharacterLibraryService(repo,id=>assets.has(id))
   const studio=new LorebookStudio(repo)
   const transfer=new CardTransfer(library,assets,id=>library.usesAsset(id),Date.now,studio)
   const pins=(id:string)=>repo.readLibrary().characterRevisions[repo.readLibrary().characters[id]!.revision]!.lorebooks

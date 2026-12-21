@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {type CharacterFields} from '../../packages/contracts/src/index.ts'
 import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
-import {CharacterAssets} from '../../apps/server/src/character-assets.ts'
+import {desktopAssets} from '../../apps/server/src/desktop-asset-files.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
@@ -17,7 +17,7 @@ test('character library, editor, historical revisions and pinned chronicles in t
   page.setDefaultTimeout(6500)
   const root=mkdtempSync(join(tmpdir(),'tavern-characters-'))
   const repo=new SqliteRepository(join(root,'stories.sqlite'),undefined,true)
-  const assets=new CharacterAssets(root)
+  const assets=desktopAssets(root)
   const library=new CharacterLibraryService(repo,id=>assets.has(id))
   const host=await openLocal(repo,undefined,true,root)
   const button=(name:string)=>page.getByRole('button',{name,exact:true})

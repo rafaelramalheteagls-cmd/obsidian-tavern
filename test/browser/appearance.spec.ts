@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
-import {CharacterAssets} from '../../apps/server/src/character-assets.ts'
+import {desktopAssets} from '../../apps/server/src/desktop-asset-files.ts'
 import {ChronicleService} from '../../apps/server/src/chronicles.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 import {PersonaService} from '../../apps/server/src/personas.ts'
@@ -25,7 +25,7 @@ test('previews appearance, restores legacy layout and exercises all workspace ro
   writeFileSync(settings,JSON.stringify(old))
   const repo=new SqliteRepository(db,undefined,true)
   const clock=()=>Date.UTC(2026,11,10,12)
-  const assets=new CharacterAssets(root)
+  const assets=desktopAssets(root)
   let host=await openLocal(repo,undefined,true,root)
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   const route=(name:string)=>page.getByRole('link',{name,exact:true})
