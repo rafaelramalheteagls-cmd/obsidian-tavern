@@ -291,3 +291,13 @@ describe('native transport',()=>{
     expect(open.calls.filter(c=>c.method==='cancel')).toHaveLength(1)
   })
 })
+
+describe('native bridge logging',()=>{
+  // Capacitor logs every plugin call with its arguments in debug builds, which would put provider
+  // keys (the Authorization header of a request) into the system log.
+  test('is off in every build',async()=>{
+    const {readFileSync}=await import('node:fs')
+    const config=JSON.parse(readFileSync(new URL('./capacitor.config.json',import.meta.url),'utf8')) as {loggingBehavior?:string}
+    expect(config.loggingBehavior).toBe('none')
+  })
+})

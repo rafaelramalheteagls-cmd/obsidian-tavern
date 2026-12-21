@@ -2,6 +2,7 @@
   "appId": "dev.obsidiantavern.app",
   "appName": "Obsidian Tavern",
   "webDir": "dist",
+  "loggingBehavior": "none",
   "server": {
     "androidScheme": "https"
   },
