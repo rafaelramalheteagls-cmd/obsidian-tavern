@@ -4,6 +4,16 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { move, snapshot, type Repository, type State } from '@tavern/core'
 import { MemoryRepository, SqliteRepository, recover, restore, type Fault } from './src/index.ts'
+import { SqlRepository, type SqlDatabase } from './src/repository.ts'
+
+// Only the SqlDatabase surface, as the Android WASM adapter will provide it.
+function portable(path:string):SqlDatabase{
+  const db=new DatabaseSync(path,{enableForeignKeyConstraints:true})
+  return {exec:sql=>{db.exec(sql)},close:()=>db.close(),prepare(sql){
+    const statement=db.prepare(sql)
+    return {run:(...p)=>({changes:statement.run(...p).changes}),get:(...p)=>statement.get(...p),all:(...p)=>statement.all(...p)}
+  }}
+}
 
 const file = () => join(process.env.TAVERN_TEST_ROOT!, randomUUID()+'.sqlite')
 const root = { branch:'main', head:'root', epoch:0 }
@@ -27,8 +37,9 @@ function publish(s: State) {
   move(s,root,'a')
   return 'a'
 }
-for (const kind of ['memory','sqlite']) describe('T03 '+kind, () => {
-  const make = (fault?:Fault):Repository => kind === 'memory' ? new MemoryRepository(fault) : new SqliteRepository(file(),fault)
+for (const kind of ['memory','sqlite','portable']) describe('T03 '+kind, () => {
+  const make = (fault?:Fault):Repository => kind === 'memory' ? new MemoryRepository(fault) :
+    kind === 'portable' ? new SqlRepository(portable(file()),fault) : new SqliteRepository(file(),fault)
   test('atomic receipt, revision, job, snapshot and epoch', () => {
     const repo = make()
     repo.write(seed)

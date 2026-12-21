@@ -1,17 +1,17 @@
-import type {DatabaseSync} from 'node:sqlite'
+import type {SqlDatabase} from './sql.ts'
 import {emptyLibrary,ensure,type LibraryState} from '@tavern/core'
 
 const tables=Object.keys(emptyLibrary()) as (keyof LibraryState)[]
-export function migrateLibrary(db:DatabaseSync){
+export function migrateLibrary(db:SqlDatabase){
   for(const table of tables){
     db.exec('CREATE TABLE '+table+'(id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))) STRICT')
   }
 }
-export function readRecords<T>(db:DatabaseSync,table:string):Record<string,T>{
+export function readRecords<T>(db:SqlDatabase,table:string):Record<string,T>{
   return Object.fromEntries(db.prepare('SELECT id,data FROM '+table).all()
     .map(row=>[row.id,JSON.parse(String(row.data)) as T]))
 }
-export function saveRecords<T>(db:DatabaseSync,table:string,before:Record<string,T>,after:Record<string,T>){
+export function saveRecords<T>(db:SqlDatabase,table:string,before:Record<string,T>,after:Record<string,T>){
   for(const [id,value] of Object.entries(after)){
     const data=JSON.stringify(value)
     const prior=before[id]
@@ -27,7 +27,7 @@ export function validateRecords<T extends {id:string}>(before:Record<string,T>,a
   for(const [id,record] of Object.entries(after))ensure(record.id===id,'invalid-library-id')
 }
 
-export function loadLibrary(db:DatabaseSync):LibraryState {
+export function loadLibrary(db:SqlDatabase):LibraryState {
   const state=emptyLibrary()
   for(const table of tables){
     Object.assign(state,{[table]:readRecords(db,table)})
@@ -52,7 +52,7 @@ export function validateLibrary(old:LibraryState,state:LibraryState){
       prior?.character===revision.character&&revision.number===prior.number+1,'invalid-character-lineage')
   }
 }
-export function writeLibrary(db:DatabaseSync,old:LibraryState,state:LibraryState){
+export function writeLibrary(db:SqlDatabase,old:LibraryState,state:LibraryState){
   validateLibrary(old,state)
   saveRecords(db,'characters',old.characters,state.characters)
   saveRecords(db,'characterRevisions',old.characterRevisions,state.characterRevisions)

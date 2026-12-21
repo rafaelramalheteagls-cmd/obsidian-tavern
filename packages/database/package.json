@@ -2,7 +2,10 @@
   "name": "@tavern/database",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./portable": "./src/repository.ts"
+  },
   "dependencies": {
     "@tavern/core": "workspace:*"
   }

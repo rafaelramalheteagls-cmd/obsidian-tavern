@@ -1,9 +1,9 @@
-import type {DatabaseSync,SQLOutputValue} from 'node:sqlite'
+import type {SqlDatabase,SqlValue} from './sql.ts'
 import {emptyState,ensure,guardOf,type CharacterRevision,type MemoryWindow,type Revision,type State} from '@tavern/core'
 
 type Table='branches'|'sessions'|'sessionConfigurations'|'revisions'|'attempts'|'candidates'|'characterRevisions'
 type RecordFor<T extends Table>=T extends keyof State?State[T][string]:CharacterRevision
-function reader(db:DatabaseSync){
+function reader(db:SqlDatabase){
   const queries={branches:db.prepare('SELECT data FROM branches WHERE id=?'),sessions:db.prepare('SELECT data FROM sessions WHERE id=?'),
     sessionConfigurations:db.prepare('SELECT data FROM sessionConfigurations WHERE id=?'),revisions:db.prepare('SELECT data FROM revisions WHERE id=?'),
     attempts:db.prepare('SELECT data FROM attempts WHERE id=?'),candidates:db.prepare('SELECT data FROM candidates WHERE id=?'),
@@ -14,7 +14,7 @@ function reader(db:DatabaseSync){
   }
 }
 
-export function readMemoryHead(db:DatabaseSync,branch:string){
+export function readMemoryHead(db:SqlDatabase,branch:string){
   const row=db.prepare(`SELECT b.data AS branch, json_extract(s.data,'$.configuration') AS configuration
     FROM branches b JOIN sessions s ON s.id=json_extract(b.data,'$.story') WHERE b.id=?`).get(branch)
   if(!row)return
@@ -24,7 +24,7 @@ export function readMemoryHead(db:DatabaseSync,branch:string){
 
 // Production storage is JSON rows keyed by immutable IDs. Select only a bounded ancestry,
 // with no schema change or scan of candidates belonging to other branches/sessions.
-export function readMemoryWindow(db:DatabaseSync,branch:string,limit:number):MemoryWindow{
+export function readMemoryWindow(db:SqlDatabase,branch:string,limit:number):MemoryWindow{
   ensure(Number.isSafeInteger(limit)&&limit>0&&limit<=256,'invalid-memory-limit')
   db.exec('BEGIN')
   try{
@@ -76,7 +76,7 @@ export function readMemoryWindow(db:DatabaseSync,branch:string,limit:number):Mem
 
 // Metadata only: no narrative/candidate body is returned to the catalog. Each
 // page is taken from one canonical read transaction and has its own context check.
-export function readMemoryReferences(db:DatabaseSync, branch:string, cursor:string, stop:string|null){
+export function readMemoryReferences(db:SqlDatabase, branch:string, cursor:string, stop:string|null){
   db.exec('BEGIN')
   try{
     const head=readMemoryHead(db,branch)
@@ -100,7 +100,7 @@ export function readMemoryReferences(db:DatabaseSync, branch:string, cursor:stri
     const visited:string[]=[]
     let next:string|null=cursor
     for(let i=0;next!==null&&next!==stop&&i<128;i++){
-      const r:Record<string,SQLOutputValue>|undefined=revision.get(next)
+      const r:Record<string,SqlValue>|undefined=revision.get(next)
       ensure(r?.story===head.story,'invalid-lineage')
       visited.push(next)
       next=r.parent===null?null:String(r.parent)
