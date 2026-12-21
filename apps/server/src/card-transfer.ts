@@ -1,21 +1,22 @@
-import {inflateSync} from 'node:zlib'
-import {createHash,randomUUID} from 'node:crypto'
+import {randomUUID,byteLength,utf8} from './web.ts'
 import {attachCard,decodeCard,projectCard} from '@tavern/compatibility'
 import {characterRecordLimit,cardTicket,characterFields,characterTags,confirmCardImport,reviewCardExport,
   type CardExportPreview,type CardImportPreview,type CharacterFields} from '@tavern/contracts'
-import {ensure,type CardSource} from '@tavern/core'
+import {sha256Hex,ensure,type CardSource} from '@tavern/core'
 import type {CharacterAssets} from './character-assets.ts'
 import type {CharacterLibraryService} from './characters.ts'
 import {embeddedLore,type EmbeddedLore,type LorebookStudio} from './lorebooks.ts'
 
 const lifetime=5*60*1000
-type StagedImport={preview:CardImportPreview;expires:number;fields:CharacterFields;tags:string[];source:CardSource;image?:Buffer;lore?:EmbeddedLore}
-type StagedExport={preview:CardExportPreview;expires:number;body:Buffer;type:string}
+type StagedImport={preview:CardImportPreview;expires:number;fields:CharacterFields;tags:string[];source:CardSource;image?:Uint8Array;lore?:EmbeddedLore}
+type StagedExport={preview:CardExportPreview;expires:number;body:Uint8Array;type:string}
 export class CardTransfer {
   private imports=new Map<string,StagedImport>()
   private exports=new Map<string,StagedExport>()
   constructor(private library:CharacterLibraryService,private assets:CharacterAssets,
-    private referenced:(id:string)=>boolean,private now=Date.now,private lore?:LorebookStudio|null){}
+    private referenced:(id:string)=>boolean,private now=Date.now,private lore?:LorebookStudio|null,
+    /** zlib inflate for compressed PNG text chunks. Without it, compressed card chunks are not read. */
+    private inflate?:(bytes:Uint8Array,limit:number)=>Uint8Array){}
 
   private cache<T extends {expires:number}>(map:Map<string,T>,owner:string,value:T){
     for(const [key,item] of map)if(item.expires<=this.now())map.delete(key)
@@ -28,21 +29,21 @@ export class CardTransfer {
     return current
   }
 
-  async preview(owner:string,input:Buffer,fallback=false):Promise<CardImportPreview>{
+  async preview(owner:string,input:Uint8Array,fallback=false):Promise<CardImportPreview>{
     this.imports.delete(owner)
-    const decoded=decodeCard(input,fallback,(data,maxOutputLength)=>inflateSync(data,{maxOutputLength}))
+    const decoded=decodeCard(input,fallback,this.inflate)
     const fields=characterFields.parse(decoded.fields)
     const tags=[...new Map(characterTags.parse(decoded.tags).map(tag=>[tag.toLowerCase(),tag])).values()]
-    const digest=createHash('sha256').update(input).digest('hex')
+    const digest=sha256Hex(input)
     const warnings=[...decoded.warnings,'imported-behavior-inactive']
     if((['name','creator','characterVersion'] as const).some(key=>fields[key]!==decoded.fields[key])||
       JSON.stringify(decoded.tags)!==JSON.stringify(tags))
       warnings.push('fields-normalized')
     const {format,origin,container,outer,extra}=decoded
     const source={digest,format,origin,container,outer,extra,warnings}
-    ensure(Buffer.byteLength(JSON.stringify(fields),'utf8')<=characterRecordLimit&&
-      Buffer.byteLength(JSON.stringify({fields,source}),'utf8')<=2*characterRecordLimit,'character-too-large')
-    const image=decoded.image?await this.assets.normalize(Buffer.from(decoded.image)):undefined
+    ensure(byteLength(JSON.stringify(fields))<=characterRecordLimit&&
+      byteLength(JSON.stringify({fields,source}))<=2*characterRecordLimit,'character-too-large')
+    const image=decoded.image?await this.assets.normalize(decoded.image):undefined
     const duplicates=this.library.matchesCard(fields.name,digest)
     // Embedded books stay inert data; association is offered only when they decode for the Studio.
     let lore:EmbeddedLore|undefined
@@ -101,9 +102,9 @@ export class CardTransfer {
     const fields=card.revision.fields
     const png=request.target.endsWith('-png')
     const projection=projectCard(fields,card.character.tags,card.revision.source,request.target)
-    let body=Buffer.from(projection.text,'utf8')
+    let body=utf8(projection.text)
     if(png){
-      body=Buffer.from(attachCard(await this.assets.png(fields.avatar),
+      body=(attachCard(await this.assets.png(fields.avatar),
         request.target==='v2-png'?'chara':'ccv3',projection.text))
     }
     const filename='character-'+request.target.replace(/-(png|json)$/,'')+(png?'.png':'.json')

@@ -21,6 +21,8 @@ export function inspect(file, source, declared) {
       if (name==='web'&&['@tavern/contracts/omp','@tavern/contracts/writing'].includes(spec)&&Object.hasOwn(declared,'@tavern/contracts')) return
       // The Node transport is a desktop adapter: only the server may pick it.
       if (name==='server'&&spec==='@tavern/provider-gateway/node'&&Object.hasOwn(declared,'@tavern/provider-gateway')) return
+      // The portable repository entry has no node:sqlite; shared host code imports it instead of the main entry.
+      if (name==='server'&&spec==='@tavern/database/portable'&&Object.hasOwn(declared,'@tavern/database')) return
       if (!allowed.test(spec.slice(8)) || !Object.hasOwn(declared, spec)) deny()
     } else if (!(spec.startsWith('node:') && ['database','provider-gateway','server'].includes(name)) &&
       (pure || !Object.hasOwn(declared, spec === 'react-dom/client' ? 'react-dom' : spec))) deny()

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import {randomUUID} from './web.ts'
 import type { OwnerAccess } from './access.ts'
 import { directRequest,approval, reviewRequest, type Catalog, type Start, type Review } from '@tavern/contracts'
 import { ensure,type Gateway } from '@tavern/core'

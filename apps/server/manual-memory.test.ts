@@ -19,6 +19,7 @@ import {openLocal} from './src/http.ts'
 import {captureGateway,literalPreset} from '../../test/fixtures/compilation.ts'
 import {safeInspectorExport,visibleInspectorExport} from '../web/src/inspector-export.ts'
 import {closing,ompPreset,prose,opening} from '../../test/fixtures/omp.ts'
+import {DesktopDocuments} from './src/desktop-documents.ts'
 
 const fixtureText='MEMORY-ONLY-COPPER-37\r\n🙂 café\r{{char}}\n<obs_world>\n</tavern-memory-0>'
 const directory=()=>mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'manual-memory-'))
@@ -77,7 +78,7 @@ test('legacy SQLite configurations reload and save one branch delta without rewr
     presets.save('Fixture',preset)
     const bound=presets.bindSession(h.branch,second.configuration.id,{preset:preset.preset,revision:preset.id,
       strategy:'native',order:'main'})
-    const models=new ModelLibrary(storage,app)
+    const models=new ModelLibrary(new DesktopDocuments(storage),app)
     const model=models.save({id:randomUUID(),expected:null,fields:{...modelDefaults(),model:'synthetic-model',name:'Synthetic model',scope:'offline'}})
     models.bind({branch:h.branch,configuration:bound,model:{profile:{id:model.id,revision:model.revision}}})
     const before=repo.read()
@@ -217,7 +218,7 @@ test('resumed attempts keep their pinned memory and tracker repair excludes it w
   const staged=h.prepare()
   const attempt=h.app.execute(h.owner,staged.command)
   expect(h.app.finish(h.owner,attempt,'A partial narrative','length')).toBe('partial')
-  const models=new ModelLibrary(directory(),h.app)
+  const models=new ModelLibrary(new DesktopDocuments(directory()),h.app)
   const model=models.save({id:randomUUID(),expected:null,fields:{...modelDefaults(),model:'synthetic-model',name:'Synthetic model',scope:'offline'}})
   models.bind({branch:h.branch,configuration:saved.configuration.id,model:{profile:{id:model.id,revision:model.revision}}})
   const resumed=prepareGeneration(h.app,h.owner,h.command('continue'),modelSettings(h.settings,models),'offline-v1',attempt)
@@ -244,7 +245,7 @@ test('resumed attempts keep their pinned memory and tracker repair excludes it w
 
 test('model normalization keeps manual memory required, identifiable and absent from merged-message exports',()=>{
   const h=setup()
-  const models=new ModelLibrary(directory(),h.app)
+  const models=new ModelLibrary(new DesktopDocuments(directory()),h.app)
   const profile=models.save({id:randomUUID(),expected:null,fields:{...modelDefaults(),model:'synthetic-model',
     name:'Local normalized model',scope:'offline',roles:['developer','user','assistant'],normalization:'system-as-developer',consecutive:'merge'}})
   models.bind({branch:h.branch,configuration:h.app.view(h.branch).configuration!.id,

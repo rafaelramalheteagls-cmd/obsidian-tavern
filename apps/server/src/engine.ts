@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {randomUUID} from './web.ts'
 import {engineArchive,engineBind,engineConfirm,engineCreate,enginePlan,engineRestore,engineRevision,engineSave,
   type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,type EnginePreview} from '@tavern/contracts'
 import {bindingMatches,ensure,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
@@ -138,7 +138,7 @@ export class EngineManager {
     const historical=this.find({preset:head.id,revision:source}).item
     return this.publish(historical.name??head.name,historical,head,item)
   }
-  stage(owner:string,bytes:Buffer):EngineImport{
+  stage(owner:string,bytes:Uint8Array):EngineImport{
     for(const [key,value] of this.pending)if(value.expires<=this.now())this.pending.delete(key)
     this.pending.delete(owner)
     ensure(this.pending.size<8,'preset-stage-full')

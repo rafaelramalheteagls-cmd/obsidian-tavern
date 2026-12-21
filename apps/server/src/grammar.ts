@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {randomUUID,utf8} from './web.ts'
 import {writingInput,grammarConfirm,grammarCancel,grammarResponse,contextualResponse,learningResponse,blockResponse,
   grammarEdits,grammarRuns,writingBlocks,writingEdits,type GrammarInput,type WritingInput,
   type GrammarReview,type WritingAccounting,type WritingOperation,type WritingOutcome} from '@tavern/contracts'
@@ -38,14 +38,14 @@ const instructions:Record<WritingOperation,string>={
 
 export function parseCorrections(input:GrammarInput,text:string){
   ensure(!/[\uD800-\uDFFF]/u.test(text),'invalid')
-  const data=grammarResponse.parse(readJson(Buffer.from(text),16384))
+  const data=grammarResponse.parse(readJson(utf8(text),16384))
   return grammarEdits(input,data.corrections)
 }
 
 function parseWriting(input:WritingInput,text:string){
   if(input.operation==='writing-grammar')return {edits:parseCorrections(input,text)}
   ensure(!/[\uD800-\uDFFF]/u.test(text),'invalid')
-  const data=readJson(Buffer.from(text),16384)
+  const data=readJson(utf8(text),16384)
   const wholeBlock=input.operation==='writing-natural'||input.operation==='writing-translation'
   const proposals=wholeBlock?blockResponse.parse(data).proposals:input.operation==='writing-learning'?
     learningResponse.parse(data).corrections:contextualResponse.parse(data).corrections

@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {randomUUID,byteLength} from './web.ts'
 import type {AttemptChoice,AttemptInspection,ComparisonRequest,ComparisonResult,Inspection,InspectionDifference,InspectionOptions,InspectorContext} from '@tavern/contracts'
 import {ensure,manualMemoryMetadata,matches,parseOmp,resolveManualMemory,type Attempt,type SessionConfiguration,type State} from '@tavern/core'
 import {resolvePresetPlan,strictBudget} from '@tavern/prompt-engine'
@@ -173,7 +173,7 @@ export class InspectorHistory{
     const {inspection:_content,visibleResponse,...metadata}=entry
     const response=visibleResponse!==undefined?{...metadata,visibleResponse}:metadata
     const combined={...response,inspection}
-    this.cache.set(id,inspection&&Buffer.byteLength(JSON.stringify(combined))<=512*1024?combined:response)
+    this.cache.set(id,inspection&&byteLength(JSON.stringify(combined))<=512*1024?combined:response)
     if(this.cache.size>12)this.cache.delete(this.cache.keys().next().value!)
   }
   private belongs(state:State,branch:string,attempt:Attempt){

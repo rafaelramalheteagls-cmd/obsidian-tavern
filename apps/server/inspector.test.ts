@@ -17,12 +17,13 @@ import {generate} from './src/generation.ts'
 import {captureGateway,literalPreset} from '../../test/fixtures/compilation.ts'
 import {completeOmp,ompPreset} from '../../test/fixtures/omp.ts'
 import {redactCopiedText,safeInspectorExport} from '../../apps/web/src/inspector-export.ts'
+import {DesktopDocuments} from './src/desktop-documents.ts'
 
 const key='0d79ee0e-99a4-4614-a91e-a1e4f675f43b'
 const modelId='8dcfec7a-28a7-46e7-8a87-a2f47f92eb24'
 const connection='161678ae-cf88-4113-87b9-079536ba9eec'
 function fixture(root:string,preset=literalPreset()){
-  const repo=new MemoryRepository(),app=new Narrative(repo,()=>42),library=new PresetLibrary(repo),models=new ModelLibrary(root,app)
+  const repo=new MemoryRepository(),app=new Narrative(repo,()=>42),library=new PresetLibrary(repo),models=new ModelLibrary(new DesktopDocuments(root),app)
   const branch=app.execute('owner',{op:'create',key:'story',title:'Synthetic inspector'})
   library.save('Inspector fixture',preset)
   const bind=(revision=preset.id)=>library.bindSession(branch,app.view(branch).configuration!.id,

@@ -18,6 +18,7 @@ import {ModelLibrary,modelSettings} from './src/models.ts'
 import {prepareGeneration} from './src/prepare-generation.ts'
 import {gatewaySettings} from './src/bound-planner.ts'
 import {protocolFixture} from '../../test/fixtures/protocols.ts'
+import {DesktopDocuments} from './src/desktop-documents.ts'
 
 const root=()=>mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'chronicles-'))
 
@@ -30,7 +31,7 @@ test('new sessions pin the chosen RP default for all modes, with an explicit pre
     library.save('Synthetic roleplay',preset)
     const older=app.createSession('owner',{key:'before',title:'Before default'})
     const binding={preset:preset.preset,revision:preset.id,order:'second',strategy:'compatibility'} as const
-    const gateway=new FakeGateway(),models=new ModelLibrary(storage,app)
+    const gateway=new FakeGateway(),models=new ModelLibrary(new DesktopDocuments(storage),app)
     const saved=models.save({id:randomUUID(),expected:null,fields:{...modelDefaults(),model:'river-demo',name:'Synthetic model',
       scope:'offline',context:8192,maxOutput:1024,streaming:true}})
     const model={profile:{id:saved.id,revision:saved.revision},output:256}

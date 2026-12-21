@@ -15,6 +15,7 @@ import {PresetLibrary} from './src/presets.ts'
 import {protocolFixture} from '../../test/fixtures/protocols.ts'
 import {captureGateway} from '../../test/fixtures/compilation.ts'
 import {compileBound,strictBudget} from '@tavern/prompt-engine'
+import {DesktopDocuments} from './src/desktop-documents.ts'
 
 const modelId='34db7d26-f761-4fe2-8aa9-95087083817f'
 const connectionId='4b9bb579-f025-4d10-84fd-d1db247ecd4d'
@@ -23,7 +24,7 @@ function harness(work:(input:ReturnType<typeof context>)=>Promise<void>|void){
   return Promise.resolve().then(()=>work(context(root))).finally(()=>rmSync(root,{recursive:true,force:true}))
 }
 function context(root:string){
-  const repo=new MemoryRepository(),app=new Narrative(repo,()=>10),models=new ModelLibrary(root,app)
+  const repo=new MemoryRepository(),app=new Narrative(repo,()=>10),models=new ModelLibrary(new DesktopDocuments(root),app)
   const branch=app.execute('owner',{op:'create',key:'model-test',title:'Model budget train'})
   const active=()=>app.view(branch).configuration!
   const bind=(model:unknown)=>models.bind({branch,configuration:active().id,model})

@@ -12,6 +12,7 @@ import {openLocal} from '../../apps/server/src/http.ts'
 import {closing,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {DesktopDocuments} from '../../apps/server/src/desktop-documents.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
@@ -21,7 +22,7 @@ test('inspects exact artifacts, compares locally, and exports bounded evidence i
   page.setDefaultTimeout(7000)
   const root=mkdtempSync(join(tmpdir(),'tavern-inspector-'))
   const repo=new SqliteRepository(join(root,'offline.sqlite'))
-  const story=new Narrative(repo,()=>42),presets=new PresetLibrary(repo),models=new ModelLibrary(root,story)
+  const story=new Narrative(repo,()=>42),presets=new PresetLibrary(repo),models=new ModelLibrary(new DesktopDocuments(root),story)
   const base=ompPreset()
   const tone=base.modules.find(item=>item.id==='obs-O02')!
   const styles=[

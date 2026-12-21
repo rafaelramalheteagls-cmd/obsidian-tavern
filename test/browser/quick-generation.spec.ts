@@ -19,6 +19,7 @@ import {literalPreset} from '../fixtures/compilation.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
+import {DesktopDocuments} from '../../apps/server/src/desktop-documents.ts'
 
 const hostname='generation.example.invalid'
 const syntheticAddress='8.8.8.8'
@@ -84,7 +85,7 @@ const test=browserTest.extend<{fixture:Fixture}>({
       temperature:0.725,top_p:0.8125,frequency_penalty:0,presence_penalty:1.2,reasoning_effort:'low',custom:{min_p:0}}
     const other:Connection={...profile,id:randomUUID(),name:'Quiet Anchorage',supported:[],custom:{},maxOutput:600}
     profiles.save(profile);profiles.save(other);profiles.select(profile.id)
-    const models=new ModelLibrary(root,story)
+    const models=new ModelLibrary(new DesktopDocuments(root),story)
     const library=new PresetLibrary(repo)
     const calls:Captured[]=[]
     let held=false

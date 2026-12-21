@@ -9,6 +9,7 @@ import {v2Fixture,v3Fixture} from '../../test/fixtures/card-fixtures.ts'
 import {LorebookStudio} from './src/lorebooks.ts'
 import {CardTransfer} from './src/card-transfer.ts'
 import {desktopAssets} from './src/desktop-asset-files.ts'
+import {nodeInflate} from './src/desktop-platform.ts'
 import {CharacterLibraryService} from './src/characters.ts'
 import {Narrative} from './src/index.ts'
 import {plan} from './src/planner.ts'
@@ -257,7 +258,7 @@ test('large community cards keep embedded entries on one revision and reject inv
 
 test('server decodes bounded zTXt and international text and keeps first matching PNG chunk',async()=>{
   const image=await png(),dir=root(),assets=desktopAssets(dir)
-  const transfer=new CardTransfer(new CharacterLibraryService(new MemoryRepository(),()=>false),assets,()=>false)
+  const transfer=new CardTransfer(new CharacterLibraryService(new MemoryRepository(),()=>false),assets,()=>false,Date.now,null,nodeInflate)
   function embedded(type:string,header:number[],body:Buffer){
     const data=Buffer.concat([Buffer.from(type+'ccv3\0'),Buffer.from(header),body])
     const size=Buffer.alloc(4),crc=Buffer.alloc(4)
