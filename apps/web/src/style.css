@@ -329,7 +329,8 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
   .shell .inner{width:min(var(--story-width),calc(100% - 32px))}
 }
 @media(max-width:760px){
-  .shell[data-font-size="default"]{--narrative-size:17px}
+  .shell[data-font-size="default"]{--narrative-size:15px}.shell[data-line-height="default"]{--narrative-line-height:1.5}.shell[data-line-height="compact"]{--narrative-line-height:1.35}.shell[data-font-size="small"]{--narrative-size:14px}
+  .shell[data-font-size="large"]{--narrative-size:18px}.shell[data-font-size="extra-large"]{--narrative-size:21px}
   .workspace header,.connections header{padding-inline:8px;gap:4px}
   .workspaceControls{gap:1px}
   .workspace header button,.connections header button{padding:5px;min-height:44px;min-width:38px}
@@ -791,4 +792,18 @@ dialog.writingModal{width:min(790px,96vw);max-height:94dvh;overscroll-behavior:c
   .composerRow:has(.writingOpen) .draft svg{display:none}
   .composerRow .writingOpen{padding:5px 7px}
   .composerRow .writingOpen+.writingOpen{order:1;width:100%}
+}
+
+/* Phones: about the density of SillyTavern on Android. The system font scale still applies on top of these sizes. */
+@media(max-width:760px){
+  .shell{font-size:13px}
+  .workspace header{min-height:48px}
+  .workspace header h1{font-size:15px}
+  .tavernToolStrip{padding:4px 8px;gap:4px}
+  .tavernToolStrip .modePill,.toolButton{min-height:40px;padding:5px 8px;font-size:12px}
+  /* Tools show only their icon; the label stays as the accessible name. */
+  .tavernToolStrip .toolButton:not(.quickProfileTrigger){min-width:40px;position:relative}
+  .tavernToolStrip .toolButton:not(.quickProfileTrigger)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .composer textarea{font-size:15px}
+  .scene h2{font-size:24px}
 }

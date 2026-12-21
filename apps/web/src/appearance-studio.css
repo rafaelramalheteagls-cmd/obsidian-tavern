@@ -74,7 +74,8 @@ dialog.inkStudio{
   .inkScroll{padding:12px 14px}
   .inkScroll fieldset{gap:9px}
   .inkSampleHead{padding:5px 14px;font-size:12px;border-top:1px solid var(--edge)}
-  .inkSample[data-font-size=default]{--narrative-size:17px}
+  .inkSample[data-font-size=default]{--narrative-size:15px}.inkSample[data-line-height=default]{--narrative-line-height:1.5}.inkSample[data-line-height=compact]{--narrative-line-height:1.35}.inkSample[data-font-size=small]{--narrative-size:14px}
+  .inkSample[data-font-size=large]{--narrative-size:18px}.inkSample[data-font-size=extra-large]{--narrative-size:21px}
   .inkSample .previewCover{height:28px!important}
   .shell .inkSample .row{padding:8px;gap:6px;grid-template-columns:34px minmax(0,1fr)}
   .shell .inkSample[data-avatars=false] .row{grid-template-columns:minmax(0,1fr)}
