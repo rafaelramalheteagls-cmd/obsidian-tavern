@@ -11,7 +11,8 @@
     "./regex-transform": "./src/regex-transform.ts",
     "./regex-profile": "./src/regex-profile.ts",
     "./host-dispatch": "./src/host-dispatch.ts",
-    "./character-assets": "./src/character-assets.ts"
+    "./character-assets": "./src/character-assets.ts",
+    "./profiles": "./src/profiles.ts"
   },
   "dependencies": {
     "@fastify/static": "11.0.0",
