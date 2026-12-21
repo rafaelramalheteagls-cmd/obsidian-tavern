@@ -1,8 +1,8 @@
-import {createHash} from 'node:crypto'
-import {ensure,guardOf,pathTo,type Guard,type Repository,type Revision,type State} from '@tavern/core'
+import {ensure,guardOf,sha256Hex,pathTo,type Guard,type Repository,type Revision,type State} from '@tavern/core'
 import {normalizeShadow,shadowSignals,type ShadowEvidence,type ShadowSource} from '@tavern/memory-engine'
 import {sameMemoryShadowContext,type MemoryShadowContext,type MemoryShadowReport} from '@tavern/contracts'
 import {ShadowIndex} from './memory-shadow-index.ts'
+import type {IndexFiles} from './platform.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 
 const windowSize=256
@@ -23,7 +23,7 @@ export class ShadowMemory {
   // canonical text. Persistent rows are bookkeeping, never a source of evidence.
   private readonly cache=new Map<string,ShadowSource>()
   private generation=0
-  constructor(private repo:Repository,root:string,private enabled:()=>boolean){this.index=new ShadowIndex(root)}
+  constructor(private repo:Repository,files:IndexFiles,private enabled:()=>boolean){this.index=new ShadowIndex(files)}
   close(){this.cache.clear();this.index.close();this.generation++}
   clear(){this.close();this.index.clear()}
   private head(branch:string):MemoryShadowContext|null{
@@ -74,7 +74,7 @@ export class ShadowMemory {
       const plan=accepted.attempt.compilation
       if(!plan?.omp&&plan?.policy==='preset-3.4')presets??=this.repo.readPresets?.()
       const contract=historicalOmp(accepted.attempt,presets)
-      const hash=createHash('sha256').update(JSON.stringify([s.story,s.scope,revision.id,revision.text,contract,accepted.edited])).digest('hex')
+      const hash=sha256Hex(JSON.stringify([s.story,s.scope,revision.id,revision.text,contract,accepted.edited]))
       let signals=rebuild?undefined:this.cache.get(hash)
       if(!signals){
         signals=shadowSignals(revision.text,s.character,contract,!accepted.edited)
@@ -156,7 +156,7 @@ export class ShadowMemory {
       for(const {row} of ranked){
         // A withheld state supplies only provenance and reason, not the stale/tracker-only value.
         const value=row.state==='confirmed'||row.state==='last-known'&&row.assertedInSource?row.value:null
-        const cost=Math.ceil(Buffer.byteLength([row.key,value].filter(Boolean).join(' '),'utf8')/3)+4
+        const cost=Math.ceil(new TextEncoder().encode([row.key,value].filter(Boolean).join(' ')).length/3)+4
         if(tokens+cost>budget)continue
         evidence.push({kind:row.kind,key:row.key,value,state:row.state,origin:row.origin,revision:row.revision,audience:'unverified',assertedInSource:row.assertedInSource,
           span:{start:row.start,end:row.end}})

@@ -1,11 +1,10 @@
-import {lstatSync,rmSync} from 'node:fs'
-import {join} from 'node:path'
-import {DatabaseSync} from 'node:sqlite'
-import {setImmediate as yieldTurn} from 'node:timers/promises'
+import type {SqlDatabase} from '@tavern/database'
+import type {IndexFiles} from './platform.ts'
 import {sameMemoryShadowContext,type MemoryCatalogReport,type MemoryShadowContext} from '@tavern/contracts'
 import type {Repository,MemoryReferences} from '@tavern/core'
 
-const filenames=['','-journal','-wal','-shm']
+// Lets other work run between batches: the next macrotask (setImmediate where it exists).
+const yieldTurn=()=>new Promise<void>(resolve=>{if(typeof setImmediate==='function')setImmediate(resolve);else setTimeout(resolve,0)})
 const version=1, application=0x4f544d43 // OTMC
 const branchLimit=32
 // Normalize in SQLite before Node attempts to decode an out-of-range int64.
@@ -32,27 +31,18 @@ const ordered=(a:Reference,b:Reference)=>a.revision<b.revision?-1:a.revision>b.r
 // refs as evidence. Explicit diagnostics and cold starts always reconcile against
 // the canonical branch, even when a stored checkpoint appears to match.
 export class MemoryCatalog {
-  private readonly file:string
-  private db:DatabaseSync|undefined
+  private readonly file='memory-catalog.sqlite'
+  private db:SqlDatabase|undefined
   private verified=new Map<string,Verified>()
   private referenceCounts=new Map<string,number>()
   private countsVersion:number|undefined
   private queued=new Set<string>()
   private tail:Promise<unknown>=Promise.resolve()
   generation=0
-  constructor(private repo:Repository,root:string,private enabled:()=>boolean){
-    this.file=join(root,'memory-catalog.sqlite')
-  }
+  constructor(private repo:Repository,private indexes:IndexFiles,private enabled:()=>boolean){}
 
-  private paths(){return filenames.map(suffix=>this.file+suffix)}
-  private files(){
-    return this.paths().map(path=>{
-      const stat=lstatSync(path,{throwIfNoEntry:false})
-      if(stat&&(!stat.isFile()||stat.nlink!==1))throw Error('unsafe-memory-catalog-path')
-      return stat
-    })
-  }
-  private size(){return this.files().reduce((sum,stat)=>sum+(stat?.size??0),0)}
+  private files(){return this.indexes.stat(this.file,'unsafe-memory-catalog-path')}
+  private size(){return this.files().bytes}
   close(){
     ++this.generation
     this.verified.clear()
@@ -66,12 +56,12 @@ export class MemoryCatalog {
   clear(){
     this.close()
     this.files()
-    for(const path of this.paths())rmSync(path,{force:true})
+    this.indexes.remove(this.file)
   }
   private open(){
     if(this.db)return this.db
     this.files()
-    const db=new DatabaseSync(this.file,{enableForeignKeyConstraints:true})
+    const db=this.indexes.open(this.file)
     try{
       db.exec('PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON; PRAGMA synchronous=FULL')
       this.transaction(db,()=>{
@@ -99,12 +89,12 @@ export class MemoryCatalog {
       return db
     }catch(error){db.close();throw error}
   }
-  private requireSupported(db:DatabaseSync){
+  private requireSupported(db:SqlDatabase){
     if(db.prepare('PRAGMA user_version').get()?.user_version!==version||
       db.prepare('PRAGMA application_id').get()?.application_id!==application)
       throw Error('unsupported-memory-catalog-version')
   }
-  private transaction<T>(db:DatabaseSync,fn:()=>T,begin:'BEGIN'|'BEGIN IMMEDIATE'='BEGIN IMMEDIATE'):T{
+  private transaction<T>(db:SqlDatabase,fn:()=>T,begin:'BEGIN'|'BEGIN IMMEDIATE'='BEGIN IMMEDIATE'):T{
     // Lock first: another connection cannot change the version or contents
     // between validation and publication (or pruning).
     db.exec(begin)
@@ -114,7 +104,7 @@ export class MemoryCatalog {
       return result
     }catch(error){db.exec('ROLLBACK');throw error}
   }
-  private refreshCounts(db:DatabaseSync){
+  private refreshCounts(db:SqlDatabase){
     const current=Number(db.prepare('PRAGMA data_version').get()?.data_version)
     if(this.countsVersion!==current){
       this.referenceCounts.clear()
@@ -132,7 +122,7 @@ export class MemoryCatalog {
   }
   private pruneUnsupported(branch:string){
     this.verified.delete(branch)
-    if(!this.db&&!this.files()[0])return // No inspection should create a catalog for an unsupported branch.
+    if(!this.db&&!this.files().exists)return // No inspection should create a catalog for an unsupported branch.
     const db=this.open()
     this.transaction(db,()=>{
       this.requireSupported(db)

@@ -160,3 +160,44 @@ test('provider requests go through the injected transport with the approved dest
     .toThrow('destination')
   expect(seen).toHaveLength(1)
 })
+
+test('memory indexes use the injected index files and leave the data folder alone',async()=>{
+  const {DatabaseSync}=await import('node:sqlite')
+  const {SqliteRepository}=await import('@tavern/database')
+  const {MemoryCatalog}=await import('./src/memory-catalog.ts')
+  const {Narrative}=await import('./src/index.ts')
+  const {CharacterLibraryService}=await import('./src/characters.ts')
+  // Shaped like the Android adapter: named in-memory databases that survive close until removed.
+  const open=new Map<string,InstanceType<typeof DatabaseSync>>(),calls:string[]=[]
+  const indexes:import('./src/platform.ts').IndexFiles={
+    stat(name,unsafe){calls.push('stat:'+name+':'+unsafe);return {exists:open.has(name),bytes:open.has(name)?4096:0}},
+    open(name){
+      calls.push('open:'+name)
+      if(!open.has(name))open.set(name,new DatabaseSync(':memory:',{enableForeignKeyConstraints:true}))
+      const db=open.get(name)!
+      return {exec:sql=>{db.exec(sql)},prepare:sql=>db.prepare(sql),close(){}}
+    },
+    remove(name){calls.push('remove:'+name);open.get(name)?.close();open.delete(name)}
+  }
+  const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
+  // The canonical history stays a desktop file here; only the derived index is injected.
+  const repo=new SqliteRepository(join(dir,'stories.sqlite')),app=new Narrative(repo,()=>42)
+  const card=new CharacterLibraryService(repo,()=>false).save({fields:{
+    name:'Mira',kind:'character',description:'Synthetic',personality:'',scenario:'',firstMessage:'',
+    alternateGreetings:[],exampleDialogue:'',systemPrompt:'',postHistoryInstructions:'',
+    creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',lorebook:null,extensions:{},avatar:null,cover:null
+  },tags:[],collections:[]})
+  const branch=app.createSession('owner',{key:'start',title:'Lab',characterRevision:card.revision.id,presetFree:true})
+  const catalog=new MemoryCatalog(repo,indexes,()=>true)
+  const attempt=app.execute('owner',{op:'begin',key:'one',mode:'normal',guard:app.view(branch).guard,text:'A boat crosses.'})
+  app.finish('owner',attempt,'Synthetic notice','stop')
+  app.execute('owner',{op:'accept',key:'end-one',attempt})
+  expect(await catalog.inspect(branch)).toMatchObject({status:'ready',change:'built',count:1,bytes:4096})
+  expect(calls).toContain('stat:memory-catalog.sqlite:unsafe-memory-catalog-path')
+  expect(calls).toContain('open:memory-catalog.sqlite')
+  catalog.clear()
+  expect(calls.at(-1)).toBe('remove:memory-catalog.sqlite')
+  expect(open.size).toBe(0)
+  expect(readdirSync(dir).filter(name=>name.startsWith('memory-'))).toEqual([])
+  repo.close()
+})

@@ -10,6 +10,7 @@ import {Narrative} from './src/index.ts'
 import {MemoryCatalog} from './src/memory-catalog.ts'
 import {CharacterLibraryService} from './src/characters.ts'
 import {ChronicleService} from './src/chronicles.ts'
+import {DesktopIndexFiles} from './src/desktop-index-files.ts'
 
 function fixture(){
   const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'catalog-'))
@@ -23,7 +24,7 @@ function fixture(){
   const branch=app.createSession('owner',{key:'start',title:'Lab',characterRevision:card.revision.id,presetFree:true})
   const guard=(b=branch)=>app.view(b).guard
   let enabled=true
-  const catalog=new MemoryCatalog(repo,dir,()=>enabled)
+  const catalog=new MemoryCatalog(repo,new DesktopIndexFiles(dir),()=>enabled)
   const refs=(b=branch)=>{
     const db=new DatabaseSync(file,{readOnly:true})
     try{return db.prepare('SELECT revision,source FROM refs WHERE branch=? ORDER BY revision').all(b).map(x=>({...x}))}
@@ -191,7 +192,7 @@ test.each([false,true])('retention caps 31, 32, 33 and 39 branches with determin
     readMemoryHead:branch=>missing.has(branch)?undefined:head(branch),
     readMemoryReferences(branch){return {head:head(branch),refs:[],visited:['root-'+branch],next:null}}
   }
-  const catalog=new MemoryCatalog(stub,f.dir,()=>true)
+  const catalog=new MemoryCatalog(stub,new DesktopIndexFiles(f.dir),()=>true)
   const branches=()=>{
     const db=new DatabaseSync(f.file,{readOnly:true})
     try{return db.prepare('SELECT branch FROM context ORDER BY branch').all().map(row=>row.branch)}
@@ -289,7 +290,7 @@ test.each([2n,-1n,9223372036854775807n])('an invalid retained count (%s) cannot 
       return {head:current,refs:[{revision,source:revision}],visited:[revision],next:stop??null}
     }
   }
-  const catalog=new MemoryCatalog(stub,f.dir,()=>true)
+  const catalog=new MemoryCatalog(stub,new DesktopIndexFiles(f.dir),()=>true)
   try{
     for(let i=1;i<=32;i++){
       now.mockReturnValue(100+i)
