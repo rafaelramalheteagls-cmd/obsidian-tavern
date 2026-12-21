@@ -370,3 +370,11 @@ test('inline <think> chunks keep a reply alive past the timeout and stay hidden'
   const text=events.flatMap(e=>e.type==='textDelta'?[e.text]:[]).join('')
   expect(text).toBe('The ferry leaves at dusk.')
 })
+
+test('the offline demo answers in the interface language',async()=>{
+  const demo=new FakeGateway(0)
+  const reply=async()=>(await collect(demo,{model:'river-demo'})).flatMap(e=>e.type==='textDelta'?[e.text]:[]).join('')
+  expect(await reply()).toContain('The last ferry leaves at dusk.')
+  demo.language=()=>'pt-BR'
+  expect(await reply()).toContain('A última balsa sai ao anoitecer.')
+})

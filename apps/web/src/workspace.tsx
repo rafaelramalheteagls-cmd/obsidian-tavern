@@ -164,10 +164,10 @@ export function PrimaryRoutes({route,choose,t,locked}:{
     {route:'home',label:t('Home','Início'),icon:'home'},
     {route:'chronicles',label:t('Chronicles','Crônicas'),icon:'book'},
     {route:'characters',label:t('Characters','Personagens'),icon:'people'},
-    {route:'personas',label:t('Personas','Personas'),icon:'people'},
-    {route:'lorebooks',label:t('Lorebook Studio','Estúdio de livros de mundo'),icon:'book'},
+    {route:'personas',label:t('Personas','Personas'),icon:'persona'},
+    {route:'lorebooks',label:t('Lorebook Studio','Estúdio de livros de mundo (lorebooks)'),icon:'book'},
     {route:'engine',label:t('Obsidian Engine','Motor Obsidian'),icon:'spark'},
-    {route:'settings',label:t('Settings','Configurações'),icon:'sliders'}
+    {route:'settings',label:t('Settings','Configurações'),icon:'gear'}
   ] as const
   return <div className="primaryRoutes" role="navigation" aria-label={t('Workspace navigation','Navegação do espaço de trabalho')}>
     {items.map(item=><a key={item.route} href={'#'+item.route}

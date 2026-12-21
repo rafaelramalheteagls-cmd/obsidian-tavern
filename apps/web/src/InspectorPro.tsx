@@ -9,6 +9,14 @@ import type {Translator} from './workspace.tsx'
 import './inspector.css'
 
 const operations=['normal','continue','regenerate','alternative','impersonate'] as const
+/** The path the gateway calls for this profile, mirroring the native adapters, for the approval preview. */
+function requestPath(p:{protocol?:string|undefined;model:string;streaming:boolean}){
+  if(p.protocol==='anthropic-messages')return '/messages'
+  if(p.protocol==='gemini-generate-content')
+    return '/models/'+p.model.replace(/^models\//,'')+(p.streaming?':streamGenerateContent?alt=sse':':generateContent')
+  return '/chat/completions'
+}
+
 export default function InspectorPro({inspection,review,view,text,t,last,close,compile,activate,authorize,busy,locked,problem,initialAttempt,memoryShadow,memoryCatalog}:{
   inspection:Inspection;review:Review|undefined;view:View;text:string;t:Translator;last:boolean;close:()=>void;
   compile:(mode:Start['mode'])=>void;activate:(mode:Start['mode'])=>void;authorize:()=>void;busy:boolean;locked:boolean;problem:string;
@@ -126,7 +134,7 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
           <h3>{t('Overview','Visão geral')}</h3>
           {retained&&<button className="outline" type="button" onClick={()=>{setRetained(undefined);setHistory(undefined)}}>{t('Return to current preview','Voltar à prévia atual')}</button>}
           {review&&<div className="reviewBox">
-            <p>{review.profile.base}/chat/completions · {review.profile.model}</p>
+            <p>{review.profile.base}{requestPath(review.profile)} · {review.profile.model}</p>
             <p>{review.profile.timeoutMs/1000}s · {credential} · {t('No retries','Sem tentativas extras')}</p>
             <p>{t('Review expires','A revisão expira')} {new Date(review.expires).toLocaleTimeString(t('en-US','pt-BR'))}
               {review.profile.inputCeiling?' · '+t('Input ceiling','Limite de entrada')+' '+review.profile.inputCeiling:''}</p>

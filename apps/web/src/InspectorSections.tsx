@@ -13,7 +13,7 @@ const categories:Record<string,[string,string]>={
   reasoning:['Reasoning','Raciocínio'],compatibility:['Compatibility','Compatibilidade'],creativity:['Creativity','Criatividade'],
   tracker:['Trackers','Rastreadores'],diegetic:['Diegetic interfaces','Interfaces diegéticas'],
   'generation-mode':['Generation mode','Modo de geração'],uncategorized:['Other modules','Outros módulos'],
-  modules:['Narrative modules','Módulos narrativos'],history:['History','Histórico'],lorebook:['Lorebook','Livro de contexto'],
+  modules:['Narrative modules','Módulos narrativos'],history:['History','Histórico'],lorebook:['Lorebook','Livro de mundo'],
   persona:['Persona','Persona'],state:['State','Estado']
 }
 const reasons:Record<string,[string,string]>={

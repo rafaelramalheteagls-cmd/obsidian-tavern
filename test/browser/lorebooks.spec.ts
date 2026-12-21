@@ -24,7 +24,7 @@ for(const language of ['en','pt-BR'] as const)for(const layout of ['desktop','mo
       const button=(english:string,pt:string)=>page.getByRole('button',{name:label(english,pt),exact:true})
       const field=(english:string,pt:string)=>page.getByLabel(label(english,pt),{exact:true})
       const text=(english:string,pt:string)=>page.getByRole('textbox',{name:label(english,pt),exact:true})
-      const heading=page.getByRole('heading',{name:label('Lorebook Studio','Estúdio de livros de mundo'),exact:true})
+      const heading=page.getByRole('heading',{name:label('Lorebook Studio','Estúdio de livros de mundo (lorebooks)'),exact:true})
       const alerts:string[]=[]
       page.on('pageerror',error=>alerts.push(error.name))
       try{
@@ -33,7 +33,7 @@ for(const language of ['en','pt-BR'] as const)for(const layout of ['desktop','mo
         await page.addInitScript(locale=>localStorage.setItem('locale',locale),language)
         await page.goto(host.link)
         await openWorkspaceNavigation(page)
-        await page.getByRole('link',{name:label('Lorebook Studio','Estúdio de livros de mundo'),exact:true}).click()
+        await page.getByRole('link',{name:label('Lorebook Studio','Estúdio de livros de mundo (lorebooks)'),exact:true}).click()
         await expect(heading).toBeVisible()
         await button('New lorebook','Novo livro de mundo').click()
         await expect(page.getByRole('heading',{name:label('New lorebook','Novo livro de mundo'),exact:true})).toBeFocused()

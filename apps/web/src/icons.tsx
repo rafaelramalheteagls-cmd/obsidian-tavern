@@ -1,6 +1,11 @@
 const paths = {
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
   people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8 0a4 4 0 0 1 0 8',
+  // An ID card: the persona is who the owner plays, distinct from the characters group icon.
+  persona:'M3 5h18v14H3zM9 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4M5.5 17a3.5 3.5 0 0 1 7 0M15 10h3M15 14h3',
+  // Stacked layers for presets and modules; a gear for settings, apart from the generation sliders.
+  layers:'m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5',
+  gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1',
   home:'m3 10 9-7 9 7v10h-6v-6H9v6H3z',
   book:'M4 4h14a2 2 0 0 1 2 2v14H6a2 2 0 0 1 0-4h14M6 16V4',
   sliders:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-7 2v4',

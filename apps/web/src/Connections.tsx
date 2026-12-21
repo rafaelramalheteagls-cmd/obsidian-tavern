@@ -99,7 +99,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
       if(probed)setProbeError(true)
       const issues:Record<string,string>={
         'delete-credential-first':t('Delete the bound credential before changing destination.','Exclua a credencial vinculada antes de mudar o destino.'),
-        'credential-storage':t('Windows could not update the encrypted credential.','O Windows não conseguiu atualizar a credencial criptografada.'),
+        'credential-storage':t('This device could not update the encrypted credential.','Este aparelho não conseguiu atualizar a credencial criptografada.'),
         'credential-unavailable':t('Save or replace the encrypted credential for this destination.','Salve ou substitua a credencial criptografada deste destino.'),
         'authorization-required':t('The approval expired or the connection changed. Review the saved profile and try again.','A aprovação expirou ou a conexão mudou. Revise o perfil salvo e tente novamente.'),
         'stale':t('The saved connection changed. Refresh the page before trying again.','A conexão salva mudou. Atualize a página antes de tentar novamente.'),

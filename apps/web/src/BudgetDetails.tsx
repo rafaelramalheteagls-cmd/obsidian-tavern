@@ -34,7 +34,7 @@ export const modelDiagnostics:Record<string,[string,string]>={
 }
 const costLabels={
   protocol:['Mandatory protocol','Protocolo obrigatório'],modules:['Narrative modules','Módulos narrativos'],
-  character:['Character','Personagem'],persona:['Persona','Persona'],lorebook:['Lorebook','Livro de contexto'],
+  character:['Character','Personagem'],persona:['Persona','Persona'],lorebook:['Lorebook','Livro de mundo'],
   state:['Narrative state','Estado narrativo'],history:['History','Histórico'],overhead:['Message overhead','Sobrecarga das mensagens']
 } as const
 const valueLabels:Record<string,[string,string]>={
@@ -140,7 +140,7 @@ export function BudgetDetails({inspection,t}:{inspection:Inspection;t:Translator
         {[...grouped].map(([key,rows])=>{
           const first=rows[0]!,history=first.reason==='oldest-eligible-turn'
           const batches=new Set(rows.flatMap(row=>row.group?[row.group]:[]))
-          const labels:Record<string,[string,string]>={lorebook:['Lorebook','Livro de contexto'],examples:['Example dialogue','Diálogo de exemplo'],
+          const labels:Record<string,[string,string]>={lorebook:['Lorebook','Livro de mundo'],examples:['Example dialogue','Diálogo de exemplo'],
             'optional-modules':['Optional modules','Módulos opcionais']}
           const category=first.category&&labels[first.category]
           return <details key={key}><summary>{policy} · {history?t('Oldest eligible turns','Turnos elegíveis mais antigos'):

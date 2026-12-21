@@ -37,7 +37,7 @@ for(const language of ['en','pt-BR'])for(const layout of ['desktop','mobile']){
         await page.addInitScript(locale=>localStorage.setItem('locale',locale),language)
         await page.goto(host.link)
         await openWorkspaceNavigation(page)
-        await page.getByRole('link',{name:t('Lorebook Studio','Estúdio de livros de mundo'),exact:true}).click()
+        await page.getByRole('link',{name:t('Lorebook Studio','Estúdio de livros de mundo (lorebooks)'),exact:true}).click()
         await button(t('Bindings','Vínculos')).click()
         await select(t('Binding target','Destino do vínculo')).selectOption('session:'+session)
         const enable=button(t('Enable runtime lore','Ativar lore na geração'))

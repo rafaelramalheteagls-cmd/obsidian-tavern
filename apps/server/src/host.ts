@@ -85,6 +85,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     }catch{return null}
   }
   let workspace=loadWorkspace()
+  // The offline demo answers in the interface language.
+  if(gateway instanceof FakeGateway)gateway.language=()=>workspace?.language??'en'
   function saveWorkspace(path:string,value:WorkspacePreferences){
     documents!.write(path,JSON.stringify(value))
     workspace=value

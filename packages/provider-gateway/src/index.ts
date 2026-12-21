@@ -92,18 +92,28 @@ abstract class Base implements Gateway {
     }
   }
 }
+const demoLines={
+  en:{impersonate:'I step onto the ferry and ask about the crossing.',continue:' Beyond the reeds, a second light answers.',
+    alternative:'Mira lowers the gangplank. “Take the long way with me. The river looks different past the bend.”',
+    lantern:'Mira holds the blue lantern over the water. “One flash for the ferry, two for the far bank.”',
+    greeting:'Mira ties a silver rope to the dock. “The last ferry leaves at dusk. Where are you headed?”'},
+  pt:{impersonate:'Subo na balsa e pergunto sobre a travessia.',continue:' Além dos juncos, uma segunda luz responde.',
+    alternative:'Mira baixa a prancha. “Vamos pelo caminho mais longo. O rio fica diferente depois da curva.”',
+    lantern:'Mira ergue a lanterna azul sobre a água. “Um clarão para a balsa, dois para a outra margem.”',
+    greeting:'Mira amarra uma corda prateada no cais. “A última balsa sai ao anoitecer. Para onde você vai?”'}
+}
 export class FakeGateway extends Base {
   readonly capabilities = cap('river-demo',1)
+  /** The interface language; the host keeps it in step with the owner's choice so the demo answers in it. */
+  language:()=>string=()=>'en'
   constructor(private delay=45) { super(()=>0,15000) }
   async discoverModels(signal:AbortSignal) { signal.throwIfAborted(); return [this.capabilities.model] }
   protected async *run(r:Completion, signal:AbortSignal):AsyncGenerator<Progress> {
     const last = r.messages.findLast(m=>m.role==='user')?.content ?? ''
-    const text = r.mode==='impersonate' ? 'I step onto the ferry and ask about the crossing.' :
-      r.mode==='continue' ? ' Beyond the reeds, a second light answers.' :
-      r.mode==='alternative' || r.mode==='regenerate' ?
-        'Mira lowers the gangplank. “Take the long way with me. The river looks different past the bend.”' :
-      /lantern/i.test(last) ? 'Mira holds the blue lantern over the water. “One flash for the ferry, two for the far bank.”' :
-        'Mira ties a silver rope to the dock. “The last ferry leaves at dusk. Where are you headed?”'
+    const lines = this.language()==='pt-BR' ? demoLines.pt : demoLines.en
+    const text = r.mode==='impersonate' ? lines.impersonate : r.mode==='continue' ? lines.continue :
+      r.mode==='alternative' || r.mode==='regenerate' ? lines.alternative :
+      /lantern|lanterna/i.test(last) ? lines.lantern : lines.greeting
     for (const part of r.stream ? text.match(/.{1,5}/gs)! : [text]) {
       if(this.delay) await delay(this.delay,signal)
       yield {type:'textDelta',choice:0,text:part}
