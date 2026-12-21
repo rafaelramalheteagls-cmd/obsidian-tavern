@@ -18,6 +18,7 @@ import {closing,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 const name='Copper Quay Controls'
 const markerText='A warm copper glint marks the far landing.'
@@ -63,7 +64,7 @@ const test=base.extend<{f:Fixture}>({
     const story=new Narrative(repo,Date.now)
     const library=new PresetLibrary(repo)
     const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
-    const profiles=new Profiles(root)
+    const profiles=desktopProfiles(root)
     const models=new ModelLibrary(root,story)
     const preset=quickPreset()
     library.save(name,preset)

@@ -1,7 +1,6 @@
 import {loreSources} from './runtime-lore.ts'
-import { createHash } from 'node:crypto'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
-import { adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
+import { sha256Hex,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
 import { publishEvidence, retrieve } from '@tavern/memory-engine'
@@ -19,7 +18,7 @@ export type Command = { key:string } & (
   | { op:'edit'; guard:Guard; target:string; text:string }
   | { op:'import'; guard:Guard; turns:chat.ImportTurn[] }
 )
-export const hash = (value:unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+export const hash = (value:unknown) => sha256Hex(JSON.stringify(value))
 
 export class Narrative {
   constructor(readonly repo:Repository, private clock:()=>number, private retainPartials=false,private autoRepair=()=>false) {}

@@ -4,18 +4,19 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { mkdtempSync,renameSync,existsSync,writeFileSync } from 'node:fs'
 import { defaults,operations } from '@tavern/contracts'
-import { OwnerAccess } from './src/access.ts'
-import { Profiles,reference } from './src/profiles.ts'
+import {reference} from './src/profiles.ts'
 import { hash } from './src/index.ts'
 import { powershell } from './src/vault.ts'
+import {desktopProfiles} from './src/desktop-platform.ts'
+import {desktopAccess} from './src/desktop-platform.ts'
 
 function setup(){
   const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'access-'))
-  const profiles=new Profiles(dir)
+  const profiles=desktopProfiles(dir)
   const profile={...defaults(randomUUID()),name:'Test',base:'https://mock.example.invalid/v1',model:'mock',auth:'optional' as const}
   profiles.save(profile);profiles.select(profile.id)
   let time=1
-  const fresh=()=>new OwnerAccess(dir,profiles,()=>time)
+  const fresh=()=>desktopAccess(dir,profiles,()=>time)
   const access=fresh()
   access.pair('one')
   const input={profile,provisioned:false,settings:{operations:['normal'],requests:2,tokens:1200,minutes:1,remember:false,billing:'free',transient:false},consent:'confirmed-free'}

@@ -11,10 +11,10 @@ import {LoopbackGateway} from '../../packages/provider-gateway/src/index.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 import {PresetLibrary} from '../../apps/server/src/presets.ts'
-import {Profiles} from '../../apps/server/src/profiles.ts'
 import {closing,fixtureRecord,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
@@ -38,7 +38,7 @@ test('shows intact and missing Nexus and exports evidence for the exact failed a
   const addr=upstream.address()
   if(!addr||typeof addr==='string')throw Error('Mock address unavailable')
   const base='http://127.0.0.1:'+addr.port+'/v1'
-  new Profiles(dir).save({...defaults(randomUUID()),name:'Offline response fixture',base,auth:'keyless',model:'mock-chat',contextLimit:8192})
+  desktopProfiles(dir).save({...defaults(randomUUID()),name:'Offline response fixture',base,auth:'keyless',model:'mock-chat',contextLimit:8192})
   const host=await openLocal(repo,new LoopbackGateway({base,approvedPort:addr.port,syntheticKey:key}),true,dir)
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   const input=page.getByRole('textbox',{name:'Write a message…'})

@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { ensure, fallback, type Finish, type Usage } from '@tavern/core'
 import { ProductionGateway, type Milestone } from '@tavern/provider-gateway'
 import { nodeTransport } from '@tavern/provider-gateway/node'
-import { Profiles } from './profiles.ts'
 import { unlock } from './vault.ts'
 import { preflight } from './nim-validation.ts'
+import {desktopProfiles} from './desktop-platform.ts'
 
 const prompt='At a rainbound ferry inn, play the innkeeper. A traveler asks when the last ferry leaves. Reply in two short sentences, in character, without deciding what the traveler does.'
 const digest='5e5e39afedee9aa1ecb36cd251dbfac107ffcbb018b1b992255641c60981e299'
@@ -28,7 +28,7 @@ export function streamingPreflight(root:string,id:string) {
 export async function streamOnce(root:string,id:string,freePrototypeVerified:boolean) {
   const info=streamingPreflight(root,id)
   ensure(freePrototypeVerified===true && info.provisioned && !info.secondConsumed,'preflight-blocked')
-  const profiles=new Profiles(root)
+  const profiles=desktopProfiles(root)
   const saved=profiles.catalog().profiles[0]!
   const {base,model}=info
   const profile={...saved,streaming:true,maxOutput:info.maxOutput,timeoutMs}

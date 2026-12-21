@@ -11,10 +11,10 @@ import { LoopbackGateway } from '../../packages/provider-gateway/src/index.ts'
 import { openLocal } from '../../apps/server/src/http.ts'
 import { Narrative } from '../../apps/server/src/index.ts'
 import { PresetLibrary } from '../../apps/server/src/presets.ts'
-import { Profiles } from '../../apps/server/src/profiles.ts'
 import { closing, fullNexus, ompPreset, opening, prose } from '../fixtures/omp.ts'
 import { restrictNetwork } from '../network.ts'
 import { openWorkspaceNavigation } from './navigation.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 test.beforeAll(() => restrictNetwork())
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
@@ -158,7 +158,7 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
   if (!addr || typeof addr === 'string') throw Error('Synthetic mock address unavailable')
   const base = 'http://127.0.0.1:' + addr.port + '/v1'
 
-  new Profiles(dir).save({
+  desktopProfiles(dir).save({
     ...defaults(randomUUID()),
     name: 'Probe Fixture',
     base,

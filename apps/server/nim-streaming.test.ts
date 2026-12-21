@@ -5,8 +5,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { defaults } from '@tavern/contracts'
-import { Profiles } from './src/profiles.ts'
 import { streamOnce, streamingPreflight } from './src/nim-streaming.ts'
+import {desktopProfiles} from './src/desktop-platform.ts'
 
 const io=vi.hoisted(()=>({lookup:vi.fn(),request:vi.fn(),unlock:vi.fn()}))
 vi.mock('node:dns/promises',()=>({lookup:io.lookup}))
@@ -15,7 +15,7 @@ vi.mock('./src/vault.ts',()=>({unlock:io.unlock}))
 
 function fixture() {
   const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'stream-'))
-  const db=new Profiles(root),id=randomUUID()
+  const db=desktopProfiles(root),id=randomUUID()
   db.save({...defaults(id),name:'NVIDIA NIM supervised',base:'https://integrate.api.nvidia.com/v1',
     model:'z-ai/glm-5.3-flash',streaming:false,maxOutput:128,inline:'think',
     fields:['reasoning','reasoning_content','reasoning_details','thinking']})

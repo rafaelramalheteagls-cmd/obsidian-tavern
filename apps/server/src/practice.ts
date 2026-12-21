@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { defaults } from '@tavern/contracts'
 import { SqliteRepository } from '@tavern/database'
 import { Narrative } from './index.ts'
-import { Profiles } from './profiles.ts'
+import {desktopProfiles} from './desktop-platform.ts'
 
 // Explicitly separate practice from both ordinary data and previous validation roots.
 export function practiceRoot(parent:string,prepare:boolean){
@@ -17,7 +17,7 @@ export function practiceRoot(parent:string,prepare:boolean){
     const repo=new SqliteRepository(db,undefined,true)
     try{
       new Narrative(repo,Date.now).execute('fixture',{op:'create',title:'Lantern crossing · Practice',key:'practice'})
-      new Profiles(root).save({...defaults(randomUUID()),name:'BeaverNet',model:'blue/DeepSeek-V4.1-Flash',
+      desktopProfiles(root).save({...defaults(randomUUID()),name:'BeaverNet',model:'blue/DeepSeek-V4.1-Flash',
         base:'https://net.beaverai.org/v1',timeoutMs:180000,maxOutput:1024,inline:'think'})
       writeFileSync(marker,'Disposable synthetic practice',{flag:'wx'})
     }finally{repo.close()}

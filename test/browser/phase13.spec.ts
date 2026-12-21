@@ -9,9 +9,9 @@ import { SqliteRepository } from '../../packages/database/src/index.ts'
 import { defaults } from '../../packages/contracts/src/index.ts'
 import { LoopbackGateway } from '../../packages/provider-gateway/src/index.ts'
 import { openLocal } from '../../apps/server/src/http.ts'
-import { Profiles } from '../../apps/server/src/profiles.ts'
 import { restrictNetwork } from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
@@ -55,7 +55,7 @@ test('owner chat, local swipes, interrupted recovery, revocation and bilingual e
   const addr=server.address()
   if(!addr||typeof addr==='string')throw Error('mock')
   const base='http://127.0.0.1:'+addr.port+'/v1'
-  const profiles=new Profiles(root)
+  const profiles=desktopProfiles(root)
   const id=randomUUID()
   profiles.save({...defaults(id),name:'River studio',model:'mock-chat',auth:'keyless',base,timeoutMs:30000})
   const host=await openLocal(new SqliteRepository(join(root,'mock.sqlite'),undefined,true),

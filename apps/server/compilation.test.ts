@@ -2,8 +2,6 @@ import {expect,test} from 'vitest'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {defaults} from '@tavern/contracts'
-import {Profiles} from './src/profiles.ts'
-import {OwnerAccess} from './src/access.ts'
 import {LiveReviews} from './src/live.ts'
 import {compileBound,type ContextProjection,type ContextSlot} from '@tavern/prompt-engine'
 import type {Message,PresetRevision} from '@tavern/core'
@@ -18,6 +16,8 @@ import {ChronicleService} from './src/chronicles.ts'
 import {gatewaySettings} from './src/bound-planner.ts'
 import {prepareGeneration,requireDispatchable} from './src/prepare-generation.ts'
 import {generate} from './src/generation.ts'
+import {desktopProfiles} from './src/desktop-platform.ts'
+import {desktopAccess} from './src/desktop-platform.ts'
 
 const empty={state:'empty',messages:[]} as const
 const markers:Record<ContextSlot,ContextProjection>={worldInfoBefore:empty,personaDescription:empty,charDescription:empty,
@@ -188,11 +188,11 @@ test('a blocked preflight leaves no attempt or turn and never reaches the mock g
 test('a blocked live compilation does not consume a request or token reservation',()=>{
   const {app,repo,branch,library}=make(literalPreset('Use {{unsupported}}.'))
   const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'compile-access-'))
-  const profiles=new Profiles(root)
+  const profiles=desktopProfiles(root)
   const profile={...defaults('49102916-c0b1-4201-91d0-997c923e7a0d'),name:'Fixture',base:'https://fixture.example.invalid/v1',
     auth:'keyless' as const,model:'synthetic-model'}
   profiles.save(profile);profiles.select(profile.id)
-  const access=new OwnerAccess(root,profiles,()=>1000)
+  const access=desktopAccess(root,profiles,()=>1000)
   access.pair('owner')
   const scope=access.activate('owner',{profile,provisioned:false,consent:'confirmed-free',
     settings:{operations:['normal'],requests:2,tokens:4000,minutes:10,remember:false,billing:'free',transient:false}})

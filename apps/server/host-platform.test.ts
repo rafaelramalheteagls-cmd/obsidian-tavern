@@ -9,6 +9,8 @@ import {Profiles} from './src/profiles.ts'
 import {DesktopDocuments} from './src/desktop-documents.ts'
 import {openLocal} from './src/http.ts'
 import type {CredentialVault,DocumentStore,GrantStore} from './src/platform.ts'
+import {desktopProfiles} from './src/desktop-platform.ts'
+import {nodeTransport} from '@tavern/provider-gateway/node'
 
 // In-memory platform services, shaped like the ones the Android host will inject.
 function memoryGrants():GrantStore&{data:Uint8Array|null;tampered:boolean}{
@@ -38,7 +40,7 @@ function memoryDocuments():DocumentStore&{files:Map<string,string>}{
 }
 function setup(){
   const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
-  const profiles=new Profiles(dir)
+  const profiles=desktopProfiles(dir)
   const profile={...defaults(randomUUID()),name:'Test',base:'https://mock.example.invalid/v1',model:'mock',auth:'optional' as const}
   profiles.save(profile);profiles.select(profile.id)
   const grants=memoryGrants(),vault=memoryVault()
@@ -84,7 +86,7 @@ test('a non-durable grant store never keeps a remembered grant',()=>{
 test('connections, provisioning and access markers live in the injected documents and vault',async()=>{
   const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
   const documents=memoryDocuments(),vault=memoryVault()
-  const profiles=new Profiles(dir,documents,vault)
+  const profiles=new Profiles({documents,vault,transport:nodeTransport})
   const profile={...defaults(randomUUID()),name:'Phone',base:'https://mock.example.invalid/v1',model:'mock',auth:'required' as const}
   profiles.save(profile);profiles.select(profile.id)
   expect(JSON.parse(documents.files.get('connections.json')!).selected).toBe(profile.id)
@@ -143,7 +145,7 @@ test('provider requests go through the injected transport with the approved dest
   }}
   const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
   const vault=memoryVault()
-  const profiles=new Profiles(dir,memoryDocuments(),vault,transport)
+  const profiles=new Profiles({documents:memoryDocuments(),vault,transport})
   const profile={...defaults(randomUUID()),name:'Phone',base:'https://api.example.invalid/v1',model:'phone-model',discovery:true}
   profiles.save(profile);profiles.select(profile.id)
   await vault.store(profile,'synthetic-key-0001')

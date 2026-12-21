@@ -12,7 +12,7 @@ import { nodeTransport } from '@tavern/provider-gateway/node'
 import {GrammarService,parseCorrections} from './src/grammar.ts'
 import {Narrative,hash} from './src/index.ts'
 import {openLocal} from './src/http.ts'
-import {Profiles} from './src/profiles.ts'
+import {desktopProfiles} from './src/desktop-platform.ts'
 
 const io=vi.hoisted(()=>({lookup:vi.fn(),request:vi.fn(),unlock:vi.fn()}))
 vi.mock('node:dns/promises',()=>({lookup:io.lookup}))
@@ -23,7 +23,7 @@ const correction={original:'She do not',replacement:'She does not'}
 const valid=JSON.stringify({corrections:[correction,{original:'They is',replacement:'They are'}]})
 function setup(){
   const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'grammar-'))
-  const profiles=new Profiles(root)
+  const profiles=desktopProfiles(root)
   const p={...defaults(randomUUID()),name:'Dedicated',base:'https://writing.example.invalid/v1',model:'fiction',timeoutMs:1000}
   const rp={...p,id:randomUUID(),name:'Tavern',auth:'keyless' as const}
   profiles.save(p);profiles.save(rp);profiles.select(rp.id)

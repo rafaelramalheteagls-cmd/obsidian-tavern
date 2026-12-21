@@ -11,10 +11,10 @@ import {LoopbackGateway} from '../../packages/provider-gateway/src/index.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 import {PresetLibrary} from '../../apps/server/src/presets.ts'
-import {Profiles} from '../../apps/server/src/profiles.ts'
 import {closing,fixtureRecord,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 const west=[opening,prose,fullNexus,closing].join('\n')
 const east=west.replace('Copper lantern','Silver compass').replace('Raise the West Lantern','Chart the East Channel')
@@ -79,7 +79,7 @@ const test=base.extend<{f:Fixture}>({
     const addr=server.address()
     if(!addr||typeof addr==='string')throw Error('Expected loopback listener')
     const base='http://127.0.0.1:'+addr.port+'/v1'
-    new Profiles(root).save({...defaults(randomUUID()),name:'Quay fixture',base,model:'mock-chat',auth:'keyless',contextLimit:8192})
+    desktopProfiles(root).save({...defaults(randomUUID()),name:'Quay fixture',base,model:'mock-chat',auth:'keyless',contextLimit:8192})
     const host=await openLocal(repo,new LoopbackGateway({base,approvedPort:addr.port,syntheticKey:'synthetic-'+randomUUID(),timeoutMs:30000}),true,root)
     const ask=async(action:string,text?:string)=>{
       const count=calls.length
