@@ -209,6 +209,9 @@ export const workspacePreferences=z.strictObject({
   narrative:z.enum(['narrow','standard','wide']),accessExpanded:z.boolean(),language:locale,
   // First-run welcome: 'pending' only on a fresh install opened by the app; absent means never shown.
   welcome:z.enum(['pending','done']).optional(),
+  // Simple hides advanced tools (Inspector, presets, parameters, Engine, lorebook rules); nothing is removed.
+  // Absent means Advanced, so existing owners keep what they had; a fresh install starts Simple.
+  interfaceMode:z.enum(['simple','advanced']).optional(),
   exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),
   narrativeFont:z.enum(narrativeFonts).default('serif'),narrativeSize:z.enum(narrativeSizes).default('default'),
   narrativeSpacing:z.enum(narrativeSpacing).default('default'),showAvatars:z.boolean().default(true),showCampaignCovers:z.boolean().default(true),

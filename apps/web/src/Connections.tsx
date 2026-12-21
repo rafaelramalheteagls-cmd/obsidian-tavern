@@ -198,7 +198,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     <label>{text}<input name={name} type={min===undefined?'text':'number'} min={min} max={max} step={step}
       required={name!=='inputCeiling'&&value!==undefined} defaultValue={value} autoComplete="off"/></label>
   const sections=[
-    ['connections',t('Connections','Conexões')],['generation',t('Generation','Geração')],
+    ['interface',t('Interface mode','Modo da interface')],['connections',t('Connections','Conexões')],['generation',t('Generation','Geração')],
     ['appearance',t('Appearance','Aparência')],
     ['workspace',t('Workspace','Espaço de trabalho')],['language',t('Language','Idioma')],['models',t('Model Profiles','Perfis de modelo')],
     ['advanced',t('Advanced','Avançado')]

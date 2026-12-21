@@ -13,7 +13,7 @@ Success measures: time from download to first message under 5 minutes; new users
 2. **Guided first run** (started in PR #66): language, then try the demo, connect an AI, or import from SillyTavern.
 3. **Connection wizard:** provider cards are in (PR #66); next, automatic connection test and a suggested model.
 4. **Starter characters** ready to chat, plus "create a character from a short description".
-5. **Simple and Advanced modes**, Simple by default.
+5. **Simple and Advanced modes**, Simple by default. First version in: fresh installs start Simple (chat, characters, personas, connection, settings); the Settings choice brings back the Inspector, presets, parameters, Lorebook Studio and Engine. Next: simplify Settings sections and lorebook rules in Simple.
 6. **Plain language:** review interface terms (Chronicles, Nexus, OMP, Engine, presets), one-line help where concepts are hard, and empty states that explain the next step. EN and PT-BR together.
 7. **One-click Windows install and launch:** no terminal, no manual pairing link for the local owner.
 

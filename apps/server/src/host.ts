@@ -98,7 +98,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     !Object.keys(initial.stories).length&&!Object.keys(initial.campaigns).length&&
     !Object.keys(repo.readPresets?.().presets??{}).length&&!Object.keys(repo.readLibrary?.().characters??{}).length&&
     !Object.keys(repo.readPersonas?.().personas??{}).length)
-    saveWorkspace(workspacePath,{...workspaceDefaults,autoRepairNexus:true,...(welcome?{welcome:'pending' as const}:{})})
+    saveWorkspace(workspacePath,{...workspaceDefaults,autoRepairNexus:true,...(welcome?{welcome:'pending' as const,interfaceMode:'simple' as const}:{})})
   const autoRepair=()=>workspace?.autoRepairNexus===true
   const shadow=indexes?new ShadowMemory(repo,indexes,()=>workspace?.memoryShadow===true):undefined
   const catalogMemoryEnabled=()=>workspace?.memoryShadow===true&&workspace?.memoryCatalog===true

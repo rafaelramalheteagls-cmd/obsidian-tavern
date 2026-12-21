@@ -54,6 +54,8 @@ type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:
 type StreamedOmp={contract:OmpContract;text:string;parsed:ParsedOmpResponse}
 function App(){
   const {prefs,update,reset,commit,status:workspaceStatus,load:loadWorkspace,saveDictionary}=useWorkspacePreferences()
+  // Absent means Advanced: owners from before the modes keep every tool in view.
+  const advanced=prefs.interfaceMode!=='simple'
   const language=prefs.language
   const setLanguage=(value:string)=>update('language',value==='pt-BR'?'pt-BR':'en')
   const t=language==='en'?en:pt
@@ -1071,7 +1073,7 @@ function App(){
       </div>
       {mode==='studio'&&<button className="libraryTrigger" disabled={searchBlocked} aria-label={searchTitle} title={searchTitle}
         aria-haspopup="dialog" onClick={event=>showSearch(event.currentTarget)}><Icon name="search"/><span>{searchTitle}</span></button>}
-      <PrimaryRoutes route={route} choose={next=>{if(next==='chronicles')openCampaign();else navigate(next)}} t={tr} locked={reviewing}/>
+      <PrimaryRoutes advanced={advanced} route={route} choose={next=>{if(next==='chronicles')openCampaign();else navigate(next)}} t={tr} locked={reviewing}/>
       <div className="chronicleNav">
       <button disabled={locked} className="new" onClick={()=>{if(navigate('chat'))openNew()}}><Icon name="plus"/>{t.newChat}</button>
       <div className="eyebrow">{t.chats}</div>
@@ -1130,7 +1132,7 @@ function App(){
       <header className="tavernHeader">{navigationControls}
         <h1 className="truncate">{current?.title}</h1>
         <span className="count">{messages.length} {messages.length===1?t.one:t.many}</span>
-        <button type="button" className="outline promptBtn" disabled={locked||connectionSync!=='ready'||presetWork!=='idle'} aria-label={t.inspect} onClick={()=>void inspect()}><Icon name="prompt"/>{t.prompt}</button>
+        {advanced&&<button type="button" className="outline promptBtn" disabled={locked||connectionSync!=='ready'||presetWork!=='idle'} aria-label={t.inspect} onClick={()=>void inspect()}><Icon name="prompt"/>{t.prompt}</button>}
         {viewControls}
       </header>
       {!prefs.focus&&<nav className="tavernToolStrip" aria-label={t.tavernTools}>
@@ -1149,7 +1151,7 @@ function App(){
           aria-label={searchTitle} title={searchTitle} onClick={event=>showSearch(event.currentTarget)}>
           <Icon name="search"/><span>{tr('Search','Buscar')}</span>
         </button>
-        <button type="button" ref={parametersTrigger} className="toolButton quickGenerationTrigger"
+        {advanced&&<><button type="button" ref={parametersTrigger} className="toolButton quickGenerationTrigger"
           disabled={profileSwitchBlocked||connectionSync!=='ready'} aria-haspopup="dialog" aria-expanded={dialog==='generation'}
           aria-label={generationTitle} title={generationTitle} onClick={()=>{
             connectionRevision.current++
@@ -1158,7 +1160,7 @@ function App(){
         <button type="button" ref={presetsTrigger} className="toolButton quickPresetsTrigger"
           disabled={locked||!!review||connectionSync!=='ready'||presetWork==='writing'} aria-haspopup="dialog" aria-expanded={dialog==='presets'}
           aria-label={tr('Quick presets and modules','Presets e módulos rápidos')} title={tr('Quick presets and modules','Presets e módulos rápidos')}
-          onClick={openPresets}><Icon name="layers"/><span>{tr('Presets and modules','Presets e módulos')}</span></button>
+          onClick={openPresets}><Icon name="layers"/><span>{tr('Presets and modules','Presets e módulos')}</span></button></>}
         <button type="button" className="toolButton" disabled={reviewing} onClick={e=>{drawerTrigger.current=e.currentTarget;setDetailsDrawer(false);setMenu(true)}}>
           <Icon name="chat"/><span>{t.chats}</span>
         </button>
@@ -1178,9 +1180,9 @@ function App(){
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('personas')}>
           <Icon name="persona"/><span>{tr('Personas','Personas')}</span>
         </button>
-        <button type="button" className="toolButton" disabled={reviewing} aria-label={tr('Obsidian Engine','Motor Obsidian')} onClick={()=>navigate('engine')}>
+        {advanced&&<button type="button" className="toolButton" disabled={reviewing} aria-label={tr('Obsidian Engine','Motor Obsidian')} onClick={()=>navigate('engine')}>
           <Icon name="spark"/><span>{t.engineShort}</span>
-        </button>
+        </button>}
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('settings')}>
           <Icon name="gear"/><span>{tr('Settings','Configurações')}</span>
         </button>
@@ -1217,13 +1219,13 @@ function App(){
       <footer className="inner">
         <div className="quickInspectorBar">
         {controls}
-        <button className="outline budgetSummary" type="button" aria-expanded={quick} aria-controls="quick-inspector"
-          onClick={()=>void toggleQuick()}>{tr('Quick Inspector','Inspetor rápido')}</button>
-        {budgetSummary&&<button className="budgetSummary outline" disabled={locked} onClick={()=>void toggleQuick()}>
+        {advanced&&<button className="outline budgetSummary" type="button" aria-expanded={quick} aria-controls="quick-inspector"
+          onClick={()=>void toggleQuick()}>{tr('Quick Inspector','Inspetor rápido')}</button>}
+        {advanced&&budgetSummary&&<button className="budgetSummary outline" disabled={locked} onClick={()=>void toggleQuick()}>
           {tr('Context estimate','Estimativa de contexto')} · {budgetSummary.input.toLocaleString(language)} / {budgetSummary.contextLimit.toLocaleString(language)}
           {' · '}{budgetSummary.output.toLocaleString(language)} {tr('output reserved','reservados para saída')}</button>}
         </div>
-        {quick&&<section id="quick-inspector" className="quickInspector" aria-label={tr('Quick Inspector','Inspetor rápido')}>
+        {advanced&&quick&&<section id="quick-inspector" className="quickInspector" aria-label={tr('Quick Inspector','Inspetor rápido')}>
           {quickData?<><p><strong>{quickData.status==='blocked'?tr('Compilation blocked','Compilação bloqueada'):
             quickData.last?tr('Last request · retained evidence','Última solicitação · evidência retida'):
             tr('Next prompt preview','Prévia do próximo prompt')}</strong></p>
