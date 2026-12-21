@@ -386,7 +386,9 @@ abstract class Compatible extends Base {
           withinLimit(state.size<=32000,'content-length',reachedLimit)
           state.wire+=m.content
           const [text,hold]=redact(state.pending+state.filter.feed(m.content),key)
-          if(state.filter.seen && !state.thought){state.thought=true;yield {type:'reasoningDelta',choice}}
+          // Inline <think> text is hidden, but each hidden chunk is still progress: without it a model that
+          // thinks longer than the profile timeout would be ended while it is still sending.
+          if(state.filter.seen && (!state.thought || !text)){state.thought=true;yield {type:'reasoningDelta',choice}}
           state.pending=hold
           if(text.trim()) state.visible=true
           if(text) yield {type:'textDelta',choice,text}

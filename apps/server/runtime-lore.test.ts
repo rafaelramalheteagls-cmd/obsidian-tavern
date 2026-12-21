@@ -137,7 +137,11 @@ test('only selected accepted prose enters Continue, alternatives, edits, rollbac
 test('oversize sources fail closed, cancellation and mismatched plans cannot dispatch',async()=>{
   const {app,bind,preview,gateway,captured}=fixture()
   bind();bind(true)
-  expect(()=>preview('a'.repeat(8193))).toThrow('lore-plan-limit')
+  // Past the per-line search bound a line is skipped with a diagnostic instead of failing the turn
+  // (sent messages are capped at 8,000 characters; imported or generated history can be longer).
+  const oversized=preview('a'.repeat(8193)).inspection
+  expect(oversized.runtimeLore?.decisions[0]?.final).toBe('no-match')
+  expect(oversized.diagnostics.map(item=>item.code)).toContain('lore-history-omp-search-limit')
   const prepared=preview(),wrong=preview('quiet')
   const attempt=app.execute(owner,prepared.command)
   await expect(generate(app,gateway,owner,attempt,new AbortController().signal,async()=>{},false,undefined,wrong.inspection)).rejects.toThrow('stale')
@@ -226,4 +230,20 @@ test('unverified tracker markup fails closed without echoing it in a diagnostic'
   app.finish(owner,attempt,'<obs_world>signal</obs_world>','stop')
   app.execute(owner,{op:'accept',key:randomUUID(),attempt})
   expect(()=>preview('safe')).toThrow(/^invalid-lore-input$/)
+})
+
+test('a plain reply past the search bound keeps the next turn going and only skips that reply',()=>{
+  const {app,bind,preview}=fixture()
+  bind();bind(true)
+  // A 2048-token reply can pass 8,192 characters; the history accepts up to 32,000.
+  const long='The harbor is quiet. '.repeat(500)+'signal'
+  expect(long.length).toBeGreaterThan(8192)
+  const first=app.execute(owner,preview('safe').command)
+  app.finish(owner,first,long,'stop')
+  app.execute(owner,{key:randomUUID(),op:'accept',attempt:first})
+  const skipped=preview('quiet').inspection
+  expect(skipped.runtimeLore?.decisions[0]?.final).toBe('no-match')
+  expect(skipped.diagnostics.map(item=>item.code)).toContain('lore-history-omp-search-limit')
+  // A short message after it still activates lore.
+  expect(preview('signal').inspection.runtimeLore?.decisions[0]?.final).toBe('included')
 })

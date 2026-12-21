@@ -171,6 +171,14 @@ test('saving a connection loads its model list and picking a model saves it, wit
     expect(catalog.selected).toBe(saved?.id)
     // Picking does not fetch the list again.
     expect(requests).toEqual(['GET /v1/models'])
+    // An unsaved edit is not dropped silently when another profile is opened.
+    await form.getByLabel('Display name').fill('Local lab (edited)')
+    page.once('dialog',dialog=>{expect(dialog.message()).toBe('Discard unsaved changes to this profile?');void dialog.dismiss()})
+    await button('Offline demo').click()
+    await expect(form.getByLabel('Display name')).toHaveValue('Local lab (edited)')
+    page.once('dialog',dialog=>void dialog.accept())
+    await button('Offline demo').click()
+    await expect(page.getByRole('heading',{name:'Offline demo',level:2})).toBeVisible()
   }finally{
     await host.close()
     provider.closeAllConnections();provider.close()

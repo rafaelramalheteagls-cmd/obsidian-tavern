@@ -60,13 +60,17 @@ export function loreSources(repo:Repository,state:State,config:SessionConfigurat
   const ancestry=history.slice(-128).map((row):LoreScanLine=>{
     ensure(row.story===story&&(row.role==='assistant'||row.role==='user'),'stale')
     if(row.attempt)ensure(state.attempts[row.attempt]?.status==='accepted','stale')
-    if(row.role==='user')return row.text
+    // Plain replies can run to 32,000 characters, past the per-line search bound. Like long OMP prose, such a
+    // line keeps its slot (scan depth and timed effects stay on the canonical path) but is not searched,
+    // instead of failing the whole turn.
+    const plain=(text:string)=>{if(text.length>loreSearchLineLimit){searchLimited=true;return null}return text}
+    if(row.role==='user')return plain(row.text)
     const source=generated(state,row)
     const attempt=ompSource(state,source)
     const contract=historicalOmp(attempt,attempt?.compilation?.policy==='preset-3.4'?repo.readPresets?.():undefined)
     if(!contract){
       ensure(!/<\/?obs_/i.test(row.text),'invalid-lore-input')
-      return row.text
+      return plain(row.text)
     }
     ensure(attempt?.status==='accepted','stale')
     // Do not feed any part of an ambiguous accepted OMP reply to lore. Keep

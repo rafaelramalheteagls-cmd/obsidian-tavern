@@ -1,5 +1,5 @@
 import {randomUUID} from './web.ts'
-import {entryStatus,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
+import {entryStatus,loreSearchLineLimit,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
 import {loreEffects,scanSources,selectionSettings} from './runtime-lore.ts'
 import {sha256Hex,guardOf,matches,pathTo} from '@tavern/core'
 import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type StudioRules} from '@tavern/contracts'
@@ -166,7 +166,8 @@ export class LorebookStudio {
       const ancestry=rows.map(item=>{
         ensure(item.role==='user'||item.role==='assistant','stale')
         if(item.attempt)ensure(state.attempts[item.attempt]?.status==='accepted','stale')
-        return item.text
+        // As in generation: an over-long reply keeps its slot but is not searched.
+        return item.text.length>loreSearchLineLimit?null:item.text
       })
       const character=configuration.characterRevision?this.repo.readLibrary?.().characterRevisions[configuration.characterRevision]:undefined
       const binding=configuration.persona,personaRevision=binding?this.repo.readPersonas?.().personaRevisions[binding.revision]:undefined

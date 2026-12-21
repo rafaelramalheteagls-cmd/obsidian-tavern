@@ -107,6 +107,9 @@ const menu=(page:Page)=>latest(page).getByRole('button',{name:/^(More message ac
 const feed=(page:Page)=>page.locator('.feed')
 async function choose(page:Page,title:string){
   await openWorkspaceNavigation(page)
+  // Moving to another conversation with an unsent draft asks first.
+  if(await input(page).count()&&await input(page).inputValue())
+    page.once('dialog',dialog=>{expect(dialog.message()).toBe('Discard the unsent draft and switch conversations?');void dialog.accept()})
   await button(page,title).click()
   await expect(page.locator('header h1')).toHaveText(title)
 }
@@ -1108,4 +1111,30 @@ test('chat keeps text after worker failure and withdraws on another tab’s bran
   await expect(island).toHaveCount(0)
   await expect(checks.first()).toBeDisabled()
   await expect(latest(page)).toContainText(source)
+})
+
+test('the unsent draft survives reopening the same conversation and a declined switch',async({page,f})=>{
+  void f
+  await choose(page,'Lantern Dispatch')
+  const draft='Half a thought about the tide.'
+  await input(page).fill(draft)
+  // Reopening the conversation already on screen keeps the draft and asks nothing.
+  let asked=0
+  const count=()=>{asked++}
+  page.on('dialog',count)
+  await openWorkspaceNavigation(page)
+  await button(page,'Lantern Dispatch').click()
+  await expect(page.locator('header h1')).toHaveText('Lantern Dispatch')
+  await expect(input(page)).toHaveValue(draft)
+  expect(asked).toBe(0)
+  page.off('dialog',count)
+  // Declining the switch stays in place with the draft.
+  page.once('dialog',dialog=>{expect(dialog.message()).toBe('Discard the unsent draft and switch conversations?');void dialog.dismiss()})
+  await openWorkspaceNavigation(page)
+  await button(page,'Copper Log').click()
+  await expect(page.locator('header h1')).toHaveText('Lantern Dispatch')
+  await expect(input(page)).toHaveValue(draft)
+  // Accepting switches and clears it.
+  await choose(page,'Copper Log')
+  await expect(input(page)).toHaveValue('')
 })
