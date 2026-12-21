@@ -51,6 +51,21 @@ test('reported five-entry default shape matches keywords instead of failing as u
   expect(simulate(4096,'nothing relevant').trace.every(item=>item.reason==='no-match')).toBe(true)
 })
 
+test('SillyTavern 1.20 filter lists: an empty list is no filter, a non-empty list still blocks',()=>{
+  const filters=[[],[{type:'character',name:'Mira',state:'oneOf'}],[{type:'persona',name:'Rowan',state:'excluded'}]]
+  const {simulate}=imported(book(index=>index<filters.length?{characterFilter:filters[index]}:{}))
+  expect(simulate(4096).trace.map(item=>[item.reason,item.unsupported,item.blocking])).toEqual([
+    ['included',null,[]],
+    ['unsupported','metadata',['unmapped/characterFilter']],
+    ['unsupported','metadata',['unmapped/characterFilter']],
+    ['included',null,[]],['included',null,[]]])
+  // A card book saved by 1.20 carries the list as extensions.character_filter.
+  const entry={id:1,keys:['beacon'],secondary_keys:[],content:'A river signal.',name:'Fixture',enabled:true,
+    insertion_order:10,position:'before_char',extensions:{depth:4,character_filter:[]}}
+  const staged=embeddedLore({entries:[entry,{...entry,id:2,keys:['mast'],
+    extensions:{depth:4,character_filter:[{type:'tag',name:'sea',state:'required'}]}}]},'card-v3')!
+  expect(new LorebookStudio(new MemoryRepository()).associationStatus(staged)).toEqual({eligible:1,disabled:0,blocked:1})
+})
 test('genuinely unsupported semantics stay excluded and name their exact blocking fields',()=>{
   const active:object[]=[{vectorized:true},{automationId:'run-1'},{characterFilter:{isExclude:true,names:['someone'],tags:[]}},
     {position:4,role:null},{sticky:2,outletName:'elsewhere'}]
