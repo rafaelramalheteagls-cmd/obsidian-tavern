@@ -49,6 +49,9 @@ test('paired web review, explicit send, reload and mobile pre-header stop on loo
     // Local URLs are always keyless.
     await expect(page.getByLabel('Authentication')).toHaveValue('keyless')
     await page.getByLabel('Input ceiling (optional)').fill('512')
+    // The loopback fixture accepts at most its own context and output limits.
+    await page.getByLabel('Context limit').fill('4096')
+    await page.getByLabel('Response limit').fill('512')
     // This fixture answers only the chat stream, so model discovery after saving stays off.
     await page.getByLabel('Allow discovery after approval').uncheck()
     await button('Save connection').click()

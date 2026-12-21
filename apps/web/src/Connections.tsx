@@ -32,7 +32,9 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'|'protocol'>&{provider?:string;name?:string}>()
   const saved=catalog.profiles.find(p=>p.id===selected)
   const demo=selected==='demo'
-  const p=saved??{...defaults(selected),timeoutMs:180000,discovery:true}
+  // New profiles leave room for models that reason before answering: on OpenRouter and similar providers the
+  // response limit also covers reasoning tokens, and 512 is often spent before any visible text.
+  const p=saved??{...defaults(selected),timeoutMs:180000,discovery:true,contextLimit:16384,maxOutput:2048}
   const {base,protocol}=draft??p
   // The provider is inferred from the base URL, so saved profiles need no new field; an explicit pick wins while editing.
   const provider=draft?.provider?providerPreset(draft.provider):detectProvider(base)
