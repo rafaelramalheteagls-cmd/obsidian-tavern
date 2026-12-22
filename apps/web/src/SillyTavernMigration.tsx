@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {classifySillyTavernPath,sillyTavernChatSpeaker,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
 import {api,previewCardFile} from './api.ts'
+import {Icon} from './icons.tsx'
 import type {Translator} from './workspace.tsx'
 import {characterLinks,importPersona,personaError,PersonaLinks,profileSettings,readPersonas} from './PersonaImport.tsx'
 import './st-migration.css'
@@ -216,7 +217,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
       <div className="libraryActions"><button className="outline" disabled={busy} onClick={onBack}>{t('Back','Voltar')}</button></div>
     </header>
     <label className="stPick" aria-disabled={busy}>
-      <span className="stPickIcon" aria-hidden="true">📁</span>
+      <span className="stPickIcon" aria-hidden="true"><Icon name="folder"/></span>
       <span>
         <strong>{folder?t('Folder','Pasta')+': '+folder:t('Choose your SillyTavern data folder','Escolha a pasta de dados do SillyTavern')}</strong>
         <small>{folder?found.length+' '+t('files recognized','arquivos reconhecidos'):'SillyTavern\\data\\default-user'}</small>

@@ -27,3 +27,4 @@
 .authorNote .noteField input, .authorNote .noteField select { min-height: 40px; padding: 6px 8px; background: var(--surface); color: inherit; border: 1px solid var(--edge); border-radius: 8px; }
 .authorNote .noteField input { width: 76px; }
 .authorNote:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
+.groupPanel:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }

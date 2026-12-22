@@ -185,7 +185,7 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
         onBack={()=>{if(canLeave()){setEditor(undefined);dirtyChanged(false)}}}
         onSaved={()=>void refresh().catch(e=>setError(characterError(e,t)))}/>:<>
         <div className="characterHeading">
-          <div><h2>{t('Persona library','Biblioteca de personas')}</h2><p>{active.length} {t('active','ativas')}</p></div>
+          <div><h2>{t('Persona library','Biblioteca de personas')}</h2><p>{active.length} {t('active',active.length===1?'ativa':'ativas')}</p></div>
           <button className="primary" disabled={busy} onClick={()=>setEditor(null)}><Icon name="plus"/>{t('New persona','Nova persona')}</button>
         </div>
         <PersonaImport t={t} refresh={refresh}/>

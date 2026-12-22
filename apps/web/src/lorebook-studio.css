@@ -5,12 +5,12 @@
 .loreSimulation .loreFields { align-items: end; }
 .loreSimulation :is(summary, p):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .loreSimulation li { line-height: 1.5; }
-.loreStudio .tavernHeader { flex-wrap: wrap; }
+.loreBody { font-size: 14px; }
 .loreStudio h1, .loreStudio h2, .loreStudio h3, .loreStudio p { overflow-wrap: anywhere; }
 .loreBody { padding: clamp(.65rem, 2.5vw, 1.5rem); flex: 1; overflow: auto; }
 .loreBody > :first-child { margin-top: 0; }
 .loreLayout { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); align-items: start; gap: 1rem; }
-.lorePanel { padding: 1rem; min-width: 0; border: 1px solid var(--edge); border-radius: .65rem; }
+.lorePanel { padding: 1rem; min-width: 0; border: 1px solid var(--edge); border-radius: 14px; background: var(--surface); }
 .lorePanel > h2 { margin-top: 0; font-size: 1.05rem; font-weight: 650; }
 .loreBody [role="status"] { margin-block: .5rem; }
 .loreList ul, .loreEntries { list-style: none; padding: 0; }
@@ -23,11 +23,11 @@
 .loreActions button, .loreList button { overflow-wrap: anywhere; max-width: 100%; }
 .loreBody button.outline { min-height: 2.35rem; min-width: 2.35rem; padding: .38rem .65rem; outline-style: none; }
 .loreBody button.outline:focus-visible { outline: 2px solid var(--gold); }
-.loreActions [aria-pressed="true"], .loreList [aria-current="true"] { border-color: var(--gold); }
+.loreActions [aria-pressed="true"], .loreList [aria-current="true"] { border-color: #815e48; background: #3b2e2a; color: var(--gold); }
 .loreActions h3 { margin-block: 0; }
 .loreStudio label { display: flex; flex-direction: column; gap: .2rem; min-width: 0; margin-block: .4rem; }
 .loreStudio input:not([type="checkbox"]), .loreStudio select, .loreStudio textarea {
-  min-width: 0; max-width: 100%; padding: .4rem .5rem; background: #18191f; border: 1px solid var(--edge); border-radius: .35rem;
+  min-width: 0; max-width: 100%; min-height: 40px; padding: 9px 10px; background: #15161b; border: 1px solid #43434b; border-radius: 8px;
 }
 .loreStudio textarea { width: 100%; resize: vertical; }
 .loreStudio .loreCheck { flex-direction: row; align-items: center; gap: .5rem; min-height: 2rem; }
@@ -53,3 +53,4 @@
 @container (max-width: 580px) { .loreStudio .loreFilter { grid-template-columns: minmax(0, 1fr); } }
 .loreStudio .loreGroup legend { font-weight: 600; color: var(--gold); }
 .loreEntries li > .loreActions small { flex-basis: 100%; overflow-wrap: anywhere; }
+.loreActions [aria-pressed="true"]:hover:not(:disabled) { background: #463530; color: var(--gold); }

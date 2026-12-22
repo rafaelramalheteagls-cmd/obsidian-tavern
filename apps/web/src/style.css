@@ -394,7 +394,7 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .characterHeading h2{font:clamp(26px,4vw,38px)/1.12 Georgia,serif;color:#f7e8da;overflow-wrap:anywhere}
 .characterHeading p,.characterCardMeta,.editorField small,.editorFields small{margin-top:5px;color:#bbb1be;font-size:12px}
 .characterCardTitle h2{font:22px Georgia,serif;color:#f7e8da;overflow-wrap:anywhere}
-.characterCardTitle span,.characterTags li{font-size:11px;color:#efd7c2;background:#342a2a;border-radius:6px;padding:4px 7px}
+.characterCardTitle span,.characterTags li{font-size:12px;color:#efd7c2;background:#342a2a;border-radius:6px;padding:4px 7px}
 .libraryFilters{display:grid;grid-template-columns:minmax(195px,2fr) repeat(5,minmax(94px,1fr));gap:9px;padding:14px;border:1px solid var(--edge);border-radius:13px;background:#1a1b21}
 .libraryFilters label,.libraryCollectionForm label,.editorField{display:grid;gap:6px;min-width:0;color:#dfd3db;font-size:13px}
 .libraryFilters select,.libraryFilters input,.libraryCollectionForm input,.editorField input,.editorField select,.editorField textarea,.librarySelection select{
@@ -436,7 +436,7 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .greetingField{display:grid;gap:8px}
 .editorMembership{border:1px solid #47434f;border-radius:8px;padding:9px;display:flex;flex-wrap:wrap;gap:8px}
 .revisionHistory ol{margin:0;padding:0;list-style:none;display:grid;gap:10px}
-.revisionHistory time{display:block;font-size:11px;margin-top:4px;color:#b8aab9}
+.revisionHistory time{display:block;font-size:12px;margin-top:4px;color:#b8aab9}
 .revisionPreview{overflow:hidden;background:#17161b;padding:9px;border-radius:8px}
 .revisionPreview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;font:12px Consolas,monospace}
 .avatarImage{border-radius:inherit}
@@ -547,7 +547,7 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .enginePresetRows,.engineModuleRows,.engineTrace{margin:0;padding:0;list-style:none;display:grid;gap:6px}
 .enginePresetRows>li,.engineModuleRows>li{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #403943;background:#1a1b21;border-radius:8px;padding:9px 11px;min-width:0}
 .enginePresetRows .selected,.engineModuleRows .selected{background:#31272b;border-color:#785845}
-.enginePresetRows small,.engineModuleName small{display:block;color:#c3b5bf;font-size:11px;margin-top:3px}
+.enginePresetRows small,.engineModuleName small{display:block;color:#c3b5bf;font-size:12px;margin-top:3px}
 .enginePresetRows>li .outline,.engineOrderButtons{flex:0 0 auto}
 .engineQuick,.engineCategoryList,.engineSupplement{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
 .engineCategoryList{grid-template-columns:minmax(0,1fr)}
@@ -679,7 +679,7 @@ ol.engineTrace li:before{content:counter(engine-order) ". ";color:var(--gold)}
 .quickPickerStatusBlock{text-align:right;display:grid;gap:3px;justify-items:end}
 .quickPickerStatusBadge{font-size:12.5px;font-weight:600;color:#e8c4ac}
 .quickPickerStatusBadge[data-connected="true"]{color:#9cd9be}
-.quickPickerStatusBlock small{font-size:11.5px;color:var(--muted);max-width:220px;line-height:1.4}
+.quickPickerStatusBlock small{font-size:12px;color:var(--muted);max-width:220px;line-height:1.4}
 .quickPickerSearch{display:grid;gap:6px;margin-bottom:12px;font-size:13px;color:#ded6de}
 .quickPickerSearch input{margin-top:0;min-height:42px}
 .quickPickerRecovery{margin:0 0 12px}
@@ -691,7 +691,7 @@ ol.engineTrace li:before{content:counter(engine-order) ". ";color:var(--gold)}
 .quickPickerItemHead{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;width:100%}
 .quickPickerName{font-weight:600;color:#f5eae0;min-width:0;flex:1 1 auto}
 .quickPickerItem[aria-pressed="true"] .quickPickerName{color:var(--gold)}
-.quickPickerState{font-size:11.5px;font-weight:600;color:var(--gold);flex-shrink:0}
+.quickPickerState{font-size:12px;font-weight:600;color:var(--gold);flex-shrink:0}
 .quickPickerItemMeta{display:block;font-size:12px;color:#bab6c4;min-width:0;width:100%}
 .quickPickerMissing{color:#ebb28c;font-style:italic}
 .quickPickerEmpty{padding:14px;border:1px dashed #45424d;border-radius:10px;color:#c4becb;text-align:center;display:grid;gap:10px;justify-items:center;font-size:13px}
@@ -746,7 +746,7 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
 .quickPresetRows .engineCheck{align-items:flex-start;min-height:36px}
 .quickPresetRows .engineCheck input{width:16px;height:16px;flex:none;margin:4px 0 0;padding:0;accent-color:var(--gold)}
 .quickPresetRows .engineCheck span{min-width:0;overflow-wrap:anywhere}
-.quickPresetRows .engineCheck small{display:block;font-size:11px}
+.quickPresetRows .engineCheck small{display:block;font-size:12px}
 .quickPresetActions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .quickPresets button{min-height:44px;padding-inline:10px}
 .quickPresetActions button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
@@ -855,3 +855,21 @@ dialog.writingModal{width:min(790px,96vw);max-height:94dvh;overscroll-behavior:c
 .connectNotice{gap:12px;flex-wrap:wrap}
 .connectNotice span{flex:1 1 220px}
 .connectNotice .primary{padding:8px 14px;color:#2e211c}
+/* Shared defaults. :where() keeps them weaker than any rule written for one place. */
+:where(.outline,.primary){padding:9px 13px;border-radius:9px}
+:where(button.outline,button.primary){min-height:38px}
+:where(a,summary,[tabindex]):focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+small{font-size:12px}
+.panel .interfaceMode input[type=radio]{flex:none;width:16px;height:16px;margin:3px 0 0;padding:0;accent-color:var(--gold)}
+.toggles label{flex-wrap:nowrap}.toggles label input{flex:none}
+.engineTabs+.libraryEmpty{margin-top:14px}
+.editorField input[type=file],.assetFields input[type=file]{width:100%;min-width:0;padding:8px;background:#15161b;border:1px solid #43434b;border-radius:8px;font-size:13px}
+.editorFields .fields :is(input,select){margin-top:0;padding:10px;font-size:13px}
+.budgetSummary{margin-bottom:8px}
+.quickPresets>.editorField select{width:100%}
+@media(max-width:767px){:where(button.outline,button.primary){min-height:44px}.libraryFilters select,.libraryFilters input,.editorField select,.editorField input:not([type=checkbox]){min-height:44px}}
+.editorFields .fields .editorField{align-content:start}
+.engineLibraryActions{align-items:start}
+.engineLibraryActions .engineInline{align-items:end}
+:is(.engineTabs,.editorTabs,.libraryActions) button:is([aria-pressed=true],[aria-current]):hover:not(:disabled){background:#463530;color:var(--gold)}
+@media(max-width:760px){.connections header .detailsToggle{display:none}.workspace header .shellSwitchButton,.connections header .shellSwitchButton{padding-inline:6px}}

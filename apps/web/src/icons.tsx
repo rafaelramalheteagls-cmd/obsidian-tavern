@@ -6,6 +6,7 @@ const paths = {
   // Stacked layers for presets and modules; a gear for settings, apart from the generation sliders.
   layers:'m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5',
   gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1',
+  folder:'M3 6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
   home:'m3 10 9-7 9 7v10h-6v-6H9v6H3z',
   book:'M4 4h14a2 2 0 0 1 2 2v14H6a2 2 0 0 1 0-4h14M6 16V4',
   sliders:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-7 2v4',
@@ -25,7 +26,7 @@ const paths = {
   anchor:'M12 6v15M4 13q0 6 8 8 8-2 8-8M8 9h8M12 2a2 2 0 1 0 .01 0'
 }
 export function Icon({name}:{name:keyof typeof paths}) {
-  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill={name==='stop'?'currentColor':'none'} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill={name==='stop'?'currentColor':'none'} stroke="currentColor" strokeWidth={name==='more'?3.4:1.7} strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>
 }
 export function Brand(){
   return <svg aria-hidden="true" width="30" height="36" viewBox="0 0 30 36">

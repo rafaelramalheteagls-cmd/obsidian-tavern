@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useState,useEffect,useRef} from 'react'
 import {providerPresets} from '@tavern/contracts'
 import {Modal} from './Modal.tsx'
 import {phoneApp} from './platform.ts'
@@ -34,9 +34,12 @@ export function Welcome({t,language,setLanguage,choose,connect,skip,providersOnl
       <small>{item.group==='local'?t('Free. Start it on this device first.','Grátis. Abra o programa neste aparelho antes.'):
         item.id==='openrouter'?t('Many models with one API key.','Muitos modelos com uma só chave de API.'):t('Needs an API key.','Precisa de uma chave de API.')}</small>
     </button>
+  const intro=useRef<HTMLParagraphElement>(null)
+  // Opens on the greeting, not with the first choice already highlighted.
+  useEffect(()=>{intro.current?.focus()},[])
   return <Modal title={title} close={skip} className="welcomeDialog">
     {step==='start'?<>
-      <p>{t('Write stories with AI characters, keep every version of the story and see exactly what the model was told.',
+      <p ref={intro} tabIndex={-1} className="welcomeIntro">{t('Write stories with AI characters, keep every version of the story and see exactly what the model was told.',
         'Escreva histórias com personagens de IA, guarde todas as versões da história e veja exatamente o que o modelo recebeu.')}</p>
       <div className="welcomeLanguage" role="group" aria-label={t('Language','Idioma')}>
         <button type="button" aria-pressed={language==='en'} onClick={()=>setLanguage('en')}>English</button>

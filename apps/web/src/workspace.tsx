@@ -174,7 +174,7 @@ export function PrimaryRoutes({route,choose,t,locked,advanced=true}:{
   const shown=advanced?items:items.filter(item=>item.route!=='lorebooks'&&item.route!=='engine')
   return <div className="primaryRoutes" role="navigation" aria-label={t('Workspace navigation','Navegação do espaço de trabalho')}>
     {shown.map(item=><a key={item.route} href={'#'+item.route}
-      aria-label={item.label} title={item.label} aria-current={route===item.route||(route==='chat'&&item.route==='chronicles')?'page':undefined}
+      aria-label={item.label} title={item.label} aria-current={route===item.route?'page':undefined}
       aria-disabled={locked||undefined} onClick={event=>{
         event.preventDefault()
         if(!locked)choose(item.route)
@@ -290,11 +290,11 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
         <label><input type="checkbox" checked={prefs.focus} onChange={e=>update('focus',e.target.checked)}/>{t('Focus mode','Modo foco')}</label>
       </div>
       {advanced&&<>
-      <label><input type="checkbox" checked={prefs.memoryShadow===true} onChange={e=>update('memoryShadow',e.target.checked)}/>
+      <label className="fieldToggle"><input type="checkbox" checked={prefs.memoryShadow===true} onChange={e=>update('memoryShadow',e.target.checked)}/>
         {t('Automatic Memory — Shadow Mode','Memória automática — modo sombra')}</label>
       <p>{t('Experimental, for single-character sessions. Local Inspector only; no prompt changes or extra requests.',
         'Experimental, para sessões com um personagem. Só no Inspector local; não altera prompts nem faz solicitações extras.')}</p>
-      <label><input type="checkbox" checked={prefs.memoryCatalog===true} disabled={!prefs.memoryShadow}
+      <label className="fieldToggle"><input type="checkbox" checked={prefs.memoryCatalog===true} disabled={!prefs.memoryShadow}
         onChange={e=>update('memoryCatalog',e.target.checked)}/>
         {t('Persistent revision catalog (experimental)','Catálogo persistente de revisões (experimental)')}</label>
       <p>{t('Turning off the catalog pauses indexing; it does not delete existing files. Clearing the Shadow index also deletes the derived catalog.',

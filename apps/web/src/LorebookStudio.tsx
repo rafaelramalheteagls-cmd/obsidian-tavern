@@ -389,8 +389,8 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   }
   const panels=[['library',t('Library','Biblioteca')],['import',t('Import and extract','Importar e extrair')],['bindings',t('Bindings','Vínculos')],
     ['simulate',t('Simulator','Simulador')]] as const
-  return <main className="loreStudio">
-    <header className="tavernHeader">{toolbar}<h1>{t('Lorebooks','Livros de mundo (lorebooks)')}</h1></header>
+  return <main className="workspace characterWorkspace loreStudio">
+    <header>{toolbar}<h1>{t('Lorebooks','Livros de mundo (lorebooks)')}</h1></header>
     <div className="loreBody">
       <p>{t('A lorebook stores facts about your world and adds them to the prompt when their keywords come up. To use one, link it to a chat or character in Bindings, then allow lore for that chat. Binding alone does not activate lore.',
         'Um livro de mundo guarda fatos do seu mundo e os inclui no prompt quando as palavras-chave aparecem. Para usar, ligue-o a uma conversa ou personagem em Vínculos e permita a lore nessa conversa. Vincular um livro não ativa a lore.')}</p>

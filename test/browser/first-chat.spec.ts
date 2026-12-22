@@ -43,6 +43,11 @@ test('without an AI: example story, empty page and a clear way to connect · '+l
     for(const route of ['characters','personas','chronicles','home','lorebooks','engine','settings']){
       await page.evaluate(value=>{location.hash=value},route)
       await expect(page.locator('.workspaceCenter main h1')).toBeVisible()
+      // Every page shares one header: the title comes first and the Tavern/Studio switch shows where you are.
+      const title=(await page.locator('.workspaceCenter main h1').first().boundingBox())!
+      const mode=(await page.locator('.workspaceCenter main header .shellSwitchButton').first().boundingBox())!
+      expect(title.x,route).toBeLessThan(mode.x)
+      expect(Math.abs(title.y+title.height/2-mode.y-mode.height/2),route).toBeLessThan(8)
     }
     await page.evaluate(()=>{location.hash='chat'})
 
@@ -50,6 +55,8 @@ test('without an AI: example story, empty page and a clear way to connect · '+l
     await page.getByRole('button',{name:t('Choose a character','Escolher um personagem')}).click()
     const choose=page.getByRole('dialog',{name:t('New chat','Nova conversa')})
     await expect(choose.getByRole('listitem')).toHaveCount(4)
+    // It opens on its question, with no option highlighted.
+    await expect(choose.getByText(t('Your library is empty.','Sua biblioteca está vazia.'))).toBeFocused()
     await shot('new-chat')
     await choose.getByRole('button',{name:t('Chat with','Conversar com')+' Juniper Hale'}).click()
     await expect(page.locator('.tavernHeader h1')).toHaveText('Juniper Hale')
