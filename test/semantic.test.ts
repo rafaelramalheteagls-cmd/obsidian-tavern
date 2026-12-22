@@ -105,6 +105,7 @@ it('keeps all authority local, gates OMP and history, expires, kills and ignores
     select()
     expect(worker.postMessage.mock.calls).toEqual([[panel]])
     const late=worker.onmessage
+    worker.onmessage({data:'ready'})
     vi.advanceTimersByTime(100)
     expect(worker.terminate).toHaveBeenCalledOnce()
     expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({result:'timeout'}))
@@ -402,6 +403,29 @@ it('does not post source after a worker factory synchronously revokes authority'
   expect(w.terminate).toHaveBeenCalledOnce()
 }))
 
+it('counts the processing limit from the moment the worker is ready, and still bounds its start',()=>scenario((c,w)=>{
+  const publish=vi.fn()
+  const base=snapshot(panel),select=(revision:string)=>c.select(()=>({...base,revision}),publish)
+  select('slow')
+  vi.advanceTimersByTime(3000)
+  expect(publish).not.toHaveBeenCalled()
+  w.onmessage({data:'ready'})
+  vi.advanceTimersByTime(99)
+  w.onmessage({data:project(panel)})
+  expect(publish.mock.calls).toEqual([[expect.objectContaining({result:project(panel)})]])
+  // The same worker is ready already, so the next one has the processing limit only.
+  select('stuck')
+  vi.advanceTimersByTime(100)
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({result:'timeout'}))
+  // Its replacement starts from zero, and may never start.
+  select('dead')
+  vi.advanceTimersByTime(9999)
+  expect(publish).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(1)
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({result:'unavailable'}))
+  expect(w.terminate).toHaveBeenCalledTimes(2)
+}))
+
 it('binds CSS consent to the exact authority and ignores late work on revocation or timeout',()=>scenario((c,w)=>{
   const base=snapshot('<div style="color:red">x</div>')
   const cssGrant=c.grantCss(base)!
@@ -424,6 +448,7 @@ it('binds CSS consent to the exact authority and ignores late work on revocation
   state={...base,cssGrant}
   c.select(()=>state,publish)
   const timeout=w.onmessage
+  timeout({data:'ready'})
   vi.advanceTimersByTime(101)
   timeout({data:'style'})
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({result:'timeout'}))
