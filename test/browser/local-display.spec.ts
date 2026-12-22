@@ -8,15 +8,16 @@ import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
+import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
 import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
 
-async function harbor(t:(en:string,pt:string)=>string,replacement='**Light**\n<img src=x onerror=alert(1)>'){
+async function harbor(t:(en:string,pt:string)=>string,replacement='**Light**\n<img src=x onerror=alert(1)>',characterRevision?:(repo:SqliteRepository)=>string){
     const root=mkdtempSync(join(tmpdir(),'local-display-'))
     const repo=new SqliteRepository(join(root,'offline.sqlite'),undefined,true)
     const host=await openLocal(repo,undefined,true,root)
     const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
     const app=new Narrative(repo,Date.now)
-    const branch=app.createSession('owner',{key:'harbor',title:t('Harbor','Porto')})
+    const branch=app.createSession('owner',{key:'harbor',title:t('Harbor','Porto'),...(characterRevision?{characterRevision:characterRevision(repo)}:{})})
     const create={name:'Light',pattern:'lamp',replacement,flags:'gu',
       enabled:true,min:null,max:null,edit:false,placement:[2]}
     const {base}=engine.saveRegex({base:engine.create({name:'Light'}).base,rows:[{create}],remove:[]})
@@ -285,7 +286,7 @@ test('a preset allowed always shows its regex, HTML and CSS after a restart, unt
     await expect(island).toHaveText('Beacon')
     await click('Session details')
     await page.locator('.chatPanels summary').click()
-    await expect(page.locator('.chatPanels')).toContainText('Always allowed for this preset.')
+    await expect(page.locator('.chatPanels')).toContainText('Always allowed.')
     await expect(page.locator('.chatPanels').getByRole('checkbox')).toHaveCount(0)
     await click('Stop allowing')
     await expect(page.getByLabel('Enable panels')).not.toBeChecked()
@@ -295,6 +296,42 @@ test('a preset allowed always shows its regex, HTML and CSS after a restart, unt
   }finally{
     await again?.close()
     await host.close().catch(()=>{})
+    rmSync(root,{recursive:true,force:true})
+  }
+})
+
+test('a character with its own regex rules asks for them, in English and Portuguese',async({page,context})=>{
+  const {root,host,app,branch}=await harbor(en=>en,'Beacon',repo=>new CharacterLibraryService(repo,()=>false).save({fields:{
+    kind:'character',name:'Vera',description:'Tends the quay.',personality:'',scenario:'',firstMessage:'',alternateGreetings:[],exampleDialogue:'',
+    systemPrompt:'',postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',lorebook:null,avatar:null,cover:null,
+    extensions:{regex_scripts:[{id:'one',scriptName:'Card',findRegex:'/Beacon/g',replaceString:'Lighthouse',placement:[2],markdownOnly:true}]}
+  },tags:[],collections:[]}).revision.id)
+  try{
+    const attempt=app.execute('owner',{op:'begin',key:'turn',mode:'normal',guard:app.view(branch).guard,text:'Look'})
+    app.finish('owner',attempt,'lamp','stop')
+    app.execute('owner',{op:'accept',key:'save',attempt})
+    await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+    await context.routeWebSocket('**/*',ws=>ws.close())
+    await page.goto(host.link)
+    const click=(name:string)=>page.getByRole('button',{name,exact:true}).click()
+    const result=page.locator('.regexResult')
+    await click('Automatic Regex · Off')
+    await click('Only regex, in this chat')
+    await expect(result).toHaveText('Beacon')
+    await click('This character has rules too')
+    await click('Always allow for this preset and character')
+    await expect(result).toHaveText('Lighthouse')
+    await click('Display always allowed · Revoke')
+    await expect(result).toHaveCount(0)
+    await openWorkspaceNavigation(page)
+    await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('pt-BR')
+    await page.keyboard.press('Escape')
+    await click('Regex automática · Desativada')
+    await click('Permitir sempre para este preset e personagem')
+    await expect(result).toHaveText('Lighthouse')
+    await expect(page.getByRole('button',{name:'Visual sempre permitido · Revogar'})).toBeVisible()
+  }finally{
+    await host.close()
     rmSync(root,{recursive:true,force:true})
   }
 })

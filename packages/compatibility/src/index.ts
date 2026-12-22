@@ -301,7 +301,7 @@ export function projectCard(fields:CharacterFields,tags:string[],source:CardSour
 
 
 export {decodeObsidianPreset,obsidianSourceCategories} from './obsidian-preset.ts'
-export {decodeSillyTavernPreset,inactiveImport,withGlobalRules,withInactive,type InactiveImport} from './sillytavern-preset.ts'
+export {cardRegexRules,decodeSillyTavernPreset,inactiveImport,withGlobalRules,withInactive,type InactiveImport} from './sillytavern-preset.ts'
 export {projectPresetRegex,type RegexDefinition,type RegexDiagnostic} from './regex.ts'
 
 export {readJson,safeTree} from './json.ts'

@@ -290,7 +290,7 @@ test('a preset allowed always covers its other chats, later revisions and a new 
   const on=await first({action:'grant',scope:off.scope,expected:off.version,guard:app.view(branch).guard,lasting:true})
   expect(on).toMatchObject({granted:true,lasting:true})
   // Only ids are kept, and the library itself does not carry the decision.
-  expect(JSON.parse([...files.values()][0]!)).toEqual({version:1,presets:[base.preset]})
+  expect(JSON.parse([...files.values()][0]!)).toEqual({version:1,presets:[base.preset],cards:[]})
   expect(await inspect(second,other)).toMatchObject({granted:true,lasting:true})
   const guard=append('one')
   expect(await first({action:'display',scope:on.scope,expected:on.version,guard,message:guard.head})).toEqual({status:'ok',text:'star'})

@@ -2,7 +2,7 @@ import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
-import { allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import { allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
@@ -56,14 +56,13 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       {field:'firstMessage',role:'assistant',place:'before',priority:30},
       {field:'postHistoryInstructions',role:'system',place:'tail',priority:65}
     ] as const
-    for(const [index,block] of blocks.entries()){
-      if(custom.source&&(block.field==='systemPrompt'||block.field==='postHistoryInstructions'))continue
+    for(const block of blocks){
       const raw=fields[block.field]
-      const id='card/'+block.field,key='card'+String.fromCharCode(97+index)
+      const id='card/'+block.field
       if(block.field==='systemPrompt'||block.field==='postHistoryInstructions'){
-        if(!raw.trim())continue
-        values[key]=raw
-        modules.push({id,template:'{{'+key+'}}',role:block.role,place:block.place,priority:block.priority})
+        const content=raw.trim()?projectIdentity(withOriginal(raw,''),names):undefined
+        if(content!==null&&!content?.trim())continue
+        modules.push({id,template:'',narrative:content,role:block.role,place:block.place,priority:block.priority})
       }else{
         const content=block.field==='firstMessage'?
           (!context.configuration||context.configuration.opening.kind==='original'?greeting:undefined):

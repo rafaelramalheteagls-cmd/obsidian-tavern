@@ -168,7 +168,8 @@ export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,
           <button className="outline" disabled={fields.alternateGreetings.length>=greetingLimit} onClick={()=>update('alternateGreetings',[...fields.alternateGreetings,''])}>{t('Add greeting','Adicionar saudação')}</button>
         </>}
         {tab==='advanced'&&<>
-          {record?.revision.source&&<p className="notice">{t('Imported overrides are preserved for export and stay inactive in Tavern.','Instruções importadas são preservadas para exportação e ficam inativas no Tavern.')}</p>}
+          <p className="notice">{t('These instructions go to the model. With a preset, they take the place of its Main Prompt and Post-History Instructions, unless the preset does not allow it. Write {{original}} to keep the preset’s text too.',
+            'Estas instruções vão para o modelo. Com um preset, elas entram no lugar do Main Prompt e do Post-History Instructions dele, a menos que o preset não permita. Escreva {{original}} para manter também o texto do preset.')}</p>
           {text('systemPrompt',t('System prompt','Prompt de sistema'),true)}
           {text('postHistoryInstructions',t('Post-history instructions','Instruções após o histórico'),true)}
         </>}

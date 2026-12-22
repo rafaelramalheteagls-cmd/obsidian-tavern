@@ -151,7 +151,9 @@ test('import preview is inert, revision update and duplicate creation are explic
   const branch=app.createSession('owner',{key:'card-session',title:'Imported card',characterRevision:original.revision.id})
   const attempt=app.execute('owner',{op:'begin',key:'card-turn',mode:'normal',guard:app.view(branch).guard,text:'What is here?'})
   const planText=JSON.stringify(plan(app.context('owner',attempt)).messages)
-  expect(planText).not.toMatch(/IMPORTED SYSTEM|IMPORTED POST|THE INERT LAMP ENTRY|unexecuted/)
+  expect(planText).not.toMatch(/THE INERT LAMP ENTRY|unexecuted/)
+  // The card's own instructions go to the model, as in SillyTavern.
+  expect(planText).toMatch(/IMPORTED SYSTEM.*IMPORTED POST/s)
   const local=library.save({id:saved.id,expectedRevision:original.revision.id,fields:{...original.revision.fields,privateNotes:'LOCAL JOURNAL'},
     tags:[],collections:[]})
   const same=await transfer.preview('owner',input)

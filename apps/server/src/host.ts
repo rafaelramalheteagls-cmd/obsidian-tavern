@@ -111,14 +111,14 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   const shadow=indexes?new ShadowMemory(repo,indexes,()=>workspace?.memoryShadow===true):undefined
   const catalogMemoryEnabled=()=>workspace?.memoryShadow===true&&workspace?.memoryCatalog===true
   const memoryCatalog=indexes?new MemoryCatalog(repo,indexes,catalogMemoryEnabled):undefined
-  const app = new Narrative(repo, Date.now,false,autoRepair)
+  const permissions=new DisplayPermissions(documents)
+  const app = new Narrative(repo, Date.now,false,autoRepair,permissions)
   const models=dataRoot&&documents?new ModelLibrary(documents,app):undefined
   const chronicles=new ChronicleService(app,id=>!!assets?.has(id),id=>!!profiles?.catalog().profiles.some(p=>p.id===id))
   if(Object.values(initial.stories).some(story=>!initial.sessions[story.id]))
     repo.write(state=>{for(const story of Object.values(state.stories))adoptChronicle(state,story)})
   const live=profiles && dataRoot && vault ? new LiveReviews(dataRoot,profiles,app,gateway,Date.now,models,tokenizers,vault) : undefined
   const access=dataRoot && profiles && vault && platform.grants?new OwnerAccess(dataRoot,profiles,Date.now,platform.grants,vault):undefined
-  const permissions=new DisplayPermissions(documents)
   function pairing(){
     const regex=new RegexConsent(repo)
     return {regex,display:new LocalDisplay(repo,regex,regexSandbox,permissions)}
@@ -397,7 +397,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   })
   /** Previews of the current branch plan without a command. */
   async function primed<T>(branch:string,plan:()=>T){
-    if(branchUsesPromptRegex(repo,branch))await primePromptRegex(regexSandbox,plan)
+    if(branchUsesPromptRegex(app,branch))await primePromptRegex(regexSandbox,plan)
     return plan()
   }
   routes.get('/inspect/:branch',async req=>{
@@ -422,7 +422,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const {owner}=req.session(),input=inspectComparison.parse(req.body)
     // Each side can choose its own preset, so either may bring rules the branch does not have.
     const compare=()=>compareCompilation(app,owner,input,settings,target)
-    if(Object.values(repo.readPresets?.().presetRevisions??{}).some(hasPromptRules))await primePromptRegex(regexSandbox,compare)
+    if(Object.values(repo.readPresets?.().presetRevisions??{}).some(hasPromptRules)||permissions.hasCards())await primePromptRegex(regexSandbox,compare)
     return compare()
   })
   routes.get('/inspect/history/:branch',async req=>inspectorHistory.choices(app,id.parse(req.params.branch!)))
@@ -604,7 +604,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(!command.completeTrackers&&inspection&&'omp' in inspection&&inspection.omp)
         await send({type:'omp',contract:inspection.omp,prefix:repo.read().attempts[attempt]!.prefix})
       const retain=direct && command.mode!=='impersonate'
-      const result=outcome=await generate(retain?new Narrative(repo,Date.now,true,autoRepair):app,attemptGateway,owner,attempt,controller.signal,
+      const result=outcome=await generate(retain?new Narrative(repo,Date.now,true,autoRepair,permissions):app,attemptGateway,owner,attempt,controller.signal,
         text=>send({type:'text',text}),!(direct && command.mode==='alternative'),
         approved?.chat?{digest:approved.chat.digest,exposed:text=>send({type:'exposed',text}),phase:phase=>send({type:'phase',phase})}:undefined,
         prepared?.inspection,prepared?.settings.estimator,(compiled,context)=>{

@@ -22,7 +22,7 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 ## Next — What SillyTavern users still miss
 1. Group chat follow-ups (creating a group, list order, asking one character and leaving one out of the round are done): replies by mention or talkativeness, automatic rounds, joined cards, a greeting per member, and SillyTavern group migration.
 2. Lorebook gaps (character, tag and persona filters and the author's-note positions are done): outlet positions, SillyTavern tag ids resolved to names on migration, joined-buffer (cross-message) matching and per-swipe probability rerolls.
-3. Preset and regex follow-ups (Chat Completion presets with their own and the global regex rules, including those that change the prompt, are done): one lasting permission per preset for display rules and panels, `{{random}}`/`{{pick}}`/`{{roll}}` and chat macros, sampler values from the preset, regex rules inside character cards, and text-completion presets. CHARX import.
+3. Preset and regex follow-ups (Chat Completion presets with their own and the global regex rules, card instructions, example dialogue and card regex rules are done): `{{random}}`/`{{pick}}`/`{{roll}}` and chat macros, sampler values from the preset, card regex rules in groups and in chats without a preset, and text-completion presets. CHARX import.
 4. Text-completion backends with instruct templates for local models.
 5. Quick replies. (Message search and chat export are done.)
 6. Native adapter follow-ups: image input, tool use, Gemini safety settings and explicit thinking controls per model.
@@ -47,7 +47,7 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 ## Done recently
 - **Chats:** group chats (#114), deleting chats (#118), author's note (#112), message search and chat export (#111).
 - **Library:** backup, restore and deletion of characters, personas, lorebooks and presets (#109); lorebook filters and author's-note positions (#113).
-- **SillyTavern migration:** chat presets with their regex rules and the global ones (#124). Regex rules that change the prompt now run.
+- **SillyTavern migration:** chat presets with their regex rules and the global ones (#124). Regex rules that change the prompt now run (#127). One lasting permission covers a preset's display rules, HTML and CSS. Card instructions replace the preset's Main Prompt and Post-History Instructions where allowed, example dialogue is sent in blocks, and regex rules inside a card run once allowed.
 - **First use:** Simple and Advanced modes (#99, #100), connection wizard (#101), starter characters (#102, #107), character from a description (#103), plainer names (#104).
 - **Platforms:** Android app (#85, #86, #93) with a phone layout (#92); Windows installer (#105). Current version: 0.1.6.
 - **Reliability:** replies that were pending when the app closed (#96), long replies with lore and unsent drafts (#95), story panels on slow starts (#115).

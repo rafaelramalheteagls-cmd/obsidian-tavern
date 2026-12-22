@@ -3,6 +3,7 @@ import {bindingMatches,matches,missingNexusPlan,classifyOmpContinuation,rewrapNe
 import {retryableTurn,waitingMembers} from '@tavern/chat-engine'
 import {project} from '@tavern/character-engine'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
+import {cardRegex} from './card-regex.ts'
 import {scriptsOf} from './regex-studio.ts'
 import {displayEligible} from './local-display.ts'
 import {historicalSpeakers,manualMemoryView,summarizeSession} from './chronicles.ts'
@@ -38,7 +39,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
   const memory=manualMemoryView(state,v.configuration,state.branches[v.guard.branch]!)
   const messages=historicalSpeakers(repo,state,v.history)
   const openingSpeaker=opening?{name:names.char,avatar:version?.fields.avatar??null}:undefined
-  const hasDisplayRules=!!v.preset&&scriptsOf(v.preset).length>0
+  const hasDisplayRules=!!v.preset&&(scriptsOf(v.preset).length>0||!!cardRegex(repo,v.configuration))
   // app.view returns the selected path after the root. Only locally accepted
   // completions with an exact candidate and committed snapshot may project.
   const selected=info&&!info.archived&&matches(state.branches[v.guard.branch]!,v.guard)&&

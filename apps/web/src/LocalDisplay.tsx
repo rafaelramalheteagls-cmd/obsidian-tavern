@@ -9,8 +9,8 @@ export const channel='local-regex-display'
 export const displayTab=crypto.randomUUID()
 
 export const lastingScope=(t:(en:string,pt:string)=>string)=>
-  t('Always allowing covers its regex rules, HTML and CSS in every chat that uses this preset, including later edits, and stays on after restarting. Scripts and external files stay blocked. Styles can hide text: use Show original to check.',
-    'Permitir sempre vale para as regras de regex, o HTML e o CSS em todas as conversas que usam este preset, inclusive depois de editá-lo, e continua ativo ao reabrir o aplicativo. Scripts e arquivos externos continuam bloqueados. Estilos podem ocultar texto: use Mostrar original para conferir.')
+  t('Always allowing covers regex, HTML and CSS in every chat with this preset, even after you edit it or restart. Scripts and external files stay blocked. Styles can hide text: check with Show original.',
+    'Permitir sempre vale para regex, HTML e CSS em todas as conversas com este preset, mesmo depois de editá-lo ou reabrir o aplicativo. Scripts e arquivos externos continuam bloqueados. Estilos podem ocultar texto: confira em Mostrar original.')
 
 export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObject<HTMLDivElement|null>,
   t:(en:string,pt:string)=>string){
@@ -117,7 +117,7 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
     }
   },[available,guard?.branch,guard?.head,guard?.epoch,session?.id,session?.campaign,config?.id,feed])
 
-  async function change(action:'grant'|'revoke',lasting=false){
+  async function change(action:'grant'|'revoke',allow:{lasting?:true;card?:true}={}){
     if(!decision||document.hidden)return
     const bus=new BroadcastChannel(channel)
     // Mutations may outlive the selected conversation. Never install their
@@ -130,7 +130,7 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
     expand(false)
     set({busy:true})
     try{
-      await api(endpoint,{action,scope:decision.scope,expected:decision.version,...(action==='grant'?{guard,...(lasting?{lasting}:{})}:{})},AbortSignal.timeout(10000))
+      await api(endpoint,{action,scope:decision.scope,expected:decision.version,...(action==='grant'?{guard,...allow}:{})},AbortSignal.timeout(10000))
     }catch{/* Resolve ambiguous completion by reading back the decision. */}
     finally{bus.postMessage('changed');bus.close()}
   }
@@ -150,21 +150,27 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
       </div>
     </>
   },[rows,available,rules,decision,panel.failed,t])
-  const always=()=>void change('grant',true),revoke=()=>void change('revoke')
+  const card=decision?.sources?.includes('card'),others=decision?.sources?.some(source=>!decision.allowed?.includes(source))
+  const always=()=>void change('grant',{lasting:true,...(card?{card}:{})}),revoke=()=>void change('revoke')
   const controls=available&&rules&&<div className="localRegex">
     {panel.failed&&<button type="button" onClick={()=>refresh.current()}>{t('Regex unavailable · Check again','Regex indisponível · Verificar novamente')}</button>}
     {panel.busy?<span role="status">{t('Updating Regex…','Atualizando Regex…')}</span>:
-      decision?.granted?<button type="button" onClick={revoke}>{decision.lasting?t('Preset display always allowed · Revoke','Visual do preset sempre permitido · Revogar'):
+      decision?.granted?<button type="button" onClick={revoke}>{decision.lasting?t('Display always allowed · Revoke','Visual sempre permitido · Revogar'):
         t('Automatic Regex · Revoke consent','Regex automática · Revogar consentimento')}</button>:
-      !panel.failed&&decision&&<>
-        <button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{t('Automatic Regex · Off','Regex automática · Desativada')}</button>
+      !panel.failed&&decision&&<button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{t('Automatic Regex · Off','Regex automática · Desativada')}</button>}
+    {!panel.busy&&!panel.failed&&decision&&<>
+        {decision.granted&&others&&card&&<button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
+          {decision.allowed?.includes('card')?t('The preset has rules too','O preset também tem regras'):t('This character has rules too','Este personagem também tem regras')}</button>}
         {expanded&&<div className="regexWarning">
-          <p>{t('This preset has regex rules that change how messages look. They run on this device and never change saved messages. There is no hard memory limit, so a badly written rule can slow the device down.',
+          <p>{card?t('This character’s card has its own regex rules. They can change how messages look and what the model reads, and never change saved messages. There is no hard memory limit, so a badly written rule can slow the device down.',
+            'O cartão deste personagem tem regras de regex próprias. Elas podem mudar a aparência das mensagens e o que o modelo lê, e nunca alteram as mensagens salvas. Não há limite rígido de memória, então uma regra mal escrita pode deixar o aparelho lento.'):
+            t('This preset has regex rules that change how messages look. They run on this device and never change saved messages. There is no hard memory limit, so a badly written rule can slow the device down.',
             'Este preset tem regras de regex que mudam a aparência das mensagens. Elas rodam neste aparelho e nunca alteram as mensagens salvas. Não há limite rígido de memória, então uma regra mal escrita pode deixar o aparelho lento.')}</p>
           <p>{lastingScope(t)}</p>
           <div className="alternatives">
-            <button type="button" onClick={always}>{t('Always allow for this preset','Permitir sempre para este preset')}</button>
-            <button type="button" onClick={()=>void change('grant')}>{t('Only regex, in this chat','Só a regex, nesta conversa')}</button>
+            <button type="button" onClick={always}>{card?t('Always allow for this preset and character','Permitir sempre para este preset e personagem'):
+              t('Always allow for this preset','Permitir sempre para este preset')}</button>
+            {!decision.granted&&decision.sources?.includes('preset')&&<button type="button" onClick={()=>void change('grant')}>{t('Only regex, in this chat','Só a regex, nesta conversa')}</button>}
           </div>
         </div>}
       </>}

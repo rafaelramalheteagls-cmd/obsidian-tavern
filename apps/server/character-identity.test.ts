@@ -36,7 +36,7 @@ function fixture(bound:boolean,opening:'original'|'first'|'alternate'|'empty'='o
   const cards=new CharacterLibraryService(repo,()=>false),personas=new PersonaService(repo,()=>false)
   const createCard=(name:string,desc:string)=>cards.save({fields:{name,kind:'character',description:desc,
     personality:'PERSONALITY {{user}}',scenario:'SCENARIO {{char}}',firstMessage:greeting??first,alternateGreetings:[greeting??alternate],
-    exampleDialogue:'EXAMPLE {{user}}',systemPrompt:'SYSTEM-PRIVATE {{user}}',postHistoryInstructions:'POST-PRIVATE {{char}}',
+    exampleDialogue:'EXAMPLE {{user}}',systemPrompt:'SYSTEM-CARD {{original}}{{user}}',postHistoryInstructions:'POST-CARD {{char}}',
     creatorNotes:'CREATOR-PRIVATE {{user}}',privateNotes:'PRIVATE {{user}}',creator:'',characterVersion:'',lorebook:null,
     extensions:{private:'EXTENSION-PRIVATE {{char}}'},avatar:null,cover:null},tags:[],collections:[]},source)
   const createPersona=(name:string)=>personas.save({fields:{name,description:'PERSONA-ONCE {{char}}',background:'',
@@ -79,6 +79,9 @@ for(const bound of [false,true]){
       expect(projected('SCENARIO '+cardName,'system')).toHaveLength(Number(visible))
       expect(projected('PERSONALITY '+personaName,'system')).toHaveLength(Number(visible))
       expect(projected('EXAMPLE '+personaName,'system')).toHaveLength(Number(visible))
+      // This preset has neither of the two prompts that card instructions replace.
+      expect(projected('SYSTEM-CARD '+personaName,'system')).toHaveLength(Number(!bound))
+      expect(projected('POST-CARD '+cardName,'system')).toHaveLength(Number(!bound))
       if(visible){
         expect(projected('PERSONA-ONCE {{char}}','system')).toHaveLength(1)
         expect(projected(opening==='alternate'?'ALT '+personaName+' / '+cardName:'FIRST '+personaName+' / '+cardName,'assistant'))

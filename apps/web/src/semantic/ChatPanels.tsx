@@ -93,7 +93,7 @@ export function useChatPanels(view:View|undefined,enabled:boolean,feed:RefObject
     <summary>{t('Story panels · Experimental','Painéis da história · Experimental')}</summary>
     {stale===view.guard&&<p role="status">{t('Reopen this chat to load changes from another tab.','Reabra a conversa para carregar alterações de outra aba.')}</p>}
     {lasting?<>
-      <p>{t('Always allowed for this preset.','Sempre permitido para este preset.')} {lastingScope(t)}</p>
+      <p>{t('Always allowed.','Sempre permitido.')} {lastingScope(t)}</p>
       <button type="button" className="outline" onClick={revoke}>{t('Stop allowing','Deixar de permitir')}</button>
     </>:decision?.version&&<>
       <p>{lastingScope(t)}</p>

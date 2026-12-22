@@ -1,6 +1,8 @@
 import type {RegexDefinition} from '@tavern/compatibility'
-import type {PresetRevision,Repository} from '@tavern/core'
+import type {PresetRevision} from '@tavern/core'
 import type {BoundDiagnostic} from '@tavern/prompt-engine'
+import {withCardRegex} from './card-regex.ts'
+import type {Narrative} from './index.ts'
 import type {RegexSandbox} from './platform.ts'
 import {expanded,promptParts,type Rule} from './regex-profile.ts'
 import {runPromptBatch} from './regex-service.ts'
@@ -146,8 +148,9 @@ export async function primePromptRegex(sandbox:RegexSandbox,plan:()=>unknown){
 }
 
 /** Whether the preset pinned to this branch has rules that need `primePromptRegex`. */
-export function branchUsesPromptRegex(repo:Repository,branch:string){
-  const state=repo.read(),story=Object.hasOwn(state.branches,branch)?state.branches[branch]!.story:undefined
-  const pin=story&&state.sessionConfigurations[state.sessions[story]?.configuration??'']?.preset
-  return !!pin&&hasPromptRules(repo.readPresets?.().presetRevisions[pin.revision])
+export function branchUsesPromptRegex(app:Narrative,branch:string){
+  const {repo}=app,state=repo.read(),story=Object.hasOwn(state.branches,branch)?state.branches[branch]!.story:undefined
+  const configuration=story?state.sessionConfigurations[state.sessions[story]?.configuration??'']:undefined
+  const preset=configuration?.preset&&repo.readPresets?.().presetRevisions[configuration.preset.revision]
+  return !!preset&&hasPromptRules(withCardRegex(preset,app.allowedCardRegex(configuration).cardRegex))
 }

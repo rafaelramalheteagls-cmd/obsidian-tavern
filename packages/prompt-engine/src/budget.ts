@@ -62,6 +62,17 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
   }
   const protectedGroups=new Set([...groups.keys()].slice(-policy.protect))
   if(config.longCampaign)for(const [group,entries] of groups)if(entries.some(item=>item.unit.locked))protectedGroups.add(group)
+  // Example dialogues leave whole, the last one first.
+  function optionalBatches(category:BudgetCategory){
+    const items=indexed.filter(item=>item.unit.optional===category&&!item.unit.locked)
+    if(category!=='examples')return items.map(item=>[item])
+    const dialogues=new Map<string|number,Item[]>()
+    for(const item of items){
+      const key=item.unit.group??item.position
+      dialogues.set(key,[...dialogues.get(key)??[],item])
+    }
+    return [...dialogues.values()].reverse()
+  }
   const omitted=new Set<number>()
   const selected=()=>indexed.filter(item=>!omitted.has(item.position))
   function project(items:Item[]){
@@ -123,7 +134,7 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
     for(const category of priorities){
       if(total<=inputLimit)break
       const batches=category==='history'?[...groups].filter(([key])=>!protectedGroups.has(key)).map(([,items])=>items):
-        indexed.filter(item=>item.unit.optional===category&&!item.unit.locked).map(item=>[item])
+        optionalBatches(category)
       // Work in the declared order. Only the final projection can determine exact estimator and framing costs.
       for(const batch of batches){
         if(total<=inputLimit)break
