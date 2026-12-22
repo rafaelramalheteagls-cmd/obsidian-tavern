@@ -2,7 +2,7 @@
 
 An independent, local-first AI roleplay platform built around a modular Chat Completion engine, versioned conversations and persistent, branch-aware narrative history.
 
-**Current version: 0.1.5**, for Windows (per-user installer) and Android (app that runs entirely on the phone). Work now follows the [product roadmap](docs/ROADMAP.md): an easy start for new users, then what SillyTavern users still miss. Preset, group-chat and CHARX migration are still open.
+**Current version: 0.1.6**, for Windows (per-user installer) and Android (app that runs entirely on the phone). Work now follows the [product roadmap](docs/ROADMAP.md): an easy start for new users, then what SillyTavern users still miss. Preset, group-chat and CHARX migration are still open.
 
 **Recently integrated:** group chats, deleting chats and library items, backup and restore inside the app, message search and chat export, author's note, lorebook filters, starter characters, Simple and Advanced modes, the Windows installer and the Android app. Earlier: native Anthropic Messages and Gemini adapters, advanced lorebook activation and bulk SillyTavern migration with conversations and swipes.
 

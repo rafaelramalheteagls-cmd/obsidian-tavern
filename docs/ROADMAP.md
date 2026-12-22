@@ -47,8 +47,9 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 ## Done recently
 - **Chats:** group chats (#114), deleting chats (#118), author's note (#112), message search and chat export (#111).
 - **Library:** backup, restore and deletion of characters, personas, lorebooks and presets (#109); lorebook filters and author's-note positions (#113).
+- **SillyTavern migration:** chat presets with their regex rules and the global ones (#124).
 - **First use:** Simple and Advanced modes (#99, #100), connection wizard (#101), starter characters (#102, #107), character from a description (#103), plainer names (#104).
-- **Platforms:** Android app (#85, #86, #93) with a phone layout (#92); Windows installer (#105). Current version: 0.1.5 (#116).
+- **Platforms:** Android app (#85, #86, #93) with a phone layout (#92); Windows installer (#105). Current version: 0.1.6.
 - **Reliability:** replies that were pending when the app closed (#96), long replies with lore and unsent drafts (#95), story panels on slow starts (#115).
 - Migration validated against a real SillyTavern 1.19.1 folder (431 files, no failures, idempotent re-import). Chats in numbered folders now link by speaker name (PR #63).
 - GitHub Actions CI on Windows: type check, unit tests and build (PR #61). Browser tests still run locally.
