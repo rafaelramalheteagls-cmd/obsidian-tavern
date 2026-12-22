@@ -3,7 +3,7 @@ import {MemoryRepository} from '@tavern/database'
 import {readFileSync} from 'node:fs'
 import {UnconnectedGateway} from '@tavern/provider-gateway'
 import {nodeTransport} from '@tavern/provider-gateway/node'
-import type {View} from '@tavern/contracts'
+import {playCharacter,type View} from '@tavern/contracts'
 import {createHost,type HostSession} from './src/host.ts'
 import {Narrative} from './src/index.ts'
 import type {EventSink} from './src/host-routes.ts'
@@ -99,6 +99,12 @@ test('with no AI connected the host refuses to generate and leaves the chat as i
     }
     expect(repo.read()).toEqual(before)
   }finally{await host.close()}
+})
+
+test('a chat with a character keeps the name and preset choice the owner gave it',()=>{
+  const id=crypto.randomUUID(),key='new'
+  expect(playCharacter.parse({id,key,title:' Rainy day ',presetFree:true})).toEqual({id,key,title:'Rainy day',presetFree:true})
+  expect(playCharacter.safeParse({id,key,title:' '}).success).toBe(false)
 })
 
 test('the installed apps never answer with scripted replies; only the practice commands do',()=>{

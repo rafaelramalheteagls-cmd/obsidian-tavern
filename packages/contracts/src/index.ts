@@ -296,7 +296,7 @@ export type LibraryRemoval=z.infer<typeof libraryRemoval>
 export type RemovalResult={removed:number;kept:number}
 export const sessionRemoval=z.strictObject({id})
 export const saveCollection=z.strictObject({id:z.uuid().optional(),name:z.string().trim().min(1).max(80)})
-export const playCharacter=z.strictObject({id:z.uuid(),key:id})
+export const playCharacter=z.strictObject({id:z.uuid(),key:id,title:z.string().trim().min(1).max(120).optional(),presetFree:z.literal(true).optional()})
 export type CharacterRevision={
   id:string;character:string;prior:string|null;number:number;created:number;fields:CharacterFields
   source?:{format:'native'|'v2'|'v3';container:'json'|'png';warnings:string[]}

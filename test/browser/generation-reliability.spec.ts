@@ -13,6 +13,7 @@ import {Narrative} from '../../apps/server/src/index.ts'
 import {PresetLibrary} from '../../apps/server/src/presets.ts'
 import {closing,fixtureRecord,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {restrictNetwork} from '../network.ts'
+import {newChat} from './new-chat.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
 import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
@@ -254,17 +255,15 @@ test('shows intact and missing Nexus and exports evidence for the exact failed a
     await page.keyboard.press('Escape')
     await button('New chat').click()
     const create=page.getByRole('dialog',{name:'New chat'})
+    await create.getByText('Options',{exact:true}).click()
     await expect(create.getByText('New-chat preset · Synthetic OMP')).toBeVisible()
     await shot('11-default-session')
-    await create.getByRole('textbox').fill('Inherited synthetic chat')
-    await create.getByRole('button',{name:'Create'}).click()
+    await page.keyboard.press('Escape')
+    await newChat(page,'Inherited synthetic chat')
     await page.getByRole('button',{name:'Session details',exact:true}).click()
     await expect(page.getByText('Synthetic OMP · Native',{exact:true})).toBeVisible()
     await page.keyboard.press('Escape')
-    await button('New chat').click()
-    await create.getByRole('textbox').fill('Intentional preset-free chat')
-    await create.getByRole('checkbox',{name:'Start without a preset'}).check()
-    await create.getByRole('button',{name:'Create'}).click()
+    await newChat(page,'Intentional preset-free chat',{presetFree:true})
     await page.getByRole('button',{name:'Session details',exact:true}).click()
     await expect(page.getByText('Preset-free',{exact:true})).toBeVisible()
     await page.keyboard.press('Escape')

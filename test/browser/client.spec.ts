@@ -6,6 +6,7 @@ import { openLocal } from '../../apps/server/src/http.ts'
 import { SqliteRepository } from '../../packages/database/src/index.ts'
 import { restrictNetwork } from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {newChat} from './new-chat.ts'
 
 let host:Awaited<ReturnType<typeof openLocal>>
 let root:string
@@ -29,11 +30,7 @@ test('T07 T08 paired local desktop, streaming, persistence, edit, branch and can
   const errors:string[]=[]
   page.on('pageerror',error=>errors.push(error.message))
   await page.screenshot({path:'test-results/desktop.png'})
-  await button(page,'New chat').click()
-  const title=page.getByRole('textbox',{name:'Chat name'})
-  await expect(title).toBeFocused()
-  await title.fill('Night crossing')
-  await title.press('Enter')
+  await newChat(page,'Night crossing')
   await expect(page.getByRole('heading',{name:'Night crossing'})).toBeVisible()
   const input=page.getByRole('textbox',{name:'Write a message…'})
   await input.fill('What about the lantern?')

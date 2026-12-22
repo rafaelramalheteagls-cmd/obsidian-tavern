@@ -147,8 +147,9 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
       </div>
     </article>
   }
+  const campaignCharacter=data.campaigns.find(c=>c.id===sessionDraft.campaign)?.defaultCharacterRevision
   const chosenCharacter=characterOptions.find(r=>r.id===(sessionDraft.characterRevision===inherit?
-    data.campaigns.find(c=>c.id===sessionDraft.campaign)?.defaultCharacterRevision:sessionDraft.characterRevision))
+    campaignCharacter:sessionDraft.characterRevision))
   const available=data.campaigns.filter(card=>(archived?card.archived:!card.archived)&&
     (campaignTitle(card.id,card.title,t)+' '+card.description).toLocaleLowerCase(language).includes(search.trim().toLocaleLowerCase(language)))
     .sort((a,b)=>sort==='name'?campaignTitle(a.id,a.title,t).localeCompare(campaignTitle(b.id,b.title,t),language):b.recent-a.recent)
@@ -218,10 +219,12 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
             {editing.session?.configuration.group?<p className="editorField">{t('Characters','Personagens')}: {castName(editing.session.configuration)}<br/>
               {t('Change them in the chat, under Session details.','Mude-os na conversa, em Detalhes da sessão.')}</p>:
             <label className="editorField">{t('Character revision','Revisão do personagem')}
-              <select aria-label={t('Character revision','Revisão do personagem')} value={sessionDraft.characterRevision}
+              <select required={!editing.session} aria-label={t('Character revision','Revisão do personagem')}
+                value={sessionDraft.characterRevision===inherit&&!campaignCharacter?'':sessionDraft.characterRevision}
                 onChange={e=>setSessionDraft(old=>({...old,characterRevision:e.target.value,opening:'empty'}))}>
-                {!editing.session&&<option value={inherit}>{t('Use campaign default','Usar padrão da campanha')}</option>}
-                <option value="">{t('Built-in character','Personagem padrão')}</option>
+                {!editing.session&&campaignCharacter&&<option value={inherit}>{t('Use campaign default','Usar padrão da campanha')}</option>}
+                {editing.session?<option value="">{t('Built-in character','Personagem padrão')}</option>:
+                  <option value="" disabled>{characterOptions.some(rev=>!rev.archived)?t('Choose a character','Escolha um personagem'):t('Add a character first','Adicione um personagem primeiro')}</option>}
                 {characterOptions.filter(rev=>!rev.archived||rev.id===sessionDraft.characterRevision).map(rev=><option value={rev.id} key={rev.id}>{version(rev.name,rev.number)}</option>)}
               </select></label>}
             <label className="editorField">{t('Persona revision','Revisão da persona')}

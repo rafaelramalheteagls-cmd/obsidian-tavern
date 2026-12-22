@@ -49,6 +49,8 @@ Pair within ten minutes. Only the manual `start` command prints a private URL. D
 
 A new install has no chats. The welcome guide can open an example story, connect an AI, or bring data from SillyTavern or a backup; the empty chat page offers the example and the characters again. The example is an ordinary chat with a starter character, written in advance, with two versions of its last reply and a branch: it can be edited, continued with an AI or deleted.
 
+**New chat** lists your characters, last used first; press one to start. With an empty library it offers the starter characters, and the chosen one joins the library. **Options** holds an optional chat name and, when a preset is set for new chats, **Start without a preset**. A new session in a campaign also needs a character, unless the campaign has a default one. Older chats without a character keep their original scene.
+
 Type a message and press Enter to send; Shift+Enter adds a line. While no AI is connected nothing answers: the message stays in the box and the page offers **Connect an AI**. Reading, editing, choosing versions and branching work without a connection. Prompt shows the last accepted request when still available for this selection, otherwise a next-turn preview. Counts are estimates.
 
 Use Stop to cancel a reply. A sent user turn remains saved. Inspect and accept or discard the private candidate first. The arrows switch without generation. Continue extends the selected answer. **Draft as** your persona puts text in the composer. Only sending it creates a user turn. Edit an earlier message to create a separate branch. Rollback preserves a recovery branch.
