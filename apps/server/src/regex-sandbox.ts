@@ -4,8 +4,10 @@ import type {Readable,Writable} from 'node:stream'
 import {addAbortListener} from 'node:events'
 import type {RegexSandbox,SandboxFailure} from './platform.ts'
 
-const entry=fileURLToPath(new URL('./regex-child.ts',import.meta.url))
-const allowed=[entry,...['./regex-profile.ts','./regex-transform.ts'].map(file=>fileURLToPath(new URL(file,import.meta.url)))]
+// The packaged app ships the worker as one self-contained file beside the bundled server.
+const files=import.meta.url.endsWith('.mjs')?['./regex-child.mjs']:['./regex-child.ts','./regex-profile.ts','./regex-transform.ts']
+const allowed=files.map(file=>fileURLToPath(new URL(file,import.meta.url)))
+const entry=allowed[0]!
 
 /** Desktop sandbox: a fresh Node process per batch, with the permission model, small heaps and no environment. */
 export const nodeRegexSandbox:RegexSandbox={

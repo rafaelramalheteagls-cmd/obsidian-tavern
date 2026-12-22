@@ -22,7 +22,18 @@ $env:TAVERN_CHROMIUM = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 
 If using Playwright-managed Chromium, install that browser during setup and leave `TAVERN_CHROMIUM` unset. The tests use fresh profiles. They never attach to a personal browser. Use the [dependency inventory](DEPENDENCIES.md) and `.\tavern.cmd run licenses` to inspect the installed Windows packages.
 
-## Launch the installed application
+## Windows installer
+
+`pnpm package:windows` builds `dist/windows/ObsidianTavern-Setup-<version>.exe` from this checkout. It needs Windows x64, the pinned Node version and Inno Setup 6 (`winget install JRSoftware.InnoSetup`). The script bundles the server, copies Node and the native image library, compiles the small launcher with the C# compiler included in Windows, starts the packaged server once to check it, and then builds the installer. `--stage` stops before the installer.
+
+- The app installs for the current user only, in `%LOCALAPPDATA%\Programs\Obsidian Tavern`, with no administrator prompt.
+- Chats, characters, settings and encrypted keys live in `%LOCALAPPDATA%\Obsidian Tavern\data`. Updating and uninstalling keep them. The `.data` folder of a checkout is separate and is never read. Set `TAVERN_HOME` to use another folder.
+- The shortcut starts the server without a console and opens a paired window in Edge, or Chrome if Edge is missing, with a browser profile of its own. Opening the shortcut again brings the window forward. Closing the window stops the server, including a reply in progress.
+- If the app cannot start, a message points to `launcher.log` in the data parent folder.
+- A window left open for more than 12 hours loses its local session. Close it and open the app again.
+- The installer is not signed, so Windows SmartScreen can warn about it.
+
+## Launch from a checkout
 
 After setup, double-click **Start Tavern.cmd**. It switches to this checkout, explicitly uses `.data`, rebuilds the local UI and calls `tavern.cmd start open`. No shell variables are needed. It does not use the Phase 1.2 preview. Auto-open hands the link to Windows through standard input and never prints it, even on launch failure. Use a trusted default browser. Close other Tavern services first because loopback cookies can be shared across ports. When done, stop generation, revoke any authorization you do not want retained, press Ctrl+C in the launch window and wait for exit. Closing the tab alone leaves the service running.
 

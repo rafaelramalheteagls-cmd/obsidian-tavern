@@ -15,7 +15,7 @@ Success measures: time from download to first message under 5 minutes; new users
 4. **Starter characters** ready to chat (four original characters in EN and PT-BR, offered in an empty library and behind "Starter characters"; one click adds and opens a chat), plus "Create from a description": the connected AI drafts the character in the interface language and the owner reviews it in the editor before saving.
 5. **Simple and Advanced modes**, Simple by default. First version in: fresh installs start Simple (chat, characters, personas, connection, settings); the Settings choice brings back the Inspector, presets, parameters, Lorebook Studio and Engine. Settings in Simple show interface mode, connections, appearance, workspace and language; generation parameters, response handling, model profiles and session tools appear in Advanced.
 6. **Plain language**, first pass in: Chronicles is now Campaigns (and "chat" for a single conversation), Obsidian Engine is Preset editor, Lorebook Studio is Lorebooks. Campaigns, presets, lorebooks, personas and Nexus/OMP have a short explanation, and empty lists say the next step. EN and PT-BR together. Still open: revisions, bindings and Inspector vocabulary.
-7. **One-click Windows install and launch:** no terminal, no manual pairing link for the local owner.
+7. **One-click Windows install and launch**, first version in: a per-user installer of about 34 MB, a shortcut that opens a paired app window with no terminal, and data kept across updates and uninstall ([details](OPERATIONS.md#windows-installer)). Still open: code signing, a project license, public downloads and automatic updates.
 
 Rule for all new work: domain logic goes into the engine packages, not `apps/server`, so each feature works on both platforms.
 
