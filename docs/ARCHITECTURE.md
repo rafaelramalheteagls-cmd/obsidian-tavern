@@ -12,7 +12,7 @@ An arrow in the dependency column means a permitted **direct internal import**. 
 | --- | --- | --- |
 | `apps/web` | React views, localized composer, alternatives, render-only stream state, accessibility | `contracts` |
 | `apps/server` | Composition root, Fastify boundary, authenticated loopback sessions, transactions, egress, vault and stream lifecycle. Also exports a headless application factory without starting a listener. | `contracts`, `core`, all engines, `provider-gateway`, `compatibility`, `database` |
-| `apps/desktop` | Electron main and restricted preload, single-instance lifecycle, launch and supervise packaged local service, native vault broker | `contracts` |
+| `apps/android` | Capacitor app: runs the shared host (`apps/server/src/host.ts`) in a worker with Android adapters for storage, keys, provider requests and images. See [Android](ANDROID.md) | the shared host files, `apps/web` entry, `contracts`, `core`, `database/portable`, `provider-gateway`, `compatibility` |
 | `packages/contracts` | Versioned DTOs, Zod input/output schemas, error codes and event vocabulary, no domain persistence objects | none |
 | `packages/core` | IDs, immutable revision and state values, generation intents, errors, deterministic time/random interfaces and ports for storage, generation and counting | none |
 | `packages/chat-engine` | Derive valid operation, base, candidate, draft and commit plan. Check revision preconditions and promotion policy. | `core` |
@@ -25,7 +25,7 @@ An arrow in the dependency column means a permitted **direct internal import**. 
 | `packages/compatibility` | Decode foreign data into staged domain values and diagnostics, preserve provenance, project exports. Receive bounded bytes from host. | `core` |
 | `packages/database` | Implement repository and transaction ports, migrations, compare-and-swap, outbox and backup | `core` |
 
-**Boundary rules.** Sibling engines exchange values through the application service. No engine accesses a framework, DOM, filesystem, clock, random global, database driver, HTTP stack or provider SDK. Adapter implementations may use their own infrastructure. The browser and desktop never import the server to reach around the process boundary. Test package exports and the import graph in CI, including type-only imports, transitive browser bundles and forbidden deep paths. Keep test drivers in the owning package or a host-side integration suite. An empty directory per future package provides no useful guarantee.
+**Boundary rules.** Sibling engines exchange values through the application service. No engine accesses a framework, DOM, filesystem, clock, random global, database driver, HTTP stack or provider SDK. Adapter implementations may use their own infrastructure. The browser client never imports the server to reach around the process boundary. Test package exports and the import graph in CI, including type-only imports, transitive browser bundles and forbidden deep paths. Keep test drivers in the owning package or a host-side integration suite. An empty directory per future package provides no useful guarantee.
 
 ## Execution path
 
@@ -35,16 +35,17 @@ An arrow in the dependency column means a permitted **direct internal import**. 
 4. Chat and World validate a completed candidate against the captured base. A server-side transaction publishes one eligible revision, snapshot and branch change together. An outbox records any follow-up work in the same transaction. [Data model](DATA_MODEL.md) defines why unselected content remains invisible.
 5. Workers claim durable jobs idempotently. Derived memories require a second lineage check at publication and retrieval. Failure leaves accepted text intact. The UI can rebuild from the branch query without trusting a client cache.
 
-For a test, construct the service with a deterministic clock, token counter, seed, in-memory repositories and a scripted gateway. Swap in temporary SQLite for transaction tests. No Electron process, browser, actual provider or personal data is needed.
+For a test, construct the service with a deterministic clock, token counter, seed, in-memory repositories and a scripted gateway. Swap in temporary SQLite for transaction tests. No browser, actual provider or personal data is needed.
 
 ## Deployment, interfaces and failure boundaries
 
 - **Web.** Serve static assets and a versioned API at the same loopback origin. A one-use local bootstrap establishes a short-lived session. Check Host and Origin, CSRF and session on mutations. Stream a bounded response to a generation command and accept an independent idempotent cancel command. Read views by branch and epoch. Return a conflict with current revision IDs on stale input. Do not silently replay a generation.
-- **Desktop.** Main launches an isolated service with a private control channel, waits for readiness, then loads the local UI. Only the trusted host can talk to the credential broker. Restrict navigation and preload capabilities. Shut down by refusing new work, cancelling streams, draining short transactions and closing the data root. A second instance reuses the owner or fails safely.
+- **Desktop.** The installed Windows app is a small launcher (`packaging/windows`) that starts the packaged local service without a console and opens a paired window in Edge or Chrome, with its own browser profile. Closing the window stops the service. A second start brings the open window forward. Electron is not used.
+- **Android.** The page and the shared host run inside the app, with no open port. The page sends its requests to the host worker, and a native plugin seals keys and makes the provider requests.
 - **Storage.** Use a separate application data root per profile and a temporary root per test. Keep untrusted assets outside static roots and reference them by digest. Use an exclusive owner lock, short writer transactions and consistent backups. Missing vault access disables the affected profile while reading and export remain available. [Security](SECURITY.md) defines trust boundaries.
 - **Localization.** Put user-facing strings in English source catalogs keyed by stable IDs. Map typed errors to parameterized messages at the edge. Use locale-aware plural, date, number and direction formatting. Persist UTC instants, original text, Unicode names and explicit story language independently of UI locale. Never translate prompt text, serialized enum values or imported keys implicitly. Exercise a second locale and RTL layout with synthetic content.
 - **Observability.** Restrict ordinary diagnostics to locally scoped run IDs, coarse timings, counters, version IDs and reason codes. Keep detailed prompt inspection local and on demand. Network egress is limited to approved profiles and explicit actions. No automatic telemetry.
 
 **Open.** Select the SQLite binding and process packaging after a platform test, select vault provisioning per OS, and decide whether detached background generation is ever needed. These choices do not change the pure engine contracts.
 
-See [deployment modes](SECURITY.md) for the default Local Only service and the future authenticated LAN option. The web interface is responsive and independent of Electron.
+See [deployment modes](SECURITY.md) for the default Local Only service and the future authenticated LAN option. The web interface is responsive and is the same on Windows and Android.

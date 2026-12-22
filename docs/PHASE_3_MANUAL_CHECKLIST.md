@@ -1,5 +1,7 @@
 # Phase 3 owner validation checklist
 
+Historical checklist, written before some names changed: **Chronicles** is now **Campaigns**, **Obsidian Engine** is **Preset editor**, and **Advanced Connection Controls** is **Optional limits**. **Restore connection after restart** no longer exists; see [Owner-controlled sessions](OPERATIONS.md#owner-controlled-sessions).
+
 Phase 3 development used the offline gateway and fictional content. Owner live validation is pending. Each live operation requires the owner's verified provider configuration and explicit action.
 
 ## Open the disposable practice

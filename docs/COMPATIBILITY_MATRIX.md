@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-**Current status · OBS-014.4A.** Native character JSON and the verified V2 and V3 card subsets have structural import and export evidence. Other formats remain unvalidated. The card tests also compare semantic reimports of their supported fields. No byte-preservation or execution parity claim is made.
+**Current status.** Native character JSON and the verified V2 and V3 card subsets have structural import and export evidence, and their tests compare semantic reimports of the supported fields. SillyTavern chats, personas and World Info can be migrated within the limits in their rows. Preset and group-chat migration and CHARX are not available. No byte-preservation or execution parity claim is made.
 
 | Level | Evidence required |
 | --- | --- |
@@ -14,7 +14,7 @@ A row can have R for structure and U for execution. For newly generated files wi
 
 ## Format contracts and planned fixtures
 
-The first four rows describe verified card subsets. The remaining rows describe planned coverage and target evidence levels. Consult the [pinned behavior audit](UPSTREAM_AUDIT.md), [V2 specification](https://github.com/malfoyslastname/character-card-spec-v2/blob/main/spec_v2.md) and [V3 specification](https://github.com/kwaroran/character-card-spec-v3/blob/main/SPEC_V3.md). A community specification and the behavior of one application are distinct references.
+The first four rows describe verified card subsets. The remaining rows describe target coverage and evidence levels, and can go beyond what the app does today; the [roadmap](ROADMAP.md) lists what is still open. Consult the [pinned behavior audit](UPSTREAM_AUDIT.md), [V2 specification](https://github.com/malfoyslastname/character-card-spec-v2/blob/main/spec_v2.md) and [V3 specification](https://github.com/kwaroran/character-card-spec-v3/blob/main/SPEC_V3.md). A community specification and the behavior of one application are distinct references.
 
 | Format and target | Import and migration | Export, unsupported behavior and loss boundary | Required synthetic probes |
 | --- | --- | --- | --- |
