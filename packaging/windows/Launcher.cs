@@ -35,23 +35,35 @@ static class Launcher {
     string id;
     using (SHA256 sha = SHA256.Create())
       id = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(home.ToLowerInvariant()))).Replace("-", "").Substring(0, 24);
-    bool first;
     // The installer looks for this name to know the app is open.
     using (new Mutex(false, "ObsidianTavern.Running"))
-    using (Mutex single = new Mutex(true, "Local\\ObsidianTavern." + id, out first))
+    using (Mutex single = new Mutex(false, "Local\\ObsidianTavern." + id))
     using (EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\ObsidianTavern.Show." + id)) {
-      if (!first) {
+      if (!Own(single, 0)) {
         AllowSetForegroundWindow(-1);
         show.Set();
-        return 0;
+        // The running app answers the event. If it was just leaving instead, this start takes its place.
+        if (!Own(single, 1500)) return 0;
       }
-      try { return Run(home, show); }
+      try {
+        while (true) {
+          show.Reset();
+          int result = Run(home, show);
+          // Opened again while the last window was closing: start over, now that the old server released the data.
+          if (result != 0 || !show.WaitOne(0)) return result;
+        }
+      }
       catch (Exception error) {
         Fail(home, error.Message);
         return 1;
       }
-      finally { GC.KeepAlive(single); }
+      finally { single.ReleaseMutex(); }
     }
+  }
+
+  static bool Own(Mutex single, int wait) {
+    try { return single.WaitOne(wait); }
+    catch (AbandonedMutexException) { return true; }
   }
 
   static int Run(string home, EventWaitHandle show) {
@@ -112,15 +124,30 @@ static class Launcher {
             lock (errors) Fail(home, errors.ToString());
             return 1;
           default:
-            window.Refresh();
-            IntPtr handle = window.HasExited ? IntPtr.Zero : window.MainWindowHandle;
-            if (handle == IntPtr.Zero) { using (Open(browser, home, origin)) { } break; }
+            IntPtr handle = Handle(window);
+            // No window here: it is closing, or another browser process has it. Only the second needs a new one.
+            if (handle == IntPtr.Zero) {
+              if (closed.WaitOne(1500)) { show.Set(); return 0; }
+              using (Open(browser, home, origin)) { }
+              break;
+            }
             if (IsIconic(handle)) ShowWindow(handle, 9);
             SetForegroundWindow(handle);
             break;
         }
       }
     }
+  }
+
+  // The window is missing for a moment while the browser starts or ends.
+  static IntPtr Handle(Process window) {
+    for (int i = 0; i < 25; i++) {
+      window.Refresh();
+      if (window.HasExited) break;
+      if (window.MainWindowHandle != IntPtr.Zero) return window.MainWindowHandle;
+      Thread.Sleep(200);
+    }
+    return IntPtr.Zero;
   }
 
   // The first browser process can hand the window to another one and exit: Edge relaunches itself, for example

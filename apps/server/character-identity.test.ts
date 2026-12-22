@@ -111,7 +111,7 @@ for(const bound of [false,true]){
     h.service.update({...update,expectedConfiguration:h.view().configuration!.id,personaRevision:null})
     const current=h.preview()
     expect(current.context.persona).toBeNull()
-    expect(current.inspection.messages.map(m=>m.content).join('\n')).toContain('NEW the user / New NPC')
+    expect(current.inspection.messages.map(m=>m.content).join('\n')).toContain('NEW User / New NPC')
     expect(current.inspection.messages.map(m=>m.content).join('\n')).not.toContain('PERSONA-ONCE')
     const settings=h.settings
     const compile=(c:typeof historical)=>plan(c,settings.contextLimit,settings.output,settings.estimator,settings)
