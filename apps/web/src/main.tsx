@@ -1189,7 +1189,9 @@ function App(){
       </nav>}
       <div className="feed" data-panels={active} ref={feed} onScroll={e=>rememberChatScroll(e.currentTarget)}>
         <div className="inner">
-          <section className={'scene'+(showIntro?'':' compact')}><div><div className="eyebrow">{t.scene}</div>
+          <section className={'scene'+(showIntro?'':' compact')+(character?.cover?' covered':'')}>
+            {character?.cover&&<img className="sceneCover" src={assetUrl(character.cover)} alt=""/>}
+            <div>{!character&&!managedOpening&&<div className="eyebrow">{t.scene}</div>}
             <h2>{managedOpening?(character?.name??(view.session&&campaignTitle(view.session.campaign,view.session.campaignTitle,tr))??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
           {view.openingIssue&&<p role="status">{tr('The projected opening exceeds 32,000 UTF-16 units. Its original text was kept.',
             'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}

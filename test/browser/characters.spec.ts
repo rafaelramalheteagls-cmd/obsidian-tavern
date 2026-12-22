@@ -194,6 +194,11 @@ test('an empty library offers starter characters, and adding one opens a chat wi
     await gallery.getByRole('button',{name:'Add and chat with Captain Ilsa Varn'}).click()
     // The chat opens on the starter's own greeting.
     await expect(page.getByText(/Gilded Wren|Tell me, .*can you find a way/).first()).toBeVisible()
+    // Its own scene and portrait come along, without the demo's place name.
+    const loaded=(selector:string)=>page.locator(selector).first().evaluate((image:HTMLImageElement)=>image.decode().then(()=>image.naturalWidth))
+    expect(await loaded('.sceneCover')).toBe(1600)
+    expect(await loaded('.row .avatarImage')).toBe(512)
+    await expect(page.locator('.scene .eyebrow')).toHaveCount(0)
     await openWorkspaceNavigation(page)
     await page.getByRole('link',{name:'Characters'}).click()
     await expect(page.getByRole('heading',{name:'Captain Ilsa Varn',level:2})).toBeVisible()
@@ -203,6 +208,24 @@ test('an empty library offers starter characters, and adding one opens a chat wi
     await expect(page.getByRole('region',{name:'Ready to chat'}).getByRole('button',{name:'Chat with Captain Ilsa Varn'})).toBeVisible()
     const names=await page.evaluate(async()=>(await (await fetch('/api/characters')).json()).characters.map((item:{name:string})=>item.name))
     expect(names.filter((name:string)=>name==='Captain Ilsa Varn')).toHaveLength(1)
+    // A starter added before pictures existed, and never edited, receives them as a new revision.
+    await page.evaluate(async()=>{
+      const {csrf}=await (await fetch('/api/session')).json()
+      const response=await fetch('/api/characters',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':csrf},body:JSON.stringify({tags:['mine'],collections:[],
+        fields:{kind:'character',name:'WREN',description:'',personality:'',scenario:'',firstMessage:'Good morning.',alternateGreetings:[],exampleDialogue:'',
+          systemPrompt:'',postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'Obsidian Tavern',characterVersion:'1',lorebook:null,extensions:{},avatar:null,cover:null}})})
+      if(!response.ok)throw Error(await response.text())
+    })
+    await page.reload()
+    await expect(page.locator('#workspace-navigation')).toBeVisible()
+    await openWorkspaceNavigation(page)
+    await page.getByRole('link',{name:'Characters'}).click()
+    await page.getByRole('button',{name:'Starter characters'}).click()
+    await page.getByRole('button',{name:'Chat with WREN',exact:true}).click()
+    await expect(page.locator('.sceneCover')).toBeVisible()
+    const wren=await page.evaluate(async()=>(await (await fetch('/api/characters')).json()).characters.filter((item:{name:string})=>item.name==='WREN'))
+    expect(wren).toHaveLength(1)
+    expect(wren[0]).toMatchObject({number:2,tags:['mine'],avatar:expect.any(String),cover:expect.any(String)})
   }finally{await host.close();rmSync(root,{recursive:true,force:true})}
 })
 
