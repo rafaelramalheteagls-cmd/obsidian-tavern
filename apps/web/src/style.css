@@ -137,6 +137,7 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .editor > [role=status]{top:134px}
 .editor > [role=status]:not(:empty){padding:10px 12px;border:1px solid #4e6b61;border-radius:8px}
 .panel{background:var(--surface);border:1px solid #353640;border-radius:15px;padding:22px;margin:16px 0;display:grid;gap:16px}
+.panel[hidden]{display:none}
 .panel h3{color:#efc8a7;font-size:17px}
 .panel p,.fields label,.toggles{color:#c9c6ce;line-height:1.55;font-size:13px}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
