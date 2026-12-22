@@ -82,6 +82,13 @@ test('starts a group, takes turns, stops, mutes and goes back to one character Â
     // Ash still owes a reply to the last message. Asking one character does not start the others.
     const go=page.getByRole('button',{name:t('Continue with','Continuar com')+' Ash'})
     await expect(go).toBeVisible()
+    // The label keeps clear of the button's edge.
+    const inspect=page.getByRole('button',{name:t('Inspect last attempt','Inspecionar Ãºltima tentativa')})
+    expect(await inspect.evaluate(node=>{
+      const range=document.createRange()
+      range.selectNodeContents(node)
+      return range.getBoundingClientRect().left-node.getBoundingClientRect().left
+    })).toBeGreaterThan(5)
     if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-chat.png'})
     await go.click()
     await expect(names).toHaveCount(5)

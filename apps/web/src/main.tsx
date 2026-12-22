@@ -1285,6 +1285,8 @@ function App(){
         {advanced&&budgetSummary&&<button className="budgetSummary outline" disabled={locked} onClick={()=>void toggleQuick()}>
           {tr('Context estimate','Estimativa de contexto')} · {budgetSummary.input.toLocaleString(language)} / {budgetSummary.contextLimit.toLocaleString(language)}
           {' · '}{budgetSummary.output.toLocaleString(language)} {tr('output reserved','reservados para saída')}</button>}
+        {completedAttempt&&!run&&<button className="outline budgetSummary" type="button" onClick={()=>void inspectAttempt(completedAttempt)}>
+          {tr('Inspect last attempt','Inspecionar última tentativa')}</button>}
         </div>
         {advanced&&quick&&<section id="quick-inspector" className="quickInspector" aria-label={tr('Quick Inspector','Inspetor rápido')}>
           {quickData?<><p><strong>{quickData.status==='blocked'?tr('Compilation blocked','Compilação bloqueada'):
@@ -1313,8 +1315,6 @@ function App(){
             <span>{tr('Authorized','Autorizado')} · {live.operations.map(op=>operationNames[op]).join(', ')}</span>
             {insufficientAllowance?<span>{denied('normal')}</span>:live.operations.length<6&&<span>{tr('Unavailable operations','Operações indisponíveis')} · {(Object.keys(operationNames) as Access['operations']).filter(op=>!allowed(op)).map(op=>operationNames[op]).join(', ')}</span>}
         </section></details>}
-        {completedAttempt&&!run&&<button className="outline" type="button" onClick={()=>void inspectAttempt(completedAttempt)}>
-          {tr('Inspect last attempt','Inspecionar última tentativa')}</button>}
         {message&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard}
           onClick={()=>{setMessage('');setFailed(undefined)}}><Icon name="close"/></button></div>}
         {failed&&!run&&<details className="providerFailure" open={!!failed.transport.responseLimit}>
