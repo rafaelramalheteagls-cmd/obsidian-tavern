@@ -31,6 +31,9 @@ dialog.libraryFinder {
 .finderText small {font-weight:400;color:#bfbac4;font-size:13px}
 .finderMeta {font-size:12px;color:var(--gold)}
 .finderRow>svg {color:#96939d}
+.finderMessages {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.finderExcerpt {font-weight:400;font-size:14px;color:#e6dfe2}
+.finderExcerpt mark {background:#efbc8e3d;color:#ffe3c9;border-radius:3px;padding:0 1px}
 .finderPages {justify-content:center;color:#d5c5b9;font-variant-numeric:tabular-nums}
 @media(max-width:520px){
   .finderBody {padding:14px;gap:9px}

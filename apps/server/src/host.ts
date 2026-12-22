@@ -32,6 +32,8 @@ import {ShadowMemory} from './memory-shadow.ts'
 import {MemoryCatalog} from './memory-catalog.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 import {chatView} from './chat-view.ts'
+import {exportChat} from './chat-export.ts'
+import {searchMessages} from './message-search.ts'
 import {errorReply} from './http-errors.ts'
 import {LibraryBackup,hasBackup} from './backup.ts'
 import {canRemove,removeFromLibrary} from './removal.ts'
@@ -314,6 +316,9 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       return {saved:true}
     })
   })
+  routes.post('/messages/search',async req=>searchMessages(repo,req.body))
+  routes.get('/chats/:branch/export/:format',async req=>new BinaryReply('application/octet-stream',
+    new TextEncoder().encode(exportChat(repo,req.params.branch!,req.params.format!))))
   routes.get('/chats/:branch',async (req):Promise<View>=>chatView(app,repo,req.params.branch!,req.session().owner))
   function inspectionSettings(){
     const catalog=profiles?.catalog()

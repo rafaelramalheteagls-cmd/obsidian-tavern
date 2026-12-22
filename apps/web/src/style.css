@@ -312,6 +312,13 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .previewNarrative{width:100%;max-width:var(--story-width);border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:#17181e}
 .previewNarrative .row{padding:15px}
 .previewCover{height:66px;background:#211f30 url(./scene.svg) center 46%/cover}
+.row.found{animation:found 2.4s ease-out;border-radius:10px}
+.row[data-message]:focus{outline:none}
+@keyframes found{0%,45%{background:color-mix(in srgb,var(--gold) 16%,transparent)}100%{background:transparent}}
+.chatExport{margin-top:18px;display:grid;gap:10px}
+.chatExport h3{font-size:14px;margin:0}
+.chatExport div{display:flex;flex-wrap:wrap;gap:8px}
+.chatExport button{padding:8px 13px;min-height:44px}
 .outline.danger{color:#f0a49a;border-color:color-mix(in srgb,#f0a49a 38%,var(--edge))}
 .outline.danger:hover:not(:disabled){border-color:#f0a49a}
 .backupActions{display:flex;flex-wrap:wrap;gap:10px}

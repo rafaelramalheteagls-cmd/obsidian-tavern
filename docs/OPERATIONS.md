@@ -71,6 +71,12 @@ Keep secrets out of names, model IDs and paths. These are visible metadata. SQLi
 
 The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images/<id>.webp`. The records carry the database schema; a future schema must keep reading older backups or refuse them with `backup-version`.
 
+## Search messages and export a chat
+
+**Search library → Message text** finds words in the messages of all chats, of the open chat, or of archived campaigns. All words must be in the message; case and Latin accents do not count. It reads the visible path of each branch, so replaced replies are not found, and shows the newest 50 results. Choosing one opens the chat at that message.
+
+**Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies as swipes. Neither file has prompts, settings or connections. To keep everything, use the backup.
+
 ## Delete library items
 
 Characters, personas, lorebooks and presets have **Delete** next to **Archive** (characters also in the batch bar). Archive hides an item and can be undone; Delete asks first and cannot. An item that no chat uses is erased with all its revisions and the images only it used. When a chat still names one of its revisions, the item leaves the library but those records stay stored, hidden, so the chat keeps working; they are erased by a later deletion once nothing uses them. Campaign defaults, the default persona and the lorebooks attached to characters let go of a deleted item, so new chats never use it.

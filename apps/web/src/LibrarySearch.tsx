@@ -1,8 +1,9 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import type {CharacterEditor,CharacterLibrary,Chronicles,EngineEditor,EngineLibraryItem,PersonaEditor,PersonaLibrary} from '@tavern/contracts'
+import type {CharacterEditor,CharacterLibrary,Chronicles,EngineEditor,EngineLibraryItem,MessageScope,PersonaEditor,PersonaLibrary} from '@tavern/contracts'
 import {api} from './api.ts'
 import {assetUrl,kindLabel} from './CharacterEditor.tsx'
 import {Icon} from './icons.tsx'
+import {MessageResults} from './MessageResults.tsx'
 import {characters,personas,presets,chronicles,sources,kinds,prepareRows,searchRows,queryLimit,
   type SearchRow,type Kind,type Source} from './library-search.ts'
 import type {Translator} from './workspace.tsx'
@@ -13,7 +14,9 @@ export type SearchDestination=
   | {route:'personas';editor:PersonaEditor}
   | {route:'engine';editor:EngineEditor}
   | {route:'chronicles';campaign:string}
-  | {route:'chat';session:string;branch:string}
+  | {route:'chat';session:string;branch:string;
+    /** The message to show; null is the opening greeting. */
+    message?:string|null}
 
 type Catalog=Partial<Record<Source,SearchRow[]|'failed'>>
 async function read(source:Source,t:Translator){
@@ -58,15 +61,17 @@ async function resolve(row:SearchRow):Promise<SearchDestination>{
   throw Error('stale')
 }
 
-export default function LibrarySearch({t,branch,session,close,choose}:{
-  t:Translator;branch:string;session:string|undefined;close:()=>void;choose:(target:SearchDestination)=>Promise<void>
+export default function LibrarySearch({t,language,branch,session,close,choose}:{
+  t:Translator;language:string;branch:string;session:string|undefined;close:()=>void;choose:(target:SearchDestination)=>Promise<void>
 }){
   const dialog=useRef<HTMLDialogElement>(null)
   const field=useRef<HTMLInputElement>(null)
   const list=useRef<HTMLDivElement>(null)
   const versions=useRef<Record<Source,number>>({characters:0,personas:0,engine:0,chronicles:0})
   const [catalog,setCatalog]=useState<Catalog>({})
-  const [category,setCategory]=useState<Kind|'all'>('all')
+  const [category,setCategory]=useState<Kind|'all'|'message'>('all')
+  const [scope,setScope]=useState<MessageScope>('active')
+  const [version,setVersion]=useState(0)
   const [archived,setArchived]=useState(false)
   const [query,setQuery]=useState('')
   const [page,setPage]=useState(0)
@@ -89,6 +94,7 @@ export default function LibrarySearch({t,branch,session,close,choose}:{
   function refresh(){
     setError(false)
     setPage(0)
+    setVersion(value=>value+1)
     sources.forEach(load)
   }
   useLayoutEffect(()=>{
@@ -105,16 +111,18 @@ export default function LibrarySearch({t,branch,session,close,choose}:{
     const items=catalog[source]
     return Array.isArray(items)?items:[]
   })),[catalog])
-  const {total,current,last,start,results}=searchRows(rows,query,category,archived,page)
+  const {total,current,last,start,results}=searchRows(rows,query,category==='message'?'all':category,archived,page)
   const loading=sources.filter(source=>!catalog[source])
   const failed=sources.filter(source=>catalog[source]==='failed')
   useLayoutEffect(()=>{if(list.current)list.current.scrollTop=0},[query,category,archived,current])
-  async function open(row:SearchRow){
+  const open=(row:SearchRow)=>go(()=>resolve(row))
+  const messages=category==='message'
+  async function go(find:()=>Promise<SearchDestination>){
     if(opening)return
     setOpening(true)
     setError(false)
     try{
-      const target=await resolve(row)
+      const target=await find()
       if(dialog.current?.open)await choose(target)
     }catch{setError(true)}
     finally{setOpening(false)}
@@ -128,7 +136,7 @@ export default function LibrarySearch({t,branch,session,close,choose}:{
         <button className="icon" aria-label={t('Close','Fechar')} onClick={close}><Icon name="close"/></button>
       </div>
       <div className="finderField"><Icon name="search"/>
-        <input ref={field} aria-label={title} placeholder={t('Name, tag, collection or ID','Nome, etiqueta, coleção ou ID')}
+        <input ref={field} aria-label={title} placeholder={messages?t('Words from a message','Palavras de uma mensagem'):t('Name, tag, collection or ID','Nome, etiqueta, coleção ou ID')}
           value={query} autoComplete="off" spellCheck={false} maxLength={queryLimit} dir="auto"
           onChange={event=>{setQuery(event.target.value);setPage(0)}}/>
         {query&&<button className="icon" aria-label={t('Clear search','Limpar busca')} onClick={()=>{
@@ -137,17 +145,28 @@ export default function LibrarySearch({t,branch,session,close,choose}:{
       </div>
       <div className="finderFilters">
         <select aria-label={t('Category','Categoria')} value={category} onChange={event=>{
-          setCategory(event.target.value as Kind|'all');setPage(0)
+          setCategory(event.target.value as Kind|'all'|'message');setPage(0)
         }}>
           <option value="all">{t('All categories','Todas as categorias')}</option>
+          <option value="message">{t('Message text','Texto das mensagens')}</option>
           {kinds.map(kind=><option key={kind} value={kind}>{labels[kind]}</option>)}
         </select>
-        <select aria-label={t('Availability','Disponibilidade')} value={archived?'archived':'active'}
+        {messages?<select aria-label={t('Where to search','Onde buscar')} value={scope} onChange={event=>setScope(event.target.value as MessageScope)}>
+          <option value="active">{t('All chats','Todas as conversas')}</option>
+          <option value="chat">{t('This chat','Esta conversa')}</option>
+          <option value="archived">{t('Archived campaigns','Campanhas arquivadas')}</option>
+        </select>:<select aria-label={t('Availability','Disponibilidade')} value={archived?'archived':'active'}
           onChange={event=>{setArchived(event.target.value==='archived');setPage(0)}}>
           <option value="active">{t('Active','Ativos')}</option>
           <option value="archived">{t('Archived','Arquivados')}</option>
-        </select>
+        </select>}
       </div>
+      {category==='all'&&!!query.trim()&&<button type="button" className="outline finderMessages" onClick={()=>setCategory('message')}>
+        <Icon name="chat"/>{t('Search the text of messages','Buscar no texto das mensagens')}</button>}
+      {messages?<>
+        {error&&<p className="finderFailure" role="alert">{t('Could not open this message. The chat may have changed.','Não foi possível abrir esta mensagem. A conversa pode ter mudado.')}</p>}
+        <MessageResults t={t} language={language} query={query} scope={scope} branch={branch} opening={opening} version={version}
+          open={hit=>void go(async()=>({route:'chat',session:hit.session,branch:hit.branch,message:hit.revision}))}/></>:<>
       <div className="finderStatus" role="status">
         {opening?t('Opening…','Abrindo…'):loading.length||failed.length?t('Partial results','Resultados parciais'):t('Results','Resultados')} · {total}
         {!!loading.length&&<span>{t('Loading','Carregando')} · {loading.map(source=>sourceNames[source]).join(', ')}</span>}
@@ -181,7 +200,7 @@ export default function LibrarySearch({t,branch,session,close,choose}:{
         <button className="icon" disabled={!current} onClick={()=>setPage(current-1)} aria-label={t('Previous page','Página anterior')}><Icon name="left"/></button>
         {start+1}–{start+results.length} / {total}
         <button className="icon" disabled={current===last} onClick={()=>setPage(current+1)} aria-label={t('Next page','Próxima página')}><Icon name="right"/></button>
-      </div>}
+      </div>}</>}
     </div>
   </dialog>
 }

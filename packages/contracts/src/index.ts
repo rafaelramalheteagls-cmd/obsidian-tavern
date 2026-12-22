@@ -9,6 +9,7 @@ export * from './models.ts'
 export * from './inspector.ts'
 export * from './migration.ts'
 export * from './backup.ts'
+export * from './chat-search.ts'
 export * from './providers.ts'
 
 export const id = z.string().regex(/^[a-zA-Z0-9-]{1,80}$/)

@@ -24,7 +24,7 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 2. Author's Note, and the lorebook positions still inactive: author's-note and outlet positions, `characterFilter`; joined-buffer (cross-message) matching and per-swipe probability rerolls.
 3. Preset and regex migration, CHARX import.
 4. Text-completion backends with instruct templates for local models.
-5. Quick replies, search inside a chat and chat export.
+5. Quick replies. (Message search and chat export are done.)
 6. Native adapter follow-ups: image input, tool use, Gemini safety settings and explicit thinking controls per model.
 
 ## Then — Beyond SillyTavern

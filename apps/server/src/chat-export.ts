@@ -1,0 +1,40 @@
+import {id,chatExportFormats,type ChatExportFormat} from '@tavern/contracts'
+import {ensure,pathTo,type Repository} from '@tavern/core'
+import {historicalSpeakers} from './chronicles.ts'
+import {openings} from './message-search.ts'
+
+/** One branch as the reader sees it: the opening and every message on the path. No prompts, settings or connections. */
+export function exportChat(repo:Repository,branchId:string,format:string){
+  ensure(chatExportFormats.includes(format as ChatExportFormat),'invalid-request')
+  const state=repo.read(),key=id.parse(branchId)
+  const branch=Object.hasOwn(state.branches,key)?state.branches[key]:undefined
+  const session=branch&&state.sessions[branch.story]
+  ensure(branch&&session,'unknown-branch')
+  const {names,text:opening}=openings(repo,state)(session.id),created=state.stories[branch.story]!.created
+  const path=pathTo(state,branch.head).slice(1),speakers=historicalSpeakers(repo,state,path)
+  const rows=path.map((revision,index)=>{
+    const row=speakers[index]!,user=revision.role==='user'
+    return {revision,user,text:revision.text,at:revision.at,
+      name:('speaker' in row&&row.speaker?row.speaker.name:undefined)??(user?names.user:names.char)}
+  })
+  if(format==='text')
+    return [session.title,...(opening?[names.char+':\n'+opening]:[]),...rows.map(row=>row.name+':\n'+row.text)].join('\n\n')+'\n'
+
+  // SillyTavern: a header line, then one message per line. Other replies in the same place are its swipes.
+  const swipes=new Map<string,string[]>()
+  const place=(slot:string,parent:string|null)=>slot+'\n'+parent
+  for(const revision of Object.values(state.revisions))if(revision.story===branch.story&&revision.role==='assistant'){
+    const at=place(revision.slot,revision.parent)
+    swipes.set(at,[...swipes.get(at)??[],revision.id])
+  }
+  const date=(at:number)=>new Date(at).toISOString()
+  const lines:unknown[]=[{user_name:names.user,character_name:names.char,create_date:date(created),chat_metadata:{}}]
+  if(opening)lines.push({name:names.char,is_user:false,is_system:false,send_date:date(created),mes:opening,extra:{}})
+  for(const {revision,user,name,text,at} of rows){
+    const options=user?[]:swipes.get(place(revision.slot,revision.parent))!
+    lines.push({name,is_user:user,is_system:false,send_date:date(at),mes:text,extra:{},...(options.length>1?{
+      swipe_id:options.indexOf(revision.id),swipes:options.map(option=>state.revisions[option]!.text),
+      swipe_info:options.map(option=>({send_date:date(state.revisions[option]!.at),extra:{}}))}:{})})
+  }
+  return lines.map(line=>JSON.stringify(line)).join('\n')+'\n'
+}
