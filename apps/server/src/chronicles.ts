@@ -1,9 +1,10 @@
 import {randomUUID} from './web.ts'
-import {authorNoteSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
+import {groupSave,authorNoteSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
 import {ensureUnfiled,guardOf,unfiledCampaign} from '@tavern/core'
+import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
 import {ompSource} from './omp-history.ts'
 import {manualMemoryAt,matches,nextConfiguration,pathTo,validAuthorNote,validManualMemoryText,type Branch} from '@tavern/core'
 
@@ -19,6 +20,7 @@ export function manualMemoryView(state:State,config:SessionConfiguration|undefin
 export function sessionVersion(config:SessionConfiguration):SessionVersion {
   return {id:config.id,number:config.number,created:config.created,characterRevision:config.characterRevision,
     personaRevision:config.persona?.revision??null,personaMode:config.persona===undefined?'legacy':config.persona?'pinned':'none',
+    ...(config.group?{group:config.group.map(member=>member.revision)}:{}),
     ...(config.explicitNoPersona&&!config.persona?{explicitNoPersona:true}:{}),
     opening:config.opening.kind,...(config.preset===undefined?{}:{preset:config.preset})}
 }
@@ -35,28 +37,15 @@ export function summarizeSession(state:State,branchId:string,openingText:string|
     openingText}
 }
 
-function sourceAttempt(state:State,message:Revision){
-  let revision:Revision|undefined=message
-  const visited=new Set<string>()
-  while(revision&&!visited.has(revision.id)){
-    if(revision.attempt)return state.attempts[revision.attempt]
-    if(revision.kind==='send')return state.attempts[revision.id.slice(2)]
-    if((revision.kind!=='edit'&&revision.kind!=='repair-nexus')||!revision.derived)return undefined
-    visited.add(revision.id)
-    revision=state.revisions[revision.derived]
-  }
-  return undefined
-}
-
 export function historicalSpeakers(repo:Repository,state:State,history:Revision[]){
   // Only public display fields are projected, from the historical binding rather than the active configuration.
   const characters=repo.readLibrary?.().characterRevisions,personas=repo.readPersonas?.().personaRevisions
   return history.map(message=>{
     const {id,role,text}=message
-    const attempt=sourceAttempt(state,message)
+    const attempt=role==='user'?sourceAttempt(state,message):undefined
     const config=attempt?.configuration?state.sessionConfigurations[attempt.configuration]:undefined
     const legacy=state.stories[message.story]
-    const character=config?config.characterRevision:legacy?.characterRevision
+    const character=role==='assistant'?speakerOf(state,message):null
     const persona=config?config.persona:legacy?.persona
     const fields=role==='assistant'&&character?characters?.[character]?.fields:
       role==='user'&&persona?personas?.[persona.revision]?.fields:undefined
@@ -219,21 +208,50 @@ export class ChronicleService {
       ensure(session.configuration===request.expectedConfiguration,'stale')
       this.requireIdle(state,session.id)
       const current=state.sessionConfigurations[session.configuration]!
+      ensure(!current.group||current.characterRevision===request.characterRevision,'invalid-character-binding')
       const personaChanged=persona===null?current.persona!==null||!current.explicitNoPersona:
         persona!==undefined&&(current.persona?.revision!==persona.revision||!!current.explicitNoPersona)
       if(current.characterRevision!==request.characterRevision||personaChanged){
         const id=this.nextId()
-        const priorGreeting=current.opening.kind==='original'?this.character(current.characterRevision)?.fields.firstMessage:undefined
-        const opening:Opening=current.opening.kind!=='original'?current.opening:priorGreeting?.trim()?
-          {kind:'first',index:0,text:priorGreeting}:{kind:'empty'}
         state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now(),personaChanged?persona:undefined),
-          opening,characterRevision:request.characterRevision}
+          opening:this.keptOpening(current),characterRevision:request.characterRevision}
         session.configuration=id
       }
       session.title=request.title
       session.provider=request.provider
       session.campaign=target.id
       return {id:session.id,configuration:session.configuration}
+    })
+  }
+  /** The opening on screen stays when the character of the chat changes. */
+  private keptOpening({opening,characterRevision}:SessionConfiguration):Opening{
+    if(opening.kind!=='original')return opening
+    const text=this.character(characterRevision)?.fields.firstMessage
+    return text?.trim()?{kind:'first',index:0,text}:{kind:'empty'}
+  }
+  /** Sets who takes part in the chat. One character left makes it a normal chat again. */
+  saveGroup(input:unknown){
+    const {session:key,expectedConfiguration,members}=groupSave.parse(input)
+    const library=this.repo.readLibrary?.(),group=this.app.groupMembers(members)
+    ensure(group.length===1||group.some(member=>!member.muted),'invalid-request')
+    return this.repo.write(state=>{
+      const session=state.sessions[key]
+      ensure(session?.configuration===expectedConfiguration,'stale')
+      ensure(!state.campaigns[session.campaign]!.archived,'campaign-archived')
+      this.requireIdle(state,session.id)
+      const {group:previous,...current}=state.sessionConfigurations[session.configuration]!
+      // Only a new member has to be in the library still. The others keep the revision they have.
+      const present=new Set([current.characterRevision,...(previous??[]).map(member=>member.revision)])
+      for(const {revision} of group)if(!present.has(revision)){
+        const character=library!.characters[library!.characterRevisions[revision]!.character]
+        ensure(character&&!character.archived&&!character.deleted,'archived-character')
+      }
+      const single=group.length===1,characterRevision=single?group[0]!.revision:current.characterRevision??group[0]!.revision
+      const id=this.nextId()
+      state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now()),characterRevision,
+        opening:characterRevision===current.characterRevision?current.opening:this.keptOpening(current),...(single?{}:{group})}
+      session.configuration=id
+      return {configuration:id}
     })
   }
   saveNote(input:unknown):AuthorNoteReceipt{

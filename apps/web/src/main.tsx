@@ -28,6 +28,7 @@ import {campaignTitle} from './campaign-title.ts'
 import {Modal} from './Modal.tsx'
 import {Welcome} from './Welcome.tsx'
 import {ChatExport} from './ChatExport.tsx'
+import {GroupBar,GroupPanel,withoutName} from './GroupChat.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
 import './palette.css'
 
@@ -50,6 +51,8 @@ function OmpResponse(props:ComponentProps<typeof StructuredResponse>){
     <StructuredResponse {...props}/>
   </Suspense>
 }
+/** Asks one member of a group to reply. `alone` does not go on to the others. */
+type GroupTurn={speaker:string;alone?:true}
 type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
 type ParameterSave={base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
 type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:string;kind:'error'|'status'}}
@@ -251,6 +254,11 @@ function App(){
   const [ompPreview,setOmpPreview]=useState<StreamedOmp>()
   const [pending,setPending]=useState('')
   const [run,setRun]=useState('')
+  // Group chats. `voice` writes now and `next` follows; `chain` is the chat whose round goes on after an accepted reply.
+  const [round,setRound]=useState<{voice?:{name:string;avatar:string|null}|undefined;next:string[]}>()
+  const [chain,setChain]=useState<string>()
+  const stopRound=useRef(false)
+  const reviewTurn=useRef<GroupTurn>(undefined)
   const [message,setMessage]=useState('')
   const [inspection,setInspection]=useState<Inspection>()
   const [failed,setFailed]=useState<{id:string;transport:AttemptTransport}>()
@@ -543,12 +551,13 @@ function App(){
       if(budgetCode&&labels[budgetCode])setMessage(labels[budgetCode]!)
     }
   }
-  async function prepare(retryTurn?:string){
-    if(!view||!profile||!supervised||missingModel||(!retryTurn&&!text.trim())||generationLocked)return
+  async function prepare(retryTurn?:string,turn?:GroupTurn){
+    if(!view||!profile||!supervised||missingModel||(!retryTurn&&!turn&&!text.trim())||generationLocked)return
+    reviewTurn.current=turn
     setReviewing(true);setMessage('')
     try {
       const result=await api<Review>('live/review',{profileId:profile.id,command:{guard:view.guard,key:key(),mode:'normal',
-        text:retryTurn?'':text,...(retryTurn?{retryTurn}:{}),configuration}})
+        text:retryTurn||turn?'':text,...(retryTurn?{retryTurn}:{}),...(turn?{speaker:turn.speaker}:{}),configuration}})
       if(live)await api('live/dismiss',{key:result.key,revision:result.revision})
       else setReview(result)
       setInspection(result.inspection);setLastPlan(false);setDialog('prompt')
@@ -564,10 +573,10 @@ function App(){
       await refresh(view.guard.branch)
     }catch(e){report(e)}finally{setReviewing(false)}
   }
-  async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true){
+  async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true,turn?:GroupTurn){
     if(!view||missingModel||view.presetStatus?.available===false||generationLocked||sync.current!=='ready'||presetWorkNow.current!=='idle'||controller.current||
-      (mode==='normal'&&!body.trim()&&!retryTurn&&!approved))return
-    if(remote&&!approved&&!live){if(supervised&&mode==='normal')await prepare(retryTurn);return}
+      (mode==='normal'&&!body.trim()&&!retryTurn&&!approved&&!turn))return
+    if(remote&&!approved&&!live){if(supervised&&mode==='normal')await prepare(retryTurn,turn);return}
     if(!approved&&live&&!allowed(resume?'resume':mode))return
     if(mode==='continue'&&!resume&&!completeTrackers&&continuationBlocked)return
     const sent=mode==='normal'?body:''
@@ -583,11 +592,19 @@ function App(){
     setContinuing(mode==='continue'&&!resume&&!completeTrackers&&tail?.role==='assistant'?tail.id:undefined)
     setRun('op-'+token);setMessage('');setPreview('');setOmpPreview(undefined);setPending(sent)
     if(sent)setText('')
+    const {group}=view
+    if(group){
+      const order=mode!=='normal'?[]:turn?[turn.speaker,...(turn.alone?[]:group.waiting.filter(item=>item!==turn.speaker))]:
+        sent?group.members.filter(member=>!member.muted).map(member=>member.revision):group.waiting
+      setRound({voice:mode==='normal'?group.members.find(member=>member.revision===order[0]):tail?.speaker,next:order.slice(1)})
+    }
+    stopRound.current=false
+    let accepted=false
     let draft=''
     let recoverDraft=false
     let structured:{parser:OmpStream;contract:OmpContract;prefix:string}|undefined
     try {
-      const command={key:token,guard:view.guard,mode,text:sent,configuration,...(retryTurn?{retryTurn}:{}),
+      const command={key:token,guard:view.guard,mode,text:sent,configuration,...(retryTurn?{retryTurn}:{}),...(turn?{speaker:turn.speaker}:{}),
         ...(checked?{inspectionDigest:checked.digest}:{}),...(completeTrackers?{completeTrackers}:{})}
       await stream(approved?{key:token,revision:approved.revision}:live?{version:live.version,profileId:live.profileId,command,resume,exposedReasoning}:command,item=>{
         if(item.type==='exposed'){if(exposedReasoning)setExposed(prev=>prev+item.text);return}
@@ -612,6 +629,7 @@ function App(){
             setPreview(draft)
           }
         }else{
+          accepted=item.status==='accepted'
           setInspection(undefined);setLastPlan(false)
           if(item.hasInspection&&item.status==='accepted')freshPresetBranches.current.delete(view.guard.branch)
           if(item.transport&&!['accepted','draft','ready','cancelled'].includes(item.status))
@@ -640,10 +658,20 @@ function App(){
         if(recoverDraft&&saved&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
         if(remote){applyCatalog(await api<Catalog>('connections'));await refreshAccess()}
       }catch(e){report(e)}
-      controller.current=null;setContinuing(undefined);setPending('');setPreview('');setOmpPreview(undefined);setRun('')
+      controller.current=null;setContinuing(undefined);setPending('');setPreview('');setOmpPreview(undefined);setRun('');setRound(undefined)
+      if(group&&accepted&&mode==='normal'&&!turn?.alone&&!stopRound.current)setChain(view.guard.branch)
       requestAnimationFrame(()=>input.current?.focus())
     }
   }
+  // The rest of the round: one reply per member, each from the history the one before left.
+  useEffect(()=>{
+    if(!chain||run||reviewing)return
+    const speaker=view?.guard.branch===chain&&!view.candidate?view.group?.waiting[0]:undefined
+    if(!speaker){setChain(undefined);return}
+    if(generationLocked)return
+    setChain(undefined)
+    void send('normal','',undefined,undefined,undefined,undefined,{speaker})
+  })
   function needsFreshPreset(current:View){
     const produced=current.session?.generationConfiguration
     return freshPresetBranches.current.has(current.guard.branch)||!!produced&&!sameBinding(produced.preset,current.session?.configuration.preset)
@@ -745,7 +773,7 @@ function App(){
     const choices=view.alternatives
     return view.history.map((m,i)=><article className="row" key={m.id} data-message={m.id}>
       <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
-        m.role==='user'?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
+        m.role==='user'||view.group&&m.speaker?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined}><MessageActions
         speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
         labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
@@ -807,6 +835,7 @@ function App(){
   const greeting=managedOpening?view.session?.openingText:character?.firstMessage??t.greet
   const openingSpeaker=view.session?.openingSpeaker
   const portrait=character?.avatar?<img className="avatarImage" src={assetUrl(character.avatar)} alt=""/>:<Icon name="anchor"/>
+  const voice=round?.voice
   const showIntro=!messages.length&&!pending&&!preview
   const detailsTitle=route==='engine'?tr('Preset details','Detalhes do preset'):tr('Session details','Detalhes da sessão')
   const focusLabel=prefs.focus?tr('Exit focus mode','Sair do modo foco'):tr('Focus mode','Modo foco')
@@ -1222,17 +1251,17 @@ function App(){
           <section className={'scene'+(showIntro?'':' compact')+(character?.cover?' covered':'')}>
             {character?.cover&&<img className="sceneCover" src={assetUrl(character.cover)} alt=""/>}
             <div>{!character&&!managedOpening&&<div className="eyebrow">{t.scene}</div>}
-            <h2>{managedOpening?(character?.name??(view.session&&campaignTitle(view.session.campaign,view.session.campaignTitle,tr))??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
+            <h2>{view.group?view.group.members.map(member=>member.name).join(', '):managedOpening?(character?.name??(view.session&&campaignTitle(view.session.campaign,view.session.campaignTitle,tr))??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
           {view.openingIssue&&<p role="status">{tr('The projected opening exceeds 32,000 UTF-16 units. Its original text was kept.',
             'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}
-          {greeting&&!view.openingIssue&&<article className="row" data-message="opening"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
+          {greeting&&!view.openingIssue&&<article className="row" data-message="opening"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:view.group&&openingSpeaker?[...openingSpeaker.name][0]:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
             <h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3><NarrativeText text={greeting}/>
             {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
               <button disabled={generationLocked} onClick={()=>remote?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}
           </div></article>}
           {historyRows}
           {view.candidate&&!run&&<section className="candidate">
-            <div className="eyebrow">{view.candidate.partial?tr('Partial response','Resposta parcial'):tr('Proposed response','Resposta proposta')}</div>
+            <div className="eyebrow">{view.candidate.partial?tr('Partial response','Resposta parcial'):tr('Proposed response','Resposta proposta')}{view.candidate.speaker&&' · '+view.candidate.speaker}</div>
             {view.candidate.omp?<OmpResponse text={view.candidate.text} contract={view.candidate.omp} prefs={prefs} t={tr}/>:
               <NarrativeText text={view.candidate.text}/>}
             <div className="alternatives"><button className="primary" disabled={generationLocked} onClick={()=>void decide('accept')}>{tr('Accept response','Aceitar resposta')}</button>
@@ -1243,9 +1272,9 @@ function App(){
           </section>}
           {pending&&<article className="row"><span className="avatar user">{userAvatar}</span><div><h3>{userName}</h3><NarrativeText text={pending}/></div></article>}
           {exposed&&<details className="exposed"><summary>{tr('Provider-exposed reasoning · temporary','Raciocínio fornecido · temporário')}</summary><p>{exposed}</p></details>}
-          {!!run&&!drafting&&!continuing&&<article className="row" aria-busy="true"><span className="avatar">{portrait}</span><div><h3>{speaker}</h3>
+          {!!run&&!drafting&&!continuing&&<article className="row" aria-busy="true"><span className="avatar">{voice?voice.avatar?<img className="avatarImage" src={assetUrl(voice.avatar)} alt=""/>:[...voice.name][0]:portrait}</span><div><h3>{voice?.name??speaker}</h3>
             {ompPreview?.text?<OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/>:
-              <NarrativeText text={preview||(remote?labels[phase]:undefined)||t.working} streaming className="writing"/>}</div></article>}
+              <NarrativeText text={(voice?withoutName(preview,voice.name):preview)||(remote?labels[phase]:undefined)||t.working} streaming className="writing"/>}</div></article>}
         </div>
       </div>
       <footer className="inner">
@@ -1309,6 +1338,11 @@ function App(){
         </div>}
         {missingModel&&<p className="notice">{tr('Save a model ID in API Connections to use this profile.','Salve um ID de modelo em Conexões de API para usar este perfil.')}</p>}
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
+        {view.group&&<GroupBar group={view.group} round={run?round?.next??[]:undefined} t={tr}
+          blocked={generationLocked||!!chain||!!review||!!view.candidate||missingModel||view.presetStatus?.available===false||
+            remote&&(live?!allowed('normal'):!supervised)}
+          onContinue={()=>void send('normal','',undefined,undefined,undefined,undefined,{speaker:view.group!.waiting[0]!})}
+          onAsk={speaker=>void send('normal','',undefined,undefined,undefined,undefined,{speaker,alone:true})}/>}
         <div className="composer">
           <textarea ref={input} aria-label={t.input} aria-describedby="composer-shortcuts" dir="auto" placeholder={t.input}
             rows={2} maxLength={8000} spellCheck={false} disabled={generationLocked} value={text} onChange={e=>{
@@ -1330,6 +1364,7 @@ function App(){
               change={value=>{if(feed.current)rememberChatScroll(feed.current);setText(value)}}/>
             {run?<button className="primary stop" onClick={()=>{
               const current=controller.current
+              stopRound.current=true
               void api('cancel',{attempt:run}).catch(()=>current?.abort())
             }}><Icon name="stop"/>{t.stop}</button>:
               <button className="primary" disabled={generationLocked||missingModel||view.presetStatus?.available===false||!text.trim()||
@@ -1346,6 +1381,12 @@ function App(){
         <button ref={detailsClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
       {route==='chat'&&settings}
+      {route==='chat'&&view.session&&detailsDrawer&&
+        <GroupPanel key={'group-'+view.session.id} session={view.session.id} configuration={view.session.configuration.id}
+          group={view.group} alone={view.session.configuration.characterRevision&&character?
+            {revision:view.session.configuration.characterRevision,name:character.name,avatar:character.avatar}:undefined}
+          t={tr} blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate} saving={markMemorySaving}
+          reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
       {route==='chat'&&view.session&&(detailsDrawer||noteDirty.current||memorySaving)&&
         <Suspense fallback={null}><AuthorNotePanel key={view.session.id} session={view.session.id} configuration={view.session.configuration.id}
           note={view.authorNote} t={tr} advanced={advanced} hidden={!detailsDrawer}
@@ -1397,7 +1438,7 @@ function App(){
       <Suspense fallback={<p role="status">{tr('Loading Prompt Inspector…','Carregando o inspetor de prompt…')}</p>}>
         <InspectorPro memoryCatalog={prefs.memoryCatalog===true} memoryShadow={prefs.memoryShadow===true} inspection={inspection} review={review} view={view} text={text} t={tr} last={lastPlan}
           close={close} compile={mode=>void inspectOperation(mode)} activate={mode=>void inspectOperation(mode,true)}
-          authorize={()=>{if(review)void send('normal',text,review)}} busy={reviewing} locked={locked} problem={inspectorProblem} initialAttempt={initialAttempt}/>
+          authorize={()=>{if(review)void send('normal',reviewTurn.current?'':text,review,undefined,undefined,undefined,reviewTurn.current)}} busy={reviewing} locked={locked} problem={inspectorProblem} initialAttempt={initialAttempt}/>
       </Suspense>
     </Modal>}
     {dialog==='presets'&&route==='chat'&&<Modal title={tr('Quick presets and modules','Presets e módulos rápidos')}

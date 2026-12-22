@@ -1,6 +1,8 @@
 import { ensure, guardOf, matches, move, pathTo, snapshot, type Attempt, type Branch,
   type Guard, type Mode, type Revision, type Snapshot, type State } from '@tavern/core'
 
+export * from './group.ts'
+
 export type Reduce = (base: Snapshot, id: string, role: string, text: string) => Snapshot
 export function active(s: State, g: Guard) {
   const b = s.branches[g.branch]

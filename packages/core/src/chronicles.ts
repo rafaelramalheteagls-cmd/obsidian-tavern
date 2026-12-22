@@ -24,6 +24,19 @@ export type SessionConfiguration={
   lorebooks?:LorebookPin[]
   loreSettings?:LoreSettings
   authorNote?:AuthorNote
+  /** Who takes part in a group chat, in reply order. `characterRevision` stays the character of the opening. */
+  group?:GroupMember[]
+}
+
+/** One character of a group. A muted member speaks only when the owner asks. */
+export type GroupMember={revision:string;muted?:true}
+export const groupMinimum=2
+export const groupLimit=16
+export function validGroup(group:unknown):group is GroupMember[]{
+  return Array.isArray(group)&&group.length>=groupMinimum&&group.length<=groupLimit&&
+    group.every(member=>member&&typeof member==='object'&&typeof member.revision==='string'&&
+      Object.keys(member).every(key=>key==='revision'||key==='muted'&&member.muted===true))&&
+    new Set(group.map(member=>member.revision)).size===group.length&&group.some(member=>!member.muted)
 }
 
 /** A short direction every reply of this chat receives, placed before its last `depth` messages. Shared by all branches. */

@@ -2,7 +2,7 @@
 
 An independent, local-first AI roleplay platform built around a modular Chat Completion engine, versioned conversations and persistent, branch-aware narrative history.
 
-**Current development phase: Phase 4 — SillyTavern compatibility.** The planned Phase 3 experience and Obsidian Prompt Engine scope has been integrated. Phase 4 continues with the remaining migration formats (presets, group chats, CHARX), lorebook follow-ups and native provider features.
+**Current development phase: Phase 4 — SillyTavern compatibility.** The planned Phase 3 experience and Obsidian Prompt Engine scope has been integrated. Phase 4 continues with the remaining migration formats (presets, SillyTavern groups, CHARX), lorebook follow-ups and native provider features.
 
 **Recently integrated:** advanced SillyTavern lorebook activation (Lorebook Engine A.2), native Anthropic Messages and Gemini adapters, an opt-in long-campaign context profile, context budget diagnostics, card identity placeholders, SillyTavern persona migration and an opt-in Shadow memory pilot. Earlier: bulk SillyTavern migration (including conversations and swipes), simplified connections, loopback backends and experimental HTML/CSS chat panels.
 
@@ -40,7 +40,7 @@ Windows is the primary verified development environment. The responsive web inte
 | 0–1.x · Research and foundation | Integrated: independent architecture, versioned history, offline demo and supervised live Chat Completion foundation. |
 | 2 · Chat and characters | Integrated: character/persona management, chronicles and scoped card compatibility. |
 | 3 · Obsidian Prompt Engine and Tavern experience | Planned scope integrated: preset/module workflows, prompt inspection, OMP presentation, scene dashboard, appearance, writing tools, manual memory and performance polish. Model-dependent behavior and platform validation remain limited. |
-| **4 · Compatibility** | **In development:** advanced lorebook activation (Lorebook Engine A.2), regex projection and Regex Studio, card/chat/persona migration and identity placeholders integrated. Preset and group-chat migration, CHARX, remaining macros and lorebook follow-ups are pending. |
+| **4 · Compatibility** | **In development:** advanced lorebook activation (Lorebook Engine A.2), regex projection and Regex Studio, card/chat/persona migration and identity placeholders integrated; group chats with replies in list order. Preset and group-chat migration, CHARX, remaining macros and lorebook follow-ups are pending. |
 | 4.10 · Context optimization | Planned: measured scalability, budgeting and data-management improvements. |
 | 5 · World Engine | Planned: validated, reversible world state, entity knowledge, inventory, relationships and quests. |
 | 6 · Memory Engine | Planned: source-linked summaries, compaction and audience-aware retrieval. |

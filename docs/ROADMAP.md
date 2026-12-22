@@ -20,7 +20,7 @@ Success measures: time from download to first message under 5 minutes; new users
 Rule for all new work: domain logic goes into the engine packages, not `apps/server`, so each feature works on both platforms.
 
 ## Next — What SillyTavern users still miss
-1. Group chats, starting with simple turn order.
+1. Group chat follow-ups (choosing the characters, list order, asking one of them and muting are done): replies by mention or talkativeness, automatic rounds, joined cards, a greeting per member, and SillyTavern group migration.
 2. Lorebook gaps (character, tag and persona filters and the author's-note positions are done): outlet positions, SillyTavern tag ids resolved to names on migration, joined-buffer (cross-message) matching and per-swipe probability rerolls.
 3. Preset and regex migration, CHARX import.
 4. Text-completion backends with instruct templates for local models.

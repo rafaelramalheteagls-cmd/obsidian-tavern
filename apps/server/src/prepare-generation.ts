@@ -42,7 +42,7 @@ export function prepareGeneration(app:Narrative,owner:string,command:Start,setti
   const create=(compilation?:CompilationProvenance,modelPlan?:ModelPlanProvenance,manualMemoryPlan?:ManualMemoryPlan):Command=>resume?{op:'resume',key:command.key,attempt:resume,guard:command.guard,
     ...(lorePlan?{lorePlan}:{}),...(manualMemoryPlan?{manualMemoryPlan}:{}),
     ...(configuration?{configuration}:{}),...(compilation?{compilation}:{}),...(modelPlan?{modelPlan}:{})}:{
-    op:'begin',key:command.key,guard:command.guard,mode:command.mode,text:command.text,...(command.retryTurn?{retryTurn:command.retryTurn}:{}),
+    op:'begin',key:command.key,guard:command.guard,mode:command.mode,text:command.text,...(command.retryTurn?{retryTurn:command.retryTurn}:{}),...(command.speaker?{speaker:command.speaker}:{}),
     ...(lorePlan?{lorePlan}:{}),...(manualMemoryPlan?{manualMemoryPlan}:{}),
     ...(command.completeTrackers?{completeTrackers:true}:{}),
     ...(profile?{profile}:{}),...(configuration?{configuration}:{}),...(compilation?{compilation}:{}),...(modelPlan?{modelPlan}:{})

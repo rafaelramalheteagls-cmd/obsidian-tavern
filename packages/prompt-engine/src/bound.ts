@@ -41,6 +41,8 @@ type Request={
   // Runtime lorebook entries placed at a chat depth or beside the author's note, in emission order.
   readonly runtimeDepth?:readonly {readonly id:string;readonly position?:string;readonly message:Message;readonly depth:number}[]
   readonly manualMemory?:ManualMemoryInput
+  /** Group chats: who writes the next reply. It closes the history, before a continued reply. */
+  readonly groupNudge?:string
 }
 
 /** Shared macro materialization and placement for the two preset activation strategies. */
@@ -222,7 +224,7 @@ export function compileBound(request:Request):BoundResult {
   }
   const messages:Message[]=[]
   const units:BudgetUnit[]=[]
-  const historyUnits=historyBudgetUnits(history,request.historyIds??[],request.budgetConfig?.longCampaign)
+  const historyUnits=historyBudgetUnits(history,request.historyIds??[],request.budgetConfig?.longCampaign,request.groupNudge!==undefined)
   // Runtime lore keeps its own budget identity wherever it is placed: an entry before or after the examples
   // is cut, and counted, as lore, never as example dialogue.
   const loreIds=new Set(request.runtimeLore?.values()??[])
@@ -247,7 +249,15 @@ export function compileBound(request:Request):BoundResult {
     messages.push(value)
     units.push({...budgetUnit,trace:line.id})
   }
+  function emitGroup(){
+    if(!request.groupNudge||mode==='impersonate'||request.trackerRepair)return
+    let id='context/group'
+    while(definitions.has(id))id+='/context'
+    const line:BoundTrace={id,reason:'included',source:'group',cost:0,position:null,depth:null,sourceRole:'system',effectiveRole:'system'}
+    trace.push(line);emit(line,{role:'system',content:request.groupNudge},{id,category:'protocol'})
+  }
   function emitPrefix(){
+    emitGroup()
     const line:BoundTrace={id:'locked-prefix',reason:'included',source:'continue-prefix',cost:0,position:null,depth:null,
       sourceRole:'assistant',effectiveRole:'assistant'}
     trace.push(line);emit(line,{role:'assistant',content:wirePrefix})
@@ -281,6 +291,7 @@ export function compileBound(request:Request):BoundResult {
       if(index<history.length)emit(anchor,history[index]!,historyUnits[index]!)
       else if(index===history.length&&prefix&&!nudge)emitPrefix()
     }
+    if(!prefix)emitGroup()
     if(!n&&anchor.reason==='included')anchor.reason=markers.chatHistory.state
   }
   if(nudge){emitPrefix();emit(nudge.line,{role:'system',content:nudge.content})}

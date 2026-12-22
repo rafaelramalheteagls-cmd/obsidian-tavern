@@ -1,6 +1,8 @@
 import {loreSources} from './runtime-lore.ts'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
 import { sha256Hex,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
+import type {Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
+import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
 import { publishEvidence, retrieve } from '@tavern/memory-engine'
@@ -8,9 +10,9 @@ import {historicalOmp,ompSource} from './omp-history.ts'
 import {resolveManualMemory} from '@tavern/core'
 
 export type Command = { key:string } & (
-  | { op:'create'; title:string; characterRevision?:string; persona?:PersonaBinding|null;presetFree?:true|undefined;
+  | { op:'create'; title:string; characterRevision?:string;group?:GroupMember[]; persona?:PersonaBinding|null;presetFree?:true|undefined;
       workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string;explicitNoPersona?:true} }
-  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
+  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'accept'|'acceptPartial'|'discard'; attempt:string }
   | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'editPartial'; attempt:string; text:string }
@@ -22,7 +24,7 @@ export const hash = (value:unknown) => sha256Hex(JSON.stringify(value))
 
 export class Narrative {
   constructor(readonly repo:Repository, private clock:()=>number, private retainPartials=false,private autoRepair=()=>false) {}
-  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection={}){
+  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection={}){
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
     const stored=receipt&&state.stories[receipt.result]
@@ -81,6 +83,7 @@ export class Narrative {
           adoptChronicle(s,story)
         }
         const config=s.sessionConfigurations[story.id]!
+        if(c.group)config.group=this.groupMembers(c.group)
         const defaults=s.campaigns[unfiledCampaign]
         const campaign=s.campaigns[s.sessions[story.id]!.campaign]
         const campaignPreset=campaign?.id===unfiledCampaign?null:campaign?.defaultPreset
@@ -111,6 +114,12 @@ export class Narrative {
         if(c.compilation)s.attempts[id]!.compilation=c.compilation
         if(c.modelPlan)s.attempts[id]!.modelPlan=c.modelPlan
         if(session){s.attempts[id]!.configuration=session.configuration;session.lastOpened=at}
+        const group=session&&s.sessionConfigurations[session.configuration]!.group
+        ensure(!c.speaker||group?.some(member=>member.revision===c.speaker),'stale')
+        if(group){
+          const {target,base}=s.attempts[id]!
+          s.attempts[id]!.speaker=(target?chat.speakerOf(s,s.revisions[target]!):c.speaker)??chat.nextMember(s,base,group,this.characterOf())
+        }
         if(c.lorePlan)s.attempts[id]!.lorePlan=c.lorePlan
         if(c.manualMemoryPlan)s.attempts[id]!.manualMemoryPlan=c.manualMemoryPlan
         return result
@@ -169,7 +178,7 @@ export class Narrative {
   finish(owner:string,id:string,text:string,end:chat.End) {
     return this.repo.write(s=>{
       const attempt=chat.owned(s,id,owner)
-      if(!attempt.completeTrackers)return chat.finish(s,id,owner,text,end,this.retainPartials)
+      if(!attempt.completeTrackers)return chat.finish(s,id,owner,this.spoken(s,attempt,text),end,this.retainPartials)
       const source=attempt.target?ompSource(s,s.revisions[attempt.target]):undefined
       const contract=historicalOmp(source,this.repo.readPresets?.())
       const repaired=end==='stop'&&contract?recoverMissingNexus(attempt.prefix,text,contract):undefined
@@ -186,14 +195,15 @@ export class Narrative {
     const attempt = chat.owned(s,id,owner)
     const input = chat.inputs(s,attempt)
     const story=s.stories[s.branches[attempt.branch]!.story]!
-    const configuration=attempt.configuration?s.sessionConfigurations[attempt.configuration]:undefined
+    const scene=this.scene(s,attempt.configuration?s.sessionConfigurations[attempt.configuration]:undefined,input.history,attempt.speaker)
+    const {configuration}=scene
     const source=attempt.resumedFrom?s.attempts[attempt.resumedFrom]:attempt.target?ompSource(s,s.revisions[attempt.target]):undefined
     const prefixContract=input.prefix&&source?historicalOmp(source,this.repo.readPresets?.()):undefined
     const trackerRepair=attempt.completeTrackers&&prefixContract?missingNexusPlan(input.prefix,prefixContract):undefined
     const manualMemory=resolveManualMemory(s,configuration,attempt.branch,input.base,input.mode,attempt.completeTrackers)
     const scan=attempt.mode==='continue'&&attempt.target?[...input.history,s.revisions[attempt.target]!]:input.history
     const runtime=loreSources(this.repo,s,configuration,story.id,scan,attempt.mode==='impersonate'||attempt.completeTrackers)
-    return {...input,...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
+    return {...input,history:scene.history,...(scene.group?{group:scene.group}:{}),...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
       ...(manualMemory?{manualMemory}:{}),...(attempt.manualMemoryPlan?{manualMemoryPlan:attempt.manualMemoryPlan}:{}),
       configuration,story:story.id,operation:attempt.mode,compilation:attempt.compilation,preset:this.presetFor(configuration), character:this.characterForStory(story.id,s,configuration),
       persona:this.personaForStory(configuration?configuration.persona:story.persona), resumed:!!attempt.resumedFrom, guard:guardOf(attempt), coins:s.snapshots[input.base]!.coins,
@@ -205,6 +215,46 @@ export class Narrative {
   private presetFor(configuration?:SessionConfiguration){
     const binding=configuration?.preset
     return binding?this.repo.readPresets?.().presetRevisions[binding.revision]:undefined
+  }
+  /** Maps a revision to its character. */
+  characterOf(){
+    const cards=this.repo.readLibrary?.().characterRevisions
+    return (revision:string)=>cards&&Object.hasOwn(cards,revision)?cards[revision]!.character:undefined
+  }
+  /** The members as stored, once each is a known revision of a different character. */
+  groupMembers(members:readonly {revision:string;muted?:true|undefined}[]):GroupMember[]{
+    const of=this.characterOf(),characters=members.map(member=>of(member.revision))
+    ensure(characters.every(Boolean)&&new Set(characters).size===members.length,'invalid-character-binding')
+    return members.map(({revision,muted})=>({revision,...(muted?{muted}:{})}))
+  }
+  /** What a member of a group sees: its own card as the character, and a history that names who said what. */
+  scene(state:State,configuration:SessionConfiguration|undefined,history:Revision[],speaker?:string):
+    {configuration:SessionConfiguration|undefined;history:Revision[];group?:{opener?:CharacterRevision;nudge:string}}{
+    const cards=configuration?.group&&speaker?this.repo.readLibrary?.().characterRevisions:undefined
+    if(!configuration?.group||!speaker||!cards?.[speaker])return {configuration,history}
+    const opener=configuration.characterRevision?cards[configuration.characterRevision]:undefined
+    return {configuration:{...configuration,characterRevision:speaker},
+      history:history.map(line=>{
+        const revision=line.role==='assistant'?chat.speakerOf(state,line):null
+        const name=revision?cards[revision]?.fields.name:undefined
+        return name?{...line,text:chat.namedLine(name,line.text,requestMessageUnits)}:line
+      }),
+      group:{...(opener?{opener}:{}),nudge:chat.groupNudge(configuration.group.flatMap(member=>cards[member.revision]?.fields.name??[]),cards[speaker]!.fields.name)}}
+  }
+  /** The same for a prompt that is only previewed, as whoever speaks next. */
+  nextScene(v:Pick<ReturnType<Narrative['view']>,'configuration'|'history'|'guard'|'story'>){
+    const state=this.repo.read(),group=v.configuration?.group
+    const scene=this.scene(state,v.configuration,v.history,group&&chat.nextMember(state,v.guard.head,group,this.characterOf()))
+    return {...scene,character:this.characterForStory(v.story,state,scene.configuration)}
+  }
+  private spoken(state:State,attempt:Attempt,text:string){
+    const configuration=state.sessionConfigurations[attempt.configuration??'']
+    const cards=this.repo.readLibrary?.().characterRevisions,speaker=attempt.speaker&&cards?.[attempt.speaker]
+    if(!speaker||!configuration?.group||attempt.mode==='impersonate')return text
+    const persona=configuration.persona?this.repo.readPersonas?.().personaRevisions[configuration.persona.revision]?.fields.name:'User'
+    return chat.speakerReply(text,speaker.fields.name,[...configuration.group.flatMap(member=>cards![member.revision]?.fields.name??[]),...(persona?[persona]:[])],
+      // A structured reply has lines such as "Name: state" in its trackers.
+      {fresh:!attempt.prefix,cut:!attempt.compilation?.omp})
   }
   characterForStory(story:string,state?:State,configuration?:SessionConfiguration){
     const revision=configuration?configuration.characterRevision:(state??this.repo.read()).stories[story]?.characterRevision

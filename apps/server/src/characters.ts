@@ -27,7 +27,9 @@ export class CharacterLibraryService {
     for(const attempt of Object.values(state.attempts)){
       const story=state.stories[state.branches[attempt.branch]?.story??'']
       const revision=story?.characterRevision&&library.characterRevisions[story.characterRevision]
-      if(revision&&attempt.status==='accepted')last.set(revision.character,Math.max(last.get(revision.character)??0,attempt.created))
+      const speaker=attempt.speaker&&library.characterRevisions[attempt.speaker]
+      if(speaker&&attempt.status==='accepted')last.set(speaker.character,Math.max(last.get(speaker.character)??0,attempt.created))
+      if(!speaker&&revision&&attempt.status==='accepted')last.set(revision.character,Math.max(last.get(revision.character)??0,attempt.created))
     }
     return last
   }

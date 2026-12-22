@@ -1,5 +1,5 @@
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react'
-import type {CampaignCard,Catalog,Chronicles,SessionCard} from '@tavern/contracts'
+import type {CampaignCard,Catalog,Chronicles,SessionCard,SessionVersion} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
 import {campaignTitle} from './campaign-title.ts'
@@ -50,6 +50,8 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
     const card=characterOptions.find(r=>r.id===revision)
     return card?version(card.name,card.number):t('Built-in character','Personagem padrão')
   }
+  const castName=(config:SessionVersion)=>config.group?config.group.map(revision=>characterOptions.find(r=>r.id===revision)?.name).filter(Boolean).join(', '):
+    characterName(config.characterRevision)
   const personaName=(revision:string|null)=>{
     const card=personaOptions.find(r=>r.id===revision)
     return card?version(card.name,card.number):t('No pinned persona','Sem persona fixada')
@@ -212,13 +214,15 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
             onChange={e=>setSessionDraft(old=>({...old,campaign:e.target.value,opening:'empty'}))}>
             {active.map(card=><option value={card.id} key={card.id}>{campaignTitle(card.id,card.title,t)}</option>)}</select></label>
           <div className="fields">
+            {editing.session?.configuration.group?<p className="editorField">{t('Characters','Personagens')}: {castName(editing.session.configuration)}<br/>
+              {t('Change them in the chat, under Session details.','Mude-os na conversa, em Detalhes da sessão.')}</p>:
             <label className="editorField">{t('Character revision','Revisão do personagem')}
               <select aria-label={t('Character revision','Revisão do personagem')} value={sessionDraft.characterRevision}
                 onChange={e=>setSessionDraft(old=>({...old,characterRevision:e.target.value,opening:'empty'}))}>
                 {!editing.session&&<option value={inherit}>{t('Use campaign default','Usar padrão da campanha')}</option>}
                 <option value="">{t('Built-in character','Personagem padrão')}</option>
                 {characterOptions.filter(rev=>!rev.archived||rev.id===sessionDraft.characterRevision).map(rev=><option value={rev.id} key={rev.id}>{version(rev.name,rev.number)}</option>)}
-              </select></label>
+              </select></label>}
             <label className="editorField">{t('Persona revision','Revisão da persona')}
               <select aria-label={t('Persona revision','Revisão da persona')} value={sessionDraft.personaRevision}
                 onChange={e=>setSessionDraft(old=>({...old,personaRevision:e.target.value}))}>
@@ -250,7 +254,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
           <h3>{t('Configuration history','Histórico de configurações')}</h3>
           <ol className="configurationHistory">{editing.session.configurations.map(config=><li key={config.id}>
             <strong>{t('Configuration','Configuração')} {config.number}</strong> · {date(config.created)}
-            <span>{characterName(config.characterRevision)} · {personaName(config.personaRevision)}</span>
+            <span>{castName(config)} · {personaName(config.personaRevision)}</span>
           </li>)}</ol>
         </section>}
       </form>:
@@ -275,7 +279,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
       </section>
       <h3 className="sessionListHeading">{t('Sessions','Sessões')}</h3>
       {members.length?members.map(session=><article className="sessionCard" key={session.id}>
-        <div><h3>{session.title}</h3><p>{t('Configuration','Configuração')} {session.configuration.number} · {characterName(session.configuration.characterRevision)} · {personaName(session.configuration.personaRevision)}</p></div>
+        <div><h3>{session.title}</h3><p>{t('Configuration','Configuração')} {session.configuration.number} · {castName(session.configuration)} · {personaName(session.configuration.personaRevision)}</p></div>
         <div className="libraryActions">
           {!campaign.archived&&<button className="outline" onClick={()=>openSessionForm(session)}>{t('Edit session','Editar sessão')}</button>}
           {session.branches.map(branch=><button className={branch.id===session.id?'primary':'outline'} key={branch.id} disabled={busy} onClick={()=>onResume(session.id,branch.id)}>

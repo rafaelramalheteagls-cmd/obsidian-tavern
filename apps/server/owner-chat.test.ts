@@ -234,3 +234,26 @@ test('local diagnostics distinguish refusal, reservation, dispatch and terminal 
     expect(raw).not.toMatch(/private|cookie|csrf|authorization-header/i)
   } finally {await host.close()}
 })
+
+test('each reply of a group is its own authorized request, for the character that was asked',async()=>{
+  const {host,activate,view,command,calls,reply,api,json}=await setup()
+  try{
+    const fields={kind:'character',description:'',personality:'',scenario:'',firstMessage:'',alternateGreetings:[],exampleDialogue:'',systemPrompt:'',
+      postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',lorebook:null,extensions:{},avatar:null,cover:null}
+    const characters:string[]=[]
+    for(const name of ['Mira','Rowan'])characters.push((await json('characters',{fields:{...fields,name},tags:[],collections:[]})).character.id)
+    const {branch}=await json('characters/play-group',{key:'party',characters})
+    await activate()
+    reply('Mira: One.')
+    expect(await (await api('live/direct',await command('normal','Hello',branch))).text()).toContain('accepted')
+    const [rowan]=(await view(branch)).group!.waiting
+    // An empty message is still refused unless it names who replies.
+    expect((await api('live/direct',await command('normal','',branch))).ok).toBe(false)
+    const turn=await command('normal','',branch)
+    reply('Two.')
+    expect(await (await api('live/direct',{...turn,command:{...turn.command,speaker:rowan}})).text()).toContain('accepted')
+    expect(calls).toHaveLength(2)
+    expect(calls[1]!.messages.at(-1)!.content).toContain('only as Rowan')
+    expect((await view(branch)).history.map(row=>row.speaker?.name+' '+row.text).slice(1)).toEqual(['Mira One.','Rowan Two.'])
+  }finally{await host.close()}
+})

@@ -1,0 +1,119 @@
+import {expect,test} from '@playwright/test'
+import {mkdtempSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {workspaceDefaults} from '../../packages/contracts/src/index.ts'
+import type {Gateway} from '../../packages/core/src/index.ts'
+import {openLocal} from '../../apps/server/src/http.ts'
+import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
+import {Narrative} from '../../apps/server/src/index.ts'
+import {SqliteRepository} from '../../packages/database/src/index.ts'
+import {restrictNetwork} from '../network.ts'
+
+const blank={kind:'character' as const,description:'',personality:'',scenario:'',firstMessage:'',alternateGreetings:[],exampleDialogue:'',
+  systemPrompt:'',postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',lorebook:null,extensions:{},avatar:null,cover:null}
+
+test.beforeAll(()=>restrictNetwork())
+for(const [viewport,language,interfaceMode] of [[{width:1280,height:900},'en','advanced'],[{width:375,height:760},'pt-BR','simple']] as const)
+test('starts a group, takes turns, stops, mutes and goes back to one character · '+language,async({page})=>{
+  const t=(en:string,pt:string)=>language==='en'?en:pt
+  await page.setViewportSize(viewport)
+  const root=mkdtempSync(join(tmpdir(),'tavern-group-'))
+  const repo=new SqliteRepository(join(root,'ui.sqlite'),undefined,true),story=new Narrative(repo,Date.now)
+  story.createSession('mock',{key:'scene',title:'Harbor',presetFree:true})
+  const library=new CharacterLibraryService(repo,()=>false)
+  for(const name of ['Mira Vale','Rowan','Ash'])library.save({fields:{...blank,name,firstMessage:name+' waves.'},tags:[],collections:[]})
+  writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language,interfaceMode}))
+  const speakers:string[]=[]
+  let hold:Promise<void>|undefined
+  const gateway:Gateway={capabilities:{model:'synthetic-model',contextLimit:8192,maxOutput:256,streaming:false,maxChoices:1},responseTokens:128,
+    async discoverModels(){return ['synthetic-model']},
+    async *generate(request,signal){
+      const speaker=/only as (.+)\.\]/.exec(request.messages.map(item=>item.content).join('\n'))?.[1]??'nobody'
+      speakers.push(speaker)
+      yield {version:1,id:request.id,seq:1,type:'textDelta',choice:0,text:speaker+': Reply '+speakers.length+'.'}
+      if(hold)await Promise.race([hold,new Promise<void>(done=>signal.addEventListener('abort',()=>done(),{once:true}))])
+      yield {version:1,id:request.id,seq:2,type:'choiceEnd',choice:0,reason:'stop'}
+      yield {version:1,id:request.id,seq:3,type:'completed'}
+    }}
+  const host=await openLocal(repo,gateway,true,root)
+  try{
+    await page.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+    await page.goto(host.link)
+    await expect(page.locator('footer textarea')).toBeVisible()
+    await page.evaluate(()=>{location.hash='characters'})
+    await expect(page.getByRole('heading',{name:t('Character library','Biblioteca de personagens')})).toBeVisible()
+    const start=page.getByRole('button',{name:t('Start group chat','Iniciar conversa em grupo')})
+    const pick=(name:string)=>page.getByRole('checkbox',{name:t('Select','Selecionar')+' '+name,exact:true}).check()
+    await pick('Mira Vale')
+    await expect(start).toBeDisabled()
+    await pick('Rowan')
+    await start.click()
+
+    const names=page.locator('.feed .row[data-message]:not([data-message=opening]) h3')
+    await expect(page.locator('.scene h2')).toHaveText('Mira Vale, Rowan')
+    await expect(page.locator('[data-message=opening]')).toContainText('Mira Vale waves.')
+    const send=async(text:string)=>{await page.locator('footer textarea').fill(text);await page.locator('footer .composerRow .primary').click()}
+    const you=await (async()=>{await send('Hello');await expect(names).toHaveCount(3);return names.first().innerText()})()
+    await expect(names).toHaveText([you,'Mira Vale','Rowan'])
+    await expect(page.locator('.feed')).toContainText('Reply 2.')
+    await expect(page.locator('.feed')).not.toContainText('Rowan: Reply')
+    expect(speakers).toEqual(['Mira Vale','Rowan'])
+
+    // A third character joins from the details and speaks when asked.
+    const panel=page.getByRole('region',{name:t('Characters in this chat','Personagens desta conversa')})
+    const details=()=>page.getByRole('button',{name:t('Session details','Detalhes da sessão'),exact:true}).filter({visible:true}).first().click()
+    const close=()=>page.getByRole('button',{name:t('Close session details','Fechar detalhes da sessão')}).click()
+    await details()
+    await panel.getByRole('combobox').selectOption({label:'Ash'})
+    await panel.getByRole('button',{name:t('Add','Adicionar'),exact:true}).click()
+    await expect(panel.getByRole('listitem')).toHaveCount(3)
+    await expect(panel).toHaveCount(1)
+    await panel.getByRole('button',{name:t('Move up','Mover para cima')+' Ash'}).click()
+    await expect(panel.locator('.groupName')).toContainText(['Mira Vale','Ash','Rowan'])
+    await panel.getByRole('checkbox',{name:/^Rowan/}).uncheck()
+    await expect(panel.getByRole('checkbox',{name:/^Rowan/})).not.toBeChecked()
+    expect(await panel.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)
+    if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-panel.png'})
+    await close()
+    await page.getByRole('button',{name:t('Ask Rowan to reply','Pedir a Rowan para responder')}).click()
+    await expect(names).toHaveCount(4)
+    await expect(names.last()).toHaveText('Rowan')
+    // Ash still owes a reply to the last message. Asking one character does not start the others.
+    const go=page.getByRole('button',{name:t('Continue with','Continuar com')+' Ash'})
+    await expect(go).toBeVisible()
+    if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-chat.png'})
+    await go.click()
+    await expect(names).toHaveCount(5)
+    await expect(go).toHaveCount(0)
+    expect(speakers).toEqual(['Mira Vale','Rowan','Rowan','Ash'])
+
+    // Stop ends the round, not only the reply being written.
+    let release=()=>{}
+    hold=new Promise(done=>{release=done})
+    await send('Wait')
+    await expect(page.locator('.groupBar')).toHaveText(t('Next','Em seguida')+': Ash')
+    await expect(page.locator('.row[aria-busy=true]')).toContainText('Mira Vale')
+    await expect(page.locator('.row[aria-busy=true] .writing')).toHaveText('Reply 5.')
+    if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-round.png'})
+    await page.locator('footer .stop').click()
+    await expect(page.locator('footer .stop')).toHaveCount(0)
+    release();hold=undefined
+    await page.waitForTimeout(400)
+    expect(speakers).toHaveLength(5)
+    await expect(names).toHaveCount(6)
+    await page.getByRole('button',{name:t('Continue with','Continuar com')+' Mira Vale, Ash'}).click()
+    await expect(names).toHaveCount(8)
+    expect(speakers.slice(5)).toEqual(['Mira Vale','Ash'])
+
+    await details()
+    for(const name of ['Mira Vale','Ash']){
+      await panel.getByRole('button',{name:t('Remove from the chat','Retirar da conversa')+' '+name}).click()
+      await expect(panel.locator('.groupName').filter({hasText:name})).toHaveCount(0)
+    }
+    await expect(page.locator('.groupBar')).toHaveCount(0)
+    await close()
+    await expect(page.locator('.scene h2')).toHaveText('Rowan')
+    await expect(names.nth(1)).toHaveText('Mira Vale')
+  }finally{await page.close();await host.close()}
+})
