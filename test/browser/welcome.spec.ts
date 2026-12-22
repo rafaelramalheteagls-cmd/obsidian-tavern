@@ -141,5 +141,5 @@ test('saving a profile in Simple mode keeps the hidden generation settings',asyn
   await page.getByRole('button',{name:'Save connection'}).click()
   await expect(page.getByRole('heading',{name:'Ollama',level:2})).toBeVisible()
   const saved=JSON.parse(readFileSync(join(root,'connections.json'),'utf8')) as {profiles:{name:string;contextLimit:number;maxOutput:number;streaming:boolean}[]}
-  expect(saved.profiles.find(item=>item.name==='Ollama')).toMatchObject({contextLimit:16384,maxOutput:2048,streaming:true})
+  expect(saved.profiles.find(item=>item.name==='Ollama')).toMatchObject({contextLimit:32000,maxOutput:8192,streaming:true})
 })

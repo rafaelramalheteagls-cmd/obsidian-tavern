@@ -1,7 +1,7 @@
 import {randomUUID} from './web.ts'
 import {decodeObsidianPreset,decodeSillyTavernPreset,inactiveImport,withGlobalRules,withInactive} from '@tavern/compatibility'
 import {unsupportedTemplates} from '@tavern/prompt-engine'
-import {sha256Hex,bindingMatches,ensure,type Json,nextConfiguration,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository} from '@tavern/core'
+import {sha256Hex,bindingMatches,ensure,type Json,nextConfiguration,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository,withHistoryTrim} from '@tavern/core'
 
 /** The global rules are part of what was imported, so changing them makes a different import. */
 export function importDigest(bytes:Uint8Array,rules:readonly Json[]){
@@ -56,7 +56,9 @@ export class PresetLibrary {
       if(preset)ensure(bindingMatches(preset,this.repository.readPresets?.().presetRevisions[preset.revision]),'invalid-preset-binding')
       if(JSON.stringify(current.preset)===JSON.stringify(preset))return current.id
       const id=this.nextId()
-      state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now()),preset}
+      // A chat without a preset already trims; getting its first preset must not start blocking replies.
+      const first=preset&&!current.preset&&current.model===undefined
+      state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now()),preset,...(first?{model:withHistoryTrim(undefined)}:{})}
       session.configuration=id
       return id
     })

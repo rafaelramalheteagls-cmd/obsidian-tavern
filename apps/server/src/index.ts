@@ -1,6 +1,6 @@
 import {loreSources} from './runtime-lore.ts'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
-import { sha256Hex,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
+import { sha256Hex,withHistoryTrim,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import type {Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
@@ -98,7 +98,7 @@ export class Narrative {
           ensure(library?.presets[preset.preset]&&!library.presets[preset.preset]!.archived&&
             bindingMatches(preset,library.presetRevisions[preset.revision]),'invalid-preset-binding')
           config.preset=preset
-          if(!campaignPreset&&defaults?.defaultModel)config.model=defaults.defaultModel
+          config.model=withHistoryTrim(campaignPreset?undefined:defaults?.defaultModel)
         }else if(c.presetFree)config.preset=null
         return branch
       }

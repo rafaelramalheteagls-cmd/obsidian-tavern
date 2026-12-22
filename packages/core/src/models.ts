@@ -9,7 +9,9 @@ export type ModelRef={id:string;revision:string}
 export type BudgetCategory='history'|'lorebook'|'examples'|'optional-modules'
 export type BudgetPolicy={kind:'strict'|'history-priority'|'adaptive';protect:number;priorities:BudgetCategory[]}
 export type SessionModel={profile?:ModelRef|undefined;output?:number|undefined;budget?:BudgetPolicy|undefined;
-  usePreset?:boolean|undefined;temperature?:number|undefined;longCampaign?:{protect:number}|undefined}
+  usePreset?:boolean|undefined;temperature?:number|undefined;longCampaign?:{protect:number;
+  /** Set by the app, not the owner: a model profile with a budget policy of its own comes first. */
+  auto?:true|undefined}|undefined}
 export type ProjectionPolicy={
   roles:WireRole[];system:'allow'|'leading-only';consecutive:'allow'|'block'|'merge';
   normalization:'exact'|'system-as-developer';continuation:'allow'|'block'

@@ -90,6 +90,11 @@ export function manualMemoryMetadata(memory:ReturnType<typeof resolveManualMemor
   return {manualMemory:{revision,anchor,reason}}
 }
 
+/** A chat with a preset drops its oldest turns from the prompt when the context is full, as SillyTavern does. */
+export function withHistoryTrim(model:SessionModel|null|undefined):SessionModel{
+  return model?.longCampaign||model?.budget?model:{...model,longCampaign:{protect:2,auto:true}}
+}
+
 export function ensureUnfiled(state:State,at:number){
   return state.campaigns[unfiledCampaign]??={
     id:unfiledCampaign,title:'Unfiled chronicles',description:'',cover:null,created:at,

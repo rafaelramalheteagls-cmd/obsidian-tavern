@@ -101,12 +101,13 @@ export function modelSettings(base:PlanSettings,library:Pick<ModelLibrary,'find'
     if(m.reasoningAccounting==='unknown'&&m.reasoning!=='none')warnings.push('reasoning-accounting-unknown')
     if(choice?.usePreset)warnings.push('preset-fill-only')
     const imported=choice?.usePreset?context.preset?.source:undefined
+    const trim=choice?.longCampaign?.auto&&m.budget.kind!=='strict'?undefined:choice?.longCampaign
     const sources:Record<string,string>={model:'connection-or-local-gateway',profile:choice?.profile?'session':'connection',
       contextLimit:m.context<base.contextLimit?'model-capability':'provider-limit',
       maxOutput:m.maxOutput<(base.maxOutput??base.output)?'model-capability':'provider-limit',
       stream:m.streaming?'connection-or-local-gateway':'model-capability',
       counter:counter.unavailable?'fallback':'model-profile',margin:'model-profile',reasoning:'model-profile',
-      budget:choice?.longCampaign||choice?.budget?'session':'model-profile'}
+      budget:trim||choice?.budget?'session':'model-profile'}
     const contextLimit=Math.min(base.contextLimit,m.context)
     const cap=Math.min(base.maxOutput??base.output,m.maxOutput)
     const presetOutput=imported?.openai_max_tokens
@@ -143,7 +144,7 @@ export function modelSettings(base:PlanSettings,library:Pick<ModelLibrary,'find'
         ...(sampling.repetition_penalty===undefined?{}:{repetition_penalty:Number(sampling.repetition_penalty)})}
     }
     const projection={roles:m.roles,system:m.system,consecutive:m.consecutive,normalization:m.normalization,continuation:m.continuation}
-    const budget=choice?.longCampaign?{kind:'history-priority' as const,protect:choice.longCampaign.protect,priorities:[]}:choice?.budget??m.budget
+    const budget=trim?{kind:'history-priority' as const,protect:trim.protect,priorities:[]}:choice?.budget??m.budget
     const separate=m.reasoning!=='none'&&m.reasoningAccounting!=='included'?m.reasoningReserve:0
     const settings:JsonRecord={model:m.model,stream,contextLimit,configuredContext:m.context,providerContextLimit:base.contextLimit,
       output,maxOutput:cap,counter:counter.estimator.id,

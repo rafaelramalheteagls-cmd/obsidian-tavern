@@ -140,7 +140,7 @@ for(const bound of [false,true]){
     expect(edge(32000).preview().inspection.messages.some(m=>m.content.length===32000)).toBe(true)
     const tooLarge=edge(32001).preview().inspection
     expect(tooLarge.dispatchEligible).toBe(false)
-    expect(tooLarge.diagnostics.map(d=>d.code)).toContain('message-limit')
+    expect(tooLarge.diagnostics.map(d=>d.code)).toContain(bound?'message-length-limit':'message-limit')
   })
 
   for(const opening of ['original','alternate'] as const)
@@ -153,7 +153,7 @@ for(const bound of [false,true]){
       if(units<=32000)expect(out.messages).toContainEqual({role:'assistant',content:'x'.repeat(units-user.length)+user})
       else{
         expect(out.messages).toEqual([])
-        expect(out.diagnostics.map(d=>d.code)).toContain('message-limit')
+        expect(out.diagnostics.map(d=>d.code)).toContain(bound?'message-length-limit':'message-limit')
         if(bound)expect(h.preview('impersonate').inspection.dispatchEligible).toBe(true)
       }
       expect(h.repo.read()).toEqual(before)
