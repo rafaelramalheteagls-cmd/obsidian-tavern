@@ -140,6 +140,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
       </div>
     </article>
   }
+  const activeCount=library.characters.filter(item=>!item.archived).length
   return <main className="workspace characterWorkspace">
     <header>{toolbar}<h1>{t('Characters','Personagens')}</h1></header>
     <div className="characterScroll">
@@ -151,7 +152,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
         onClose={()=>{if(canLeave()){setEditor(undefined);setDraft(undefined);dirtyChanged(false)}}}/>:<>
         <div className="characterHeading">
           <div><h2>{t('Character library','Biblioteca de personagens')}</h2>
-            <p>{library.characters.filter(item=>!item.archived).length} {t('active','ativos')}</p></div>
+            <p>{activeCount} {t('active',activeCount===1?'ativo':'ativos')}</p></div>
           <div className="libraryActions"><button className="outline" disabled={busy} onClick={()=>setTransfer({})}>{t('Import card','Importar cartão')}</button>
           <button className="outline" disabled={busy} onClick={()=>setMigrate(true)}>{t('Import from SillyTavern','Importar do SillyTavern')}</button>
           <button className="outline" disabled={busy} aria-expanded={showStarters} aria-controls="starter-characters"

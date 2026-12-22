@@ -22,6 +22,9 @@ export function NewChat({t,language,preset,close,start,library}:{
   const [error,setError]=useState('')
   const key=useRef(crypto.randomUUID())
   const added=useRef(new Map<string,string>())
+  const intro=useRef<HTMLParagraphElement>(null)
+  // The list is still loading when the dialog opens; without this the focus lands on Options.
+  useEffect(()=>{intro.current?.focus()},[])
   useEffect(()=>{
     void api<CharacterLibrary>('characters').then(data=>setCharacters(data.characters.filter(item=>!item.archived)
       .sort((a,b)=>(b.lastPlayed??-1)-(a.lastPlayed??-1)||b.updated-a.updated))).catch(e=>setError(characterError(e,t)))
@@ -48,7 +51,7 @@ export function NewChat({t,language,preset,close,start,library}:{
       <strong>{name}</strong><small>{note}</small>
     </button></li>
   return <Modal title={t('New chat','Nova conversa')} busy={busy} close={close} className="newChat">
-    <p>{characters?.length===0?t('Your library is empty. Start with one of these characters.','Sua biblioteca está vazia. Comece com um destes personagens.'):
+    <p ref={intro} tabIndex={-1} className="newChatIntro">{characters?.length===0?t('Your library is empty. Start with one of these characters.','Sua biblioteca está vazia. Comece com um destes personagens.'):
       t('Who do you want to chat with?','Com quem você quer conversar?')}</p>
     {(characters?.length??0)>6&&<label>{t('Search characters','Buscar personagens')}
       <input type="search" autoFocus value={search} onChange={event=>setSearch(event.target.value)}/></label>}

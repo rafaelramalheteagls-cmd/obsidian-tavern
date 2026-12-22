@@ -15,3 +15,4 @@ dialog.welcomeDialog{width:min(720px,94vw)}
 .welcomeProvider em{font-style:normal;font-size:11px;color:#2e211c;background:#edbf98;border-radius:99px;padding:2px 8px;justify-self:start}
 .welcomeDialog .end{margin-top:20px;gap:10px}
 .welcomeDialog .end .outline{padding:10px 17px}
+.welcomeIntro:focus{outline:none}

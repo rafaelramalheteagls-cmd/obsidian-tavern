@@ -31,3 +31,4 @@
 .grammarReview pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:18dvh;padding:8px;margin:0;font-size:14px}
 .grammarReview pre:focus-visible{outline:2px solid var(--gold)}
 .grammarReview button{justify-self:start}
+.writingHeader h2{font-weight:400}

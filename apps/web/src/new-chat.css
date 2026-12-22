@@ -10,3 +10,4 @@ dialog.newChat{width:min(560px,94vw)}
 .newChatOptions summary{cursor:pointer;padding:8px 0;color:var(--muted)}
 .newChat .end{flex-wrap:wrap;margin-top:14px}
 .newChat .end .outline{padding:10px 17px}
+.newChatIntro:focus{outline:none}

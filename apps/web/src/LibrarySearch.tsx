@@ -185,7 +185,8 @@ export default function LibrarySearch({t,language,branch,session,close,choose}:{
             onClick={()=>void open(item)} title={item.id}>
             <span className="finderIcon">{item.avatar?<img alt="" loading="lazy" src={assetUrl(item.avatar)}/>:<Icon name={icons[item.kind]}/>}</span>
             <span className="finderText">
-              <span className="finderMeta">{labels[item.kind]} · <bdi>{short}</bdi>
+              <span className="finderMeta">{labels[item.kind]}{/* The ID only helps to tell items with the same name apart. */}
+                {results.some(other=>other.item!==item&&other.item.kind===item.kind&&other.item.name===item.name)&&<> · <bdi>{short}</bdi></>}
                 {'revision' in item&&' · '+t('Revision','Revisão')+' '+item.number}
                 {active&&' · '+t('Current','Atual')}</span>
               <bdi>{item.name}</bdi>

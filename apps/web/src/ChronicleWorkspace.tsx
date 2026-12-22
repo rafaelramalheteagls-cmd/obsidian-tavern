@@ -193,7 +193,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
             <label className="editorField">{t('Default character revision','Revisão padrão do personagem')}
               <select aria-label={t('Default character revision','Revisão padrão do personagem')} value={campaignDraft.defaultCharacterRevision}
                 onChange={e=>setCampaignDraft(old=>({...old,defaultCharacterRevision:e.target.value}))}>
-                <option value="">{t('Built-in character','Personagem padrão')}</option>
+                <option value="">{t('No default character','Nenhum personagem padrão')}</option>
                 {data.characters.find(card=>card.id===campaignDraft.character)?.revisions.map(rev=><option value={rev.id} key={rev.id}>{version(rev.name,rev.number)}</option>)}
               </select></label>
           </div>
@@ -278,7 +278,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
       {campaign.description&&<p className="campaignDescription">{campaign.description}</p>}
       {campaign.archived&&<p className="notice">{t('Archived campaign · Sessions are read-only.','Campanha arquivada · Sessões somente para leitura.')}</p>}
       <section className="campaignDefaults" aria-label={t('Campaign defaults','Padrões da campanha')}>
-        <p>{t('Default character','Personagem padrão')} · {characterName(campaign.defaultCharacterRevision)}</p>
+        <p>{t('Default character','Personagem padrão')} · {campaign.defaultCharacterRevision?characterName(campaign.defaultCharacterRevision):t('None','Nenhum')}</p>
         <p>{t('Default persona','Persona padrão')} · {campaign.defaultPersonaRevision?personaName(campaign.defaultPersonaRevision):t('Global fallback','Padrão global')}</p>
       </section>
       <h3 className="sessionListHeading">{t('Sessions','Sessões')}</h3>
