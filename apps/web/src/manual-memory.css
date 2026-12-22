@@ -22,3 +22,8 @@
 .manualMemory .memoryActions { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 10px; }
 .manualMemory .memoryActions .outline { padding-inline: 10px; }
 .manualMemory .memoryNotice { color: var(--gold); }
+.authorNote textarea { min-height: 84px; }
+.authorNote .noteField { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-block: 8px; }
+.authorNote .noteField input, .authorNote .noteField select { min-height: 40px; padding: 6px 8px; background: var(--surface); color: inherit; border: 1px solid var(--edge); border-radius: 8px; }
+.authorNote .noteField input { width: 76px; }
+.authorNote:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }

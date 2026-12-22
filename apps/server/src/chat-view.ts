@@ -63,7 +63,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     classifyOmpContinuation(tail.text,current)):undefined
   return {...(info?{session:{...info,...(openingSpeaker?{openingSpeaker}:{})}}:{}),
     ...(opening===null?{openingIssue:'message-limit' as const}:{}),
-    ...(memory?{manualMemory:memory}:{}),
+    ...(memory?{manualMemory:memory}:{}),...(v.configuration?.authorNote?{authorNote:v.configuration.authorNote}:{}),
     ...(persona!==undefined?{persona}:{}),...(character?{character}:{}),...(candidate?{candidate}:{}),
     ...(ompContinue?{ompContinue}:{}),...(canRepair?{repairNexus:'continuity-wrappers' as const}:
       canComplete?{repairNexus:'missing-nexus' as const,...(canComplete.category?{repairCategory:canComplete.category}:{})}:{}),

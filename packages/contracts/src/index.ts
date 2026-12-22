@@ -51,6 +51,7 @@ export const stop = z.strictObject({ attempt:id })
 export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?:PersonaSpeaker|null;
   openingIssue?:'message-limit'
   manualMemory?:ManualMemoryView
+  authorNote?:AuthorNote
   guard:z.infer<typeof guard>; coins:number
   history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;panelEligible?:true;omp?:OmpContract;
     repair?:{automatic:boolean;originalText:string}}[]
@@ -356,6 +357,14 @@ export const sessionResume=z.strictObject({id,branch:id})
 export const manualMemorySave=z.strictObject({guard,session:id,expectedConfiguration:id,text:z.string(),enabled:z.boolean(),
   reanchor:z.literal(true).optional()})
 export const manualMemoryEstimate=manualMemorySave.pick({guard:true,expectedConfiguration:true,text:true})
+export const authorNoteLimit=4000
+export const authorNoteDepthLimit=128
+export const authorNote=z.strictObject({text:z.string().max(authorNoteLimit),depth:z.int().min(0).max(authorNoteDepthLimit),
+  role:z.enum(['system','user','assistant']),enabled:z.boolean()})
+export type AuthorNote=z.infer<typeof authorNote>
+/** Null removes the note. */
+export const authorNoteSave=z.strictObject({session:id,expectedConfiguration:id,note:authorNote.nullable()})
+export type AuthorNoteReceipt={configuration:SessionVersion;note:AuthorNote|null}
 export type ManualMemorySave=z.infer<typeof manualMemorySave>
 export type ManualMemoryProvenance={revision:string;anchor:string;
   reason:'included'|'empty'|'disabled'|'anchor-excluded'|'impersonate'|'tracker-repair'}

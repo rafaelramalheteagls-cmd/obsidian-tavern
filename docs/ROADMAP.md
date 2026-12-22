@@ -21,7 +21,7 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 
 ## Next — What SillyTavern users still miss
 1. Group chats, starting with simple turn order.
-2. Author's Note, and the lorebook positions still inactive: author's-note and outlet positions, `characterFilter`; joined-buffer (cross-message) matching and per-swipe probability rerolls.
+2. The lorebook positions still inactive (the author's note itself is done): author's-note and outlet positions, `characterFilter`; joined-buffer (cross-message) matching and per-swipe probability rerolls.
 3. Preset and regex migration, CHARX import.
 4. Text-completion backends with instruct templates for local models.
 5. Quick replies. (Message search and chat export are done.)

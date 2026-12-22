@@ -1,4 +1,4 @@
-import {ensure} from '@tavern/core'
+import {authorNoteDepthLimit,authorNoteLimit,ensure,type AuthorNote} from '@tavern/core'
 import {isObject,readJson,type JsonObject} from './json.ts'
 
 /** Decodes a SillyTavern chat log (JSONL: one header line, then one message per line). Inert data only. */
@@ -18,11 +18,13 @@ export type ImportedChatTurn={
   at:number|null
 }
 export type ImportedChatWarning='persona-kept'|'system-messages-skipped'|'hidden-messages-kept'|'empty-messages-skipped'|
-  'swipes-truncated'|'invalid-dates'|'consecutive-roles-kept'|'long-alternatives-dropped'|'long-messages-truncated'
+  'swipes-truncated'|'invalid-dates'|'consecutive-roles-kept'|'long-alternatives-dropped'|'long-messages-truncated'|'author-note-adjusted'
 export type ImportedChat={
   userName:string|null
   characterName:string|null
   created:number|null
+  /** The chat's author's note, from the header metadata. */
+  note:AuthorNote|null
   turns:ImportedChatTurn[]
   warnings:ImportedChatWarning[]
 }
@@ -41,6 +43,23 @@ function date(value:unknown):number|null{
 }
 const text=(value:unknown)=>typeof value==='string'?value:''
 const clean=(value:string)=>value.replace(/\p{Surrogate}/gu,'\uFFFD').slice(0,chatTextLimit)
+
+// Absent fields use SillyTavern's defaults: every message, in the chat, at depth 4, as the system.
+function readNote(metadata:unknown,adjusted:()=>void):AuthorNote|null{
+  if(!isObject(metadata))return null
+  const written=clean(text(metadata.note_prompt))
+  if(!written.trim())return null
+  const number=(key:string,fallback:number)=>{
+    const value=metadata[key]
+    const parsed=typeof value==='number'?value:typeof value==='string'&&value.trim()?Number(value):NaN
+    return Number.isSafeInteger(parsed)&&parsed>=0?parsed:fallback
+  }
+  const interval=number('note_interval',1),depth=number('note_depth',4)
+  // The note goes with every message, and only inside the chat.
+  if(interval>1||number('note_position',1)!==1||depth>authorNoteDepthLimit||written.length>authorNoteLimit)adjusted()
+  return {text:written.slice(0,authorNoteLimit).replace(/\p{Surrogate}$/u,''),depth:Math.min(depth,authorNoteDepthLimit),
+    role:(['system','user','assistant'] as const)[number('note_role',0)]??'system',enabled:interval>0}
+}
 
 export function decodeSillyTavernChat(bytes:Uint8Array):ImportedChat{
   ensure(bytes.byteLength>0&&bytes.byteLength<=chatFileLimit,'chat-file-size')
@@ -107,10 +126,11 @@ export function decodeSillyTavernChat(bytes:Uint8Array):ImportedChat{
     turns.push({role,name:clean(text(message.name)).slice(0,120),texts,selected,at})
   }
   ensure(turns.length>0,'chat-empty')
+  const note=readNote(header?.chat_metadata,()=>warnings.add('author-note-adjusted'))
   return {
     userName:typeof header?.user_name==='string'?header.user_name.slice(0,120):null,
     characterName:typeof header?.character_name==='string'?header.character_name.slice(0,120):null,
     created:date(header?.create_date),
-    turns,warnings:[...warnings]
+    note,turns,warnings:[...warnings]
   }
 }

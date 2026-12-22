@@ -1,11 +1,11 @@
 import {randomUUID} from './web.ts'
-import {sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
+import {authorNoteSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
 import {ensureUnfiled,guardOf,unfiledCampaign} from '@tavern/core'
 import {ompSource} from './omp-history.ts'
-import {manualMemoryAt,matches,nextConfiguration,pathTo,validManualMemoryText,type Branch} from '@tavern/core'
+import {manualMemoryAt,matches,nextConfiguration,pathTo,validAuthorNote,validManualMemoryText,type Branch} from '@tavern/core'
 
 export function manualMemoryView(state:State,config:SessionConfiguration|undefined,branch:Branch):ManualMemoryView|undefined{
   const entry=manualMemoryAt(state,config,branch.branch)
@@ -192,8 +192,9 @@ export class ChronicleService {
     const key=request.key.slice(0,72)+'-import'
     const repeated=Boolean(state.receipts['op-'+key])
     if(!repeated)this.app.execute(owner,{op:'import',key,guard:guardOf(current),turns})
+    if(!repeated&&chat.note)this.saveNote({session:current.story,expectedConfiguration:state.sessions[current.story]!.configuration,note:chat.note})
     // Fill missing links only. A later configuration can represent an explicit choice of no persona.
-    const session=state.sessions[current.story]!,configuration=state.sessionConfigurations[session.configuration]
+    const linking=this.repo.read(),session=linking.sessions[current.story]!,configuration=linking.sessionConfigurations[session.configuration]
     let linked=Boolean(configuration?.characterRevision),relinked=false
     const attachPersona=repeated&&configuration?.number===1&&!configuration.explicitNoPersona&&!configuration.persona&&request.personaRevision
     if(repeated&&request.personaRevision&&!attachPersona&&configuration?.persona?.revision!==request.personaRevision)
@@ -233,6 +234,22 @@ export class ChronicleService {
       session.provider=request.provider
       session.campaign=target.id
       return {id:session.id,configuration:session.configuration}
+    })
+  }
+  saveNote(input:unknown):AuthorNoteReceipt{
+    const {session:key,expectedConfiguration,note}=authorNoteSave.parse(input)
+    ensure(!note||validAuthorNote(note),'invalid-text')
+    return this.repo.write(state=>{
+      const session=state.sessions[key]
+      ensure(session?.configuration===expectedConfiguration,'stale')
+      ensure(!state.campaigns[session.campaign]!.archived,'campaign-archived')
+      this.requireIdle(state,session.id)
+      const id=this.nextId()
+      const {authorNote:_note,...next}=nextConfiguration(state.sessionConfigurations[session.configuration]!,id,this.now())
+      const config=note?{...next,authorNote:note}:next
+      state.sessionConfigurations[id]=config
+      session.configuration=id
+      return {configuration:sessionVersion(config),note}
     })
   }
   saveMemory(input:unknown):ManualMemoryReceipt{

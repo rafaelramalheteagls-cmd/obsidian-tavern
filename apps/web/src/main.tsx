@@ -1,6 +1,6 @@
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,ManualMemoryReceipt } from '@tavern/contracts'
+import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
 import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
@@ -36,6 +36,7 @@ const LibrarySearch=lazy(()=>import('./LibrarySearch.tsx'))
 
 const key=()=>crypto.randomUUID()
 const SceneDashboard=lazy(()=>import('./SceneDashboard.tsx'))
+const AuthorNotePanel=lazy(()=>import('./AuthorNotePanel.tsx'))
 const ManualMemory=lazy(()=>import('./ManualMemory.tsx'))
 const StructuredResponse=lazy(()=>import('./OmpResponse.tsx'))
 const InspectorPro=lazy(()=>import('./InspectorPro.tsx'))
@@ -223,6 +224,8 @@ function App(){
   const [viewStatus,setViewStatus]=useState<'loading'|'ready'|'failed'>('loading')
   const [view,setView]=useState<View>()
   const memoryDirty=useRef(false)
+  const noteDirty=useRef(false)
+  const markNoteDirty=useCallback((value:boolean)=>{noteDirty.current=value},[])
   const memorySavingNow=useRef(false)
   const [memorySaving,setMemorySaving]=useState(false)
   const markMemoryDirty=useCallback((value:boolean)=>{memoryDirty.current=value},[])
@@ -286,7 +289,8 @@ function App(){
   }
   function canLeaveMemory(){
     return !memorySavingNow.current&&(!memoryDirty.current||window.confirm(tr('Discard unsaved memory edits?',
-      'Descartar as edições não salvas da memória?')))
+      'Descartar as edições não salvas da memória?')))&&(!noteDirty.current||window.confirm(tr('Discard unsaved author’s note edits?',
+      'Descartar as edições não salvas da nota do autor?')))
   }
   function rememberChatScroll(el:HTMLDivElement){
     if(view)chatScroll.current={branch:view.guard.branch,top:el.scrollTop,
@@ -509,7 +513,7 @@ function App(){
       setMenu(false)
       setDetailsDrawer(false)
     }
-    const unload=(event:BeforeUnloadEvent)=>{if(libraryDirty.current||presetsDirty.current||memoryDirty.current||memorySavingNow.current||presetWorkNow.current==='writing')event.preventDefault()}
+    const unload=(event:BeforeUnloadEvent)=>{if(libraryDirty.current||presetsDirty.current||memoryDirty.current||noteDirty.current||memorySavingNow.current||presetWorkNow.current==='writing')event.preventDefault()}
     window.addEventListener('beforeunload',unload)
     window.addEventListener('popstate',pop)
     window.addEventListener('hashchange',pop)
@@ -1019,12 +1023,18 @@ function App(){
     setViewStatus('ready')
     setView(next)
   }
+  function acceptNote(branch:string,{configuration,note}:AuthorNoteReceipt){
+    acceptConfiguration(branch,configuration,({authorNote:_note,...current})=>note?{...current,authorNote:note}:current)
+  }
   function acceptMemory(branch:string,receipt:ManualMemoryReceipt){
+    acceptConfiguration(branch,receipt.configuration,current=>({...current,manualMemory:receipt.memory}))
+  }
+  function acceptConfiguration(branch:string,configuration:ManualMemoryReceipt['configuration'],change:(view:View)=>View){
     inspectedDraft.current=undefined
     setInspection(undefined);setLastPlan(false);setQuick(false);setQuickData(undefined)
     setView(current=>current?.guard.branch===branch&&current.session&&
-      current.session.configuration.number<=receipt.configuration.number?{...current,manualMemory:receipt.memory,
-        session:{...current.session,configuration:receipt.configuration}}:current)
+      current.session.configuration.number<=configuration.number?{...change(current),
+        session:{...current.session,configuration}}:current)
   }
   function closePresets(){
     if(presetWorkNow.current==='writing'||!canLeaveLibrary())return
@@ -1336,6 +1346,11 @@ function App(){
         <button ref={detailsClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
       {route==='chat'&&settings}
+      {route==='chat'&&view.session&&(detailsDrawer||noteDirty.current||memorySaving)&&
+        <Suspense fallback={null}><AuthorNotePanel key={view.session.id} session={view.session.id} configuration={view.session.configuration.id}
+          note={view.authorNote} t={tr} advanced={advanced} hidden={!detailsDrawer}
+          blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate} dirty={markNoteDirty} saving={markMemorySaving}
+          acknowledge={receipt=>acceptNote(view.guard.branch,receipt)} reload={()=>refresh(view.guard.branch)}/></Suspense>}
       {route==='chat'&&view.session&&(detailsDrawer||memoryDirty.current||memorySaving)&&
         <Suspense fallback={null}><ManualMemory key={view.guard.branch} view={{...view,session:view.session}}
           branch={current&&(branchName(current)||t.main)||view.guard.branch} t={tr} hidden={!detailsDrawer}

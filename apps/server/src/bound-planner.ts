@@ -7,6 +7,7 @@ import {compileBound,requestMessageUnits,type ContextProjection} from '@tavern/p
 import {projectRequest,wireParameters} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
+import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,projectOpening} from './character-identity.ts'
 
 export type PlanSettings={
@@ -100,7 +101,8 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     worldInfoAfter:world('after-character',[],true),dialogueExamples:exampleText===null?oversized:source(examples,!fields&&!examples.length),
     chatHistory:greeting===null?{state:'message-limit' as const,messages:accepted}:source(accepted)
   }
-  const result=compileBound({runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
+  const note=projectNote(context,names)
+  const result=compileBound({...(note?{authorNote:note}:{}),runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
       {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{...names,
     persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,

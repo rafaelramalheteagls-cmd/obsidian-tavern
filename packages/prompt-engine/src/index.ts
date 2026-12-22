@@ -5,7 +5,7 @@ import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manua
 
 export type Block = {
   id:string; template:string; role:Message['role']; place:'before'|'depth'|'tail'
-  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'; longPersona?:boolean
+  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'|'note'; longPersona?:boolean
   /** Preprojected narrative data; null means it exceeded the message limit. */
   narrative?:string|null
 }
@@ -105,7 +105,7 @@ function compileLegacy(r:Request) {
     }
     add({id,role:m.role,content:m.narrative??expand(m.template,r.values,m.longPersona),index,place:m.place,
       required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0,
-      componentRank:m.component==='persona'?2:0})
+      componentRank:m.component==='persona'?2:m.component==='note'?3:0})
     if(examples&&id==='card/exampleDialogue')inject('examples-end')
   })
   if(lastCard===r.order.length-1)afterCharacter()
@@ -166,4 +166,5 @@ export {requestMessageUnits} from './budget.ts'
 
 export {compileBound,contextSlots} from './bound.ts'
 export {manualMemoryId} from './manual-memory.ts'
+export const authorNoteId='context/author-note'
 export type {BoundResult,BoundTrace,BoundDiagnostic,ContextProjection,ContextSlot} from './bound.ts'
