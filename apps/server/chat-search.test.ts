@@ -90,7 +90,10 @@ test('a replaced reply is not found, and long result lists keep the newest',asyn
   app.turn(branch,'','Segunda versão.','regenerate')
   expect((await app.search('primeira')).total).toBe(0)
   expect((await app.search('segunda')).total).toBe(1)
-  for(let n=0;n<30;n++)app.turn(branch,'eco '+n,'eco resposta '+n)
+  // One write: sixty separate turns are slow on CI disks.
+  const long=await app.chat('Rui','Nothing here.')
+  app.story.execute('mock',{op:'import',key:'long',guard:app.story.view(long).guard,turns:Array.from({length:60},(_,n)=>
+    ({role:n%2?'assistant' as const:'user' as const,texts:[(n%2?'eco resposta ':'eco ')+Math.floor(n/2)],selected:0,at:n+1}))})
   const found=await app.search('eco')
   expect(found.total).toBe(60)
   expect(found.results).toHaveLength(50)
