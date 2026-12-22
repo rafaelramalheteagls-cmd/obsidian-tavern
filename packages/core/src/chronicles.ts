@@ -23,6 +23,18 @@ export type SessionConfiguration={
   loreConsent?:string
   lorebooks?:LorebookPin[]
   loreSettings?:LoreSettings
+  authorNote?:AuthorNote
+}
+
+/** A short direction every reply of this chat receives, placed before its last `depth` messages. Shared by all branches. */
+export type AuthorNote={text:string;depth:number;role:'system'|'user'|'assistant';enabled:boolean}
+export const authorNoteLimit=4000
+export const authorNoteDepthLimit=128
+export function validAuthorNote(note:unknown):note is AuthorNote{
+  if(!note||typeof note!=='object'||Object.keys(note).length!==4)return false
+  const {text,depth,role,enabled}=note as AuthorNote
+  return typeof text==='string'&&!!text.trim()&&text.length<=authorNoteLimit&&!/\p{Surrogate}/u.test(text)&&
+    Number.isSafeInteger(depth)&&depth>=0&&depth<=authorNoteDepthLimit&&['system','user','assistant'].includes(role)&&typeof enabled==='boolean'
 }
 
 export type ManualMemoryChange={branch:string;anchor:string;text:string;enabled:boolean}

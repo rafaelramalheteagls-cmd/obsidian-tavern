@@ -31,6 +31,7 @@ import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspec
 import {ShadowMemory} from './memory-shadow.ts'
 import {MemoryCatalog} from './memory-catalog.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
+import {activeNote} from './author-note.ts'
 import {chatView} from './chat-view.ts'
 import {exportChat} from './chat-export.ts'
 import {searchMessages} from './message-search.ts'
@@ -274,6 +275,11 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     lastPlans.delete(req.session().owner)
     return result
   })
+  routes.post('/sessions/author-note',{bodyLimit:64*1024},async req=>{
+    const result=chronicles.saveNote(req.body)
+    lastPlans.clear()
+    return result
+  })
   routes.post('/sessions/manual-memory/estimate',{bodyLimit:64*1024},async req=>{
     const {guard,expectedConfiguration,text}=manualMemoryEstimate.parse(req.body)
     const view=app.view(guard.branch)
@@ -397,7 +403,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const selected=catalog?.profiles.find(p=>p.id===catalog.selected)
     const state=repo.read()
     const manualMemory=resolveManualMemory(state,v.configuration,v.guard.branch,v.guard.head,'normal')
-    if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included')return null
+    if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration))return null
     const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
     return plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',history:v.history,...loreSources(repo,state,v.configuration,v.story,v.history),character:v.character,persona:v.persona,
       preset:v.preset,configuration:v.configuration,operation:'normal',mode:'normal',compilation:undefined,

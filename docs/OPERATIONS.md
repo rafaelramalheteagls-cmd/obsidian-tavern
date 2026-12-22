@@ -75,7 +75,13 @@ The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images
 
 **Search library → Message text** finds words in the messages of all chats, of the open chat, or of archived campaigns. All words must be in the message; case and Latin accents do not count. It reads the visible path of each branch, so replaced replies are not found, and shows the newest 50 results. Choosing one opens the chat at that message.
 
-**Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies as swipes. Neither file has prompts, settings or connections. To keep everything, use the backup.
+**Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies as swipes. The SillyTavern file also has the author's note. Neither file has other prompts, settings or connections. To keep everything, use the backup.
+
+## Author's note
+
+**Details → Author's note** holds a short direction (up to 4,000 characters) that goes with every reply of one chat, in all its branches. **Messages after the note** sets its place: with 4, it goes before the last 4 messages; with 0, after the last one. `{{user}}` and `{{char}}` become the names in use. **Use this note** turns it off without deleting it. Closing the details saves the note; to remove it, empty it and choose **Remove note**. Drafts of your own message do not receive it. The note is never cut to fit: if the context is too small, the app says so before sending.
+
+Importing a SillyTavern chat brings its note. Notes set to appear every few messages, or outside the chat, are placed inside the chat for every reply, and the import says so.
 
 ## Delete library items
 

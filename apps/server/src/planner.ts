@@ -2,8 +2,9 @@ import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
-import { allocateBudget,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import { allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
+import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,projectOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
@@ -92,6 +93,9 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       modules.push({id:'persona/'+field,template:'{{'+key+'}}',role:'system',place:'before',priority:45})
     }
   }
+  const note=projectNote(context,names)
+  if(note)modules.push({id:authorNoteId,template:'',narrative:note.message.content,role:note.message.role,
+    place:'depth',depth:note.depth,required:true,component:'note'})
   for (const entry of lore) {
     values.lore = entry.text
     modules.push({id:'lore/'+entry.id,template:'{{lore}}',role:'system',place:'before',priority:40,enabled:entry.reason==='included'})
@@ -130,6 +134,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     const units:BudgetUnit[]=result.trace.filter(row=>row.position!==null).sort((a,b)=>a.position!-b.position!).map(row=>{
       const id=row.id
       if(id==='locked-prefix')return {id,category:'history',locked:true}
+      if(id===authorNoteId)return {id,category:'modules'}
       if(id==='identity')return {id,category:'character'}
       if(id==='world'||id===manualMemoryId||id.startsWith('memory/'))return {id,category:'state'}
       if(id.startsWith('lore/'))return {id,category:'lorebook',optional:'lorebook'}

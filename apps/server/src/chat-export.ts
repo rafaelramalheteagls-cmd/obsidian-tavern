@@ -1,9 +1,10 @@
 import {id,chatExportFormats,type ChatExportFormat} from '@tavern/contracts'
 import {ensure,pathTo,type Repository} from '@tavern/core'
+import {noteMetadata} from './author-note.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import {openings} from './message-search.ts'
 
-/** One branch as the reader sees it: the opening and every message on the path. No prompts, settings or connections. */
+/** One branch as the reader sees it: the opening and every message on the path. The SillyTavern file also has the author's note. No other prompts, settings or connections. */
 export function exportChat(repo:Repository,branchId:string,format:string){
   ensure(chatExportFormats.includes(format as ChatExportFormat),'invalid-request')
   const state=repo.read(),key=id.parse(branchId)
@@ -28,7 +29,7 @@ export function exportChat(repo:Repository,branchId:string,format:string){
     swipes.set(at,[...swipes.get(at)??[],revision.id])
   }
   const date=(at:number)=>new Date(at).toISOString()
-  const lines:unknown[]=[{user_name:names.user,character_name:names.char,create_date:date(created),chat_metadata:{}}]
+  const lines:unknown[]=[{user_name:names.user,character_name:names.char,create_date:date(created),chat_metadata:noteMetadata(state.sessionConfigurations[session.configuration]!.authorNote)}]
   if(opening)lines.push({name:names.char,is_user:false,is_system:false,send_date:date(created),mes:opening,extra:{}})
   for(const {revision,user,name,text,at} of rows){
     const options=user?[]:swipes.get(place(revision.slot,revision.parent))!

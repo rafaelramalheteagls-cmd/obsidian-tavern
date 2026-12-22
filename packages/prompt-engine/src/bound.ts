@@ -36,6 +36,7 @@ type Request={
   readonly trackerRepair?:NexusRecoveryPlan
   readonly historyIds?:readonly string[];readonly budgetConfig?:BudgetConfig
   readonly personaDepth?:{depth:number;message:Message}
+  readonly authorNote?:{depth:number;message:Message}
   readonly runtimeLore?:ReadonlyMap<Message,string>
   // Runtime lorebook entries placed at a chat depth, in emission order.
   readonly runtimeDepth?:readonly {readonly id:string;readonly message:Message;readonly depth:number}[]
@@ -175,15 +176,17 @@ export function compileBound(request:Request):BoundResult {
       }
     }
   }
-  if(request.personaDepth){
-    const {message,depth:distance}=request.personaDepth
+  for(const [placed,name,source,componentRank] of [[request.personaDepth,'context/persona-depth','personaDescription',2],
+    [request.authorNote,'context/author-note','authorNote',3]] as const){
+    if(!placed)continue
+    const {message,depth:distance}=placed
     const boundary=Math.max(0,n-distance)
-    let id='context/persona-depth'
+    let id:string=name
     while(definitions.has(id))id+='/context'
-    const line:BoundTrace={id,source:'personaDescription',effectiveRole:message.role,placement:'depth',
+    const line:BoundTrace={id,source,effectiveRole:message.role,placement:'depth',
       depth:distance,boundary,reason:distance>n?'clamped':'included',cost:0,position:null}
     trace.push(line)
-    depth.push({line,message,boundary,order:100,componentRank:2,index:0})
+    depth.push({line,message,boundary,order:100,componentRank,index:0})
   }
   if(!anchor){
     anchor={id:'context/chatHistory',reason:'implicit-history',source:'chatHistory',cost:0,position:null,depth:null,placement:'relative'}
@@ -213,7 +216,7 @@ export function compileBound(request:Request):BoundResult {
   }
   // A depth boundary is measured in original turns plus the locked prefix. Injections never shift its index.
   depth.sort(compareDepth)
-  const presetInjections=depth.filter(item=>item.componentRank!==1)
+  const presetInjections=depth.filter(item=>item.componentRank!==1&&item.componentRank!==3)
   if(binding.strategy==='compatibility'&&presetInjections.some((item,index)=>index>0&&presetInjections[index-1]?.boundary===item.boundary)){
     report('compatibility-depth-ties','limited')
   }
