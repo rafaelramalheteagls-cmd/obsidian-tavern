@@ -74,9 +74,13 @@ for(const bound of [false,true])for(const alternate of [false,true])test(
       const mara=persona('Mara')
       service.update({id:branch,title:'Identity review',campaign:unfiledCampaign,provider:null,
         expectedConfiguration:app.view(branch).configuration!.id,characterRevision:next.revision.id,personaRevision:mara.revision.id})
-      const reloaded=page.waitForResponse(r=>r.url().endsWith('/api/chats/'+branch)&&r.ok(),{timeout:6_000})
       await page.reload()
-      const view:View=await (await reloaded).json()
+      // Asked after the reload: a response still in flight from the old page has no readable body.
+      const view:View=await page.evaluate(async id=>{
+        const response=await fetch('/api/chats/'+id)
+        if(!response.ok)throw Error('chat '+response.status)
+        return response.json()
+      },branch)
       expect(view.session?.openingText).toBe(expected('Neris','Mara'))
       await expect(greeting.locator('h3')).toContainText('Neris')
       await expect(greeting).toContainText(expected('Neris','Mara'))

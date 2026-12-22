@@ -50,6 +50,7 @@ const launch=(port:number,netlog:string,control=false)=>chromium.launch({
 })
 
 test('isolated loopback network controls',async()=>{
+  mkdirSync(resolve('.tmp/verification'),{recursive:true})
   const netlog=resolve('.tmp/verification/control-netlog.json')
   let rejected=false
   const proxy=createServer(socket=>{

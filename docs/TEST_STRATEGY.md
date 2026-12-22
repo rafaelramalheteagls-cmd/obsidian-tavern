@@ -35,6 +35,8 @@ Use the purse scenario in [Data model](DATA_MODEL.md) and an actor-private senti
 
 Every run records scenario and fixture revisions, seed, contract and reducer versions, fake or live transport, model profile fingerprint, attempt counts, provider usage versus estimates, stop cause and test results. Separate deterministic assertions, measured observations, semantic review and skipped checks. Distinguish structural omissions, compaction, uncertain persistence and confirmed truncation. A blank response is a transport/content failure before tracker evaluation. Treat a missing field in a partial snapshot as unknown.
 
+CI runs type checks, unit tests and the build, the whole Playwright suite in four parallel parts, and the Android connection tests. Tests that need a private reference file are skipped there.
+
 No silent golden rewrites. Review changed outputs and add a regression for each confirmed defect. Keep ordinary CI artifacts sanitized. Any optional live comparison needs separately authorized endpoint, permitted data, hard spend or attempt ceiling and retention policy. A live comparison is outside Phase 1 acceptance.
 
 ## Approved Phase 1 additions
