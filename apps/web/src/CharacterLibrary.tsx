@@ -1,5 +1,6 @@
 import {useEffect,useState,type ReactNode} from 'react'
 import {characterKind,type CharacterCard,type CharacterEditor as EditorData,type CharacterLibrary as LibraryData} from '@tavern/contracts'
+import {starterFields,starters} from './starters.ts'
 import {api} from './api.ts'
 import {assetUrl,CharacterEditor,characterError,kindLabel} from './CharacterEditor.tsx'
 import type {Translator} from './workspace.tsx'
@@ -21,6 +22,8 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
   const [library,setLibrary]=useState<LibraryData>(empty)
   const [loading,setLoading]=useState(true)
   const [migrate,setMigrate]=useState(startMigration)
+  // Starters open by themselves while the library has no active character; the header button toggles them.
+  const [startersOpen,setStartersOpen]=useState<boolean>()
   useEffect(()=>{if(startMigration)onMigrationStarted?.()},[])
   const [transfer,setTransfer]=useState<{character?:CharacterCard}>()
   const [editor,setEditor]=useState<EditorData|null|undefined>(initial)
@@ -44,6 +47,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
     void reload().catch(e=>setError(characterError(e,t))).finally(()=>setLoading(false))
   },[])
   const locale=language==='pt-BR'?'pt-BR':'en'
+  const showStarters=startersOpen??(!loading&&!library.characters.some(item=>!item.archived))
   const searchTerm=search.trim().toLocaleLowerCase(locale)
   const tags=[...new Set(library.characters.flatMap(item=>item.tags))].sort((a,b)=>a.localeCompare(b,locale))
   const visible=library.characters.filter(item=>{
@@ -133,8 +137,31 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
             <p>{library.characters.filter(item=>!item.archived).length} {t('active','ativos')}</p></div>
           <div className="libraryActions"><button className="outline" disabled={busy} onClick={()=>setTransfer({})}>{t('Import card','Importar cartão')}</button>
           <button className="outline" disabled={busy} onClick={()=>setMigrate(true)}>{t('Import from SillyTavern','Importar do SillyTavern')}</button>
+          <button className="outline" disabled={busy} aria-expanded={showStarters} aria-controls="starter-characters"
+            onClick={()=>setStartersOpen(!showStarters)}>{t('Starter characters','Personagens iniciais')}</button>
           <button className="primary" disabled={busy} onClick={()=>setEditor(null)}><Icon name="plus"/>{t('New character','Novo personagem')}</button></div>
         </div>
+        {showStarters&&<section id="starter-characters" className="starterCharacters" aria-labelledby="starter-characters-title">
+          <h3 id="starter-characters-title">{t('Ready to chat','Prontos para conversar')}</h3>
+          <p>{t('Original characters to start with. Adding one puts it in your library, where you can edit it like any other.',
+            'Personagens originais para começar. Ao adicionar, ele entra na sua biblioteca, onde você pode editá-lo como qualquer outro.')}</p>
+          <div className="starterCards">{starters.map(starter=>{
+            const text=language==='pt-BR'?starter.pt:starter.en
+            const added=library.characters.find(item=>!item.archived&&item.name===text.name)
+            return <article key={starter.id} className="starterCard" aria-labelledby={starter.id+'-name'}>
+              <span className="starterGenre">{language==='pt-BR'?starter.genre.pt:starter.genre.en}</span>
+              <h4 id={starter.id+'-name'}>{text.name}</h4>
+              <p>{text.pitch}</p>
+              <button className="primary" disabled={busy} aria-label={(added?t('Chat with','Conversar com'):t('Add and chat with','Adicionar e conversar com'))+' '+text.name}
+                onClick={()=>void run(async()=>{
+                  // An already added starter is reused, so pressing twice never makes duplicates.
+                  const id=added?.id??(await api<EditorData>('characters',{...starterFields(starter,language),collections:[]})).character.id
+                  const result=await api<{branch:string}>('characters/play',{id,key:crypto.randomUUID()})
+                  await onPlay(result.branch)
+                })}>{added?t('Chat','Conversar'):t('Add and chat','Adicionar e conversar')}</button>
+            </article>
+          })}</div>
+        </section>}
         <section className="libraryFilters" aria-label={t('Character filters','Filtros de personagens')}>
           <label className="librarySearch">{t('Search characters','Buscar personagens')}
             <input type="search" placeholder={t('Name, description or tag','Nome, descrição ou etiqueta')}
@@ -214,7 +241,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
         {loading?<p>{t('Loading characters…','Carregando personagens…')}</p>:visible.length?
           <div className="characterCards" data-view={view}>{visible.map(card)}</div>:
           <div className="libraryEmpty"><Icon name="people"/><p>{library.characters.length?t('No characters match these filters.','Nenhum personagem corresponde aos filtros.'):
-            t('Create a character to begin your library.','Crie um personagem para iniciar a biblioteca.')}</p></div>}
+            t('Pick a starter character above, or create your own.','Escolha um personagem inicial acima ou crie o seu.')}</p></div>}
       </>}
     </div>
   </main>

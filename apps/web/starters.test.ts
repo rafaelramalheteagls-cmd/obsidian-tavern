@@ -1,0 +1,17 @@
+import {expect,test} from 'vitest'
+import {characterFields,characterTags} from '@tavern/contracts'
+import {starterFields,starters} from './src/starters.ts'
+
+test('every starter character is a valid library character in English and Portuguese',()=>{
+  expect(starters.length).toBeGreaterThanOrEqual(3)
+  for(const starter of starters)for(const language of ['en','pt-BR']){
+    const {fields,tags}=starterFields(starter,language)
+    expect(characterFields.safeParse(fields).success).toBe(true)
+    expect(characterTags.safeParse(tags).success).toBe(true)
+    // Each version greets the owner by placeholder and keeps its own language.
+    expect(fields.firstMessage).toContain('{{user}}')
+    expect(fields.scenario).toContain('{{user}}')
+  }
+  // Names are distinct, so an added starter is found again by name and never duplicated.
+  for(const language of ['en','pt'] as const)expect(new Set(starters.map(item=>item[language].name)).size).toBe(starters.length)
+})
