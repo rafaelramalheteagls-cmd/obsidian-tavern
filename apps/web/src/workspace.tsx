@@ -162,11 +162,11 @@ export function PrimaryRoutes({route,choose,t,locked,advanced=true}:{
 }){
   const items=[
     {route:'home',label:t('Home','Início'),icon:'home'},
-    {route:'chronicles',label:t('Chronicles','Crônicas'),icon:'book'},
+    {route:'chronicles',label:t('Campaigns','Campanhas'),icon:'book'},
     {route:'characters',label:t('Characters','Personagens'),icon:'people'},
     {route:'personas',label:t('Personas','Personas'),icon:'persona'},
-    {route:'lorebooks',label:t('Lorebook Studio','Estúdio de livros de mundo (lorebooks)'),icon:'book'},
-    {route:'engine',label:t('Obsidian Engine','Motor Obsidian'),icon:'spark'},
+    {route:'lorebooks',label:t('Lorebooks','Livros de mundo (lorebooks)'),icon:'book'},
+    {route:'engine',label:t('Preset editor','Editor de presets'),icon:'spark'},
     {route:'settings',label:t('Settings','Configurações'),icon:'gear'}
   ] as const
   // Simple mode keeps the routes a new owner needs; the advanced ones stay reachable from Settings.
@@ -209,8 +209,8 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
           <span><strong>{t('Simple','Simples')}</strong> · {t('Chat, characters, personas and connection. Best for getting started.',
             'Conversa, personagens, personas e conexão. Ideal para começar.')}</span></label>
         <label><input type="radio" name="interface-mode" checked={advanced} onChange={()=>update('interfaceMode','advanced')}/>
-          <span><strong>{t('Advanced','Avançado')}</strong> · {t('Adds the Prompt Inspector, presets and modules, generation parameters, Lorebook Studio and Obsidian Engine.',
-            'Inclui o Inspetor de prompt, presets e módulos, parâmetros de geração, Estúdio de livros de mundo e Motor Obsidian.')}</span></label>
+          <span><strong>{t('Advanced','Avançado')}</strong> · {t('Adds the Prompt Inspector, presets and modules, generation parameters, lorebooks and the preset editor.',
+            'Inclui o Inspetor de prompt, presets e módulos, parâmetros de geração, livros de mundo e editor de presets.')}</span></label>
       </fieldset>
       <p>{t('Switching only shows or hides tools. Nothing is deleted or turned off.',
         'Trocar só mostra ou esconde ferramentas. Nada é apagado nem desativado.')}</p>
@@ -255,6 +255,8 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       </section>
       {advanced&&<fieldset className="ompPreferences">
         <legend>{t('Structured responses','Respostas estruturadas')}</legend>
+        <p>{t('Some presets ask the AI to add scene information to each reply, such as place, time and who is present. The app shows it as panels. Nexus is the panel that gathers these trackers.',
+          'Alguns presets pedem que a IA acrescente informações da cena a cada resposta, como lugar, hora e quem está presente. O app as mostra em painéis. O Nexus é o painel que reúne esses rastreadores.')}</p>
         <div className="toggles">
           <label><input type="checkbox" checked={prefs.ompRendering} onChange={e=>update('ompRendering',e.target.checked)}/>{t('Render native panels','Renderizar painéis nativos')}</label>
           <label><input type="checkbox" checked={prefs.autoRepairNexus===true} onChange={e=>update('autoRepairNexus',e.target.checked)}/>

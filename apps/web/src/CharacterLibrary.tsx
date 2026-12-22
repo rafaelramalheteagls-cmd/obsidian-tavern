@@ -124,7 +124,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
             <button className="primary" disabled={busy} onClick={()=>void run(async()=>{
               const result=await api<{branch:string}>('characters/play',{id:item.id,key:crypto.randomUUID()})
               await onPlay(result.branch)
-            })}>{t('Start chronicle','Iniciar crônica')}</button>}
+            })}>{t('Start chat','Iniciar conversa')}</button>}
         </div>
       </div>
     </article>

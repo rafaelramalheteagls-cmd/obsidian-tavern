@@ -5,12 +5,12 @@ import type {Translator} from './workspace.tsx'
 export function nexusMessage(value:NexusEvidence,t:Translator){
   const names:Record<NexusEvidence,[string,string]>={
     'not-required':['No Nexus required','Nexus não obrigatório'],
-    absent:['No Nexus in the response. Its requirement depends on scene intent.','A resposta não contém Nexus. A exigência depende da intenção da cena.'],
-    'missing-required':['Complete response is missing a required Nexus.','A resposta completa não contém o Nexus obrigatório.'],
-    unrecognized:['Nexus-like markup is outside the recognized format.','A marcação semelhante a Nexus está fora do formato reconhecido.'],
-    malformed:['Nexus markup is present and structurally incomplete or malformed.','A marcação Nexus está presente e estruturalmente incompleta ou inválida.'],
+    absent:['The reply has no Nexus (tracker block). It is only required in some scenes.','A resposta não tem Nexus (bloco de rastreadores). Ele só é exigido em algumas cenas.'],
+    'missing-required':['The reply is complete but lacks the Nexus (tracker block) the preset asks for.','A resposta está completa, mas falta o Nexus (bloco de rastreadores) que o preset pede.'],
+    unrecognized:['Something like a Nexus (tracker block) is present, but not in a format the app reads.','Há algo parecido com um Nexus (bloco de rastreadores), mas em um formato que o app não lê.'],
+    malformed:['The Nexus (tracker block) is incomplete or badly formatted.','O Nexus (bloco de rastreadores) está incompleto ou mal formatado.'],
     recognized:['Nexus recognized','Nexus reconhecido'],
-    'interrupted-before-nexus':['Output ended before a Nexus was received.','A saída terminou antes do recebimento do Nexus.']
+    'interrupted-before-nexus':['The reply ended before the Nexus (tracker block).','A resposta terminou antes do Nexus (bloco de rastreadores).']
   }
   return t(...names[value])
 }

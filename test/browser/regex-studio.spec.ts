@@ -43,7 +43,7 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
       await page.goto(host.link)
       await openWorkspaceNavigation(page)
       if(locale==='pt-BR')await page.getByRole('combobox',{name:'Language',exact:true}).selectOption(locale)
-      await page.getByRole('link',{name:t('Obsidian Engine','Motor Obsidian'),exact:true}).click()
+      await page.getByRole('link',{name:t('Preset editor','Editor de presets'),exact:true}).click()
       await button('Regex Studio','Estúdio de regex').click()
       await button('Add rule','Adicionar regra').click()
       await expect(page.getByLabel(t('Enabled intent','Intenção de ativação'))).toHaveValue('false')

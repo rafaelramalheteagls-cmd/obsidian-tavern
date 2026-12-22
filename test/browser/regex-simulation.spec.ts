@@ -44,7 +44,7 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
       await page.goto(host.link)
       await openWorkspaceNavigation(page)
       if(locale==='pt-BR')await page.getByRole('combobox',{name:'Language',exact:true}).selectOption(locale)
-      await page.getByRole('link',{name:t('Obsidian Engine','Motor Obsidian'),exact:true}).click()
+      await page.getByRole('link',{name:t('Preset editor','Editor de presets'),exact:true}).click()
       expect(await page.evaluate(async ({path,base})=>{
         const csrf=(await (await fetch('/api/session')).json()).csrf
         const post=async(body:string,key:string)=>(await fetch(path,{method:'POST',body,

@@ -158,7 +158,7 @@ export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,
         {tab==='greetings'&&<>
           {text('firstMessage',t('First message','Primeira mensagem'),true)}
           <h3>{t('Alternate greetings','Saudações alternativas')}</h3>
-          <p>{t('Alternate greetings are kept on the card. New chronicles use the first message.','As saudações alternativas ficam no cartão. Novas crônicas usam a primeira mensagem.')}</p>
+          <p>{t('Alternate greetings are kept on the card. New chats use the first message.','As saudações alternativas ficam no cartão. Novas conversas usam a primeira mensagem.')}</p>
           {fields.alternateGreetings.map((value,index)=><div key={index} className="greetingField">
             <label className="editorField">{t('Greeting','Saudação')} {index+1}
               <textarea value={value} maxLength={cardTextLimit} onChange={e=>update('alternateGreetings',fields.alternateGreetings.map((old,i)=>i===index?e.target.value:old))}/>

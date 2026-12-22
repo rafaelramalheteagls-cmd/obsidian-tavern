@@ -192,7 +192,7 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
               {active.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
             </select>
           </label>
-          <p>{t('New chronicles use the current revision of this persona. Existing chronicles keep their saved revision.','Novas crônicas usam a revisão atual desta persona. Crônicas existentes mantêm a revisão salva.')}</p>
+          <p>{t('New chats use the current revision of this persona. Existing chats keep their saved revision.','Novas conversas usam a revisão atual desta persona. As existentes mantêm a revisão salva.')}</p>
         </section>
         <section className="libraryFilters personaFilters" aria-label={t('Persona filters','Filtros de personas')}>
           <label>{t('Search personas','Buscar personas')}
@@ -229,7 +229,8 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
           </article>)}</div>:
           <div className="libraryEmpty"><Icon name="persona"/><p>{library.personas.length?
             t('No personas match these filters.','Nenhuma persona corresponde aos filtros.'):
-            t('Create a persona for your side of a chronicle.','Crie uma persona para representar você em uma crônica.')}</p></div>}
+            t('A persona is who you are in the chat: a name and a short description the AI reads. Create one to begin.',
+              'Uma persona é quem você é na conversa: um nome e uma descrição curta que a IA lê. Crie uma para começar.')}</p></div>}
       </>}
     </div>
   </main>

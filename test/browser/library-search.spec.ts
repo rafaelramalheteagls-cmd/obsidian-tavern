@@ -155,7 +155,7 @@ test('finds exact duplicate heads, protects dirty editors and opens saved preset
   await choose(page,'campaign',f.east)
   await expect(page.locator('.campaignDescription')).toHaveText('Eastern route')
   await page.goBack()
-  await expect(page.locator('header h1')).toContainText('Obsidian Engine')
+  await expect(page.locator('header h1')).toContainText('Preset editor')
   await button(page,'Tavern').click()
   await expect(composer(page)).toHaveValue('Unsent on the west quay')
   expect(f.repo.read().sessions).toEqual(before.sessions)

@@ -11,7 +11,7 @@ function warning(code:string,t:Translator){
     'v3-chara':t('V3 data found in a legacy PNG chunk. Export as V3 to retain it.','Dados V3 em um bloco PNG antigo. Exporte como V3 para preservá-los.'),
     'v1-upgrade':t('Legacy V1 card converted to V2. Review the fields before saving.','Cartão V1 convertido para V2. Confira os campos antes de salvar.'),
     'duplicate-payload':t('Repeated PNG card data. Only the first payload per version is kept. Check this preview before saving.','Dados repetidos no PNG. Só o primeiro cartão de cada versão é considerado. Confira a prévia antes de salvar.'),
-    'lore-unsupported':t('Some lorebook rules are unsupported. Review them in Lorebook Studio before use.','Algumas regras não são compatíveis. Revise-as no editor de lorebooks antes de usar.'),
+    'lore-unsupported':t('Some lorebook rules are unsupported. Review them in Lorebooks before use.','Algumas regras não são compatíveis. Revise-as no editor de lorebooks antes de usar.'),
     'privacy-filtered':t('Known private fields or credential patterns were removed.','Campos privados conhecidos ou padrões de credenciais foram removidos.'),
     'imported-behavior-inactive':t('Instruction overrides, lorebook rules, macros and extensions stay inactive.','Instruções substitutas, regras do lorebook, macros e extensões ficam inativas.'),
     'v3-inert':t('V3-specific fields are preserved as metadata. Linked assets are never retrieved.','Campos específicos de V3 são preservados como metadados. Recursos vinculados não são carregados.'),

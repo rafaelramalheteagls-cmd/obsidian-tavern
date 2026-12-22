@@ -789,7 +789,7 @@ function App(){
   const openingSpeaker=view.session?.openingSpeaker
   const portrait=character?.avatar?<img className="avatarImage" src={assetUrl(character.avatar)} alt=""/>:<Icon name="anchor"/>
   const showIntro=!messages.length&&!pending&&!preview
-  const detailsTitle=route==='engine'?tr('Engine details','Detalhes do motor'):tr('Session details','Detalhes da sessão')
+  const detailsTitle=route==='engine'?tr('Preset details','Detalhes do preset'):tr('Session details','Detalhes da sessão')
   const focusLabel=prefs.focus?tr('Exit focus mode','Sair do modo foco'):tr('Focus mode','Modo foco')
   const drawerOpen=menu||detailsDrawer
   const navigationControls=prefs.focus?null:mode==='tavern'?
@@ -1108,10 +1108,10 @@ function App(){
           if(view)void refresh(view.guard.branch).catch(report)
         }}/></Suspense>}
       personalSettings={<WorkspaceSettings commit={commit} status={workspaceStatus} dirtyChanged={dirtyChanged} prefs={prefs} update={update} reset={reset} t={tr} language={language} setLanguage={setLanguage}/>}/></Suspense>:
-    route==='engine'?<Suspense fallback={<p role="status">{tr('Loading Obsidian Engine…','Carregando Obsidian Engine…')}</p>}>
+    route==='engine'?<Suspense fallback={<p role="status">{tr('Loading preset editor…','Carregando editor de presets…')}</p>}>
       <EngineWorkspace key={destinationKey} initialEditor={searchTarget?.route==='engine'?searchTarget.editor:undefined} t={tr} initialPreset={studioPreset} toolbar={<>{navigationControls}{viewControls}</>}
         canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} contextChanged={setEngineContext}/></Suspense>:
-    route==='lorebooks'?<Suspense fallback={<p role="status">{tr('Loading Lorebook Studio…','Carregando estúdio de livros de mundo…')}</p>}>
+    route==='lorebooks'?<Suspense fallback={<p role="status">{tr('Loading lorebooks…','Carregando estúdio de livros de mundo…')}</p>}>
       <LorebookStudio t={tr} toolbar={<>{navigationControls}{viewControls}</>} canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}
         sessionSaved={async id=>{
           if(view.session?.id!==id)return
@@ -1172,7 +1172,7 @@ function App(){
         </button>
         <span className="toolDivider" aria-hidden="true"/>
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>openCampaign()}>
-          <Icon name="book"/><span>{tr('Chronicles','Crônicas')}</span>
+          <Icon name="book"/><span>{tr('Campaigns','Campanhas')}</span>
         </button>
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('characters')}>
           <Icon name="people"/><span>{tr('Characters','Personagens')}</span>
@@ -1180,7 +1180,7 @@ function App(){
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('personas')}>
           <Icon name="persona"/><span>{tr('Personas','Personas')}</span>
         </button>
-        {advanced&&<button type="button" className="toolButton" disabled={reviewing} aria-label={tr('Obsidian Engine','Motor Obsidian')} onClick={()=>navigate('engine')}>
+        {advanced&&<button type="button" className="toolButton" disabled={reviewing} aria-label={tr('Preset editor','Editor de presets')} onClick={()=>navigate('engine')}>
           <Icon name="spark"/><span>{t.engineShort}</span>
         </button>}
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('settings')}>

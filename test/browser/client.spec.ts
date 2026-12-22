@@ -256,7 +256,7 @@ test('workspace routes, resize, focus and mobile drawers preserve an accepted ch
   await shot('03-settings-desktop')
   await page.goBack()
   await expect(page.getByRole('heading',{name:'Home',exact:true})).toBeVisible()
-  await button(page,'Open chronicle').click()
+  await button(page,'Open chat').click()
   await expect(answer).toBeVisible()
   saved=save()
   await button(page,'Focus mode').click()

@@ -106,7 +106,7 @@ test('shows intact and missing Nexus and exports evidence for the exact failed a
     await expect(diagnostics.locator('summary')).toContainText('Check Nexus')
     expect(await diagnostics.getAttribute('open')).toBeNull()
     await diagnostics.locator('summary').click()
-    await expect(diagnostics).toContainText('Complete response is missing a required Nexus.')
+    await expect(diagnostics).toContainText('The reply is complete but lacks the Nexus (tracker block) the preset asks for.')
     await shot('02-missing-nexus',diagnostics)
     await diagnostics.locator('summary').click()
     await shot('03-collapsed-structure',diagnostics)

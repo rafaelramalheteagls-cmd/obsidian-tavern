@@ -5,7 +5,7 @@ import {campaignTitle} from './campaign-title.ts'
 
 export function EngineDetails({context,tr}:{context:EngineContext|undefined;tr:Translator}){
   return <dl>
-    <div><dt>{tr('Engine view','Área do motor')}</dt><dd>{context?.view}</dd></div>
+    <div><dt>{tr('Section','Seção')}</dt><dd>{context?.view}</dd></div>
     {context?.preset&&<><div><dt>{tr('Preset','Preset')}</dt><dd>{context.preset}</dd></div>
       <div><dt>{tr('Revision','Revisão')}</dt><dd>{context.revision}{context.dirty?' · '+tr('Draft','Rascunho'):''}</dd></div>
       <div><dt>{tr('Order scope','Escopo da ordem')}</dt><dd>{context.scope}</dd></div>
@@ -23,7 +23,7 @@ export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,in
   preferred:Profile|undefined;selectedProfile:string;preferredBlocked:boolean;usePreferred:(id:string)=>void;profile:Profile|undefined
 }){
   return <dl>
-    <div><dt>{tr('Chronicle','Crônica')}</dt><dd>{chronicle}</dd></div>
+    <div><dt>{tr('Chat','Conversa')}</dt><dd>{chronicle}</dd></div>
     <div><dt>{tr('Branch','Ramificação')}</dt><dd>{branch}</dd></div>
     <div><dt>{tr('Messages','Mensagens')}</dt><dd>{messageCount}</dd></div>
     {choices.length>0&&<div><dt>{tr('Selected reply','Resposta selecionada')}</dt><dd>{index+1} {tr('of','de')} {choices.length}</dd></div>}

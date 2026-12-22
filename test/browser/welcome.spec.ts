@@ -98,7 +98,7 @@ test('a fresh install starts Simple; Advanced in Settings brings every tool back
   const tools=page.getByRole('navigation',{name:'Tavern tools'})
   await expect(tools.getByRole('button',{name:'Characters'})).toBeVisible()
   await expect(tools.getByRole('button',{name:'Settings'})).toBeVisible()
-  for(const name of [/Quick presets and modules/,'Obsidian Engine'])await expect(tools.getByRole('button',{name})).toHaveCount(0)
+  for(const name of [/Quick presets and modules/,'Preset editor'])await expect(tools.getByRole('button',{name})).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Quick Inspector'})).toHaveCount(0)
   await expect(page.locator('.promptBtn')).toHaveCount(0)
   expect(saved()).toMatchObject({interfaceMode:'simple'})
@@ -116,16 +116,16 @@ test('a fresh install starts Simple; Advanced in Settings brings every tool back
   for(const name of ['Generation','Model Profiles','Advanced'])await expect(index.getByRole('button',{name,exact:true})).toBeVisible()
   await expect(page.getByRole('button',{name:'Renew session'})).toBeVisible()
   await expect.poll(()=>saved()).toMatchObject({interfaceMode:'advanced'})
-  await expect(page.getByRole('navigation',{name:'Workspace navigation'}).getByRole('link',{name:'Obsidian Engine'})).toBeVisible()
+  await expect(page.getByRole('navigation',{name:'Workspace navigation'}).getByRole('link',{name:'Preset editor'})).toBeVisible()
   await page.getByRole('button',{name:'Back to chat'}).click()
-  await expect(tools.getByRole('button',{name:'Obsidian Engine'})).toBeVisible()
+  await expect(tools.getByRole('button',{name:'Preset editor'})).toBeVisible()
   await expect(page.getByRole('button',{name:'Quick Inspector'})).toBeVisible()
   // A root saved before the modes existed has no choice recorded and keeps every tool.
   // Leave the page first so no open request keeps the first server from closing.
   await page.goto('about:blank')
   await host.close()
   await launch(context,page,false)
-  await expect(page.getByRole('navigation',{name:'Tavern tools'}).getByRole('button',{name:'Obsidian Engine'})).toBeVisible()
+  await expect(page.getByRole('navigation',{name:'Tavern tools'}).getByRole('button',{name:'Preset editor'})).toBeVisible()
   expect(saved().interfaceMode).toBeUndefined()
 })
 

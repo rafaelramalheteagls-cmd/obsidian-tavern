@@ -49,7 +49,7 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
       await page.goto(host.link)
       await openWorkspaceNavigation(page)
       if(locale==='pt-BR')await page.getByRole('combobox',{name:'Language',exact:true}).selectOption(locale)
-      await page.getByRole('link',{name:t('Obsidian Engine','Motor Obsidian'),exact:true}).click()
+      await page.getByRole('link',{name:t('Preset editor','Editor de presets'),exact:true}).click()
       expect(await page.evaluate(async base=>(await fetch('/api/engine/regex',{method:'POST',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({base,rows:[],remove:[]})})).status,initial.base)).toBe(403)
       await open.click()
@@ -153,7 +153,7 @@ test('keeps imported metadata and edits through successive unsaved duplicates',a
     await context.routeWebSocket('**/*',ws=>ws.close())
     await page.goto(host.link)
     await openWorkspaceNavigation(page)
-    await page.getByRole('link',{name:'Obsidian Engine',exact:true}).click()
+    await page.getByRole('link',{name:'Preset editor',exact:true}).click()
     await page.getByRole('button',{name:'Open preset · Harbor',exact:true}).click()
     await page.getByRole('button',{name:'Regex Studio',exact:true}).click()
     await field('Pattern').fill('beacon')

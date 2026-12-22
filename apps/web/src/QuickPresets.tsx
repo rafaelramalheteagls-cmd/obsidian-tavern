@@ -336,7 +336,7 @@ export default function QuickPresets({view,t,busy,unverified,close,dirtyChanged,
           'Remover o preset desta sessão? Os próximos turnos usarão o prompt base.')))void bind(null)
       }}>{t('Clear session binding','Remover vínculo da sessão')}</button>}
       <button type="button" className="outline" disabled={busy||unverified} onClick={()=>studio(editor?.base)}>
-        {t('Open in Obsidian Engine','Abrir no Motor Obsidian')}</button>
+        {t('Open in the preset editor','Abrir no editor de presets')}</button>
       <button type="button" className="outline" disabled={locked||archived||unavailable} onClick={inspect}>
         {t('Inspect bound prompt','Inspecionar prompt vinculado')}</button>
       <button type="button" className="outline" disabled={busy} onClick={close}>{t('Close presets','Fechar presets')}</button>

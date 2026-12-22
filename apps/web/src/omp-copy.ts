@@ -63,7 +63,7 @@ const diagnostics:Record<string,Wording>={
   'missing-opening':['Required opening World State is missing','Estado inicial do mundo obrigatório ausente'],
   'missing-world-end':['Required closing World State is missing','Estado final do mundo obrigatório ausente'],
   'world-placement':['World State is out of position','Estado do mundo fora de posição'],
-  'unsupported-interface':['Unrecognized OMP structure','Estrutura OMP desconhecida'],
+  'unsupported-interface':['Unrecognized reply format (OMP)','Formato da resposta (OMP) desconhecido'],
   'after-terminal':['Content follows the terminal block','Há conteúdo após o bloco final'],
   'incomplete-output':['Structured output is incomplete','Saída estruturada incompleta'],
   'input-limit':['Response exceeds the parser size limit','Resposta excede o limite do analisador'],

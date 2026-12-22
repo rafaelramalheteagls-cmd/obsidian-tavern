@@ -6,5 +6,5 @@ const unfiled='unfiled'
 const unfiledTitle='Unfiled chronicles'
 
 export function campaignTitle(id:string,title:string,t:Translator){
-  return id===unfiled&&title===unfiledTitle?t(unfiledTitle,'Crônicas sem campanha'):title
+  return id===unfiled&&title===unfiledTitle?t('Chats without a campaign','Conversas sem campanha'):title
 }

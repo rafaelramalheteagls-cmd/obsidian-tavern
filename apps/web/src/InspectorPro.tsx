@@ -78,7 +78,7 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
   const sections=[
     ['overview',t('Overview','Visão geral')],['messages',t('Messages','Mensagens')],['activation',t('Activation','Ativação')],
     ['macros',t('Macro Trace','Macros')],['budget',t('Budget','Orçamento')],['model',t('Model','Modelo')],
-    ['omp',t('OMP Contracts','Contratos OMP')],['diagnostics',t('Diagnostics','Diagnósticos')],
+    ['omp',t('Reply format (OMP)','Formato da resposta (OMP)')],['diagnostics',t('Diagnostics','Diagnósticos')],
     ...(review?[]:[['compare',t('Compare','Comparar')],['history',t('History','Histórico')]]),
     ['export',t('Export','Exportar')]
   ] as const
@@ -175,7 +175,9 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
           {!ledger&&!current.budgetAssessment&&<p>{t('Detailed budget ledger unavailable for this artifact.','O detalhamento do orçamento está indisponível para este artefato.')}</p>}
         </section>
         <section id="inspect-omp" className="inspectSection" tabIndex={-1}>
-          <h3>{t('OMP Contracts','Contratos OMP')}</h3>
+          <h3>{t('Reply format (OMP)','Formato da resposta (OMP)')}</h3>
+          <p>{t('What the preset asks each reply to contain, such as scene panels, trackers and the Nexus block at the end.',
+            'O que o preset pede em cada resposta, como painéis de cena, rastreadores e o bloco Nexus no final.')}</p>
           <OmpDetails contract={pro?.omp} continuation={pro?.continuation} mode={current.mode} t={t}/>
         </section>
         {!review&&(openCompare?<Comparison view={view} text={text} bound={!!inspection.binding} t={t}/>:
