@@ -16,7 +16,7 @@ An independent, local-first AI roleplay platform built around a modular Chat Com
 - **Structured narrative:** OMP tracker and diegetic-schema presentation, read-only scene dashboards and explicitly reviewed recovery for supported tracker structures. These observations are not yet an authoritative persistent World Engine.
 - **Lorebooks:** versioned local books, editor with advanced rules, reviewed import/export, immutable revision bindings, activation simulator and explicit session-level runtime activation. Lorebook Engine A.2 covers regex keys (linear-time matcher), secondary logic, recursion, probability, inclusion groups, sticky/cooldown/delay, generation triggers, extra scan sources and a configurable session budget. Binding or importing a book does not enable it. Entries can be limited to some characters, tags or personas, and can go with the author's note. Outlet positions and vector activation are preserved but inactive.
 - **Writing and memory tools:** an author's note for each chat, local spelling support, explicitly authorized auxiliary writing operations, and branch-aware user-authored manual memory. An opt-in Shadow memory pilot indexes narrative evidence for the local Inspector only; it never adds evidence to prompts. Automatic prompt memory and semantic retrieval remain planned.
-- **Connections and privacy:** offline demo, OpenAI-compatible Chat Completion connections, native Anthropic Messages and Gemini adapters, host-side credential handling, connection setup that loads the model list and suggests a model, streaming and cancellation. A ready profile is connected by default without recording billing consent the owner never gave; owner-chosen limits never widen to unlimited access.
+- **Connections and privacy:** OpenAI-compatible Chat Completion connections, native Anthropic Messages and Gemini adapters, host-side credential handling, connection setup that loads the model list and suggests a model, streaming and cancellation. A ready profile is connected by default without recording billing consent the owner never gave; owner-chosen limits never widen to unlimited access.
 
 ## Quick start
 
@@ -35,7 +35,7 @@ See [Windows setup, launch and recovery](docs/OPERATIONS.md). From PowerShell in
 .\tavern.cmd start open
 ```
 
-After installation, double-click **Start Tavern.cmd** for ordinary use. Alternatively, `.\tavern.cmd start` prints a single-use private pairing link; open it locally and never share it. Fresh installations start in offline demo without requiring a provider key.
+After installation, double-click **Start Tavern.cmd** for ordinary use. Alternatively, `.\tavern.cmd start` prints a single-use private pairing link; open it locally and never share it. Fresh installations open without requiring a provider key.
 
 Before sending a live request, configure and verify its destination and model. See the [Preset editor user guide](docs/OBSIDIAN_USER_GUIDE.md) and [operations guide](docs/OPERATIONS.md) for setup, safety boundaries and recovery.
 

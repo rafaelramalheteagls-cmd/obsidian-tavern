@@ -69,7 +69,7 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
 ## Stage 2 progress
 
 - **Shared host composition (`apps/server/src/host.ts`).** `createHost(repo, platform, options)` builds every service, the route tables and the owner sessions with no transport. The Windows server (`http.ts`, `openLocal`) only picks the desktop services and adds Fastify, the pairing link, the session cookie and the CSRF header. The Android app will pair one owner session and call `host.dispatch()` in process; the same before and after POST hooks run as on desktop. `test/host-portable.test.ts` walks the import graph from `host.ts` and fails on any Node built-in, Node global or desktop adapter; `apps/server/host.test.ts` pairs, creates a chat and streams a generation through `dispatch()`.
-- **Android app (`apps/android`), demo mode.** A Capacitor 9.2.0 project with the same React UI as Windows. The whole host runs in a dedicated worker (`src/worker/host-worker.ts`). The pieces:
+- **Android app (`apps/android`), first without providers.** A Capacitor 9.2.0 project with the same React UI as Windows. The whole host runs in a dedicated worker (`src/worker/host-worker.ts`). The pieces:
   - **Storage:** SQLite WASM 3.55.0 on OPFS (SAH pool VFS). The repository is in `tavern.sqlite3`; documents and character images are in `files.sqlite3`.
   - **Regex sandbox:** a fresh worker per regex batch. It always settles at the deadline, on cancel or on a crash, and the worker is terminated every time.
   - **Images:** a Canvas codec that reads dimensions and animation from the file header before decoding.

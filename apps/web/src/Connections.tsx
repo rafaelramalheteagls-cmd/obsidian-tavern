@@ -3,7 +3,7 @@ import { defaults, detectProvider, parameters, presetBase, providerPreset, provi
 import { api, renew } from './api.ts'
 import {saveConnectionSettings} from './connection-settings.ts'
 import { LiveAccess } from './LiveAccess.tsx'
-import { phoneApp } from './platform.ts'
+import { noConnection, phoneApp, scriptedReplies } from './platform.ts'
 import type { Access, AccessReason } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
 
@@ -91,7 +91,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     setProbeError(false)
   },true)
   const title=t('Settings','Configurações')
-  const offline=t('Offline demo','Demonstração offline')
+  const offline=noConnection(t)
   const label:Record<string,string>={
     temperature:t('Temperature','Temperatura'),top_p:'Top P',top_k:'Top K',
     frequency_penalty:t('Frequency penalty','Penalidade de frequência'),
@@ -243,7 +243,11 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
           }}/>}
         {selectionNotice}
         <div role="status">{status}</div>
-        {demo?<section id="settings-generation" className="panel" tabIndex={-1}><h3>{t('River demo','Demonstração do rio')}</h3><button className="outline" disabled={busy} onClick={()=>void perform(async()=>{
+        {demo&&!scriptedReplies()?<section id="settings-generation" className="panel" tabIndex={-1}>
+          <p>{t('Without a connection you can read, edit and organize your chats, but no character replies.',
+            'Sem uma conexão, você pode ler, editar e organizar suas conversas, mas nenhum personagem responde.')}</p>
+          <button type="button" className="primary" disabled={busy} onClick={()=>choose(crypto.randomUUID())}>{t('Connect an AI','Conectar uma IA')}</button></section>:
+        demo?<section id="settings-generation" className="panel" tabIndex={-1}><h3>{t('River demo','Demonstração do rio')}</h3><button className="outline" disabled={busy} onClick={()=>void perform(async()=>{
           const models=await api<string[]>('connections/models','demo')
           setStatus(offline+' · '+models.join(', '))
         })}>{t('List demo models','Listar modelos de demonstração')}</button></section>:

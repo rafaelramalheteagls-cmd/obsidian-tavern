@@ -10,7 +10,7 @@ Success measures: time from download to first message under 5 minutes; new users
 
 ## Now — First ten minutes (new users)
 1. **Android app, everything on the phone** for online providers, without Termux or a computer left on ([status](ANDROID.md)). In use on the owner's phone. Still open: SillyTavern migration from a `.zip`, memory indexes, a signed release build and tests on other devices.
-2. **Guided first run** (done): language, then try the demo, connect an AI, import from SillyTavern or restore a backup.
+2. **Guided first run** (done): language, then open an example story, connect an AI, import from SillyTavern or restore a backup.
 3. **Connection wizard** (done): provider cards, the model list loading after save, and a plain "Connection works" check (the free models request) with a one-click suggested model per provider (free or low-cost first, only when the provider lists it).
 4. **Starter characters** (done), ready to chat (four original characters in EN and PT-BR, offered in an empty library and behind "Starter characters"; one click adds and opens a chat, each with its own scene and portrait), plus "Create from a description": the connected AI drafts the character in the interface language and the owner reviews it in the editor before saving.
 5. **Simple and Advanced modes**, Simple by default. First version in: fresh installs start Simple (chat, characters, personas, connection, settings); the Settings choice brings back the Inspector, presets, parameters, Lorebook Studio and Engine. Settings in Simple show interface mode, connections, appearance, workspace and language; generation parameters, response handling, model profiles and session tools appear in Advanced.

@@ -3,7 +3,7 @@ import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import {readJson} from '@tavern/compatibility'
 import {SqlRepository} from '@tavern/database/portable'
 import {streamInflate} from './stream-inflate.ts'
-import {FakeGateway} from '@tavern/provider-gateway'
+import {UnconnectedGateway} from '@tavern/provider-gateway'
 import {CharacterAssets} from '@tavern/server/character-assets'
 import {createHost,type HostSession} from '@tavern/server/host'
 import {findRoute} from '@tavern/server/host-dispatch'
@@ -44,7 +44,7 @@ async function start(){
     root:'android',documents,transport:nativeTransport(relay.native),vault:new KeystoreVault(files,relay.native),grants:sessionGrants(),
     regex:workerSandbox(()=>new Worker(new URL('./regex-worker.ts',import.meta.url),{type:'module'})),
     assets:new CharacterAssets(new SqlAssets(files),canvasCodec),inflateAsync:streamInflate
-  },{gateway:new FakeGateway(),welcome:true})
+  },{gateway:new UnconnectedGateway(),welcome:true})
   if(!documents.exists('owner'))documents.create('owner',crypto.randomUUID())
   let session=host.pair(documents.read('owner')!)
   return {host,session:()=>session,renew:()=>{session=host.renew(session)}}

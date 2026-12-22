@@ -5,6 +5,7 @@ import {BudgetDetails} from './BudgetDetails.tsx'
 import {CompilationStatus,diagnosticText} from './CompilationStatus.tsx'
 import {Activation,Diagnostics,Fingerprint,MacroTrace,MemoryProvenance,RuntimeReport,MessageViews,modeName,type MessageMode} from './InspectorSections.tsx'
 import {Comparison,ExportPanel,History,OmpDetails} from './InspectorEvidence.tsx'
+import {noConnection} from './platform.ts'
 import type {Translator} from './workspace.tsx'
 import './inspector.css'
 
@@ -99,7 +100,7 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
     [t('Persona revision','Revisão da persona'),ctx?.persona??'—'],
     [t('Session / branch','Sessão / ramificação'),ctx?.session?ctx.session+' / '+ctx.branch:view.guard.branch],
     [t('Model profile revision','Revisão do perfil de modelo'),current.effectiveModel?.profile.revision??'—'],
-    [t('Provider / model','Provedor / modelo'),ctx?[ctx.provider==='offline'?t('Offline demo','Demonstração offline'):ctx.provider,ctx.model].join(' · '):'—'],
+    [t('Provider / model','Provedor / modelo'),ctx?[ctx.provider==='offline'?noConnection(t):ctx.provider,ctx.model].join(' · '):'—'],
     [t('Dispatch eligibility','Elegibilidade de envio'),historical?t('Historical evidence','Evidência anterior'):eligible?t('Plan eligible','Plano elegível'):t('Blocked or unavailable','Bloqueado ou indisponível')],
     [t('Estimated input','Entrada estimada'),pro?.kind==='activation-only'?'—':number(budget.input)],
     [t('Output reservation','Reserva de saída'),pro?.kind==='activation-only'?'—':number(budget.output)],

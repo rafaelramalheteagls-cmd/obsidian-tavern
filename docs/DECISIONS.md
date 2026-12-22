@@ -257,6 +257,10 @@ Package the existing local service with a small launcher and an Edge or Chrome a
 
 History stays immutable in normal use, but the owner can permanently erase a whole chat or a library item after a confirmation. The unit is the chat with all its branches, so no remaining branch loses its ancestry. An item that a chat still uses is hidden, not erased, so the chat keeps working. [Data model](DATA_MODEL.md#erasing-chats-and-library-items)
 
+## 2026-12-22 · No scripted replies in the app
+
+The installed apps no longer answer with prewritten lines when no AI is connected: they looked like a broken or poor AI and did not match the character on screen. The app says that no AI is connected and offers to connect one, and an example story shows versions and branches. Scripted replies (`FakeGateway`) remain for tests and the practice commands; the app entries use `UnconnectedGateway`.
+
 ## Product direction carried from the pre-v5 coordination log
 
 Process and merge records were retired with Lean v5; these product decisions remain in force unless the roadmap supersedes them.

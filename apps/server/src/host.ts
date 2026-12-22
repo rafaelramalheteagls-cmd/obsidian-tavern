@@ -9,7 +9,7 @@ import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pa
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
-import { FakeGateway, ProductionGateway, type HttpTransport } from '@tavern/provider-gateway'
+import { FakeGateway, ProductionGateway, UnconnectedGateway, type HttpTransport } from '@tavern/provider-gateway'
 import { Narrative,hash } from './index.ts'
 import { generate } from './generation.ts'
 import { plan } from './planner.ts'
@@ -93,7 +93,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     }catch{return null}
   }
   let workspace=loadWorkspace()
-  // The offline demo answers in the interface language.
+  // Scripted replies follow the interface language.
   if(gateway instanceof FakeGateway)gateway.language=()=>workspace?.language??'en'
   function saveWorkspace(path:string,value:WorkspacePreferences){
     documents!.write(path,JSON.stringify(value))
@@ -306,6 +306,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const estimator=(settings.resolve?.(context)??settings).estimator
     return {tokens:estimator.output(text)}
   })
+  // Tells the page whether scripted replies stand in for an AI.
+  routes.get('/replies',async()=>({scripted:!(gateway instanceof UnconnectedGateway)}))
   routes.get('/chats',async()=>{
     const s=repo.read()
     return Object.values(s.branches).map((b):ChatItem=>({
@@ -468,6 +470,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     ensure(!grammar?.busy&&!drafts?.busy,'session-busy')
     const owner=req.session().owner
     ensure(supervised || !profiles || profiles.catalog().selected==='demo','authorization-required')
+    ensure(supervised || !(gateway instanceof UnconnectedGateway),'connection-required')
     const requested=direct?directRequest.parse(req.body):null
     const operation=requested?.resume?'resume':requested?.command.mode
     const started=performance.now()

@@ -62,9 +62,9 @@ test('connecting an AI opens a new profile prefilled for the chosen provider',as
   await expect.poll(()=>saved().welcome).toBe('done')
 })
 
-test('trying the demo or skipping closes the guide for good',async({context,page})=>{
+test('opening the example or skipping closes the guide for good',async({context,page})=>{
   await launch(context,page,true)
-  await page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'}).getByRole('button',{name:/Try it now/}).click()
+  await page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'}).getByRole('button',{name:/See an example/}).click()
   await expect(page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})).toHaveCount(0)
   await expect.poll(()=>saved().welcome).toBe('done')
   await host.close()
@@ -98,7 +98,7 @@ test('the Android app offers only online services, since the phone refuses plain
 
 test('a fresh install starts Simple; Advanced in Settings brings every tool back, and existing installs stay Advanced',async({context,page})=>{
   await launch(context,page,true)
-  await page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'}).getByRole('button',{name:/Try it now/}).click()
+  await page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'}).getByRole('button',{name:/See an example/}).click()
   const tools=page.getByRole('navigation',{name:'Tavern tools'})
   await expect(tools.getByRole('button',{name:'Characters'})).toBeVisible()
   await expect(tools.getByRole('button',{name:'Settings'})).toBeVisible()

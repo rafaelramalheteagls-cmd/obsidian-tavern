@@ -5,18 +5,20 @@ import {phoneApp} from './platform.ts'
 import type {Translator} from './workspace.tsx'
 import './welcome.css'
 
-type Path='demo'|'connect'|'import'|'backup'
+type Path='example'|'connect'|'import'|'backup'
 
 /** First-run guide: pick a language, then one way in. Every choice can be changed later in Settings. */
-export function Welcome({t,language,setLanguage,choose,connect,skip}:{
+export function Welcome({t,language,setLanguage,choose,connect,skip,providersOnly=false}:{
   t:Translator;language:string;setLanguage:(value:string)=>void
   choose:(path:Exclude<Path,'connect'>)=>void;connect:(provider:string)=>void;skip:()=>void
+  /** Shows only the list of AI services, for connecting one later. */
+  providersOnly?:boolean
 }){
-  const [step,setStep]=useState<'start'|'providers'>('start')
+  const [step,setStep]=useState<'start'|'providers'>(providersOnly?'providers':'start')
   const title=step==='start'?t('Welcome to Obsidian Tavern','Boas-vindas ao Obsidian Tavern'):t('Choose your AI','Escolha sua IA')
   const paths:{id:Path;title:string;text:string;icon:string}[]=[
-    {id:'demo',icon:'✦',title:t('Try it now','Experimentar agora'),
-      text:t('A short offline story. No account or key needed.','Uma história curta e offline. Sem conta e sem chave.')},
+    {id:'example',icon:'✦',title:t('See an example','Ver um exemplo'),
+      text:t('A short story, already written, with versions to compare. No account or key needed.','Uma história curta, já escrita, com versões para comparar. Sem conta e sem chave.')},
     {id:'connect',icon:'⚡',title:t('Connect an AI','Conectar uma IA'),
       text:phoneApp()?t('Use an online service with an API key.','Use um serviço online com chave de API.'):
         t('Use an online service with an API key, or a model running on this device.','Use um serviço online com chave de API, ou um modelo rodando neste aparelho.')},
@@ -56,7 +58,8 @@ export function Welcome({t,language,setLanguage,choose,connect,skip}:{
       {local.length>0&&<><h3>{t('On this device','Neste aparelho')}</h3>
       <div className="welcomeProviders">{local.map(provider)}</div></>}
       <div className="end">
-        <button type="button" className="outline" onClick={()=>setStep('start')}>{t('Back','Voltar')}</button>
+        {providersOnly?<button type="button" className="outline" onClick={skip}>{t('Close','Fechar')}</button>:
+          <button type="button" className="outline" onClick={()=>setStep('start')}>{t('Back','Voltar')}</button>}
         <button type="button" className="outline" onClick={()=>connect('custom')}>{t('Other address','Outro endereço')}</button>
       </div>
     </>}

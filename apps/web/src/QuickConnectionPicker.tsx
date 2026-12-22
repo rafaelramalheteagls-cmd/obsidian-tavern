@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Catalog } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
+import { scriptedReplies } from './platform.ts'
 import type { Translator } from './workspace.tsx'
 
 export function QuickConnectionPicker({
@@ -72,7 +73,7 @@ export function QuickConnectionPicker({
         <span className="quickPickerModel">
           {activeProfile
             ? (activeProfile.model || t('Missing model ID', 'ID do modelo ausente'))
-            : t('Scripted local replies', 'Respostas locais pré-escritas')}
+            : scriptedReplies() ? t('Scripted local replies', 'Respostas locais pré-escritas') : t('No replies', 'Sem respostas')}
         </span>
       </div>
       <div className="quickPickerStatusBlock">
@@ -109,7 +110,8 @@ export function QuickConnectionPicker({
           </span>
         </span>
         <span className="quickPickerItemMeta truncate">
-          {t('Scripted local replies · No external requests', 'Respostas locais pré-escritas · Sem solicitações externas')}
+          {scriptedReplies() ? t('Scripted local replies · No external requests', 'Respostas locais pré-escritas · Sem solicitações externas') :
+            t('Read and edit only · No external requests', 'Só leitura e edição · Sem solicitações externas')}
         </span>
       </button>}
       {matchingProfiles.map(item => {
