@@ -8,7 +8,7 @@ import {projectRequest,wireParameters} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
 import {projectNote} from './author-note.ts'
-import {identityNames,projectIdentity,projectOpening} from './character-identity.ts'
+import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 
 export type PlanSettings={
   readonly contextLimit:number;readonly output:number;readonly estimator:TokenEstimator
@@ -66,7 +66,7 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     knownPersona.appearance,knownPersona.personality].filter(value=>value.trim()).join('\n'):
     persona===undefined?cast.user+': '+cast.persona:undefined
   const fields=character?.fields
-  const greeting=mode==='impersonate'?undefined:projectOpening(context,names)
+  const greeting=mode==='impersonate'?undefined:promptOpening(context,names)
   const narrative=(value:string|undefined,limit=requestMessageUnits)=>
     !value?.trim()||mode==='impersonate'?undefined:projectIdentity(value,names,limit)
   const accepted:Message[]=history.map(item=>({role:item.role,content:item.text}))
@@ -102,7 +102,7 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     chatHistory:greeting===null?{state:'message-limit' as const,messages:accepted}:source(accepted)
   }
   const note=projectNote(context,names)
-  const result=compileBound({...(note?{authorNote:note}:{}),runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
+  const result=compileBound({...(context.group?{groupNudge:context.group.nudge}:{}),...(note?{authorNote:note}:{}),runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
       {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{...names,
     persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,

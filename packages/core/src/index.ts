@@ -1,8 +1,8 @@
 import type {Campaign,Session,SessionConfiguration} from './chronicles.ts'
 export {sha256Hex} from './sha256.ts'
 export {adoptChronicle,ensureUnfiled,unfiledCampaign} from './chronicles.ts'
-export {authorNoteDepthLimit,authorNoteLimit,validAuthorNote,manualMemoryAt,manualMemoryMetadata,resolveManualMemory,validManualMemoryText,manualMemoryLimit,nextConfiguration} from './chronicles.ts'
-export type {AuthorNote,Campaign,Session,SessionConfiguration,Opening} from './chronicles.ts'
+export {authorNoteDepthLimit,authorNoteLimit,validAuthorNote,validGroup,manualMemoryAt,manualMemoryMetadata,resolveManualMemory,validManualMemoryText,manualMemoryLimit,nextConfiguration} from './chronicles.ts'
+export type {AuthorNote,GroupMember,Campaign,Session,SessionConfiguration,Opening} from './chronicles.ts'
 import type {LorebookRepository} from './lorebooks.ts'
 export * from './lorebooks.ts'
 export {privateJsonKey,privateJsonText,redactPrivateFragments,scriptJsonKey} from './portable-json.ts'
@@ -46,6 +46,8 @@ export type Attempt = Guard & {
   completeTrackers?:true; trackerRecoveryRaw?:string; trackerRecoveryRewrapped?:true
   lorePlan?:import('./lorebooks.ts').LoreProvenance
   manualMemoryPlan?:ManualMemoryPlan
+  /** Group chats: the character revision that writes this reply. */
+  speaker?:string
 }
 export type Candidate = { attempt: string; text: string; revision: string | null }
 export type Job = Guard & { id: string; source: string; status: 'pending' | 'published' | 'stale' }

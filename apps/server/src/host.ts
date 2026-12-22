@@ -280,6 +280,11 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     lastPlans.clear()
     return result
   })
+  routes.post('/sessions/group',async req=>{
+    const result=chronicles.saveGroup(req.body)
+    lastPlans.clear()
+    return result
+  })
   routes.post('/sessions/manual-memory/estimate',{bodyLimit:64*1024},async req=>{
     const {guard,expectedConfiguration,text}=manualMemoryEstimate.parse(req.body)
     const view=app.view(guard.branch)
@@ -341,8 +346,9 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const {target,settings}=inspectionSettings()
     const state=repo.read()
     const memory=resolveManualMemory(state,v.configuration,b,v.guard.head,'normal')
-    const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',history:v.history,...loreSources(repo,state,v.configuration,v.story,v.history),character:v.character,persona:v.persona,
-      preset:v.preset,configuration:v.configuration,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
+    const scene=app.nextScene(v)
+    const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
+      preset:v.preset,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
       ...(memory?{manualMemory:memory}:{}),
       memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
     const resolved=settings.resolve?.(context)??settings
@@ -403,10 +409,11 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const selected=catalog?.profiles.find(p=>p.id===catalog.selected)
     const state=repo.read()
     const manualMemory=resolveManualMemory(state,v.configuration,v.guard.branch,v.guard.head,'normal')
-    if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration))return null
+    if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration)&&!v.configuration?.group)return null
     const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
-    return plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',history:v.history,...loreSources(repo,state,v.configuration,v.story,v.history),character:v.character,persona:v.persona,
-      preset:v.preset,configuration:v.configuration,operation:'normal',mode:'normal',compilation:undefined,
+    const scene=app.nextScene(v)
+    return plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
+      preset:v.preset,operation:'normal',mode:'normal',compilation:undefined,
       ...(manualMemory?{manualMemory}:{}),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
       settings.contextLimit,settings.output,settings.estimator,settings).budget
   })

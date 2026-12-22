@@ -1,6 +1,6 @@
 import {id,type View} from '@tavern/contracts'
 import {bindingMatches,matches,missingNexusPlan,classifyOmpContinuation,rewrapNexusContinuity,type Repository} from '@tavern/core'
-import {retryableTurn} from '@tavern/chat-engine'
+import {retryableTurn,waitingMembers} from '@tavern/chat-engine'
 import {project} from '@tavern/character-engine'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
 import {scriptsOf} from './regex-studio.ts'
@@ -18,9 +18,16 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     (a.status==='partial'||a.status==='ready') && a.mode!=='impersonate').sort((a,b)=>b.created-a.created)[0]
   const presets=repo.readPresets?.()
   const candidateOmp=historicalOmp(a,presets)
+  const speaker=a?.speaker&&repo.readLibrary?.().characterRevisions[a.speaker]?.fields.name
   const candidate=a?{attempt:a.id,text:state.candidates[a.id]!.text,partial:a.status==='partial',profile:a.profile,
-    ...(candidateOmp?{omp:candidateOmp}:{})}:undefined
+    ...(a.speaker&&speaker?{speaker}:{}),...(candidateOmp?{omp:candidateOmp}:{})}:undefined
   const version=v.character
+  const cards=v.configuration?.group&&repo.readLibrary?.().characterRevisions
+  const members=cards?v.configuration!.group!.flatMap(({revision,muted})=>{
+    const card=cards[revision]
+    return card?[{character:card.character,revision,name:card.fields.name,avatar:card.fields.avatar,...(muted?{muted}:{})}]:[]
+  }):undefined
+  const group=members?{members,waiting:waitingMembers(state,v.guard.head,v.configuration!.group!,app.characterOf())}:undefined
   const names=identityNames(v,project('guide'))
   const opening=projectOpening(v,names)
   const character=version?{name:version.fields.name,firstMessage:opening??'',
@@ -63,7 +70,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     classifyOmpContinuation(tail.text,current)):undefined
   return {...(info?{session:{...info,...(openingSpeaker?{openingSpeaker}:{})}}:{}),
     ...(opening===null?{openingIssue:'message-limit' as const}:{}),
-    ...(memory?{manualMemory:memory}:{}),...(v.configuration?.authorNote?{authorNote:v.configuration.authorNote}:{}),
+    ...(memory?{manualMemory:memory}:{}),...(group?{group}:{}),...(v.configuration?.authorNote?{authorNote:v.configuration.authorNote}:{}),
     ...(persona!==undefined?{persona}:{}),...(character?{character}:{}),...(candidate?{candidate}:{}),
     ...(ompContinue?{ompContinue}:{}),...(canRepair?{repairNexus:'continuity-wrappers' as const}:
       canComplete?{repairNexus:'missing-nexus' as const,...(canComplete.category?{repairCategory:canComplete.category}:{})}:{}),

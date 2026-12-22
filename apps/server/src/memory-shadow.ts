@@ -45,7 +45,7 @@ export class ShadowMemory {
     const pin=configuration?.characterRevision
     const character=window?window.character:pin?this.repo.readLibrary?.().characterRevisions[pin]:undefined
     // There is no per-actor confidentiality model for group/world sessions.
-    if(!configuration||!character||character.fields.kind!=='character')return
+    if(!configuration||configuration.group||!character||character.fields.kind!=='character')return
     const persona=configuration.persona?.revision??null
     return {state,guard:guardOf(b),story:b.story,scope:JSON.stringify([pin,persona]),character:character.fields.name,configuration:configuration.id,path:window?.path??pathTo(state,b.head).filter(revision=>revision.story===b.story&&revision.role==='assistant').slice(-windowSize)}
   }
@@ -60,7 +60,7 @@ export class ShadowMemory {
        attempt.compilation?.trigger==='group_chat'||s.state.candidates[attempt.id]?.revision!==canonical.id||
        s.state.branches[attempt.branch]?.story!==s.story)return
     const configuration=s.state.sessionConfigurations[attempt.configuration??'']
-    if(!configuration||configuration.session!==s.story||JSON.stringify([configuration.characterRevision,configuration.persona?.revision??null])!==s.scope)return
+    if(!configuration||configuration.group||configuration.session!==s.story||JSON.stringify([configuration.characterRevision,configuration.persona?.revision??null])!==s.scope)return
     return {attempt,edited:source?.id!==revision.id}
   }
   private collect(s:Scope,rebuild=false){

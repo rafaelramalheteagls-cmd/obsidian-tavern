@@ -1,5 +1,5 @@
 import {useEffect,useState,type ReactNode} from 'react'
-import {characterKind,type CharacterCard,type CharacterDraft,type CharacterEditor as EditorData,type CharacterLibrary as LibraryData} from '@tavern/contracts'
+import {characterKind,groupLimit,type CharacterCard,type CharacterDraft,type CharacterEditor as EditorData,type CharacterLibrary as LibraryData} from '@tavern/contracts'
 import {starterFields,starters,type Starter} from './starters.ts'
 import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,CharacterEditor,characterError,kindLabel} from './CharacterEditor.tsx'
@@ -83,6 +83,8 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
     return b.updated-a.updated
   })
   const selected=visible.filter(item=>selection.includes(item.id)).map(item=>item.id)
+  // Who was picked first replies first.
+  const party=selection.filter(id=>selected.includes(id))
   function check(id:string,checked:boolean){
     setSelection(list=>checked?[...new Set([...list,id])]:list.filter(value=>value!==id))
   }
@@ -264,6 +266,12 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
           }}/>{t('Select visible','Selecionar visíveis')}{visible.length>100?' (100)':''}</label>
           {selected.length>0&&<><span>{selected.length} {t('selected','selecionados')}</span>
             <div className="libraryActions">
+              {group!=='archived'&&<button className="primary" disabled={busy||party.length<2||party.length>groupLimit}
+                title={party.length<2?t('Select two or more characters','Selecione dois ou mais personagens'):undefined}
+                onClick={()=>void run(async()=>{
+                  const result=await api<{branch:string}>('characters/play-group',{characters:party,key:crypto.randomUUID()})
+                  await onPlay(result.branch)
+                })}>{t('Start group chat','Iniciar conversa em grupo')}</button>}
               <button className="outline" disabled={busy||selected.length>100} onClick={()=>void batch(selected,group==='archived'?'restore':'archive')}>
                 {group==='archived'?t('Restore selected','Restaurar seleção'):t('Archive selected','Arquivar seleção')}</button>
               <button className="outline" disabled={busy||selected.length>100} onClick={()=>void batch(selected,'duplicate')}>{t('Duplicate selected','Duplicar seleção')}</button>

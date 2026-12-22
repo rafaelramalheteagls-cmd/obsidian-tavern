@@ -1,4 +1,4 @@
-import {characterAssetId,id,playCharacter} from '@tavern/contracts'
+import {characterAssetId,id,playCharacter,playGroup} from '@tavern/contracts'
 import {BinaryReply,Routes,bytes,type Session} from './host-routes.ts'
 import type {CardTransfer} from './card-transfer.ts'
 import {type CharacterAssets,assetLimit} from './character-assets.ts'
@@ -22,6 +22,12 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
     .post('/characters',{bodyLimit:3*1024*1024},req=>library.save(req.body))
     .post('/characters/selection',req=>library.select(req.body))
     .post('/characters/collections',req=>library.collection(req.body))
+    .post('/characters/play-group',req=>{
+      const command=playGroup.parse(req.body)
+      const members=command.characters.map(member=>library.forPlay(member))
+      return {branch:app.createSession(req.session().owner,{key:command.key,title:members.map(({fields})=>fields.name).join(', ').slice(0,120),
+        characterRevision:members[0]!.id,group:members.map(member=>({revision:member.id}))})}
+    })
     .post('/characters/play',req=>{
       const command=playCharacter.parse(req.body)
       const character=library.forPlay(command.id)

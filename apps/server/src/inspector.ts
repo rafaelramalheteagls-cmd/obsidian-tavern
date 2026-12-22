@@ -209,7 +209,7 @@ export class InspectorHistory{
     const exact=sameBranch||!attempt.lorePlan&&memory?.reason!=='included'?retained?.inspection:undefined
     const context=exact?.pro?.context??{
       session:state.branches[attempt.branch]!.story,branch:attempt.branch,configuration:attempt.configuration??null,
-      character:plan?.context?.character??config?.characterRevision??null,persona:plan?.context?.persona??config?.persona?.revision??null,
+      character:plan?.context?.character??attempt.speaker??config?.characterRevision??null,persona:plan?.context?.persona??config?.persona?.revision??null,
       ...(storedRevision?.name?{presetName:storedRevision.name}:{}),provider:attempt.profile,
       model:String(model?.effective.settings.model??plan?.effectiveSettings.model??'')
     }

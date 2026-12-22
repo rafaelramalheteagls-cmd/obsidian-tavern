@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
-import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validLoreSettings,validManualMemoryText} from '@tavern/core'
+import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validGroup,validLoreSettings,validManualMemoryText} from '@tavern/core'
 import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
 type Table = keyof State
@@ -48,6 +48,7 @@ function validate(old: State, s: State, importing=false) {
     if(!old.sessionConfigurations[id]&&config.loreSettings!==undefined)
       ensure(validLoreSettings(config.loreSettings),'invalid-lorebook-binding')
     if(!old.sessionConfigurations[id]&&config.authorNote!==undefined)ensure(validAuthorNote(config.authorNote),'invalid-author-note')
+    if(!old.sessionConfigurations[id]&&config.group!==undefined)ensure(config.characterRevision&&validGroup(config.group),'invalid-group')
     if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){
       const memory=config.manualMemory
       ensure(prior&&memory&&typeof memory==='object'&&Object.keys(memory).length===4&&
@@ -85,6 +86,8 @@ function validate(old: State, s: State, importing=false) {
     ensure(id === a.id && b && s.revisions[a.base]?.story === b.story && s.revisions[a.head]?.story === b.story, 'invalid-attempt')
     if(a.configuration)ensure(s.sessionConfigurations[a.configuration]?.session===b.story,'invalid-attempt-configuration')
     const prior = old.attempts[id]
+    if(a.speaker!==undefined)ensure(typeof a.speaker==='string'&&(!prior||prior.speaker===a.speaker)&&
+      s.sessionConfigurations[a.configuration??'']?.group,'invalid-attempt-configuration')
     if(a.modelPlan)ensure(a.configuration===a.modelPlan.configuration&&/^[a-f0-9]{64}$/.test(a.modelPlan.digest)&&
       a.modelPlan.profile.id===a.modelPlan.effective.profile.id&&a.modelPlan.profile.revision===a.modelPlan.effective.profile.revision&&
       (!a.compilation||a.compilation.planDigest===a.modelPlan.digest&&a.compilation.model?.revision===a.modelPlan.profile.revision),
@@ -319,7 +322,10 @@ export function verify(db: SqlDatabase,allowPrevious=false) {
     for(const story of Object.values(narrative.stories))
       ensure(!story.characterRevision||Object.hasOwn(library.characterRevisions,story.characterRevision),'invalid-character-binding')
     for(const config of Object.values(narrative.sessionConfigurations))
-      ensure(!config.characterRevision||Object.hasOwn(library.characterRevisions,config.characterRevision),'invalid-character-binding')
+      ensure([config.characterRevision,...(config.group??[]).map(member=>member.revision)]
+        .every(revision=>!revision||Object.hasOwn(library.characterRevisions,revision)),'invalid-character-binding')
+    for(const attempt of Object.values(narrative.attempts))
+      ensure(!attempt.speaker||Object.hasOwn(library.characterRevisions,attempt.speaker),'invalid-character-binding')
     for(const campaign of Object.values(narrative.campaigns))
       ensure((!campaign.character||Object.hasOwn(library.characters,campaign.character))&&(!campaign.defaultCharacterRevision||
         library.characterRevisions[campaign.defaultCharacterRevision]?.character===campaign.character),'invalid-campaign-character')

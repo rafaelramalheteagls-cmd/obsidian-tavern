@@ -51,7 +51,7 @@ export class LiveReviews {
   }
   private compile(owner:string,command:Start,p:Saved,resume?:string) {
     ensure(p.model,'model-required')
-    ensure(command.mode==='normal' && !resume ? command.text.trim()||command.retryTurn : !command.text,'invalid-request')
+    ensure(command.mode==='normal' && !resume ? command.text.trim()||command.retryTurn||command.speaker : !command.text,'invalid-request')
     const prepared=prepareGeneration(this.app,owner,command,modelSettings(profileSettings(p),this.modelsLibrary,p,this.tokenizers),p.id,resume)
     const target={gateway:this.local,connection:p}
     const inspection=inspectArtifact(prepared.inspection,prepared.context,prepared.settings,target,'op-'+command.key,'review')

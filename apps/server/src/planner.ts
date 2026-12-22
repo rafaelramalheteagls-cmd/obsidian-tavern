@@ -5,7 +5,7 @@ import { activate } from '@tavern/lore-engine'
 import { allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectNote} from './author-note.ts'
-import {identityNames,projectIdentity,projectOpening} from './character-identity.ts'
+import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
 export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings) {
@@ -42,7 +42,8 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     {id:'continue',template:'Continue the final reply without repeating it.',role:'system',place:'tail',modes:['continue'],required:true},
     {id:'draft',template:'Draft a message for {{user}}.',role:'system',place:'tail',modes:['impersonate'],required:true}
   ]
-  const greeting=projectOpening(context,names)
+  if(context.group&&context.mode!=='impersonate')modules.push({id:'group',template:'',narrative:context.group.nudge,role:'system',place:'tail',required:true})
+  const greeting=promptOpening(context,names)
   if(custom){
     const fields=custom.fields
     // Only named prompt fields may cross this boundary. JSON metadata and notes stay local.
@@ -129,7 +130,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     ...(settings?.maxOutput===undefined?{}:{maxOutput:settings.maxOutput})})
   if(actual){
     const historyUnits=historyBudgetUnits(context.history.map(row=>({role:row.role,content:row.text})),context.history.map(row=>'turn/'+row.id),
-      actual.budgetConfig?.longCampaign)
+      actual.budgetConfig?.longCampaign,!!context.group)
     const rows=new Map(historyUnits.map(row=>[row.id,row]))
     const units:BudgetUnit[]=result.trace.filter(row=>row.position!==null).sort((a,b)=>a.position!-b.position!).map(row=>{
       const id=row.id
@@ -141,7 +142,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       if(id.startsWith('persona/'))return {id,category:'persona'}
       if(id.startsWith('card/')||id==='session/opening')return {id,category:'character',
         ...(id==='card/exampleDialogue'?{optional:'examples'}:{})}
-      return rows.get(id)??(id==='continue'||id==='draft'?{id,category:'protocol'}:{id,category:'modules',optional:'optional-modules'})
+      return rows.get(id)??(id==='continue'||id==='draft'||id==='group'?{id,category:'protocol'}:{id,category:'modules',optional:'optional-modules'})
     })
     const allocation=allocateBudget(result.messages,units,actual.estimator,{...result.budget,
       ...(actual.maxOutput===undefined?{}:{maxOutput:actual.maxOutput}),...(actual.inputCeiling===undefined?{}:{inputCeiling:actual.inputCeiling})},

@@ -1,8 +1,9 @@
 import type {Narrative} from './index.ts'
+import {namedLine} from '@tavern/chat-engine'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 
 type Names={readonly user:string;readonly char:string}
-type Inputs=Pick<ReturnType<Narrative['context']>,'configuration'|'character'|'persona'>
+type Inputs=Pick<ReturnType<Narrative['context']>,'configuration'|'character'|'persona'|'group'>
 
 /** Use the revisions selected for this compilation, not current library defaults. */
 // Without a persona the name is "User", as in SillyTavern: cards use it where a name goes, in any language.
@@ -36,9 +37,15 @@ export function projectIdentity(text:string,names:Names,limit=requestMessageUnit
   return parts.length?parts.join('')+text.slice(copied):text
 }
 
-export function projectOpening({configuration,character}:Inputs,names:Names):string|null|undefined {
+/** In a group the opening belongs to the character the chat started with, whoever speaks now. */
+export function projectOpening({configuration,character,group}:Inputs,names:Names):string|null|undefined {
   const opening=configuration?.opening
   if(opening?.kind==='empty')return
-  const text=opening&&'text' in opening?opening.text:character?.fields.firstMessage
-  return text?.trim()?projectIdentity(text,names):undefined
+  const text=opening&&'text' in opening?opening.text:(group?group.opener:character)?.fields.firstMessage
+  return text?.trim()?projectIdentity(text,group?.opener?{...names,char:group.opener.fields.name}:names):undefined
+}
+/** The opening as the AI reads it: a group names who said it, like every other reply. */
+export function promptOpening(context:Inputs,names:Names){
+  const text=projectOpening(context,names),opener=context.group?.opener
+  return text&&opener?namedLine(opener.fields.name,text,requestMessageUnits):text
 }

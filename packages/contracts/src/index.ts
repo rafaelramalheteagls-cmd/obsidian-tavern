@@ -44,19 +44,22 @@ export const action = z.strictObject({
 export const start = z.strictObject({
   key:z.uuid(), guard, mode:z.enum(['normal','alternative','regenerate','continue','impersonate']),
   text:z.string().max(8000), retryTurn:id.optional(),configuration:id.optional(),inspectionDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),
-  completeTrackers:z.literal(true).optional()
-}).refine(command=>(!command.retryTurn||(command.mode==='normal'&&command.text===''))&&
+  completeTrackers:z.literal(true).optional(),
+  /** Group chats: who replies. Without it, whose turn it is. */
+  speaker:z.uuid().optional()
+}).refine(command=>(!command.speaker||command.mode==='normal')&&(!command.retryTurn||(command.mode==='normal'&&command.text===''))&&
   (!command.completeTrackers||(command.mode==='continue'&&command.text==='')))
 export const stop = z.strictObject({ attempt:id })
 export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?:PersonaSpeaker|null;
   openingIssue?:'message-limit'
   manualMemory?:ManualMemoryView
   authorNote?:AuthorNote
+  group?:GroupView
   guard:z.infer<typeof guard>; coins:number
   history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;panelEligible?:true;omp?:OmpContract;
     repair?:{automatic:boolean;originalText:string}}[]
   alternatives:string[]
-  candidate?:{attempt:string;text:string;partial:boolean;profile:string;omp?:OmpContract}
+  candidate?:{attempt:string;text:string;partial:boolean;profile:string;speaker?:string;omp?:OmpContract}
   ompContinue?:OmpContinuation
   repairNexus?:'continuity-wrappers'|'missing-nexus'
   repairCategory?:string
@@ -364,6 +367,15 @@ export const authorNote=z.strictObject({text:z.string().max(authorNoteLimit),dep
 export type AuthorNote=z.infer<typeof authorNote>
 /** Null removes the note. */
 export const authorNoteSave=z.strictObject({session:id,expectedConfiguration:id,note:authorNote.nullable()})
+/** Between two characters and this many in one chat. */
+export const groupLimit=16
+const groupMember=z.strictObject({revision:z.uuid(),muted:z.literal(true).optional()})
+/** The whole list in reply order. A single character turns the group back into a normal chat. */
+export const groupSave=z.strictObject({session:id,expectedConfiguration:id,members:z.array(groupMember).min(1).max(groupLimit)})
+export const playGroup=z.strictObject({key:id,characters:z.array(z.uuid()).min(2).max(groupLimit)})
+export type GroupMemberView={character:string;revision:string;name:string;avatar:string|null;muted?:true}
+/** `waiting`: revisions still to answer the last message, in order. */
+export type GroupView={members:GroupMemberView[];waiting:string[]}
 export type AuthorNoteReceipt={configuration:SessionVersion;note:AuthorNote|null}
 export type ManualMemorySave=z.infer<typeof manualMemorySave>
 export type ManualMemoryProvenance={revision:string;anchor:string;
@@ -374,6 +386,8 @@ export type CampaignCard=z.infer<typeof campaignSave> & {id:string;archived:bool
 export type SessionVersion={
   preset?:import('./engine.ts').EngineBinding|null;
   id:string;number:number;created:number;characterRevision:string|null;personaRevision:string|null;personaMode:'legacy'|'pinned'|'none';explicitNoPersona?:true
+  /** Character revisions of a group chat, in reply order. */
+  group?:string[]
   opening:'original'|'empty'|'first'|'alternate'
 }
 export type SessionCard={

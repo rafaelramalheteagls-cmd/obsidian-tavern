@@ -182,7 +182,7 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
     }}
 }
 
-export function historyBudgetUnits(messages:readonly Message[],ids:readonly string[],longCampaign?:true):BudgetUnit[]{
+export function historyBudgetUnits(messages:readonly Message[],ids:readonly string[],longCampaign?:true,groupChat=false):BudgetUnit[]{
   if(longCampaign){
     const units:BudgetUnit[]=messages.map((_,index)=>({id:ids[index]??'history/'+index,category:'history'}))
     // Only an unambiguous, complete user/assistant pair may be pruned. Keep orphaned
@@ -191,7 +191,8 @@ export function historyBudgetUnits(messages:readonly Message[],ids:readonly stri
     const endTurn=(end:number)=>{
       if(start<0)return
       const group=units[start]!.id
-      const complete=end===start+2&&messages[start+1]?.role==='assistant'
+      // In a group several characters answer the same message.
+      const complete=(groupChat?end>=start+2:end===start+2)&&messages[start+1]?.role==='assistant'
       for(let index=start;index<end;index++){
         const unit=units[index]!
         unit.group=group

@@ -81,11 +81,12 @@ export function readMemoryReferences(db:SqlDatabase, branch:string, cursor:strin
   try{
     const head=readMemoryHead(db,branch)
     const configuration=db.prepare(`SELECT json_extract(data,'$.characterRevision') AS character,
-      json_extract(data,'$.persona.revision') AS persona, json_extract(data,'$.session') AS session
+      json_extract(data,'$.persona.revision') AS persona, json_extract(data,'$.session') AS session,
+      json_extract(data,'$.group') AS members
       FROM sessionConfigurations WHERE id=?`)
     const binding=head&&configuration.get(head.configuration)
     const character=binding&&db.prepare("SELECT json_extract(data,'$.fields.kind') AS kind FROM characterRevisions WHERE id=?").get(binding.character??null)
-    if(!head||!binding||binding.session!==head.story||character?.kind!=='character'){
+    if(!head||!binding||binding.session!==head.story||binding.members!==null||character?.kind!=='character'){
       db.exec('COMMIT')
       return
     }
@@ -113,7 +114,7 @@ export function readMemoryReferences(db:SqlDatabase, branch:string, cursor:strin
       const a=attempt.get(origin.attempt!,origin.attempt!)
       if(!a||a.revision!==origin.id||a.story!==head.story||a.status!=='accepted'||a.reason!=='stop'||a.mode==='impersonate'||a.trigger==='group_chat')continue
       const scope=a.configuration===head.configuration?binding:configuration.get(a.configuration??null)
-      if(scope?.session===head.story&&scope.character===binding.character&&scope.persona===binding.persona)
+      if(scope?.session===head.story&&scope.members===null&&scope.character===binding.character&&scope.persona===binding.persona)
         refs.push({revision:String(r.id),source:String(origin.id)})
     }
     db.exec('COMMIT')

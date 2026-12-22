@@ -1,0 +1,119 @@
+import {useEffect,useId,useState} from 'react'
+import {groupLimit,type CharacterLibrary,type GroupView} from '@tavern/contracts'
+import {api} from './api.ts'
+import {assetUrl} from './CharacterEditor.tsx'
+import {Icon} from './icons.tsx'
+import type {Translator} from './workspace.tsx'
+import './manual-memory.css'
+import './group-chat.css'
+
+type Face={name:string;avatar:string|null}
+const GroupFace=({name,avatar}:Face)=><span className="groupFace" aria-hidden="true">{avatar?<img src={assetUrl(avatar)} alt=""/>:[...name][0]}</span>
+
+/** The name the AI may copy in front of a reply. The saved reply comes without it, so the preview does too. */
+export function withoutName(text:string,name:string){
+  const start=text.trimStart()
+  return start.toLowerCase().startsWith(name.toLowerCase()+':')?start.slice(name.length+1).trimStart():text
+}
+
+/** Above the composer: who is replying, who is next, and a button to ask one character. */
+export function GroupBar({group,round,t,blocked,onContinue,onAsk}:{
+  group:GroupView;t:Translator;blocked:boolean
+  /** Set while a reply is being written: who comes after it. */
+  round:string[]|undefined
+  onContinue:()=>void;onAsk:(revision:string)=>void
+}){
+  const names=(revisions:readonly string[])=>revisions.flatMap(revision=>group.members.find(item=>item.revision===revision)?.name??[]).join(', ')
+  if(round)return round.length?<div className="groupBar"><span>{t('Next','Em seguida')}: {names(round)}</span></div>:null
+  return <div className="groupBar" role="group" aria-label={t('Ask for a reply','Pedir uma resposta')}>
+    {!!group.waiting.length&&<button type="button" className="primary" disabled={blocked} onClick={onContinue}>{t('Continue with','Continuar com')} {names(group.waiting)}</button>}
+    <span>{t('Reply from','Resposta de')}</span>
+    {group.members.map(member=><button type="button" className="outline" key={member.revision} disabled={blocked}
+      aria-label={t('Ask','Pedir a')+' '+member.name+' '+t('to reply','para responder')} onClick={()=>onAsk(member.revision)}>
+      <GroupFace {...member}/>{member.name}</button>)}
+  </div>
+}
+
+type Row=Face&{revision:string;character?:string;muted?:true}
+const problems=(code:string,t:Translator)=>
+  code==='stale'?t('The chat settings changed. Check the list and try again.','A configuração da conversa mudou. Confira a lista e tente novamente.'):
+  code==='session-busy'?t('Wait for the reply before changing the characters.','Aguarde a resposta antes de mudar os personagens.'):
+  code==='archived-character'?t('This character is archived.','Este personagem está arquivado.'):
+  t('The characters could not be changed.','Não foi possível mudar os personagens.')
+
+/** Session details: who takes part in the chat and in which order they reply. Every change is saved at once. */
+export function GroupPanel({session,configuration,group,alone,t,blocked,saving,reload}:{
+  session:string;configuration:string;group:GroupView|undefined
+  /** The character of a chat that is not a group yet. */
+  alone:(Face&{revision:string})|undefined
+  t:Translator;blocked:boolean;saving:(value:boolean)=>void;reload:()=>Promise<unknown>
+}){
+  const title=useId()
+  const [library,setLibrary]=useState<CharacterLibrary['characters']>()
+  const [adding,setAdding]=useState('')
+  const [pending,setPending]=useState(false)
+  const [error,setError]=useState('')
+  useEffect(()=>{
+    let alive=true
+    void api<CharacterLibrary>('characters').then(value=>{if(alive)setLibrary(value.characters.filter(item=>!item.archived))},()=>{if(alive)setLibrary([])})
+    return()=>{alive=false}
+  },[])
+  // The new list shows at once, while it is saved.
+  const [draft,setDraft]=useState<Row[]>()
+  const rows:Row[]=draft??group?.members??(alone?[alone]:[])
+  const character=(row:Row)=>row.character??library?.find(item=>item.revision===row.revision)?.id
+  const present=new Set(rows.map(character))
+  const options=(library??[]).filter(item=>!present.has(item.id)&&!rows.some(row=>row.revision===item.revision))
+  const disabled=blocked||pending
+  const active=rows.filter(row=>!row.muted).length
+  async function save(members:Row[]){
+    if(disabled)return
+    setPending(true);saving(true);setError('');setDraft(members)
+    try{
+      await api('sessions/group',{session,expectedConfiguration:configuration,
+        members:members.map(({revision,muted})=>({revision,...(muted?{muted}:{})}))})
+      setAdding('')
+      await reload()
+    }catch(failure){
+      const code=failure instanceof Error?failure.message:''
+      setError(problems(code,t))
+      if(code==='stale')await reload().catch(()=>undefined)
+    }finally{setPending(false);saving(false);setDraft(undefined)}
+  }
+  const move=(from:number,to:number)=>{
+    const next=[...rows],[row]=next.splice(from,1)
+    next.splice(to,0,row!)
+    void save(next)
+  }
+  return <section className="manualMemory groupPanel" aria-labelledby={title}>
+    <h3 id={title}>{t('Characters in this chat','Personagens desta conversa')}</h3>
+    <p>{group?t('After your message, each one replies in this order. A character out of the round replies only when you ask.',
+      'Depois da sua mensagem, cada um responde nesta ordem. Um personagem fora da rodada só responde quando você pedir.'):
+      t('Add another character to make this a group chat.','Adicione outro personagem para transformar esta conversa em grupo.')}</p>
+    {!!rows.length&&<ol className="groupMembers">{rows.map((row,index)=><li key={row.revision}>
+      <span className="groupName"><GroupFace {...row}/>{row.name}</span>
+      {group&&<><span className="groupOrder">
+        <button type="button" className="icon up" disabled={disabled||index===0} aria-label={t('Move up','Mover para cima')+' '+row.name}
+          onClick={()=>move(index,index-1)}><Icon name="right"/></button>
+        <button type="button" className="icon down" disabled={disabled||index===rows.length-1} aria-label={t('Move down','Mover para baixo')+' '+row.name}
+          onClick={()=>move(index,index+1)}><Icon name="right"/></button>
+        <button type="button" className="icon" disabled={disabled||rows.length>2&&!row.muted&&active===1} aria-label={t('Remove from the chat','Retirar da conversa')+' '+row.name}
+          onClick={()=>void save(rows.filter(item=>item!==row))}><Icon name="close"/></button></span>
+      <label className="memoryToggle"><input type="checkbox" checked={!row.muted} disabled={disabled||!row.muted&&active===1}
+        aria-label={row.name+' '+t('replies in the round','responde na rodada')}
+        onChange={event=>void save(rows.map(item=>{
+          const {muted:_muted,...rest}=item
+          return item!==row?item:event.target.checked?rest:{...rest,muted:true}
+        }))}/>
+        {t('Replies in the round','Responde na rodada')}</label></>}
+    </li>)}</ol>}
+    {rows.length<groupLimit&&(options.length?<div className="groupAdd">
+      <select aria-label={t('Character to add','Personagem para adicionar')} value={adding} disabled={disabled} onChange={event=>setAdding(event.target.value)}>
+        <option value="">{t('Choose a character','Escolha um personagem')}</option>
+        {options.map(item=><option key={item.id} value={item.revision}>{item.name}</option>)}
+      </select>
+      <button type="button" className="outline" disabled={disabled||!adding} onClick={()=>void save([...rows,...options.filter(item=>item.revision===adding).map(({name,avatar,revision})=>({name,avatar,revision}))])}>{t('Add','Adicionar')}</button>
+    </div>:library&&<p>{t('There is no other character in your library.','Não há outro personagem na sua biblioteca.')}</p>)}
+    <p role="status">{pending?t('Saving…','Salvando…'):error}</p>
+  </section>
+}
