@@ -296,6 +296,7 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .starterCard h4{margin:0}.starterCard p{margin:0;flex:1}
 .starterGenre{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .starterCard button{align-self:flex-start;margin-top:6px}
+.describeCharacter{display:grid;gap:10px}.describeCharacter textarea{min-height:96px}.describeCharacter p{margin:0;color:var(--muted)}
 .interfaceMode label{display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid var(--edge);border-radius:8px;cursor:pointer}
 .interfaceMode input{margin-top:3px}
 .appearancePreview{min-width:0;display:grid;gap:8px}

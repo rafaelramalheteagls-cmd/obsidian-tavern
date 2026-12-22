@@ -268,6 +268,12 @@ export const characterFields=z.strictObject({
 })
 export type CharacterFields=z.infer<typeof characterFields>
 export const characterTags=z.array(z.string().trim().min(1).max(48)).max(128)
+/** A short idea the connected AI turns into a draft the owner reviews before saving. */
+export const characterDraftRequest=z.strictObject({
+  description:z.string().trim().min(1).max(4000),language:z.enum(['en','pt-BR'])
+})
+/** `complete` is false when the reply reached its length limit and later sections may be missing. */
+export type CharacterDraft={fields:z.infer<typeof characterFields>;tags:string[];complete:boolean}
 export const saveCharacter=z.strictObject({
   id:z.uuid().optional(),expectedRevision:z.uuid().optional(),fields:characterFields,tags:characterTags,
   collections:z.array(z.uuid()).max(100)

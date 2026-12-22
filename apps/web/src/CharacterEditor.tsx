@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {cardTextLimit,greetingLimit,characterFields,characterKind,type CharacterEditor as EditorData,type CharacterFields} from '@tavern/contracts'
+import {cardTextLimit,greetingLimit,characterFields,characterKind,type CharacterDraft,type CharacterEditor as EditorData,type CharacterFields} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
@@ -29,20 +29,22 @@ const estimate=(s:string)=>Math.ceil(new TextEncoder().encode(s).length/3)
 type TextKey='name'|'creator'|'characterVersion'|'description'|'personality'|'scenario'|'firstMessage'|'exampleDialogue'|'systemPrompt'|'postHistoryInstructions'|'creatorNotes'|'privateNotes'
 type AssetKey='avatar'|'cover'
 
-export function CharacterEditor({data,collections,t,language,dirtyChanged,onClose,onSave}:{
-  data:EditorData|null;collections:{id:string;name:string}[];t:Translator;language:string
+export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,onClose,onSave}:{
+  data:EditorData|null
+  /** Unsaved text for a new character, reviewed here before it is saved. */
+  draft?:CharacterDraft|undefined;collections:{id:string;name:string}[];t:Translator;language:string
   dirtyChanged:(dirty:boolean)=>void;onClose:()=>void;onSave:(data:EditorData)=>void
 }){
   const [tab,setTab]=useState<(typeof tabs)[number]>('identity')
   const [record,setRecord]=useState(data)
-  const [fields,setFields]=useState<CharacterFields>(data?.revision.fields??blank)
-  const [tags,setTags]=useState(data?.character.tags.join(', ')??'')
+  const [fields,setFields]=useState<CharacterFields>(data?.revision.fields??draft?.fields??blank)
+  const [tags,setTags]=useState((data?.character.tags??draft?.tags??[]).join(', '))
   const [membership,setMembership]=useState(data?.character.collections??[])
   const [lore,setLore]=useState(data?.revision.fields.lorebook?JSON.stringify(data.revision.fields.lorebook,null,2):'')
   const [extensions,setExtensions]=useState(JSON.stringify(data?.revision.fields.extensions??{},null,2))
   const [uploads,setUploads]=useState<string[]>([])
   const [reading,setReading]=useState<EditorData['revision']>()
-  const [dirty,setDirty]=useState(false)
+  const [dirty,setDirty]=useState(!!draft)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [saved,setSaved]=useState(false)
@@ -128,6 +130,11 @@ export function CharacterEditor({data,collections,t,language,dirtyChanged,onClos
     <div className="editorTabs" role="navigation" aria-label={t('Editor sections','Seções do editor')}>
       {tabs.map(key=><button className="outline" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{labels[key]}</button>)}
     </div>
+    {draft&&!record&&<p className="notice" role="status">{draft.complete?
+      t('Draft written by the AI. Check Identity, Definition and Greetings, change what you like, then save.',
+        'Rascunho escrito pela IA. Confira Identidade, Definição e Saudações, mude o que quiser e salve.'):
+      t('The reply reached its length limit, so the last sections may be missing or cut. Complete them, then save. A higher Response limit in API Connections helps.',
+        'A resposta atingiu o limite de tamanho, então as últimas seções podem faltar ou estar cortadas. Complete e salve. Um Limite da resposta maior nas Conexões de API ajuda.')}</p>}
     {error&&<p className="notice" role="alert">{error}</p>}
     {saved&&<p className="notice" role="status">{t('Character saved','Personagem salvo')}</p>}
     <div className="editorLayout">

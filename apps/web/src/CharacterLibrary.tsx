@@ -1,23 +1,26 @@
 import {useEffect,useState,type ReactNode} from 'react'
-import {characterKind,type CharacterCard,type CharacterEditor as EditorData,type CharacterLibrary as LibraryData} from '@tavern/contracts'
+import {characterKind,type CharacterCard,type CharacterDraft,type CharacterEditor as EditorData,type CharacterLibrary as LibraryData} from '@tavern/contracts'
 import {starterFields,starters} from './starters.ts'
 import {api} from './api.ts'
 import {assetUrl,CharacterEditor,characterError,kindLabel} from './CharacterEditor.tsx'
 import type {Translator} from './workspace.tsx'
 import {CardTransferPanel} from './CardTransferPanel.tsx'
 import {SillyTavernMigration} from './SillyTavernMigration.tsx'
+import {DescribeCharacter} from './DescribeCharacter.tsx'
 import {Icon} from './icons.tsx'
 
 const empty:LibraryData={characters:[],collections:[]}
 const viewKey='tavern.characters.layout'
 type LibraryView='grid'|'list'
 type Operation='archive'|'restore'|'favorite'|'unfavorite'|'duplicate'|'collect'|'uncollect'
-export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPlay,initial,startMigration=false,onMigrationStarted}:{
+export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPlay,connection,onConnect,initial,startMigration=false,onMigrationStarted}:{
   initial?:EditorData|undefined
   /** Opens the SillyTavern folder import directly, e.g. from the first-run guide. */
   startMigration?:boolean;onMigrationStarted?:()=>void
   t:Translator;language:string;toolbar:ReactNode;canLeave:()=>boolean
   dirtyChanged:(value:boolean)=>void;onPlay:(branch:string)=>Promise<void>
+  /** The selected AI connection, absent in the offline demo. */
+  connection?:string|undefined;onConnect:()=>void
 }){
   const [library,setLibrary]=useState<LibraryData>(empty)
   const [loading,setLoading]=useState(true)
@@ -27,6 +30,9 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
   useEffect(()=>{if(startMigration)onMigrationStarted?.()},[])
   const [transfer,setTransfer]=useState<{character?:CharacterCard}>()
   const [editor,setEditor]=useState<EditorData|null|undefined>(initial)
+  const [describing,setDescribing]=useState(false)
+  const [idea,setIdea]=useState('')
+  const [draft,setDraft]=useState<CharacterDraft>()
   const [view,setView]=useState<LibraryView>(()=>localStorage.getItem(viewKey)==='list'?'list':'grid')
   const [search,setSearch]=useState('')
   const [kind,setKind]=useState('')
@@ -129,9 +135,9 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
       {migrate?<SillyTavernMigration t={t} known={library.characters.filter(item=>!item.archived).map(item=>({name:item.name,revision:item.revision}))} onBack={()=>setMigrate(false)} onDone={()=>reload()}/>:
       transfer?<CardTransferPanel character={transfer.character} t={t} onBack={()=>setTransfer(undefined)}
         onImported={async archived=>{await reload();setGroup(archived?'archived':'active');setCollection('');setTag('');setSearch('');setKind('')}}/>:
-      editor!==undefined?<CharacterEditor data={editor} collections={library.collections} t={t} language={language}
-        dirtyChanged={dirtyChanged} onSave={()=>void reload().catch(e=>setError(characterError(e,t)))}
-        onClose={()=>{if(canLeave()){setEditor(undefined);dirtyChanged(false)}}}/>:<>
+      editor!==undefined?<CharacterEditor data={editor} draft={draft} collections={library.collections} t={t} language={language}
+        dirtyChanged={dirtyChanged} onSave={()=>{if(draft)setIdea('');void reload().catch(e=>setError(characterError(e,t)))}}
+        onClose={()=>{if(canLeave()){setEditor(undefined);setDraft(undefined);dirtyChanged(false)}}}/>:<>
         <div className="characterHeading">
           <div><h2>{t('Character library','Biblioteca de personagens')}</h2>
             <p>{library.characters.filter(item=>!item.archived).length} {t('active','ativos')}</p></div>
@@ -139,8 +145,12 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
           <button className="outline" disabled={busy} onClick={()=>setMigrate(true)}>{t('Import from SillyTavern','Importar do SillyTavern')}</button>
           <button className="outline" disabled={busy} aria-expanded={showStarters} aria-controls="starter-characters"
             onClick={()=>setStartersOpen(!showStarters)}>{t('Starter characters','Personagens iniciais')}</button>
+          <button className="outline" disabled={busy} aria-expanded={describing} aria-controls="describe-character"
+            onClick={()=>setDescribing(!describing)}>{t('Create from a description','Criar a partir de uma descrição')}</button>
           <button className="primary" disabled={busy} onClick={()=>setEditor(null)}><Icon name="plus"/>{t('New character','Novo personagem')}</button></div>
         </div>
+        {describing&&<DescribeCharacter t={t} language={language} connection={connection} onConnect={onConnect} idea={idea} setIdea={setIdea}
+          onDraft={result=>{setDraft(result);setDescribing(false);setEditor(null)}}/>}
         {showStarters&&<section id="starter-characters" className="starterCharacters" aria-labelledby="starter-characters-title">
           <h3 id="starter-characters-title">{t('Ready to chat','Prontos para conversar')}</h3>
           <p>{t('Original characters to start with. Adding one puts it in your library, where you can edit it like any other.',

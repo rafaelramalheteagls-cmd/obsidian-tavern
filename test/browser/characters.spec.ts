@@ -2,7 +2,10 @@ import {expect,test} from '@playwright/test'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {type CharacterFields} from '../../packages/contracts/src/index.ts'
+import {createServer} from 'node:http'
+import {once} from 'node:events'
+import {randomUUID} from 'node:crypto'
+import {defaults,type CharacterFields} from '../../packages/contracts/src/index.ts'
 import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
 import {desktopAssets} from '../../apps/server/src/desktop-asset-files.ts'
@@ -201,4 +204,65 @@ test('an empty library offers starter characters, and adding one opens a chat wi
     const names=await page.evaluate(async()=>(await (await fetch('/api/characters')).json()).characters.map((item:{name:string})=>item.name))
     expect(names.filter((name:string)=>name==='Captain Ilsa Varn')).toHaveLength(1)
   }finally{await host.close();rmSync(root,{recursive:true,force:true})}
+})
+
+test('a described character is drafted by the connected AI and reviewed before it is saved',async({page,context})=>{
+  const root=mkdtempSync(join(tmpdir(),'tavern-describe-'))
+  let calls=0
+  const provider=createServer((req,res)=>{
+    calls++
+    req.resume()
+    // The first request never answers, so the owner cancels it.
+    if(calls===1)return
+    res.setHeader('Content-Type','text/event-stream')
+    res.end('data: '+JSON.stringify({choices:[{index:0,delta:{content:'## NAME\nMarta Vale\n## TAGS\nsea, cozy\n## DESCRIPTION\nA retired keeper.\n## FIRST_MESSAGE\n*She opens the door.* "Well?"'},
+      finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n')
+  })
+  provider.listen(0,'127.0.0.1')
+  await once(provider,'listening')
+  const address=provider.address()
+  if(!address||typeof address==='string')throw Error('Mock address unavailable')
+  const host=await openLocal(new SqliteRepository(join(root,'stories.sqlite'),undefined,true),undefined,true,root)
+  const open=async()=>{
+    await openWorkspaceNavigation(page)
+    await page.getByRole('link',{name:'Characters'}).click()
+    await page.getByRole('button',{name:'Create from a description'}).click()
+    return page.getByRole('region',{name:'Create from a description'})
+  }
+  try{
+    await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+    await context.routeWebSocket('**/*',ws=>ws.close())
+    await page.goto(host.link)
+    let panel=await open()
+    // The offline demo offers the connection screen instead.
+    await expect(panel.getByRole('button',{name:'Connect an AI'})).toBeVisible()
+    const profile={...defaults(randomUUID()),name:'Local lab',auth:'keyless',base:'http://127.0.0.1:'+address.port+'/v1',model:'synthetic'}
+    await page.evaluate(async profile=>{
+      const {csrf}=await (await fetch('/api/session')).json()
+      for(const [path,body] of [['connections',profile],['connections/select',profile.id]] as const)
+        await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':csrf},body:JSON.stringify(body)})
+    },profile)
+    await page.reload()
+    await expect(page.locator('#workspace-navigation')).toBeVisible()
+    panel=await open()
+    await panel.getByLabel('Who is this character?').fill('A grumpy lighthouse keeper')
+    await panel.getByRole('button',{name:'Write character'}).click()
+    await expect.poll(()=>calls).toBe(1)
+    await panel.getByRole('button',{name:'Cancel'}).click()
+    await expect(panel.getByRole('button',{name:'Write character'})).toBeEnabled()
+    await expect(panel.getByRole('alert')).toHaveCount(0)
+    await expect(panel.getByLabel('Who is this character?')).toHaveValue('A grumpy lighthouse keeper')
+    await panel.getByRole('button',{name:'Write character'}).click()
+    await expect(page.getByRole('status')).toContainText('Draft written by the AI.')
+    await expect(page.getByLabel('Name',{exact:true})).toHaveValue('Marta Vale')
+    const names=()=>page.evaluate(async()=>(await (await fetch('/api/characters')).json()).characters.map((item:{name:string})=>item.name))
+    expect(await names()).toEqual([])
+    await page.getByRole('button',{name:'Save character'}).click()
+    await expect(page.getByRole('status')).toContainText('Character saved')
+    expect(await names()).toEqual(['Marta Vale'])
+    expect(calls).toBe(2)
+  }finally{
+    await host.close();provider.closeAllConnections();provider.close()
+    rmSync(root,{recursive:true,force:true})
+  }
 })
