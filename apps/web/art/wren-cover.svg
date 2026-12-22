@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300">
+<defs>
+<linearGradient id="space" x2="1" y2="1"><stop stop-color="#0a0e1f"/><stop offset=".6" stop-color="#141b3a"/><stop offset="1" stop-color="#24204a"/></linearGradient>
+<linearGradient id="giant" x2="0" y2="1"><stop stop-color="#f3c79a"/><stop offset=".16" stop-color="#d98f78"/><stop offset=".28" stop-color="#eab48f"/><stop offset=".42" stop-color="#b3667a"/><stop offset=".55" stop-color="#d98c80"/><stop offset=".7" stop-color="#8d5278"/><stop offset="1" stop-color="#4d3566"/></linearGradient>
+<radialGradient id="night" cx=".3" cy=".3" r=".8"><stop offset=".45" stop-color="#0b0e22" stop-opacity="0"/><stop offset="1" stop-color="#0b0e22" stop-opacity=".9"/></radialGradient>
+<radialGradient id="blue"><stop stop-color="#7fdcff" stop-opacity=".8"/><stop offset="1" stop-color="#4aa8ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="neb"><stop stop-color="#6a5bd0" stop-opacity=".35"/><stop offset="1" stop-color="#6a5bd0" stop-opacity="0"/></radialGradient>
+<pattern id="stars" width="211" height="97" patternUnits="userSpaceOnUse"><g fill="#e9f1ff"><circle cx="18" cy="20" r="1.100"/><circle cx="74" cy="52" r=".8"/><circle cx="122" cy="14" r="1.300"/><circle cx="168" cy="70" r=".9"/><circle cx="198" cy="32" r=".7"/><circle cx="46" cy="84" r="1"/></g></pattern>
+<clipPath id="disc"><circle cx="830" cy="190" r="150"/></clipPath>
+</defs>
+<path fill="url(#space)" d="M0 0h1000v300H0z"/><ellipse cx="360" cy="80" rx="320" ry="130" fill="url(#neb)"/><path fill="url(#stars)" d="M0 0h1000v300H0z"/>
+<ellipse cx="830" cy="190" rx="232" ry="44" transform="rotate(-14 830 190)" fill="none" stroke="#a98ba6" stroke-width="13" opacity=".55"/>
+<circle cx="830" cy="190" r="150" fill="url(#giant)"/>
+<g clip-path="url(#disc)"><path fill="#fbe0b8" opacity=".5" d="M670 92q90 16 170 2t160 10v8q-90-10-160 4t-170-4z"/><path fill="#8d4a68" opacity=".45" d="M670 150q80-10 160 6t170-4v14q-90 10-170-2t-160 4zM670 232q90 12 170 0t160 6v12q-80-4-160 4t-170-6z"/><ellipse cx="780" cy="205" rx="34" ry="14" fill="#f1b794" opacity=".85"/><ellipse cx="780" cy="205" rx="20" ry="7" fill="#c96f6c"/></g>
+<circle cx="830" cy="190" r="150" fill="url(#night)"/>
+<g transform="translate(830 190) rotate(-14)" fill="none"><path stroke="#ecd0cb" stroke-width="13" opacity=".9" d="M-232 0a232 44 0 0 0 464 0"/><path stroke="#8a6b90" stroke-width="2.500" d="M-230 2a230 43 0 0 0 460 0"/></g>
+<circle cx="520" cy="52" r="13" fill="#a9b4d6"/><path fill="#5c668e" d="M524 40a13 13 0 0 1 0 25 17 17 0 0 0 0-25z"/>
+<!-- station -->
+<g transform="translate(600 140) rotate(-10)">
+<circle r="120" fill="url(#blue)" opacity=".45"/>
+<path fill="#36508c" d="M-168-26h74v22h-74zM-168 6h74v22h-74zM94-26h74v22H94zM94 6h74v22H94z"/><path stroke="#7fa6e8" stroke-width="1.500" d="M-149-26v22M-131-26v22M-112-26v22M-149 6v22M-131 6v22M-112 6v22M113-26v22M131-26v22M150-26v22M113 6v22M131 6v22M150 6v22"/>
+<path fill="#aab6cf" d="M-96-3H96v7H-96z"/>
+<ellipse rx="66" ry="26" fill="none" stroke="#56607f" stroke-width="13"/><ellipse rx="66" ry="26" fill="none" stroke="#c6d0e4" stroke-width="7"/>
+<path fill="none" stroke="#7fe0ff" stroke-width="2.500" stroke-dasharray="5 7" d="M-66 3a66 26 0 0 0 132 0"/>
+<path fill="#8793b2" d="M-17-60h34v112h-34z"/><path fill="#d5deee" d="M-17-60H1V52h-18z"/><path fill="#5d688a" d="M-24-14h48v28h-48z"/><path fill="#e3eaf6" d="M-24-14H2v28h-26z"/>
+<circle r="9" fill="#bff0ff"/><circle r="26" fill="url(#blue)"/>
+<path fill="#aab6cf" d="M-3-92h6v32h-6z"/><path fill="none" stroke="#d5deee" stroke-width="4" d="M-20-84q20 18 40 0"/><circle cy="-95" r="4" fill="#ff8f7a"/>
+<path fill="#5d688a" d="M-11 52h22l-5 18H-6z"/>
+</g>
+<!-- signals -->
+<g fill="none" stroke="#8fe4ff" stroke-width="2.600" stroke-linecap="round"><path opacity=".9" d="M548 32q14-12 32-9"/><path opacity=".6" d="M538 18q20-18 46-13"/></g>
+<g fill="none" stroke="#ffd59a" stroke-width="2.200" stroke-linecap="round" opacity=".85"><path d="M414 78q12 9 11 25M402 88q8 6 7 17M426 66q17 13 16 36"/></g><circle cx="394" cy="98" r="4" fill="#ffe3b5"/>
+</svg>

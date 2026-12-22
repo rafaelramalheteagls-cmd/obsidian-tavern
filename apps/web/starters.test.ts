@@ -12,6 +12,10 @@ test('every starter character is a valid library character in English and Portug
     expect(fields.firstMessage).toContain('{{user}}')
     expect(fields.scenario).toContain('{{user}}')
   }
+  // Pictures are separate files: the page policy blocks inlined ones.
+  const art=starters.flatMap(item=>[item.art.avatar,item.art.cover])
+  expect(new Set(art).size).toBe(starters.length*2)
+  for(const url of art)expect(url).toMatch(/\.webp$/)
   // Names are distinct, so an added starter is found again by name and never duplicated.
   for(const language of ['en','pt'] as const)expect(new Set(starters.map(item=>item[language].name)).size).toBe(starters.length)
 })
