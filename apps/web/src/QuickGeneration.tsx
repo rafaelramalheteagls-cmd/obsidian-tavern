@@ -60,8 +60,8 @@ export default function QuickGeneration({base,view,t,busy,locked,notice,refresh,
     setSubmitted(false)
   }
   return <div className="quickGeneration">
-    {!base?<p>{t('Offline demo uses scripted replies. Select a saved connection to edit provider generation parameters.',
-      'A demonstração offline usa respostas pré-escritas. Selecione uma conexão salva para editar os parâmetros de geração do provedor.')}</p>:
+    {!base?<p>{t('Select a saved connection to edit provider generation parameters.',
+      'Selecione uma conexão salva para editar os parâmetros de geração do provedor.')}</p>:
     <>
       <div className="quickGenerationProfile"><strong>{base.name}</strong>
         <span>{base.model||t('No model ID saved','Nenhum ID de modelo salvo')}</span></div>

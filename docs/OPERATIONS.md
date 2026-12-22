@@ -47,9 +47,11 @@ The prepared BeaverNet chat is separate from the default data and the earlier NV
 
 Pair within ten minutes. Only the manual `start` command prints a private URL. Do not share it or capture it in diagnostics. The one-use code is carried in a fragment and removed during pairing. A browser refresh uses the local session cookie. Restart the service to pair again after expiry or losing the session. Only one local service may own a data root. The port is chosen dynamically on numeric loopback.
 
-The first session creates a conversation with a synthetic scene introduction. Type a message or choose an opening. Enter sends, Shift+Enter adds a line. Try the word `lantern` to activate the bounded lore example. Prompt shows the last accepted request when still available for this selection, otherwise a next-turn preview. Counts are estimates. The demo uses scripted English replies and supports English and Brazilian Portuguese interface text independently.
+A new install has no chats. The welcome guide can open an example story, connect an AI, or bring data from SillyTavern or a backup; the empty chat page offers the example and the characters again. The example is an ordinary chat with a starter character, written in advance, with two versions of its last reply and a branch: it can be edited, continued with an AI or deleted.
 
-Use Stop to cancel a reply. A sent user turn remains saved. In demo, New alternative selects the newly accepted sibling. In reusable live mode, inspect and accept or discard the private candidate first. The arrows switch without generation. Continue extends the selected answer. **Draft as** your persona puts text in the composer. Only sending it creates a user turn. Edit an earlier message to create a separate branch. Rollback preserves a recovery branch. The demo does not require an account or a model key.
+Type a message and press Enter to send; Shift+Enter adds a line. While no AI is connected nothing answers: the message stays in the box and the page offers **Connect an AI**. Reading, editing, choosing versions and branching work without a connection. Prompt shows the last accepted request when still available for this selection, otherwise a next-turn preview. Counts are estimates.
+
+Use Stop to cancel a reply. A sent user turn remains saved. Inspect and accept or discard the private candidate first. The arrows switch without generation. Continue extends the selected answer. **Draft as** your persona puts text in the composer. Only sending it creates a user turn. Edit an earlier message to create a separate branch. Rollback preserves a recovery branch.
 
 ## API Connections
 
@@ -107,7 +109,7 @@ Characters, personas, lorebooks and presets have **Delete** next to **Archive** 
 
 ## Delete chats
 
-The bin beside a chat in the conversation list, or **Delete session** in its campaign, erases the chat after a confirmation: all its branches, messages, alternatives, author's note, memory and settings. It cannot be undone. Library items stay, except those already deleted that only this chat still used. A chat with a reply in progress has to wait for it. If the open chat is deleted, the next one opens; after the last one, a new demo chat starts. A backup made earlier still has the chat, and restoring it brings the chat back.
+The bin beside a chat in the conversation list, or **Delete session** in its campaign, erases the chat after a confirmation: all its branches, messages, alternatives, author's note, memory and settings. It cannot be undone. Library items stay, except those already deleted that only this chat still used. A chat with a reply in progress has to wait for it. If the open chat is deleted, the next one opens; after the last one, the chat page is empty. A backup made earlier still has the chat, and restoring it brings the chat back.
 
 ## Database, backup and recovery
 
@@ -145,7 +147,7 @@ Vitest uses per-file temporary roots and a Node network guard. Playwright uses i
 
 **Connected** permits the supported user-initiated chat operations with the saved model's per-request limits. To set your own limits, choose **Disconnect**, open **Optional limits** and connect again: they can cap the number of requests, cumulative estimated tokens, lifetime or allowed operations. The token allowance counts estimated input plus the full output reservation before each request. Failed or cancelled operations are not refunded. Local limits cannot guarantee a spending cap. Choose free access only if you have confirmed its terms with the provider. The application does not verify prices or eligibility.
 
-Access without limits comes back after a restart while the profile and its key stay the same. Access with your own limits lasts for the app session only, and the app does not replace it with unlimited access: connect again. **Disconnect** revokes permission, also for the next start. Profile selection, saved settings changes and credential replacement or deletion can require reconnecting. Choose **Offline demo → Select profile** to use scripted replies. Keep live-access files out of backups.
+Access without limits comes back after a restart while the profile and its key stay the same. Access with your own limits lasts for the app session only, and the app does not replace it with unlimited access: connect again. **Disconnect** revokes permission, also for the next start. Profile selection, saved settings changes and credential replacement or deletion can require reconnecting. Choose **No AI connected** to stop using any connection. Keep live-access files out of backups.
 
 For diagnostics, choose **Use per-message review for diagnostics** under **Optional limits** on the selected disconnected profile. Review the exact messages, model and destination before authorizing a single send. The review expires after two minutes. Under **Generation**, enable **Show provider-exposed reasoning during streaming** only if you want to inspect the transient text during a request. The preference stores a boolean and the text is cleared when the request ends.
 
@@ -153,7 +155,7 @@ Only check parameters the provider supports. Unchecked options are omitted. Cust
 
 ## Disposable practice
 
-Run `.\tavern.cmd start practice` for the [manual checklist](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_1_3_MANUAL_CHECKLIST.md). The application uses `.data\phase-1.3-practice` only. The local fixture was prepared in this checkout. In a fresh checkout initialize it once with `.\tavern.cmd start prepare-practice` after building. Preparation refuses existing directories. Use the in-app credential controls for this environment. The optional recovery script selects the same practice root with `-Practice`.
+The practice commands are the only ones that use scripted replies in place of an AI. Run `.\tavern.cmd start practice` for the [manual checklist](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/PHASE_1_3_MANUAL_CHECKLIST.md). The application uses `.data\phase-1.3-practice` only. The local fixture was prepared in this checkout. In a fresh checkout initialize it once with `.\tavern.cmd start prepare-practice` after building. Preparation refuses existing directories. Use the in-app credential controls for this environment. The optional recovery script selects the same practice root with `-Practice`.
 
 To reset only practice, revoke access, remove its local credential in API Connections, stop Tavern, and verify the exact practice folder contains `practice-v1`. Rename **only** `.data\phase-1.3-practice` to a unique private archive name under `.data` in Explorer. Prepare a new practice folder as above. Keep old private copies protected. Never reset the parent, the normal database, `beaver-preview` or `nim-validation`. No reservation files are required for ordinary use.
 

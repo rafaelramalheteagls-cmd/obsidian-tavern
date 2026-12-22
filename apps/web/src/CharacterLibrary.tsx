@@ -1,7 +1,7 @@
 import {useEffect,useState,type ReactNode} from 'react'
 import {characterKind,groupLimit,type CharacterCard,type CharacterDraft,type CharacterEditor as EditorData,type CharacterLibrary as LibraryData} from '@tavern/contracts'
-import {starterFields,starters,type Starter} from './starters.ts'
-import {api,uploadCharacterAsset} from './api.ts'
+import {addStarter,addedStarter,starters} from './starters.ts'
+import {api} from './api.ts'
 import {assetUrl,CharacterEditor,characterError,kindLabel} from './CharacterEditor.tsx'
 import {removeItems} from './removal.ts'
 import type {Translator} from './workspace.tsx'
@@ -13,17 +13,6 @@ import {Icon} from './icons.tsx'
 const empty:LibraryData={characters:[],collections:[]}
 const viewKey='tavern.characters.layout'
 type LibraryView='grid'|'list'
-/** Copies a starter's pictures into the library. A failed copy leaves that picture out and never blocks the chat. */
-async function starterArt({art}:Starter){
-  const copy=async(url:string)=>{
-    try{
-      const response=await fetch(url)
-      return response.ok?(await uploadCharacterAsset(new File([await response.blob()],'starter.webp'))).id:null
-    }catch{return null}
-  }
-  // One at a time: the host normalizes a single image at once.
-  return {avatar:await copy(art.avatar),cover:await copy(art.cover)}
-}
 type Operation='archive'|'restore'|'favorite'|'unfavorite'|'duplicate'|'collect'|'uncollect'
 export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPlay,connection,onConnect,initial,startMigration=false,onMigrationStarted}:{
   initial?:EditorData|undefined
@@ -179,7 +168,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
             'Personagens originais para começar. Ao adicionar, ele entra na sua biblioteca, onde você pode editá-lo como qualquer outro.')}</p>
           <div className="starterCards">{starters.map(starter=>{
             const text=language==='pt-BR'?starter.pt:starter.en
-            const added=library.characters.find(item=>!item.archived&&item.name===text.name)
+            const added=addedStarter(starter,language,library.characters)
             return <article key={starter.id} className="starterCard" aria-labelledby={starter.id+'-name'}>
               <div className="starterArt"><img src={starter.art.cover} alt=""/><img src={starter.art.avatar} alt=""/></div>
               <span className="starterGenre">{language==='pt-BR'?starter.genre.pt:starter.genre.en}</span>
@@ -187,18 +176,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
               <p>{text.pitch}</p>
               <button className="primary" disabled={busy} aria-label={(added?t('Chat with','Conversar com'):t('Add and chat with','Adicionar e conversar com'))+' '+text.name}
                 onClick={()=>void run(async()=>{
-                  // An already added starter is reused, so pressing twice never makes duplicates.
-                  let id=added?.id
-                  if(!added){
-                    const {fields,tags}=starterFields(starter,language)
-                    id=(await api<EditorData>('characters',{fields:{...fields,...await starterArt(starter)},tags,collections:[]})).character.id
-                  }else if(added.number===1&&!added.avatar&&!added.cover){
-                    // Added before starters had pictures and never edited since: fill them in as a new revision.
-                    const {character,revision}=await api<EditorData>('characters/'+added.id)
-                    const art=await starterArt(starter)
-                    if(revision.fields.creator==='Obsidian Tavern'&&(art.avatar||art.cover))await api('characters',{id:character.id,expectedRevision:revision.id,
-                      fields:{...revision.fields,...art},tags:character.tags,collections:character.collections})
-                  }
+                  const id=await addStarter(starter,language,library.characters)
                   const result=await api<{branch:string}>('characters/play',{id,key:crypto.randomUUID()})
                   await onPlay(result.branch)
                 })}>{added?t('Chat','Conversar'):t('Add and chat','Adicionar e conversar')}</button>

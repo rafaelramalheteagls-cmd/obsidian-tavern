@@ -102,6 +102,7 @@ const demoLines={
     lantern:'Mira ergue a lanterna azul sobre a água. “Um clarão para a balsa, dois para a outra margem.”',
     greeting:'Mira amarra uma corda prateada no cais. “A última balsa sai ao anoitecer. Para onde você vai?”'}
 }
+/** Scripted replies for tests and the practice commands. The app itself uses UnconnectedGateway. */
 export class FakeGateway extends Base {
   readonly capabilities = cap('river-demo',1)
   /** The interface language; the host keeps it in step with the owner's choice so the demo answers in it. */
@@ -120,6 +121,14 @@ export class FakeGateway extends Base {
     }
     yield {type:'choiceEnd',choice:0,reason:'stop'}
   }
+}
+
+/** Stands in while no AI is connected. Prompts can still be previewed against its limits, but it never writes a reply. */
+export class UnconnectedGateway extends Base {
+  readonly capabilities = cap('none',1)
+  constructor() { super(()=>0,15000) }
+  async discoverModels():Promise<string[]> { return [] }
+  protected async *run():AsyncGenerator<Progress> { throw Error('connection-required') }
 }
 
 function object(value:unknown): Record<string,unknown> {

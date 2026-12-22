@@ -21,6 +21,9 @@ import {useLocalDisplay} from './LocalDisplay.tsx'
 import {useChatPanels} from './semantic/ChatPanels.tsx'
 import {NarrativeText} from './NarrativeText.tsx'
 import {MessageActions} from './MessageActions.tsx'
+import {EmptyChat} from './EmptyChat.tsx'
+import {createExample} from './example.ts'
+import {markScriptedReplies,noConnection,scriptedReplies} from './platform.ts'
 import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
 import {applied,classicSurfaces,paletteStyle} from './appearance.ts'
@@ -99,6 +102,11 @@ function App(){
   const sync=useRef<ConnectionSync>('ready')
   const parameterSave=useRef<ParameterSave|null>(null)
   const remote=catalog.selected!=='demo'
+  // Nothing can answer: no connection is selected, and no scripted replies stand in for one.
+  const unconnected=!remote&&!scriptedReplies()
+  const [started,setStarted]=useState(false)
+  const [connecting,setConnecting]=useState(false)
+  const connectButton=useRef<HTMLButtonElement>(null)
   const profile=catalog.profiles.find(p=>p.id===catalog.selected)
   const missingModel=!!profile&&!profile.model
   const tr=useCallback((a:string,b:string)=>language==='en'?a:b,[language])
@@ -114,7 +122,7 @@ function App(){
   const exposedReasoning=prefs.exposedReasoning??live?.transient??false
   const hasRestrictions=!!live&&(live.remaining!==null||live.available!==null||live.expires!==null||live.operations.length<6)
   const insufficientAllowance=!!(live&&profile&&live.available!==null&&live.available<=profile.maxOutput)
-  const allowed=(mode:Access['operations'][number])=>!remote||(!insufficientAllowance&&live?.operations.includes(mode))
+  const allowed=(mode:Access['operations'][number])=>remote?!insufficientAllowance&&!!live?.operations.includes(mode):!unconnected
   const operationNames:Record<Access['operations'][number],string>={
     normal:t.send,continue:t.more,regenerate:tr('Regenerate','Regenerar'),alternative:t.alt,
     impersonate:tr('Draft a user turn','Rascunhar mensagem do usuário'),resume:tr('Resume partial','Retomar parcial')
@@ -150,11 +158,18 @@ function App(){
         :''
   const connectionLabel=connectionSync==='selecting'?tr('Checking connection…','Verificando conexão…'):
     syncProblem?tr('Status unverified','Estado não verificado'):
-    !remote?tr('Demo','Demonstração'):connectionError?tr('Connection error','Erro de conexão'):
+    unconnected?noConnection(tr):!remote?tr('Demo','Demonstração'):connectionError?tr('Connection error','Erro de conexão'):
     live?tr('Connected','Conectado'):supervised?tr('Per-message review','Revisão por mensagem'):tr('Disconnected','Desconectado')
-  const denied=(mode:Access['operations'][number])=>!remote||allowed(mode)?undefined:
+  const denied=(mode:Access['operations'][number])=>allowed(mode)?undefined:unconnected?tr('Connect an AI to use this.','Conecte uma IA para usar isto.'):
     insufficientAllowance?tr('Estimated tokens remaining cannot cover the configured output limit.','Os tokens estimados restantes não cobrem o limite de saída.'):live?tr('This operation is outside the authorization.','Esta operação não faz parte da autorização.') : inactiveReason
+  const sendBlocked=remote?(live?!allowed('normal'):!supervised):unconnected
+  const offlineName=noConnection(tr)
   function showConnections(){navigate('settings')}
+  /** Picks a saved connection, or the service to create the first one. */
+  function connectAI(){
+    if(catalog.profiles.length){setPickerError('');setDialog('picker')}
+    else setConnecting(true)
+  }
   function setSync(state:ConnectionSync){
     sync.current=state
     setConnectionSync(state)
@@ -220,6 +235,9 @@ function App(){
     network:tr('The network connection failed.','A conexão de rede falhou.'),
     'campaign-unavailable':tr('This campaign is unavailable or archived.','Esta campanha está indisponível ou arquivada.'),
     'campaign-archived':tr('Restore the campaign before changing the conversation.','Restaure a campanha antes de alterar a conversa.'),
+    example:tr('This example was written in advance. The arrows below the last reply show another version, and the branch in Conversations takes the story another way.',
+      'Este exemplo já veio escrito. As setas abaixo da última resposta mostram outra versão, e a ramificação em Conversas leva a história por outro caminho.'),
+    'connection-required':tr('Connect an AI to get replies.','Conecte uma IA para receber respostas.'),
     'chat-deleted':tr('Chat deleted.','Conversa excluída.'),'session-busy':tr('Wait for the reply to finish and try again.','Espere a resposta terminar e tente de novo.'),
     permission:tr('Provider denied access','Acesso negado pelo provedor'),stale:t.stale,'context-overflow':t.limit
   }
@@ -397,13 +415,30 @@ function App(){
     clearChat(true)
     try {if(await refresh(branch)&&!keep)setText('')}catch(e){report(e)}
   }
-  /** After a chat is deleted: moves on from it when it is the one on screen. The app always has a chat open. */
+  /** Leaves the chat page empty, with a way to start. */
+  function showEmpty(){
+    refreshSequence.current++
+    setChats([]);setView(undefined);setViewStatus('ready')
+    localStorage.removeItem('branch')
+  }
+  const [preparing,setPreparing]=useState(false)
+  async function openExample(){
+    if(preparing)return
+    setPreparing(true);setMessage('')
+    try{
+      navigate('chat')
+      await change(await createExample(language),false,false,false)
+      setMessage('example')
+    }catch(e){report(e)}finally{setPreparing(false)}
+  }
+  /** After a chat is deleted: moves on from it when it is the one on screen. */
   async function chatDeleted(session:string){
     const items=await api<ChatItem[]>('chats')
     if(view?.session?.id!==session){setChats(items);return}
     memoryDirty.current=false;noteDirty.current=false
     clearChat(false)
-    await refresh(items[0]?.branch??(await api<{branch:string}>('chats',{key:key(),title:t.title,sample:true})).branch)
+    if(items[0])await refresh(items[0].branch)
+    else showEmpty()
   }
   async function deleteChat({session,title}:ChatItem){
     try{
@@ -423,6 +458,7 @@ function App(){
   useEffect(()=>{
     void (async()=>{
       await pair()
+      if((await api<{scripted:boolean}>('replies')).scripted)markScriptedReplies()
       await loadWorkspace()
       applyCatalog(await api<Catalog>('connections'))
       await refreshAccess()
@@ -431,7 +467,9 @@ function App(){
       const saved=localStorage.getItem('branch')
       const selected=items.find(c=>c.branch===saved)??items[0]
       if(selected) await refresh(selected.branch)
-      else await create(t.title,true)
+      else if(scriptedReplies())await create(t.title,true)
+      else showEmpty()
+      setStarted(true)
     })().catch(()=>setBlocked(true))
   },[])
   useEffect(()=>{document.documentElement.lang=language;localStorage.setItem('locale',language)},[language])
@@ -593,6 +631,8 @@ function App(){
   async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true,turn?:GroupTurn){
     if(!view||missingModel||view.presetStatus?.available===false||generationLocked||sync.current!=='ready'||presetWorkNow.current!=='idle'||controller.current||
       (mode==='normal'&&!body.trim()&&!retryTurn&&!approved&&!turn))return
+    // The text stays in the box; the button above it is the next step.
+    if(unconnected){setMessage('');requestAnimationFrame(()=>connectButton.current?.focus());return}
     if(remote&&!approved&&!live){if(supervised&&mode==='normal')await prepare(retryTurn,turn);return}
     if(!approved&&live&&!allowed(resume?'resume':mode))return
     if(mode==='continue'&&!resume&&!completeTrackers&&continuationBlocked)return
@@ -840,17 +880,17 @@ function App(){
     return ({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]
   }
   if(blocked)return <main className="blocked"><Brand/><h1>Obsidian Tavern</h1><p>{t.blocked}</p></main>
-  if(!view)return <main className="blocked" aria-busy="true"><Brand/>Obsidian Tavern</main>
-  const messages=view.history
-  const persona=view.persona
+  if(!started)return <main className="blocked" aria-busy="true"><Brand/>Obsidian Tavern</main>
+  const messages=view?.history??[]
+  const persona=view?.persona
   const userName=persona?.name??t.me
   const userAvatar=persona?.avatar?<img className="avatarImage" src={assetUrl(persona.avatar)} alt=""/>:(persona?[...persona.name][0]:persona===null?'•':'R')
   const draftLabel=persona?tr('Draft as ','Rascunho como ')+persona.name:persona===null?tr('Draft a message','Rascunhar mensagem'):t.draft
-  const character=view.character
+  const character=view?.character
   const speaker=character?.name??'Mira'
-  const managedOpening=view.session?.configuration.opening!=='original'&&!!view.session
-  const greeting=managedOpening?view.session?.openingText:character?.firstMessage??t.greet
-  const openingSpeaker=view.session?.openingSpeaker
+  const managedOpening=view?.session?.configuration.opening!=='original'&&!!view?.session
+  const greeting=managedOpening?view?.session?.openingText:character?.firstMessage??t.greet
+  const openingSpeaker=view?.session?.openingSpeaker
   const portrait=character?.avatar?<img className="avatarImage" src={assetUrl(character.avatar)} alt=""/>:<Icon name="anchor"/>
   const voice=round?.voice
   const showIntro=!messages.length&&!pending&&!preview
@@ -894,7 +934,7 @@ function App(){
       if(navigate('chat'))await change(result.branch)
     }catch(error){report(error)}
   }
-  const preferred=catalog.profiles.find(p=>p.id===view.session?.provider)
+  const preferred=catalog.profiles.find(p=>p.id===view?.session?.provider)
   function clearSelectionContext(){
     connectionRevision.current++
     inspectedDraft.current=undefined
@@ -1092,7 +1132,7 @@ function App(){
     setDialog('presets')
   }
   const searchTitle=tr('Search library','Buscar na biblioteca')
-  const searchBlocked=profileSwitchBlocked||connectionSync!=='ready'||viewStatus==='loading'||!!view.candidate
+  const searchBlocked=profileSwitchBlocked||connectionSync!=='ready'||viewStatus==='loading'||!!view?.candidate
   function showSearch(trigger:HTMLButtonElement){
     if(searchBlocked||dialog)return
     searchTrigger.current=trigger
@@ -1191,7 +1231,7 @@ function App(){
     route==='lorebooks'?<Suspense fallback={<p role="status">{tr('Loading lorebooks…','Carregando estúdio de livros de mundo…')}</p>}>
       <LorebookStudio t={tr} toolbar={<>{navigationControls}{viewControls}</>} canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}
         sessionSaved={async id=>{
-          if(view.session?.id!==id)return
+          if(view?.session?.id!==id)return
           const updated=await refresh(view.guard.branch)
           if(updated)acceptConfigurationView(updated)
         }}/></Suspense>:
@@ -1205,6 +1245,9 @@ function App(){
       campaignId={route==='home'?undefined:campaignId} setCampaign={openCampaign} onResume={(id,branch)=>void resumeSession(id,branch)}
       current={current?{title:current.title,messages:messages.length}:undefined} onQuickResume={backToChat}
       onQuickNew={openNew} onDeleted={chatDeleted} dirtyChanged={dirtyChanged} canLeave={canLeaveLibrary}/>:
+    !view?<EmptyChat t={tr} toolbar={navigationControls} controls={viewControls} connected={!unconnected} busy={preparing||locked}
+      message={message&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard} onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
+      onCharacter={()=>navigate('characters')} onExample={()=>void openExample()} onConnect={connectAI}/>:
     <main className="workspace">
       <header className="tavernHeader">{navigationControls}
         <h1 className="truncate">{current?.title}</h1>
@@ -1213,15 +1256,15 @@ function App(){
         {viewControls}
       </header>
       {!prefs.focus&&<nav className="tavernToolStrip" aria-label={t.tavernTools}>
-        <button type="button" className="modePill" data-connected={!!live&&!connectionError} disabled={reviewing||selectingProfile}
-          title={profile&&profile.name+' · '+profile.model} onClick={showConnections}><i/><span className="truncate">{connectionLabel}</span></button>
+        {!unconnected&&<button type="button" className="modePill" data-connected={!!live&&!connectionError} disabled={reviewing||selectingProfile}
+          title={profile&&profile.name+' · '+profile.model} onClick={showConnections}><i/><span className="truncate">{connectionLabel}</span></button>}
         <button ref={pickerTrigger} type="button" className="toolButton quickProfileTrigger"
           disabled={profileSwitchBlocked} aria-haspopup="dialog" aria-expanded={dialog==='picker'}
-          aria-label={t.quickPicker+': '+(profile?profile.name:t.online)+(profile?' · '+(profile.model||tr('No model ID','Sem ID do modelo')):'')}
-          title={(profile?profile.name:t.online)+(profile?' · '+(profile.model||tr('No model ID','Sem ID do modelo')):'')}
+          aria-label={t.quickPicker+': '+(profile?profile.name:offlineName)+(profile?' · '+(profile.model||tr('No model ID','Sem ID do modelo')):'')}
+          title={(profile?profile.name:offlineName)+(profile?' · '+(profile.model||tr('No model ID','Sem ID do modelo')):'')}
           onClick={()=>{setPickerError('');setDialog('picker')}}>
           <Icon name="globe"/>
-          <span className="quickProfileName truncate">{profile?profile.name:t.online}</span>
+          <span className="quickProfileName truncate">{profile?profile.name:offlineName}</span>
           {profile&&<span className="quickProfileModel truncate">{profile.model||tr('No model ID','Sem ID do modelo')}</span>}
         </button>
         <button type="button" className="toolButton" disabled={searchBlocked} aria-haspopup="dialog"
@@ -1274,8 +1317,8 @@ function App(){
             'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}
           {greeting&&!view.openingIssue&&<article className="row" data-message="opening"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:view.group&&openingSpeaker?[...openingSpeaker.name][0]:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
             <h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3><NarrativeText text={greeting}/>
-            {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
-              <button disabled={generationLocked} onClick={()=>remote?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}
+            {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
+              <button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}
           </div></article>}
           {historyRows}
           {view.candidate&&!run&&<section className="candidate">
@@ -1344,7 +1387,7 @@ function App(){
           </div>
         </details>}
         {!run&&view.retryTurn&&<button className="outline" type="button" disabled={generationLocked||!!text.trim()||
-          view.presetStatus?.available===false||(remote&&(live?!allowed('normal'):!supervised))}
+          view.presetStatus?.available===false||sendBlocked}
           onClick={()=>void send('normal','',undefined,undefined,view.retryTurn)}>
           {tr('Retry response to last message','Tentar responder à última mensagem novamente')}</button>}
         {view.presetStatus?.available===false&&<p role="alert" className="notice">{tr('The pinned preset is unavailable. Select a valid session preset before generating.','O preset fixado está indisponível. Selecione um preset válido para a sessão antes de gerar.')}</p>}
@@ -1356,9 +1399,11 @@ function App(){
         </div>}
         {missingModel&&<p className="notice">{tr('Save a model ID in API Connections to use this profile.','Salve um ID de modelo em Conexões de API para usar este perfil.')}</p>}
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
+        {unconnected&&!archived&&message!=='example'&&<div className="notice connectNotice"><span>{tr('No AI connected. Connect one to get replies.','Nenhuma IA conectada. Conecte uma para receber respostas.')}</span>
+          <button ref={connectButton} type="button" className="primary" onClick={connectAI}>{tr('Connect an AI','Conectar uma IA')}</button></div>}
         {view.group&&<GroupBar group={view.group} round={run?round?.next??[]:undefined} t={tr}
           blocked={generationLocked||!!chain||!!review||!!view.candidate||missingModel||view.presetStatus?.available===false||
-            remote&&(live?!allowed('normal'):!supervised)}
+            sendBlocked}
           onContinue={()=>void send('normal','',undefined,undefined,undefined,undefined,{speaker:view.group!.waiting[0]!})}
           onAsk={speaker=>void send('normal','',undefined,undefined,undefined,undefined,{speaker,alone:true})}/>}
         <div className="composer">
@@ -1386,10 +1431,10 @@ function App(){
               void api('cancel',{attempt:run}).catch(()=>current?.abort())
             }}><Icon name="stop"/>{t.stop}</button>:
               <button className="primary" disabled={generationLocked||missingModel||view.presetStatus?.available===false||!text.trim()||
-                remote&&(live?!allowed('normal'):!supervised)} onClick={()=>void send()}>{!live&&supervised?tr('Review prompt','Revisar prompt'):t.send}<Icon name="send"/></button>}
+                sendBlocked&&!unconnected} onClick={()=>void send()}>{!live&&supervised?tr('Review prompt','Revisar prompt'):t.send}<Icon name="send"/></button>}
           </div>
         </div>
-        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:t.online}</span><span id="composer-shortcuts">{!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
+        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:offlineName}</span><span id="composer-shortcuts">{!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
       </footer>
     </main>}
     </div>
@@ -1399,6 +1444,8 @@ function App(){
         <button ref={detailsClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
       {route==='chat'&&settings}
+      {route==='engine'&&<EngineDetails context={engineContext} tr={tr}/>}
+      {view&&<>
       {route==='chat'&&view.session&&detailsDrawer&&
         <GroupPanel key={'group-'+view.session.id} session={view.session.id} configuration={view.session.configuration.id}
           group={view.group} alone={view.session.configuration.characterRevision&&character?
@@ -1422,22 +1469,24 @@ function App(){
         </Suspense>:
         <p role="status">{viewStatus==='loading'?tr('Loading scene...','Carregando cena...'):
           tr('Scene unavailable. Reopen the conversation.','Cena indisponível. Reabra a conversa.')}</p>)}
-      {route==='engine'?<EngineDetails context={engineContext} tr={tr}/>:
-        <SessionDetails tr={tr} view={view} chronicle={current?.title} branch={current?(branchName(current)||t.main):undefined}
-          messageCount={messages.length} choices={choices} index={index} generationLabel={profile?connectionLabel:t.online}
+      {route!=='engine'&&<SessionDetails tr={tr} view={view} chronicle={current?.title} branch={current?(branchName(current)||t.main):undefined}
+          messageCount={messages.length} choices={choices} index={index} generationLabel={profile?connectionLabel:offlineName}
           archived={archived} locked={locked} useForNewChats={()=>void saveRoleplayDefault(view.guard.branch)}
           defaultName={roleplayDefault?.name} clearDefault={()=>void saveRoleplayDefault(null)}
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
           usePreferred={id=>void selectConnection(id)} profile={profile}/>}
       {route==='chat'&&<ChatExport key={view.guard.branch} t={tr} branch={view.guard.branch} title={current?.title??''} empty={!messages.length&&!view.character}/>}
+      </>}
     </aside>
     {prefs.welcome==='pending'&&<Welcome t={tr} language={language} setLanguage={setLanguage}
       skip={()=>update('welcome','done')}
       choose={path=>{update('welcome','done');if(path==='import'){setStartMigration(true);navigate('characters')}
-        else if(path==='backup'){if(navigate('settings'))setSettingsSection('backup')}else navigate('chat')}}
+        else if(path==='backup'){if(navigate('settings'))setSettingsSection('backup')}else void openExample()}}
       connect={provider=>{update('welcome','done');setStartProvider(provider);navigate('settings')}}/>}
+    {connecting&&<Welcome t={tr} language={language} setLanguage={setLanguage} providersOnly skip={()=>setConnecting(false)} choose={()=>setConnecting(false)}
+      connect={provider=>{setConnecting(false);setStartProvider(provider);navigate('settings')}}/>}
     {dialog==='search'&&<Suspense fallback={<p role="status">{tr('Loading search…','Carregando busca…')}</p>}>
-      <LibrarySearch t={tr} language={language} branch={view.guard.branch} session={view.session?.id} close={dismissSearch} choose={chooseSearch}/>
+      <LibrarySearch t={tr} language={language} branch={view?.guard.branch??'none'} session={view?.session?.id} close={dismissSearch} choose={chooseSearch}/>
     </Suspense>}
     {dialog==='new'&&<Modal title={t.newChat} close={close}><form onSubmit={e=>{e.preventDefault();void create(title,false,presetFree).catch(report)}}>
       <label>{t.name}<input required autoFocus maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>
@@ -1452,14 +1501,14 @@ function App(){
       <pre className="rawReply" dir="auto">{raw}</pre>
       <button className="outline" type="button" onClick={close}>{t.close}</button>
     </Modal>}
-    {dialog==='prompt'&&inspection&&<Modal title={t.inspect} close={close} workspace>
+    {dialog==='prompt'&&inspection&&view&&<Modal title={t.inspect} close={close} workspace>
       <Suspense fallback={<p role="status">{tr('Loading Prompt Inspector…','Carregando o inspetor de prompt…')}</p>}>
         <InspectorPro memoryCatalog={prefs.memoryCatalog===true} memoryShadow={prefs.memoryShadow===true} inspection={inspection} review={review} view={view} text={text} t={tr} last={lastPlan}
           close={close} compile={mode=>void inspectOperation(mode)} activate={mode=>void inspectOperation(mode,true)}
           authorize={()=>{if(review)void send('normal',reviewTurn.current?'':text,review,undefined,undefined,undefined,reviewTurn.current)}} busy={reviewing} locked={locked} problem={inspectorProblem} initialAttempt={initialAttempt}/>
       </Suspense>
     </Modal>}
-    {dialog==='presets'&&route==='chat'&&<Modal title={tr('Quick presets and modules','Presets e módulos rápidos')}
+    {dialog==='presets'&&route==='chat'&&view&&<Modal title={tr('Quick presets and modules','Presets e módulos rápidos')}
       busy={presetWork==='writing'} close={closePresets} className="quickPresetsDialog">
       <Suspense fallback={<p role="status">{tr('Loading presets…','Carregando presets…')}</p>}>
         <QuickPresets view={view} t={tr} busy={presetWork==='writing'} unverified={presetWork==='unverified'}
@@ -1470,7 +1519,7 @@ function App(){
           }}/>
       </Suspense>
     </Modal>}
-    {dialog==='generation'&&route==='chat'&&<Modal title={generationTitle} busy={selectingProfile} close={close}>
+    {dialog==='generation'&&route==='chat'&&view&&<Modal title={generationTitle} busy={selectingProfile} close={close}>
       <Suspense fallback={<p role="status">{tr('Loading parameters…','Carregando parâmetros…')}</p>}>
       <QuickGeneration base={parameterEdit?.base} view={view} t={tr} busy={selectingProfile}
         locked={connectionSync!=='ready'||!!parameterEdit?.stale}
@@ -1484,7 +1533,7 @@ function App(){
       <QuickConnectionPicker
         catalog={catalog}
         connectionLabel={connectionLabel}
-        connectionNote={connectionSync!=='ready'?'':!remote?t.offline:connectionError?connectionError:live?'':inactiveReason}
+        connectionNote={connectionSync!=='ready'?'':unconnected?tr('Connect an AI to get replies.','Conecte uma IA para receber respostas.'):!remote?t.offline:connectionError?connectionError:live?'':inactiveReason}
         connected={!!live&&!connectionError}
         selecting={selectingProfile}
         error={selectionNotice}
@@ -1492,7 +1541,7 @@ function App(){
         verified={connectionSync==='ready'}
         selectionKnown={connectionSync!=='unverified'}
         t={tr}
-        demoLabel={t.online}
+        demoLabel={offlineName}
         onSelect={id=>{void selectConnection(id,true)}}
         onManage={()=>{setDialog(null);setPickerError('');showConnections()}}
         onClose={close}

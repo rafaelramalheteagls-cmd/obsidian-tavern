@@ -1,4 +1,5 @@
-import type {CharacterFields} from '@tavern/contracts'
+import type {CharacterCard,CharacterEditor as EditorData,CharacterFields} from '@tavern/contracts'
+import {api,uploadCharacterAsset} from './api.ts'
 import ilsaAvatar from './starter-art/ilsa-avatar.webp'
 import ilsaCover from './starter-art/ilsa-cover.webp'
 import okaforAvatar from './starter-art/okafor-avatar.webp'
@@ -80,4 +81,33 @@ export function starterFields(starter:Starter,language:string):{fields:Character
     firstMessage:text.firstMessage,alternateGreetings:[],exampleDialogue:text.exampleDialogue,systemPrompt:'',postHistoryInstructions:'',
     creatorNotes:text.pitch,privateNotes:'',creator:'Obsidian Tavern',characterVersion:'1',lorebook:null,extensions:{},avatar:null,cover:null
   }}
+}
+/** Copies a starter's pictures into the library. A failed copy leaves that picture out and never blocks the chat. */
+async function starterArt({art}:Starter){
+  const copy=async(url:string)=>{
+    try{
+      const response=await fetch(url)
+      return response.ok?(await uploadCharacterAsset(new File([await response.blob()],'starter.webp'))).id:null
+    }catch{return null}
+  }
+  // One at a time: the host normalizes a single image at once.
+  return {avatar:await copy(art.avatar),cover:await copy(art.cover)}
+}
+export const addedStarter=(starter:Starter,language:string,characters:readonly CharacterCard[])=>
+  characters.find(item=>!item.archived&&item.name===(language==='pt-BR'?starter.pt:starter.en).name)
+/** Puts a starter in the library and returns its id. One already there is reused, so pressing twice never makes duplicates. */
+export async function addStarter(starter:Starter,language:string,characters:readonly CharacterCard[]){
+  const added=addedStarter(starter,language,characters)
+  if(!added){
+    const {fields,tags}=starterFields(starter,language)
+    return (await api<EditorData>('characters',{fields:{...fields,...await starterArt(starter)},tags,collections:[]})).character.id
+  }
+  if(added.number===1&&!added.avatar&&!added.cover){
+    // Added before starters had pictures and never edited since: fill them in as a new revision.
+    const {character,revision}=await api<EditorData>('characters/'+added.id)
+    const art=await starterArt(starter)
+    if(revision.fields.creator==='Obsidian Tavern'&&(art.avatar||art.cover))await api('characters',{id:character.id,expectedRevision:revision.id,
+      fields:{...revision.fields,...art},tags:character.tags,collections:character.collections})
+  }
+  return added.id
 }

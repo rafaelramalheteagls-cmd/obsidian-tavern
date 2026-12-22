@@ -53,7 +53,7 @@ export function DescribeCharacter({t,language,connection,onConnect,idea,setIdea,
       </div>
       {writing&&<p role="status">{t('The AI is writing the character. This can take a minute.','A IA está escrevendo o personagem. Pode levar um minuto.')}</p>}
     </form>:<>
-      <p>{t('This needs a connected AI; the offline demo cannot write characters.','Isto precisa de uma IA conectada; a demonstração offline não escreve personagens.')}</p>
+      <p>{t('This needs a connected AI.','Isto precisa de uma IA conectada.')}</p>
       <button className="primary" onClick={onConnect}>{t('Connect an AI','Conectar uma IA')}</button>
     </>}
     {error&&<p className="notice" role="alert">{error}</p>}

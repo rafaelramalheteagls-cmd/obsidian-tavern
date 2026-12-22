@@ -60,7 +60,7 @@ test('deletes chats from the list and from campaigns after a confirmation · '+l
     await expect(page.locator('footer textarea')).toHaveValue('')
     await expect(page.getByRole('status').filter({hasText:t('Chat deleted.','Conversa excluída.')})).toBeVisible()
 
-    // The last one, from its campaign: a new chat takes its place.
+    // The last one, from its campaign: nothing takes its place.
     await page.evaluate(()=>{location.hash='chronicles'})
     await page.getByRole('button',{name:t('Open campaign','Abrir campanha')}).first().click()
     const session=page.locator('.sessionCard').filter({hasText:'Last lantern'})
@@ -69,11 +69,10 @@ test('deletes chats from the list and from campaigns after a confirmation · '+l
     await session.getByRole('button',{name:t('Delete session','Excluir sessão')+' Last lantern'}).click()
     await expect(session).toHaveCount(0)
     await expect(page.getByText(t('Chat deleted.','Conversa excluída.'))).toBeVisible()
-    await expect(page.locator('.sessionCard')).toHaveCount(1)
-    await page.reload()
+    await expect(page.locator('.sessionCard')).toHaveCount(0)
     await page.evaluate(()=>{location.hash='chat'})
-    await expect(page.locator('footer textarea')).toBeVisible()
-    expect(Object.keys(repo.read().sessions)).toHaveLength(1)
+    await expect(page.getByRole('heading',{name:t('No chats yet','Nenhuma conversa ainda')})).toBeVisible()
+    expect(Object.keys(repo.read().sessions)).toHaveLength(0)
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
     expect(errors).toEqual([])
   }finally{await host.close()}

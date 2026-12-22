@@ -1,5 +1,7 @@
 import {expect,test} from 'vitest'
 import {MemoryRepository} from '@tavern/database'
+import {readFileSync} from 'node:fs'
+import {UnconnectedGateway} from '@tavern/provider-gateway'
 import {nodeTransport} from '@tavern/provider-gateway/node'
 import type {View} from '@tavern/contracts'
 import {createHost,type HostSession} from './src/host.ts'
@@ -78,4 +80,32 @@ test('after a restart a new owner sees the pending reply from before, and a live
     expect((await call(after,other,'GET','/chats/'+branch) as View).candidate).toBeUndefined()
     expect((await call(after,owner,'GET','/chats/'+branch) as View).candidate?.attempt).toBe(attempt)
   }finally{await after.close()}
+})
+
+test('with no AI connected the host refuses to generate and leaves the chat as it was',async()=>{
+  const repo=new MemoryRepository()
+  const host=createHost(repo,{transport:nodeTransport,regex:sandbox},{gateway:new UnconnectedGateway()})
+  const owner=host.pair('owner-a')
+  const call=(method:'GET'|'POST',path:string,body?:unknown)=>host.dispatch({method,path,session:()=>owner,body})
+  try{
+    expect(await call('GET','/replies')).toEqual({scripted:false})
+    const {branch}=await call('POST','/chats',{key:'new',title:'Fixture'}) as {branch:string}
+    const view=await call('GET','/chats/'+branch) as View,before=structuredClone(repo.read())
+    for(const mode of ['normal','impersonate']){
+      const {events,channel}=sink()
+      await expect(host.dispatch({method:'POST',path:'/generate',session:()=>owner,open:()=>channel,
+        body:{key:crypto.randomUUID(),mode,text:mode==='normal'?'Hello there.':'',guard:view.guard}})).rejects.toThrow('connection-required')
+      expect(events).toEqual([])
+    }
+    expect(repo.read()).toEqual(before)
+  }finally{await host.close()}
+})
+
+test('the installed apps never answer with scripted replies; only the practice commands do',()=>{
+  const source=(path:string)=>readFileSync(new URL(path,import.meta.url),'utf8')
+  for(const entry of ['./src/desktop.ts','../android/src/worker/host-worker.ts']){
+    expect(source(entry)).toContain('new UnconnectedGateway()')
+    expect(source(entry)).not.toContain('FakeGateway')
+  }
+  expect(source('./src/main.ts')).toContain('practice||phaseThree?new FakeGateway():new UnconnectedGateway()')
 })

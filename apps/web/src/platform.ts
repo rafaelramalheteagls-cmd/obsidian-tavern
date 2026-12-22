@@ -4,6 +4,12 @@
  */
 export const phoneApp=()=>document.documentElement.dataset.platform==='android'
 
+/** True only in tests and the practice commands, where scripted replies stand in for an AI. Set once, before the first page. */
+export const scriptedReplies=()=>document.documentElement.dataset.replies==='scripted'
+export const markScriptedReplies=()=>{document.documentElement.dataset.replies='scripted'}
+/** What the app calls having no connection selected. */
+export const noConnection=(t:(en:string,pt:string)=>string)=>scriptedReplies()?t('Offline demo','Demonstração offline'):t('No AI connected','Sem IA conectada')
+
 declare global{
   /** Set by the Android app, whose WebView has no downloads: asks where to save and writes the file. False when the owner cancels. */
   var tavernSaveFile:((file:Blob,name:string)=>Promise<boolean>)|undefined
