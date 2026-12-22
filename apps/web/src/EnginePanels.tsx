@@ -1,4 +1,5 @@
 import {useLayoutEffect,useRef,useState} from 'react'
+import {offNotes} from './presetImport.ts'
 import {engineModes,engineStrategies,type EngineBinding,type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,
   type EnginePreview,type EngineTarget} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -38,6 +39,7 @@ export function engineError(error:unknown,t:Translator){
 export function ImportReview({preview,name,setName,confirm,t,busy}:{
   preview:EngineImport;name:string;setName:(v:string)=>void;confirm:()=>void;t:Translator;busy:boolean
 }){
+  const notes=offNotes(preview.off,t)
   const warning=t('Imported settings, macros, regex scripts and HTML stay inactive. Provider profiles are untouched.',
     'Configurações, macros, scripts regex e HTML importados ficam inativos. Os perfis de provedores são preservados.')
   return <section className="panel engineImport" aria-label={t('Import preview','Prévia da importação')}>
@@ -52,6 +54,8 @@ export function ImportReview({preview,name,setName,confirm,t,busy}:{
     <p>{t('Order scopes','Escopos de ordem')} · {preview.orders.map(order=>order.id+' ('+order.enabled+'/'+order.total+')').join(' · ')}</p>
     <p>{t('Macro vocabulary','Vocabulário de macros')} · {preview.macros.join(', ')||'—'}</p>
     <p className="notice">{warning} {preview.scripts} {t('regex scripts preserved as data.','scripts regex preservados como dados.')}</p>
+    {notes.length>0&&<div className="notice" role="status"><p>{t('To keep replies working, these parts stay saved but switched off:','Para as respostas funcionarem, estas partes ficam salvas, mas desligadas:')}</p>
+      <ul>{notes.map(note=><li key={note}>{note}</li>)}</ul></div>}
     {preview.warnings.includes('private-material-filtered')&&<p role="status">{t('Private or credential-like content was filtered.','Conteúdo privado ou semelhante a credenciais foi filtrado.')}</p>}
     <div className="engineSupplement">
       <details><summary>{t('Generation settings','Configurações de geração')}</summary><dl>

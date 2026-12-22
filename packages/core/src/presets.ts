@@ -45,7 +45,7 @@ export type PresetDecision={
   readonly reason:'included'|'disabled'|'separator'|'mode'|'output-mode'|'conflict'|'dependency';readonly rule?:string
 }
 export type ImportProvenance={
-  readonly dialect:'obsidian-st';readonly version:string;readonly sha256:string;readonly warnings:readonly string[]
+  readonly dialect:'obsidian-st'|'sillytavern';readonly version:string;readonly sha256:string;readonly warnings:readonly string[]
 }
 export type Preset={readonly id:string;readonly name:string;readonly revision:string;readonly archived?:boolean;readonly deleted?:true}
 export type PresetRevision={

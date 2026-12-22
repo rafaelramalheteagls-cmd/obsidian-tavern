@@ -17,7 +17,7 @@ After setup, use **Start Tavern.cmd** or the last command above. Tavern opens a 
 
 ## Import, edit and bind
 
-1. Open **Preset editor → Preset Library**. Choose **Import Obsidian preset**, select the original JSON and review its SHA-256, two order scopes, source inventory and warnings. **Confirm import** saves revision 1. Import keeps any provider or live authorization settings in their current state.
+1. Open **Preset editor → Preset Library**. Choose **Import preset (SillyTavern or Obsidian)**, select the original JSON and review its SHA-256, two order scopes, source inventory and warnings. **Confirm import** saves revision 1. Import keeps any provider or live authorization settings in their current state.
 2. Use **Selected revision** and **Order scope** to choose the version and ordered entry list. Use **Quick Configuration** to enable verified groups of options in that scope. **Module Manager** edits the same draft and lets you find modules by category or name, reorder scope entries and expand a long template. **Advanced Protocols** exposes placement and trigger settings and prompts for acknowledgment before changing protected protocol properties.
 3. Select **Save Revision** when ready. A saved historical revision is read-only. Restoring a historical version creates another revision. Saving alone leaves existing session bindings pinned.
 4. Use **Manage bindings** to bind the selected saved revision and scope. A campaign default applies to new sessions. Choose **Session** to bind an existing session explicitly. Open **Campaigns** to create or resume a session and review its pinned configuration.

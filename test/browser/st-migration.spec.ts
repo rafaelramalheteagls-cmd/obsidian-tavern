@@ -54,6 +54,32 @@ const backup={personas:{'fern.png':'Fern','rain.png':'Rain'},default_persona:'ra
     'rain.png':{description:'A mage.',position:9}}}
 const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')
 
+for(const pt of [false,true])test('imports presets with their regex rules and says what stays off '+(pt?'PT-BR':'EN'),async({page})=>{
+  if(pt)await usePortuguese(page)
+  await open(page,pt)
+  const root=join(mkdtempSync(join(tmpdir(),'tavern-st-')),'default-user')
+  mkdirSync(join(root,'OpenAI Settings'),{recursive:true})
+  const rule={id:'a',scriptName:'Hide',findRegex:'/x/g',replaceString:'',trimStrings:[],placement:[2],disabled:false,markdownOnly:true,promptOnly:false,substituteRegex:0}
+  writeFileSync(join(root,'settings.json'),JSON.stringify({api_server:'PRIVATE-SERVER',extension_settings:{regex:[rule]}}))
+  writeFileSync(join(root,'OpenAI Settings/Harbor.json'),JSON.stringify({temperature:1,prompts:[
+    {identifier:'main',name:'Main',content:'Write.'},{identifier:'dice',name:'Dice',content:'{{random::a::b}}'}],
+    prompt_order:[{character_id:100001,order:[{identifier:'main',enabled:true},{identifier:'dice',enabled:true}]}],
+    extensions:{regex_scripts:[{...rule,promptOnly:true}]}}))
+  const panel=page.getByRole('region',{name:pt?'Importar do SillyTavern':'Import from SillyTavern'})
+  const submit=panel.getByRole('button',{name:pt?'Importar 1 arquivos':'Import 1 files'})
+  await panel.locator('input[type=file]').setInputFiles(root)
+  const sent=page.waitForRequest(req=>req.url().endsWith('/engine/import/sillytavern'))
+  await submit.click()
+  expect((await sent).postData()).not.toContain('PRIVATE-SERVER')
+  await expect(panel.locator('.stLog li')).toContainText(pt?'2 regras de regex · 1 prompt desligado (Dice), com macros ainda não suportadas: random':
+    '2 regex rules · 1 prompt switched off (Dice), using macros not supported yet: random')
+  await panel.screenshot({path:shots+(pt?'presets-pt':'presets-en')+'.png'})
+  await expect(submit).toBeEnabled()
+  await submit.click()
+  await expect(panel.locator('.stLog li')).toContainText(pt?'Já está na biblioteca':'Already in the library')
+  expect(Object.values(repo.readPresets().presets).map(preset=>preset.name)).toEqual(['Harbor'])
+})
+
 test('selects one persona and a matching image from an official backup',async({page})=>{
   await openWorkspaceNavigation(page)
   await page.getByRole('link',{name:'Personas',exact:true}).click()

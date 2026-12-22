@@ -99,6 +99,8 @@ Only the character that started the chat has an opening greeting. Not available 
 
 **Details → Author's note** holds a short direction (up to 4,000 characters) that goes with every reply of one chat, in all its branches. **Messages after the note** sets its place: with 4, it goes before the last 4 messages; with 0, after the last one. `{{user}}` and `{{char}}` become the names in use. **Use this note** turns it off without deleting it. Closing the details saves the note; to remove it, empty it and choose **Remove note**. Drafts of your own message do not receive it. The note is never cut to fit: if the context is too small, the app says so before sending.
 
+**Presets.** The SillyTavern folder import also brings the chat presets (`OpenAI Settings`) with their regex rules and your global rules. A single file can be imported in the Preset editor. Nothing changes in your chats until you choose a preset. Parts this app cannot send yet, such as `{{random}}` or regex rules that change the prompt, are saved switched off, and the result lists them. Temperature and other generation values are not applied.
+
 Importing a SillyTavern chat brings its note. Notes set to appear every few messages, or outside the chat, are placed inside the chat for every reply, and the import says so.
 
 ## Lorebook filters
