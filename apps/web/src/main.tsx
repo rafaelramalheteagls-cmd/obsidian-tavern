@@ -27,6 +27,7 @@ import {applied,classicSurfaces,paletteStyle} from './appearance.ts'
 import {campaignTitle} from './campaign-title.ts'
 import {Modal} from './Modal.tsx'
 import {Welcome} from './Welcome.tsx'
+import {ChatExport} from './ChatExport.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
 import './palette.css'
 
@@ -82,6 +83,8 @@ function App(){
   const navClose=useRef<HTMLButtonElement>(null)
   const detailsClose=useRef<HTMLButtonElement>(null)
   const drawerTrigger=useRef<HTMLButtonElement|null>(null)
+  /** A message from the search that the feed must show next; null is the opening greeting. */
+  const jumpTo=useRef<string|null|undefined>(undefined)
   const chatScroll=useRef<{branch:string;top:number;follow:boolean}|null>(null)
   const [catalog,setCatalog]=useState<Catalog>({selected:'demo',profiles:[]})
   const selectedProfile=useRef(catalog.selected)
@@ -424,6 +427,18 @@ function App(){
   }
   useLayoutEffect(fitComposer,[text,route])
   function restoreFeed(el:HTMLDivElement,branch:string){
+    if(jumpTo.current!==undefined){
+      const row=el.querySelector<HTMLElement>('[data-message="'+CSS.escape(jumpTo.current??'opening')+'"]')
+      if(row){
+        jumpTo.current=undefined
+        el.scrollTop+=row.getBoundingClientRect().top-el.getBoundingClientRect().top-16
+        chatScroll.current={branch,top:el.scrollTop,follow:false}
+        row.classList.add('found')
+        row.addEventListener('animationend',()=>row.classList.remove('found'),{once:true})
+        requestAnimationFrame(()=>{row.tabIndex=-1;row.focus({preventScroll:true})})
+        return
+      }
+    }
     const saved=chatScroll.current
     if(saved?.branch!==branch||saved.follow){
       el.scrollTop=el.scrollHeight
@@ -724,7 +739,7 @@ function App(){
   const historyRows=useMemo(()=>{
     if(!view||route!=='chat')return null
     const choices=view.alternatives
-    return view.history.map((m,i)=><article className="row" key={m.id}>
+    return view.history.map((m,i)=><article className="row" key={m.id} data-message={m.id}>
       <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
         m.role==='user'?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined}><MessageActions
@@ -1044,8 +1059,12 @@ function App(){
       resumingSearch.current=true
       try{
         const result=await api<{branch:string}>('sessions/resume',{id:target.session,branch:target.branch})
+        jumpTo.current=target.message
         if(result.branch!==target.branch||!await refresh(result.branch))throw Error('stale')
         if(switching)clearChat(false)
+      }catch(error){
+        jumpTo.current=undefined
+        throw error
       }finally{resumingSearch.current=false}
     }
     if(!navigate(target.route,true))return
@@ -1053,6 +1072,7 @@ function App(){
     setSearchTarget(target)
     setDestinationKey(previous=>previous+1)
     setDialog(null)
+    if(target.route==='chat'&&target.message!==undefined)return
     requestAnimationFrame(()=>{
       const heading=document.querySelector<HTMLElement>('.workspaceCenter main>header h1')
       heading?.setAttribute('tabindex','-1')
@@ -1195,7 +1215,7 @@ function App(){
             <h2>{managedOpening?(character?.name??(view.session&&campaignTitle(view.session.campaign,view.session.campaignTitle,tr))??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
           {view.openingIssue&&<p role="status">{tr('The projected opening exceeds 32,000 UTF-16 units. Its original text was kept.',
             'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}
-          {greeting&&!view.openingIssue&&<article className="row"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
+          {greeting&&!view.openingIssue&&<article className="row" data-message="opening"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
             <h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3><NarrativeText text={greeting}/>
             {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
               <button disabled={generationLocked} onClick={()=>remote?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}
@@ -1335,6 +1355,7 @@ function App(){
           defaultName={roleplayDefault?.name} clearDefault={()=>void saveRoleplayDefault(null)}
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
           usePreferred={id=>void selectConnection(id)} profile={profile}/>}
+      {route==='chat'&&<ChatExport key={view.guard.branch} t={tr} branch={view.guard.branch} title={current?.title??''} empty={!messages.length&&!view.character}/>}
     </aside>
     {prefs.welcome==='pending'&&<Welcome t={tr} language={language} setLanguage={setLanguage}
       skip={()=>update('welcome','done')}
@@ -1342,7 +1363,7 @@ function App(){
         else if(path==='backup'){if(navigate('settings'))setSettingsSection('backup')}else navigate('chat')}}
       connect={provider=>{update('welcome','done');setStartProvider(provider);navigate('settings')}}/>}
     {dialog==='search'&&<Suspense fallback={<p role="status">{tr('Loading search…','Carregando busca…')}</p>}>
-      <LibrarySearch t={tr} branch={view.guard.branch} session={view.session?.id} close={dismissSearch} choose={chooseSearch}/>
+      <LibrarySearch t={tr} language={language} branch={view.guard.branch} session={view.session?.id} close={dismissSearch} choose={chooseSearch}/>
     </Suspense>}
     {dialog==='new'&&<Modal title={t.newChat} close={close}><form onSubmit={e=>{e.preventDefault();void create(title,false,presetFree).catch(report)}}>
       <label>{t.name}<input required autoFocus maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>

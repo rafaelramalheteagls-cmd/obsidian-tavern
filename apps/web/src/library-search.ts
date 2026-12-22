@@ -1,4 +1,4 @@
-import type {CharacterLibrary,Chronicles,EngineLibraryItem,PersonaLibrary} from '@tavern/contracts'
+import {foldText as fold,type CharacterLibrary,type Chronicles,type EngineLibraryItem,type PersonaLibrary} from '@tavern/contracts'
 import type {Translator} from './workspace.tsx'
 import {campaignTitle} from './campaign-title.ts'
 
@@ -54,11 +54,6 @@ export function chronicles(data:Chronicles,t:Translator):SearchRow[]{
   return rows
 }
 
-// Remove Latin accents without dropping meaningful marks in other scripts.
-function fold(value:string){
-  return value.normalize('NFD').toLowerCase().replace(/(\p{Script=Latin})\p{M}+/gu,'$1')
-    .replace(/ß/g,'ss').replace(/ς/g,'σ').replace(/\s+/gu,' ').trim()
-}
 const compare=(a:string,b:string)=>a<b?-1:a>b?1:0
 export function prepareRows(items:SearchRow[]){
   const shortIds=new Set<string>()
