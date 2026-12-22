@@ -177,7 +177,7 @@ test('owner chat, local swipes, interrupted recovery, revocation and bilingual e
     await click('More message actions')
     await click('Branch here')
     // Scope the conversation count to the sidebar conversation list (tool strip is a separate nav).
-    await expect(page.locator('.chronicleNav nav button')).toHaveCount(2)
+    await expect(page.locator('.chronicleNav nav .chatRow')).toHaveCount(2)
     await shot(15)
     await openWorkspaceNavigation(page)
     await page.getByRole('combobox').selectOption('pt-BR')

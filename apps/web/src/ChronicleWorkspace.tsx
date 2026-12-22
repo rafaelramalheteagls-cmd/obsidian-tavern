@@ -4,6 +4,7 @@ import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
 import {campaignTitle} from './campaign-title.ts'
 import {Icon} from './icons.tsx'
+import {removeChat} from './removal.ts'
 import type {Translator} from './workspace.tsx'
 
 const empty:Chronicles={campaigns:[],sessions:[],characters:[],personas:[]}
@@ -12,10 +13,10 @@ type CampaignDraft={title:string;description:string;cover:string|null;character:
 type SessionDraft={title:string;campaign:string;characterRevision:string;personaRevision:string;provider:string;opening:string;presetFree?:boolean}
 type Editor={type:'campaign';id?:string}|{type:'session';session?:SessionCard}
 
-export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,setCampaign,onResume,current,onQuickResume,onQuickNew,dirtyChanged,canLeave}:{
+export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,setCampaign,onResume,current,onQuickResume,onQuickNew,onDeleted,dirtyChanged,canLeave}:{
   home?:boolean;toolbar:ReactNode;t:Translator;language:string;catalog:Catalog
   campaignId?:string|undefined;setCampaign:(id?:string)=>void;onResume:(id:string,branch:string)=>void
-  current?:{title:string;messages:number}|undefined;onQuickResume:()=>void;onQuickNew:()=>void
+  current?:{title:string;messages:number}|undefined;onQuickResume:()=>void;onQuickNew:()=>void;onDeleted:(session:string)=>Promise<void>
   dirtyChanged:(dirty:boolean)=>void;canLeave:()=>boolean
 }){
   const [data,setData]=useState(empty)
@@ -285,6 +286,12 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
           {session.branches.map(branch=><button className={branch.id===session.id?'primary':'outline'} key={branch.id} disabled={busy} onClick={()=>onResume(session.id,branch.id)}>
             {branch.id===session.id?t('Resume conversation','Retomar conversa'):t('Open branch','Abrir ramificação')+' · '+branchName(branch.name)}
           </button>)}
+          <button className="outline" type="button" disabled={busy} aria-label={t('Delete session','Excluir sessão')+' '+session.title} onClick={()=>void run(async()=>{
+            if(!await removeChat({session:session.id,title:session.title,branches:session.branches.length},t))return
+            await onDeleted(session.id)
+            await read()
+            setNotice(t('Chat deleted.','Conversa excluída.'))
+          })}>{t('Delete session','Excluir sessão')}</button>
         </div>
       </article>):<p className="libraryEmpty">{campaign.archived?t('No sessions here.','Não há sessões aqui.'):
         t('No sessions yet. Press New session to start the first chat of this campaign.','Ainda não há sessões. Use Nova sessão para começar a primeira conversa desta campanha.')}</p>}</>:

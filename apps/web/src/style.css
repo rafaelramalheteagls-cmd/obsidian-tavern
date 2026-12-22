@@ -256,6 +256,10 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .plannedRoutes{color:#aaa5af;font-size:11px;margin:9px 10px 0}
 .chronicleNav{display:flex;flex-direction:column;flex:1;min-height:0}
 .chronicleNav .eyebrow{margin-top:23px}
+.chatRow{display:flex;align-items:center;gap:2px;margin-bottom:4px}
+.chatRow button{margin-bottom:0}
+.chatRow button:first-child{flex:1;min-width:0}
+.chatRow .chatDelete{flex:none;width:40px;min-height:40px;padding:0;justify-content:center}
 .workspaceDetails{padding:22px 18px 16px;overflow:auto;border-right:0;border-left:1px solid var(--edge)}
 .detailHeading{display:flex;gap:9px;align-items:center;color:var(--gold);margin:0 0 17px}
 .detailHeading h2{font-size:15px;font-weight:600}

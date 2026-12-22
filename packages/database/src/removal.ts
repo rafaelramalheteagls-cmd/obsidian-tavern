@@ -1,5 +1,5 @@
 import type {SqlDatabase} from './sql.ts'
-import {ensure,type Campaign,type Character,type CharacterRevision,type LibraryKind,type LorebookPin,type Persona,type RemovalResult} from '@tavern/core'
+import {ensure,unfiledCampaign,type Attempt,type Branch,type Job,type Memory,type Receipt,type Revision,type Session,type SessionConfiguration,type State,type Campaign,type Character,type CharacterRevision,type LibraryKind,type LorebookPin,type Persona,type RemovalResult} from '@tavern/core'
 import {readRecords} from './library.ts'
 
 // Table and owner field of each kind's revisions.
@@ -59,7 +59,12 @@ export function removeItems(db:SqlDatabase,tables:readonly string[],kind:Library
     }
   }
 
-  // Erase every hidden item that nothing outside the hidden ones still reaches.
+  const kept=eraseUnused(db,tables)
+  return {removed:chosen.size,kept:[...chosen].filter(id=>kept.has(kind+' '+id)).length}
+}
+
+/** Erases every hidden item that nothing outside the hidden ones still reaches. Returns those that stay. */
+function eraseUnused(db:SqlDatabase,tables:readonly string[]){
   const owner=new Map<string,string>()
   for(const each of kindNames){
     const [table,field]=kinds[each]
@@ -87,5 +92,43 @@ export function removeItems(db:SqlDatabase,tables:readonly string[],kind:Library
     const each=item.slice(0,item.indexOf(' ')) as LibraryKind
     db.prepare('DELETE FROM '+(item===each+' '+id?each:kinds[each][0])+' WHERE id=?').run(id)
   }
-  return {removed:chosen.size,kept:[...chosen].filter(id=>kept.has(kind+' '+id)).length}
+  return kept
+}
+
+/**
+ * Erases one chat inside the caller's transaction: its branches, messages, attempts and settings, and the receipts
+ * that would replay them. Other chats share none of these rows.
+ */
+export function removeSession(db:SqlDatabase,tables:readonly string[],session:string){
+  const sessions=readRecords<Session>(db,'sessions')
+  ensure(Object.hasOwn(sessions,session),'invalid-session')
+  const gone=new Set([session])
+  const erase=(table:keyof State,match:(row:never,id:string)=>boolean)=>{
+    for(const [id,row] of Object.entries(readRecords<never>(db,table)))if(match(row,id)){
+      gone.add(id)
+      db.prepare('DELETE FROM '+table+' WHERE id=?').run(id)
+    }
+  }
+  // Parents first: each table is found through the rows already gone.
+  erase('branches',(row:Branch)=>row.story===session)
+  erase('attempts',(row:Attempt)=>{
+    if(!gone.has(row.branch))return false
+    // Its reply would arrive in a chat that no longer exists.
+    ensure(row.status!=='running','session-busy')
+    return true
+  })
+  erase('revisions',(row:Revision)=>row.story===session)
+  erase('snapshots',(_row,id)=>gone.has(id))
+  erase('candidates',(_row,id)=>gone.has(id))
+  erase('jobs',(row:Job)=>gone.has(row.branch))
+  erase('memories',(row:Memory)=>row.sources.some(source=>gone.has(source)))
+  erase('sessionConfigurations',(row:SessionConfiguration)=>row.session===session)
+  erase('sessions',(_row,id)=>id===session)
+  erase('stories',(_row,id)=>id===session)
+  erase('receipts',(row:Receipt,id)=>gone.has(id)||gone.has(row.result))
+  // Without any chat the app starts a new one here, which an archived group would refuse.
+  const unfiled=readRecords<Campaign>(db,'campaigns')[unfiledCampaign]
+  if(unfiled?.archived&&Object.keys(sessions).length===1)
+    db.prepare('UPDATE campaigns SET data=? WHERE id=?').run(JSON.stringify({...unfiled,archived:false}),unfiled.id)
+  eraseUnused(db,tables)
 }

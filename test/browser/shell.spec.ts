@@ -121,7 +121,7 @@ test('OBS-002.1 Application Shell: Tavern standard, Studio switch, continuity, d
     await button('Open conversations').click()
     await expect(nav).toBeVisible()
     await expect(nav.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
-    await nav.getByRole('button', { name: 'Copper Ferry · Tavern' }).click()
+    await nav.getByRole('button', { name: 'Copper Ferry · Tavern', exact: true }).click()
     await expect(page.locator('header h1')).toHaveText('Copper Ferry · Tavern')
     await expect(nav).toBeHidden()
 

@@ -67,7 +67,7 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   presetStatus?:{hasDisplayRules?:boolean;name:string;strategy:'native'|'compatibility';available:boolean}
   model?:ModelSession|null
 }
-export type ChatItem = {branch:string; title:string; branchName:string; created:number}
+export type ChatItem = {branch:string; session:string; title:string; branchName:string; created:number}
 export type Inspection = {
   runtimeLore?:{
     consent:string;pins:{book:string;revision:string}[];budget:number;used:number
@@ -294,6 +294,7 @@ export const libraryRemoval=z.strictObject({
 })
 export type LibraryRemoval=z.infer<typeof libraryRemoval>
 export type RemovalResult={removed:number;kept:number}
+export const sessionRemoval=z.strictObject({id})
 export const saveCollection=z.strictObject({id:z.uuid().optional(),name:z.string().trim().min(1).max(80)})
 export const playCharacter=z.strictObject({id:z.uuid(),key:id})
 export type CharacterRevision={

@@ -28,6 +28,7 @@ import {campaignTitle} from './campaign-title.ts'
 import {Modal} from './Modal.tsx'
 import {Welcome} from './Welcome.tsx'
 import {ChatExport} from './ChatExport.tsx'
+import {removeChat} from './removal.ts'
 import {GroupBar,GroupPanel,withoutName} from './GroupChat.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
 import './palette.css'
@@ -219,6 +220,7 @@ function App(){
     network:tr('The network connection failed.','A conexão de rede falhou.'),
     'campaign-unavailable':tr('This campaign is unavailable or archived.','Esta campanha está indisponível ou arquivada.'),
     'campaign-archived':tr('Restore the campaign before changing the conversation.','Restaure a campanha antes de alterar a conversa.'),
+    'chat-deleted':tr('Chat deleted.','Conversa excluída.'),'session-busy':tr('Wait for the reply to finish and try again.','Espere a resposta terminar e tente de novo.'),
     permission:tr('Provider denied access','Acesso negado pelo provedor'),stale:t.stale,'context-overflow':t.limit
   }
   const connectionTitle=language==='en'?'API Connections':'Conexões de API'
@@ -394,6 +396,21 @@ function App(){
       'Descartar o rascunho não enviado e mudar de conversa?')))return
     clearChat(true)
     try {if(await refresh(branch)&&!keep)setText('')}catch(e){report(e)}
+  }
+  /** After a chat is deleted: moves on from it when it is the one on screen. The app always has a chat open. */
+  async function chatDeleted(session:string){
+    const items=await api<ChatItem[]>('chats')
+    if(view?.session?.id!==session){setChats(items);return}
+    memoryDirty.current=false;noteDirty.current=false
+    clearChat(false)
+    await refresh(items[0]?.branch??(await api<{branch:string}>('chats',{key:key(),title:t.title,sample:true})).branch)
+  }
+  async function deleteChat({session,title}:ChatItem){
+    try{
+      if(!await removeChat({session,title,branches:chats.filter(item=>item.session===session).length},tr))return
+      await chatDeleted(session)
+      setMessage('chat-deleted')
+    }catch(e){report(e)}
   }
   async function create(value:string,sample=false,withoutPreset=false){
     if(!canLeaveMemory())return
@@ -1136,9 +1153,10 @@ function App(){
       <div className="chronicleNav">
       <button disabled={locked} className="new" onClick={()=>{if(navigate('chat'))openNew()}}><Icon name="plus"/>{t.newChat}</button>
       <div className="eyebrow">{t.chats}</div>
-      <nav>{chats.map(c=><button disabled={locked} aria-current={current===c?'page':undefined} key={c.branch} onClick={()=>{if(navigate('chat'))void change(c.branch)}}>
+      <nav>{chats.map(c=><div className="chatRow" key={c.branch}><button disabled={locked} aria-current={current===c?'page':undefined} onClick={()=>{if(navigate('chat'))void change(c.branch)}}>
         <Icon name={branchName(c)?'branch':'chat'}/><span className="truncate">{c.title}{branchName(c)&&' · '+branchName(c)}</span>
-      </button>)}</nav>
+      </button>{!branchName(c)&&<button type="button" className="chatDelete" disabled={locked||viewStatus==='loading'||presetWork!=='idle'||memorySaving} title={tr('Delete chat','Excluir conversa')}
+        aria-label={tr('Delete chat','Excluir conversa')+' '+c.title} onClick={()=>void deleteChat(c)}><Icon name="trash"/></button>}</div>)}</nav>
       <div className="sidebarFoot"><button className="connectionsButton" disabled={reviewing} onClick={()=>{setMenu(false);showConnections()}}><Icon name="globe"/>{connectionTitle}</button>{route!=='settings'&&<label><Icon name="globe"/>{t.language}
         <select value={language} aria-label={t.language} onChange={e=>setLanguage(e.target.value)}>
           <option value="en">English</option><option value="pt-BR">Português (BR)</option>
@@ -1186,7 +1204,7 @@ function App(){
       key={route+destinationKey} home={route==='home'} toolbar={<>{navigationControls}{viewControls}</>} t={tr} language={language} catalog={catalog}
       campaignId={route==='home'?undefined:campaignId} setCampaign={openCampaign} onResume={(id,branch)=>void resumeSession(id,branch)}
       current={current?{title:current.title,messages:messages.length}:undefined} onQuickResume={backToChat}
-      onQuickNew={openNew} dirtyChanged={dirtyChanged} canLeave={canLeaveLibrary}/>:
+      onQuickNew={openNew} onDeleted={chatDeleted} dirtyChanged={dirtyChanged} canLeave={canLeaveLibrary}/>:
     <main className="workspace">
       <header className="tavernHeader">{navigationControls}
         <h1 className="truncate">{current?.title}</h1>
