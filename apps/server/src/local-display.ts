@@ -2,13 +2,15 @@ import {randomUUID} from './web.ts'
 import {experimentalDisplay,type ExperimentalDecision,type ExperimentalResult} from '@tavern/contracts'
 import {ensure,matches,pathTo,type Guard,type State,type Revision,type Repository} from '@tavern/core'
 import {RegexConsent} from './regex-consent.ts'
+import {cardRegex,withCardRegex} from './card-regex.ts'
+import {DisplayPermissions} from './display-permissions.ts'
 import {historicalOmp} from './omp-history.ts'
 import {savedProjection,scriptsOf} from './regex-studio.ts'
 import {runDisplay} from './regex-service.ts'
 import type {RegexSandbox} from './platform.ts'
 
 type Scope=NonNullable<ExperimentalDecision['scope']>
-type Decision={scope:Scope;version:string;granted:boolean;guard:Guard;controller:AbortController}
+type Decision={scope:Scope;version:string;granted:boolean;lasting:boolean;preset:boolean;card:string|undefined;cardAllowed:boolean;guard:Guard;controller:AbortController}
 function same(a:Scope,b:Scope){
   return a.campaign===b.campaign&&a.branch===b.branch&&a.session===b.session&&a.configuration===b.configuration&&
     a.preset===b.preset&&a.revision===b.revision&&a.profile===b.profile
@@ -21,11 +23,13 @@ export function displayEligible(state:State,source:Revision){
     !!attempt&&attempt.status==='accepted'&&attempt.reason==='stop'&&state.candidates[attempt.id]?.revision===source.id
 }
 
-// Pairing-local authority. Only the pin resolver is shared with dormant consent.
+// Pairing-local authority, except for presets the owner always allows. Only the pin resolver is shared with
+// dormant consent.
 export class LocalDisplay {
   private readonly decisions=new Map<string,Decision>()
   private readonly running=new Set<()=>void>()
-  constructor(private readonly repo:Repository,private readonly pins:RegexConsent,private readonly sandbox:RegexSandbox){}
+  constructor(private readonly repo:Repository,private readonly pins:RegexConsent,private readonly sandbox:RegexSandbox,
+    private readonly permissions=new DisplayPermissions()){}
 
   invalidateSession(session:string){
     for(const [branch,decision] of this.decisions)if(decision.scope.session===session){
@@ -52,7 +56,11 @@ export class LocalDisplay {
     }
     const {guard,...rest}=pin
     const scope:Scope={...rest,branch,campaign:session.campaign,profile:'regex-display-auto-v3'}
-    if(prior&&same(scope,prior.scope)){
+    // Another chat or window may have changed the permission of the preset.
+    const lasting=this.permissions.has(scope.preset)
+    const card=cardRegex(this.repo,state.sessionConfigurations[scope.configuration])?.key
+    const cardAllowed=!!card&&this.permissions.hasCard(card)
+    if(prior&&prior.lasting===lasting&&prior.card===card&&prior.cardAllowed===cardAllowed&&same(scope,prior.scope)){
       if(matches(guard,prior.guard))return prior
       // Each append moves the epoch exactly once. Reject rollback, replacement
       // and even a round trip to the same selected alternative.
@@ -66,7 +74,7 @@ export class LocalDisplay {
       }
     }
     prior?.controller.abort()
-    const next={scope,guard,granted:false,version:randomUUID(),controller:new AbortController()}
+    const next={scope,guard,granted:lasting||cardAllowed,lasting,preset:lasting,card,cardAllowed,version:randomUUID(),controller:new AbortController()}
     this.decisions.set(branch,next)
     return next
   }
@@ -93,9 +101,11 @@ export class LocalDisplay {
           path[0]?.id===state.stories[decision.scope.session]?.root&&
           path.every(r=>r.story===decision.scope.session),'stale')
         ensure(displayEligible(state,source)&&!(source.attempt&&historicalOmp(state.attempts[source.attempt],library)),'invalid-request')
-        const {definitions,diagnostics}=savedProjection(item)
+        const card=decision.cardAllowed?cardRegex(this.repo,state.sessionConfigurations[decision.scope.configuration]):undefined
+        const own=decision.preset?scriptsOf(item).length:0
+        const {definitions,diagnostics}=savedProjection(withCardRegex(item,card,decision.preset))
         ensure(!diagnostics.some(d=>d.code==='filtered-source'||d.code==='invalid-container')&&
-          definitions.length&&definitions.length===scriptsOf(item).length,'invalid-request')
+          definitions.length&&definitions.filter(rule=>rule.index<own).length===own,'invalid-request')
         const local=new AbortController()
         const abort=AbortSignal.any([signal,local.signal,decision.controller.signal])
         // Revisions, their parent links and configuration records are immutable.
@@ -116,12 +126,28 @@ export class LocalDisplay {
         }finally{this.running.delete(check)}
       }
       if(command.action==='grant')ensure(matches(command.guard,decision.guard),'stale')
+      const grant=command.action==='grant'?command:undefined
+      const lasting=!!grant&&(grant.lasting===true||decision.lasting)
+      const cardAllowed=!!grant&&(grant.card===true||decision.cardAllowed)
+      ensure(!cardAllowed||decision.card,'invalid-request')
+      if(cardAllowed!==decision.cardAllowed)this.permissions.setCard(decision.card!,cardAllowed)
+      if(lasting!==decision.lasting){
+        const {presets}=this.repo.readPresets!()
+        this.permissions.set(decision.scope.preset,lasting,id=>Object.hasOwn(presets,id))
+      }
       decision.controller.abort()
       decision.controller=new AbortController()
       decision.version=randomUUID()
-      decision.granted=command.action==='grant'
+      decision.preset=!!grant&&(lasting||decision.preset||!grant.card)
+      decision.granted=decision.preset||cardAllowed
+      decision.lasting=lasting
+      decision.cardAllowed=cardAllowed
     }
-    return decision?{scope:{...decision.scope},version:decision.version,granted:decision.granted}:
-      {scope:null,version:null,granted:false}
+    if(!decision)return {scope:null,version:null,granted:false}
+    const {scope,version,granted,lasting,preset,card,cardAllowed}=decision
+    const revision=this.repo.readPresets?.().presetRevisions[scope.revision]
+    return {scope:{...scope},version,granted,...(lasting||cardAllowed?{lasting:true}:{}),
+      sources:[...(revision&&scriptsOf(revision).length?['preset' as const]:[]),...(card?['card' as const]:[])],
+      allowed:[...(preset?['preset' as const]:[]),...(cardAllowed?['card' as const]:[])]}
   }
 }

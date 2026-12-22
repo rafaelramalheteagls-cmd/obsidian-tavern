@@ -49,6 +49,19 @@ Enabled prompt rules of the preset bound to a chat run whenever its prompt is bu
 
 The result is used only in the outgoing messages and in lorebook matching. Stored messages, edits, exports and structured-reply validation keep the accepted text. Results stay in a bounded in-memory cache and are never written. If a rule exceeds a limit the prompt is blocked with a notice, so text a rule should have changed is not sent unchanged. The plan that is dispatched is built again in one synchronous step after the rules finish; if the chat changed meanwhile and a result is missing, it is blocked and can be retried.
 
+Rules inside a character card are different, because choosing a character is not choosing its rules. They run, for display or prompt, only after the owner allows them.
+
+## Lasting display permissions
+
+"Always allow" stores a decision in `display-permissions.json` in the data folder: the preset's ID, and for a card a hash of its prepared rules. The file holds nothing else. It is not in backups, exports, presets or cards, an unreadable file allows nothing, and restoring a backup clears it.
+
+- A preset permission covers its display rules, passive HTML and filtered CSS in every chat and revision of that preset, including later edits by the owner. An import creates a new preset ID, so it is never covered.
+- A card permission covers its rules for display and prompt, and HTML and CSS in those chats. A card whose rules differ, even as a new revision of the same character, asks again.
+- Execution keeps every check of the local protocol below: guard, version, pinned revision, eligibility, limits and the restricted worker. Only the source of the grant changes. A rollback, fork or restart takes a new version that starts allowed.
+- Revoking in one chat removes the preset and card permission everywhere and cancels work in other windows.
+
+The chat-only decision remains, and does not cover HTML, CSS or card rules.
+
 ## Dormant regex display consent
 
 The paired, same-origin, CSRF-protected `POST /api/engine/regex/consent` accepts strict JSON up to 4096 bytes. Inspect with `{action:"inspect", branch}`. The server resolves the branch guard, owning narrative session, active configuration and exact preset pin. Missing pins and historical or archived heads return an unavailable, off decision. No read or mutation moves a pin. The reserved profile `regex-display-v1` has no executor. Any future change to scope, rule semantics or safety policy requires a new version and fresh consent.
@@ -78,7 +91,7 @@ Owner accepted deferring native containment for private local development. Permi
 
 #### Experimental local protocol
 
-The paired, same-origin, CSRF-protected `POST /api/engine/regex/display` accepts strict JSON up to 4096 bytes. Inspect a branch and optionally its current guard. Grant using the inspected scope, expected version and exact guard. Revocation requires the scope and version even when the tab has a stale head. Every mutation rotates the version. The in-memory `regex-display-auto-v3` scope binds the pairing, campaign, session, branch, configuration and current pinned revision. Dormant v1 and manual v2 decisions have no effect. Ordinary send and normal reply appends can retain the grant when path growth exactly accounts for epoch movement. Replacement, rollback, session update, campaign archival, renewal and restart invalidate authority. Forks start off.
+The paired, same-origin, CSRF-protected `POST /api/engine/regex/display` accepts strict JSON up to 4096 bytes. Inspect a branch and optionally its current guard. Grant using the inspected scope, expected version and exact guard. Revocation requires the scope and version even when the tab has a stale head. Every mutation rotates the version. The in-memory `regex-display-auto-v3` scope binds the pairing, campaign, session, branch, configuration and current pinned revision. Dormant v1 and manual v2 decisions have no effect. Ordinary send and normal reply appends can retain the grant when path growth exactly accounts for epoch movement. Replacement, rollback, session update, campaign archival, renewal and restart invalidate authority. Forks start off, unless a lasting permission covers them.
 
 Display requires a current grant version, exact guard and selected revision ID. The host resolves the accepted path, placement, depth, source and complete saved projection. Only sent user turns and completed accepted assistant replies without structured OMP rendering are eligible. Edited, repaired and partial replies stay original. The shared v2 lane checks authority again before spawning. Revocation signals cancellation. Late results fail closed on version, pairing or guard mismatch. No derived text enters storage, prompts or exports.
 

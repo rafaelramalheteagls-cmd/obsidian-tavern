@@ -4,6 +4,7 @@ import {resolvePresetPlan} from './preset-plan.ts'
 import {macroRuntime,type MacroEvent,type MacroIdentity} from './macros.ts'
 import {ompContract,sameOmpShape} from './omp-contract.ts'
 import {allocateBudget,budgetDiagnostic,exceedsMessageLimit,requestMessageLimit,historyBudgetUnits,type BudgetUnit} from './budget.ts'
+import {withOriginal} from './examples.ts'
 import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manual-memory.ts'
 
 export const contextSlots=['worldInfoBefore','personaDescription','charDescription','charPersonality','scenario',
@@ -38,6 +39,10 @@ type Request={
   readonly personaDepth?:{depth:number;message:Message}
   readonly authorNote?:{depth:number;message:Message}
   readonly runtimeLore?:ReadonlyMap<Message,string>
+  /** Which example dialogue a message belongs to, so that the budget drops it whole. */
+  readonly exampleGroups?:ReadonlyMap<Message,string>
+  /** Card instructions that take the place of a preset prompt that allows it; null when too long. */
+  readonly cardPrompts?:Readonly<Partial<Record<'main'|'jailbreak',string|null>>>
   // Runtime lorebook entries placed at a chat depth or beside the author's note, in emission order.
   readonly runtimeDepth?:readonly {readonly id:string;readonly position?:string;readonly message:Message;readonly depth:number}[]
   readonly manualMemory?:ManualMemoryInput
@@ -168,9 +173,19 @@ export function compileBound(request:Request):BoundResult {
       relative.push({line,messages:projection.messages})
     }else{
       line.source='preset-template'
-      if(!template.trim()){line.reason='empty';continue}
-      const content=expand(line,template)
-      if(!content?.trim())continue
+      const card=module.forbidOverrides===true||module.id!=='main'&&module.id!=='jailbreak'?undefined:request.cardPrompts?.[module.id]
+      if(!template.trim()&&card===undefined){line.reason='empty';continue}
+      // The preset's text always runs, because later prompts can read the variables it sets.
+      let content=template.trim()?expand(line,template):''
+      if(content===null)continue
+      if(card===null){reject(line,'message-limit');continue}
+      if(card!==undefined){
+        content=withOriginal(card,content)
+        line.source='card-instruction'
+        line.expandedTokens=counter.output(content)
+        line.reason=content?'included':'empty'
+      }
+      if(!content.trim())continue
       const message={role:module.role??'system',content} as const
       if(placement==='relative')relative.push({line,messages:[message]})
       else {
@@ -236,6 +251,7 @@ export function compileBound(request:Request):BoundResult {
     if(!module&&loreIds.has(line.id))return {id:line.id,category:'lorebook',optional:'lorebook'}
     if(activeOutputs.has(line.id)||module?.tracker||module?.diegetic||module?.category==='generation-mode'||line.id.startsWith('protocol/'))
       return {id:line.id,category:'protocol'}
+    if(slot==='card-instruction')return {id:line.id,category:'character'}
     if(slot==='personaDescription')return {id:line.id,category:'persona'}
     if(slot==='worldInfoBefore'||slot==='worldInfoAfter'||slot==='worldInfoDepth')return {id:line.id,category:'lorebook',optional:'lorebook'}
     if(slot==='dialogueExamples')return {id:line.id,category:'character',optional:'examples'}
@@ -275,7 +291,8 @@ export function compileBound(request:Request):BoundResult {
     if(block.line!==anchor){
       for(const message of block.messages){
         const id=request.runtimeLore?.get(message)
-        if(!id){emit(block.line,message);continue}
+        const group=request.exampleGroups?.get(message)
+        if(!id){emit(block.line,message,{...unit(block.line),...(group?{group}:{})});continue}
         if(definitions.has(id)){reject(block.line,'duplicate-block');continue}
         const line:BoundTrace={id,source:block.line.source!,effectiveRole:message.role,reason:'included',
           position:null,depth:null,cost:0}

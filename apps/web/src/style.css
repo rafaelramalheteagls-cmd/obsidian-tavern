@@ -787,8 +787,9 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
 .narrativeText pre{background:#18171d;border:1px solid #403942;border-radius:10px;padding:.7em .85em;white-space:pre-wrap;tab-size:4;overflow-wrap:anywhere}
 .messageBody{min-width:0}
 .quickInspectorBar .localRegex{font-size:.82rem;align-self:center;color:inherit}
-.regexWarning{max-height:30dvh;overflow:auto;padding:.6rem;background:#23242e;color:#eee;border-radius:.6rem}
-.regexWarning button{display:block;margin-top:.45rem;font-weight:600}
+.regexWarning{max-height:50dvh;overflow:auto;padding:.6rem;background:#23242e;color:#eee;border-radius:.6rem}
+.regexWarning p{margin:0 0 .45rem}
+.regexWarning button{font-weight:600;min-height:44px}
 .localRegex{margin-left:0;line-height:1.5;overflow-wrap:anywhere}
 .localRegex button{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .messageHeader{display:flex;align-items:center;gap:8px;justify-content:space-between}

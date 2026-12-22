@@ -114,7 +114,7 @@ export function compareCompilation(app:Narrative,owner:string,input:ComparisonRe
       const scratch=new Narrative({read:()=>state,write:mutate=>mutate(state),
         ...(app.repo.readLorebooks?{readLorebooks:()=>app.repo.readLorebooks!()}:{}),
         ...(presets?{readPresets:()=>presets}:{}),...(library?{readLibrary:()=>library}:{}),
-        ...(personas?{readPersonas:()=>personas}:{}),close(){}},()=>0)
+        ...(personas?{readPersonas:()=>personas}:{}),close(){}},()=>0,false,undefined,app.cardPermissions)
       const mode=choice.mode??'normal'
       const prepared=prepareGeneration(scratch,owner,{key,guard:branch!,configuration:config.id,mode,text:mode==='normal'?input.text:''},
         adjusted,target.connection?.id)

@@ -4,11 +4,12 @@ import {ensure,fallback,type BudgetConfig,type BudgetLedger,type EffectiveModel,
 import {project} from '@tavern/character-engine'
 import {activate,loreSearchLineLimit} from '@tavern/lore-engine'
 import {namedLine} from '@tavern/chat-engine'
-import {compileBound,requestMessageUnits,type ContextProjection} from '@tavern/prompt-engine'
+import {compileBound,exampleDialogues,requestMessageUnits,type ContextProjection} from '@tavern/prompt-engine'
 import {projectRequest,wireParameters} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
 import {promptRegex,type PromptRegex} from './prompt-regex.ts'
+import {withCardRegex} from './card-regex.ts'
 import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 
@@ -62,7 +63,7 @@ type Inputs=ReturnType<Narrative['context']>
  */
 function regexContext(original:Inputs):{context:Inputs;projectedPrefix?:string;regex?:PromptRegex}{
   const {preset,history,prefix,loreInput}=original
-  const regex=preset&&promptRegex(preset,identityNames(original,project(original.actor)))
+  const regex=preset&&promptRegex(withCardRegex(preset,original.cardRegex),identityNames(original,project(original.actor)))
   if(!regex)return {context:original}
   const place=(role:Message['role'])=>role==='user'?1:2
   const plain=history.map(line=>line.said?.text??line.text)
@@ -122,8 +123,11 @@ export function boundPlan(original:Inputs,settings:PlanSettings){
     return source(legacy,unavailable)
   }
   // Example-message entries wrap the examples marker, so presets place them with the examples.
-  const exampleText=narrative(fields?.exampleDialogue)
-  const examples=[...runtimeLore('examples-start'),...text(exampleText??undefined),...runtimeLore('examples-end')]
+  const exampleText=narrative(fields?.exampleDialogue,8*requestMessageUnits)
+  const heading=preset.source.new_example_chat_prompt
+  const dialogues=exampleDialogues(exampleText??'',names,projectIdentity(typeof heading==='string'?heading:'[Example Chat]',names)??'')
+  const exampleGroups=new Map(dialogues.flatMap((dialogue,index)=>dialogue.map(message=>[message,'example/'+index] as const)))
+  const examples=[...runtimeLore('examples-start'),...dialogues.flat(),...runtimeLore('examples-end')]
   const description=narrative(fields?.description,requestMessageUnits-(names.char.length+2))
   const runtimeDepth=blocks.filter(block=>block.placement.depth!==null)
     .map(({id,placement,content})=>({id,position:placement.position,depth:placement.depth??0,message:{role:placement.role,content}}))
@@ -137,7 +141,9 @@ export function boundPlan(original:Inputs,settings:PlanSettings){
   }
   const note=projectNote(context,names)
   const problems=regex?.diagnostics()
-  const result=compileBound({...(problems?.length?{problems}:{}),...(projectedPrefix===undefined?{}:{projectedPrefix}),...(context.group?{groupNudge:context.group.nudge}:{}),...(note?{authorNote:note}:{}),runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
+  const main=narrative(fields?.systemPrompt),jailbreak=narrative(fields?.postHistoryInstructions)
+  const cardPrompts={...(main===undefined?{}:{main}),...(jailbreak===undefined?{}:{jailbreak})}
+  const result=compileBound({...(problems?.length?{problems}:{}),...(projectedPrefix===undefined?{}:{projectedPrefix}),...(context.group?{groupNudge:context.group.nudge}:{}),...(note?{authorNote:note}:{}),runtimeLore:ids,exampleGroups,cardPrompts,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
       {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{...names,
     persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,

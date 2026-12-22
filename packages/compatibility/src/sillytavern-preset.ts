@@ -66,6 +66,14 @@ export function withGlobalRules(revision:PresetRevision,globals:readonly Json[])
   return {...revision,source:{...revision.source,extensions:{...extensions,regex_scripts:[...added,...own]}}}
 }
 
+/** The enabled rules of a character card (`data.extensions.regex_scripts`), under IDs no preset rule uses. */
+export function cardRegexRules(extensions:unknown):Json[]{
+  const rows=isObject(extensions)&&Array.isArray(extensions.regex_scripts)?extensions.regex_scripts.slice(0,128):[]
+  if(!rows.length)return []
+  const safe=safeTree(rows).value as Json[]
+  return prepareRules(safe.flatMap(row=>isObject(row)&&row.disabled!==true?[{...row,id:'card-regex-rule'}]:[]),new Set())
+}
+
 /** Stage any SillyTavern Chat Completion preset. No prompt or extension is executed. */
 export function decodeSillyTavernPreset(bytes:Uint8Array,binding:{preset:string;revision:string;sha256:string}):PresetRevision{
   ensure(/^[a-f0-9]{64}$/.test(binding.sha256),'invalid-source-digest')

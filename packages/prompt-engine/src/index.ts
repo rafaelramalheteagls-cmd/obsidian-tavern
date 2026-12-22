@@ -166,6 +166,7 @@ export {requestMessageUnits} from './budget.ts'
 
 
 export {compileBound,contextSlots} from './bound.ts'
+export {exampleDialogues,withOriginal} from './examples.ts'
 export {manualMemoryId} from './manual-memory.ts'
 export const authorNoteId='context/author-note'
 export type {BoundResult,BoundTrace,BoundDiagnostic,ContextProjection,ContextSlot} from './bound.ts'

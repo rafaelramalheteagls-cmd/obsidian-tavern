@@ -812,9 +812,9 @@ function App(){
   const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
   const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
   const displayReady=route==='chat'&&viewStatus==='ready'&&!generationLocked&&!blocked
-  const {display,controls,decision}=useLocalDisplay(view,displayReady,feed,tr)
+  const {display,controls,...permission}=useLocalDisplay(view,displayReady,feed,tr)
   const {project,settings,active}=useChatPanels(view,displayReady&&!changingRevision&&dialog!=='edit',feed,language,
-    JSON.stringify(applied(prefs)),JSON.stringify([prefs.narrative,prefs.narrativeFont,prefs.narrativeSize,prefs.narrativeSpacing]),decision,tr)
+    JSON.stringify(applied(prefs)),JSON.stringify([prefs.narrative,prefs.narrativeFont,prefs.narrativeSize,prefs.narrativeSpacing]),permission,tr)
   useLayoutEffect(()=>{
     const root=feed.current
     if(!active||!root?.firstElementChild||!view)return

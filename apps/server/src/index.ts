@@ -6,6 +6,7 @@ import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
 import { publishEvidence, retrieve } from '@tavern/memory-engine'
+import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {resolveManualMemory} from '@tavern/core'
 
@@ -25,7 +26,9 @@ export type Command = { key:string } & (
 export const hash = (value:unknown) => sha256Hex(JSON.stringify(value))
 
 export class Narrative {
-  constructor(readonly repo:Repository, private clock:()=>number, private retainPartials=false,private autoRepair=()=>false) {}
+  constructor(readonly repo:Repository, private clock:()=>number, private retainPartials=false,private autoRepair=()=>false,
+    /** Which cards the owner allows to run their own regex rules. Nothing is allowed until the host says so. */
+    readonly cardPermissions:{hasCard(key:string):boolean}={hasCard:()=>false}) {}
   createSession(owner:string,request:{key:string;title:string;characterRevision?:string;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection={}){
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
@@ -207,12 +210,16 @@ export class Narrative {
     const runtime=loreSources(this.repo,s,configuration,story.id,scan,attempt.mode==='impersonate'||attempt.completeTrackers)
     return {...input,history:scene.history,...(scene.group?{group:scene.group}:{}),...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
       ...(manualMemory?{manualMemory}:{}),...(attempt.manualMemoryPlan?{manualMemoryPlan:attempt.manualMemoryPlan}:{}),
-      configuration,story:story.id,operation:attempt.mode,compilation:attempt.compilation,preset:this.presetFor(configuration), character:this.characterForStory(story.id,s,configuration),
+      configuration,story:story.id,operation:attempt.mode,compilation:attempt.compilation,preset:this.presetFor(configuration),...this.allowedCardRegex(configuration), character:this.characterForStory(story.id,s,configuration),
       persona:this.personaForStory(configuration?configuration.persona:story.persona), resumed:!!attempt.resumedFrom, guard:guardOf(attempt), coins:s.snapshots[input.base]!.coins,
       memories:retrieve(s,input.base,input.actor)}
   }
   evidence(job:string, text:string, audience:string, sources:string[]) {
     return this.repo.write(s=>publishEvidence(s,job,{text,audience,sources}))
+  }
+  allowedCardRegex(configuration?:SessionConfiguration){
+    const card=cardRegex(this.repo,configuration)
+    return card&&this.cardPermissions.hasCard(card.key)?{cardRegex:card}:{}
   }
   private presetFor(configuration?:SessionConfiguration){
     const binding=configuration?.preset
@@ -278,7 +285,7 @@ export class Narrative {
       r.story === b.story && r.slot === current.slot && r.parent === current.parent)
     const session=s.sessions[b.story]
     const configuration=session?s.sessionConfigurations[session.configuration]:undefined
-    return {configuration,story:b.story,preset:this.presetFor(configuration),character:this.characterForStory(b.story,s,configuration),
+    return {configuration,story:b.story,preset:this.presetFor(configuration),...this.allowedCardRegex(configuration),character:this.characterForStory(b.story,s,configuration),
       persona:this.personaForStory(configuration?configuration.persona:s.stories[b.story]!.persona),guard:guardOf(b),coins:s.snapshots[b.head]!.coins,history,alternatives}
   }
 }

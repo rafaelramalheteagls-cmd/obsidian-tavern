@@ -1,7 +1,7 @@
 import {useCallback,useLayoutEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from 'react'
 import type {View} from '@tavern/contracts'
 import type {Authority} from '../display-window.ts'
-import {channel,displayTab} from '../LocalDisplay.tsx'
+import {channel,displayTab,lastingScope} from '../LocalDisplay.tsx'
 import {chatWindow} from './chat-window.ts'
 import type {Snapshot,View as Projection} from './controller.ts'
 import {Panels} from './Panels.tsx'
@@ -42,15 +42,19 @@ function Projected({handle,message,depth,text,children}:{handle:WindowHandle;mes
 }
 
 export function useChatPanels(view:View|undefined,enabled:boolean,feed:RefObject<HTMLDivElement|null>,
-  locale:Snapshot['locale'],theme:string,preferences:string,decision:Authority|undefined,t:(en:string,pt:string)=>string){
+  locale:Snapshot['locale'],theme:string,preferences:string,{decision,always,revoke}:{decision:Authority|undefined;always:()=>void;revoke:()=>void},
+  t:(en:string,pt:string)=>string){
   const session=view?.session
   const scope=session&&JSON.stringify([session.campaign,session.id,view.guard.branch,session.configuration.id,session.configuration.preset?.revision])
   const [saved,save]=useState<Consent>()
-  const approval=saved?.scope===scope?saved:undefined
   const [handle,install]=useState<WindowHandle>()
   const [stale,markStale]=useState<View['guard']>()
+  // Allowed for every chat with this preset: panels, styles and Regex output together.
+  const lasting=useMemo<Consent|undefined>(()=>scope&&decision?.lasting&&decision.version?
+    {scope,html:true,css:true,combined:decision.version,expires:decision.expires,generation:0}:undefined,[scope,decision])
+  const approval=lasting?(stale===view?.guard?undefined:lasting):saved?.scope===scope?saved:undefined
   useLayoutEffect(()=>{
-    if(!approval)save(undefined)
+    if(approval!==saved)save(undefined)
     if(!view)return
     const bus=new BroadcastChannel(channel)
     bus.onmessage=({data})=>{
@@ -61,7 +65,7 @@ export function useChatPanels(view:View|undefined,enabled:boolean,feed:RefObject
     }
     const timer=approval?setTimeout(()=>save(undefined),Math.max(0,approval.expires-Date.now())):undefined
     return ()=>{clearTimeout(timer);bus.close()}
-  },[approval,view])
+  },[approval,saved,view])
   const context=useMemo(()=>enabled&&view&&approval?.html&&view.presetStatus?.available!==false?
     {view,approval,locale,theme,preferences,decision}:undefined,[enabled,view,approval,locale,theme,preferences,decision])
   useLayoutEffect(()=>{
@@ -88,7 +92,14 @@ export function useChatPanels(view:View|undefined,enabled:boolean,feed:RefObject
   const settings=scope&&<details className="chatPanels">
     <summary>{t('Story panels · Experimental','Painéis da história · Experimental')}</summary>
     {stale===view.guard&&<p role="status">{t('Reopen this chat to load changes from another tab.','Reabra a conversa para carregar alterações de outra aba.')}</p>}
-    <label><input type="checkbox" disabled={stale===view.guard} checked={!!approval} onChange={e=>e.target.checked?change({}):save(undefined)}/>
+    {lasting?<>
+      <p>{t('Always allowed.','Sempre permitido.')} {lastingScope(t)}</p>
+      <button type="button" className="outline" onClick={revoke}>{t('Stop allowing','Deixar de permitir')}</button>
+    </>:decision?.version&&<>
+      <p>{lastingScope(t)}</p>
+      <button type="button" className="outline" onClick={always}>{t('Always allow for this preset','Permitir sempre para este preset')}</button>
+    </>}
+    {!lasting&&<><label><input type="checkbox" disabled={stale===view.guard} checked={!!approval} onChange={e=>e.target.checked?change({}):save(undefined)}/>
       {t('Enable panels','Ativar painéis')}</label>
     {approval&&<>
       <p>{t('Applies to past and new completed replies in this branch and setup for 30 minutes or until you switch chats or reload. Styles can hide text. Use Show original to verify.',
@@ -100,7 +111,7 @@ export function useChatPanels(view:View|undefined,enabled:boolean,feed:RefObject
       {decision?.granted&&<label><input type="checkbox" disabled={!approval.html} checked={!!approval.combined&&approval.combined===decision.version}
         onChange={e=>change({combined:e.target.checked?decision.version??undefined:undefined})}/>
         {t('Also render this Regex output','Renderizar também a saída desta Regex')}</label>}
-    </>}
+    </>}</>}
   </details>
   return {settings,project,active:!!context}
 }

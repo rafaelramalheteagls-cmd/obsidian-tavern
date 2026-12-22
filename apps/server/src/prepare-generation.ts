@@ -19,7 +19,7 @@ export function memoryPayload(plan:PromptPlan){
 
 /** Call before `prepareGeneration` with the same input, so the preset's prompt rules have their results ready. */
 export async function primeGeneration(sandbox:RegexSandbox,app:Narrative,...input:Parameters<typeof prepareGeneration> extends [unknown,...infer Rest]?Rest:never){
-  if(branchUsesPromptRegex(app.repo,input[1].guard.branch))await primePromptRegex(sandbox,()=>prepareGeneration(app,...input))
+  if(branchUsesPromptRegex(app,input[1].guard.branch))await primePromptRegex(sandbox,()=>prepareGeneration(app,...input))
 }
 
 export function prepareGeneration(app:Narrative,owner:string,command:Start,settings:PlanSettings,
@@ -33,7 +33,7 @@ export function prepareGeneration(app:Narrative,owner:string,command:Start,setti
     ...(repo.readLibrary?{readLibrary:()=>repo.readLibrary!()}:{}),
     ...(repo.readPersonas?{readPersonas:()=>repo.readPersonas!()}:{}),
     ...(repo.readPresets?{readPresets:()=>repo.readPresets!()}:{}),close(){}
-  },()=>0)
+  },()=>0,false,undefined,app.cardPermissions)
   const branch=snapshot.branches[command.guard.branch]
   const configuration=branch&&snapshot.sessions[branch.story]?.configuration
   ensure(branch&&matches(branch,command.guard)&&(!command.configuration||command.configuration===configuration),'stale')

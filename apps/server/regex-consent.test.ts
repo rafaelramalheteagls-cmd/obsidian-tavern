@@ -1,5 +1,7 @@
 import type {ExperimentalDecision} from '@tavern/contracts'
 import {LocalDisplay} from './src/local-display.ts'
+import {DisplayPermissions} from './src/display-permissions.ts'
+import type {DocumentStore} from './src/platform.ts'
 import {engineFixture} from '../../test/fixtures/engine-reference.ts'
 import {beforeAll,expect,test,vi} from 'vitest'
 import {MemoryRepository} from '@tavern/database'
@@ -267,4 +269,60 @@ test('rejects unselected alternatives, accepted partials and stale configuration
   bind(branch,base)
   await expect(run(selected)).rejects.toThrow('stale')
   expect((await localInspect()).granted).toBe(false)
+})
+
+test('a preset allowed always covers its other chats, later revisions and a new pairing until revoked',async()=>{
+  const {repo,app,engine,base,bind,branch,append,localInspect,localChange}=experiment()
+  const files=new Map<string,string>()
+  const documents:DocumentStore={read:name=>files.get(name)??null,write:(name,text)=>{files.set(name,text)},
+    create:(name,text)=>{files.set(name,text)},exists:name=>files.has(name),remove:name=>{files.delete(name)}}
+  const permissions=new DisplayPermissions(documents)
+  const start=(allowed=new DisplayPermissions(documents))=>{
+    const display=new LocalDisplay(repo,new RegexConsent(repo),nodeRegexSandbox,allowed)
+    return (body:unknown)=>display.request(body,new AbortController().signal,()=>true) as Promise<ExperimentalDecision>
+  }
+  const first=start(permissions),second=start(permissions)
+  const other=app.createSession('owner',{key:'other',title:'Harbor'})
+  bind(other,base)
+  const inspect=(ask:typeof first,id=branch)=>ask({action:'inspect',branch:id})
+  const off=await inspect(first)
+  expect((await inspect(second,other)).granted).toBe(false)
+  const on=await first({action:'grant',scope:off.scope,expected:off.version,guard:app.view(branch).guard,lasting:true})
+  expect(on).toMatchObject({granted:true,lasting:true})
+  // Only ids are kept, and the library itself does not carry the decision.
+  expect(JSON.parse([...files.values()][0]!)).toEqual({version:1,presets:[base.preset],cards:[]})
+  expect(await inspect(second,other)).toMatchObject({granted:true,lasting:true})
+  const guard=append('one')
+  expect(await first({action:'display',scope:on.scope,expected:on.version,guard,message:guard.head})).toEqual({status:'ok',text:'star'})
+  expect((await inspect(first)).version).toBe(on.version)
+
+  const next=engine.saveRegex({base,remove:[],rows:engine.inspectRegex(base).rules.map(rule=>({id:rule.id}))})
+  // A chat keeps its pinned revision until the preset is chosen again there.
+  expect((await inspect(first)).scope).toBeNull()
+  bind(branch,next.base)
+  bind(other,next.base)
+  expect(await inspect(start(),other)).toMatchObject({granted:true,lasting:true,scope:{revision:next.base.revision}})
+  const copy=engine.create({name:'Another'})
+  bind(other,copy.base)
+  expect((await inspect(first,other)).granted).toBe(false)
+  bind(other,next.base)
+
+  // Revoking in one window withdraws the others, including work under way.
+  let resolve!:(value:service.DisplayResult)=>void
+  const worker=vi.spyOn(service,'runDisplay').mockReturnValueOnce(new Promise(done=>{resolve=done}))
+  try{
+    const latest=await inspect(first),guard=app.view(branch).guard
+    const late=first({action:'display',scope:latest.scope,expected:latest.version,guard,message:guard.head})
+    const view=await inspect(second,other)
+    expect(await second({action:'revoke',scope:view.scope,expected:view.version})).toMatchObject({granted:false})
+    resolve({status:'ok',text:'late',trace:[]})
+    await expect(late).rejects.toThrow('stale')
+  }finally{worker.mockRestore()}
+  expect(await inspect(first)).not.toHaveProperty('lasting')
+  expect((await inspect(start())).granted).toBe(false)
+  // A decision for one chat stays there.
+  await localChange(await localInspect())
+  expect((await localInspect()).granted).toBe(true)
+  files.set('display-permissions.json','{"version":1,"presets":"all"}')
+  expect((await inspect(start())).granted).toBe(false)
 })
