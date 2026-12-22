@@ -1,4 +1,6 @@
-# Android app plan
+# Android app
+
+**Status (2026-12-22): in use on the owner's phone, version 0.1.5.** The app runs the same host and interface as Windows, entirely on the phone, with online providers. Not available on the phone yet: SillyTavern folder migration, memory indexes and local model backends. Only debug builds exist, installed over USB. The sections below keep the original plan, the measurements behind it and the progress of each stage.
 
 Decision (2026-12-19): ship Tavern as an installable Android app that runs entirely on the phone, for online providers (OpenRouter, NVIDIA NIM, OpenAI-compatible endpoints such as BeaverAI, Anthropic, Gemini). No Termux, no computer left on, no remote server. The goal is the same features as Windows; anything that cannot work on Android is listed explicitly below instead of silently dropped.
 
@@ -49,13 +51,13 @@ Consequences for the product:
 - Stream reading and accumulation stay native, so the text keeps arriving while JS is paused; the UI catches up when it resumes.
 - If the process is still killed (low memory, user swipes the app away), the generation is treated as cancelled: no partial message is accepted, and the owner can retry or continue.
 
-Still open: a large real campaign size; Keystore plugin choice. Stage 1 keeps the synchronous repository contract.
+Still open: a large real campaign size. Stage 1 keeps the synchronous repository contract.
 
 ## Stages
 
-1. **Host interfaces (no visible change).** Introduce interfaces for storage, file store, credential vault, outbound HTTP, regex sandbox, image codec and crypto. Move the route handlers out of Fastify registration into framework-free handlers (`(session, body) → reply | stream`). The Fastify server becomes the Windows adapter of those handlers. New domain logic goes into the engine packages, not into `apps/server`.
-2. **Android proof of concept.** App shell (Capacitor, approved for the spike; product use still needs approval) with the existing React UI, an in-app dispatcher and the Android adapters. Scope: connect OpenRouter or NIM, chat with streaming, characters with card import, lorebooks, personas. Validated on a real device.
-3. **Parity.** The remaining features in Settings, Inspector, Regex Studio, memory and Studio panels; backup export/import between phone and PC; device tests in CI where possible.
+1. **Host interfaces (no visible change).** **Done.** Introduce interfaces for storage, file store, credential vault, outbound HTTP, regex sandbox, image codec and crypto. Move the route handlers out of Fastify registration into framework-free handlers (`(session, body) → reply | stream`). The Fastify server becomes the Windows adapter of those handlers. New domain logic goes into the engine packages, not into `apps/server`.
+2. **Android proof of concept.** **Done.** App shell (Capacitor) with the existing React UI, an in-app dispatcher and the Android adapters. Scope: connect OpenRouter or NIM, chat with streaming, characters with card import, lorebooks, personas. Validated on a real device.
+3. **Parity.** **In progress**; backup between phone and PC is done. The remaining features in Settings, Inspector, Regex Studio, memory and Studio panels; backup export/import between phone and PC; device tests in CI where possible.
 
 ## Required before the Android integration
 
@@ -92,6 +94,7 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
   - **Screen off:** a 167 s stream with the screen dozing, with no freeze and no early end.
   - **Bridge logging:** Capacitor's debug log printed plugin arguments, including the `Authorization` header, so `loggingBehavior` is now `none` (#89). logcat was checked afterwards: no key, no `methodData`.
   - **Layout:** the app stays below the status bar. On phones, the text and the tool strip are compact (#92).
+- **Checked on the Galaxy A56 (2026-12-22), version 0.1.5, with NVIDIA NIM and the owner's key:** a group chat with two characters, each replying with its own card. Deleting chats was installed on the phone afterwards; the deletion itself has been tested only on the PC.
 - **Timeout:** the profile timeout now bounds the time without any progress (text or reasoning), not the whole reply. A steady slow stream is no longer cut off at 180 s; a fixed 20-minute ceiling still bounds a reply.
 - **Access:** the default access is standing: the selected profile with a saved key is connected again after a restart, with nothing to approve. Access with owner-chosen limits (requests, tokens, expiry) lasts for the app session only, as the UI offers no "remember" option on either platform.
 - **Online services only:** the phone refuses plain HTTP, so the welcome screen and the provider list hide local backends in the app (`data-platform="android"` on the page, `apps/web/src/platform.ts`).
@@ -121,4 +124,4 @@ The debug APK is `apps/android/android/app/build/outputs/apk/debug/app-debug.apk
 
 ## Stage 2 dependencies
 
-Approved by the owner on 2026-12-21: Capacitor (app shell, Android project, native HTTP), a WASM SQLite build with OPFS support, and a Keystore plugin. Capacitor 9.2.0 and `@sqlite.org/sqlite-wasm` 3.55.0-build1 are pinned in `apps/android/package.json` and listed in [DEPENDENCIES.md](DEPENDENCIES.md); most new entries there come from the Capacitor CLI, a build tool. The Keystore part will be a small plugin of our own unless a maintained one is clearly better.
+Approved by the owner on 2026-12-21: Capacitor (app shell, Android project, native HTTP), a WASM SQLite build with OPFS support, and a Keystore plugin. Capacitor 9.2.0 and `@sqlite.org/sqlite-wasm` 3.55.0-build1 are pinned in `apps/android/package.json` and listed in [DEPENDENCIES.md](DEPENDENCIES.md); most new entries there come from the Capacitor CLI, a build tool. The Keystore part is our own small plugin (`TavernNativePlugin.java`).

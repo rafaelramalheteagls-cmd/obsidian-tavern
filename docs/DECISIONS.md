@@ -249,6 +249,14 @@ Use pinned CSSTree 3.1.0 in the existing isolated projection worker, with mdn-da
 
 Prioritize an installable Android app that runs the whole host on the device for online providers, replacing the Termux workflow, with the same features as Windows. Stage 1 separates host interfaces without behavior change; app shell, WASM SQLite and Keystore dependencies need approval before stage 2. Supersedes the carried rule that Android follows the World and Memory engines. [Plan](ANDROID.md)
 
+## 2026-12-21 · Windows app without Electron
+
+Package the existing local service with a small launcher and an Edge or Chrome app window, instead of adding Electron. This keeps the installer at about 34 MB and one host for the app and the checkout. Data stays outside the program folder. Supersedes the earlier Electron plan. [Operations](OPERATIONS.md#windows-installer)
+
+## 2026-12-22 · The owner can erase chats and library items
+
+History stays immutable in normal use, but the owner can permanently erase a whole chat or a library item after a confirmation. The unit is the chat with all its branches, so no remaining branch loses its ancestry. An item that a chat still uses is hidden, not erased, so the chat keeps working. [Data model](DATA_MODEL.md#erasing-chats-and-library-items)
+
 ## Product direction carried from the pre-v5 coordination log
 
 Process and merge records were retired with Lean v5; these product decisions remain in force unless the roadmap supersedes them.
@@ -256,7 +264,7 @@ Process and merge records were retired with Lean v5; these product decisions rem
 - Tavern + Studio is the product shape: chat-first shell with retractable tools. TavernStudio is a UX reference for interaction concepts only, never copied code, assets or runtime.
 - The scene dashboard is a read-only viewer of accepted active-branch reports until authoritative world state exists; it never promotes private knowledge into a public world report.
 - Chat Markdown uses a conservative sanitized subset; full Markdown compatibility is not claimed.
-- Android and desktop packaging follow the World and Memory engines, with a shared core and mobile UI and no platform-specific coupling. Packaging runtime is not yet chosen.
+- Android and desktop packaging share the core and the interface, with no platform-specific coupling. (The original order, after the World and Memory engines, was superseded by the 2026-12-19 and 2026-12-21 decisions above.)
 - Creator tools (character, NPC, lorebook, persona, world) reuse per-task auxiliary authorization and require human review before publication.
 - Compatibility work proceeds in bounded slices against the pinned SillyTavern reference; imported structures stay inert until explicitly enabled and surface conversion losses.
 - Local upstream references live under the ignored `.tools/references` root at pinned commits, for read-only research only ([reference library](research/REFERENCE_LIBRARY.md)).

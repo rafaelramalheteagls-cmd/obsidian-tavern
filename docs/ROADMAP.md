@@ -9,10 +9,10 @@ The groups below are priorities, not gates. Each change still ships with its own
 Success measures: time from download to first message under 5 minutes; new users connect a provider without help; SillyTavern migration completes without failures; the same features on Windows and Android.
 
 ## Now — First ten minutes (new users)
-1. **Android app, everything on the phone** for online providers, without Termux or a computer left on ([plan](ANDROID.md)). Stage 1: host interfaces behind the current server; stage 2: device proof of concept; stage 3: parity.
-2. **Guided first run** (started in PR #66): language, then try the demo, connect an AI, or import from SillyTavern.
-3. **Connection wizard:** provider cards (PR #66), the model list loading after save, and now a plain "Connection works" check (the free models request) with a one-click suggested model per provider (free or low-cost first, only when the provider lists it).
-4. **Starter characters** ready to chat (four original characters in EN and PT-BR, offered in an empty library and behind "Starter characters"; one click adds and opens a chat), plus "Create from a description": the connected AI drafts the character in the interface language and the owner reviews it in the editor before saving.
+1. **Android app, everything on the phone** for online providers, without Termux or a computer left on ([status](ANDROID.md)). In use on the owner's phone. Still open: SillyTavern migration from a `.zip`, memory indexes, a signed release build and tests on other devices.
+2. **Guided first run** (done): language, then try the demo, connect an AI, import from SillyTavern or restore a backup.
+3. **Connection wizard** (done): provider cards, the model list loading after save, and a plain "Connection works" check (the free models request) with a one-click suggested model per provider (free or low-cost first, only when the provider lists it).
+4. **Starter characters** (done), ready to chat (four original characters in EN and PT-BR, offered in an empty library and behind "Starter characters"; one click adds and opens a chat, each with its own scene and portrait), plus "Create from a description": the connected AI drafts the character in the interface language and the owner reviews it in the editor before saving.
 5. **Simple and Advanced modes**, Simple by default. First version in: fresh installs start Simple (chat, characters, personas, connection, settings); the Settings choice brings back the Inspector, presets, parameters, Lorebook Studio and Engine. Settings in Simple show interface mode, connections, appearance, workspace and language; generation parameters, response handling, model profiles and session tools appear in Advanced.
 6. **Plain language**, first pass in: Chronicles is now Campaigns (and "chat" for a single conversation), Obsidian Engine is Preset editor, Lorebook Studio is Lorebooks. Campaigns, presets, lorebooks, personas and Nexus/OMP have a short explanation, and empty lists say the next step. EN and PT-BR together. Still open: revisions, bindings and Inspector vocabulary.
 7. **One-click Windows install and launch**, first version in: a per-user installer of about 34 MB, a shortcut that opens a paired app window with no terminal, and data kept across updates and uninstall ([details](OPERATIONS.md#windows-installer)). Still open: code signing, a project license, public downloads and automatic updates.
@@ -20,7 +20,7 @@ Success measures: time from download to first message under 5 minutes; new users
 Rule for all new work: domain logic goes into the engine packages, not `apps/server`, so each feature works on both platforms.
 
 ## Next — What SillyTavern users still miss
-1. Group chat follow-ups (choosing the characters, list order, asking one of them and muting are done): replies by mention or talkativeness, automatic rounds, joined cards, a greeting per member, and SillyTavern group migration.
+1. Group chat follow-ups (creating a group, list order, asking one character and leaving one out of the round are done): replies by mention or talkativeness, automatic rounds, joined cards, a greeting per member, and SillyTavern group migration.
 2. Lorebook gaps (character, tag and persona filters and the author's-note positions are done): outlet positions, SillyTavern tag ids resolved to names on migration, joined-buffer (cross-message) matching and per-swipe probability rerolls.
 3. Preset and regex migration, CHARX import.
 4. Text-completion backends with instruct templates for local models.
@@ -36,8 +36,8 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 6. **Automatic context:** one short-to-long memory control instead of manual budgets.
 
 ## Later — Platform
-- Desktop app with installer and automatic updates (pairs with Now 7).
-- Backup follow-ups: one-file backup and restore is in Settings on Windows and Android; automatic backups are still open.
+- Automatic updates for the Windows app (pairs with Now 7).
+- Automatic backups. (One-file backup and restore is done on Windows and Android.)
 - Sync between phone and PC libraries.
 - Extensions only if sandboxed and explicitly permitted.
 - Creator tools, Laboratory integration and release.
@@ -45,6 +45,11 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental. Persona lorebook references are retained for later integration; persona Author's Note placement falls back to the prompt with a warning.
 
 ## Done recently
+- **Chats:** group chats (#114), deleting chats (#118), author's note (#112), message search and chat export (#111).
+- **Library:** backup, restore and deletion of characters, personas, lorebooks and presets (#109); lorebook filters and author's-note positions (#113).
+- **First use:** Simple and Advanced modes (#99, #100), connection wizard (#101), starter characters (#102, #107), character from a description (#103), plainer names (#104).
+- **Platforms:** Android app (#85, #86, #93) with a phone layout (#92); Windows installer (#105). Current version: 0.1.5 (#116).
+- **Reliability:** replies that were pending when the app closed (#96), long replies with lore and unsent drafts (#95), story panels on slow starts (#115).
 - Migration validated against a real SillyTavern 1.19.1 folder (431 files, no failures, idempotent re-import). Chats in numbered folders now link by speaker name (PR #63).
 - GitHub Actions CI on Windows: type check, unit tests and build (PR #61). Browser tests still run locally.
 - First split of `http.ts` and `main.tsx` into route and panel modules (PR #62). Localized built-in campaign title and refreshed README (PR #60).

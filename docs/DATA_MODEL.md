@@ -40,6 +40,15 @@ Let `H` denote the captured head and `P` the narrative parent of the target `T`.
 4. **Resolve races.** Cancellation and acceptance are mutually exclusive conditional state changes. If cancellation wins, all later chunks and completions are ignored. If acceptance committed first, report already accepted and offer explicit rollback. Two alternatives can be retained as independently sealed revisions only through deliberate acceptance or a checked save-to-branch action. A losing run cannot switch the live branch.
 5. **Recover.** On start mark abandoned in-flight work interrupted, reconcile accepted operation receipts and resume only idempotent derived jobs. Never resubmit an ambiguous provider call automatically. Reload the stored head and verify snapshot digest. Stop writes and recover from a consistent backup on failed integrity checks.
 
+## Erasing chats and library items
+
+Revisions are immutable in normal use, and no edit or rollback removes one. The owner can erase in two ways, each in one write transaction that verifies the whole database before the commit and rolls back on any failure:
+
+- **A chat**, with all its branches: revisions, snapshots, attempts, candidates, jobs, memories, session configurations and the receipts that would replay them. It is refused while a reply is running. There is no partial deletion of one branch.
+- **A library item** (character, persona, lorebook or preset). If no chat pins one of its revisions, it is erased. Otherwise it is hidden and stays stored for those chats, and is erased with the last of them.
+
+Images are removed when no stored revision uses them. Derived indexes are discarded and rebuilt. Backups made earlier are not changed.
+
 ## World and memory rules
 
 **State.** Separate objective facts from who knows each fact. Use stable entity IDs, directional relationship keys, bounded numeric domains, units and explicit unknown values. An absent tracker in a partial observation cannot erase a previous fact. Deletion requires an explicit validated operation. Reject contradictory updates, invalid references and duplicate effects. A model's structured output is an untrusted proposal. Keep validation diagnostics distinct from prose. Baseline Phase 1 can exercise this with one synthetic typed fact.
