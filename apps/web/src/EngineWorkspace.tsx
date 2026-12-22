@@ -105,15 +105,15 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
   const matches=items.filter(item=>item.archived===showArchived&&item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
   const editing=editor&&draft?{editor,draft,order,t,readonly,change:setDraft}:undefined
   return <main className="workspace characterWorkspace engineWorkspace">
-    <header>{toolbar}<h1>{t('Obsidian Engine','Motor Obsidian')}</h1></header>
+    <header>{toolbar}<h1>{t('Preset editor','Editor de presets')}</h1></header>
     <div className="characterScroll engineScroll">
       <div className="engineHero">
         <div className="engineHeroMark"><Icon name="spark"/></div>
-        <div><h2>{view}</h2><p>{section==='regex'?t('Organize rules in a preset revision. Rules stay inactive.',
-          'Organize regras em uma revisão do preset. As regras permanecem inativas.'):t('Saved bindings enable supported preset compilation. Activation preview shows only module selection.',
-          'Vínculos salvos permitem compilar presets compatíveis. A prévia de ativação mostra apenas a seleção de módulos.')}</p></div>
+        <div><h2>{view}</h2><p>{section==='regex'?t('Regex rules find and replace text by pattern. Here you organize the rules saved in a preset; they stay inactive.',
+          'Regras de regex localizam e trocam textos por padrão. Aqui você organiza as regras salvas em um preset; elas permanecem inativas.'):t('A preset is the set of instructions sent to the AI with each message, split into modules you can turn on or off. It takes effect in a chat or campaign once you bind it there.',
+          'Um preset é o conjunto de instruções enviado à IA em cada mensagem, dividido em módulos que você liga ou desliga. Ele passa a valer em uma conversa ou campanha quando você o vincula a ela.')}</p></div>
       </div>
-      <div className="engineTabs" role="navigation" aria-label={t('Engine sections','Seções do motor')}>
+      <div className="engineTabs" role="navigation" aria-label={t('Preset editor sections','Seções do editor de presets')}>
         {sections.map(next=><button className="outline" key={next} disabled={regexSaving} aria-current={section===next?'page':undefined} onClick={()=>choose(next)}>{t(...labels[next])}</button>)}
       </div>
       {error&&<p className="notice" role="alert">{error}</p>}
@@ -129,7 +129,8 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
             <div><strong>{item.name}</strong><small>{t('Revision','Revisão')} {item.number} · {item.format?'Obsidian ST':t('Native preset','Preset nativo')}</small></div>
             <button className="outline" disabled={busy} aria-label={t('Open preset','Abrir preset')+' · '+item.name}
               onClick={()=>open({preset:item.id,revision:item.revision},'library')}>{t('Open preset','Abrir preset')}</button>
-          </li>)}</ul>:<p>{busy?t('Loading presets…','Carregando presets…'):t('No presets in this view.','Nenhum preset nesta visualização.')}</p>}
+          </li>)}</ul>:<p>{busy?t('Loading presets…','Carregando presets…'):items.length?t('No presets in this view.','Nenhum preset nesta visualização.'):
+            t('No presets yet. Import a preset file or create one below. Chats also work without a preset.','Ainda não há presets. Importe um arquivo ou crie um abaixo. As conversas também funcionam sem preset.')}</p>}
           <div className="engineLibraryActions">
             <form className="engineInline" onSubmit={event=>{
               event.preventDefault()

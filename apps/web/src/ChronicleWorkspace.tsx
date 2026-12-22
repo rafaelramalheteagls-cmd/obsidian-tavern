@@ -150,14 +150,14 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
     (campaignTitle(card.id,card.title,t)+' '+card.description).toLocaleLowerCase(language).includes(search.trim().toLocaleLowerCase(language)))
     .sort((a,b)=>sort==='name'?campaignTitle(a.id,a.title,t).localeCompare(campaignTitle(b.id,b.title,t),language):b.recent-a.recent)
   return <main className={'workspace characterWorkspace chronicleWorkspace'+(home?' homeWorkspace':'')}>
-    <header>{toolbar}<h1>{home?t('Home','Início'):t('Chronicles','Crônicas')}</h1></header>
+    <header>{toolbar}<h1>{home?t('Home','Início'):t('Campaigns','Campanhas')}</h1></header>
     <div className="characterScroll">
       {error&&<p className="notice" role="alert">{error}</p>}
       {notice&&<p className="notice" role="status">{notice}</p>}
-      {home?<><section className="scene"><div><h2>Obsidian Tavern</h2><p>{t('Return to a campaign or open your current chronicle.','Retome uma campanha ou abra sua crônica atual.')}</p></div></section>
-        {current&&<section className="homeChronicle"><h2>{t('Current chronicle','Crônica atual')}</h2>
+      {home?<><section className="scene"><div><h2>Obsidian Tavern</h2><p>{t('Return to your current chat or pick a campaign.','Volte à conversa atual ou escolha uma campanha.')}</p></div></section>
+        {current&&<section className="homeChronicle"><h2>{t('Current chat','Conversa atual')}</h2>
           <p>{current.title}</p><p className="count">{current.messages} {current.messages===1?t('message','mensagem'):t('messages','mensagens')}</p>
-          <div className="homeActions"><button className="primary" onClick={onQuickResume}>{t('Open chronicle','Abrir crônica')}<Icon name="arrow"/></button>
+          <div className="homeActions"><button className="primary" onClick={onQuickResume}>{t('Open chat','Abrir conversa')}<Icon name="arrow"/></button>
             <button className="outline" onClick={onQuickNew}>{t('New chat','Nova conversa')}</button></div>
         </section>}
         <div className="characterHeading"><h2>{t('Recent campaigns','Campanhas recentes')}</h2>
@@ -282,8 +282,11 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
             {branch.id===session.id?t('Resume conversation','Retomar conversa'):t('Open branch','Abrir ramificação')+' · '+branchName(branch.name)}
           </button>)}
         </div>
-      </article>):<p className="libraryEmpty">{t('No sessions yet.','Ainda não há sessões.')}</p>}</>:
-      <><div className="characterHeading"><h2>{t('Campaigns','Campanhas')}</h2><button className="primary" onClick={()=>openCampaignForm()}><Icon name="plus"/>{t('New campaign','Nova campanha')}</button></div>
+      </article>):<p className="libraryEmpty">{campaign.archived?t('No sessions here.','Não há sessões aqui.'):
+        t('No sessions yet. Press New session to start the first chat of this campaign.','Ainda não há sessões. Use Nova sessão para começar a primeira conversa desta campanha.')}</p>}</>:
+      <><div className="characterHeading"><h2>{t('Your campaigns','Suas campanhas')}</h2><button className="primary" onClick={()=>openCampaignForm()}><Icon name="plus"/>{t('New campaign','Nova campanha')}</button></div>
+        <p className="campaignIntro">{t('A campaign groups related chats, called sessions, and gives them the same starting character and persona. It is optional: chats started elsewhere are kept here too.',
+          'Uma campanha agrupa conversas relacionadas, chamadas sessões, com o mesmo personagem e persona iniciais. É opcional: conversas iniciadas em outros lugares também ficam aqui.')}</p>
         <section className="libraryFilters campaignFilters" aria-label={t('Campaign filters','Filtros de campanhas')}>
           <label>{t('Search campaigns','Buscar campanhas')}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
           <label>{t('Sort campaigns','Ordenar campanhas')}<select aria-label={t('Sort campaigns','Ordenar campanhas')} value={sort} onChange={e=>setSort(e.target.value)}>
@@ -292,7 +295,9 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
             <option value="active">{t('Active','Ativas')}</option><option value="archived">{t('Archived','Arquivadas')}</option></select></label>
         </section>
         {loading?<p>{t('Loading campaigns…','Carregando campanhas…')}</p>:available.length?
-          <div className="characterCards campaignCards">{available.map(campaignCard)}</div>:<p className="libraryEmpty">{t('No campaigns match these filters.','Nenhuma campanha corresponde aos filtros.')}</p>}</>}
+          <div className="characterCards campaignCards">{available.map(campaignCard)}</div>:<p className="libraryEmpty">{search.trim()?t('No campaigns match these filters.','Nenhuma campanha corresponde aos filtros.'):
+            archived?t('No archived campaigns.','Nenhuma campanha arquivada.'):
+            t('No campaigns yet. Press New campaign to create one, or start a chat from Characters.','Ainda não há campanhas. Use Nova campanha para criar uma ou inicie uma conversa em Personagens.')}</p>}</>}
     </div>
   </main>
 }

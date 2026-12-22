@@ -156,7 +156,7 @@ test('inspects exact artifacts, compares locally, and exports bounded evidence i
     await navigate('Model')
     await expect(ledger.getByText('Pinned model revision',{exact:false})).toBeVisible()
     await shot('09-desktop-model',ledger.locator('.budgetDetails>details').first())
-    await navigate('OMP Contracts')
+    await navigate('Reply format (OMP)')
     await expect(scope.getByText('Required for structured roleplay')).toBeVisible()
     await shot('10-desktop-omp',scope.locator('#inspect-omp'))
 

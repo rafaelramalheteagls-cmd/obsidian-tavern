@@ -346,9 +346,10 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   const panels=[['library',t('Library','Biblioteca')],['import',t('Import and extract','Importar e extrair')],['bindings',t('Bindings','Vínculos')],
     ['simulate',t('Simulator','Simulador')]] as const
   return <main className="loreStudio">
-    <header className="tavernHeader">{toolbar}<h1>{t('Lorebook Studio','Estúdio de livros de mundo (lorebooks)')}</h1></header>
+    <header className="tavernHeader">{toolbar}<h1>{t('Lorebooks','Livros de mundo (lorebooks)')}</h1></header>
     <div className="loreBody">
-      <p>{t('Binding alone does not activate lore.','Vincular um livro não ativa a lore.')}</p>
+      <p>{t('A lorebook stores facts about your world and adds them to the prompt when their keywords come up. To use one, link it to a chat or character in Bindings, then allow lore for that chat. Binding alone does not activate lore.',
+        'Um livro de mundo guarda fatos do seu mundo e os inclui no prompt quando as palavras-chave aparecem. Para usar, ligue-o a uma conversa ou personagem em Vínculos e permita a lore nessa conversa. Vincular um livro não ativa a lore.')}</p>
       <nav className="loreActions" aria-label={t('Lorebook tools','Ferramentas dos livros de mundo')}>{panels.map(([item,label])=>
         <button key={item} className="outline" type="button" disabled={busy} aria-pressed={panel===item} onClick={()=>show(item)}>{label}</button>)}</nav>
       {error&&<p className="notice" ref={alert} tabIndex={-1} role="alert">{errors[error]??t('Could not complete the request. Check the fields and format.','Não foi possível concluir a solicitação. Verifique os campos e o formato.')}</p>}
@@ -365,7 +366,8 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
             <button className="outline" type="button" disabled={busy} aria-current={editor?.summary.id===item.id?'true':undefined} onClick={()=>open(item.id)}>{title(item.name,t)}</button>
             <small>{t('Revision','Revisão')} {item.number} · {entryCount(item.count,t)}</small>{item.description&&<small>{item.description}</small>}
           </li>)}</ul>
-          {!visible.length&&<p>{t('No matching lorebooks.','Nenhum livro correspondente.')}</p>}
+          {!visible.length&&<p>{filter.trim()?t('No matching lorebooks.','Nenhum livro correspondente.'):archived?t('No archived lorebooks.','Nenhum livro arquivado.'):
+            t('No lorebooks yet. Press New lorebook, or bring one in from Import and extract.','Ainda não há livros de mundo. Use Novo livro de mundo ou traga um em Importar e extrair.')}</p>}
         </section>
         {draft&&<section className="lorePanel" aria-labelledby="lore-editor">
           <h2 id="lore-editor" tabIndex={-1} ref={heading}>{editor?title(editor.name,t):t('New lorebook','Novo livro de mundo')}</h2>

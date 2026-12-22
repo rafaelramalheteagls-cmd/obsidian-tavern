@@ -26,7 +26,7 @@ test('reviews a preset, edits scoped modules, previews activation and pins saved
     provider:null,opening:{kind:'empty'}}).branch
   const host=await openLocal(repo,undefined,true,root)
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
-  const tab=(name:string)=>page.getByRole('navigation',{name:'Engine sections'}).getByRole('button',{name,exact:true})
+  const tab=(name:string)=>page.getByRole('navigation',{name:'Preset editor sections'}).getByRole('button',{name,exact:true})
   const shot=async(name:string,section?:string)=>{
     const scroll=page.locator('.engineScroll')
     if(section){
@@ -49,8 +49,8 @@ test('reviews a preset, edits scoped modules, previews activation and pins saved
     await context.routeWebSocket('**/*',ws=>ws.close())
     await page.goto(host.link)
     await openWorkspaceNavigation(page)
-    await page.getByRole('link',{name:'Obsidian Engine',exact:true}).click()
-    await expect(page.getByRole('complementary',{name:'Engine details'})).not.toContainText('Lantern watch')
+    await page.getByRole('link',{name:'Preset editor',exact:true}).click()
+    await expect(page.getByRole('complementary',{name:'Preset details'})).not.toContainText('Lantern watch')
     const real=process.env.TAVERN_ENGINE_REFERENCE
     const input=real?readFileSync(real):engineFixture
     const file=page.getByLabel('Import Obsidian preset',{exact:true})
@@ -165,13 +165,13 @@ test('reviews a preset, edits scoped modules, previews activation and pins saved
     await expect(page.getByLabel('Module name',{exact:true})).toBeDisabled()
     await tab('Preset Library').click()
     await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('pt-BR')
-    await expect(page.getByRole('heading',{name:'Motor Obsidian',exact:true})).toBeVisible()
+    await expect(page.getByRole('heading',{name:'Editor de presets',exact:true})).toBeVisible()
     await shot('12-portuguese-engine')
     await page.setViewportSize({width:390,height:844})
     await shot('11-mobile-engine')
-    await button('Detalhes do motor').click()
-    await expect(page.getByRole('complementary',{name:'Detalhes do motor'})).toContainText('Escopo da ordem')
-    await expect(page.getByRole('complementary',{name:'Detalhes do motor'})).not.toContainText('Lantern watch')
+    await button('Detalhes do preset').click()
+    await expect(page.getByRole('complementary',{name:'Detalhes do preset'})).toContainText('Escopo da ordem')
+    await expect(page.getByRole('complementary',{name:'Detalhes do preset'})).not.toContainText('Lantern watch')
     expect(inference).toEqual([])
     expect(external).toEqual([])
   }finally{

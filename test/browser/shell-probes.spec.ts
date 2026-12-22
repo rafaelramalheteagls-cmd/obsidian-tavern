@@ -68,7 +68,7 @@ test('OBS-002.1.1 probe: drawer keyboard behavior keeps focus out of inert backg
     const forward = await focusWalk(48, 'Close')
     expect(forward, 'Tab order must never land inside the inert center while the drawer is open')
       .not.toContain('INERT-CENTER')
-    expect(forward, 'the Studio route participates in keyboard navigation').toContain('Lorebook Studio')
+    expect(forward, 'the Studio route participates in keyboard navigation').toContain('Lorebooks')
     expect(forward.at(-1), 'Tab order wraps to the drawer close button').toBe('Close')
     // Test the reverse/forward round trip inside the drawer, away from browser chrome.
     await page.keyboard.press('Tab')
@@ -219,8 +219,8 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
     // Administrative mutation during the active run: the Engine UI guards preset binding
     // and refuses it while a generation is in flight (read-only navigation stays available).
     await openWorkspaceNavigation(page)
-    await page.getByRole('link', { name: 'Obsidian Engine', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Obsidian Engine', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Preset editor', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Preset editor', exact: true })).toBeVisible()
     await page.getByRole('region', { name: 'Preset Library' }).getByRole('button', { name: 'Open preset · Synthetic OMP' }).click()
     await button('Manage bindings').click()
     await page.getByLabel('Binding target', { exact: true }).selectOption(branch)
@@ -268,7 +268,7 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
     await page.keyboard.press('Escape')
     await button('Studio').click()
     await openWorkspaceNavigation(page)
-    await page.getByRole('link', { name: 'Obsidian Engine', exact: true }).click()
+    await page.getByRole('link', { name: 'Preset editor', exact: true }).click()
     await page.getByRole('region', { name: 'Preset Library' }).getByRole('button', { name: 'Open preset · Synthetic OMP' }).click()
     await button('Manage bindings').click()
     await page.getByLabel('Binding target', { exact: true }).selectOption(branch)

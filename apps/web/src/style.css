@@ -397,6 +397,7 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .characterCards[data-view=list]{display:flex;flex-direction:column}
 .characterCards[data-view=list] .characterCard{display:grid;grid-template-columns:132px minmax(0,1fr)}
 .characterCards[data-view=list] .characterArtwork{height:100%;min-height:122px}
+.campaignIntro{margin:0 0 14px;color:var(--muted)}
 .libraryEmpty{display:grid;place-items:center;gap:13px;text-align:center;border:1px dashed #4d4247;border-radius:14px;padding:42px 16px;color:#d4bba7}
 .editorTabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
 .editorLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(205px,.38fr);gap:15px}

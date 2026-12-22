@@ -78,7 +78,7 @@ export default function LibrarySearch({t,branch,session,close,choose}:{
     campaign:t('Campaigns','Campanhas'),session:t('Sessions','Sessões'),branch:t('Branches','Ramificações')
   }
   const icons={character:'people',persona:'persona',preset:'spark',campaign:'book',session:'chat',branch:'branch'} as const
-  const sourceNames={characters:labels.character,personas:labels.persona,engine:labels.preset,chronicles:t('Chronicles','Crônicas')}
+  const sourceNames={characters:labels.character,personas:labels.persona,engine:labels.preset,chronicles:t('Campaigns','Campanhas')}
   function load(source:Source){
     const version=++versions.current[source]
     setCatalog(previous=>({...previous,[source]:undefined}))

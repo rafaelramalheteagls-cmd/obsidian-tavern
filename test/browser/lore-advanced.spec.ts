@@ -36,7 +36,7 @@ for(const language of ['en','pt-BR'])for(const layout of ['desktop','mobile']){
         await page.addInitScript(locale=>localStorage.setItem('locale',locale),language)
         await page.goto(host.link)
         await openWorkspaceNavigation(page)
-        await page.getByRole('link',{name:t('Lorebook Studio','Estúdio de livros de mundo (lorebooks)'),exact:true}).click()
+        await page.getByRole('link',{name:t('Lorebooks','Livros de mundo (lorebooks)'),exact:true}).click()
 
         // Simulator: recursion is opt-in and reported per step.
         await button(t('Simulator','Simulador')).click()

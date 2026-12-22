@@ -262,7 +262,7 @@ test('recovers after Continue, tracker completion, repair, manual edit and rollb
   await button(page,'Save edit').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await open(page)
-  await expect(scene).toContainText('No historical OMP contract')
+  await expect(scene).toContainText('written without a preset reply format')
   await expect(scene).not.toContainText('Invented edit')
   await expect(scene).toContainText('Silver compass')
   await close(page)

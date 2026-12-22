@@ -196,21 +196,21 @@ test('OBS-002.1 Application Shell: Tavern standard, Studio switch, continuity, d
     await expect(nav).toBeVisible()
     await expect(details).toBeVisible()
 
-    for (const dest of ['Chronicles', 'Characters', 'Personas', 'Obsidian Engine', 'Settings'] as const) {
+    for (const dest of ['Campaigns', 'Characters', 'Personas', 'Preset editor', 'Settings'] as const) {
       await routeLink(dest).click()
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await checkLayoutFit()
     }
 
     // Verify lastStudioRoute memory across Tavern <-> Studio transitions.
-    await routeLink('Obsidian Engine').click()
-    await expect(page.getByRole('heading', { name: 'Obsidian Engine', exact: true })).toBeVisible()
+    await routeLink('Preset editor').click()
+    await expect(page.getByRole('heading', { name: 'Preset editor', exact: true })).toBeVisible()
     await shot('04-studio-engine-desktop-en.png')
     await switchGroup.getByRole('button', { name: 'Tavern', exact: true }).click()
     await expect(shell).toHaveAttribute('data-mode', 'tavern')
     await expect(page.locator('.tavernHeader .count')).toHaveText(initialCountText)
     await switchGroup.getByRole('button', { name: 'Studio', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Obsidian Engine', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Preset editor', exact: true })).toBeVisible()
     await switchGroup.getByRole('button', { name: 'Tavern', exact: true }).click()
 
     // Verify Prompt Inspector remains reachable from Tavern.
@@ -230,9 +230,9 @@ test('OBS-002.1 Application Shell: Tavern standard, Studio switch, continuity, d
     expect(scrolledTop).toBeGreaterThan(50)
     await input.fill('Unsent draft preserved across Studio trip')
 
-    await toolStrip.getByRole('button', { name: 'Chronicles', exact: true }).click()
+    await toolStrip.getByRole('button', { name: 'Campaigns', exact: true }).click()
     await expect(shell).toHaveAttribute('data-mode', 'studio')
-    await expect(page.getByRole('heading', { name: 'Chronicles', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Campaigns', exact: true })).toBeVisible()
     await switchGroup.getByRole('button', { name: 'Tavern', exact: true }).click()
     await expect(shell).toHaveAttribute('data-mode', 'tavern')
     await expect(page.locator('header h1')).toHaveText('Copper Ferry · Tavern')

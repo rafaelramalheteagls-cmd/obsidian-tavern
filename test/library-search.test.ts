@@ -49,8 +49,8 @@ describe('saved metadata search',()=>{
   })
   it('localizes the built-in unfiled campaign title until the owner renames it',()=>{
     const pt=(_:string,b:string)=>b, en=(a:string)=>a
-    expect(campaignTitle('unfiled','Unfiled chronicles',pt)).toBe('Crônicas sem campanha')
-    expect(campaignTitle('unfiled','Unfiled chronicles',en)).toBe('Unfiled chronicles')
+    expect(campaignTitle('unfiled','Unfiled chronicles',pt)).toBe('Conversas sem campanha')
+    expect(campaignTitle('unfiled','Unfiled chronicles',en)).toBe('Chats without a campaign')
     expect(campaignTitle('unfiled','Minhas histórias',pt)).toBe('Minhas histórias')
     expect(campaignTitle('other','Unfiled chronicles',pt)).toBe('Unfiled chronicles')
     const base={archived:false,description:'',recent:1,sessionCount:1,cover:null,character:null,
@@ -59,7 +59,7 @@ describe('saved metadata search',()=>{
       sessions:[{id:'s',title:'Mira',campaign:'unfiled',configuration:{id:'cfg',number:1,created:1,characterRevision:null,
         personaRevision:null,personaMode:'none',opening:'empty'},configurations:[],provider:null,lastOpened:0,
         branches:[{id:'s',name:'Main'}]}]},pt)
-    expect(data.find(row=>row.kind==='campaign')?.name).toBe('Crônicas sem campanha')
-    expect(data.find(row=>row.kind==='session')?.labels).toEqual(['Crônicas sem campanha'])
+    expect(data.find(row=>row.kind==='campaign')?.name).toBe('Conversas sem campanha')
+    expect(data.find(row=>row.kind==='session')?.labels).toEqual(['Conversas sem campanha'])
   })
 })

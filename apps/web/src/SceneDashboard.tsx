@@ -9,7 +9,7 @@ import './scene-dashboard.css'
 function explanation(reason:Absence,t:Translator){
   return {
     empty:t('No accepted replies yet.','Ainda não há respostas aceitas.'),
-    unbound:t('No historical OMP contract for this reply.','Esta resposta não tem contrato OMP histórico.'),
+    unbound:t('This reply was written without a preset reply format (OMP), so there is no scene panel.','Esta resposta foi escrita sem um formato de preset (OMP), então não há painel de cena.'),
     absent:t('No public tracker report in this reply.','Esta resposta não contém um relatório público de rastreadores.'),
     incomplete:t('The report is incomplete.','O relatório está incompleto.'),
     invalid:t('The report has structural errors.','O relatório contém erros estruturais.'),
@@ -59,7 +59,7 @@ export default function SceneDashboard({view,prefs,branch,t,busy}:{
     {source&&<div key={source.message}>
       <details className="sceneSource">
         <summary>{t('Report source','Origem do relatório')}</summary>
-        <p>{t('Valid OMP structure','Estrutura OMP válida')}</p>
+        <p>{t('Valid reply format (OMP)','Formato da resposta (OMP) válido')}</p>
         <dl>
           <div><dt>{t('Selected branch','Ramificação selecionada')}</dt><dd>{source.branch}</dd></div>
           <div><dt>{t('Message revision','Revisão da mensagem')}</dt><dd>{source.message}</dd></div>

@@ -181,7 +181,7 @@ test('renders all OMP schemas and recovers, inspects and swipes from the real of
     await go('Interrupted Registry')
     const diagnostics=page.locator('.ompDiagnostics summary')
     await diagnostics.click()
-    await expect(page.getByText('Unrecognized OMP structure')).toBeVisible()
+    await expect(page.getByText('Unrecognized reply format (OMP)')).toBeVisible()
     await shot('08-desktop-diagnostics',diagnostics)
     await button('More message actions').last().click()
     await button('Raw Response').last().click()
