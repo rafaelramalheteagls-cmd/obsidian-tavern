@@ -11,6 +11,7 @@ function Decision({item,t}:{item:SimulationResult['trace'][number];t:Translator}
     'selective-mismatch':t('Secondary condition failed','Condição secundária não atendida'),
     'budget-excluded':t('Over budget','Acima do orçamento'),
     'trigger-mismatch':t('Not for this generation type','Não se aplica a este tipo de geração'),
+    filtered:t('Not for this character or persona','Não vale para este personagem ou persona'),
     delayed:t('Delayed until more messages','Atrasada até haver mais mensagens'),
     cooldown:t('Cooling down','Em recarga'),
     'recursion-delayed':t('Waits for recursive scanning','Aguarda a busca recursiva'),
@@ -23,7 +24,8 @@ function Decision({item,t}:{item:SimulationResult['trace'][number];t:Translator}
     metadata:t('Unknown metadata','Metadados desconhecidos'),rule:t('Advanced rule','Regra avançada')}
   const positions={'before-character':t('Before character','Antes do personagem'),'after-character':t('After character','Depois do personagem'),
     'at-depth':t('At depth','Na profundidade')+' '+placement?.depth,'examples-start':t('Start of examples','Início dos exemplos'),
-    'examples-end':t('End of examples','Fim dos exemplos')}
+    'examples-end':t('End of examples','Fim dos exemplos'),
+    'authors-note-start':t('Start of author’s note','Início da nota do autor'),'authors-note-end':t('End of author’s note','Fim da nota do autor')}
   const roles={system:t('System','Sistema'),user:t('User','Usuário'),assistant:t('Assistant','Assistente')}
   const yes=(value:boolean)=>value?t('yes','sim'):t('no','não')
   const logic=[t('any','qualquer'),t('not all','nem todas'),t('none','nenhuma'),t('all','todas')]

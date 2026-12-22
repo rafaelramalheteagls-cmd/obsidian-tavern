@@ -48,5 +48,8 @@
 .loreStudio .loreAdvanced { margin-block: .5rem; padding: .35rem .6rem; border: 1px solid var(--edge); border-radius: .4rem; }
 .loreStudio .loreAdvanced > p { font-size: .9rem; opacity: .85; }
 .loreStudio .loreGroup { margin-block: .5rem; }
+.loreStudio .loreFilter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: .3rem .75rem; align-items: end; margin-block: .4rem; }
+.loreStudio .loreFilter button { margin-block: .4rem; }
+@container (max-width: 580px) { .loreStudio .loreFilter { grid-template-columns: minmax(0, 1fr); } }
 .loreStudio .loreGroup legend { font-weight: 600; color: var(--gold); }
 .loreEntries li > .loreActions small { flex-basis: 100%; overflow-wrap: anywhere; }

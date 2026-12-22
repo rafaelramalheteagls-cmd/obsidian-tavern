@@ -156,7 +156,7 @@ test('aggregate lore budget falls back once without recasting verified slots as 
   const view=f.app.view(f.branch)
   const ancestry=Array.from({length:70},()=>({verifiedOmpProse:'x'.repeat(15989)+' blue-lamp'}))
   const runtime=runtimePlan({loreInput:{consent:view.configuration!.loreConsent!,pins:f.pins,ancestry,
-    books:repo.readLorebooks(),effects:[],position:ancestry.length,seed:'r2-budget'}},fallback,8000)
+    books:repo.readLorebooks(),effects:[],position:ancestry.length,seed:'r2-budget',note:null}},fallback,8000)
   expect(runtime?.historyLimited).toBe(true)
   expect(runtime?.blocks).toEqual([])
 })

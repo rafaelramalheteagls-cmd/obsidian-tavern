@@ -1,4 +1,4 @@
-import {fallback,type LorebookPin,type LorebookState,type TokenEstimator} from '@tavern/core'
+import {fallback,passesLoreFilter,type LoreIdentity,type LorebookPin,type LorebookState,type TokenEstimator} from '@tavern/core'
 import {count,limit,meter,resolve,sourceNames,triggerNames,valid,type Matcher,type SourceName} from './projection.ts'
 import {testRegex} from './regex.ts'
 
@@ -26,6 +26,7 @@ export type AuthorizedScan={
   readonly ancestry:readonly LoreScanLine[] // oldest first; null is never an empty match target
   readonly current?:string
   readonly trigger?:LoreTrigger
+  readonly identity?:LoreIdentity // who is in the chat, for entries that apply only to some characters, tags or personas
   readonly sources?:Partial<Record<SourceName,string>>
   readonly effects?:readonly LoreEffect[]
   readonly position?:number // absolute chat length, for delay, sticky and cooldown; defaults to the scanned count
@@ -39,7 +40,7 @@ type Rule=ReturnType<typeof resolve>[number]
 type Placement=NonNullable<Rule['target']>
 type Identity=Pick<Rule,'book'|'revision'|'entry'>
 export type ProposedLoreBlock=Identity & {placement:Placement;content:string;cost:number;order:number}
-export type LoreReason='disabled'|'unsupported'|'trigger-mismatch'|'delayed'|'cooldown'|'recursion-delayed'|'no-match'|
+export type LoreReason='disabled'|'unsupported'|'trigger-mismatch'|'filtered'|'delayed'|'cooldown'|'recursion-delayed'|'no-match'|
   'selective-mismatch'|'probability'|'group-lost'|'included'|'budget-excluded'
 export type LoreMatch='constant'|'keyword'|'sticky'|'recursion'
 export type LoreDecision=Identity & {
@@ -110,7 +111,7 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
   counter:TokenEstimator=fallback):LorePlan{
   const measure=meter()
   valid(selection&&scan&&Array.isArray(scan.ancestry)&&snapshot?.lorebooks&&snapshot.lorebookRevisions)
-  valid(Object.keys(scan).every(key=>['ancestry','current','trigger','sources','effects','position','seed'].includes(key)))
+  valid(Object.keys(scan).every(key=>['ancestry','current','trigger','sources','effects','position','seed','identity'].includes(key)))
   valid(Object.keys(selection).every(key=>['pins','budget','recursion','scanDepth','ceiling'].includes(key)))
   const budget=count(selection.budget)
   const ceiling=selection.ceiling===undefined?Infinity:count(selection.ceiling)
@@ -125,6 +126,8 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
   limit(scan.ancestry.length+Number(scan.current!==undefined)<=128)
   measure(scan)
   valid(scan.trigger===undefined||triggerNames.includes(scan.trigger))
+  valid(scan.identity===undefined||typeof scan.identity==='object'&&scan.identity!==null&&Object.keys(scan.identity).length===3&&
+    [scan.identity.character,scan.identity.tag,scan.identity.persona].every(list=>Array.isArray(list)&&list.every(name=>typeof name==='string')))
   valid(scan.seed===undefined||typeof scan.seed==='string')
   const sources=scan.sources??{}
   valid(typeof sources==='object'&&sources!==null&&Object.entries(sources).every(([name,text])=>
@@ -200,6 +203,7 @@ export function planLore(snapshot:LorebookState,selection:LoreSelection,scan:Aut
     if(!rule.enabled)decision.reason='disabled'
     else if(unsupported)decision.reason='unsupported'
     else if(rule.triggers&&!rule.triggers.includes(trigger))decision.reason='trigger-mismatch'
+    else if(rule.filter.length&&!passesLoreFilter(rule.filter,scan.identity))decision.reason='filtered'
     else if(now<rule.delay)decision.reason='delayed'
     else if(!state.held&&rule.cooldown>0&&start!==undefined&&now-(rule.sticky>0?cooldownStart(start+rule.sticky):start)<rule.cooldown)decision.reason='cooldown'
     else state.done=false

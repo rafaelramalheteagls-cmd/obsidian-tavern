@@ -1,12 +1,12 @@
 import {randomUUID} from './web.ts'
 import {entryStatus,loreSearchLineLimit,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
-import {loreEffects,scanSources,selectionSettings} from './runtime-lore.ts'
+import {loreEffects,loreIdentity,scanSources,selectionSettings} from './runtime-lore.ts'
 import {sha256Hex,guardOf,matches,pathTo} from '@tavern/core'
 import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type StudioRules} from '@tavern/contracts'
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
 import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,
   type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
-import {defaultLoreSettings,emptyLorebooks,ensure,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
+import {defaultLoreSettings,emptyLorebooks,ensure,loreFilter,loreFilterField,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
   type LorebookDiagnostic,type LorebookPin,type LorebookRepository,type LorebookRevision,type LorebookState,type Repository} from '@tavern/core'
 
 const standalone='sillytavern-1.19.1'
@@ -49,13 +49,19 @@ function exposed(settings:Record<string,unknown>){
     studioRules.shape[key as keyof StudioRules].safeParse(value).success)
 }
 
-function editable(entry:WorldInfoEntry,id:string):StudioEditor['entries'][number]{
+function savedFilter(entry:WorldInfoEntry,dialect:WorldInfoBook['dialect']){
+  const {bag,name}=loreFilterField(dialect)
+  return loreFilter(entry[bag][name])
+}
+
+function editable(entry:WorldInfoEntry,id:string,dialect:WorldInfoBook['dialect']):StudioEditor['entries'][number]{
   const {settings:{depth,...settings},shared:{comment,constant,selective},keys,secondaryKeys,content,enabled,order,position,role,
     uid,cardPosition,useRegex,card,unmapped,unmappedExtensions}=entry
+  const filter=savedFilter(entry,dialect)
   const placement=position??(cardPosition==='before_char'?'before-character':cardPosition==='after_char'?'after-character':undefined)
   const rules=Object.fromEntries(exposed(settings)) as StudioRules
   const inert=Object.fromEntries(Object.entries(settings).filter(([key])=>!Object.hasOwn(rules,key)))
-  return {id,keys,secondaryKeys,content,enabled,order,position:placement,role,comment,constant,selective,depth,rules,
+  return {id,keys,secondaryKeys,content,enabled,order,position:placement,role,comment,constant,selective,depth,rules,...(filter?{filter}:{}),
     ...(useRegex===undefined?{}:{useRegex}),advanced:{uid,cardPosition,card,settings:inert,unmapped,unmappedExtensions}}
 }
 
@@ -67,7 +73,7 @@ function nextUid(used:Set<string>){
 }
 
 function editEntry(entry:StudioEntry,previous:WorldInfoEntry|undefined,dialect:WorldInfoBook['dialect'],used:Set<string>,index:number):WorldInfoEntry{
-  const {comment,constant,selective,depth,keys,secondaryKeys,content,order,enabled,position,role,rules,useRegex}=entry
+  const {comment,constant,selective,depth,keys,secondaryKeys,content,order,enabled,position,role,rules,filter,useRegex}=entry
   ensure(useRegex===undefined||dialect==='card-v3','lorebook-edit-metadata')
   const base=previous??{identity:{bookId:'studio',entry:{kind:'index',value:index}},keys:[],content:'',
     shared:{},settings:{},card:{},unmapped:{},unmappedExtensions:{},
@@ -93,6 +99,10 @@ function editEntry(entry:StudioEntry,previous:WorldInfoEntry|undefined,dialect:W
     (role===undefined||!Object.hasOwn(unmappedRules,'role')),'lorebook-edit-metadata')
   const cardPosition=preferCard?(position==='before-character'?'before_char':'after_char'):oldPosition===undefined?undefined:oldCardPosition
   const required=dialect!==standalone
+  // An unchanged filter keeps the form it was imported in.
+  const field=loreFilterField(dialect),bag=base[field.bag]
+  if(filter&&JSON.stringify(filter)!==JSON.stringify(savedFilter(base,dialect)))
+    retained[field.bag]={...bag,[field.name]:filter}
   return {...retained,keys,content,...(secondaryKeys===undefined?{}:{secondaryKeys}),...(position===undefined||preferCard?{}:{position}),
     ...(cardPosition===undefined?{}:{cardPosition}),
     ...(role===undefined?{}:{role}),...(useRegex===undefined?{}:{useRegex}),...(required?{order:order??0,enabled:enabled??false}:{
@@ -127,7 +137,7 @@ export class LorebookStudio {
   constructor(private repo:Repository & LorebookRepository,private now=Date.now){}
   catalog():StudioCatalog{
     const state=this.repo.readLorebooks(),library=this.repo.readLibrary?.(),story=this.repo.read()
-    return {books:Object.values(state.lorebooks).filter(book=>!book.deleted).map(book=>head(book,selected(state,book))),
+    return {filters:this.filters(library),books:Object.values(state.lorebooks).filter(book=>!book.deleted).map(book=>head(book,selected(state,book))),
       revisionBooks:Object.fromEntries(Object.values(state.lorebookRevisions).map(item=>[item.id,item.book])),
       branches:Object.values(story.branches).flatMap(branch=>{
         const session=story.sessions[branch.story]
@@ -144,6 +154,18 @@ export class LorebookStudio {
       sessions:Object.values(story.sessions).filter(session=>!story.campaigns[session.campaign]?.archived)
         .map(session=>({id:session.id,name:session.title,revision:session.configuration,
           pins:story.sessionConfigurations[session.configuration]!.lorebooks??[]}))}
+  }
+  private filters(library:LibraryState|undefined):StudioCatalog['filters']{
+    const options=(rows:[string,string][])=>[...new Map(rows.filter(([value])=>value.trim()).map(([value,label])=>[value,{value,label}])).values()]
+      .sort((a,b)=>a.label.localeCompare(b.label))
+    const cards=Object.values(library?.characters??{}).filter(card=>!card.archived),personas=this.repo.readPersonas?.()
+    const avatars=new Map(Object.values(personas?.personaRevisions??{}).flatMap(item=>item.imported?[[item.persona,item.imported.key] as const]:[]))
+    const names=cards.map(card=>library!.characterRevisions[card.revision]!.fields.name)
+    return {character:options(names.map(name=>[name,name])),tag:options(cards.flatMap(card=>card.tags.map(tag=>[tag,tag] as [string,string]))),
+      persona:options(Object.values(personas?.personas??{}).filter(item=>!item.archived).map(item=>{
+        const name=personas!.personaRevisions[item.revision]!.fields.name
+        return [avatars.get(item.id)??name,name]
+      }))}
   }
   simulate(input:unknown):SimulationResult{
     const request=loreSimulation.parse(input),{budget}=request
@@ -173,7 +195,7 @@ export class LorebookStudio {
       const binding=configuration.persona,personaRevision=binding?this.repo.readPersonas?.().personaRevisions[binding.revision]:undefined
       // Session settings decide recursion and scan depth; the requested budget replaces only the budget.
       plan=planLore(books,{budget,pins:configuration.lorebooks??[],...selectionSettings(configuration.loreSettings)},
-        {ancestry,effects:loreEffects(state,rows),position:rows.length,seed:session.id+'/'+(rows.at(-1)?.id??'root'),
+        {ancestry,...loreIdentity(this.repo,configuration,books,configuration.lorebooks??[]),effects:loreEffects(state,rows),position:rows.length,seed:session.id+'/'+(rows.at(-1)?.id??'root'),
           sources:scanSources({character,persona:personaRevision?{revision:personaRevision}:binding===null?null:undefined})})
     }
     const included=plan.blocks.length
@@ -193,7 +215,7 @@ export class LorebookStudio {
       status=Object.fromEntries(entryStatus(state,{book:book.id,revision:revision.id}).map(({entry,...item})=>[entry,item]))
     }catch{/* Status is advisory; activation reports the same failure for a pinned revision. */}
     return {summary:head(book,selected(state,book)),revision:revision.id,...revision.details,dialect:revision.dialect,
-      entries:normalized.entries.map((entry,index)=>editable(entry,revision.entries[index]!.id)),runtime:status,
+      entries:normalized.entries.map((entry,index)=>editable(entry,revision.entries[index]!.id,revision.dialect)),runtime:status,
       advanced:{card:revision.card,unmapped:revision.unmapped,source:revision.source.kind},
       diagnostics:revision.source.diagnostics,
       history:Object.values(state.lorebookRevisions).filter(item=>item.book===book.id).sort((a,b)=>b.number-a.number)

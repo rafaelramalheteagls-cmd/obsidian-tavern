@@ -1,4 +1,4 @@
-import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,missingNexusPlan,parseOmp,type CharacterRevision,type LorebookPin,type LorebookState,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
+import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,missingNexusPlan,parseOmp,loreFilter,loreFilterField,type LoreIdentity,type AuthorNote,type CharacterRevision,type LorebookPin,type LorebookState,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
   type SessionConfiguration,type State,type TokenEstimator} from '@tavern/core'
 import {loreSearchLineLimit,planLore,verifiedOmpLoreSearchLimit,type LoreEffect,type LoreScanLine,type LoreTrigger,type SourceName} from '@tavern/lore-engine'
 import {historicalOmp,ompSource} from './omp-history.ts'
@@ -48,8 +48,39 @@ const ompLoreProcessingLimit=32_000
 const parserLimits=new Set(['input-limit','record-limit','nesting-limit','field-limit'])
 type LoreSources={loreHistoryOmitted?:true;loreHistoryProcessingLimited?:true;loreHistorySearchLimited?:true;loreInput?:{
   consent:string;pins:LorebookPin[];ancestry:LoreScanLine[];books:LorebookState;effects:LoreEffect[];
-  position:number;seed:string;settings?:LoreSettings
+  position:number;seed:string;settings?:LoreSettings;identity?:LoreIdentity;note:Pick<AuthorNote,'depth'|'role'>|null
 }}
+/** Names of the active character, its tags and the active persona. Read only when a pinned entry has a filter. */
+export function loreIdentity(repo:Partial<Pick<Repository,'readLibrary'|'readPersonas'>>,config:Pick<SessionConfiguration,'characterRevision'|'persona'>,
+  books:LorebookState,pins:readonly LorebookPin[]):{identity?:LoreIdentity}{
+  const filtered=pins.some(pin=>{
+    const revision=books.lorebookRevisions[pin.revision]
+    if(!revision)return false
+    const {bag,name}=loreFilterField(revision.dialect)
+    return revision.entries.some(({value})=>loreFilter((value[bag] as Record<string,unknown>|undefined)?.[name])?.length)
+  })
+  if(!filtered)return {}
+  const identity={character:[] as string[],tag:[] as string[],persona:[] as string[]}
+  const library=config.characterRevision?repo.readLibrary?.():undefined
+  const card=library?.characterRevisions[config.characterRevision!],character=card&&library!.characters[card.character]
+  // The chat keeps the revision it started with. A character renamed since then answers to both names.
+  if(card)identity.character.push(card.fields.name)
+  if(character){
+    identity.character.push(library!.characterRevisions[character.revision]?.fields.name??'')
+    identity.tag.push(...character.tags)
+  }
+  const personas=config.persona?repo.readPersonas?.():undefined
+  const used=personas?.personaRevisions[config.persona!.revision]
+  if(used)for(const revision of Object.values(personas!.personaRevisions)){
+    if(revision.persona!==used.persona)continue
+    if(revision.imported)identity.persona.push(revision.imported.key)
+    if(revision===used||revision.id===personas!.personas[used.persona]?.revision)identity.persona.push(revision.fields.name)
+  }
+  return {identity}
+}
+/** Where author's-note entries go. As in SillyTavern, a chat without a note uses the default place and a note that is off leaves them out. */
+const notePlace=(note:AuthorNote|undefined)=>!note?{depth:4,role:'system' as const}:note.enabled?{depth:note.depth,role:note.role}:null
+
 export function loreSources(repo:Repository,state:State,config:SessionConfiguration|undefined,story:string,
   history:Revision[],excluded=false):LoreSources{
   if(!config?.loreConsent||excluded)return {}
@@ -95,8 +126,9 @@ export function loreSources(repo:Repository,state:State,config:SessionConfigurat
     }
     return prose
   })
+  const books=repo.readLorebooks()
   return {...(omittedOmp?{loreHistoryOmitted:true as const}:{}),...(processingLimited?{loreHistoryProcessingLimited:true as const}:{}),
-    ...(searchLimited?{loreHistorySearchLimited:true as const}:{}),loreInput:{consent:config.loreConsent,pins,ancestry,books:repo.readLorebooks(),
+    ...(searchLimited?{loreHistorySearchLimited:true as const}:{}),loreInput:{consent:config.loreConsent,pins,ancestry,books,...loreIdentity(repo,config,books,pins),note:notePlace(config.authorNote),
     effects:loreEffects(state,history),position:history.length,seed:story+'/'+(history.at(-1)?.id??'root'),
     ...(config.loreSettings?{settings:config.loreSettings}:{})}}
 }
@@ -128,14 +160,17 @@ export function selectionSettings(settings:LoreSettings|undefined){
   return {...(settings?.recursion.enabled?{recursion:settings.recursion}:{}),...(settings?.scanDepth!=null?{scanDepth:settings.scanDepth}:{})}
 }
 
+/** Entries placed at the start or end of the author's note. */
+const beside=({position}:{position:string})=>position==='authors-note-start'||position==='authors-note-end'
+
 /** `available` is the prompt input left after output and margin; the lore budget never exceeds it. */
 export function runtimePlan(context:RuntimeContext,counter:TokenEstimator,available:number){
   const input=context.loreInput
   if(!input)return
-  const {consent,pins,books,ancestry,effects,position,seed,settings}=input
+  const {consent,pins,books,ancestry,effects,position,seed,settings,identity,note}=input
   const ceiling=loreInputLimit(available)
   const selection={pins,budget:loreBudget(settings,ceiling),ceiling,...selectionSettings(settings)}
-  const scan={ancestry,effects,position,seed,trigger:triggers[context.mode??'normal'],sources:scanSources(context)}
+  const scan={ancestry,effects,position,seed,trigger:triggers[context.mode??'normal'],sources:scanSources(context),...(identity?{identity}:{})}
   let plan:ReturnType<typeof planLore>,historyLimited=false
   try{plan=planLore(books,selection,scan,counter)}
   catch(error){
@@ -147,13 +182,15 @@ export function runtimePlan(context:RuntimeContext,counter:TokenEstimator,availa
     historyLimited=true
   }
   // The reference inserts higher orders closer to the chat: ascending order, later admissions first on ties.
-  const blocks=plan.blocks.map((block,index)=>({...block,id:'lore/runtime/'+index}))
-  const emitted=blocks.map((block,index)=>({block,index})).sort((a,b)=>a.block.order-b.block.order||b.index-a.index).map(item=>item.block)
-  const ids=new Map(blocks.map(block=>[block.entry,block.id]))
+  const blocks=plan.blocks.map((block,index)=>({...block,id:'lore/runtime/'+index,
+    placement:beside(block.placement)&&note?{...block.placement,...note}:block.placement}))
+  const emitted=blocks.map((block,index)=>({block,index})).filter(({block})=>!beside(block.placement)||note).sort((a,b)=>a.block.order-b.block.order||b.index-a.index).map(item=>item.block)
+  const placed=new Map(blocks.map(block=>[block.entry,block]))
   function finish(trace:{id:string;position:number|null;reason:string}[],blocked:boolean):{runtimeLore:RuntimeLore}{
     const rows=new Map(trace.map(row=>[row.id,row]))
-    const decisions=plan.trace.map(({book,revision,entry,reason,cost,placement,order,unsupported,evidence,match})=>{
-      const row=reason==='included'?rows.get(ids.get(entry)!):undefined
+    const decisions=plan.trace.map(({book,revision,entry,reason,cost,placement:proposed,order,unsupported,evidence,match})=>{
+      const placement=placed.get(entry)?.placement??proposed
+      const row=reason==='included'?rows.get(placed.get(entry)!.id):undefined
       const position=blocked?null:row?.position??null
       const final=reason!=='included'?reason==='unsupported'&&unsupported==='placement'?'placement-excluded':reason:
         !row?'placement-excluded':row.reason==='budget'?'shared-budget':blocked?'blocked':'included'

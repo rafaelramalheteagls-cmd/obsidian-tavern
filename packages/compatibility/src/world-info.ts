@@ -1,4 +1,4 @@
-import {ensure,inertEmbeddedLoreField,lorebookFileLimit,type Json} from '@tavern/core'
+import {ensure,inertEmbeddedLoreField,loreFilter,loreFilterField,lorebookFileLimit,type Json} from '@tavern/core'
 import {isObject,object,readJson,safeTree,type JsonObject} from './json.ts'
 
 export type WorldInfoDialect='sillytavern-1.19.1'|'card-v2'|'card-v3'
@@ -294,8 +294,13 @@ function writeEntry(entry:WorldInfoEntry,source:WorldInfoDialect,target:WorldInf
   if(entry.position!==undefined)extensions.position=positions.indexOf(entry.position)
 
   if(!same){
-    reportUnmapped(diagnostics,entry.unmapped,path)
-    reportUnmapped(diagnostics,entry.unmappedExtensions,`${path}/extensions`)
+    // The filter means the same in every format; only its field name changes.
+    const {bag,name}=loreFilterField(source),{[name]:filter,...others}=entry[bag]
+    const carried=filter!==undefined&&loreFilter(filter)!==null
+    if(carried)extensions[loreFilterField(target).name]=filter
+    const rest={unmapped:entry.unmapped,unmappedExtensions:entry.unmappedExtensions,...(carried?{[bag]:others}:{})}
+    reportUnmapped(diagnostics,rest.unmapped,path)
+    reportUnmapped(diagnostics,rest.unmappedExtensions,`${path}/extensions`)
   }
   if(target!=='card-v3'&&entry.useRegex!==undefined)report(diagnostics,`${path}/use_regex`,'no-target-field')
   if(st){

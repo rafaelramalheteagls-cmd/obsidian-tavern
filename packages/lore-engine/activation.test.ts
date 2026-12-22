@@ -84,13 +84,13 @@ test('inert bytes and bounded placement proposals, no script, URL or macro execu
   const content='<script>throw 1</script>{{user}} https://offline.invalid/\r\n'
   const result=run([{content,position:'at-depth',role:'assistant',settings:{depth:0}},
     {cardPosition:'after_char'},{position:'examples-start'},{position:'at-depth',settings:{depth:129}},
-    {useRegex:true},{keys:['/(a+)+$/i']},{position:'before-character',cardPosition:'after_char'},{position:'authors-note-start'}])
+    {useRegex:true},{keys:['/(a+)+$/i']},{position:'before-character',cardPosition:'after_char'},{position:'authors-note-start'},{position:'outlet'}])
   expect(result.blocks.map(b=>b.placement)).toEqual([{position:'at-depth',role:'assistant',depth:0},
     {position:'after-character',role:'system',depth:null},{position:'examples-start',role:'system',depth:null},
-    {position:'before-character',role:'system',depth:null}])
+    {position:'before-character',role:'system',depth:null},{position:'authors-note-start',role:'system',depth:null}])
   expect(result.blocks[0]?.content).toBe(content)
   expect(result.trace.slice(2).map(d=>[d.reason,d.unsupported])).toEqual([['included',null],['unsupported','placement'],
-    ['included',null],['no-match',null],['unsupported','placement'],['unsupported','placement']])
+    ['included',null],['no-match',null],['unsupported','placement'],['included',null],['unsupported','placement']])
   expect(run([{keys:['/(a)\\1/']},{keys:['dock'],secondaryKeys:['/(?=x)/']}]).trace.map(d=>[d.reason,d.unsupported,d.blocking]))
     .toEqual([['unsupported','regex',['keys']],['unsupported','regex',['secondaryKeys']]])
 })

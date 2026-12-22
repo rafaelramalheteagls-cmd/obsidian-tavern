@@ -29,6 +29,12 @@ export const studioRules=z.strictObject({
   matchPersonaDescription:z.boolean(),matchCharacterDescription:z.boolean(),matchCharacterPersonality:z.boolean(),
   matchCharacterDepthPrompt:z.boolean(),matchScenario:z.boolean(),matchCreatorNotes:z.boolean()
 }).partial()
+export const studioFilterKinds=['character','tag','persona'] as const
+export const studioFilterStates=['oneOf','required','excluded'] as const
+/** Limits an entry to some characters, tags or personas, as in SillyTavern 1.20. */
+export const studioFilter=z.array(z.strictObject({type:z.enum(studioFilterKinds),name:z.string().min(1).max(512),
+  state:z.enum(studioFilterStates)})).max(256)
+export type StudioFilterItem=z.infer<typeof studioFilter>[number]
 export const studioRuleNames=Object.keys(studioRules.shape) as (keyof StudioRules)[]
 export type StudioRules=z.infer<typeof studioRules>
 const settingsBudget=z.int().min(0).max(loreBudgetLimit)
@@ -45,7 +51,7 @@ const entry=z.strictObject({
   content:z.string(),comment:z.string().optional(),enabled:z.boolean().optional(),constant:z.boolean().optional(),
   selective:z.boolean().optional(),order:z.number().optional(),position:z.enum(studioPositions).optional(),
   role:z.enum(studioRoles).optional(),depth:z.int().nonnegative().optional(),
-  rules:studioRules.optional(),useRegex:z.boolean().optional()
+  rules:studioRules.optional(),filter:studioFilter.optional(),useRegex:z.boolean().optional()
 })
 export const lorebookHead=z.strictObject({book:key,expectedRevision:key,epoch:z.int().nonnegative()})
 export const lorebookRead=z.strictObject({book:key,revision:key.optional()})
@@ -85,8 +91,8 @@ export type SimulationResult={
   })[]
 }
 
-export type StudioRuntimePosition='before-character'|'after-character'|'at-depth'|'examples-start'|'examples-end'
-export type StudioLoreReason='disabled'|'unsupported'|'trigger-mismatch'|'delayed'|'cooldown'|'recursion-delayed'|'no-match'|
+export type StudioRuntimePosition=(typeof studioPositions)[number]
+export type StudioLoreReason='disabled'|'unsupported'|'trigger-mismatch'|'filtered'|'delayed'|'cooldown'|'recursion-delayed'|'no-match'|
   'selective-mismatch'|'probability'|'group-lost'|'included'|'budget-excluded'
 export type StudioDialect=z.infer<typeof studioDialect>
 export type StudioEntry=z.infer<typeof entry>
@@ -112,6 +118,8 @@ export type StudioEditor={
   history:{id:string;number:number}[]
 }
 export type StudioCatalog={
+  // Names an entry's filter can use. `value` is what is saved: the avatar file for a persona that came from SillyTavern.
+  filters:Record<StudioFilterItem['type'],{value:string;label:string}[]>
   revisionBooks:Record<string,string>
   branches:{session:string;name:string;guard:Extract<SimulationInput,{mode:'branch'}>['guard']}[]
   books:StudioSummary[]
