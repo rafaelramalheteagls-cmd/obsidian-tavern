@@ -5,6 +5,7 @@ export type SillyTavernFile=
   |{kind:'character';name:string}
   |{kind:'world';name:string}
   |{kind:'chat';character:string;name:string}
+  |{kind:'preset';name:string}
   |{kind:'ignored'}
 export function classifySillyTavernPath(path:string):SillyTavernFile{
   const parts=path.replace(/\\/g,'/').split('/').filter(Boolean)
@@ -13,6 +14,7 @@ export function classifySillyTavernPath(path:string):SillyTavernFile{
   if(parts.some(part=>part.startsWith('.')||part==='backups'||part==='thumbnails'))return {kind:'ignored'}
   if(parent==='characters'&&(lower.endsWith('.png')||lower.endsWith('.json')))return {kind:'character',name:stem}
   if(parent==='worlds'&&lower.endsWith('.json'))return {kind:'world',name:stem}
+  if(parent==='OpenAI Settings'&&lower.endsWith('.json'))return {kind:'preset',name:stem}
   if(grand==='chats'&&lower.endsWith('.jsonl'))return {kind:'chat',character:parent,name:stem}
   return {kind:'ignored'}
 }
@@ -55,3 +57,19 @@ export const sillyTavernChatImport=z.strictObject({
   characterRevision:z.uuid().nullable(),personaRevision:z.uuid().nullable().optional()
 })
 export type SillyTavernChatReceipt={branch:string;turns:number;alternatives:number;warnings:string[];linked:boolean;repeated:boolean;relinked:boolean}
+
+/** The global regex rules in a SillyTavern settings.json. Nothing else from that file is returned. */
+export function sillyTavernGlobalRules(text:string):unknown[]{
+  const extensions=(JSON.parse(text) as {extension_settings?:{regex?:unknown}}|null)?.extension_settings
+  return Array.isArray(extensions?.regex)?extensions.regex:[]
+}
+export const sillyTavernPresetImport=z.strictObject({
+  name:z.string().trim().min(1).max(120),
+  text:z.string().min(1).max(1024*1024),
+  rules:z.array(z.unknown()).max(1024)
+})
+export type SillyTavernPresetReceipt={
+  repeated:boolean;sameName:boolean;modules:number;rules:number;filtered:boolean
+  /** Parts kept but switched off, because this app could not send them as SillyTavern does. */
+  off:{modules:{name:string;macros:string[]}[];rules:number;displayOnly:number;controls:string[]}
+}

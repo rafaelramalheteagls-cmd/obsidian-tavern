@@ -53,7 +53,7 @@ test('reviews a preset, edits scoped modules, previews activation and pins saved
     await expect(page.getByRole('complementary',{name:'Preset details'})).not.toContainText('Lantern watch')
     const real=process.env.TAVERN_ENGINE_REFERENCE
     const input=real?readFileSync(real):engineFixture
-    const file=page.getByLabel('Import Obsidian preset',{exact:true})
+    const file=page.getByLabel('Import preset (SillyTavern or Obsidian)',{exact:true})
     await expect(file).toBeEnabled()
     expect(await page.evaluate(async()=>{
       const response=await fetch('/api/engine/import',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:'{}'})

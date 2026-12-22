@@ -1,23 +1,26 @@
-import {randomUUID} from './web.ts'
+import {randomUUID,utf8} from './web.ts'
 import {engineArchive,engineBind,engineConfirm,engineCreate,enginePlan,engineRestore,engineRevision,engineSave,
   type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,type EnginePreview} from '@tavern/contracts'
-import {bindingMatches,ensure,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
-import {obsidianSourceCategories} from '@tavern/compatibility'
+import {bindingMatches,ensure,type Json,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
+import {inactiveImport,obsidianSourceCategories} from '@tavern/compatibility'
+import {sillyTavernPresetImport,type SillyTavernPresetReceipt} from '@tavern/contracts'
 import {regexSave,regexSimulation,type RegexSimulationResult} from '@tavern/contracts'
 import {runDisplay} from './regex-service.ts'
 import type {RegexSandbox} from './platform.ts'
 import {inspectRules,patchRules,savedProjection,scriptsOf} from './regex-studio.ts'
 import {resolvePresetPlan} from '@tavern/prompt-engine'
-import {PresetLibrary} from './presets.ts'
+import {importDigest,PresetLibrary} from './presets.ts'
 
 export const presetFileLimit=1024*1024
 export const engineBodyLimit=2*1024*1024
+// One preset file as JSON text plus the global regex rules.
+export const presetMigrationLimit=6*1024*1024
 const importLifetime=5*60*1000
 const shapeCodes=['preset-limit','duplicate-module','invalid-module','invalid-marker','invalid-role','invalid-trigger',
   'invalid-placement','duplicate-dependency','invalid-dependency','dependency-cycle','duplicate-order','invalid-order',
   'invalid-dependency-order','duplicate-rule','invalid-conflict','invalid-output-contract','invalid-optional-module']
 export const engineErrors=[...shapeCodes,'invalid-regex-patch','unknown-preset','archived-preset','preset-stage-expired','preset-stage-full',
-  'preset-source-shape','invalid-preset-binding','module-removal','scope-change','invalid-schema-reference']
+  'preset-source-shape','preset-file-size','regex-count','invalid-preset-binding','module-removal','scope-change','invalid-schema-reference']
 
 function snapshot(revision:PresetRevision,name:string):EngineDraft{
   return {name,modules:revision.modules.map(({revision:_revision,source:_source,...module})=>({
@@ -47,6 +50,12 @@ function applyDraft(before:PresetRevision,draft:EngineDraft):PresetRevision{
     const rows=new Map(original.entries.map(entry=>[entry.module,entry.source]))
     return {...original,entries:order.entries.map(entry=>({...entry,source:rows.get(entry.module)??{}}))}
   })}
+}
+
+function offParts(revision:PresetRevision):SillyTavernPresetReceipt['off']{
+  const {modules,rules,controls}=inactiveImport(revision)
+  return {modules:modules.map(({name,macros})=>({name,macros})),rules:rules.filter(rule=>rule.reason==='prompt').length,
+    displayOnly:rules.filter(rule=>rule.reason==='both').length,controls:Object.keys(controls)}
 }
 
 export class EngineManager {
@@ -162,7 +171,7 @@ export class EngineManager {
     const scripts=extension&&typeof extension==='object'&&!Array.isArray(extension)&&Array.isArray(extension.regex_scripts)?extension.regex_scripts.length:0
     this.pending.set(owner,{ticket,expires:this.now()+importLifetime,revision})
     const provenance=revision.provenance!
-    return {ticket,format:'Obsidian ST '+provenance.version,hash:provenance.sha256,modules:revision.modules.length,
+    return {ticket,format:(provenance.dialect==='sillytavern'?'SillyTavern ':'Obsidian ST ')+provenance.version,off:offParts(revision),hash:provenance.sha256,modules:revision.modules.length,
       separators:revision.modules.filter(module=>module.kind==='separator').length,
       categories:[...names].map(([name,count])=>({name,count})),settings,macros,scripts,warnings:provenance.warnings,
       orders:revision.orders.map(order=>({id:order.id,enabled:order.entries.filter(entry=>entry.enabled).length,total:order.entries.length})),
@@ -176,6 +185,19 @@ export class EngineManager {
     const saved=this.library.save(name,stage.revision)
     this.pending.delete(owner)
     return this.read({preset:saved.id,revision:saved.revision})
+  }
+  /** One preset of a SillyTavern folder. The same content is never saved twice. */
+  importSillyTavern(input:unknown):SillyTavernPresetReceipt{
+    const {name,text,rules}=sillyTavernPresetImport.parse(input)
+    const bytes=utf8(text),globals=rules as Json[]
+    ensure(bytes.length<=presetFileLimit,'preset-file-size')
+    const state=this.state(),digest=importDigest(bytes,globals)
+    const kept=Object.values(state.presets).filter(preset=>!preset.deleted)
+    const same=kept.find(preset=>state.presetRevisions[preset.revision]?.provenance?.sha256===digest)
+    const revision=same?state.presetRevisions[same.revision]!:this.library.stage(bytes,globals)
+    if(!same)this.library.save(name,revision)
+    return {repeated:!!same,sameName:!same&&kept.some(preset=>preset.name===name),modules:revision.modules.length,
+      rules:scriptsOf(revision).length,filtered:!!revision.provenance?.warnings.includes('private-material-filtered'),off:offParts(revision)}
   }
   bindings():EngineBindings{
     const state=this.repo.read(),presets=this.state()

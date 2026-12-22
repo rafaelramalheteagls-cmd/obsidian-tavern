@@ -1,13 +1,33 @@
 import {randomUUID} from './web.ts'
-import {decodeObsidianPreset} from '@tavern/compatibility'
-import {sha256Hex,bindingMatches,ensure,nextConfiguration,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository} from '@tavern/core'
+import {decodeObsidianPreset,decodeSillyTavernPreset,inactiveImport,withGlobalRules,withInactive} from '@tavern/compatibility'
+import {unsupportedTemplates} from '@tavern/prompt-engine'
+import {sha256Hex,bindingMatches,ensure,type Json,nextConfiguration,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository} from '@tavern/core'
+
+/** The global rules are part of what was imported, so changing them makes a different import. */
+export function importDigest(bytes:Uint8Array,rules:readonly Json[]){
+  return sha256Hex(rules.length?new TextEncoder().encode(sha256Hex(bytes)+JSON.stringify(rules)):bytes)
+}
+/** One prompt with an unsupported macro would block every reply, so it is stored switched off and reported. */
+function switchOff(revision:PresetRevision):PresetRevision{
+  const found=unsupportedTemplates(revision),inactive=inactiveImport(revision)
+  if(!found.modules.length&&!found.controls.length)return revision
+  const off=new Set(found.modules.map(item=>item.module.id))
+  const source={...revision.source},controls={...inactive.controls}
+  for(const key of found.controls){controls[key]=source[key]!;delete source[key]}
+  return withInactive({...revision,source,orders:revision.orders.map(order=>({...order,
+    entries:order.entries.map(entry=>off.has(entry.module)?{...entry,enabled:false}:entry)}))},
+  {...inactive,controls,modules:[...inactive.modules,...found.modules.map(({module,macros})=>({id:module.id,name:module.name,macros}))]})
+}
 
 /** Host-only persistence. Import never changes any session or provider settings. */
 export class PresetLibrary {
   constructor(private repository:Repository,private nextId:()=>string=randomUUID,private now=Date.now){}
-  stage(bytes:Uint8Array){
-    return decodeObsidianPreset(bytes,{preset:this.nextId(),revision:this.nextId(),
-      sha256:sha256Hex(bytes)})
+  stage(bytes:Uint8Array,rules:readonly Json[]=[]){
+    const binding={preset:this.nextId(),revision:this.nextId(),sha256:importDigest(bytes,rules)}
+    // Only the Obsidian preset has the modules its own rules name. Any other file is a common SillyTavern preset.
+    let revision:PresetRevision|undefined
+    try{revision=decodeObsidianPreset(bytes,binding)}catch{/* Not that preset. */}
+    return withGlobalRules(revision??switchOff(decodeSillyTavernPreset(bytes,binding)),rules)
   }
   save(name:string,revision:PresetRevision,archived?:boolean){
     ensure(this.repository.writePresets,'preset-storage-unavailable')

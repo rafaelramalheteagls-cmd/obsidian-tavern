@@ -86,7 +86,7 @@ test('imports the reviewed reference and exercises its five operations through t
     await page.goto(host.link)
     await openWorkspaceNavigation(page)
     await route('Preset editor').click()
-    await page.getByLabel('Import Obsidian preset',{exact:true}).setInputFiles({name:'Obsidian v0.9.9.7.json',mimeType:'application/json',buffer:bytes})
+    await page.getByLabel('Import preset (SillyTavern or Obsidian)',{exact:true}).setInputFiles({name:'Obsidian v0.9.9.7.json',mimeType:'application/json',buffer:bytes})
     const preview=page.getByRole('region',{name:'Import preview'})
     await expect(preview).toContainText(hash)
     expect(Object.keys(repo.readPresets().presets)).toHaveLength(0)

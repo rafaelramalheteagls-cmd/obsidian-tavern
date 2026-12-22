@@ -15,6 +15,16 @@ test('evaluates flat declarations in the pinned per-template family order and pr
   expect(JSON.stringify(runtime.events)).not.toMatch(/Lía|Íona|cais/)
 })
 
+test('comments, noop, newline and addvar follow the pinned legacy order',()=>{
+  const runtime=macroRuntime()
+  expect(runtime.expand('text','{{// two\nlines}}A{{noop}}{{newline}}B{{newline::2}}C').text).toBe('A\nB\n\nC')
+  expect(runtime.expand('trimmed','A{{newline}}{{trim}}B').text).toBe('AB')
+  expect(runtime.expand('sum','{{getvar::n}}{{addvar::n::2}}{{setvar::n::3}}').text).toBe('5')
+  expect(runtime.expand('append','{{addvar::list::red}}{{addvar::list::, blue}}{{getvar::list}}').text).toBe('red, blue')
+  expect(()=>runtime.expand('list','{{setvar::a::[1]}}{{addvar::a::2}}')).toThrow('unsupported-macro-value')
+  expect(()=>runtime.expand('mode','{{addvar::a::2}}',true)).toThrow('unsupported-mode-macro')
+})
+
 test('trim removes only contiguous LF and CRLF from the materialized source boundary',()=>{
   const runtime=macroRuntime({user:'\nLía\n',char:'Iona'})
   expect(runtime.expand('text',' A \r\n\n{{trim}}\r\n\nB \n{{trim}}  \nC ').text).toBe(' A B   \nC ')

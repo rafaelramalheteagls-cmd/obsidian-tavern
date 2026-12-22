@@ -1,5 +1,5 @@
 import {Routes,bytes,type Session} from './host-routes.ts'
-import {type EngineManager,engineBodyLimit,presetFileLimit} from './engine.ts'
+import {type EngineManager,engineBodyLimit,presetFileLimit,presetMigrationLimit} from './engine.ts'
 import type {RegexConsent} from './regex-consent.ts'
 import type {LocalDisplay} from './local-display.ts'
 
@@ -35,6 +35,7 @@ export function engineRoutes<S extends Owner>(engine:EngineManager,routes=new Ro
     .post('/engine/archive',req=>engine.archive(req.body))
     .post('/engine/restore',req=>engine.restore(req.body))
     .post('/engine/import',{bodyLimit:presetFileLimit,binary:true},req=>engine.stage(req.session().owner,bytes(req.body)))
+    .post('/engine/import/sillytavern',{bodyLimit:presetMigrationLimit},req=>engine.importSillyTavern(req.body))
     .post('/engine/confirm',req=>engine.confirm(req.session().owner,req.body))
     .post('/engine/bind',req=>engine.bind(req.body))
     .post('/engine/preview',{bodyLimit:engineBodyLimit},req=>engine.preview(req.body))

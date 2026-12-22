@@ -48,7 +48,7 @@ Windows is the primary verified development environment. The Android app has bee
 | 0–1.x · Research and foundation | Integrated: independent architecture, versioned history, offline demo and supervised live Chat Completion foundation. |
 | 2 · Chat and characters | Integrated: character/persona management, campaigns and scoped card compatibility. |
 | 3 · Obsidian Prompt Engine and Tavern experience | Integrated: preset/module workflows, prompt inspection, OMP presentation, scene dashboard, appearance, writing tools, manual memory and performance polish. Model-dependent behavior remains limited. |
-| **4 · Compatibility** | **In development.** Integrated: advanced lorebook activation and filters, Regex Studio, card/chat/persona migration, author's note and group chats. Pending: preset and group-chat migration, CHARX, remaining macros and lorebook follow-ups. |
+| **4 · Compatibility** | **In development.** Integrated: advanced lorebook activation and filters, Regex Studio, card/chat/persona migration, author's note and group chats. Chat Completion presets and regex rules also migrate. Pending: group-chat migration, CHARX, remaining macros and lorebook follow-ups. |
 | 4.10 · Context optimization | Planned: measured scalability, budgeting and data-management improvements. |
 | 5 · World Engine | Planned: validated, reversible world state, entity knowledge, inventory, relationships and quests. |
 | 6 · Memory Engine | Planned: source-linked summaries, compaction and audience-aware retrieval. |

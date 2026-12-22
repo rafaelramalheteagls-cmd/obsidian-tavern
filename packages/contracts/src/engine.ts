@@ -85,5 +85,6 @@ export type EngineTarget={id:string;name:string;expected:string;campaign?:string
 export type EngineBindings={campaigns:EngineTarget[];sessions:EngineTarget[]}
 export type EngineImport={ticket:string;format:string;hash:string;modules:number;separators:number;categories:{name:string;count:number}[];
   orders:{id:string;enabled:number;total:number}[];settings:Record<string,string|number|boolean>;macros:string[];
-  trackers:{id:string;name:string;tag:string}[];diegetic:{id:string;name:string;tag:string}[];scripts:number;warnings:readonly string[]}
+  trackers:{id:string;name:string;tag:string}[];diegetic:{id:string;name:string;tag:string}[];scripts:number;warnings:readonly string[];
+  off:import('./migration.ts').SillyTavernPresetReceipt['off']}
 export type EnginePreview={status:'activation-only';dispatchEligible:false;trigger:string;ordered:string[];trace:{module:string;index:number;reason:string;rule?:string}[];review:readonly string[]}

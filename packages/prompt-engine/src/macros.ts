@@ -6,10 +6,10 @@ const maxTotal=1024*1024
 const maxOperations=8192
 const maxVariables=256
 const variableName=/^[a-zA-Z_][a-zA-Z0-9_.-]{0,79}$/
-type Kind='setvar'|'getvar'|'trim'|'user'|'char'|'persona'
+type Kind='setvar'|'addvar'|'getvar'|'trim'|'newline'|'noop'|'comment'|'user'|'char'|'persona'
 type Token={kind:'literal';text:string}|{kind:Kind;offset:number;name?:string;text?:string}
 export type MacroEvent={module:string;type:Kind;offset:number;sequence:number;
-  effect:'initialize'|'replace'|'read'|'undefined'|'trim'|'substitute';variable?:string}
+  effect:'initialize'|'replace'|'add'|'read'|'undefined'|'trim'|'insert'|'remove'|'substitute';variable?:string}
 export type MacroIdentity={readonly user:string;readonly char:string;readonly persona?:string}
 
 function tokenize(source:string):Token[]{
@@ -25,15 +25,18 @@ function tokenize(source:string):Token[]{
     const body=source.slice(match.index+2,closing.index)
     const offset=match.index
     if(/^(trim|user|char|persona)$/i.test(body))tokens.push({kind:body.toLowerCase() as Kind,offset})
+    else if(body.startsWith('//'))tokens.push({kind:'comment',offset})
+    else if(/^noop$/i.test(body))tokens.push({kind:'noop',offset})
+    else if(/^newline(::[1-9][0-9]?)?$/i.test(body))tokens.push({kind:'newline',offset,text:'\n'.repeat(Number(body.slice(9))||1)})
     else {
-      const command=/^(setvar|getvar)::/i.exec(body)
+      const command=/^(setvar|addvar|getvar)::/i.exec(body)
       if(!command){
-        ensure(!/^(setvar|getvar|trim|user|char|persona)\b/i.test(body),'malformed-macro')
+        ensure(!/^(setvar|addvar|getvar|trim|user|char|persona)\b/i.test(body),'malformed-macro')
         throw Error('unsupported-macro')
       }
-      const kind=command[1]!.toLowerCase() as 'setvar'|'getvar'
+      const kind=command[1]!.toLowerCase() as 'setvar'|'addvar'|'getvar'
       const value=body.slice(command[0].length)
-      const split=kind==='setvar'?value.indexOf('::'):-1
+      const split=kind==='getvar'?-1:value.indexOf('::')
       ensure(kind==='getvar'||split>=0,'malformed-macro')
       const name=(split<0?value:value.slice(0,split)).trim()
       ensure(variableName.test(name),'malformed-macro')
@@ -56,7 +59,7 @@ export function macroRuntime(identity?:MacroIdentity) {
     sourceBytes+=raw
     ensure(raw<=maxTemplate&&sourceBytes<=maxTotal,'macro-limit')
     const tokens=tokenize(source)
-    if(identityOnly)ensure(!tokens.some(token=>token.kind==='setvar'||token.kind==='getvar'),'unsupported-mode-macro')
+    if(identityOnly)ensure(!tokens.some(token=>token.kind==='setvar'||token.kind==='addvar'||token.kind==='getvar'),'unsupported-mode-macro')
     const operations=tokens.reduce((count,token)=>count+Number(token.kind!=='literal'),0)
     ensure(events.length+operations<=maxOperations,'macro-limit')
     const record=(token:Exclude<Token,{kind:'literal'}>,effect:MacroEvent['effect'])=>{
@@ -70,6 +73,16 @@ export function macroRuntime(identity?:MacroIdentity) {
       variables.set(token.name!,token.text!)
       record(token,exists?'replace':'initialize')
     }
+    // addvar follows every setvar of the template: a sum when both sides are numbers, otherwise appended text.
+    for(const token of tokens)if(token.kind==='addvar'){
+      const current=variables.get(token.name!)??'',added=token.text!
+      ensure(!current.trimStart().startsWith('['),'unsupported-macro-value')
+      const sum=Number(current)+Number(added)
+      const next=Number.isNaN(sum)?current+added:String(sum)
+      ensure((variables.has(token.name!)||variables.size<maxVariables)&&next.length<=maxTemplate,'macro-limit')
+      variables.set(token.name!,next)
+      record(token,'add')
+    }
     const reads=new Map<Token,string>()
     for(const token of tokens)if(token.kind==='getvar'){
       const value=variables.get(token.name!)
@@ -78,7 +91,11 @@ export function macroRuntime(identity?:MacroIdentity) {
       reads.set(token,value===undefined?'':value.trim()===''||Number.isNaN(numeric)?value:String(numeric))
       record(token,value===undefined?'undefined':'read')
     }
-    for(const token of tokens)if(token.kind==='trim')record(token,'trim')
+    for(const token of tokens){
+      if(token.kind==='trim')record(token,'trim')
+      else if(token.kind==='newline')record(token,'insert')
+      else if(token.kind==='noop'||token.kind==='comment')record(token,'remove')
+    }
     for(const type of ['user','char','persona'] as const)
       for(const token of tokens)if(token.kind===type){
         ensure(identity,'unavailable-macro-identity')
@@ -93,6 +110,7 @@ export function macroRuntime(identity?:MacroIdentity) {
     for(const token of tokens){
       let value=''
       if(token.kind==='literal')value=token.text
+      else if(token.kind==='newline')value=token.text!
       else if(token.kind==='getvar')value=reads.get(token)!
       else if(token.kind==='trim'){
         literalRun=literalRun.replace(/(?:\r?\n)+$/u,'')

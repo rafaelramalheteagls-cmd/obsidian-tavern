@@ -159,6 +159,7 @@ function compileLegacy(r:Request) {
 
 
 export {resolvePresetPlan} from './preset-plan.ts'
+export {unsupportedTemplates} from './import-check.ts'
 export {ompContract,sameOmpShape} from './omp-contract.ts'
 export {allocateBudget,budgetDiagnostic,exceedsMessageLimit,historyBudgetUnits,strictBudget,type BudgetUnit} from './budget.ts'
 export {requestMessageUnits} from './budget.ts'

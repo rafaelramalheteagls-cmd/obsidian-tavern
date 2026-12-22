@@ -148,7 +148,7 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
               <label className="editorField">{t('New preset name','Nome do novo preset')}<input required maxLength={120} value={createName} onChange={e=>setCreateName(e.target.value)}/></label>
               <button className="outline" disabled={busy||!createName.trim()}>{t('Create preset','Criar preset')}</button>
             </form>
-            <label className="editorField">{t('Import Obsidian preset','Importar preset Obsidian')}
+            <label className="editorField">{t('Import preset (SillyTavern or Obsidian)','Importar preset (SillyTavern ou Obsidian)')}
               <input type="file" accept=".json,application/json" disabled={busy} onChange={event=>{
                 const file=event.target.files?.[0]
                 event.target.value=''

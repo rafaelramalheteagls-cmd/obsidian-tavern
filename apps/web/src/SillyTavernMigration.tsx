@@ -1,17 +1,18 @@
 import {useState} from 'react'
-import {classifySillyTavernPath,sillyTavernChatSpeaker,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
+import {classifySillyTavernPath,sillyTavernChatSpeaker,sillyTavernGlobalRules,type SillyTavernPresetReceipt,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
 import {api,previewCardFile} from './api.ts'
 import {Icon} from './icons.tsx'
+import {offNotes} from './presetImport.ts'
 import type {Translator} from './workspace.tsx'
 import {characterLinks,importPersona,personaError,PersonaLinks,profileSettings,readPersonas} from './PersonaImport.tsx'
 import './st-migration.css'
 
-type Kind='persona'|'character'|'world'|'chat'
-type Found={entries?:Awaited<ReturnType<typeof readPersonas>>;images?:Map<string,File>;file:File;path:string;kind:Kind;name:string;character?:string}
+type Kind='persona'|'character'|'world'|'preset'|'chat'
+type Found={entries?:Awaited<ReturnType<typeof readPersonas>>;images?:Map<string,File>;rules?:unknown[];file:File;path:string;kind:Kind;name:string;character?:string}
 type Outcome={path:string;name:string;status:'imported'|'skipped'|'failed';detail:string;unlinked?:boolean;warn?:boolean}
 type Filter='all'|'failed'|'unlinked'
-const fileLimits={persona:16*1024*1024,character:32*1024*1024,world:1024*1024,chat:16*1024*1024}
-const order:Kind[]=['character','world','persona','chat']
+const fileLimits={persona:16*1024*1024,character:32*1024*1024,world:1024*1024,preset:1024*1024,chat:16*1024*1024}
+const order:Kind[]=['character','world','persona','preset','chat']
 const normalize=(name:string)=>name.normalize('NFKC').trim().toLocaleLowerCase()
 
 async function digest(text:string){
@@ -27,7 +28,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
 }){
   const [found,setFound]=useState<Found[]>([])
   const [folder,setFolder]=useState('')
-  const [include,setInclude]=useState<Record<Kind,boolean>>({persona:true,character:true,world:true,chat:true})
+  const [include,setInclude]=useState<Record<Kind,boolean>>({persona:true,character:true,world:true,preset:true,chat:true})
   const [busy,setBusy]=useState(false)
   const [progress,setProgress]=useState(0)
   const [total,setTotal]=useState(0)
@@ -43,6 +44,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     'card-png':t('This PNG has no character card inside.','Este PNG não tem um cartão de personagem dentro.'),
     'world-info-shape':t('Unrecognized lorebook format.','Formato de lorebook não reconhecido.'),
     'lorebook-file-size':t('The lorebook file is too large.','O arquivo de lorebook é grande demais.'),
+    'preset-source-shape':t('Not a SillyTavern chat preset.','Não é um preset de chat do SillyTavern.'),
     'invalid-request':t('The file could not be read.','Não foi possível ler o arquivo.'),
   }
   const reason=(code:string)=>reasons[code]??t('Import failed','Falha na importação')+' ('+code+')'
@@ -51,17 +53,21 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     const files=Array.from(list??[])
     const roots=new Set<string>()
     for(const file of files){
-      const path=relative(file),match=/^(.*\/)(?:User Avatars|chats|characters|worlds)\//.exec(path)
+      const path=relative(file),match=/^(.*\/)(?:User Avatars|chats|characters|worlds|OpenAI Settings)\//.exec(path)
       if(match)roots.add(match[1]!)
     }
     const images=new Map(files.filter(file=>relative(file).includes('/User Avatars/')).map(file=>[relative(file),file]))
     setOutcomes([]);setProgress(0);setFilter('all')
     const items:Found[]=[]
+    // Global regex rules live in the profile settings and go into every preset of that profile.
+    const globals=new Map<string,unknown[]>()
     let root=''
     for(const file of files){
       const path=relative(file),kind=classifySillyTavernPath(path)
       root||=path.split('/')[0]??''
       if(kind.kind==='ignored'&&profileSettings(path,roots)){
+        if(file.size<=fileLimits.persona)try{globals.set(path.slice(0,-file.name.length),sillyTavernGlobalRules(await file.text()))}
+        catch{/* Reported below as invalid settings. */}
         try{
           const entries=await readPersonas(file,true)
           if(entries.length)items.push({file,path,kind:'persona',name:file.name,entries,images})
@@ -70,6 +76,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
       if(kind.kind==='ignored')continue
       items.push({file,path,kind:kind.kind,name:kind.name,...(kind.kind==='chat'?{character:kind.character}:{})})
     }
+    for(const item of items)if(item.kind==='preset')item.rules=globals.get(item.path.slice(0,item.path.lastIndexOf('/OpenAI Settings/')+1))??[]
     setFolder(root);setFound(items);setBusy(false)
   }
   const count=(kind:Kind)=>found.filter(item=>item.kind===kind).length
@@ -153,6 +160,15 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
             await api('lorebooks/confirm',{ticket:preview.ticket,accept:true})
             record(item,'imported',preview.count+' '+t('entries','entradas')+(preview.targetCandidates.length?' · '+t('kept separate from a lorebook with the same name','mantido separado de um lorebook com o mesmo nome'):''))
           }
+        }else if(item.kind==='preset'){
+          const result=await api<SillyTavernPresetReceipt>('engine/import/sillytavern',
+            {name:item.name.trim().slice(0,120),text:await item.file.text(),rules:item.rules??[]})
+          const notes=offNotes(result.off,t)
+          record(item,result.repeated?'skipped':'imported',[...(result.repeated?[t('Already in the library','Já está na biblioteca')]:[
+            result.modules+' '+t('prompts','prompts'),...(result.rules?[result.rules+' '+t('regex rules','regras de regex')]:[]),
+            ...(result.sameName?[t('kept separate from a preset with the same name','mantido separado de um preset com o mesmo nome')]:[]),
+            ...(result.filtered?[t('private data removed','dados privados removidos')]:[]),...notes])].join(' · '),false,
+            !result.repeated&&(!!notes.length||result.filtered))
         }else{
           const text=await item.file.text()
           const root=item.path.slice(0,item.path.lastIndexOf('/chats/')+1)
@@ -207,13 +223,15 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     persona:{title:t('Personas','Personas'),hint:t('From settings.json and User Avatars. Fills an empty default.','De settings.json e User Avatars. Define o padrão se estiver vazio.')},
     character:{title:t('Characters','Personagens'),hint:t('Cards from characters/. Identical cards are reused.','Cartões de characters/. Cartões idênticos são reaproveitados.')},
     world:{title:t('Lorebooks','Lorebooks'),hint:t('World info from worlds/. Imported inactive.','World info de worlds/. Entram inativos.')},
+    preset:{title:t('Presets','Presets'),hint:t('Chat presets with their regex rules, plus your global rules. Choose one in a chat under Presets (Advanced mode).',
+      'Presets de chat com suas regras de regex, mais as suas regras globais. Escolha um na conversa em Presets (modo Avançado).')},
     chat:{title:t('Chats','Chats'),hint:t('Chats from chats/, linked to characters with the same name.','Chats de chats/, vinculados a personagens com o mesmo nome.')},
   }
   return <section className="panel stMigration" aria-label={t('Import from SillyTavern','Importar do SillyTavern')}>
     <header className="characterHeading">
       <div><h2>{t('Import from SillyTavern','Importar do SillyTavern')}</h2>
-        <p>{t('Bring personas, characters, lorebooks and chats from your SillyTavern data. Nothing in SillyTavern is changed, and running it again does not duplicate anything.',
-          'Traga personas, personagens, lorebooks e chats dos seus dados do SillyTavern. Nada no SillyTavern é alterado, e importar de novo não duplica nada.')}</p></div>
+        <p>{t('Bring personas, characters, lorebooks, presets, regex rules and chats from your SillyTavern data. Nothing in SillyTavern is changed, and running it again does not duplicate anything.',
+          'Traga personas, personagens, lorebooks, presets, regras de regex e chats dos seus dados do SillyTavern. Nada no SillyTavern é alterado, e importar de novo não duplica nada.')}</p></div>
       <div className="libraryActions"><button className="outline" disabled={busy} onClick={onBack}>{t('Back','Voltar')}</button></div>
     </header>
     <label className="stPick" aria-disabled={busy}>
@@ -225,12 +243,12 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
       <span className="outline">{folder?t('Change','Trocar'):t('Choose folder','Escolher pasta')}</span>
       <input type="file" multiple disabled={busy} {...{webkitdirectory:'',directory:''}} onChange={event=>pick(event.target.files)}/>
     </label>
-    {folder&&!found.length&&<p className="stEmpty">{t('No personas, characters, lorebooks or chats were found. Choose the "default-user" folder inside SillyTavern\'s "data" folder.',
-      'Nenhuma persona, personagem, lorebook ou chat encontrado. Escolha a pasta "default-user" dentro da pasta "data" do SillyTavern.')}</p>}
+    {folder&&!found.length&&<p className="stEmpty">{t('No personas, characters, lorebooks, presets or chats were found. Choose the "default-user" folder inside SillyTavern\'s "data" folder.',
+      'Nenhuma persona, personagem, lorebook, preset ou chat encontrado. Escolha a pasta "default-user" dentro da pasta "data" do SillyTavern.')}</p>}
     {found.length>0&&<>
       <fieldset className="stKinds" disabled={busy}>
         <legend>{t('What to import','O que importar')}</legend>
-        {order.filter(kind=>kind!=='persona'||count(kind)>0).map(kind=><label key={kind} className="stKind">
+        {order.filter(kind=>kind!=='persona'&&kind!=='preset'||count(kind)>0).map(kind=><label key={kind} className="stKind">
           <input type="checkbox" checked={include[kind]&&count(kind)>0} disabled={!count(kind)}
             onChange={event=>setInclude({...include,[kind]:event.target.checked})}/>
           <b>{count(kind)}</b><span>{kinds[kind].title}</span><small>{kinds[kind].hint}</small>

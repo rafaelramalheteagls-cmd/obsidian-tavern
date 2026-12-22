@@ -22,7 +22,7 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 ## Next — What SillyTavern users still miss
 1. Group chat follow-ups (creating a group, list order, asking one character and leaving one out of the round are done): replies by mention or talkativeness, automatic rounds, joined cards, a greeting per member, and SillyTavern group migration.
 2. Lorebook gaps (character, tag and persona filters and the author's-note positions are done): outlet positions, SillyTavern tag ids resolved to names on migration, joined-buffer (cross-message) matching and per-swipe probability rerolls.
-3. Preset and regex migration, CHARX import.
+3. Preset and regex follow-ups (Chat Completion presets with their own and the global regex rules are done): regex rules that change the prompt, `{{random}}`/`{{pick}}`/`{{roll}}` and chat macros, sampler values from the preset, regex rules inside character cards, and text-completion presets. CHARX import.
 4. Text-completion backends with instruct templates for local models.
 5. Quick replies. (Message search and chat export are done.)
 6. Native adapter follow-ups: image input, tool use, Gemini safety settings and explicit thinking controls per model.
