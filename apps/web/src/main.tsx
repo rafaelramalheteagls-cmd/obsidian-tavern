@@ -1121,7 +1121,7 @@ function App(){
     route==='personas'?<PersonaWorkspace key={destinationKey} initial={searchTarget?.route==='personas'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
       canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}/>:
     route==='characters'?<CharacterLibrary key={destinationKey} startMigration={startMigration} onMigrationStarted={()=>setStartMigration(false)} initial={searchTarget?.route==='characters'?searchTarget.editor:undefined} t={tr} language={language} toolbar={<>{navigationControls}{viewControls}</>}
-      canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} onPlay={async branch=>{
+      canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} connection={remote?profile?.name:undefined} onConnect={()=>showConnections()} onPlay={async branch=>{
         if(navigate('chat'))await change(branch)
       }}/>:route==='home'||route==='chronicles'?<ChronicleWorkspace
       key={route+destinationKey} home={route==='home'} toolbar={<>{navigationControls}{viewControls}</>} t={tr} language={language} catalog={catalog}

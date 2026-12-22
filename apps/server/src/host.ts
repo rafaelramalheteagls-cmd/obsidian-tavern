@@ -3,6 +3,7 @@ import {RegexConsent} from './regex-consent.ts'
 import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
 import {GrammarService} from './grammar.ts'
+import {CharacterDrafts} from './character-draft.ts'
 import { OwnerAccess } from './access.ts'
 import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
@@ -63,7 +64,7 @@ export type HostPlatform={
 }
 export type HostOptions={gateway?:Gateway;tokenizers?:readonly LocalTokenizer[];welcome?:boolean}
 /** POST routes that end a pending grammar review before they run. */
-const grammarGuarded=['/live/review','/live/models/review','/live/models/confirm','/connections/test/review','/connections/test/confirm',
+const grammarGuarded=['/characters/draft','/live/review','/live/models/review','/live/models/confirm','/connections/test/review','/connections/test/confirm',
   '/connections','/connections/select','/connections/credential','/generate','/live/direct','/live/send']
 
 export function createHost(repo:Repository,platform:HostPlatform,{gateway=new FakeGateway(),tokenizers=[],welcome=false}:HostOptions={}){
@@ -128,8 +129,9 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   }
   const active = new Map<string,{controller:AbortController;owner:string}>()
   let checkingConnection=0
+  const drafts=profiles&&access&&vault?new CharacterDrafts(profiles,access,()=>!!active.size,models,tokenizers,vault):undefined
   const grammar=dataRoot&&profiles&&live?new GrammarService(dataRoot,profiles,repo,gateway,
-    ()=>!!active.size||live.awaitingApproval||!!checkingConnection,models,tokenizers,Date.now,vault):undefined
+    ()=>!!active.size||live.awaitingApproval||!!checkingConnection||!!drafts?.busy,models,tokenizers,Date.now,vault):undefined
   const tables:Routes<HostSession>[]=[]
   const routes=new Routes<HostSession>()
   if(lorebooks)tables.push(lorebookRoutes<HostSession>(lorebooks))
@@ -158,6 +160,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       return await grammar.confirm(req.session(),req.body,req.signal)
     })
   }
+  if(drafts)routes.post('/characters/draft',async req=>drafts.create(req.session().owner,req.body,req.signal))
   if(profiles && live && access && dataRoot) {
     routes.get('/access/status',async req=>access.describe(req.session().owner))
     routes.get('/access',async req=>access.status(req.session().owner))
@@ -168,7 +171,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     })
     routes.post('/access/revoke',async req=>{
       const owner=req.session().owner
-      access.revoke();live.clear()
+      access.revoke();live.clear();drafts?.close()
       for(const [id,task] of active)if(task.owner===owner){task.controller.abort();app.cancel(owner,id)}
       return {revoked:true}
     })
@@ -408,7 +411,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   if(live && access)routes.stream('/live/direct',(req,open)=>dispatch(req,open,true,true))
   tables.push(routes)
   async function dispatch(req:HostRequest<HostSession>,open:()=>EventSink,supervised:boolean,direct=false) {
-    ensure(!grammar?.busy,'session-busy')
+    ensure(!grammar?.busy&&!drafts?.busy,'session-busy')
     const owner=req.session().owner
     ensure(supervised || !profiles || profiles.catalog().selected==='demo','authorization-required')
     const requested=direct?directRequest.parse(req.body):null
@@ -601,6 +604,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     renew(old:HostSession,expires=Infinity){
       live?.clear()
       grammar?.close()
+      drafts?.close()
       old.display.close()
       sessions.delete(old)
       return openSession(old.owner,expires)
@@ -618,6 +622,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     /** Stops work, waits for `drain` (the transport closing), then releases services and the repository. */
     async close(drain?:()=>Promise<void>){
       grammar?.close()
+      drafts?.close()
       for(const {controller} of active.values()) controller.abort()
       for(const s of sessions)s.display.close()
       await drain?.()
