@@ -1,5 +1,6 @@
 {
   "name": "obsidian-tavern",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -13,6 +14,7 @@
     "benchmark": "node --import tsx --import ./test/child-guard.ts scripts/benchmark.mts",
     "licenses": "node scripts/licenses.mjs",
     "build": "vite build apps/web",
+    "package:windows": "node scripts/package-windows.mjs",
     "start": "node --import tsx apps/server/src/main.ts",
     "verify:quick": "node scripts/verify.mjs quick",
     "verify:focused": "node scripts/verify.mjs focused",
