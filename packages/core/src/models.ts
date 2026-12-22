@@ -55,3 +55,6 @@ export const projectRoles=(messages:readonly Message[],normalization?:Projection
 export const modelIdPattern=/^[!-}](?:[ -~]{0,126}[!-~])?$/
 /** True for ids that look like an API key or token, which are never kept as a model setting. */
 export const keyShapedModelId=(id:string)=>/(?:^|[/.: \\])(?:bn-|sk-|nvapi-|hf_|gh[pousr]_)/i.test(id)
+
+/** A model the provider lists. Prices are US$ per million tokens, only when the provider publishes a fixed one. */
+export type ModelOffer={id:string;input?:number;output?:number}

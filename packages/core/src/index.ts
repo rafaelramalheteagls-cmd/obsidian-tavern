@@ -11,7 +11,7 @@ import type {CompilationProvenance,PresetRepository} from './presets.ts'
 export * from './presets.ts'
 export * from './omp.ts'
 import type {PersonaBinding,PersonaRepository} from './personas.ts'
-import type {ModelPlanProvenance,ProjectionPolicy} from './models.ts'
+import type {ModelOffer,ModelPlanProvenance,ProjectionPolicy} from './models.ts'
 export * from './models.ts'
 export {emptyPersonas,resolvePersona} from './personas.ts'
 export type {Persona,PersonaFields,PersonaRevision,PersonaState,PersonaRepository,PersonaBinding,PersonaSelection} from './personas.ts'
@@ -172,6 +172,8 @@ export interface Gateway {
   readonly responseTokens?:number
   readonly delivery?:Readonly<ProviderDelivery>|undefined
   discoverModels(signal:AbortSignal):Promise<string[]>
+  /** The same list with the prices the provider publishes. */
+  discoverOffers?(signal:AbortSignal):Promise<ModelOffer[]>
   capabilities:Readonly<{model:string; contextLimit:number; maxOutput:number; streaming:boolean; maxChoices:number}>
   generate(request:Completion, signal:AbortSignal):AsyncIterable<ProviderEvent>
 }

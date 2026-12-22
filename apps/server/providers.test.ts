@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest'
-import {connection,defaults,detectProvider,presetBase,providerPreset,providerPresets,suggestModel} from '@tavern/contracts'
+import {connection,defaults,detectProvider,presetBase,providerPreset,providerPresets,suggestModel,sortModels} from '@tavern/contracts'
 import {destination,isLoopbackBase} from '@tavern/provider-gateway'
 import {approved} from './src/profiles.ts'
 
@@ -60,4 +60,13 @@ test('the suggested model is the first good choice the provider lists, or a back
   expect(suggestModel(providerPreset('custom'),[])).toBeUndefined()
   // Every suggestion is a valid model ID.
   for(const preset of providerPresets)for(const id of preset.suggested??[])expect(connection.shape.model.safeParse(id).success).toBe(true)
+})
+
+test('models sort by lowest price with free ones first and unpriced ones last',()=>{
+  const offers=[{id:'auto'},{id:'dear',input:3,output:15},{id:'b-cheap',input:.1,output:.4},{id:'a-cheap',input:.1,output:.4},
+    {id:'half-free',input:0,output:.2},{id:'cheap-out',input:.1,output:.3},{id:'gift:free',input:0,output:0}]
+  const ids=(order:Parameters<typeof sortModels>[1])=>sortModels(offers,order).map(({id})=>id)
+  expect(ids('price')).toEqual(['gift:free','half-free','cheap-out','a-cheap','b-cheap','dear','auto'])
+  expect(ids('name')).toEqual(['a-cheap','auto','b-cheap','cheap-out','dear','gift:free','half-free'])
+  expect(ids('provider')).toEqual(offers.map(({id})=>id))
 })

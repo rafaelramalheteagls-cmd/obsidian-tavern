@@ -128,7 +128,8 @@ export class LiveReviews {
     // The existing strict loopback mock is only injectable by the local test host.
     const scoped:Gateway=local?{capabilities:{...gateway.capabilities,contextLimit:p.contextLimit},
       responseTokens:p.maxOutput,get delivery(){return gateway.delivery},generate:gateway.generate.bind(gateway),
-      discoverModels:gateway.discoverModels.bind(gateway)}:gateway
+      discoverModels:gateway.discoverModels.bind(gateway),
+      ...(gateway.discoverOffers?{discoverOffers:gateway.discoverOffers.bind(gateway)}:{})}:gateway
     if(this.scope) {
       ensure(chat && operation==='chat' && this.scope.bodyHash===chat.bodyHash &&
         this.scope.profileHash===hash({...p,provisioned:false}),'authorization-required')
