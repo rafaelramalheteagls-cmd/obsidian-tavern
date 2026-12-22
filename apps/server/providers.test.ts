@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest'
-import {connection,defaults,detectProvider,presetBase,providerPreset,providerPresets} from '@tavern/contracts'
+import {connection,defaults,detectProvider,presetBase,providerPreset,providerPresets,suggestModel} from '@tavern/contracts'
 import {destination,isLoopbackBase} from '@tavern/provider-gateway'
 import {approved} from './src/profiles.ts'
 
@@ -48,4 +48,16 @@ test('saved profiles are recognized from their base URL without a new stored fie
   expect(detectProvider('').id).toBe('custom')
   expect(detectProvider('not a url').id).toBe('custom')
   expect(providerPreset('unknown').id).toBe('custom')
+})
+
+test('the suggested model is the first good choice the provider lists, or a backend\'s only model',()=>{
+  const listed=['anthropic/claude-sonnet-4.5','deepseek/deepseek-chat','openrouter/free']
+  expect(suggestModel(providerPreset('openrouter'),listed)).toBe('openrouter/free')
+  expect(suggestModel(providerPreset('openrouter'),['vendor/a','vendor/b'])).toBeUndefined()
+  // Gemini lists models with a models/ prefix.
+  expect(suggestModel(providerPreset('gemini'),['models/gemini-2.5-flash','models/other'])).toBe('models/gemini-2.5-flash')
+  expect(suggestModel(providerPreset('ollama'),['llama3.2'])).toBe('llama3.2')
+  expect(suggestModel(providerPreset('custom'),[])).toBeUndefined()
+  // Every suggestion is a valid model ID.
+  for(const preset of providerPresets)for(const id of preset.suggested??[])expect(connection.shape.model.safeParse(id).success).toBe(true)
 })

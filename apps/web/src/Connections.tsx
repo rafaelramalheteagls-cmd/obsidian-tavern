@@ -1,5 +1,5 @@
 import { useEffect,useRef,useState, type FormEvent, type ReactNode } from 'react'
-import { defaults, detectProvider, parameters, presetBase, providerPreset, providerPresets, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
+import { defaults, detectProvider, parameters, presetBase, providerPreset, providerPresets, suggestModel, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
 import { api, renew } from './api.ts'
 import {saveConnectionSettings} from './connection-settings.ts'
 import { LiveAccess } from './LiveAccess.tsx'
@@ -31,6 +31,8 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const keyInput=useRef<HTMLInputElement>(null)
   const manualModel=useRef<HTMLInputElement>(null)
   const modelList=useRef<HTMLSelectElement>(null)
+  const suggestButton=useRef<HTMLButtonElement>(null)
+  const [suggested,setSuggested]=useState<string>()
   const [showKey,setShowKey]=useState(false)
   const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'|'protocol'>&{provider?:string;name?:string}>()
   const saved=catalog.profiles.find(p=>p.id===selected)
@@ -70,9 +72,13 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     const {key,revision}=await api<Pick<Review,'key'|'revision'>>('live/models/review',id)
     const ids=await api<string[]>('live/models/confirm',{key,revision})
     setModels(ids)
-    setStatus(prefix+t('Models found','Modelos encontrados')+' · '+ids.length+(chooseNext&&ids.length?
-      ' · '+t('choose one in Model.','escolha um em Modelo.'):''))
-    if(chooseNext&&ids.length)requestAnimationFrame(()=>modelList.current?.focus())
+    // A model list means the endpoint and the key answered: that is the connection check, at no cost.
+    const hint=chooseNext&&ids.length&&!manualModel.current?.value.trim()?suggestModel(provider,ids):undefined
+    setSuggested(hint)
+    setStatus(prefix+t('Connection works','Conexão funcionando')+' · '+t('Models found','Modelos encontrados')+' · '+ids.length+(chooseNext&&ids.length?
+      ' · '+(hint?t('use the suggested model or choose one in Model.','use o modelo sugerido ou escolha um em Modelo.'):
+        t('choose one in Model.','escolha um em Modelo.')):''))
+    if(chooseNext&&ids.length)requestAnimationFrame(()=>(hint?suggestButton.current:modelList.current)?.focus())
   }
   const probe=(operation:'models'|'test')=>void perform(async()=>{
     const path=operation==='models'?'live/models':'connections/test'
@@ -191,7 +197,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     // Unsaved edits, or a typed key that was not saved, are lost when another profile opens.
     const unsaved=dirty||!!keyInput.current?.value
     if(ask&&unsaved&&!window.confirm(t('Discard unsaved changes to this profile?','Descartar as alterações não salvas deste perfil?')))return
-    clearKey();setDraft(undefined);setDirty(false);setSelected(value);setStatus('');setModels([]);setProbeError(false)
+    clearKey();setDraft(undefined);setDirty(false);setSelected(value);setStatus('');setModels([]);setProbeError(false);setSuggested(undefined)
   }
   async function selectProfile(id=selected){
     if(!await selectConnection(id))throw Error('selection-unverified')
@@ -336,6 +342,14 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                 event.currentTarget.form?.requestSubmit()
               }}><option value="" disabled>{t('Choose a model','Escolha um modelo')}</option>
                 {models.map(model=><option key={model} value={model}>{model}</option>)}</select></label>}
+              {suggested&&models.includes(suggested)&&<div className="modelSuggestion">
+                <span>{t('Suggested for roleplay','Sugerido para roleplay')}: <strong>{suggested}</strong></span>
+                <button ref={suggestButton} type="button" className="primary" disabled={busy} onClick={event=>{
+                  if(manualModel.current)manualModel.current.value=suggested
+                  setSuggested(undefined)
+                  event.currentTarget.form?.requestSubmit()
+                }}>{t('Use suggested model','Usar modelo sugerido')}</button>
+              </div>}
               <label>{t('Manual model ID','ID manual do modelo')}<input ref={manualModel} name="model" defaultValue={p.model} maxLength={128} autoComplete="off"
                 placeholder={models.length?t('Or type a model ID','Ou digite o ID de um modelo'):t('e.g. ','ex.: ')+provider.example}/></label>
             </div>
