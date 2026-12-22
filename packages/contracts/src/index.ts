@@ -27,11 +27,13 @@ export const experimentalScope=regexDisplayScope.omit({guard:true}).extend({
 })
 export const experimentalDisplay=z.union([
   z.strictObject({action:z.literal('inspect'),branch:id,guard:guard.optional()}),
-  z.strictObject({action:z.literal('grant'),guard,scope:experimentalScope,expected:z.uuid()}),
+  z.strictObject({action:z.literal('grant'),guard,scope:experimentalScope,expected:z.uuid(),
+    /** Every chat that uses this preset, until revoked. Also covers its HTML and CSS. */
+    lasting:z.literal(true).optional()}),
   z.strictObject({action:z.literal('revoke'),scope:experimentalScope,expected:z.uuid()}),
   z.strictObject({action:z.literal('display'),scope:experimentalScope,expected:z.uuid(),guard,message:id})
 ])
-export type ExperimentalDecision={scope:z.infer<typeof experimentalScope>|null;version:string|null;granted:boolean}
+export type ExperimentalDecision={scope:z.infer<typeof experimentalScope>|null;version:string|null;granted:boolean;lasting?:true}
 export type ExperimentalResult={status:'original'}|{status:'ok';text:string}
 export const policy = z.enum(['disabled', 'transient', 'debug', 'persisted', 'provider-required'])
 export const locale = z.enum(['en', 'pt-BR'])

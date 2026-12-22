@@ -1,4 +1,5 @@
 import {LocalDisplay} from './local-display.ts'
+import {DisplayPermissions} from './display-permissions.ts'
 import {RegexConsent} from './regex-consent.ts'
 import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
@@ -117,9 +118,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     repo.write(state=>{for(const story of Object.values(state.stories))adoptChronicle(state,story)})
   const live=profiles && dataRoot && vault ? new LiveReviews(dataRoot,profiles,app,gateway,Date.now,models,tokenizers,vault) : undefined
   const access=dataRoot && profiles && vault && platform.grants?new OwnerAccess(dataRoot,profiles,Date.now,platform.grants,vault):undefined
+  const permissions=new DisplayPermissions(documents)
   function pairing(){
     const regex=new RegexConsent(repo)
-    return {regex,display:new LocalDisplay(repo,regex,regexSandbox)}
+    return {regex,display:new LocalDisplay(repo,regex,regexSandbox,permissions)}
   }
   const sessions = new Set<HostSession>()
   const lastPlans = new Map<string, {branch:string;epoch:number;attempt:string;plan:InspectorPlan&{usage?:NonNullable<AttemptInspection['usage']>}}>()
@@ -263,6 +265,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       live?.clear();lastPlans.clear();inspectorHistory.clear();grammar?.invalidate()
       for(const index of [shadow,memoryCatalog])try{index?.clear()}catch{/* Derived from the chats; rebuilt when next used. */}
       // Decisions about display rules were made for the previous library.
+      permissions.clear()
       for(const session of sessions){session.display.close();Object.assign(session,pairing())}
       for(const owner of new Set([...sessions].map(session=>session.owner)))adoptPending(owner)
       return {counts}

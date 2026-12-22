@@ -2,13 +2,14 @@ import {randomUUID} from './web.ts'
 import {experimentalDisplay,type ExperimentalDecision,type ExperimentalResult} from '@tavern/contracts'
 import {ensure,matches,pathTo,type Guard,type State,type Revision,type Repository} from '@tavern/core'
 import {RegexConsent} from './regex-consent.ts'
+import {DisplayPermissions} from './display-permissions.ts'
 import {historicalOmp} from './omp-history.ts'
 import {savedProjection,scriptsOf} from './regex-studio.ts'
 import {runDisplay} from './regex-service.ts'
 import type {RegexSandbox} from './platform.ts'
 
 type Scope=NonNullable<ExperimentalDecision['scope']>
-type Decision={scope:Scope;version:string;granted:boolean;guard:Guard;controller:AbortController}
+type Decision={scope:Scope;version:string;granted:boolean;lasting:boolean;guard:Guard;controller:AbortController}
 function same(a:Scope,b:Scope){
   return a.campaign===b.campaign&&a.branch===b.branch&&a.session===b.session&&a.configuration===b.configuration&&
     a.preset===b.preset&&a.revision===b.revision&&a.profile===b.profile
@@ -21,11 +22,13 @@ export function displayEligible(state:State,source:Revision){
     !!attempt&&attempt.status==='accepted'&&attempt.reason==='stop'&&state.candidates[attempt.id]?.revision===source.id
 }
 
-// Pairing-local authority. Only the pin resolver is shared with dormant consent.
+// Pairing-local authority, except for presets the owner always allows. Only the pin resolver is shared with
+// dormant consent.
 export class LocalDisplay {
   private readonly decisions=new Map<string,Decision>()
   private readonly running=new Set<()=>void>()
-  constructor(private readonly repo:Repository,private readonly pins:RegexConsent,private readonly sandbox:RegexSandbox){}
+  constructor(private readonly repo:Repository,private readonly pins:RegexConsent,private readonly sandbox:RegexSandbox,
+    private readonly permissions=new DisplayPermissions()){}
 
   invalidateSession(session:string){
     for(const [branch,decision] of this.decisions)if(decision.scope.session===session){
@@ -52,7 +55,9 @@ export class LocalDisplay {
     }
     const {guard,...rest}=pin
     const scope:Scope={...rest,branch,campaign:session.campaign,profile:'regex-display-auto-v3'}
-    if(prior&&same(scope,prior.scope)){
+    // Another chat or window may have changed the permission of the preset.
+    const lasting=this.permissions.has(scope.preset)
+    if(prior&&prior.lasting===lasting&&same(scope,prior.scope)){
       if(matches(guard,prior.guard))return prior
       // Each append moves the epoch exactly once. Reject rollback, replacement
       // and even a round trip to the same selected alternative.
@@ -66,7 +71,7 @@ export class LocalDisplay {
       }
     }
     prior?.controller.abort()
-    const next={scope,guard,granted:false,version:randomUUID(),controller:new AbortController()}
+    const next={scope,guard,granted:lasting,lasting,version:randomUUID(),controller:new AbortController()}
     this.decisions.set(branch,next)
     return next
   }
@@ -116,12 +121,20 @@ export class LocalDisplay {
         }finally{this.running.delete(check)}
       }
       if(command.action==='grant')ensure(matches(command.guard,decision.guard),'stale')
+      const granted=command.action==='grant'
+      const lasting=command.action==='grant'&&(command.lasting===true||decision.lasting)
+      if(lasting!==decision.lasting){
+        const {presets}=this.repo.readPresets!()
+        this.permissions.set(decision.scope.preset,lasting,id=>Object.hasOwn(presets,id))
+      }
       decision.controller.abort()
       decision.controller=new AbortController()
       decision.version=randomUUID()
-      decision.granted=command.action==='grant'
+      decision.granted=granted
+      decision.lasting=lasting
     }
-    return decision?{scope:{...decision.scope},version:decision.version,granted:decision.granted}:
+    return decision?{scope:{...decision.scope},version:decision.version,granted:decision.granted,
+      ...(decision.lasting?{lasting:true as const}:{})}:
       {scope:null,version:null,granted:false}
   }
 }
