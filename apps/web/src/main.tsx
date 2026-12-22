@@ -22,6 +22,7 @@ import {useChatPanels} from './semantic/ChatPanels.tsx'
 import {NarrativeText} from './NarrativeText.tsx'
 import {MessageActions} from './MessageActions.tsx'
 import {EmptyChat} from './EmptyChat.tsx'
+import {NewChat} from './NewChat.tsx'
 import {createExample} from './example.ts'
 import {markScriptedReplies,noConnection,scriptedReplies} from './platform.ts'
 import type {SearchDestination} from './LibrarySearch.tsx'
@@ -265,8 +266,6 @@ function App(){
   const parametersTrigger=useRef<HTMLButtonElement|null>(null)
   const presetsTrigger=useRef<HTMLButtonElement|null>(null)
   const toolbarDialog=useRef<'picker'|'generation'|'presets'|null>(null)
-  const [title,setTitle]=useState('')
-  const [presetFree,setPresetFree]=useState(false)
   const [roleplayDefault,setRoleplayDefault]=useState<{name:string;binding:NonNullable<Inspection['binding']>}|null>(null)
   const [edit,setEdit]=useState({target:'',text:''})
   const [text,setText]=useState('')
@@ -447,9 +446,9 @@ function App(){
       setMessage('chat-deleted')
     }catch(e){report(e)}
   }
-  async function create(value:string,sample=false,withoutPreset=false){
-    if(!canLeaveMemory())return
-    const {branch}=await api<{branch:string}>('chats',{key:key(),title:value,...(sample?{sample:true}:{}),...(withoutPreset?{presetFree:true}:{})})
+  /** The scripted chat that tests and the practice commands open on. */
+  async function createSample(){
+    const {branch}=await api<{branch:string}>('chats',{key:key(),title:t.title,sample:true})
     await change(branch,false,true,false)
     navigate('chat')
     close()
@@ -467,7 +466,7 @@ function App(){
       const saved=localStorage.getItem('branch')
       const selected=items.find(c=>c.branch===saved)??items[0]
       if(selected) await refresh(selected.branch)
-      else if(scriptedReplies())await create(t.title,true)
+      else if(scriptedReplies())await createSample()
       else showEmpty()
       setStarted(true)
     })().catch(()=>setBlocked(true))
@@ -1175,7 +1174,7 @@ function App(){
       heading?.focus({preventScroll:true})
     })
   }
-  function openNew(){setTitle('');setPresetFree(false);setDialog('new')}
+  function openNew(){setDialog('new')}
   const colors=applied(prefs)
   return <div className="shell" style={paletteStyle(colors)} data-toned={!classicSurfaces(colors)} data-mode={mode} data-menu={menu} data-details={detailsDrawer}
     data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
@@ -1247,7 +1246,7 @@ function App(){
       onQuickNew={openNew} onDeleted={chatDeleted} dirtyChanged={dirtyChanged} canLeave={canLeaveLibrary}/>:
     !view?<EmptyChat t={tr} toolbar={navigationControls} controls={viewControls} connected={!unconnected} busy={preparing||locked}
       message={message&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard} onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
-      onCharacter={()=>navigate('characters')} onExample={()=>void openExample()} onConnect={connectAI}/>:
+      onCharacter={openNew} onExample={()=>void openExample()} onConnect={connectAI}/>:
     <main className="workspace">
       <header className="tavernHeader">{navigationControls}
         <h1 className="truncate">{current?.title}</h1>
@@ -1488,12 +1487,12 @@ function App(){
     {dialog==='search'&&<Suspense fallback={<p role="status">{tr('Loading search…','Carregando busca…')}</p>}>
       <LibrarySearch t={tr} language={language} branch={view?.guard.branch??'none'} session={view?.session?.id} close={dismissSearch} choose={chooseSearch}/>
     </Suspense>}
-    {dialog==='new'&&<Modal title={t.newChat} close={close}><form onSubmit={e=>{e.preventDefault();void create(title,false,presetFree).catch(report)}}>
-      <label>{t.name}<input required autoFocus maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-      {roleplayDefault&&<><p>{tr('New-chat preset','Preset da nova conversa')} · {roleplayDefault.name}</p>
-        <label className="fieldToggle"><input type="checkbox" checked={presetFree} onChange={e=>setPresetFree(e.target.checked)}/>{tr('Start without a preset','Iniciar sem preset')}</label></>}
-      <div className="end"><button onClick={close} type="button">{t.cancel}</button><button disabled={!title.trim()} className="primary">{t.create}</button></div>
-    </form></Modal>}
+    {dialog==='new'&&<NewChat t={tr} language={language} preset={roleplayDefault?.name} close={close}
+      library={()=>{close();navigate('characters')}} start={async branch=>{
+        close()
+        if(navigate('chat'))await change(branch)
+        requestAnimationFrame(()=>input.current?.focus())
+      }}/>}
     {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={8000} onChange={e=>setEdit({...edit,text:e.target.value})}/>
       <div className="end"><button onClick={close}>{t.cancel}</button><button className="primary" disabled={!edit.text.trim()} onClick={()=>void action('edit',edit.target,edit.text)}>{t.save}</button></div>
     </Modal>}

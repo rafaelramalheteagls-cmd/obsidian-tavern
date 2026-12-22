@@ -46,6 +46,42 @@ test('without an AI: example story, empty page and a clear way to connect · '+l
     }
     await page.evaluate(()=>{location.hash='chat'})
 
+    // New chat asks who to talk to. An empty library offers the starters, and one press opens the chat.
+    await page.getByRole('button',{name:t('Choose a character','Escolher um personagem')}).click()
+    const choose=page.getByRole('dialog',{name:t('New chat','Nova conversa')})
+    await expect(choose.getByRole('listitem')).toHaveCount(4)
+    await shot('new-chat')
+    await choose.getByRole('button',{name:t('Chat with','Conversar com')+' Juniper Hale'}).click()
+    await expect(page.locator('.tavernHeader h1')).toHaveText('Juniper Hale')
+    await expect(page.locator('.feed')).toContainText('Juniper')
+    await expect(page.locator('.feed')).not.toContainText('Mira')
+    // With a library, it lists the owner's characters, and the name is optional.
+    const create=page.getByRole('button',{name:t('New chat','Nova conversa'),exact:true})
+    await openWorkspaceNavigation(page)
+    await create.first().click()
+    await expect(choose.getByRole('listitem')).toHaveCount(1)
+    await choose.getByText(t('Options','Opções'),{exact:true}).click()
+    await choose.getByRole('textbox').fill('Rainy day')
+    await shot('new-chat-library')
+    await choose.getByRole('button',{name:t('Chat with','Conversar com')+' Juniper Hale'}).click()
+    await expect(page.locator('.tavernHeader h1')).toHaveText('Rainy day')
+    // A new session in a campaign needs a character too.
+    await page.evaluate(()=>{location.hash='chronicles'})
+    await page.getByRole('button',{name:t('Open campaign','Abrir campanha')}).first().click()
+    await page.getByRole('button',{name:t('New session','Nova sessão')}).click()
+    const cast=page.getByRole('combobox',{name:t('Character revision','Revisão do personagem')})
+    await expect(cast).toHaveValue('')
+    await page.getByLabel(t('Session title','Título da sessão')).fill('Second visit')
+    await page.getByRole('button',{name:t('Save session','Salvar sessão')}).click()
+    expect(Object.values(repo.read().sessions).some(item=>item.title==='Second visit')).toBe(false)
+    await cast.selectOption({index:1})
+    await page.getByRole('button',{name:t('Save session','Salvar sessão')}).click()
+    await expect(page.locator('.sessionCard').filter({hasText:'Second visit'})).toContainText('Juniper Hale')
+    for(const title of ['Second visit','Rainy day','Juniper Hale'])
+      await page.locator('.sessionCard').getByRole('button',{name:t('Delete session','Excluir sessão')+' '+title,exact:true}).click()
+    await expect(page.locator('.sessionCard')).toHaveCount(0)
+    await page.evaluate(()=>{location.hash='chat'})
+
     // The example has two versions of the last reply and a branch with another path.
     await page.getByRole('button',{name:t('See the example','Ver o exemplo')}).click()
     await expect(page.locator('.tavernHeader h1')).toHaveText(t('Example: the sealed crate','Exemplo: o caixote lacrado'))

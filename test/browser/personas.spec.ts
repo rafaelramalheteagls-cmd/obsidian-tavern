@@ -7,6 +7,7 @@ import {PersonaService} from '../../apps/server/src/personas.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
 import {openWorkspaceNavigation} from './navigation.ts'
+import {newChat as startChat} from './new-chat.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
@@ -26,12 +27,7 @@ test('personas manage defaults and revisions without changing an existing chroni
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
     await page.screenshot({path:'test-results/phase-2.3/'+name+'.png',animations:'disabled'})
   }
-  const newChat=async(name:string)=>{
-    await button('New chat').click()
-    await page.getByRole('textbox',{name:'Chat name'}).fill(name)
-    await button('Create chat').click()
-    await expect(page.getByRole('heading',{name,exact:true})).toBeVisible()
-  }
+  const newChat=(name:string)=>startChat(page,name)
   const inspect=async(expected:string,excluded:string)=>{
     await button('Inspect prompt').click()
     const dialog=page.getByRole('dialog')
