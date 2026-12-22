@@ -23,13 +23,14 @@ export function validLoreDecision(row:import('@tavern/core').RuntimeLore['decisi
   return !!row&&Object.keys(row).length===11&&validId(row.entry)&&Number.isFinite(row.order)&&
     ['constant','keyword','sticky','recursion','none'].includes(row.match)&&
     [null,'placement','regex','metadata','rule'].includes(row.unsupported)&&
-    ['included','disabled','unsupported','trigger-mismatch','delayed','cooldown','recursion-delayed','no-match',
+    ['included','disabled','unsupported','trigger-mismatch','filtered','delayed','cooldown','recursion-delayed','no-match',
       'selective-mismatch','probability','group-lost','budget-excluded'].includes(row.reason)&&
     (row.final===row.reason||row.final==='placement-excluded'||row.final==='shared-budget')&&
     (row.cost===null||Number.isSafeInteger(row.cost)&&row.cost>0)&&
     (p===null||!!p&&Object.keys(p).length===3&&['user','assistant','system'].includes(p.role)&&
-      (p.position==='at-depth'?p.depth!==null&&Number.isSafeInteger(p.depth)&&p.depth>=0&&p.depth<=128:
-        ['before-character','after-character','examples-start','examples-end'].includes(p.position)&&p.depth===null))
+      (p.position==='at-depth'||p.depth!==null&&['authors-note-start','authors-note-end'].includes(p.position)?
+        p.depth!==null&&Number.isSafeInteger(p.depth)&&p.depth>=0&&p.depth<=128:
+        ['authors-note-start','authors-note-end','before-character','after-character','examples-start','examples-end'].includes(p.position)&&p.depth===null))
 }
 
 export function validateLorebookPins(pins:unknown,lookup:(id:string)=>LorebookRevision|undefined){

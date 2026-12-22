@@ -1,5 +1,5 @@
 import {compileRegex,regexKey,regexScope,UnsupportedRegex,type LoreRegex} from './regex.ts'
-import {ensure,inertEmbeddedLoreField,lorebookBindingLimit,lorebookEntryLimit,lorebookFileLimit,
+import {ensure,inertEmbeddedLoreField,loreFilter,loreFilterField,unknownFilterTag,lorebookBindingLimit,lorebookEntryLimit,lorebookFileLimit,
   type LorebookPin,type LorebookState} from '@tavern/core'
 
 export function valid(condition:unknown):asserts condition {
@@ -112,14 +112,8 @@ function inertMetadata(name:string,value:unknown,depthPlacement:boolean,standalo
     case 'vectorized':return value===false
     case 'automationId':case 'automation_id':case 'outletName':case 'outlet_name':return value===''
     case 'role':return value===null&&!depthPlacement
-    case 'characterFilter':case 'character_filter':{
-      // SillyTavern 1.20 stores the filter as a list of {type,name,state} items and writes [] for "no filter".
-      if(Array.isArray(value))return value.length===0
-      if(value===null||typeof value!=='object')return false
-      const filter=value as Fields
-      return known(filter,['isExclude','names','tags'])&&(filter.isExclude===undefined||typeof filter.isExclude==='boolean')&&
-        [filter.names,filter.tags].every(list=>list===undefined||Array.isArray(list)&&list.length===0)
-    }
+    // An empty filter in the spelling this format does not read. The one it reads is a rule, handled in project().
+    case 'characterFilter':case 'character_filter':return value!==null&&loreFilter(value)?.length===0
     // Standalone round-trip copy of card extensions; the reference reads only the flattened fields.
     case 'extensions':return standaloneBag&&value!==null&&typeof value==='object'&&!Array.isArray(value)
     default:return false
@@ -137,11 +131,12 @@ function placement(v:Fields,settings:Fields){
   const depth=count(settings.depth===undefined?4:settings.depth)
   if(card!==undefined&&(!mapped||mapped!==position))return null
   if(role!=='system'&&role!=='assistant'&&role!=='user')return null
-  if(!['before-character','after-character','at-depth','examples-start','examples-end'].includes(position))return null
+  if(!['before-character','after-character','at-depth','examples-start','examples-end','authors-note-start','authors-note-end'].includes(position))return null
   if(position==='at-depth'&&depth>128)return null
   return {position:position as Placement,role,depth:position==='at-depth'?depth:null} as const
 }
-export type Placement='before-character'|'after-character'|'at-depth'|'examples-start'|'examples-end'
+// The author's-note positions have no depth of their own: the host puts them beside the chat's note.
+export type Placement='before-character'|'after-character'|'at-depth'|'examples-start'|'examples-end'|'authors-note-start'|'authors-note-end'
 export type Matcher={readonly key:string}&({readonly regex:LoreRegex}|{readonly regex:null})
 
 // Literal keys stay literal unless they use the reference's `/pattern/flags` form, or the V3 card flag marks
@@ -193,13 +188,17 @@ function project(value:unknown,bookBlocking:string[],bookDepth:number,chargeKeys
   const secondary=matchers(secondaryKeys,useRegex,caseSensitive,compile)
   const regex=!primary||!secondary
   const depthPlacement=target?.position==='at-depth'||target===null
+  const field=loreFilterField(standaloneBag?'sillytavern-1.19.1':'card-v3')
+  const filter=loreFilter((standaloneBag?unmapped:extensions)[field.name])
+  const understood=!!filter&&!filter.some(unknownFilterTag)
+  const filterRule=(bag:string,name:string)=>understood&&bag===field.bag&&name===field.name
   const inertEmbedded=(path:string,item:unknown)=>!standaloneBag&&inertEmbeddedLoreField(path,item,settings)
   const blocking=[...bookBlocking,
     ...Object.keys(v).filter(name=>!entryFields.includes(name)),
     ...Object.keys(shared).filter(name=>!['comment','constant','selective'].includes(name)).map(name=>'shared/'+name),
     ...Object.keys(card).filter(name=>!['name','case_sensitive'].includes(name)&&!inertEmbedded('card/'+name,card[name])).map(name=>'card/'+name),
-    ...Object.entries(unmapped).filter(([name,item])=>!inertMetadata(name,item,depthPlacement,standaloneBag)&&!inertEmbedded('unmapped/'+name,item)).map(([name])=>'unmapped/'+name),
-    ...Object.entries(extensions).filter(([name,item])=>!inertMetadata(name,item,depthPlacement,false)&&!inertEmbedded('unmappedExtensions/'+name,item)).map(([name])=>'unmappedExtensions/'+name)]
+    ...Object.entries(unmapped).filter(([name,item])=>!filterRule('unmapped',name)&&!inertMetadata(name,item,depthPlacement,standaloneBag)&&!inertEmbedded('unmapped/'+name,item)).map(([name])=>'unmapped/'+name),
+    ...Object.entries(extensions).filter(([name,item])=>!filterRule('unmappedExtensions',name)&&!inertMetadata(name,item,depthPlacement,false)&&!inertEmbedded('unmappedExtensions/'+name,item)).map(([name])=>'unmappedExtensions/'+name)]
   const unknown=blocking.length>0
   const {blocking:rules,...advanced}=settingRules(settings)
   if(logic>3&&!rules.includes('settings/selectiveLogic'))rules.push('settings/selectiveLogic')
@@ -211,6 +210,7 @@ function project(value:unknown,bookBlocking:string[],bookDepth:number,chargeKeys
   const fields=[...new Set([...placementFields,...regexFields,...blocking,...rules])]
   return {content:v.content,enabled:flag(v.enabled,true),constant:flag(shared.constant),selective:flag(shared.selective,true),
     primary:primary??[],secondary:secondary??[],order,scanDepth,caseSensitive,whole,logic,target,unsupported,blocking:fields,
+    filter:understood?filter:[],
     ...advanced} as const
 }
 

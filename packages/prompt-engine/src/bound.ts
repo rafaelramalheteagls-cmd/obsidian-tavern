@@ -1,4 +1,4 @@
-import {compareDepth,type DepthKey} from './depth-order.ts'
+import {compareDepth,loreRank,noteRank,type DepthKey} from './depth-order.ts'
 import {budgetOptionalModule,classifyOmpContinuation,fallback,ompTrackers,type BudgetConfig,type BudgetLedger,type Message,type Mode,type NexusRecoveryPlan,type OmpContract,type OmpContinuation,type PresetBinding,type PresetRevision,type PresetTrigger,type TokenEstimator,type NarrativePreferenceProfile} from '@tavern/core'
 import {resolvePresetPlan} from './preset-plan.ts'
 import {macroRuntime,type MacroEvent,type MacroIdentity} from './macros.ts'
@@ -38,8 +38,8 @@ type Request={
   readonly personaDepth?:{depth:number;message:Message}
   readonly authorNote?:{depth:number;message:Message}
   readonly runtimeLore?:ReadonlyMap<Message,string>
-  // Runtime lorebook entries placed at a chat depth, in emission order.
-  readonly runtimeDepth?:readonly {readonly id:string;readonly message:Message;readonly depth:number}[]
+  // Runtime lorebook entries placed at a chat depth or beside the author's note, in emission order.
+  readonly runtimeDepth?:readonly {readonly id:string;readonly position?:string;readonly message:Message;readonly depth:number}[]
   readonly manualMemory?:ManualMemoryInput
 }
 
@@ -177,7 +177,7 @@ export function compileBound(request:Request):BoundResult {
     }
   }
   for(const [placed,name,source,componentRank] of [[request.personaDepth,'context/persona-depth','personaDescription',2],
-    [request.authorNote,'context/author-note','authorNote',3]] as const){
+    [request.authorNote,'context/author-note','authorNote',noteRank]] as const){
     if(!placed)continue
     const {message,depth:distance}=placed
     const boundary=Math.max(0,n-distance)
@@ -212,11 +212,11 @@ export function compileBound(request:Request):BoundResult {
       reason:item.depth>n?'clamped':'included',position:null,depth:item.depth,cost:0,placement:'depth',
       boundary:Math.max(0,n-item.depth),injectionOrder:100}
     trace.push(line)
-    depth.push({line,message:item.message,boundary:line.boundary!,order:100,componentRank:1,index})
+    depth.push({line,message:item.message,boundary:line.boundary!,order:100,componentRank:loreRank(item.position??'at-depth'),index})
   }
   // A depth boundary is measured in original turns plus the locked prefix. Injections never shift its index.
   depth.sort(compareDepth)
-  const presetInjections=depth.filter(item=>item.componentRank!==1&&item.componentRank!==3)
+  const presetInjections=depth.filter(item=>item.componentRank===0||item.componentRank===2)
   if(binding.strategy==='compatibility'&&presetInjections.some((item,index)=>index>0&&presetInjections[index-1]?.boundary===item.boundary)){
     report('compatibility-depth-ties','limited')
   }

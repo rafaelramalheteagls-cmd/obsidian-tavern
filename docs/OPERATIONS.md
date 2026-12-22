@@ -83,6 +83,12 @@ The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images
 
 Importing a SillyTavern chat brings its note. Notes set to appear every few messages, or outside the chat, are placed inside the chat for every reply, and the import says so.
 
+## Lorebook filters
+
+In the lorebook editor, **Advanced activation → Who it applies to** limits an entry to some characters, character tags or personas. **Any of these** needs one match among the items with that rule, **Required** must always match, and **Excluded** leaves the entry out. Without a filter the entry works in every chat. The activation preview and the prompt inspector say when an entry was left out by its filter.
+
+The placements **Start of author's note** and **End of author's note** put an entry beside the chat's note. In a chat without a note it goes before the last 4 messages; with the note turned off it is left out.
+
 ## Delete library items
 
 Characters, personas, lorebooks and presets have **Delete** next to **Archive** (characters also in the batch bar). Archive hides an item and can be undone; Delete asks first and cannot. An item that no chat uses is erased with all its revisions and the images only it used. When a chat still names one of its revisions, the item leaves the library but those records stay stored, hidden, so the chat keeps working; they are erased by a later deletion once nothing uses them. Campaign defaults, the default persona and the lorebooks attached to characters let go of a deleted item, so new chats never use it.

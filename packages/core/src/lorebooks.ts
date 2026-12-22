@@ -56,6 +56,49 @@ export function inertEmbeddedLoreField(path:string,value:unknown,settings:{proba
     default:return false
   }
 }
+/** Who an entry applies to. The names are the ones SillyTavern 1.20 writes: a character's file name, a tag id or a persona's avatar file. */
+export const loreFilterKinds=['character','tag','persona'] as const
+export const loreFilterStates=['oneOf','required','excluded'] as const
+export type LoreFilterItem={type:(typeof loreFilterKinds)[number];name:string;state:(typeof loreFilterStates)[number]}
+export const loreFilterLimit=256
+/** The names that stand for the active character, its tags and the active persona. */
+export type LoreIdentity={readonly character:readonly string[];readonly tag:readonly string[];readonly persona:readonly string[]}
+/** Where each format keeps the filter. It stays in the preserved metadata, so an untouched entry exports unchanged. */
+export const loreFilterField=(dialect:LorebookDialect)=>dialect==='sillytavern-1.19.1'?
+  {bag:'unmapped',name:'characterFilter'} as const:{bag:'unmappedExtensions',name:'character_filter'} as const
+/** Reads the 1.20 list or the earlier {isExclude,names,tags} form. Null means a filter that cannot be understood. */
+export function loreFilter(value:unknown):LoreFilterItem[]|null{
+  if(value===undefined||value===null)return []
+  const items:LoreFilterItem[]=[]
+  const add=(type:unknown,name:unknown,state:LoreFilterItem['state'])=>{
+    const kind=loreFilterKinds.find(item=>item===type)
+    if(!kind||typeof name!=='string'||!name||name.length>512||items.length>=loreFilterLimit)return false
+    items.push({type:kind,name,state})
+    return true
+  }
+  if(Array.isArray(value))return value.every(item=>!!item&&typeof item==='object'&&add(item.type,item.name,
+    loreFilterStates.find(state=>state===item.state)??(item.exclude===true?'excluded':'oneOf')))?items:null
+  if(typeof value!=='object')return null
+  const {isExclude,names,tags,...rest}=value as Record<string,unknown>
+  if(Object.keys(rest).length||isExclude!==undefined&&typeof isExclude!=='boolean'||
+    [names,tags].some(list=>list!==undefined&&!Array.isArray(list)))return null
+  const characters=(names??[]) as unknown[],labels=(tags??[]) as unknown[]
+  // Names together with tags meant "one of these characters, and also tagged"; each kind alone meant "any of these".
+  const tagged=isExclude?'excluded':characters.length?'required':'oneOf'
+  return characters.every(name=>add('character',name,isExclude?'excluded':'oneOf'))&&labels.every(name=>add('tag',name,tagged))?items:null
+}
+/** SillyTavern names tags by an internal id, which says nothing here. Whether the character has that tag cannot be known. */
+export const unknownFilterTag=({type,name}:LoreFilterItem)=>type==='tag'&&
+  /^(?:\d{10,}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(name)
+// A SillyTavern file name is the character's name without the characters a file cannot have.
+const filterName=(name:string)=>name.normalize('NFKC').replace(/[\/\\?<>:*|"\p{Cc}]/gu,'').replace(/\s+/g,' ').trim().toLowerCase()
+export function passesLoreFilter(items:readonly LoreFilterItem[],identity:LoreIdentity|undefined){
+  const active=Object.fromEntries(loreFilterKinds.map(kind=>[kind,new Set((identity?.[kind]??[]).map(filterName).filter(Boolean))]))
+  const matches=(item:LoreFilterItem)=>active[item.type]!.has(filterName(item.name))
+  const of=(state:LoreFilterItem['state'])=>items.filter(item=>item.state===state)
+  const any=of('oneOf')
+  return !of('excluded').some(matches)&&of('required').every(matches)&&(!any.length||any.some(matches))
+}
 export type RuntimeLore={
   consent:string;pins:LorebookPin[];budget:number;used:number
   settings?:LoreSettings

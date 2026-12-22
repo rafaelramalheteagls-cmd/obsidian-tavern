@@ -118,7 +118,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const mayTrim=!actual?.budgetConfig?.longCampaign&&policy&&(policy.kind==='history-priority'||policy.kind==='adaptive'&&policy.priorities.includes('history'))
   const protectedDepth=mayTrim?Math.min(length,policy.protect+Number(!!context.prefix)):length
   const loreNotices=loreHistoryDiagnostics(context,runtime?.historyLimited)
-  const literal=runtime?.blocks.filter(item=>!mayTrim||(item.placement.depth??0)<=protectedDepth)
+  const literal=runtime?.blocks.filter(item=>!mayTrim||item.placement.position!=='at-depth'||(item.placement.depth??0)<=protectedDepth)
     .map(({id,placement,content})=>({id,...placement,content}))
   const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,
     prefix:context.prefix,contextLimit:actual?.contextLimit??contextLimit,output:actual?.output??output,

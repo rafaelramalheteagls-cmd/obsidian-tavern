@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import {defaultStudioLoreSettings,loreBudgetLimit,studioDialects,studioPositions,studioRoles,studioRuntimeTriggers,studioSources,studioTriggers,unavailableTriggers,type StudioBinding,type StudioCatalog,
+import {defaultStudioLoreSettings,loreBudgetLimit,studioDialects,studioFilterKinds,studioFilterStates,type StudioFilterItem,studioPositions,studioRoles,studioRuntimeTriggers,studioSources,studioTriggers,unavailableTriggers,type StudioBinding,type StudioCatalog,
   type StudioDialect,type StudioEditor,type StudioEntry,type StudioExport,type StudioLoreSettings,type StudioNotice,type StudioReview,
   type StudioRules,type StudioSummary,type StudioTarget} from '@tavern/contracts'
 import {api,RequestError} from './api.ts'
@@ -59,13 +59,47 @@ function RuntimeStatus({status,triggers,t}:{status:Status|undefined;triggers:rea
     'Saved entry stays inactive: it only runs on impersonate or quiet generations, which do not use runtime lore',
     'Entrada salva permanece inativa: só roda em gerações de interpretar usuário ou silenciosas, que não usam lore em runtime')}</small>
   if(!status.unsupported)return <small>{t('Saved entry: active rules','Entrada salva: regras ativas')}</small>
+  if(status.blocking.length===1&&/\/character_?filter$/i.test(status.blocking[0]!))return <small role="note">{t(
+    'Saved entry stays inactive: its filter uses SillyTavern tags that cannot be identified here. Choose the tags again in “Who it applies to”.',
+    'Entrada salva permanece inativa: o filtro usa etiquetas do SillyTavern que não podem ser identificadas aqui. Escolha as etiquetas de novo em “Para quem vale”.')}</small>
   const kinds={placement:t('placement','posicionamento'),regex:t('regular expression','expressão regular'),
     metadata:t('unknown metadata','metadados desconhecidos'),rule:t('advanced rule','regra avançada')}
   return <small role="note">{t('Saved entry stays inactive','Entrada salva permanece inativa')} ({kinds[status.unsupported]}):
     {' '}{status.blocking.map((path,index)=><code key={path}>{index?', ':''}{path}</code>)}</small>
 }
+const fold=(name:string)=>name.normalize('NFKC').trim().toLowerCase()
+function Filter({items,options,set,t}:{items:readonly StudioFilterItem[];options:StudioCatalog['filters']|undefined;set:(items:StudioFilterItem[])=>void;t:Translator}){
+  const kinds={character:t('Character','Personagem'),tag:t('Character tag','Etiqueta do personagem'),persona:t('Persona','Persona')}
+  const states={oneOf:t('Any of these','Um destes'),required:t('Required','Obrigatório'),excluded:t('Excluded','Excluído')}
+  const first=(type:StudioFilterItem['type'])=>options?.[type][0]?.value
+  const start=studioFilterKinds.find(first)
+  const change=(index:number,patch:Partial<StudioFilterItem>)=>set(items.map((item,at)=>at===index?{...item,...patch}:item))
+  return <fieldset className="loreGroup"><legend>{t('Who it applies to','Para quem vale')}</legend>
+    <p>{t('With no filter, the entry works with every character and persona.','Sem filtro, a entrada vale com qualquer personagem e persona.')}</p>
+    {items.map((item,index)=>{
+      const known=options?.[item.type].find(option=>fold(option.value)===fold(item.name))
+      const label=t('Filter','Filtro')+' '+(index+1)
+      return <div key={index} className="loreFilter" role="group" aria-label={label}>
+        <label>{t('Kind','Tipo')}<select value={item.type} onChange={event=>{
+          const type=event.target.value as StudioFilterItem['type']
+          change(index,{type,name:first(type)??item.name})
+        }}>{studioFilterKinds.map(kind=><option key={kind} value={kind} disabled={kind!==item.type&&!first(kind)}>{kinds[kind]}</option>)}</select></label>
+        <label>{t('Name','Nome')}<select value={item.name} onChange={event=>change(index,{name:event.target.value})}>
+          {!known&&<option value={item.name}>{item.name} ({t('not in the library','não está na biblioteca')})</option>}
+          {options?.[item.type].map(option=><option key={option.value} value={option===known?item.name:option.value}>{option.label}</option>)}
+        </select></label>
+        <label>{t('Rule','Regra')}<select value={item.state} onChange={event=>change(index,{state:event.target.value as StudioFilterItem['state']})}>
+          {studioFilterStates.map(state=><option key={state} value={state}>{states[state]}</option>)}</select></label>
+        <button className="outline" type="button" aria-label={t('Remove','Remover')+' '+label} onClick={()=>set(items.filter((_,at)=>at!==index))}>{t('Remove','Remover')}</button>
+      </div>
+    })}
+    {start?<button className="outline" type="button" disabled={items.length>=256}
+      onClick={()=>set([...items,{type:start,name:first(start)!,state:'oneOf'}])}>{t('Add filter','Adicionar filtro')}</button>:
+      <p>{t('Add a character or persona to the library to use filters.','Adicione um personagem ou uma persona à biblioteca para usar filtros.')}</p>}
+  </fieldset>
+}
 const optionalNumber=(value:string)=>value===''?null:Number(value)
-function Rules({entry,change,dialect,t}:{entry:StudioEntry;change:(patch:Partial<StudioEntry>)=>void;dialect:StudioDialect;t:Translator}){
+function Rules({entry,change,dialect,options,t}:{options:StudioCatalog['filters']|undefined;entry:StudioEntry;change:(patch:Partial<StudioEntry>)=>void;dialect:StudioDialect;t:Translator}){
   const rules=entry.rules??{}
   const set=(patch:Partial<StudioRules>)=>change({rules:{...rules,...patch}})
   const check=(key:'groupOverride'|'excludeRecursion'|'preventRecursion'|'ignoreBudget'|'useProbability'|typeof studioSources[number],label:string)=>
@@ -92,6 +126,7 @@ function Rules({entry,change,dialect,t}:{entry:StudioEntry;change:(patch:Partial
       'Chaves no formato /padrão/flags são expressões regulares, verificadas em tempo linear. As demais correspondem literalmente.')}</p>
     {dialect==='card-v3'&&<label className="loreCheck"><input type="checkbox" checked={entry.useRegex===true}
       onChange={event=>change({useRegex:event.target.checked})}/>{t('Treat every key as a regular expression','Tratar todas as chaves como expressões regulares')}</label>}
+    <Filter items={entry.filter??[]} options={options} set={filter=>change({filter})} t={t}/>
     <fieldset className="loreGroup"><legend>{t('Matching','Correspondência')}</legend><div className="loreFields">
       <label>{t('Secondary logic','Lógica secundária')}<select value={rules.selectiveLogic??0}
         onChange={event=>set({selectiveLogic:Number(event.target.value)})}>{logic.map((label,index)=><option key={index} value={index}>{label}</option>)}</select></label>
@@ -152,7 +187,7 @@ function RuntimeSettings({value,set,t}:{value:StudioLoreSettings;set:(next:Studi
       'O orçamento nunca excede a entrada disponível após a saída. Profundidades do livro e da entrada têm precedência.')}</p>
   </details>
 }
-function Entry({entry,change,dialect,t}:{entry:StudioEntry;change:(patch:Partial<StudioEntry>)=>void;dialect:StudioDialect;t:Translator}){
+function Entry({entry,change,dialect,options,t}:{options:StudioCatalog['filters']|undefined;entry:StudioEntry;change:(patch:Partial<StudioEntry>)=>void;dialect:StudioDialect;t:Translator}){
   const flag=(key:'enabled'|'constant'|'selective',label:string)=><label>{label}
     <select value={entry[key]===undefined?'':String(entry[key])} onChange={event=>change({[key]:event.target.value===''?undefined:event.target.value==='true'})}>
       <option value="">{t('Unspecified','Não definido')}</option><option value="true">{t('Yes','Sim')}</option><option value="false">{t('No','Não')}</option>
@@ -177,7 +212,10 @@ function Entry({entry,change,dialect,t}:{entry:StudioEntry;change:(patch:Partial
       <label>{t('Role','Papel')}<select value={entry.role??''} onChange={event=>change({role:(event.target.value||undefined) as StudioEntry['role']})}>
         <option value="">{t('Unspecified','Não definido')}</option>{studioRoles.map((item,index)=><option key={item} value={item}>{roles[index]}</option>)}</select></label>
       {number('depth',t('Depth','Profundidade'))}</div>
-    <Rules entry={entry} change={change} dialect={dialect} t={t}/>
+    {entry.position?.startsWith('authors-note')&&<p>{t(
+      'Follows the author’s note of the chat, with its place and role. In a chat without a note it goes 4 messages before the end; with the note turned off it is left out.',
+      'Acompanha a nota do autor do chat, com a posição e o papel dela. Em um chat sem nota, entra 4 mensagens antes do fim; com a nota desligada, fica de fora.')}</p>}
+    <Rules entry={entry} change={change} dialect={dialect} options={options} t={t}/>
   </>
 }
 
@@ -412,7 +450,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
                     <button className="outline" type="button" disabled={busy} aria-label={t('Remove','Remover')+' '+name}
                       onClick={()=>update(draft.entries.filter(item=>item.key!==key))}>{t('Remove','Remover')}</button></>}</div>
                 <div id={'lore-'+key} hidden={expanded!==key}>{expanded===key&&<>
-                  <fieldset disabled={busy||readOnly}><Entry entry={value} t={t} dialect={editor?.dialect??'sillytavern-1.19.1'} change={patch=>
+                  <fieldset disabled={busy||readOnly}><Entry entry={value} t={t} options={catalog?.filters} dialect={editor?.dialect??'sillytavern-1.19.1'} change={patch=>
                     update(draft.entries.map(item=>item.key===key?{...item,value:{...value,...patch}}:item))}/></fieldset>
                   {advanced&&<Metadata value={advanced} t={t}/>}</>}</div>
               </li>

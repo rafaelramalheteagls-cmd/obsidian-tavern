@@ -91,8 +91,8 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   const exampleText=narrative(fields?.exampleDialogue)
   const examples=[...runtimeLore('examples-start'),...text(exampleText??undefined),...runtimeLore('examples-end')]
   const description=narrative(fields?.description,requestMessageUnits-(names.char.length+2))
-  const runtimeDepth=(runtime?.blocks??[]).filter(block=>block.placement.position==='at-depth')
-    .map(({id,placement,content})=>({id,depth:placement.depth??0,message:{role:placement.role,content}}))
+  const runtimeDepth=(runtime?.blocks??[]).filter(block=>block.placement.depth!==null)
+    .map(({id,placement,content})=>({id,position:placement.position,depth:placement.depth??0,message:{role:placement.role,content}}))
   const markers={
     worldInfoBefore:world('before-character',lore.filter(item=>item.reason==='included').flatMap(item=>text(item.text)),!!fields),
     personaDescription:source(text(personaText)),

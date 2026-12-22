@@ -40,6 +40,8 @@ export function RuntimeReport({runtime,t}:{runtime:NonNullable<Inspection['runti
     'at-depth':t('Depth','Profundidade'),constant:t('Constant','Constante'),keyword:t('Keyword','Palavra-chave'),
     'examples-start':t('Start of examples','Início dos exemplos'),'examples-end':t('End of examples','Fim dos exemplos'),
     sticky:t('Sticky','Persistente'),recursion:t('Recursion','Recursão'),
+    'authors-note-start':t('Start of author’s note','Início da nota do autor'),'authors-note-end':t('End of author’s note','Fim da nota do autor'),
+    filtered:t('Not for this character or persona','Não vale para este personagem ou persona'),
     'trigger-mismatch':t('Other generation type','Outro tipo de geração'),delayed:t('Delayed','Atrasada'),
     cooldown:t('Cooling down','Em recarga'),'recursion-delayed':t('Waits for recursion','Aguarda recursão'),
     probability:t('Probability roll failed','Sorteio de probabilidade não passou'),'group-lost':t('Group lost','Perdeu no grupo'),

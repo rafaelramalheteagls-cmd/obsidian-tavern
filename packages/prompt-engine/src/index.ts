@@ -1,4 +1,4 @@
-import {compareDepth,type DepthRank} from './depth-order.ts'
+import {compareDepth,loreRank,noteRank,type DepthRank} from './depth-order.ts'
 import { ensure, fallback, type TokenEstimator, type Mode, type Message, type Revision } from '@tavern/core'
 import {assessBudget,exceedsMessageLimit,requestMessageUnits} from './budget.ts'
 import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manual-memory.ts'
@@ -72,7 +72,7 @@ function compileLegacy(r:Request) {
     r.lore?.forEach((block,index)=>{
       if(block.position!==position)return
       add({role:block.role,content:block.content,id:block.id,place:block.depth===null?'before':'depth',
-        index,depth:block.depth??0,order:100,priority:10,required:false,componentRank:1})
+        index,depth:block.depth??0,order:100,priority:10,required:false,componentRank:loreRank(position)})
     })
   }
   inject('before-character')
@@ -105,11 +105,11 @@ function compileLegacy(r:Request) {
     }
     add({id,role:m.role,content:m.narrative??expand(m.template,r.values,m.longPersona),index,place:m.place,
       required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0,
-      componentRank:m.component==='persona'?2:m.component==='note'?3:0})
+      componentRank:m.component==='persona'?2:m.component==='note'?noteRank:0})
     if(examples&&id==='card/exampleDialogue')inject('examples-end')
   })
   if(lastCard===r.order.length-1)afterCharacter()
-  inject('at-depth')
+  for(const position of ['at-depth','authors-note-start','authors-note-end'])inject(position)
   r.history.forEach((m,index)=>add({id:'turn/'+m.id,role:m.role,content:m.text,index,place:'history',
     required:index === r.history.length-1,priority:50,order:0,depth:0}))
   if (r.prefix) add({id:'locked-prefix',role:'assistant',content:r.prefix,place:'history',index:r.history.length,
