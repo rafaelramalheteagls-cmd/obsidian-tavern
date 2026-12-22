@@ -1096,7 +1096,7 @@ function App(){
       }} initial={catalog} language={language}
       onChange={data=>{accessRead.current++;applyCatalog(data);setReviewProfile(undefined);setConnectionError('')}} back={backToChat}
       selectionBusy={connectionSync!=='ready'} selectConnection={selectConnection} selectionNotice={connectionNotice} initialSection={settingsSection}
-      startProvider={startProvider} onStarted={()=>setStartProvider(undefined)}
+      startProvider={startProvider} onStarted={()=>setStartProvider(undefined)} advanced={advanced}
       supervised={supervised} setSupervised={next=>setReviewProfile(next?profile?.id:undefined)} restricted={accessReason==='restricted'}
       connectionReason={inactiveReason} connectionError={connectionError} exposedReasoning={exposedReasoning}
       setExposedReasoning={value=>update('exposedReasoning',value)}

@@ -106,16 +106,36 @@ test('a fresh install starts Simple; Advanced in Settings brings every tool back
   const mode=page.getByRole('group',{name:'Interface mode'})
   await expect(mode.getByRole('radio',{name:/Simple/})).toBeChecked()
   await expect(page.getByRole('group',{name:'Structured responses'})).toHaveCount(0)
+  // Simple Settings: no generation, model profile or session tools in the index or on the page.
+  const index=page.getByRole('navigation',{name:'Settings sections'})
+  await expect(index.getByRole('button',{name:'Connections'})).toBeVisible()
+  for(const name of ['Generation','Model Profiles','Advanced'])await expect(index.getByRole('button',{name,exact:true})).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Renew session'})).toHaveCount(0)
   await mode.getByRole('radio',{name:/Advanced/}).check()
   await expect(page.getByRole('group',{name:'Structured responses'})).toBeVisible()
+  for(const name of ['Generation','Model Profiles','Advanced'])await expect(index.getByRole('button',{name,exact:true})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Renew session'})).toBeVisible()
   await expect.poll(()=>saved()).toMatchObject({interfaceMode:'advanced'})
   await expect(page.getByRole('navigation',{name:'Workspace navigation'}).getByRole('link',{name:'Obsidian Engine'})).toBeVisible()
   await page.getByRole('button',{name:'Back to chat'}).click()
   await expect(tools.getByRole('button',{name:'Obsidian Engine'})).toBeVisible()
   await expect(page.getByRole('button',{name:'Quick Inspector'})).toBeVisible()
   // A root saved before the modes existed has no choice recorded and keeps every tool.
+  // Leave the page first so no open request keeps the first server from closing.
+  await page.goto('about:blank')
   await host.close()
   await launch(context,page,false)
   await expect(page.getByRole('navigation',{name:'Tavern tools'}).getByRole('button',{name:'Obsidian Engine'})).toBeVisible()
   expect(saved().interfaceMode).toBeUndefined()
+})
+
+test('saving a profile in Simple mode keeps the hidden generation settings',async({context,page})=>{
+  await launch(context,page,true)
+  await page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'}).getByRole('button',{name:/Connect an AI/}).click()
+  await page.getByRole('dialog',{name:'Choose your AI'}).getByRole('button',{name:/^Ollama/}).click()
+  await expect(page.getByRole('heading',{name:'Generation parameters'})).toBeHidden()
+  await page.getByRole('button',{name:'Save connection'}).click()
+  await expect(page.getByRole('heading',{name:'Ollama',level:2})).toBeVisible()
+  const saved=JSON.parse(readFileSync(join(root,'connections.json'),'utf8')) as {profiles:{name:string;contextLimit:number;maxOutput:number;streaming:boolean}[]}
+  expect(saved.profiles.find(item=>item.name==='Ollama')).toMatchObject({contextLimit:16384,maxOutput:2048,streaming:true})
 })

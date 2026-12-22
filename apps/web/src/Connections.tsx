@@ -9,8 +9,10 @@ import { Icon } from './icons.tsx'
 
 export function Connections({initial:catalog,language,onChange,back,access,setAccess,personalSettings,modelSettings,toolbar,
   selectConnection,selectionBusy,selectionNotice,initialSection,startProvider,onStarted,
-  supervised,setSupervised,restricted,connectionReason,connectionError,exposedReasoning,setExposedReasoning}:{
+  supervised,setSupervised,restricted,connectionReason,connectionError,exposedReasoning,setExposedReasoning,advanced=true}:{
   selectConnection:(id:string)=>Promise<boolean>;selectionBusy:boolean;selectionNotice:ReactNode
+  /** Simple mode hides generation parameters, response handling, model profiles and session tools. */
+  advanced?:boolean
   initialSection:'generation'|'models'|undefined
   /** Opens a new profile prefilled for this provider preset, e.g. from the first-run guide. */
   startProvider?:string|undefined;onStarted?:()=>void
@@ -197,12 +199,14 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const input=(name:string,text:string,value:string|number|undefined,min?:number,max?:number,step=1)=>
     <label>{text}<input name={name} type={min===undefined?'text':'number'} min={min} max={max} step={step}
       required={name!=='inputCeiling'&&value!==undefined} defaultValue={value} autoComplete="off"/></label>
-  const sections=[
+  // A section asked for by name (a tool that opens Generation or Model Profiles) shows even in Simple mode.
+  const shows=(id:'generation'|'models'|'advanced')=>advanced||initialSection===id
+  const sections=([
     ['interface',t('Interface mode','Modo da interface')],['connections',t('Connections','Conexões')],['generation',t('Generation','Geração')],
     ['appearance',t('Appearance','Aparência')],
     ['workspace',t('Workspace','Espaço de trabalho')],['language',t('Language','Idioma')],['models',t('Model Profiles','Perfis de modelo')],
     ['advanced',t('Advanced','Avançado')]
-  ] as const
+  ] as const).filter(([id])=>!(id==='generation'||id==='models'||id==='advanced')||shows(id))
   return <main className="connections">
     <header>{toolbar}<h1>{title}</h1>
       <button className="icon settingsBack" onClick={back} aria-label={t('Back to chat','Voltar à conversa')}><Icon name="left"/></button>
@@ -349,7 +353,8 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
               <button className="primary" disabled={busy}>{t('Save connection','Salvar conexão')}</button>
             </div>
           </section>
-          <section id="settings-generation" className="panel" tabIndex={-1}>
+          {/* Hidden, not removed: the profile form still saves these values in Simple mode. */}
+          <section id="settings-generation" className="panel" tabIndex={-1} hidden={!shows('generation')}>
             <h3>{t('Generation parameters','Parâmetros de geração')}</h3>
             <div className="fields">
               {input('contextLimit',t('Context limit','Limite de contexto'),p.contextLimit,512,2000000)}
@@ -372,7 +377,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                 defaultValue={k==='min_p'||k==='repetition_penalty'?p.custom[k]:p[k]}/>}
             </div>)}</div>
           </section>
-          <section id="settings-advanced-profile" className="panel">
+          <section id="settings-advanced-profile" className="panel" hidden={!shows('advanced')}>
             <h3>{t('Response handling','Tratamento da resposta')}</h3>
             <div className="fields">
               {input('inputCeiling',t('Input ceiling (optional)','Limite de entrada (opcional)'),p.inputCeiling,1,2000000)}
@@ -385,16 +390,16 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
               <label key={k}><input name="fields" type="checkbox" value={k} defaultChecked={p.fields.includes(k)}/>{k}</label>)}</div>
           </section>
         </form>}
-        <section id="settings-models" className="panel modelSettings" tabIndex={-1}>{modelSettings(update)}</section>
+        {shows('models')&&<section id="settings-models" className="panel modelSettings" tabIndex={-1}>{modelSettings(update)}</section>}
         {personalSettings}
-        <section id="settings-advanced" className="panel" tabIndex={-1}>
+        {shows('advanced')&&<section id="settings-advanced" className="panel" tabIndex={-1}>
           <h3>{t('Advanced','Avançado')}</h3>
           <button className="outline" disabled={busy} onClick={()=>void perform(async()=>{
             await renew()
             setStatus(t('Session renewed','Sessão renovada'))
           })}>{t('Renew session','Renovar sessão')}</button>
           {!demo&&<button className="outline" onClick={()=>document.getElementById('settings-advanced-profile')?.scrollIntoView({block:'start'})}>{t('Response handling','Tratamento da resposta')}</button>}
-        </section>
+        </section>}
       </div>
     </div>
   </main>
