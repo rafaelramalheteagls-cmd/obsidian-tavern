@@ -103,7 +103,7 @@ static class Launcher {
     using (Process window = Open(browser, home, link))
     using (ManualResetEvent closed = new ManualResetEvent(false))
     using (ManualResetEvent stopped = new ManualResetEvent(false)) {
-      Signal(window, closed);
+      WatchWindow(window, home, closed);
       Signal(server, stopped);
       while (true) {
         switch (WaitHandle.WaitAny(new WaitHandle[] { closed, stopped, show })) {
@@ -123,6 +123,26 @@ static class Launcher {
     }
   }
 
+  // The first browser process can hand the window to another one and exit: Edge relaunches itself, for example
+  // when an installer started it, and a window left from before takes over a new start. The profile's lock file
+  // exists exactly while any browser process owns the profile, so it decides whether the window is really closed.
+  static void WatchWindow(Process window, string home, ManualResetEvent closed) {
+    string held = Path.Combine(home, "window", "lockfile");
+    Thread waiter = new Thread(delegate() {
+      try {
+        Stopwatch lived = Stopwatch.StartNew();
+        window.WaitForExit();
+        // Between two processes the file is briefly missing. Only an early exit can be such a hand-over.
+        if (lived.ElapsedMilliseconds < 20000)
+          for (int i = 0; i < 40 && !File.Exists(held); i++) Thread.Sleep(200);
+        for (int missing = 0; missing < 3; missing = File.Exists(held) ? 0 : missing + 1) Thread.Sleep(250);
+        closed.Set();
+      } catch (Exception) { }
+    });
+    waiter.IsBackground = true;
+    waiter.Start();
+  }
+
   static void Signal(Process process, ManualResetEvent done) {
     Thread waiter = new Thread(delegate() {
       try { process.WaitForExit(); done.Set(); } catch (Exception) { }
@@ -137,6 +157,8 @@ static class Launcher {
     ProcessStartInfo info = new ProcessStartInfo(browser, "--app=\"" + url + "\" --user-data-dir=\"" + Path.Combine(home, "window") +
       "\" --no-first-run --no-default-browser-check --disable-background-mode --disable-extensions --disable-sync");
     info.UseShellExecute = false;
+    // Set by Windows for installers; the app opened at the end of setup inherits it and Edge would relaunch.
+    info.EnvironmentVariables.Remove("__COMPAT_LAYER");
     return Process.Start(info);
   }
 
