@@ -13,6 +13,7 @@ const paths = {
   focus:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',
   more:'M5 12h.01M12 12h.01M19 12h.01',
   copy:'M8 8h12v13H8zM4 16H3V3h12v1',refresh:'M4 11a8 8 0 1 1 2 7M4 4v7h7',
+  trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5',
   plus:'M12 5v14M5 12h14', close:'M6 6l12 12M18 6 6 18', menu:'M3 6h18M3 12h18M3 18h18',
   chat:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z',
   prompt:'m7 5-6 7 6 7m10-14 6 7-6 7M14 4l-4 16', arrow:'M4 12h16m-6-6 6 6-6 6',

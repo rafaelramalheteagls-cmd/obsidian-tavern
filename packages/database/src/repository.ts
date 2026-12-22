@@ -1,6 +1,6 @@
 import type { SqlDatabase } from './sql.ts'
 import {validLoreDecision,loadLorebooks,lookupLorebook,migrateLorebooks,validateLorebookPins,validateLorebooks,writeLorebooks} from './lorebooks.ts'
-import {removeItems} from './removal.ts'
+import {removeItems,removeSession} from './removal.ts'
 import {emptyLorebooks,type LibraryKind,type BackupRecord,type LorebookState} from '@tavern/core'
 import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library.ts'
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
@@ -421,10 +421,14 @@ export class SqlRepository implements Repository {
     }catch(error){db.exec('ROLLBACK');throw error}
   }
   removeItems(kind:LibraryKind,ids:readonly string[],context:{now:number;nextId:()=>string}){
+    return this.remove(db=>removeItems(db,allTables,kind,ids,context))
+  }
+  removeSession(session:string){this.remove(db=>removeSession(db,allTables,session))}
+  private remove<T>(change:(db:SqlDatabase)=>T):T{
     const db=this.db
     db.exec('BEGIN IMMEDIATE')
     try{
-      const result=removeItems(db,allTables,kind,ids,context)
+      const result=change(db)
       // A missed reference would keep the database from opening again, so check everything before the commit.
       verify(db)
       this.fault('beforeCommit')

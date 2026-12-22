@@ -101,7 +101,11 @@ The placements **Start of author's note** and **End of author's note** put an en
 
 ## Delete library items
 
-Characters, personas, lorebooks and presets have **Delete** next to **Archive** (characters also in the batch bar). Archive hides an item and can be undone; Delete asks first and cannot. An item that no chat uses is erased with all its revisions and the images only it used. When a chat still names one of its revisions, the item leaves the library but those records stay stored, hidden, so the chat keeps working; they are erased by a later deletion once nothing uses them. Campaign defaults, the default persona and the lorebooks attached to characters let go of a deleted item, so new chats never use it.
+Characters, personas, lorebooks and presets have **Delete** next to **Archive** (characters also in the batch bar). Archive hides an item and can be undone; Delete asks first and cannot. An item that no chat uses is erased with all its revisions and the images only it used. When a chat still names one of its revisions, the item leaves the library but those records stay stored, hidden, so the chat keeps working; they are erased by a later deletion, of items or of the chats that used them, once nothing uses them. Campaign defaults, the default persona and the lorebooks attached to characters let go of a deleted item, so new chats never use it.
+
+## Delete chats
+
+The bin beside a chat in the conversation list, or **Delete session** in its campaign, erases the chat after a confirmation: all its branches, messages, alternatives, author's note, memory and settings. It cannot be undone. Library items stay, except those already deleted that only this chat still used. A chat with a reply in progress has to wait for it. If the open chat is deleted, the next one opens; after the last one, a new demo chat starts. A backup made earlier still has the chat, and restoring it brings the chat back.
 
 ## Database, backup and recovery
 

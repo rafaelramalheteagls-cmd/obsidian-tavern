@@ -7,6 +7,7 @@ import {nodeTransport} from '@tavern/provider-gateway/node'
 import {createHost} from './src/host.ts'
 import {desktopAssets} from './src/desktop-asset-files.ts'
 import {DesktopDocuments} from './src/desktop-documents.ts'
+import {Narrative} from './src/index.ts'
 import {starterFields,starters} from '../web/src/starters.ts'
 
 const sharp=createRequire(import.meta.url)('sharp') as typeof import('./node_modules/sharp/lib/index.js')
@@ -110,4 +111,72 @@ test('one unknown item refuses the whole request',async()=>{
   const app=launch(),card=await app.card('Mira')
   await expect(app.remove('characters',card.id,crypto.randomUUID())).rejects.toThrow('unknown-library-item')
   expect((await app.call<{characters:Row[]}>('GET','/characters')).characters).toHaveLength(1)
+})
+
+/** One accepted exchange, written as the host does. */
+function talk(app:ReturnType<typeof launch>,branch:string,text:string){
+  const story=new Narrative(app.repo,Date.now),guard=story.view(branch).guard
+  const attempt=story.execute('owner',{op:'begin',key:crypto.randomUUID(),guard,mode:'normal',text})
+  return {attempt,reply:(answer:string)=>{
+    story.finish('owner',attempt,answer,'stop')
+    story.execute('owner',{op:'accept',key:crypto.randomUUID(),attempt})
+  },cancel:()=>story.cancel('owner',attempt)}
+}
+
+test('deleting a chat erases its messages, branches and settings, and leaves the other chats as they were',async()=>{
+  const app=launch(),avatar=await app.image('#c84'),mira=await app.card('Mira',avatar),ash=await app.card('Ash')
+  const branch=await app.play(mira.id),other=await app.play(ash.id)
+  talk(app,branch,'The secret harbor').reply('A secret answer.')
+  talk(app,other,'A plain question').reply('A plain answer.')
+  const story=new Narrative(app.repo,Date.now),view=story.view(branch)
+  const fork=story.execute('owner',{op:'fork',key:crypto.randomUUID(),guard:view.guard,target:view.history[0]!.id})
+  const session=app.repo.read().sessions[branch]!
+  await app.call('POST','/sessions/author-note',{session:branch,expectedConfiguration:session.configuration,note:{text:'A secret note',depth:4,role:'system',enabled:true}})
+  talk(app,fork,'Another secret').reply('One more secret.')
+  // The deleted character stays stored only for this chat, so it goes with it. The other one is still in the library.
+  expect(await app.remove('characters',mira.id)).toEqual({removed:1,kept:1})
+  const before=await app.call('GET','/chats/'+other)
+
+  expect(await app.call('POST','/sessions/remove',{id:branch})).toEqual({removed:true})
+  const records=app.repo.exportRecords().records
+  expect(records.filter(row=>/secret/i.test(row.data)||[branch,fork].some(id=>row.id===id||row.data.includes(id)))).toEqual([])
+  expect(rows(app.repo,mira.id)).toBe(0)
+  expect(app.assets.has(avatar)).toBe(false)
+  expect(await app.call('GET','/chats/'+other)).toEqual(before)
+  expect((await app.call<{branch:string;session:string}[]>('GET','/chats')).map(row=>row.branch)).toEqual([other])
+  expect(await app.call('POST','/messages/search',{query:'secret',scope:'active',branch:other})).toEqual({total:0,results:[]})
+  await expect(app.call('GET','/chats/'+branch)).rejects.toThrow('unknown-branch')
+  await expect(app.call('POST','/sessions/remove',{id:branch})).rejects.toThrow('invalid-session')
+  await app.close()
+  expect(await launch(app.root).call('GET','/chats/'+other)).toMatchObject({guard:{branch:other}})
+})
+
+test('a chat waits for its running reply before it can be deleted, and one still being written elsewhere does not matter',async()=>{
+  const app=launch(),card=await app.card('Mira'),branch=await app.play(card.id),other=await app.play(card.id)
+  const running=talk(app,branch,'Hello'),before=app.repo.exportRecords()
+  await expect(app.call('POST','/sessions/remove',{id:branch})).rejects.toThrow('session-busy')
+  expect(app.repo.exportRecords()).toEqual(before)
+  await app.call('POST','/sessions/remove',{id:other})
+  running.cancel()
+  await app.call('POST','/sessions/remove',{id:branch})
+  // The library item is not hidden, so it outlives its chats.
+  expect((await app.call<{characters:Row[]}>('GET','/characters')).characters.map(row=>row.id)).toEqual([card.id])
+})
+
+test('the same import key makes a new chat after the first one is deleted',async()=>{
+  const app=launch(),card=await app.card('Mira'),key=crypto.randomUUID()
+  const play=async()=>(await app.call<{branch:string}>('POST','/characters/play',{id:card.id,key})).branch
+  const branch=await play()
+  talk(app,branch,'Hello').reply('Hi.')
+  expect(await play()).toBe(branch)
+  await app.call('POST','/sessions/remove',{id:branch})
+  expect((await app.call<{history:unknown[]}>('GET','/chats/'+await play())).history).toEqual([])
+})
+
+test('after the last chat, a new one can start even when the default group was archived',async()=>{
+  const app=launch(),card=await app.card('Mira'),branch=await app.play(card.id)
+  await app.call('POST','/campaigns/archive',{id:'unfiled',archived:true})
+  await app.call('POST','/sessions/remove',{id:branch})
+  expect(await app.call('GET','/chats')).toEqual([])
+  expect(await app.play(card.id)).toBeTruthy()
 })

@@ -78,6 +78,8 @@ export type LibraryKind='characters'|'personas'|'presets'|'lorebooks'
 export type RemovalResult={removed:number;kept:number}
 export interface RemovalRepository {
   removeItems(kind:LibraryKind,ids:readonly string[],context:{now:number;nextId:()=>string}):RemovalResult
+  /** Erases a chat with all its branches, and the hidden library items only it still used. */
+  removeSession(session:string):void
 }
 export interface Repository extends Partial<BackupRepository>, Partial<RemovalRepository>, Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
   read(): State

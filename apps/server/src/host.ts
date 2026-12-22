@@ -37,7 +37,7 @@ import {exportChat} from './chat-export.ts'
 import {searchMessages} from './message-search.ts'
 import {errorReply} from './http-errors.ts'
 import {LibraryBackup,hasBackup} from './backup.ts'
-import {canRemove,removeFromLibrary} from './removal.ts'
+import {canRemove,removeChat,removeFromLibrary} from './removal.ts'
 import {engineRoutes} from './routes-engine.ts'
 import {libraryRoutes} from './routes-library.ts'
 import {lorebookRoutes} from './routes-lorebooks.ts'
@@ -229,7 +229,17 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     })
   }
   tables.push(libraryRoutes<HostSession>({library,personas,assets,cards,usedAsset},app))
-  if(canRemove(repo))routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body))
+  if(canRemove(repo)){
+    routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body))
+    routes.post('/sessions/remove',async req=>{
+      const session=removeChat(repo,assets,req.body)
+      for(const item of sessions)item.display.invalidateSession(session)
+      // Reviews, retained prompts and local indexes can hold text of the chat.
+      live?.clear();lastPlans.clear();inspectorHistory.clear();grammar?.invalidate()
+      for(const index of [shadow,memoryCatalog])try{index?.clear()}catch{/* Derived from the chats; rebuilt when next used. */}
+      return {removed:true}
+    })
+  }
   if(documents&&assets&&hasBackup(repo)){
     const backup=new LibraryBackup(repo,documents,assets)
     routes.post('/backup/start',async()=>backup.start())
@@ -299,7 +309,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   routes.get('/chats',async()=>{
     const s=repo.read()
     return Object.values(s.branches).map((b):ChatItem=>({
-      branch:b.branch, title:s.sessions[b.story]?.title??s.stories[b.story]!.title, branchName:b.name,created:s.stories[b.story]!.created
+      branch:b.branch, session:b.story, title:s.sessions[b.story]?.title??s.stories[b.story]!.title, branchName:b.name,created:s.stories[b.story]!.created
     })).reverse().sort((a,b)=>b.created-a.created)
   })
   routes.post('/chats',async req=>({branch:app.createSession(req.session().owner,createChat.parse(req.body))}))
