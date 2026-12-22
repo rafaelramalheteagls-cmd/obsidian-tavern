@@ -1,4 +1,5 @@
 import {LocalDisplay} from './local-display.ts'
+import {installBundledPreset} from './bundled-preset.ts'
 import {DisplayPermissions} from './display-permissions.ts'
 import {RegexConsent} from './regex-consent.ts'
 import {loreSources} from './runtime-lore.ts'
@@ -69,12 +70,14 @@ export type HostPlatform={
   /** Asynchronous zlib inflate, for hosts without a synchronous one (Android); bounded by `limit`. */
   inflateAsync?:((bytes:Uint8Array,limit:number)=>Promise<Uint8Array>)|undefined
 }
-export type HostOptions={gateway?:Gateway;tokenizers?:readonly LocalTokenizer[];welcome?:boolean}
+export type HostOptions={gateway?:Gateway;tokenizers?:readonly LocalTokenizer[];welcome?:boolean;
+  /** The preset file that comes with the app, when this build has one. */
+  bundledPreset?:string|undefined}
 /** POST routes that end a pending grammar review before they run. */
 const grammarGuarded=['/characters/draft','/live/review','/live/models/review','/live/models/confirm','/connections/test/review','/connections/test/confirm',
   '/connections','/connections/select','/connections/credential','/generate','/live/direct','/live/send']
 
-export function createHost(repo:Repository,platform:HostPlatform,{gateway=new FakeGateway(),tokenizers=[],welcome=false}:HostOptions={}){
+export function createHost(repo:Repository,platform:HostPlatform,{gateway=new FakeGateway(),tokenizers=[],welcome=false,bundledPreset}:HostOptions={}){
   const {root:dataRoot,documents,vault,assets,indexes}=platform
   const regexSandbox=platform.regex
   const profiles=dataRoot&&documents&&vault ? new Profiles({documents,vault,transport:platform.transport}) : undefined
@@ -107,6 +110,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     !Object.keys(repo.readPresets?.().presets??{}).length&&!Object.keys(repo.readLibrary?.().characters??{}).length&&
     !Object.keys(repo.readPersonas?.().personas??{}).length)
     saveWorkspace(workspacePath,{...workspaceDefaults,autoRepairNexus:true,...(welcome?{welcome:'pending' as const,interfaceMode:'simple' as const}:{})})
+  // After the check for a fresh install, which expects an empty library.
+  installBundledPreset(repo,documents,bundledPreset)
   const autoRepair=()=>workspace?.autoRepairNexus===true
   const shadow=indexes?new ShadowMemory(repo,indexes,()=>workspace?.memoryShadow===true):undefined
   const catalogMemoryEnabled=()=>workspace?.memoryShadow===true&&workspace?.memoryCatalog===true
@@ -262,6 +267,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       recover(repo)
       // The interface settings come along, but the welcome guide does not start again.
       if(restored&&workspacePath)saveWorkspace(workspacePath,{...restored,welcome:'done'})
+      installBundledPreset(repo,documents,bundledPreset,true)
       live?.clear();lastPlans.clear();inspectorHistory.clear();grammar?.invalidate()
       for(const index of [shadow,memoryCatalog])try{index?.clear()}catch{/* Derived from the chats; rebuilt when next used. */}
       // Decisions about display rules were made for the previous library.

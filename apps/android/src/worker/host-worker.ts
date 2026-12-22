@@ -24,6 +24,8 @@ import {nativeTransport} from './native-transport.ts'
 const post=(answer:HostAnswer,transfer:Transferable[]=[])=>(postMessage as unknown as (message:HostAnswer,transfer:Transferable[])=>void)(answer,transfer)
 const defaultBodyLimit=48*1024
 const encoder=new TextEncoder()
+// Set by vite.config.ts: whether this build has the app's own preset.
+declare const __BUNDLED_PRESET__:boolean
 
 // Keystore and provider requests go through the native plugin, which the page reaches for us.
 const relay=nativeRelay(post)
@@ -40,11 +42,12 @@ async function start(){
   const files=open('/files.sqlite3')
   prepareFiles(files)
   const documents=new SqlDocuments(files)
+  const preset=__BUNDLED_PRESET__?await fetch('/obsidian-preset.json').then(reply=>reply.ok?reply.text():undefined).catch(()=>undefined):undefined
   const host=createHost(new SqlRepository(open('/tavern.sqlite3')),{
     root:'android',documents,transport:nativeTransport(relay.native),vault:new KeystoreVault(files,relay.native),grants:sessionGrants(),
     regex:workerSandbox(()=>new Worker(new URL('./regex-worker.ts',import.meta.url),{type:'module'})),
     assets:new CharacterAssets(new SqlAssets(files),canvasCodec),inflateAsync:streamInflate
-  },{gateway:new UnconnectedGateway(),welcome:true})
+  },{gateway:new UnconnectedGateway(),welcome:true,bundledPreset:preset})
   if(!documents.exists('owner'))documents.create('owner',crypto.randomUUID())
   let session=host.pair(documents.read('owner')!)
   return {host,session:()=>session,renew:()=>{session=host.renew(session)}}
