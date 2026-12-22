@@ -289,6 +289,13 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .interfaceMode{border:0;padding:0;margin:0;display:grid;gap:8px}
 .modelSuggestion{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;border:1px solid var(--edge);border-radius:8px}
 .modelSuggestion strong{overflow-wrap:anywhere}
+.starterCharacters{margin:0 0 18px;padding:16px;border:1px solid var(--edge);border-radius:12px;background:var(--surface)}
+.starterCharacters h3{margin:0 0 4px}.starterCharacters>p{margin:0 0 12px;color:var(--muted)}
+.starterCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.starterCard{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--edge);border-radius:10px}
+.starterCard h4{margin:0}.starterCard p{margin:0;flex:1}
+.starterGenre{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.starterCard button{align-self:flex-start;margin-top:6px}
 .interfaceMode label{display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid var(--edge);border-radius:8px;cursor:pointer}
 .interfaceMode input{margin-top:3px}
 .appearancePreview{min-width:0;display:grid;gap:8px}

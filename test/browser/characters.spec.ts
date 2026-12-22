@@ -175,3 +175,30 @@ test('character library, editor, historical revisions and pinned chronicles in t
     rmSync(root,{recursive:true,force:true})
   }
 })
+
+test('an empty library offers starter characters, and adding one opens a chat without duplicates',async({page,context})=>{
+  const root=mkdtempSync(join(tmpdir(),'tavern-starters-'))
+  const host=await openLocal(new SqliteRepository(join(root,'stories.sqlite'),undefined,true),undefined,true,root)
+  try{
+    await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+    await context.routeWebSocket('**/*',ws=>ws.close())
+    await page.goto(host.link)
+    await openWorkspaceNavigation(page)
+    await page.getByRole('link',{name:'Characters'}).click()
+    const gallery=page.getByRole('region',{name:'Ready to chat'})
+    await expect(gallery).toBeVisible()
+    await expect(gallery.getByRole('article')).toHaveCount(4)
+    await gallery.getByRole('button',{name:'Add and chat with Captain Ilsa Varn'}).click()
+    // The chat opens on the starter's own greeting.
+    await expect(page.getByText(/Gilded Wren|Tell me, .*can you find a way/).first()).toBeVisible()
+    await openWorkspaceNavigation(page)
+    await page.getByRole('link',{name:'Characters'}).click()
+    await expect(page.getByRole('heading',{name:'Captain Ilsa Varn',level:2})).toBeVisible()
+    // With a character in the library the gallery waits behind its button, and offers the existing one.
+    await expect(page.getByRole('region',{name:'Ready to chat'})).toHaveCount(0)
+    await page.getByRole('button',{name:'Starter characters'}).click()
+    await expect(page.getByRole('region',{name:'Ready to chat'}).getByRole('button',{name:'Chat with Captain Ilsa Varn'})).toBeVisible()
+    const names=await page.evaluate(async()=>(await (await fetch('/api/characters')).json()).characters.map((item:{name:string})=>item.name))
+    expect(names.filter((name:string)=>name==='Captain Ilsa Varn')).toHaveLength(1)
+  }finally{await host.close();rmSync(root,{recursive:true,force:true})}
+})
