@@ -74,6 +74,7 @@ export class ProjectionWindow {
   private size=0
   private active:Job|undefined
   private worker:Worker|undefined
+  private ready=false
   private suspended=false
   private pumping=false
   private deferred=0
@@ -242,6 +243,7 @@ export class ProjectionWindow {
       this.finish(job,reason)
     }
     try{
+      if(!this.worker)this.ready=false
       const worker=this.worker??this.create()
       if(this.active!==job){worker.terminate();return}
       this.worker=worker
@@ -249,11 +251,19 @@ export class ProjectionWindow {
       worker.onmessageerror=()=>{if(this.worker===worker)fail('unavailable')}
       worker.onmessage=e=>{
         if(this.worker!==worker||this.active!==job)return
+        if(!this.ready&&e.data==='ready'){
+          this.ready=true
+          clearTimeout(this.watchdog)
+          this.watchdog=window.setTimeout(()=>fail('timeout'),100)
+          return
+        }
         let result:Result
         try{result=receive(source,e.data,!!job.key.css)}catch{return fail('unavailable')}
         this.finish(job,result)
       }
-      this.watchdog=window.setTimeout(()=>fail('timeout'),100)
+      // Every consent change starts a new worker. A busy computer can take longer
+      // than the processing limit to start one, and that must not lose the panel.
+      this.watchdog=window.setTimeout(()=>fail(this.ready?'timeout':'unavailable'),this.ready?100:10000)
       worker.postMessage(job.key.css?{source}:source)
     }catch{fail('unavailable')}
   }

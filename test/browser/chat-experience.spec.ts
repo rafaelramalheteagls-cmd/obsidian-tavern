@@ -1028,6 +1028,25 @@ for(const pt of [false,true])for(const mobile of [false,true])test('chat panel c
   expect(f.outside).toEqual([])
 })
 
+test('panels appear even when their worker is slow to start',async({page,f})=>{
+  let loads=0
+  await page.route(/\/assets\/worker-[^/]*\.js$/,async route=>{
+    loads++
+    await new Promise(done=>setTimeout(done,600))
+    await route.continue()
+  })
+  await choose(page,'Lantern Dispatch')
+  f.replies.push({first:'<div style="color:#a9efdb">North Harbor</div>'})
+  await input(page).fill('Look')
+  await button(page,'Send').click()
+  await expect(latest(page)).toContainText('<div style=')
+  const checks=await panelSettings(page),island=page.locator('.feed .island')
+  await checks.first().check()
+  await checks.nth(1).check()
+  await checks.nth(2).check()
+  await expect(island.locator('div')).toHaveCSS('color','rgb(169, 239, 219)')
+  expect(loads).toBeGreaterThan(0)
+})
 test('long chat bounds mounted panels and retains composer focus while scrolling',async({page,f})=>{
   for(let i=0;i<32;i++){
     const id=f.story.execute('synthetic',{op:'begin',guard:f.story.view(f.long).guard,key:'panel-'+i,mode:'normal',text:'Look'})
