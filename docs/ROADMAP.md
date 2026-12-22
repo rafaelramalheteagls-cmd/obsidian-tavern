@@ -36,7 +36,8 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 6. **Automatic context:** one short-to-long memory control instead of manual budgets.
 
 ## Later — Platform
-- Desktop app with installer and automatic updates (pairs with Now 7), one-click backup.
+- Desktop app with installer and automatic updates (pairs with Now 7).
+- Backup follow-ups: one-file backup and restore is in Settings on Windows and Android; automatic backups are still open.
 - Sync between phone and PC libraries.
 - Extensions only if sandboxed and explicitly permitted.
 - Creator tools, Laboratory integration and release.

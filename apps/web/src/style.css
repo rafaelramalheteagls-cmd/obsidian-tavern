@@ -312,6 +312,9 @@ label.fieldToggle{display:flex;align-items:center;gap:9px;min-height:36px;width:
 .previewNarrative{width:100%;max-width:var(--story-width);border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:#17181e}
 .previewNarrative .row{padding:15px}
 .previewCover{height:66px;background:#211f30 url(./scene.svg) center 46%/cover}
+.backupActions{display:flex;flex-wrap:wrap;gap:10px}
+.backupActions button{padding:8px 13px;min-height:44px}
+.backupReview{display:grid;gap:10px;border:1px solid var(--edge);border-radius:8px;padding:12px}
 .preferenceReset{justify-self:start;padding:8px 13px;min-height:40px}
 .settingsSections button:focus-visible{outline-offset:-2px}
 .accessDetails{margin:0 2px 8px}

@@ -66,6 +66,14 @@ export async function previewCardFile(file:File,recoverV2=false):Promise<import(
   return response.json()
 }
 
+/** Raw bytes from a local route, such as a part of a backup. */
+export async function download(path:string){
+  return new Uint8Array(await (await checked(await fetch('/api/'+path))).arrayBuffer())
+}
+export async function upload(path:string,body:Uint8Array<ArrayBuffer>){
+  await checked(await fetch('/api/'+path,{method:'POST',body,headers:{...headers(),'Content-Type':'application/octet-stream'}}))
+}
+
 export async function downloadCard(ticket:string){
   const response=await checked(await fetch('/api/cards/export/download',{
     method:'POST',headers:headers(),body:JSON.stringify({ticket})

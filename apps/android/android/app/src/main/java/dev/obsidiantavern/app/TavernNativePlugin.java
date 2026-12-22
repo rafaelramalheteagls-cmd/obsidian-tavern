@@ -1,14 +1,18 @@
 package dev.obsidiantavern.app;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.DocumentsContract;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
+import androidx.activity.result.ActivityResult;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
@@ -17,6 +21,7 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.BufferedInputStream;
@@ -56,6 +61,7 @@ import javax.net.ssl.SSLSocketFactory;
  * - resolve/request/cancel: provider HTTPS requests to an already vetted public IPv4 address, with TLS
  *   verified for the original host name, no redirects, and the body streamed to JS as it arrives.
  *   HTTP/1.1 is spoken directly on an SSLSocket: HttpURLConnection sends no SNI when given an IP address.
+ * - saveOpen/saveWrite/saveClose: writes a file the owner exports to the place they pick on the system screen.
  * - A foreground service runs while any request is open, so Samsung's app freezer does not stop a reply.
  */
 @CapacitorPlugin(name = "TavernNative")
@@ -309,6 +315,67 @@ public class TavernNativePlugin extends Plugin {
             if (socket != null) new Thread(() -> { try { socket.close(); } catch (Exception ignored) { } }).start();
         }
         call.resolve();
+    }
+
+    // ---------- Save as ----------
+
+    private OutputStream saving;
+    private Uri savingTo;
+
+    @PluginMethod
+    public void saveOpen(PluginCall call) {
+        String name = call.getString("name"), type = call.getString("type");
+        if (name == null || type == null) { call.reject("save"); return; }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(type).putExtra(Intent.EXTRA_TITLE, name);
+        try { startActivityForResult(call, intent, "saveOpened"); }
+        catch (Exception e) { call.reject("save"); }
+    }
+
+    @ActivityCallback
+    private synchronized void saveOpened(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        JSObject reply = new JSObject();
+        reply.put("open", result.getResultCode() == Activity.RESULT_OK && uri != null);
+        if (reply.optBoolean("open")) try {
+            closeSaving(false);
+            saving = getContext().getContentResolver().openOutputStream(uri, "wt");
+            savingTo = uri;
+            if (saving == null) throw new java.io.IOException("save");
+        } catch (Exception e) {
+            closeSaving(false);
+            call.reject("save");
+            return;
+        }
+        call.resolve(reply);
+    }
+
+    @PluginMethod
+    public synchronized void saveWrite(PluginCall call) {
+        try {
+            saving.write(Base64.decode(call.getString("data"), Base64.NO_WRAP));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("save");
+        }
+    }
+
+    @PluginMethod
+    public synchronized void saveClose(PluginCall call) {
+        if (closeSaving(Boolean.TRUE.equals(call.getBoolean("complete")))) call.resolve();
+        else call.reject("save");
+    }
+
+    /** Closes the file; an incomplete one is deleted, so a broken copy is never taken for a good one. */
+    private boolean closeSaving(boolean complete) {
+        boolean closed = saving != null || !complete;
+        try { if (saving != null) saving.close(); } catch (Exception e) { closed = complete = false; }
+        if (!complete && savingTo != null)
+            try { DocumentsContract.deleteDocument(getContext().getContentResolver(), savingTo); } catch (Exception ignored) { }
+        saving = null;
+        savingTo = null;
+        return closed;
     }
 
     // ---------- Foreground service while requests are open ----------

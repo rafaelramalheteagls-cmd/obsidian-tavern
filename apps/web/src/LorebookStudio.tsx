@@ -3,6 +3,7 @@ import {defaultStudioLoreSettings,loreBudgetLimit,studioDialects,studioPositions
   type StudioDialect,type StudioEditor,type StudioEntry,type StudioExport,type StudioLoreSettings,type StudioNotice,type StudioReview,
   type StudioRules,type StudioSummary,type StudioTarget} from '@tavern/contracts'
 import {api,RequestError} from './api.ts'
+import {saveFile} from './platform.ts'
 import type {Translator} from './workspace.tsx'
 import './lorebook-studio.css'
 import {LoreSimulator} from './LoreSimulator.tsx'
@@ -288,10 +289,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
     if(!editor)return
     const next=await api<StudioExport>(path+'export',{book:editor.summary.id,revision:editor.revision,dialect:exportDialect,accept})
     if(accept&&next.text!==undefined){
-      const url=URL.createObjectURL(new Blob([next.text],{type:'application/json'}))
-      const link=document.createElement('a')
-      link.href=url;link.download='lorebook.json';link.click()
-      setTimeout(()=>URL.revokeObjectURL(url),1000)
+      if(!await saveFile(new Blob([next.text],{type:'application/json'}),'lorebook.json'))return
       setProjection(undefined)
     }else setProjection(next)
     setExportAck(false)

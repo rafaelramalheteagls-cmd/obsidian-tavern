@@ -1,6 +1,6 @@
 import type { SqlDatabase } from './sql.ts'
 import {validLoreDecision,loadLorebooks,lookupLorebook,migrateLorebooks,validateLorebookPins,validateLorebooks,writeLorebooks} from './lorebooks.ts'
-import {emptyLorebooks,type LorebookState} from '@tavern/core'
+import {emptyLorebooks,type BackupRecord,type LorebookState} from '@tavern/core'
 import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library.ts'
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
@@ -10,6 +10,8 @@ import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-win
 
 type Table = keyof State
 const tables = Object.keys(emptyState()) as Table[]
+const schemaVersion=6
+const allTables=[...tables,...Object.keys(emptyLibrary()),...Object.keys(emptyPersonas()),...Object.keys(emptyPresets()),...Object.keys(emptyLorebooks())]
 const workspaceTables=new Set<Table>(['campaigns','sessions','sessionConfigurations'])
 const immutable = new Set<Table>(['stories','revisions','snapshots','receipts','memories','sessionConfigurations'])
 export type Fault = (stage: 'beforeSnapshot' | 'beforeCommit' | 'afterCommit') => void
@@ -386,6 +388,29 @@ export class SqlRepository implements Repository {
     } catch (error) { db.exec('ROLLBACK'); throw error }
     this.fault('afterCommit')
     return result
+  }
+  readonly recordSchema=schemaVersion
+  exportRecords(){
+    this.db.exec('BEGIN')
+    try{
+      const records=allTables.flatMap(table=>this.db.prepare('SELECT id,data FROM '+table+' ORDER BY rowid').all()
+        .map((row):BackupRecord=>({table,id:String(row.id),data:String(row.data)})))
+      this.db.exec('COMMIT')
+      return {schema:schemaVersion,records}
+    }catch(error){this.db.exec('ROLLBACK');throw error}
+  }
+  replaceRecords(records:readonly BackupRecord[]){
+    const db=this.db
+    ensure(records.every(record=>allTables.includes(record.table)),'unknown-table')
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      for(const table of allTables)db.exec('DELETE FROM '+table)
+      for(const {table,id,data} of records)db.prepare('INSERT INTO '+table+'(id,data) VALUES (?,?)').run(id,data)
+      // The same checks as opening a database: integrity, references, ancestry and bindings.
+      verify(db)
+      this.fault('beforeCommit')
+      db.exec('COMMIT')
+    }catch(error){db.exec('ROLLBACK');throw error}
   }
   readLibrary(){return loadLibrary(this.db)}
   writeLibrary<T>(change:(draft:LibraryState)=>T):T {

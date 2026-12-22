@@ -1,4 +1,5 @@
 import {registerPlugin} from '@capacitor/core'
+import {saver,type SaveNative} from './save-file.ts'
 import type {HostAnswer,HostCall,NativeHttpEvent,NativeMethod} from './protocol.ts'
 
 // Page side of the native relay: the worker cannot reach Capacitor plugins, so the page calls them
@@ -6,7 +7,9 @@ import type {HostAnswer,HostCall,NativeHttpEvent,NativeMethod} from './protocol.
 type TavernNative={[method in NativeMethod]:(args:Record<string,unknown>)=>Promise<unknown>}&{
   addListener(event:'http',listener:(event:NativeHttpEvent)=>void):Promise<{remove:()=>Promise<void>}>
 }
-const plugin=registerPlugin<TavernNative>('TavernNative')
+const plugin=registerPlugin<TavernNative&SaveNative>('TavernNative')
+/** "Save as" for the page only; the worker cannot call it. */
+export const saveFile=saver(plugin)
 const methods=new Set<NativeMethod>(['seal','open','resolve','request','cancel'])
 
 export function bridgeNative(worker:Worker){

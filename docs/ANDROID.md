@@ -98,7 +98,7 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
 - **Known issues and limits:**
   - **Memory indexes** are not enabled yet.
   - **The regex worker** has been exercised only by unit tests.
-  - **Not yet tried on the device:** NVIDIA NIM, BeaverAI, Anthropic and Gemini. They use the same native transport as OpenRouter.
+  - **Tried on the device by the owner:** NVIDIA NIM and BeaverAI. **Not yet tried:** Anthropic and Gemini. They use the same native transport as OpenRouter.
 
 ### Building the app
 
@@ -115,9 +115,9 @@ The debug APK is `apps/android/android/app/build/outputs/apk/debug/app-debug.apk
 
 ## Known differences
 
-- SillyTavern migration: pick a `.zip` of the `data/default-user` folder instead of a folder.
+- SillyTavern migration: pick a `.zip` of the `data/default-user` folder instead of a folder (planned; not implemented yet).
 - Local model backends (Ollama, KoboldCpp, LM Studio, llama.cpp) on the phone are out of scope; they can still be reached on the local network later if wanted.
-- Phone and PC keep separate libraries until a sync feature exists; backup files move data between them.
+- Phone and PC keep separate libraries until a sync feature exists; the backup file in Settings moves everything from one to the other (it replaces, it does not merge). The WebView has no downloads, so every export goes through the system "Save as" screen (`saveOpen`/`saveWrite`/`saveClose`, page only).
 
 ## Stage 2 dependencies
 

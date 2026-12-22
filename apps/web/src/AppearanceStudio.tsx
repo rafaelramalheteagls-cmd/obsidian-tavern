@@ -2,6 +2,7 @@ import {useLayoutEffect,useRef,useState} from 'react'
 import {appearanceFile,profileLimit,type Palette,type WorkspacePreferences} from '@tavern/contracts'
 import {applied,applyProfile,builtins,classic,colorKeys,contrast,exportAppearance,fileLimit,initialLibrary,
   paletteStyle,parseAppearance,reading,removeProfile,saveProfile,type AppearanceChange,type Profile} from './appearance.ts'
+import {saveFile} from './platform.ts'
 import type {Translator} from './workspace.tsx'
 import {NarrativeText} from './NarrativeText.tsx'
 import {Fields} from './OmpResponse.tsx'
@@ -109,12 +110,7 @@ export default function AppearanceStudio({prefs,t,close,commit,dirtyChanged}:{
   }
   function download(){
     clear()
-    const link=document.createElement('a')
-    const url=URL.createObjectURL(new Blob([exportAppearance(selected)],{type:'application/json'}))
-    link.download='tavern-appearance.json'
-    link.href=url
-    link.click()
-    setTimeout(()=>URL.revokeObjectURL(url),1000)
+    void saveFile(new Blob([exportAppearance(selected)],{type:'application/json'}),'tavern-appearance.json').catch(()=>{/* The phone reports its own failure. */})
     setNotice(t('Export requested · visual settings only.','Exportação solicitada · somente ajustes visuais.'))
   }
   async function persist(next:AppearanceChange,target:string,message:string){

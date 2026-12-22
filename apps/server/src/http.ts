@@ -64,7 +64,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     ensure(req.headers.host===host && (!req.headers.origin || req.headers.origin===origin),'forbidden')
     if (req.method==='POST'){
       const type=req.headers['content-type']?.split(';')[0]
-      const upload=['/api/character-assets','/api/cards/import/preview','/api/cards/import/recover-v2','/api/engine/import'].includes(req.url)&&type==='application/octet-stream'
+      const upload=['/api/character-assets','/api/cards/import/preview','/api/cards/import/recover-v2','/api/engine/import','/api/backup/restore/part'].includes(req.url)&&type==='application/octet-stream'
       ensure(req.headers.origin===origin&&(type==='application/json'||upload),'forbidden')
     }
   })

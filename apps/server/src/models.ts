@@ -8,21 +8,26 @@ import type {DocumentStore} from './platform.ts'
 
 const file='model-profiles.json'
 
+/** Checks a stored list: every revision follows the previous one of its profile. */
+export function parseModels(value:unknown):Models{
+  const items=value as ModelRevision[]
+  const heads=new Map<string,ModelRevision>()
+  for(const item of items){
+    modelReference.parse({id:item.id,revision:item.revision})
+    modelFields.parse(item.fields)
+    const prior=heads.get(item.id)
+    ensure(item.prior===(prior?.revision??null)&&item.number===(prior?.number??0)+1,'model-storage')
+    heads.set(item.id,item)
+  }
+  return {heads:[...heads.values()],revisions:items}
+}
+
 export class ModelLibrary {
   constructor(private documents:DocumentStore,private app:Narrative,private next=randomUUID,private now=Date.now){}
   list():Models{
     const text=this.documents.read(file)
     if(text===null)return {heads:[],revisions:[]}
-    const items=JSON.parse(text) as ModelRevision[]
-    const heads=new Map<string,ModelRevision>()
-    for(const item of items){
-      modelReference.parse({id:item.id,revision:item.revision})
-      modelFields.parse(item.fields)
-      const prior=heads.get(item.id)
-      ensure(item.prior===(prior?.revision??null)&&item.number===(prior?.number??0)+1,'model-storage')
-      heads.set(item.id,item)
-    }
-    return {heads:[...heads.values()],revisions:items}
+    return parseModels(JSON.parse(text))
   }
   save(input:unknown){
     const command=saveModel.parse(input)

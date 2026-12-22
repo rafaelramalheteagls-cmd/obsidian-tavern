@@ -176,6 +176,7 @@ export class InspectorHistory{
     this.cache.set(id,inspection&&byteLength(JSON.stringify(combined))<=512*1024?combined:response)
     if(this.cache.size>12)this.cache.delete(this.cache.keys().next().value!)
   }
+  clear(){this.cache.clear()}
   private belongs(state:State,branch:string,attempt:Attempt){
     if(attempt.branch===branch)return true
     const chat=state.branches[branch]

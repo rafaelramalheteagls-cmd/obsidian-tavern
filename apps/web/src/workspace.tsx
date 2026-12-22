@@ -1,5 +1,6 @@
 import {lazy,Suspense,useRef,useState,type ReactNode} from 'react'
 import {applyProfile,builtins,initialLibrary,type AppearanceChange} from './appearance.ts'
+import {BackupPanel} from './BackupPanel.tsx'
 import {Icon} from './icons.tsx'
 import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defaults,workspaceLayoutDefaults as layoutDefaults,workspacePreferences,type WorkspacePreferences as Preferences,type WritingDictionary,type Locale} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -302,6 +303,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       </>}
       <button className="outline preferenceReset" onClick={()=>reset('workspace')}>{t('Reset workspace','Restaurar espaço de trabalho')}</button>
     </section>
+    <BackupPanel t={t} language={language}/>
     <section id="settings-language" tabIndex={-1} className="panel personalSetting">
       <h3>{t('Language','Idioma')}</h3>
       <label>{t('Interface language','Idioma da interface')}
