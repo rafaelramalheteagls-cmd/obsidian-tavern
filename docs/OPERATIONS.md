@@ -28,7 +28,7 @@ If using Playwright-managed Chromium, install that browser during setup and leav
 
 - The app installs for the current user only, in `%LOCALAPPDATA%\Programs\Obsidian Tavern`, with no administrator prompt.
 - Chats, characters, settings and encrypted keys live in `%LOCALAPPDATA%\Obsidian Tavern\data`. Updating and uninstalling keep them. The `.data` folder of a checkout is separate and is never read. Set `TAVERN_HOME` to use another folder.
-- The shortcut starts the server without a console and opens a paired window in Edge, or Chrome if Edge is missing, with a browser profile of its own. Opening the shortcut again brings the window forward. Closing the window stops the server, including a reply in progress.
+- The shortcut starts the server without a console and opens a paired window in Edge, or Chrome if Edge is missing, with a browser profile of its own. Opening the shortcut again brings the window forward. Closing the window stops the server, including a reply in progress. Opening the shortcut while the server is still stopping starts the app again as soon as it has stopped.
 - If the app cannot start, a message points to `launcher.log` in the data parent folder.
 - A window left open for more than 12 hours loses its local session. Close it and open the app again.
 - The installer is not signed, so Windows SmartScreen can warn about it.

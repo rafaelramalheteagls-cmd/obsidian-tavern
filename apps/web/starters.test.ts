@@ -8,8 +8,8 @@ test('every starter character is a valid library character in English and Portug
     const {fields,tags}=starterFields(starter,language)
     expect(characterFields.safeParse(fields).success).toBe(true)
     expect(characterTags.safeParse(tags).success).toBe(true)
-    // Each version greets the owner by placeholder and keeps its own language.
-    expect(fields.firstMessage).toContain('{{user}}')
+    // The greeting is read before any persona is chosen, so it never needs the owner's name.
+    expect(fields.firstMessage).not.toContain('{{')
     expect(fields.scenario).toContain('{{user}}')
   }
   // Pictures are separate files: the page policy blocks inlined ones.

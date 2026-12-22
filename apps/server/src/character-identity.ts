@@ -5,9 +5,10 @@ type Names={readonly user:string;readonly char:string}
 type Inputs=Pick<ReturnType<Narrative['context']>,'configuration'|'character'|'persona'>
 
 /** Use the revisions selected for this compilation, not current library defaults. */
+// Without a persona the name is "User", as in SillyTavern: cards use it where a name goes, in any language.
 export function identityNames({character,persona}:Inputs,legacy:Names):Names {
   return {
-    user:persona?.revision.fields.name??(persona===undefined?legacy.user:'the user'),
+    user:persona?.revision.fields.name??(persona===undefined?legacy.user:'User'),
     char:character?.fields.name??legacy.char
   }
 }
