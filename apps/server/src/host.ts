@@ -5,7 +5,7 @@ import {LorebookStudio} from './lorebooks.ts'
 import {GrammarService} from './grammar.ts'
 import {CharacterDrafts} from './character-draft.ts'
 import { OwnerAccess } from './access.ts'
-import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,
+import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
@@ -33,10 +33,12 @@ import {MemoryCatalog} from './memory-catalog.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 import {chatView} from './chat-view.ts'
 import {errorReply} from './http-errors.ts'
+import {LibraryBackup,hasBackup} from './backup.ts'
+import {canRemove,removeFromLibrary} from './removal.ts'
 import {engineRoutes} from './routes-engine.ts'
 import {libraryRoutes} from './routes-library.ts'
 import {lorebookRoutes} from './routes-lorebooks.ts'
-import {Routes,StatusReply,type EventSink,type HostRequest} from './host-routes.ts'
+import {BinaryReply,Routes,StatusReply,bytes,type EventSink,type HostRequest} from './host-routes.ts'
 import {dispatch as dispatchRoute,type DispatchRequest} from './host-dispatch.ts'
 import {randomHex} from './web.ts'
 
@@ -224,6 +226,30 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     })
   }
   tables.push(libraryRoutes<HostSession>({library,personas,assets,cards,usedAsset},app))
+  if(canRemove(repo))routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body))
+  if(documents&&assets&&hasBackup(repo)){
+    const backup=new LibraryBackup(repo,documents,assets)
+    routes.post('/backup/start',async()=>backup.start())
+    routes.get('/backup/part/:ticket/:index',async req=>new BinaryReply('application/json',backup.part(req.params.ticket!,req.params.index!)))
+    routes.post('/backup/finish',async req=>{backup.finish(String(req.body));return {closed:true}})
+    routes.post('/backup/restore/start',{bodyLimit:8*1024*1024},async req=>backup.begin(req.body))
+    routes.post('/backup/restore/part',{bodyLimit:backupPartLimit,binary:true},async req=>{backup.receive(bytes(req.body));return {received:true}})
+    routes.post('/backup/restore/cancel',async req=>{backup.cancel(req.body);return {closed:true}})
+    routes.post('/backup/restore/commit',async req=>{
+      // A reply in progress would be saved into a library that no longer has its chat.
+      ensure(!active.size&&!checkingConnection&&!drafts?.busy&&!grammar?.busy,'session-busy')
+      const {counts,workspace:restored}=backup.commit(req.body)
+      recover(repo)
+      // The interface settings come along, but the welcome guide does not start again.
+      if(restored&&workspacePath)saveWorkspace(workspacePath,{...restored,welcome:'done'})
+      live?.clear();lastPlans.clear();inspectorHistory.clear();grammar?.invalidate()
+      for(const index of [shadow,memoryCatalog])try{index?.clear()}catch{/* Derived from the chats; rebuilt when next used. */}
+      // Decisions about display rules were made for the previous library.
+      for(const session of sessions){session.display.close();Object.assign(session,pairing())}
+      for(const owner of new Set([...sessions].map(session=>session.owner)))adoptPending(owner)
+      return {counts}
+    })
+  }
   routes.get('/chronicles',async()=>chronicles.list())
   routes.post('/campaigns',async req=>chronicles.campaign(req.body))
   routes.post('/campaigns/archive',async req=>{

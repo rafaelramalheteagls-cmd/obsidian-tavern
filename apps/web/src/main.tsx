@@ -63,7 +63,7 @@ function App(){
   const [lastStudioRoute,setLastStudioRoute]=useState<StudioRoute>(()=>route==='chat'?'home':route)
   const mode=route==='chat'?'tavern':'studio'
   const [campaignId,setCampaignId]=useState<string>()
-  const [settingsSection,setSettingsSection]=useState<'generation'|'models'>()
+  const [settingsSection,setSettingsSection]=useState<'generation'|'models'|'backup'>()
   const [startProvider,setStartProvider]=useState<string>()
   const [startMigration,setStartMigration]=useState(false)
   const [searchTarget,setSearchTarget]=useState<SearchDestination>()
@@ -1338,7 +1338,8 @@ function App(){
     </aside>
     {prefs.welcome==='pending'&&<Welcome t={tr} language={language} setLanguage={setLanguage}
       skip={()=>update('welcome','done')}
-      choose={path=>{update('welcome','done');if(path==='import'){setStartMigration(true);navigate('characters')}else navigate('chat')}}
+      choose={path=>{update('welcome','done');if(path==='import'){setStartMigration(true);navigate('characters')}
+        else if(path==='backup'){if(navigate('settings'))setSettingsSection('backup')}else navigate('chat')}}
       connect={provider=>{update('welcome','done');setStartProvider(provider);navigate('settings')}}/>}
     {dialog==='search'&&<Suspense fallback={<p role="status">{tr('Loading search…','Carregando busca…')}</p>}>
       <LibrarySearch t={tr} branch={view.guard.branch} session={view.session?.id} close={dismissSearch} choose={chooseSearch}/>

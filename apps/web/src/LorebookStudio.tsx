@@ -3,6 +3,8 @@ import {defaultStudioLoreSettings,loreBudgetLimit,studioDialects,studioPositions
   type StudioDialect,type StudioEditor,type StudioEntry,type StudioExport,type StudioLoreSettings,type StudioNotice,type StudioReview,
   type StudioRules,type StudioSummary,type StudioTarget} from '@tavern/contracts'
 import {api,RequestError} from './api.ts'
+import {saveFile} from './platform.ts'
+import {removeItems} from './removal.ts'
 import type {Translator} from './workspace.tsx'
 import './lorebook-studio.css'
 import {LoreSimulator} from './LoreSimulator.tsx'
@@ -262,6 +264,13 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
     showEditor(await api<StudioEditor>(path+'archive',{...target(editor.summary),archived:!editor.summary.archived}))
     await refresh()
   })
+  const remove=()=>run(async()=>{
+    if(!editor)return
+    const message=await removeItems('lorebooks',[{id:editor.summary.id,name:title(editor.summary.name,t)}],t)
+    if(!message)return
+    setEditor(undefined);setDraft(undefined);setDirty(false);setProjection(undefined);setStatus(message)
+    await refresh()
+  })
   const card=catalog?.characters.find(item=>item.id===cardId)
   const stage=(source:'file'|'card')=>run(async()=>{
     setReview(undefined);setReplace('');setAck(false);setAttach(true)
@@ -288,10 +297,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
     if(!editor)return
     const next=await api<StudioExport>(path+'export',{book:editor.summary.id,revision:editor.revision,dialect:exportDialect,accept})
     if(accept&&next.text!==undefined){
-      const url=URL.createObjectURL(new Blob([next.text],{type:'application/json'}))
-      const link=document.createElement('a')
-      link.href=url;link.download='lorebook.json';link.click()
-      setTimeout(()=>URL.revokeObjectURL(url),1000)
+      if(!await saveFile(new Blob([next.text],{type:'application/json'}),'lorebook.json'))return
       setProjection(undefined)
     }else setProjection(next)
     setExportAck(false)
@@ -377,6 +383,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
             <button className="outline" type="button" disabled={busy} onClick={()=>open(editor.summary.id)}>{t('Reload current','Recarregar atual')}</button>
             {editor.revision===editor.summary.revision&&<button className="outline" type="button" disabled={busy||dirty} onClick={()=>void archive()}>
               {editor.summary.archived?t('Restore lorebook','Restaurar livro de mundo'):t('Archive lorebook','Arquivar livro de mundo')}</button>}
+            <button className="outline danger" type="button" disabled={busy} onClick={()=>void remove()}>{t('Delete lorebook','Excluir livro de mundo')}</button>
           </div>}
           {readOnly&&<p>{t('Read-only revision','Revisão somente para leitura')}</p>}
           {editor&&!editor.summary.archived&&editor.revision!==editor.summary.revision&&

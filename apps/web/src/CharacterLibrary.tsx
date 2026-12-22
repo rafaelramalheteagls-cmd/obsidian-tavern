@@ -3,6 +3,7 @@ import {characterKind,type CharacterCard,type CharacterDraft,type CharacterEdito
 import {starterFields,starters,type Starter} from './starters.ts'
 import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,CharacterEditor,characterError,kindLabel} from './CharacterEditor.tsx'
+import {removeItems} from './removal.ts'
 import type {Translator} from './workspace.tsx'
 import {CardTransferPanel} from './CardTransferPanel.tsx'
 import {SillyTavernMigration} from './SillyTavernMigration.tsx'
@@ -55,7 +56,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
   const [targetCollection,setTargetCollection]=useState('')
   const [collectionEdit,setCollectionEdit]=useState<string|false>(false)
   const [collectionName,setCollectionName]=useState('')
-  const [error,setError]=useState('')
+  const [error,setError]=useState(''),[notice,setNotice]=useState('')
   const [busy,setBusy]=useState(false)
   async function reload(){
     setLibrary(await api<LibraryData>('characters'))
@@ -87,7 +88,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
   }
   async function run(fn:()=>Promise<void>){
     if(busy)return
-    setBusy(true);setError('')
+    setBusy(true);setError('');setNotice('')
     try{await fn()}catch(e){setError(characterError(e,t))}
     finally{setBusy(false)}
   }
@@ -96,6 +97,13 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
       await api('characters/selection',{ids,operation,...(['collect','uncollect'].includes(operation)?{collection:targetCollection}:{})})
       if(operation==='archive'||operation==='restore')setSelection([])
       await reload()
+    })
+  }
+  function remove(items:readonly CharacterCard[]){
+    void run(async()=>{
+      const message=await removeItems('characters',items,t)
+      if(!message)return
+      setSelection([]);await reload();setNotice(message)
     })
   }
   function edit(id:string){
@@ -136,6 +144,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
               const result=await api<{branch:string}>('characters/play',{id:item.id,key:crypto.randomUUID()})
               await onPlay(result.branch)
             })}>{t('Start chat','Iniciar conversa')}</button>}
+          <button className="outline danger" aria-label={t('Delete','Excluir')+' '+item.name} disabled={busy} onClick={()=>remove([item])}>{t('Delete','Excluir')}</button>
         </div>
       </div>
     </article>
@@ -248,6 +257,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
           <button className="outline" type="button" onClick={()=>setCollectionEdit(false)}>{t('Cancel','Cancelar')}</button>
         </form>}
         {error&&<p role="alert" className="notice">{error}</p>}
+        {notice&&<p role="status" className="notice">{notice}</p>}
         {!!visible.length&&<div className="librarySelection">
           <label><input type="checkbox" checked={selected.length===visible.length} onChange={event=>{
             setSelection(event.target.checked?visible.map(item=>item.id).slice(0,100):[])
@@ -257,6 +267,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
               <button className="outline" disabled={busy||selected.length>100} onClick={()=>void batch(selected,group==='archived'?'restore':'archive')}>
                 {group==='archived'?t('Restore selected','Restaurar seleção'):t('Archive selected','Arquivar seleção')}</button>
               <button className="outline" disabled={busy||selected.length>100} onClick={()=>void batch(selected,'duplicate')}>{t('Duplicate selected','Duplicar seleção')}</button>
+              <button className="outline danger" disabled={busy||selected.length>100} onClick={()=>remove(library.characters.filter(item=>selected.includes(item.id)))}>{t('Delete selected','Excluir seleção')}</button>
               <button className="outline" disabled={busy||selected.length>100} onClick={()=>void batch(selected,group==='favorites'?'unfavorite':'favorite')}>
                 {group==='favorites'?t('Unfavorite selected','Remover favoritos da seleção'):t('Favorite selected','Favoritar seleção')}</button>
               {!!library.collections.length&&<>

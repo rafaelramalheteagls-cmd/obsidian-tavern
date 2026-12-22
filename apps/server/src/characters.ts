@@ -14,7 +14,7 @@ export class CharacterLibraryService {
     return hasLibrary(repo)?new CharacterLibraryService(repo,assetExists):null
   }
   private require(state:LibraryState,id:string){
-    ensure(Object.hasOwn(state.characters,id),'unknown-character')
+    ensure(Object.hasOwn(state.characters,id)&&!state.characters[id]!.deleted,'unknown-character')
     return state.characters[id]!
   }
   private plays(library:LibraryState){
@@ -40,7 +40,7 @@ export class CharacterLibraryService {
   list():CharacterLibrary {
     const state=this.repo.readLibrary()
     const plays=this.plays(state)
-    return {characters:Object.values(state.characters).map(c=>this.card(state,c,plays.get(c.id)??null)),
+    return {characters:Object.values(state.characters).filter(c=>!c.deleted).map(c=>this.card(state,c,plays.get(c.id)??null)),
       collections:Object.values(state.collections)}
   }
   editor(id:string,revisionId?:string):CharacterEditor{
@@ -142,7 +142,7 @@ export class CharacterLibraryService {
     const state=this.repo.readLibrary()
     const normalize=(value:string)=>value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ')
     const imported=new Set(Object.values(state.characterRevisions).filter(r=>r.source?.digest===digest).map(r=>r.character))
-    return Object.values(state.characters).filter(c=>imported.has(c.id)||normalize(state.characterRevisions[c.revision]!.fields.name)===normalize(name))
+    return Object.values(state.characters).filter(c=>!c.deleted&&(imported.has(c.id)||normalize(state.characterRevisions[c.revision]!.fields.name)===normalize(name)))
       .map(c=>({id:c.id,revision:c.revision,name:state.characterRevisions[c.revision]!.fields.name,archived:c.archived,
         match:imported.has(c.id)?'same-file' as const:'name' as const}))
   }

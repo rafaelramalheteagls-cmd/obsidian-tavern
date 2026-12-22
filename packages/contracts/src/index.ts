@@ -8,6 +8,7 @@ import {keyOf,validWord,wordLimit} from './writing.ts'
 export * from './models.ts'
 export * from './inspector.ts'
 export * from './migration.ts'
+export * from './backup.ts'
 export * from './providers.ts'
 
 export const id = z.string().regex(/^[a-zA-Z0-9-]{1,80}$/)
@@ -283,6 +284,11 @@ export const characterSelection=z.strictObject({
   operation:z.enum(['favorite','unfavorite','archive','restore','duplicate','collect','uncollect']),
   collection:z.uuid().optional()
 })
+export const libraryRemoval=z.strictObject({
+  kind:z.enum(['characters','personas','presets','lorebooks']),ids:z.array(z.string().min(1).max(160)).min(1).max(100)
+})
+export type LibraryRemoval=z.infer<typeof libraryRemoval>
+export type RemovalResult={removed:number;kept:number}
 export const saveCollection=z.strictObject({id:z.uuid().optional(),name:z.string().trim().min(1).max(80)})
 export const playCharacter=z.strictObject({id:z.uuid(),key:id})
 export type CharacterRevision={

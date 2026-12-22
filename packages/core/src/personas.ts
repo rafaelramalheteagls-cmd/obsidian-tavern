@@ -12,6 +12,8 @@ export type Persona={
   revision:string
   created:number
   archived:boolean
+  /** Deleted by the owner, hidden everywhere, and stored only because a chat still uses a revision. */
+  deleted?:true
   tags:string[]
   connectedCharacters?:string[]
 }

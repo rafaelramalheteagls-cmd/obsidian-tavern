@@ -63,7 +63,21 @@ The optional advanced recovery tool is `.\scripts\credential.ps1 -Action set -Pr
 
 Keep secrets out of names, model IDs and paths. These are visible metadata. SQLite backups exclude `connections.json` and encrypted `*.dpapi` files. On a new machine recreate profiles and provision afresh under the intended account. Deleting a file does not revoke a provider key.
 
+## Backup from the app
+
+**Settings → Backup** works the same in the Windows app and on the phone. **Save a backup** writes one ZIP with every chat and branch, characters, personas, lorebooks, presets, images, model profiles and interface settings. API keys and connections are never in it, so connect the AI again on a new device. The file is not encrypted.
+
+**Restore a backup** shows what the file holds and asks before replacing everything in the app. The whole file is sent and checked first, and the library changes in one transaction: a damaged, incomplete or incompatible backup leaves the current data as it was. Model profiles already on the device stay, because its connections can use them. The welcome guide also offers the restore.
+
+The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images/<id>.webp`. The records carry the database schema; a future schema must keep reading older backups or refuse them with `backup-version`.
+
+## Delete library items
+
+Characters, personas, lorebooks and presets have **Delete** next to **Archive** (characters also in the batch bar). Archive hides an item and can be undone; Delete asks first and cannot. An item that no chat uses is erased with all its revisions and the images only it used. When a chat still names one of its revisions, the item leaves the library but those records stay stored, hidden, so the chat keeps working; they are erased by a later deletion once nothing uses them. Campaign defaults, the default persona and the lorebooks attached to characters let go of a deleted item, so new chats never use it.
+
 ## Database, backup and recovery
+
+The commands below work on a checkout.
 
 The default local file is `.data\stories.sqlite` in this checkout. Keep private files, backups and temporary roots out of version control. Set `TAVERN_DATA_ROOT` in the launching shell to choose a different local, owner-restricted directory. Do not use a network share. Stop the running server with Ctrl+C before maintenance. Confirm the source data root is correct and contains the expected database.
 

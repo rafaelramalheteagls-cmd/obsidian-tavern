@@ -61,7 +61,23 @@ export type State = {
 export type MemoryWindow={state:State;path:Revision[];character?:CharacterRevision}
 export type MemoryHead={guard:Guard;configuration:string;story:string}
 export type MemoryReferences={head:MemoryHead;refs:{revision:string;source:string}[];visited:string[];next:string|null}
-export interface Repository extends Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
+/** One stored row, with its JSON text. */
+export type BackupRecord={table:string;id:string;data:string}
+export interface BackupRepository {
+  /** Database schema of the records. */
+  readonly recordSchema:number
+  /** Every row of every table, read in one transaction. */
+  exportRecords():{schema:number;records:BackupRecord[]}
+  /** Replaces every row in one transaction; invalid records leave the database untouched. */
+  replaceRecords(records:readonly BackupRecord[]):void
+}
+export type LibraryKind='characters'|'personas'|'presets'|'lorebooks'
+/** `kept` counts the removed items whose revisions stay stored, hidden, because a chat uses them. */
+export type RemovalResult={removed:number;kept:number}
+export interface RemovalRepository {
+  removeItems(kind:LibraryKind,ids:readonly string[],context:{now:number;nextId:()=>string}):RemovalResult
+}
+export interface Repository extends Partial<BackupRepository>, Partial<RemovalRepository>, Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
   read(): State
   readMemoryWindow?(branch:string, limit:number):MemoryWindow
   readMemoryHead?(branch:string):MemoryHead|undefined

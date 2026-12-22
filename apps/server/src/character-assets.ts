@@ -37,6 +37,11 @@ export class CharacterAssets {
     return pixels
   }
   async upload(input:Uint8Array){return {id:this.storeNormalized(await this.normalize(input)).id}}
+  /** Stores an image from a backup as it is: it was already normalized, and its id is the hash of these bytes. */
+  storeCopy(pixels:Uint8Array){
+    ensure(pixels.length<=assetLimit&&imageSignature(pixels)==='webp','invalid-image')
+    return this.storeNormalized(pixels)
+  }
   storeNormalized(pixels:Uint8Array){
     const id=sha256Hex(pixels)
     return {id,created:this.files.create(id,pixels)}

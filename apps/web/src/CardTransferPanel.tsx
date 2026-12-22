@@ -2,6 +2,7 @@ import {useState} from 'react'
 import type {CardExportPreview,CardImportPreview,CardTarget,CharacterCard} from '@tavern/contracts'
 import {api,downloadCard,previewCardFile} from './api.ts'
 import {characterError} from './CharacterEditor.tsx'
+import {saveFile} from './platform.ts'
 import type {Translator} from './workspace.tsx'
 
 function warning(code:string,t:Translator){
@@ -129,11 +130,7 @@ export function CardTransferPanel({character,t,onBack,onImported}:{
     if(!exported)return
     void work(async()=>{
       const file=await downloadCard(exported.ticket)
-      const url=URL.createObjectURL(file)
-      const link=document.createElement('a')
-      link.href=url;link.download=exported.filename
-      link.click()
-      setTimeout(()=>URL.revokeObjectURL(url),1000)
+      if(!await saveFile(file,exported.filename))return
       setSuccess(t('Download started','Download iniciado'));setExported(undefined)
     })
   }

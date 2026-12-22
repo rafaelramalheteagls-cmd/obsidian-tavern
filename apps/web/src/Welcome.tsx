@@ -5,7 +5,7 @@ import {phoneApp} from './platform.ts'
 import type {Translator} from './workspace.tsx'
 import './welcome.css'
 
-type Path='demo'|'connect'|'import'
+type Path='demo'|'connect'|'import'|'backup'
 
 /** First-run guide: pick a language, then one way in. Every choice can be changed later in Settings. */
 export function Welcome({t,language,setLanguage,choose,connect,skip}:{
@@ -46,7 +46,8 @@ export function Welcome({t,language,setLanguage,choose,connect,skip}:{
           <span aria-hidden="true">{path.icon}</span><strong>{path.title}</strong><small>{path.text}</small>
         </button>)}
       </div>
-      <div className="end"><button type="button" className="outline" onClick={skip}>{t("I'll explore on my own",'Vou explorar sozinho')}</button></div>
+      <div className="end"><button type="button" className="outline" onClick={()=>choose('backup')}>{t('Restore a backup','Restaurar um backup')}</button>
+        <button type="button" className="outline" onClick={skip}>{t("I'll explore on my own",'Vou explorar sozinho')}</button></div>
     </>:<>
       <p>{t('Pick where the AI runs. You can add more connections later in Settings.',
         'Escolha onde a IA vai rodar. Você pode adicionar outras conexões depois, em Configurações.')}</p>

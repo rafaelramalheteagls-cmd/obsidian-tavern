@@ -13,7 +13,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   selectConnection:(id:string)=>Promise<boolean>;selectionBusy:boolean;selectionNotice:ReactNode
   /** Simple mode hides generation parameters, response handling, model profiles and session tools. */
   advanced?:boolean
-  initialSection:'generation'|'models'|undefined
+  initialSection:'generation'|'models'|'backup'|undefined
   /** Opens a new profile prefilled for this provider preset, e.g. from the first-run guide. */
   startProvider?:string|undefined;onStarted?:()=>void
   personalSettings:ReactNode;modelSettings:(apply:(catalog:Catalog)=>void)=>ReactNode;toolbar:ReactNode;access:Access|null;setAccess:(value:Access|null,reason?:AccessReason)=>void
@@ -210,7 +210,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const sections=([
     ['interface',t('Interface mode','Modo da interface')],['connections',t('Connections','Conexões')],['generation',t('Generation','Geração')],
     ['appearance',t('Appearance','Aparência')],
-    ['workspace',t('Workspace','Espaço de trabalho')],['language',t('Language','Idioma')],['models',t('Model Profiles','Perfis de modelo')],
+    ['workspace',t('Workspace','Espaço de trabalho')],['backup',t('Backup','Backup')],['language',t('Language','Idioma')],['models',t('Model Profiles','Perfis de modelo')],
     ['advanced',t('Advanced','Avançado')]
   ] as const).filter(([id])=>!(id==='generation'||id==='models'||id==='advanced')||shows(id))
   return <main className="connections">

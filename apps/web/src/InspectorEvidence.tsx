@@ -8,6 +8,7 @@ import {categoryName,Fingerprint,MemoryProvenance,RuntimeReport,modeName,reasonN
 import {diagnosticName,schemaName} from './omp-copy.ts'
 import {safeInspectorExport,visibleInspectorExport} from './inspector-export.ts'
 import {AttemptDetails} from './AttemptDetails.tsx'
+import {saveFile} from './platform.ts'
 import type {Translator} from './workspace.tsx'
 
 type Side=ComparisonRequest['left']
@@ -252,10 +253,8 @@ export function ExportPanel({inspection,history,t,copy}:{inspection:Inspection;h
     catch{setError(true);setArtifact('')}
   }
   function download(){
-    const url=URL.createObjectURL(new Blob([artifact],{type:'application/json'}))
-    const link=document.createElement('a')
-    link.href=url;link.download=full?'tavern-visible-response.json':'tavern-inspector-diagnostics-v1.json';link.click()
-    setTimeout(()=>URL.revokeObjectURL(url),0)
+    void saveFile(new Blob([artifact],{type:'application/json'}),full?'tavern-visible-response.json':'tavern-inspector-diagnostics-v1.json')
+      .catch(()=>setError(true))
   }
   return <section id="inspect-export" className="inspectSection" tabIndex={-1}>
     <h3>{t('Safe Diagnostic Export','Exportação segura de diagnóstico')}</h3>

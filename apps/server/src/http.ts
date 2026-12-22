@@ -64,7 +64,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     ensure(req.headers.host===host && (!req.headers.origin || req.headers.origin===origin),'forbidden')
     if (req.method==='POST'){
       const type=req.headers['content-type']?.split(';')[0]
-      const upload=['/api/character-assets','/api/cards/import/preview','/api/cards/import/recover-v2','/api/engine/import'].includes(req.url)&&type==='application/octet-stream'
+      const upload=['/api/character-assets','/api/cards/import/preview','/api/cards/import/recover-v2','/api/engine/import','/api/backup/restore/part'].includes(req.url)&&type==='application/octet-stream'
       ensure(req.headers.origin===origin&&(type==='application/json'||upload),'forbidden')
     }
   })
@@ -104,7 +104,9 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const origin=await server.listen({host:'127.0.0.1',port:0})
   let closing:Promise<void>|undefined
   async function close(){
-    await host.close(async()=>{await server.close()})
+    // Browsers open spare connections they may never use, and Node would wait for those without a limit.
+    const cut=setTimeout(()=>server.server.closeAllConnections(),1500)
+    try{await host.close(async()=>{await server.close()})}finally{clearTimeout(cut)}
     paired.clear()
   }
   return {origin,link:origin+'/#pair='+code,close:()=>closing??=close()}
