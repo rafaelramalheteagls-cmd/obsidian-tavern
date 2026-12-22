@@ -33,6 +33,10 @@ test('a fresh install chooses Portuguese and goes straight to the SillyTavern im
   await launch(context,page,true)
   const dialog=page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})
   await expect(dialog).toBeVisible()
+  // The secondary button has the app's own border and padding, with no second ring unless it has the focus.
+  const skip=dialog.getByRole('button',{name:"I'll explore on my own"})
+  await expect(skip).toHaveCSS('outline-style','none')
+  await expect(skip).toHaveCSS('padding','10px 17px')
   await dialog.getByRole('button',{name:'Português (BR)'}).click()
   const pt=page.getByRole('dialog',{name:'Boas-vindas ao Obsidian Tavern'})
   await expect(pt.getByRole('button',{name:'Português (BR)'})).toHaveAttribute('aria-pressed','true')

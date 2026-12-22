@@ -1,4 +1,6 @@
 @import "tailwindcss" source("./");
+/* "outline" names our own secondary button; the utility would add a second, white ring around it. */
+@source not inline("outline");
 :root{font-family:"Segoe UI",system-ui,sans-serif;color:#e9e5e1;background:#131419;color-scheme:dark;--edge:#303137;--muted:#aaa9b3;--gold:#efbc8e;--surface:#1e1f25}
 *{box-sizing:border-box}
 body,h1,h2,h3,p{margin:0}
