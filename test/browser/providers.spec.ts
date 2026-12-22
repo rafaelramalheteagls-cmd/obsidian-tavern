@@ -132,6 +132,44 @@ test('provider presets fill editable defaults, offer native Anthropic and Gemini
   }finally{await host.close()}
 })
 
+test('a backend with one model offers it as the suggestion, and one click saves it',async({page,context})=>{
+  const root=mkdtempSync(join(tmpdir(),'tavern-ui-model-suggest-'))
+  const requests:string[]=[]
+  const provider=createServer((req,res)=>{
+    requests.push(req.method+' '+req.url)
+    res.setHeader('Content-Type','application/json')
+    res.end(JSON.stringify({data:[{id:'vendor/only-model'}]}))
+  })
+  provider.listen(0,'127.0.0.1')
+  await once(provider,'listening')
+  const address=provider.address()
+  if(!address||typeof address==='string')throw Error('Mock address unavailable')
+  const host=await openLocal(new MemoryRepository(),undefined,true,root)
+  await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  try{
+    await page.goto(host.link)
+    await openWorkspaceNavigation(page)
+    await button('API Connections').click()
+    await button('New profile').click()
+    const form=page.getByRole('region',{name:'Connection setup'})
+    await form.getByLabel('Display name').fill('One model')
+    await form.getByLabel('API base URL').fill('http://127.0.0.1:'+address.port+'/v1')
+    await button('Save connection').click()
+    await expect(page.getByRole('status')).toContainText('Connection works · Models found · 1 · use the suggested model or choose one in Model.')
+    await expect(page.getByText('Suggested for roleplay: vendor/only-model')).toBeVisible()
+    const use=button('Use suggested model')
+    await expect(use).toBeFocused()
+    await use.click()
+    await expect(page.getByRole('status')).toContainText('Profile saved locally.')
+    await expect(use).toHaveCount(0)
+    const catalog=await page.evaluate(async()=>(await fetch('/api/connections')).json()) as {profiles:{name:string;model:string}[]}
+    expect(catalog.profiles.find(item=>item.name==='One model')?.model).toBe('vendor/only-model')
+    // The suggestion is only a choice: listing the models was the only request to the provider.
+    expect(requests).toEqual(['GET /v1/models'])
+  }finally{await host.close();provider.close()}
+})
+
 test('saving a connection loads its model list and picking a model saves it, without typing an ID',async({page,context})=>{
   const root=mkdtempSync(join(tmpdir(),'tavern-ui-model-pick-'))
   const requests:string[]=[]
@@ -158,7 +196,7 @@ test('saving a connection loads its model list and picking a model saves it, wit
     // Nothing is contacted before the owner saves.
     expect(requests).toEqual([])
     await button('Save connection').click()
-    await expect(page.getByRole('status')).toContainText('Models found · 2 · choose one in Model.')
+    await expect(page.getByRole('status')).toContainText('Connection works · Models found · 2 · choose one in Model.')
     expect(requests).toEqual(['GET /v1/models'])
     const pick=page.getByLabel('Model selection')
     await expect(pick).toBeFocused()
