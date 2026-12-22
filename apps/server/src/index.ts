@@ -9,6 +9,8 @@ import { publishEvidence, retrieve } from '@tavern/memory-engine'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {resolveManualMemory} from '@tavern/core'
 
+/** One line of a scene. In a group, `text` starts with the speaker's name and `said` keeps the two apart. */
+export type SceneLine=Revision & {said?:{name:string;text:string}}
 export type Command = { key:string } & (
   | { op:'create'; title:string; characterRevision?:string;group?:GroupMember[]; persona?:PersonaBinding|null;presetFree?:true|undefined;
       workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string;explicitNoPersona?:true} }
@@ -229,7 +231,7 @@ export class Narrative {
   }
   /** What a member of a group sees: its own card as the character, and a history that names who said what. */
   scene(state:State,configuration:SessionConfiguration|undefined,history:Revision[],speaker?:string):
-    {configuration:SessionConfiguration|undefined;history:Revision[];group?:{opener?:CharacterRevision;nudge:string}}{
+    {configuration:SessionConfiguration|undefined;history:SceneLine[];group?:{opener?:CharacterRevision;nudge:string}}{
     const cards=configuration?.group&&speaker?this.repo.readLibrary?.().characterRevisions:undefined
     if(!configuration?.group||!speaker||!cards?.[speaker])return {configuration,history}
     const opener=configuration.characterRevision?cards[configuration.characterRevision]:undefined
@@ -237,7 +239,7 @@ export class Narrative {
       history:history.map(line=>{
         const revision=line.role==='assistant'?chat.speakerOf(state,line):null
         const name=revision?cards[revision]?.fields.name:undefined
-        return name?{...line,text:chat.namedLine(name,line.text,requestMessageUnits)}:line
+        return name?{...line,text:chat.namedLine(name,line.text,requestMessageUnits),said:{name,text:line.text}}:line
       }),
       group:{...(opener?{opener}:{}),nudge:chat.groupNudge(configuration.group.flatMap(member=>cards[member.revision]?.fields.name??[]),cards[speaker]!.fields.name)}}
   }

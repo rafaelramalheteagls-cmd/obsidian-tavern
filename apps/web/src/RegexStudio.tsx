@@ -36,8 +36,8 @@ export function RegexStudio(props:Props){
       </div>
       <strong>{editor?t('Isolated simulation','Simulação isolada'):t('Validation only','Somente validação')}</strong>
     </div>
-    <p>{t('Enabled is metadata only. No rule runs in preview or chat.',
-      'A ativação é apenas um metadado. Nenhuma regra é executada na prévia ou no chat.')}</p>
+    <p>{t('Enabled rules that change the prompt run on every reply. Display rules run in a chat after you allow them there.',
+      'Regras ativadas que mudam o prompt rodam em toda resposta. As de exibição rodam em uma conversa depois que você permitir nela.')}</p>
     {!!source?.diagnostics.length&&<details>
       <summary>{t('Import warnings','Avisos de importação')} · {source.diagnostics.length}</summary>
       <p>{t('Unsupported data stays in the saved revision. Rules without a valid projection are omitted here. Original positions and diagnostic codes:',
@@ -61,9 +61,9 @@ function issues(rule:Rule,t:Translator){
     result.push(t('Choose user, assistant or both.','Escolha usuário, assistente ou ambos.'))
   if(min!==null&&(!Number.isSafeInteger(min)||min< -1)||max!==null&&(!Number.isSafeInteger(max)||max<0||min!==null&&min>max))
     result.push(t('Check depth limits and their order.','Confira os limites de profundidade e sua ordem.'))
-  if(!rule.displayOnly||!rule.literal||rule.trims)
-    result.push(t('Unsupported or unspecified display scope, substitution or trim metadata.',
-      'Escopo de exibição, substituição ou recorte incompatível ou não especificado.'))
+  if(!rule.literal||rule.trims)
+    result.push(t('Unsupported or unspecified substitution or trim metadata.',
+      'Substituição ou recorte incompatível ou não especificado.'))
   return result
 }
 
@@ -138,7 +138,7 @@ function Draft({initial,t,dirtyChanged,editor,locked,savingChanged,accepted}:Pro
     // The server copies from the loaded revision, while the draft supplies the current fields.
     const copySource=copy?.copySource||copy?.id||undefined
     change([...rules,{pattern:'',flags:'gu',replacement:'',placement:[2],min:null,max:null,
-      enabled:false,edit:false,displayOnly:true,literal:true,trims:0,...copy,
+      enabled:false,edit:false,scope:'display',switchable:true,literal:true,trims:0,...copy,
       copySource,name:copy?copy.name.slice(0,252)+' (2)':'',index,id:'',authored:true,protected:false}])
     search('');select(index)
     focusNew.current=true
@@ -185,7 +185,15 @@ function Draft({initial,t,dirtyChanged,editor,locked,savingChanged,accepted}:Pro
         <button className="outline" disabled={locked} onClick={remove}>{t('Delete rule','Excluir regra')}</button>
         <button className="outline" aria-pressed={expanded} onClick={()=>expand(!expanded)}>{t('Expand editors','Expandir editores')}</button>
       </div>
-      {rule.protected&&<p>{t('Unsupported metadata. This rule is protected from edits.','Metadados incompatíveis. Esta regra está protegida contra edição.')}</p>}
+      <p>{rule.scope==='prompt'?t('Changes only what the model reads. The chat stays the same.','Muda só o que o modelo lê. A conversa continua igual.'):
+        rule.scope==='both'?t('Changes what you see and what the model reads.','Muda o que você vê e o que o modelo lê.'):
+        rule.scope==='message'?t('Changes what you see and what the model reads. The saved message keeps its original text.','Muda o que você vê e o que o modelo lê. A mensagem salva mantém o texto original.'):
+        t('Changes only what you see.','Muda só o que você vê.')}</p>
+      {rule.protected&&<div className="engineInline"><p>{rule.switchable?
+        t('Has settings this editor does not show, so it can only be turned on or off.','Tem ajustes que este editor não mostra, então só pode ser ativada ou desativada.'):
+        t('Unsupported metadata. This rule is protected from edits.','Metadados incompatíveis. Esta regra está protegida contra edição.')}</p>
+        {rule.switchable&&<button className="outline" disabled={locked} onClick={()=>edit({enabled:!rule.enabled})}>
+          {rule.enabled?t('Turn off rule','Desativar regra'):t('Turn on rule','Ativar regra')}</button>}</div>}
       <fieldset disabled={locked||rule.protected} className="regexDraft">
       <div className={'regexFields'+(expanded?' regexLarge':'')}>
         <label className="editorField">{t('Rule name','Nome da regra')}<input ref={name} maxLength={256} value={rule.name} onChange={e=>edit({name:e.target.value})}/></label>

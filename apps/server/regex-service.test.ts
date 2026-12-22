@@ -180,7 +180,16 @@ test('keeps ambiguous flags, macro behavior and unbound capture references exclu
   expect(result.text).toBe('b')
   expect(result.trace.map(d=>d.reason)).toEqual(['unsupported-flags','unsupported-flags','unsupported-syntax',
     'unsupported-replacement','unsupported-replacement','unsupported-replacement','unsupported-trim',
-    'unsupported-substitution','disabled','dual-scope','applied'])
+    'unsupported-substitution','disabled','applied','no-match'])
+})
+
+test('rules for the message itself run first at any depth, then the ones that show it, in the displayed text',async()=>{
+  const job=expandedRequest('a',{findRegex:'c',replaceString:'d'},{findRegex:'b',replaceString:'c',promptOnly:true},
+    {findRegex:'a',replaceString:'b',markdownOnly:false,minDepth:9},{findRegex:'a',replaceString:'x',markdownOnly:false,promptOnly:true},
+    {findRegex:'c',replaceString:'e',placement:[1,2,3,5]})
+  const result=await runDisplay(job,nodeRegexSandbox)
+  expect(result.trace.map(item=>[item.index,item.reason])).toEqual([[0,'no-match'],[1,'applied'],[2,'applied'],[3,'prompt-only'],[4,'applied']])
+  expect(result.text).toBe('e')
 })
 
 test('processes a deterministic 120-rule chain and bounds aggregate intermediate output',async()=>{

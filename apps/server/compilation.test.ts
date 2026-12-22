@@ -2,6 +2,7 @@ import {expect,test} from 'vitest'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {defaults} from '@tavern/contracts'
+import {nodeRegexSandbox} from './src/regex-sandbox.ts'
 import {LiveReviews} from './src/live.ts'
 import {compileBound,type ContextProjection,type ContextSlot} from '@tavern/prompt-engine'
 import type {Message,PresetRevision} from '@tavern/core'
@@ -24,14 +25,18 @@ const markers:Record<ContextSlot,ContextProjection>={worldInfoBefore:empty,perso
   charPersonality:empty,scenario:empty,worldInfoAfter:{state:'unavailable',messages:[]},dialogueExamples:empty,chatHistory:empty}
 const guide=literalPreset()
 const binding={preset:guide.preset,revision:guide.id,order:'main',strategy:'native'} as const
-test('display declarations leave compilation unchanged and active prompt declarations remain blocked',()=>{
+test('regex declarations leave compilation unchanged, and a problem the host found blocks it',()=>{
   const rule={id:'visual',scriptName:'test',findRegex:'/rain/g',replaceString:'snow',placement:[2],markdownOnly:true}
   const withRule=(promptOnly:boolean,disabled:boolean)=>compile({...guide,source:{...guide.source,
     extensions:{regex_scripts:[{...rule,promptOnly,disabled}]}}},'normal',[],'rain')
   const baseline=compile(guide,'normal',[],'rain')
   expect(withRule(false,false)).toEqual(baseline)
   expect(withRule(true,true)).toEqual(baseline)
-  expect(withRule(true,false).diagnostics).toContainEqual({code:'unsupported-prompt-regex',severity:'blocked'})
+  // The host runs prompt rules while it projects the context. The compiler only takes their result.
+  expect(withRule(true,false)).toEqual(baseline)
+  const problem={code:'prompt-regex-failed',severity:'blocked'} as const
+  expect(compileBound({revision:guide,binding,mode:'normal',markers,prefix:'',contextLimit:4096,output:128,margin:128,problems:[problem]}))
+    .toMatchObject({status:'blocked',messages:[],diagnostics:expect.arrayContaining([problem])})
 })
 function compile(revision=guide,mode:'normal'|'continue'|'impersonate'|'alternative'='normal',history:readonly Message[]=[],prefix=''){
   return compileBound({revision,binding,mode,markers:{...markers,chatHistory:history.length?{state:'available',messages:history}:empty},
@@ -185,7 +190,7 @@ test('a blocked preflight leaves no attempt or turn and never reaches the mock g
 })
 
 
-test('a blocked live compilation does not consume a request or token reservation',()=>{
+test('a blocked live compilation does not consume a request or token reservation',async()=>{
   const {app,repo,branch,library}=make(literalPreset('Use {{unsupported}}.'))
   const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'compile-access-'))
   const profiles=desktopProfiles(root)
@@ -206,6 +211,18 @@ test('a blocked live compilation does not consume a request or token reservation
   expect(()=>reviews.direct('owner',{version:scope.version,profileId:profile.id,
     command:{...command,inspectionDigest:'0'.repeat(64)}},access)).toThrow('stale')
   expect(access.status('owner')).toMatchObject({remaining:2,available:4000})
+  // A direct send of a preset with prompt rules needs their results first; preparing them reserves nothing.
+  const ruled={...clean,id:'literal-v3',prior:clean.id,number:3,modules:clean.modules.map(module=>({...module,revision:'literal-v3'})),
+    source:{...clean.source,extensions:{regex_scripts:[{id:'r',scriptName:'r',findRegex:'/Fixture/',replaceString:'Changed',trimStrings:[],
+      placement:[1],disabled:false,markdownOnly:false,promptOnly:true}]}}}
+  library.save('Ruled',ruled)
+  library.bindSession(branch,app.view(branch).configuration!.id,{...binding,revision:ruled.id})
+  const request={version:scope.version,profileId:profile.id,command}
+  expect(()=>reviews.direct('owner',request,access)).toThrow('compilation-blocked')
+  await reviews.prime(nodeRegexSandbox,'owner',request)
+  expect(access.status('owner')).toMatchObject({remaining:2,available:4000})
   expect(repo.read().attempts).toEqual({})
+  expect(JSON.stringify(reviews.direct('owner',request,access).prepared!.inspection.messages)).toContain('Changed.')
+  expect(access.status('owner')).toMatchObject({remaining:1})
   expect(calls).toEqual([])
 })

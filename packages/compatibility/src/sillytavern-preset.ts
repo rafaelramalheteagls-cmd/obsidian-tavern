@@ -18,17 +18,16 @@ const moduleId=/^[A-Za-z0-9_.-]{1,100}$/
 /** Parts of an imported preset that would block or change generation. They stay stored and switched off. */
 export type InactiveImport={
   modules:{id:string;name:string;macros:string[]}[]
-  rules:{id:string;name:string;reason:'prompt'|'both'}[]
   controls:Record<string,Json>
 }
 export function inactiveImport(revision:PresetRevision):InactiveImport{
   const saved=revision.source.imported_inactive
-  const empty:InactiveImport={modules:[],rules:[],controls:{}}
+  const empty:InactiveImport={modules:[],controls:{}}
   return isObject(saved)?{...empty,...saved as unknown as InactiveImport}:empty
 }
 export function withInactive(revision:PresetRevision,inactive:InactiveImport):PresetRevision{
   const {imported_inactive:_old,...source}=revision.source
-  const used=inactive.modules.length||inactive.rules.length||Object.keys(inactive.controls).length
+  const used=inactive.modules.length||Object.keys(inactive.controls).length
   return {...revision,source:used?{...source,imported_inactive:inactive as unknown as Json}:source}
 }
 
@@ -37,21 +36,18 @@ const text=(value:Json|undefined)=>typeof value==='string'?value:''
 
 /**
  * Rules in execution order (global before preset), each complete and with its own ID.
- * Rules that change the prompt are switched off. A rule for both display and prompt keeps only its display half.
  */
-function prepareRules(rows:readonly Json[],taken:Set<string>,rules:InactiveImport['rules']){
+function prepareRules(rows:readonly Json[],taken:Set<string>){
   return rows.flatMap(value=>{
     if(!isObject(value)||typeof value.findRegex!=='string'||!value.findRegex)return []
     let id=text(value.id).trim()
     if(!id||id.length>200||/[\u0000-\u001f\u007f]/u.test(id))id='rule'
     for(let base=id,n=2;taken.has(id);n++)id=base+'-'+n
     taken.add(id)
-    const disabled=value.disabled===true,display=value.markdownOnly===true,prompt=value.promptOnly===true||!display
-    if(prompt&&!disabled)rules.push({id,name:text(value.scriptName).slice(0,256),reason:display?'both':'prompt'})
     return [{...value,id,scriptName:text(value.scriptName),replaceString:text(value.replaceString),
       trimStrings:Array.isArray(value.trimStrings)?value.trimStrings.filter(item=>typeof item==='string'&&item):[],
       placement:Array.isArray(value.placement)?value.placement.filter(item=>Number.isSafeInteger(item)):[],
-      disabled:disabled||prompt&&!display,markdownOnly:display,promptOnly:display?false:value.promptOnly===true,
+      disabled:value.disabled===true,markdownOnly:value.markdownOnly===true,promptOnly:value.promptOnly===true,
       runOnEdit:value.runOnEdit===true,substituteRegex:whole(value.substituteRegex,0),
       minDepth:Number.isSafeInteger(value.minDepth)?value.minDepth!:null,
       maxDepth:Number.isSafeInteger(value.maxDepth)?value.maxDepth!:null} satisfies JsonObject]
@@ -64,11 +60,10 @@ export function withGlobalRules(revision:PresetRevision,globals:readonly Json[])
   const safe=safeTree([...globals]).value as Json[]
   const extensions=isObject(revision.source.extensions)?revision.source.extensions:{}
   const own=Array.isArray(extensions.regex_scripts)?extensions.regex_scripts:[]
-  const inactive=inactiveImport(revision),rules=[...inactive.rules]
   const taken=new Set(own.flatMap(item=>isObject(item)&&typeof item.id==='string'?[item.id]:[]))
-  const added=prepareRules(safe,taken,rules)
+  const added=prepareRules(safe,taken)
   ensure(added.length+own.length<=1024,'regex-count')
-  return withInactive({...revision,source:{...revision.source,extensions:{...extensions,regex_scripts:[...added,...own]}}},{...inactive,rules})
+  return {...revision,source:{...revision.source,extensions:{...extensions,regex_scripts:[...added,...own]}}}
 }
 
 /** Stage any SillyTavern Chat Completion preset. No prompt or extension is executed. */
@@ -80,7 +75,7 @@ export function decodeSillyTavernPreset(bytes:Uint8Array,binding:{preset:string;
   const root=object(safe.value,'preset-source-shape')
   const legacy=Object.entries(legacyTexts).flatMap(([id,key])=>typeof root[key]==='string'?[{identifier:id,name:id,content:root[key]} as JsonObject]:[])
   ensure(Array.isArray(root.prompts)||legacy.length,'preset-source-shape')
-  const inactive:InactiveImport={modules:[],rules:[],controls:{}}
+  const inactive:InactiveImport={modules:[],controls:{}}
   const ids=new Map<string,string>(),used=new Set<string>(),never=new Set<string>()
   const modules:ModuleRevision[]=[]
   function add(source:JsonObject){
@@ -143,7 +138,7 @@ export function decodeSillyTavernPreset(bytes:Uint8Array,binding:{preset:string;
   if(isObject(source.extensions)&&source.extensions.regex_scripts!==undefined){
     const rows=Array.isArray(source.extensions.regex_scripts)?source.extensions.regex_scripts:[]
     ensure(rows.length<=1024,'regex-count')
-    source.extensions={...source.extensions,regex_scripts:prepareRules(rows,new Set(),inactive.rules)}
+    source.extensions={...source.extensions,regex_scripts:prepareRules(rows,new Set())}
   }
   const provenance:ImportProvenance={dialect:'sillytavern',version:'1.19.1',sha256:binding.sha256,
     warnings:['inert-import',...(safe.redacted?['private-material-filtered']:[])]}

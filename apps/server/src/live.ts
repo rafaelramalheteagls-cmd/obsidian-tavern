@@ -5,12 +5,12 @@ import { ensure,type Gateway } from '@tavern/core'
 import { LoopbackGateway, ProductionGateway, wireParameters, wireTurns, type Permit } from '@tavern/provider-gateway'
 import { type Narrative, hash } from './index.ts'
 import {profileSettings} from './bound-planner.ts'
-import {prepareGeneration,requireDispatchable} from './prepare-generation.ts'
+import {prepareGeneration,primeGeneration,requireDispatchable} from './prepare-generation.ts'
 import { production } from './production.ts'
 import type { Profiles } from './profiles.ts'
 import {modelSettings,type LocalTokenizer,type ModelLibrary} from './models.ts'
 import {completionFor,inspectArtifact,projectedBody} from './inspection-artifact.ts'
-import type {CredentialVault} from './platform.ts'
+import type {CredentialVault,RegexSandbox} from './platform.ts'
 
 type Saved=Catalog['profiles'][number]
 type Pending={key:string;revision:string;expires:number;binding:string;owner:string;profile:Saved;operation:Permit['operation'];
@@ -49,10 +49,18 @@ export class LiveReviews {
     const cipher=p.provisioned && p.auth!=='keyless'?this.vault.fingerprint(p):null
     return hash([p,cipher])
   }
+  private settings(p:Saved){return modelSettings(profileSettings(p),this.modelsLibrary,p,this.tokenizers)}
+  /** Runs the prompt rules a review, a direct send or an approved send will need. Grants nothing and reports nothing. */
+  async prime(sandbox:RegexSandbox,owner:string,input:unknown){
+    const direct=directRequest.safeParse(input),review=reviewRequest.safeParse(input),pending=this.pending
+    const chat=direct.success?direct.data:review.success?review.data:pending?.owner===owner?pending.chat:undefined
+    const catalog=this.profiles.catalog(),p=catalog.profiles.find(p=>p.id===catalog.selected)
+    if(chat&&p)await primeGeneration(sandbox,this.app,owner,chat.command,this.settings(p),p.id,'resume' in chat?chat.resume:undefined)
+  }
   private compile(owner:string,command:Start,p:Saved,resume?:string) {
     ensure(p.model,'model-required')
     ensure(command.mode==='normal' && !resume ? command.text.trim()||command.retryTurn||command.speaker : !command.text,'invalid-request')
-    const prepared=prepareGeneration(this.app,owner,command,modelSettings(profileSettings(p),this.modelsLibrary,p,this.tokenizers),p.id,resume)
+    const prepared=prepareGeneration(this.app,owner,command,this.settings(p),p.id,resume)
     const target={gateway:this.local,connection:p}
     const inspection=inspectArtifact(prepared.inspection,prepared.context,prepared.settings,target,'op-'+command.key,'review')
     requireDispatchable(inspection,command.inspectionDigest)

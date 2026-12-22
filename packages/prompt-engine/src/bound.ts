@@ -43,6 +43,10 @@ type Request={
   readonly manualMemory?:ManualMemoryInput
   /** Group chats: who writes the next reply. It closes the history, before a continued reply. */
   readonly groupNudge?:string
+  /** What the host already found while projecting the context, such as a prompt rule it could not run. */
+  readonly problems?:readonly BoundDiagnostic[]
+  /** The continued reply as the model reads it, when prompt rules change it. `prefix` stays the accepted text. */
+  readonly projectedPrefix?:string
 }
 
 /** Shared macro materialization and placement for the two preset activation strategies. */
@@ -69,12 +73,7 @@ export function compileBound(request:Request):BoundResult {
     line.reason=code
     report(code,'blocked',line.module??line.id)
   }
-  const scripts=revision.source.extensions
-  if(scripts&&typeof scripts==='object'&&!Array.isArray(scripts)&&Array.isArray(scripts.regex_scripts)&&
-    scripts.regex_scripts.some(script=>script&&typeof script==='object'&&!Array.isArray(script)&&
-      script.disabled!==true&&(script.promptOnly===true||script.markdownOnly!==true))){
-    report('unsupported-prompt-regex','blocked')
-  }
+  diagnostics.push(...request.problems??[])
   const runtime=macroRuntime(request.identity)
   let evaluated=0
   function expand(line:BoundTrace,template:string,identityOnly=false){
@@ -123,7 +122,9 @@ export function compileBound(request:Request):BoundResult {
   if(ompContinuation==='ambiguous')report('omp-continuation-ambiguous','blocked')
   const continueSeparator=!nativeContinuation&&mode==='continue'&&prefix&&!prefix.endsWith(' ')&&typeof postfix==='string'&&
     [' ','\n','\n\n'].includes(postfix)?postfix:''
-  const wirePrefix=prefix+continueSeparator
+  const sentPrefix=request.projectedPrefix??prefix
+  if(prefix&&!sentPrefix)report('missing-continue-prefix','blocked')
+  const wirePrefix=sentPrefix+continueSeparator
   const activeOutputs=new Map(activation.outputs.map(item=>[item.module,item.stage]))
   const relative:{line:BoundTrace;messages:readonly Message[]}[]=[]
   const depth:(DepthKey & {line:BoundTrace;message:Message})[]=[]
@@ -288,7 +289,8 @@ export function compileBound(request:Request):BoundResult {
     let next=0
     for(let index=0;index<=n;index++){
       while(depth[next]?.boundary===index){const entry=depth[next++]!;emit(entry.line,entry.message)}
-      if(index<history.length)emit(anchor,history[index]!,historyUnits[index]!)
+      // A prompt rule can empty a message. Its slot still counts for depth, as in SillyTavern.
+      if(index<history.length&&history[index]!.content)emit(anchor,history[index]!,historyUnits[index]!)
       else if(index===history.length&&prefix&&!nudge)emitPrefix()
     }
     if(!prefix)emitGroup()

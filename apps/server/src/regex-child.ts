@@ -1,8 +1,8 @@
-import {expanded,type Reply} from './regex-profile.ts'
+import {expanded,type PromptReply,type Reply} from './regex-profile.ts'
 import {transform} from './regex-transform.ts'
 
 // One private message in each direction. Never import this entry on the host.
-async function readBatch():Promise<Reply>{
+async function readBatch():Promise<Reply|PromptReply>{
   const chunks:Buffer[]=[]
   let bytes=0
   for await(const chunk of process.stdin){

@@ -1,7 +1,7 @@
 import {privateJsonText} from '@tavern/core'
 import type {RegexDefinition} from '@tavern/compatibility'
 import type {RegexSandbox} from './platform.ts'
-import {expanded,inspectVisual,limits,type Context,type Exclusion,type Failure,type Outcome,type Reply,type Work} from './regex-profile.ts'
+import {expanded,inspectVisual,limits,promptLimits,type PromptReply,type PromptWork,type Context,type Exclusion,type Failure,type Outcome,type Reply,type Work} from './regex-profile.ts'
 
 
 type Request=Context & {
@@ -39,11 +39,15 @@ function validReply(reply:Reply,count:number,maxOutput:number){
   return total<=limits.matches
 }
 
-function schedule(sandbox:RegexSandbox,work:Work,deadline:number,signal?:AbortSignal,current?:()=>boolean):Promise<Reply|Failure>{
+function display(sandbox:RegexSandbox,work:Work,deadline:number,signal?:AbortSignal,current?:()=>boolean):Promise<Reply|Failure>{
   if(busy&&pending.length>=limits.pending)return Promise.resolve('queue-full')
+  return schedule(sandbox,work,work.expanded?expanded.replyBytes:131072,
+    reply=>validReply(reply,work.rules.length,work.expanded?expanded.output:limits.output),deadline,signal,current)
+}
+
+function schedule<T extends Reply|PromptReply>(sandbox:RegexSandbox,work:Work|PromptWork,maxReplyBytes:number,valid:(reply:T)=>boolean,
+  deadline:number,signal?:AbortSignal,current?:()=>boolean,first=false):Promise<T|Failure>{
   const payload=JSON.stringify(work)
-  const maxOutput=work.expanded?expanded.output:limits.output
-  const maxReplyBytes=work.expanded?expanded.replyBytes:131072
   if(new TextEncoder().encode(payload).length>expanded.requestBytes)return Promise.resolve('budget-exceeded')
   return new Promise(resolve=>{
     // While queued, the deadline and signal remove the job. Once started, the sandbox enforces them.
@@ -62,7 +66,7 @@ function schedule(sandbox:RegexSandbox,work:Work,deadline:number,signal?:AbortSi
       settle()
       resolve(reason)
     }
-    function release(result:Reply|Failure){
+    function release(result:T|Failure){
       resolve(result)
       const next=pending.shift()
       if(next)next()
@@ -82,13 +86,13 @@ function schedule(sandbox:RegexSandbox,work:Work,deadline:number,signal?:AbortSi
         // The sandbox enforces the limit too. Recheck here so a faulty adapter cannot hand the host an oversized reply.
         if(typeof result?.text!=='string'||result.text.length>maxReplyBytes||
           new TextEncoder().encode(result.text).length>maxReplyBytes)return release('internal-failure')
-        let reply:Reply
+        let reply:T
         try{reply=JSON.parse(result.text)}
         catch{return release('internal-failure')}
-        release(validReply(reply,work.rules.length,maxOutput)?reply:'internal-failure')
+        release(valid(reply)?reply:'internal-failure')
       },()=>release('internal-failure'))
     }
-    if(busy)pending.push(start)
+    if(busy)pending[first?'unshift':'push'](start)
     else {busy=true;start()}
   })
 }
@@ -99,8 +103,19 @@ function schedule(sandbox:RegexSandbox,work:Work,deadline:number,signal?:AbortSi
  * 2 s display budget. Warming loads the runtime and worker files without running any rule.
  */
 export async function warmRegexWorker(timeoutMs:number,sandbox:RegexSandbox):Promise<boolean>{
-  const reply=await schedule(sandbox,{input:'',rules:[]},performance.now()+timeoutMs)
+  const reply=await display(sandbox,{input:'',rules:[]},performance.now()+timeoutMs)
   return typeof reply==='object'&&!('failure' in reply)
+}
+
+/** One prompt batch. It goes before waiting display work, because a reply waits for it. */
+export async function runPromptBatch(sandbox:RegexSandbox,work:PromptWork):Promise<Exclude<PromptReply,{failure:string}>|Failure>{
+  if(work.texts.length>promptLimits.texts)return 'budget-exceeded'
+  const reply=await schedule<PromptReply>(sandbox,work,expanded.replyBytes,value=>!!value&&typeof value==='object'&&('failure' in value?
+    Object.keys(value).length===1&&(value.failure==='budget-exceeded'||value.failure==='internal-failure'):
+    Object.keys(value).length===2&&typeof value.invalid==='boolean'&&Array.isArray(value.texts)&&value.texts.length===work.texts.length&&
+      value.texts.every(text=>typeof text==='string'&&text.length<=promptLimits.output)),
+  performance.now()+promptLimits.deadlineMs,undefined,undefined,true)
+  return typeof reply==='string'?reply:'failure' in reply?reply.failure:reply
 }
 
 /** Restricted display worker. No preset lookup, activation or persisted consent. */
@@ -117,7 +132,7 @@ export async function runDisplay(request:Request,sandbox:RegexSandbox):Promise<D
 
   const rules:Work['rules']=[],trace:Decision[]=[],eligible:Decision[]=[]
   const seen=new Set<string>()
-  let previous=-1,oversized=false,patterns=0,replacements=0
+  let previous=-1,oversized=false,patterns=0,replacements=0,whole=0
   for(const definition of definitions){
     const {index,identity:[preset,id],source}=definition
     if(!Number.isSafeInteger(index)||index<=previous||index>=1024||definition.executable!==false||
@@ -135,8 +150,10 @@ export async function runDisplay(request:Request,sandbox:RegexSandbox):Promise<D
     if(typeof inspected!=='string'){
       patterns+=inspected.pattern.length
       replacements+=source.replaceString.length
-      rules.push(inspected)
-      eligible.push(entry)
+      // Rules for the message itself run before the ones that only show it, as in SillyTavern.
+      const at=v2&&!source.markdownOnly?whole++:rules.length
+      rules.splice(at,0,inspected)
+      eligible.splice(at,0,entry)
     }
   }
   const rollback=(status:Failure):DisplayResult=>{
@@ -147,7 +164,7 @@ export async function runDisplay(request:Request,sandbox:RegexSandbox):Promise<D
   const deadline=started+deadlineMs
   if(performance.now()>=deadline)return rollback('timeout')
   if(!rules.length)return {status:'ok',text:input,trace}
-  const result=await schedule(sandbox,{input,rules,...(v2?{expanded:true}:{})},deadline,signal,request.current)
+  const result=await display(sandbox,{input,rules,...(v2?{expanded:true}:{})},deadline,signal,request.current)
   if(typeof result==='string')return rollback(result)
   if(signal?.aborted)return rollback('cancelled')
   if(performance.now()>=deadline)return rollback('timeout')

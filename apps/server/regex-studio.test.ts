@@ -11,7 +11,7 @@ const create={name:'Harbor',pattern:'wind',replacement:'<b>$1</b>',flags:'giu',e
 const row={id:'a',scriptName:'Original',findRegex:'plain',replaceString:'\r\nold ',placement:[1],
   future:{values:['β',2]},markdownOnly:true,promptOnly:false,substituteRegex:0}
 const scripts=[row,{id:'bad',unmapped:42},{...row,id:'b',findRegex:'/x/z'},
-  {...row,id:'c',promptOnly:true},null,{...row,id:'dup'},{id:'dup'},'unknown']
+  {...row,id:'c',substituteRegex:1},null,{...row,id:'dup'},{id:'dup'},'unknown']
 function imported(rows:unknown[]=scripts){
   const repo=new MemoryRepository(),engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
   const data=JSON.parse(engineFixture.toString())
