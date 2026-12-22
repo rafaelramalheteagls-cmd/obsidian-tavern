@@ -11,9 +11,11 @@ import { hash, type Narrative } from './index.ts'
 export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings) {
   settings=settings?.resolve?.(context)??settings
   const longCampaign=context.configuration?.model?.longCampaign
-  if(longCampaign&&!settings?.previewBudgetOverride){
+  // The app's own default gives way to any policy that already says what to leave out.
+  const ownPolicy=longCampaign?.auto&&settings?.budgetConfig&&settings.budgetConfig.policy.kind!=='strict'&&settings.effective?.sources.budget!=='session'
+  if(longCampaign&&!ownPolicy&&!settings?.previewBudgetOverride){
     const base=settings??{contextLimit,output,estimator,generation:{}}
-    settings={...base,budgetConfig:{...(base.budgetConfig??strictBudget),policy:{kind:'history-priority',...longCampaign,priorities:[]},longCampaign:true}}
+    settings={...base,budgetConfig:{...(base.budgetConfig??strictBudget),policy:{kind:'history-priority',protect:longCampaign.protect,priorities:[]},longCampaign:true}}
   }
   if(context.configuration?.preset)return boundPlan(context,settings??{contextLimit,output,estimator,generation:{}})
   const cast=project(context.actor)

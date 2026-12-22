@@ -27,7 +27,7 @@ import {randomHex} from './web.ts'
 const secret = ()=>randomHex(24)
 const sessionMs=12*3600000
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
-  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport;regex?:RegexSandbox;images?:ImageCodec;indexes?:IndexFiles;assets?:AssetFiles}={}) {
+  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;bundledPreset?:string|undefined;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport;regex?:RegexSandbox;images?:ImageCodec;indexes?:IndexFiles;assets?:AssetFiles}={}) {
   // Windows defaults; tests pass their own adapters.
   const documents=options.documents??(dataRoot?new DesktopDocuments(dataRoot):undefined)
   const vault=options.vault??(dataRoot?new DesktopVault(dataRoot):undefined)
@@ -36,7 +36,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
   const indexes=options.indexes??(dataRoot?new DesktopIndexFiles(dataRoot):undefined)
   const host=createHost(repo,{root:dataRoot,documents,vault,grants,assets,indexes,inflate:nodeInflate,
     transport:options.transport??nodeTransport,regex:options.regex??nodeRegexSandbox},
-    {gateway,tokenizers,welcome:options.welcome===true})
+    {gateway,tokenizers,welcome:options.welcome===true,bundledPreset:options.bundledPreset})
   const server = Fastify({logger:false,bodyLimit:48*1024,requestTimeout:15000})
   server.addContentTypeParser('application/octet-stream',{parseAs:'buffer'},(_req,body,done)=>done(null,body))
   let code = secret()

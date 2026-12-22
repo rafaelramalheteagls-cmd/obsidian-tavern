@@ -2,6 +2,8 @@ node_modules/
 .tools/
 .pnpm-store/
 dist/
+# The preset that comes with the app is private: builds read it from here, and it never enters the repository.
+/bundled/
 *.tsbuildinfo
 .data/
 .tmp/

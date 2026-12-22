@@ -1,4 +1,4 @@
-import {mkdirSync} from 'node:fs'
+import {existsSync,mkdirSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {SqliteRepository} from '@tavern/database'
 import {openLocal} from './http.ts'
@@ -10,7 +10,9 @@ import {UnconnectedGateway} from '@tavern/provider-gateway'
 if(!process.env.TAVERN_DATA_ROOT)throw Error('TAVERN_DATA_ROOT is required')
 const root=resolve(process.env.TAVERN_DATA_ROOT)
 mkdirSync(root,{recursive:true})
-const host=await openLocal(new SqliteRepository(resolve(root,'stories.sqlite'),undefined,true),new UnconnectedGateway(),true,root,undefined,[],{welcome:true})
+// The packager puts it beside the server folder. A build without the private file has none.
+const preset=new URL('../obsidian-preset.json',import.meta.url)
+const host=await openLocal(new SqliteRepository(resolve(root,'stories.sqlite'),undefined,true),new UnconnectedGateway(),true,root,undefined,[],{welcome:true,bundledPreset:existsSync(preset)?readFileSync(preset,'utf8'):undefined})
 let closing=false
 async function close(){
   if(closing)return

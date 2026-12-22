@@ -47,6 +47,11 @@ for(const entry of ['desktop','regex-child'])collect(await build({
     minify:false,rollupOptions:{output:{format:'es',entryFileNames:entry+'.mjs',codeSplitting:false}}}
 }))
 
+// The app's own preset is private and is not in the repository, so a build without it says so.
+const preset=join(root,'bundled','obsidian-preset.json')
+if(existsSync(preset))cpSync(preset,join(stage,'app','server','obsidian-preset.json'))
+else console.warn('WARNING: bundled/obsidian-preset.json is missing. This build comes without the Obsidian preset.')
+
 // sharp loads native files at run time, so it is copied with its dependencies.
 function copyPackage(name,from){
   const home=realpathSync(join(from,name))

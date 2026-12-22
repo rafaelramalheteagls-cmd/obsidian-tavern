@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { SqliteRepository, restore } from '@tavern/database'
 import { openLocal } from './http.ts'
@@ -34,7 +34,8 @@ if(command==='prepare-practice'){
     console.log('Backup verified.'+(settings.length?' Settings saved beside it: '+settings.join(', ')+'.':''))
   } finally { repo.close() }
 } else if (!command || ((command==='open'||command==='practice'||command==='phase3-practice') && process.platform==='win32')) {
-  const host=await openLocal(new SqliteRepository(db,undefined,true),practice||phaseThree?new FakeGateway():new UnconnectedGateway(),true,root,()=>console.log('Local browser paired.'),[],{welcome:true})
+  const preset=new URL('../../../bundled/obsidian-preset.json',import.meta.url)
+  const host=await openLocal(new SqliteRepository(db,undefined,true),practice||phaseThree?new FakeGateway():new UnconnectedGateway(),true,root,()=>console.log('Local browser paired.'),[],{welcome:true,bundledPreset:!practice&&!phaseThree&&existsSync(preset)?readFileSync(preset,'utf8'):undefined})
   console.log('Tavern is listening on '+host.origin+' · Ctrl+C to stop')
   const printLink=()=>console.log('Open this single-use local link within ten minutes. Keep it private.\n'+host.link)
   if(command==='open'||command==='practice'||command==='phase3-practice') {

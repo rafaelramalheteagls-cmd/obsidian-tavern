@@ -48,4 +48,4 @@ export async function checkPackage(stage){
     rmSync(home,{recursive:true,force:true,maxRetries:5,retryDelay:200})
   }
 }
-if(process.argv[2]){await checkPackage(process.argv[2]);console.log('Packaged app works')}
+if(import.meta.main&&process.argv[2]){await checkPackage(process.argv[2]);console.log('Packaged app works')}
