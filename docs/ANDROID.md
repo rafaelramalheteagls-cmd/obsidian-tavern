@@ -87,7 +87,7 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
     - The OpenRouter host name on a Google address is refused with `tls`.
     - A key saved through `/api/connections/credential` shows the profile as provisioned.
     - Model discovery through the whole chain: 453 OpenRouter models in under a second.
-  - **Unit tests:** with a fake plugin (vault binding; transport streaming, redirects, refused addresses, abort before and during the body).
+  - **Unit tests:** with a fake plugin (vault binding; transport streaming, redirects, refused addresses, abort before and during the body). The Java side of the connection (`HttpsExchange.java`) has its own tests against a local TLS server: wrong name, untrusted and expired certificates, body framing, broken replies, cancel and header injection. Run them with `gradlew.bat :app:testDebugUnitTest` in `apps/android/android`; CI runs them too.
 - **Checked on the Galaxy A56 (2026-12-21), with OpenRouter and the owner's key:**
   - **Normal chat:** model list, streaming replies in 9–20 s, reopening after a force stop.
   - **App in the background (home key):** about one minute of streaming. FreeCess skipped freezing the process while the service ran, and the reply arrived up to its output limit.

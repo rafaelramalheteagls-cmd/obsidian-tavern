@@ -46,3 +46,52 @@ jobs:
         run: pnpm test --no-file-parallelism apps/server/regex-service.test.ts apps/server/regex-consent.test.ts
       - name: Production build
         run: pnpm build
+
+  browser:
+    # Split in four so the whole suite takes about as long as the unit tests.
+    name: browser ${{ matrix.shard }}/4
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (version from packageManager)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install the pinned Chromium
+        run: pnpm exec playwright install chromium
+      - name: Warm up PowerShell and Node child processes
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Security"
+          node -e "0"
+      - run: pnpm build
+      - name: Browser tests
+        run: pnpm exec playwright test --shard=${{ matrix.shard }}/4
+
+  android:
+    # Compiles the Android app code and tests its provider connection against a local TLS server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (version from packageManager)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+      # Gradle reads Capacitor's Android library from node_modules.
+      - run: pnpm install --frozen-lockfile
+      - name: Android unit tests
+        working-directory: apps/android/android
+        run: JAVA_HOME="$JAVA_HOME_21_X64" sh ./gradlew :app:testDebugUnitTest --console=plain
