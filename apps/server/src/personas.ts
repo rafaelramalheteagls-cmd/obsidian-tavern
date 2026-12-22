@@ -14,7 +14,7 @@ export class PersonaService {
     },assetExists):null
   }
   private require(state:PersonaState,id:string){
-    ensure(Object.hasOwn(state.personas,id),'unknown-persona')
+    ensure(Object.hasOwn(state.personas,id)&&!state.personas[id]!.deleted,'unknown-persona')
     return state.personas[id]!
   }
   private card(state:PersonaState,persona:Persona):PersonaCard {
@@ -24,7 +24,7 @@ export class PersonaService {
   }
   list():PersonaLibrary {
     const state=this.repo.readPersonas()
-    return {personas:Object.values(state.personas).map(persona=>this.card(state,persona)),
+    return {personas:Object.values(state.personas).filter(persona=>!persona.deleted).map(persona=>this.card(state,persona)),
       defaultId:state.personaDefaults.global?.persona??null}
   }
   editor(id:string,revisionId?:string):PersonaEditor {
@@ -50,7 +50,7 @@ export class PersonaService {
     if(characters.length!==requested.length)warnings.push('missing-character')
     if(fields.avatar)ensure(this.assetExists(fields.avatar),'unknown-asset')
     return this.repo.writePersonas(state=>{
-      const revisions=Object.values(state.personaRevisions)
+      const revisions=Object.values(state.personaRevisions).filter(row=>!state.personas[row.persona]!.deleted)
       const matches=revisions.filter(row=>row.imported?.key===imported.key&&
         (row.imported.fingerprint===imported.fingerprint||sourceFingerprint(row.imported)===imported.fingerprint))
       // Older releases could create two records when the image arrived late.

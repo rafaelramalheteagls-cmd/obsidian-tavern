@@ -64,6 +64,7 @@ export class EngineManager {
   }
   private current(input:unknown,allowArchived=false){
     const {head,item}=this.find(input)
+    ensure(!head.deleted,'unknown-preset')
     ensure(head.revision===item.id,'stale')
     ensure(allowArchived||!head.archived,'archived-preset')
     return {head,item}
@@ -92,7 +93,7 @@ export class EngineManager {
   }
   list(){
     const state=this.state()
-    return Object.values(state.presets).map(p=>{
+    return Object.values(state.presets).filter(p=>!p.deleted).map(p=>{
       const revision=state.presetRevisions[p.revision]!
       return {...p,archived:!!p.archived,number:revision.number,...(revision.provenance?{format:revision.provenance.dialect}:{})}
     })

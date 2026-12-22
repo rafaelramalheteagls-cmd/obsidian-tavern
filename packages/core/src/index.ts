@@ -71,7 +71,13 @@ export interface BackupRepository {
   /** Replaces every row in one transaction; invalid records leave the database untouched. */
   replaceRecords(records:readonly BackupRecord[]):void
 }
-export interface Repository extends Partial<BackupRepository>, Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
+export type LibraryKind='characters'|'personas'|'presets'|'lorebooks'
+/** `kept` counts the removed items whose revisions stay stored, hidden, because a chat uses them. */
+export type RemovalResult={removed:number;kept:number}
+export interface RemovalRepository {
+  removeItems(kind:LibraryKind,ids:readonly string[],context:{now:number;nextId:()=>string}):RemovalResult
+}
+export interface Repository extends Partial<BackupRepository>, Partial<RemovalRepository>, Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
   read(): State
   readMemoryWindow?(branch:string, limit:number):MemoryWindow
   readMemoryHead?(branch:string):MemoryHead|undefined

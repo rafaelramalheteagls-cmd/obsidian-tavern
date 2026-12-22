@@ -57,7 +57,7 @@ export class LibraryBackup{
       rows.push(row);size+=row.length
       if(size>=partTarget)flush()
       const counted=table==='sessions'?'chats':table
-      if(counted in counts)counts[counted as keyof typeof counts]++
+      if(counted in counts&&(JSON.parse(data) as {deleted?:true}).deleted!==true)counts[counted as keyof typeof counts]++
     }
     flush()
     const names=parts.map((_,index)=>'data/records-'+String(index+1).padStart(4,'0')+'.json')

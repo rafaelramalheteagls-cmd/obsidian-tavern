@@ -4,6 +4,7 @@ import {api,previewPresetFile} from './api.ts'
 import {Icon} from './icons.tsx'
 import {ActivationPanel,BindingsPanel,engineError,ImportReview} from './EnginePanels.tsx'
 import {AdvancedProtocols,ModuleManager,QuickConfiguration} from './EngineModules.tsx'
+import {removeItems} from './removal.ts'
 import type {Translator} from './workspace.tsx'
 import {RegexStudio} from './RegexStudio.tsx'
 
@@ -80,6 +81,14 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
     const result=await api<EngineEditor>('engine/'+path,body)
     show(result,keep);setShowArchived(result.archived)
     setItems(await api<EngineLibraryItem[]>('engine'));setNotice(message)
+  }
+  function remove(target:EngineEditor){
+    void run(async()=>{
+      const message=await removeItems('presets',[{id:target.base.preset,name:target.draft.name}],t)
+      if(!message)return
+      setEditor(undefined);setDraft(undefined);setUnapplied(false);setShowBindings(false)
+      setItems(await api<EngineLibraryItem[]>('engine'));setNotice(message)
+    })
   }
   function choose(next:Section){
     if(section==='regex'&&next!==section&&regexDirty){
@@ -195,6 +204,7 @@ export function EngineWorkspace({t,toolbar,canLeave,dirtyChanged,contextChanged,
           {editor.head===editor.base.revision&&<button className="outline" disabled={busy||isDirty} onClick={()=>void run(()=>
             saveOperation('archive',{base:editor.base,archived:!editor.archived},editor.archived?t('Preset restored.','Preset restaurado.'):t('Preset archived.','Preset arquivado.')))}>
             {editor.archived?t('Restore preset','Restaurar preset'):t('Archive preset','Arquivar preset')}</button>}
+          <button className="outline danger" disabled={busy} onClick={()=>remove(editor)}>{t('Delete preset','Excluir preset')}</button>
           <button className="outline" disabled={busy||isDirty} onClick={openBindings}>{t('Manage bindings','Gerenciar vínculos')}</button>
         </div>}
       </section>}

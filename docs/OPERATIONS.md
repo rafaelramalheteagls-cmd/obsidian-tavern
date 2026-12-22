@@ -71,6 +71,10 @@ Keep secrets out of names, model IDs and paths. These are visible metadata. SQLi
 
 The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images/<id>.webp`. The records carry the database schema; a future schema must keep reading older backups or refuse them with `backup-version`.
 
+## Delete library items
+
+Characters, personas, lorebooks and presets have **Delete** next to **Archive** (characters also in the batch bar). Archive hides an item and can be undone; Delete asks first and cannot. An item that no chat uses is erased with all its revisions and the images only it used. When a chat still names one of its revisions, the item leaves the library but those records stay stored, hidden, so the chat keeps working; they are erased by a later deletion once nothing uses them. Campaign defaults, the default persona and the lorebooks attached to characters let go of a deleted item, so new chats never use it.
+
 ## Database, backup and recovery
 
 The commands below work on a checkout.

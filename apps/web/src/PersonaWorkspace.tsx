@@ -4,6 +4,7 @@ import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
 import {PersonaImport} from './PersonaImport.tsx'
 import {Icon} from './icons.tsx'
+import {removeItems} from './removal.ts'
 import type {Translator} from './workspace.tsx'
 
 const empty:PersonaLibrary={personas:[],defaultId:null}
@@ -152,16 +153,23 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
   const [loading,setLoading]=useState(true)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [notice,setNotice]=useState('')
   async function refresh(){setLibrary(await api<PersonaLibrary>('personas'))}
   useEffect(()=>{void refresh().catch(e=>setError(characterError(e,t))).finally(()=>setLoading(false))},[])
   async function run(work:()=>Promise<void>){
     if(busy)return
-    setBusy(true);setError('')
+    setBusy(true);setError('');setNotice('')
     try{await work()}catch(e){setError(characterError(e,t))}
     finally{setBusy(false)}
   }
   function act(card:PersonaCard,action:'archive'|'restore'|'duplicate'){
     void run(async()=>{await api('personas/action',{id:card.id,action});await refresh()})
+  }
+  function remove(card:PersonaCard){
+    void run(async()=>{
+      const message=await removeItems('personas',[card],t)
+      if(message){await refresh();setNotice(message)}
+    })
   }
   const lower=(value:string)=>value.toLocaleLowerCase(language)
   const tags=[...new Set(library.personas.flatMap(item=>item.tags))].sort((a,b)=>a.localeCompare(b,language))
@@ -207,6 +215,7 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
           </select></label>
         </section>
         {error&&<p role="alert" className="notice">{error}</p>}
+        {notice&&<p role="status" className="notice">{notice}</p>}
         {loading?<p>{t('Loading personas…','Carregando personas…')}</p>:rows.length?
           <div className="characterCards personaCards">{rows.map(card=><article className="characterCard personaCard" key={card.id}>
             <div className="characterPortrait">
@@ -224,6 +233,7 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
                 <button className="outline" disabled={busy} onClick={()=>act(card,'duplicate')}>{t('Duplicate','Duplicar')}</button>
                 <button className="outline" disabled={busy} onClick={()=>act(card,card.archived?'restore':'archive')}>
                   {card.archived?t('Restore','Restaurar'):t('Archive','Arquivar')}</button>
+                <button className="outline danger" aria-label={t('Delete','Excluir')+' '+card.name} disabled={busy} onClick={()=>remove(card)}>{t('Delete','Excluir')}</button>
               </div>
             </div>
           </article>)}</div>:

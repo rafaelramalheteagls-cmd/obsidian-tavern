@@ -179,6 +179,24 @@ test('a restore can be abandoned, and tickets of finished work stop working',asy
   await expect(target.call('POST','/backup/restore/commit',restore)).rejects.toThrow('backup-expired')
 })
 
+test('the phone database deletes library items and keeps the chat, and a backup carries that state',async()=>{
+  const phone=device('android'),other=device('windows')
+  const {branch,avatar}=await fill(phone,'Mira')
+  const list=()=>phone.call<{characters:{id:string}[]}>('GET','/characters')
+  const [card]=(await list()).characters
+  const view=await phone.call('GET','/chats/'+branch)
+  expect(await phone.call('POST','/library/remove',{kind:'characters',ids:[card!.id]})).toEqual({removed:1,kept:1})
+  expect((await list()).characters).toEqual([])
+  expect(await phone.call('GET','/chats/'+branch)).toEqual(view)
+  expect(phone.assets.has(avatar)).toBe(true)
+  phone.use()
+  const {file,manifest}=await createBackup(progress)
+  expect(manifest.counts).toMatchObject({chats:1,characters:0})
+  other.use()
+  await restoreBackup(await openBackup(file),progress)
+  expect(contents(other.repo)).toEqual(contents(phone.repo))
+})
+
 test('the phone writes a saved file in order, and deletes it when writing fails',async()=>{
   const bytes=new Uint8Array(2_000_000).map((_,index)=>index*7%251)
   const written:Buffer[]=[],closed:boolean[]=[]

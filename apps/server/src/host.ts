@@ -34,6 +34,7 @@ import {activationInspection,compareCompilation,comparisonOptions,InspectorHisto
 import {chatView} from './chat-view.ts'
 import {errorReply} from './http-errors.ts'
 import {LibraryBackup,hasBackup} from './backup.ts'
+import {canRemove,removeFromLibrary} from './removal.ts'
 import {engineRoutes} from './routes-engine.ts'
 import {libraryRoutes} from './routes-library.ts'
 import {lorebookRoutes} from './routes-lorebooks.ts'
@@ -225,6 +226,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     })
   }
   tables.push(libraryRoutes<HostSession>({library,personas,assets,cards,usedAsset},app))
+  if(canRemove(repo))routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body))
   if(documents&&assets&&hasBackup(repo)){
     const backup=new LibraryBackup(repo,documents,assets)
     routes.post('/backup/start',async()=>backup.start())

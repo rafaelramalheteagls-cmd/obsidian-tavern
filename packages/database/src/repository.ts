@@ -1,6 +1,7 @@
 import type { SqlDatabase } from './sql.ts'
 import {validLoreDecision,loadLorebooks,lookupLorebook,migrateLorebooks,validateLorebookPins,validateLorebooks,writeLorebooks} from './lorebooks.ts'
-import {emptyLorebooks,type BackupRecord,type LorebookState} from '@tavern/core'
+import {removeItems} from './removal.ts'
+import {emptyLorebooks,type LibraryKind,type BackupRecord,type LorebookState} from '@tavern/core'
 import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library.ts'
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
@@ -410,6 +411,18 @@ export class SqlRepository implements Repository {
       verify(db)
       this.fault('beforeCommit')
       db.exec('COMMIT')
+    }catch(error){db.exec('ROLLBACK');throw error}
+  }
+  removeItems(kind:LibraryKind,ids:readonly string[],context:{now:number;nextId:()=>string}){
+    const db=this.db
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      const result=removeItems(db,allTables,kind,ids,context)
+      // A missed reference would keep the database from opening again, so check everything before the commit.
+      verify(db)
+      this.fault('beforeCommit')
+      db.exec('COMMIT')
+      return result
     }catch(error){db.exec('ROLLBACK');throw error}
   }
   readLibrary(){return loadLibrary(this.db)}

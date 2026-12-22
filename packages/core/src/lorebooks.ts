@@ -68,7 +68,7 @@ export type LorebookDiagnostic={
   path:string
   reason:'unsupported-value'|'unmapped-fields'|'private-data-removed'|'scripts-removed'|'no-target-field'|'required-target-field'|'target-default'|'inert-default'
 }
-export type Lorebook={id:string;revision:string;archived:boolean;epoch:number}
+export type Lorebook={id:string;revision:string;archived:boolean;epoch:number;deleted?:true}
 export type LorebookRevision={
   id:string;book:string;prior:string|null;number:number;created:number
   dialect:LorebookDialect

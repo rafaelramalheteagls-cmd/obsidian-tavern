@@ -20,7 +20,7 @@ const head=(book:Lorebook,revision:LorebookRevision):StudioSummary=>({...book,nu
 
 function current(state:LorebookState,book:string){
   const item=state.lorebooks[book]
-  ensure(item,'unknown-lorebook')
+  ensure(item&&!item.deleted,'unknown-lorebook')
   return item
 }
 function selected(state:LorebookState,book:Lorebook,revision=book.revision){
@@ -127,7 +127,7 @@ export class LorebookStudio {
   constructor(private repo:Repository & LorebookRepository,private now=Date.now){}
   catalog():StudioCatalog{
     const state=this.repo.readLorebooks(),library=this.repo.readLibrary?.(),story=this.repo.read()
-    return {books:Object.values(state.lorebooks).map(book=>head(book,selected(state,book))),
+    return {books:Object.values(state.lorebooks).filter(book=>!book.deleted).map(book=>head(book,selected(state,book))),
       revisionBooks:Object.fromEntries(Object.values(state.lorebookRevisions).map(item=>[item.id,item.book])),
       branches:Object.values(story.branches).flatMap(branch=>{
         const session=story.sessions[branch.story]
@@ -286,7 +286,7 @@ export class LorebookStudio {
     const state=this.repo.readLorebooks(),related=new Set(Object.values(state.lorebookRevisions)
       .filter(revision=>revision.source.digest===source.digest).map(revision=>revision.book))
     const name=book.details.name??'',normalized=normalizeName(name)
-    const targetCandidates=Object.values(state.lorebooks).flatMap(item=>{
+    const targetCandidates=Object.values(state.lorebooks).filter(item=>!item.deleted).flatMap(item=>{
       const summary=head(item,selected(state,item))
       return related.has(item.id)||normalized&&normalizeName(summary.name)===normalized?[summary]:[]
     })
