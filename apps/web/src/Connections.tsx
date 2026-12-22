@@ -60,6 +60,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const credentialAllowed=auth!=='keyless'&&!local
   const canProbe=!!saved&&!dirty&&catalog.selected===selected&&(saved.auth!=='required'||saved.provisioned)
   const [offers,setOffers]=useState<ModelOffer[]>([])
+  const [choosing,setChoosing]=useState(false)
   const [order,setOrder]=useState<ModelOrder>(()=>modelOrders.find(item=>item===localStorage.getItem(orderKey))??'provider')
   const priced=offers.some(isPriced)
   // Providers that publish no prices keep their own order.
@@ -82,6 +83,13 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     section?.scrollIntoView({block:'start'})
     section?.focus({preventScroll:true})
   }
+  // Once the list is on screen and ready for use, however long that takes.
+  useEffect(()=>{
+    const target=suggested?suggestButton.current:modelList.current
+    if(!choosing||busy||!target)return
+    target.focus()
+    setChoosing(false)
+  },[choosing,busy,offers,suggested])
   async function listModels(id:string,chooseNext:boolean,prefix=''){
     const {key,revision}=await api<Pick<Review,'key'|'revision'>>('live/models/review',id)
     const found=await api<ModelOffer[]>('live/models/confirm',{key,revision}),ids=found.map(({id})=>id)
@@ -92,7 +100,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     setStatus(prefix+t('Connection works','Conexão funcionando')+' · '+t('Models found','Modelos encontrados')+' · '+ids.length+(chooseNext&&ids.length?
       ' · '+(hint?t('use the suggested model or choose one in Model.','use o modelo sugerido ou escolha um em Modelo.'):
         t('choose one in Model.','escolha um em Modelo.')):''))
-    if(chooseNext&&ids.length)requestAnimationFrame(()=>(hint?suggestButton.current:modelList.current)?.focus())
+    if(chooseNext&&ids.length)setChoosing(true)
   }
   const probe=(operation:'models'|'test')=>void perform(async()=>{
     const path=operation==='models'?'live/models':'connections/test'

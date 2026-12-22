@@ -185,6 +185,8 @@ test('saving a connection loads its model list and picking a model saves it, wit
   const host=await openLocal(new MemoryRepository(),undefined,true,root)
   await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  // A frame can come before the list is drawn on a busy computer. The focus must not depend on it.
+  await page.addInitScript(()=>{window.requestAnimationFrame=run=>{queueMicrotask(()=>run(performance.now()));return 0}})
   try{
     await page.goto(host.link)
     await openWorkspaceNavigation(page)
