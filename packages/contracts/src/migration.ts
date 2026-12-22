@@ -71,5 +71,5 @@ export const sillyTavernPresetImport=z.strictObject({
 export type SillyTavernPresetReceipt={
   repeated:boolean;sameName:boolean;modules:number;rules:number;filtered:boolean
   /** Parts kept but switched off, because this app could not send them as SillyTavern does. */
-  off:{modules:{name:string;macros:string[]}[];rules:number;displayOnly:number;controls:string[]}
+  off:{modules:{name:string;macros:string[]}[];controls:string[]}
 }

@@ -50,7 +50,7 @@ function compile(revision:ReturnType<MemoryRepository['readPresets']>['presetRev
 test('a SillyTavern preset compiles in every mode, with unsupported parts off and reported',()=>{
   const {repo,manager}=engine()
   const result=manager.importSillyTavern({name:'Harbor',text,rules:[]})
-  expect(result).toMatchObject({repeated:false,sameName:false,filtered:false,rules:4,off:{rules:1,displayOnly:1,
+  expect(result).toMatchObject({repeated:false,sameName:false,filtered:false,rules:4,off:{
     modules:[{name:'Vectors',macros:[]},{name:'Dice',macros:['random']}],
     controls:['assistant_prefill','continue_prefill','continue_nudge_prompt']}})
   const state=repo.readPresets(),revision=Object.values(state.presetRevisions)[0]!
@@ -68,16 +68,19 @@ test('a SillyTavern preset compiles in every mode, with unsupported parts off an
   expect(JSON.stringify(revision)).not.toMatch(/private\.example|proxy_password/)
 })
 
-test('global rules run first, and the display half of a rule still works',async()=>{
+test('global rules run first, and a rule for both display and prompt still displays',async()=>{
   const {repo,manager}=engine()
   const rules=sillyTavernGlobalRules(JSON.stringify({extension_settings:{regex:[
     rule('show',{findRegex:'/snow/g',replaceString:'ice'}),{scriptName:'No ID',findRegex:'cloud',replaceString:'',placement:[1],markdownOnly:true}]}}))
   expect(manager.importSillyTavern({name:'Harbor',text,rules}).rules).toBe(6)
   const revision=Object.values(repo.readPresets().presetRevisions)[0]!
   const {definitions,diagnostics}=savedProjection(revision)
-  expect(diagnostics).toEqual([])
+  expect(diagnostics).toEqual([{index:3,code:'dual-scope'}])
   expect(definitions.map(item=>[item.identity[1],item.enabledIntent])).toEqual([
-    ['show-2',true],['rule',true],['show',true],['both',true],['prompt',false],['off',false]])
+    ['show-2',true],['rule',true],['show',true],['both',true],['prompt',true],['off',false]])
+  // Which text a rule changes is kept as the file has it.
+  expect(definitions.map(item=>[item.source.markdownOnly,item.source.promptOnly])).toEqual([
+    [true,false],[true,false],[true,false],[true,true],[false,true],[false,false]])
   const shown=await runDisplay({profile:'synthetic-display-v2',definitions,input:'snow and rain',placement:2,depth:0,operation:'display'},nodeRegexSandbox)
   expect(shown).toMatchObject({status:'ok',text:'ice and snow'})
 })
@@ -102,7 +105,7 @@ test('older presets without a prompt list or order still import; other files are
     ['{"prompts":[],"prompts":[]}','card-json-duplicate']] as const)
     expect(()=>manager.importSillyTavern({name:'Bad',text:value,rules:[]})).toThrow(code)
   // The same file through the manual preview reports the same parts.
-  expect(manager.stage('owner',new TextEncoder().encode(text))).toMatchObject({format:'SillyTavern 1.19.1',off:{rules:1,displayOnly:1}})
+  expect(manager.stage('owner',new TextEncoder().encode(text))).toMatchObject({format:'SillyTavern 1.19.1',off:{modules:[{name:'Vectors'},{name:'Dice'}]}})
   expect(classifySillyTavernPath('default-user/OpenAI Settings/Harbor.json')).toEqual({kind:'preset',name:'Harbor'})
   expect(classifySillyTavernPath('default-user/TextGen Settings/Harbor.json')).toEqual({kind:'ignored'})
 })

@@ -2,11 +2,13 @@ import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import type {Connection} from '@tavern/contracts'
 import {ensure,fallback,type BudgetConfig,type BudgetLedger,type EffectiveModel,type Gateway,type JsonRecord,type Message,type ModelPlanProvenance,type ModelProfileReference,type TokenEstimator} from '@tavern/core'
 import {project} from '@tavern/character-engine'
-import {activate} from '@tavern/lore-engine'
+import {activate,loreSearchLineLimit} from '@tavern/lore-engine'
+import {namedLine} from '@tavern/chat-engine'
 import {compileBound,requestMessageUnits,type ContextProjection} from '@tavern/prompt-engine'
 import {projectRequest,wireParameters} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
+import {promptRegex,type PromptRegex} from './prompt-regex.ts'
 import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 
@@ -53,8 +55,35 @@ function narrativeSource(value:string|null|undefined,unavailable=false){
 }
 type Inputs=ReturnType<Narrative['context']>
 
+/**
+ * The context as the model reads it once the preset's prompt rules have run. Stored messages, the continued reply
+ * and everything that validates them keep the accepted text. Depth counts from the newest message, as in SillyTavern:
+ * 0 is the last one, and -1 a reply being continued.
+ */
+function regexContext(original:Inputs):{context:Inputs;projectedPrefix?:string;regex?:PromptRegex}{
+  const {preset,history,prefix,loreInput}=original
+  const regex=preset&&promptRegex(preset,identityNames(original,project(original.actor)))
+  if(!regex)return {context:original}
+  const place=(role:Message['role'])=>role==='user'?1:2
+  const plain=history.map(line=>line.said?.text??line.text)
+  const sent=plain.map((text,index)=>regex.apply(text,place(history[index]!.role),history.length-index-1))
+  const projectedPrefix=prefix?regex.apply(prefix,2,-1):prefix
+  // Lorebook keys are searched in the text the model will read. Structured replies keep their own reviewed projection.
+  const lines=prefix?[...plain,prefix]:plain,shown=prefix?[...sent,projectedPrefix]:sent
+  const ancestry=loreInput?.ancestry.map((line,index,all)=>{
+    const at=lines.length-all.length+index
+    if(typeof line!=='string'||line!==lines[at])return line
+    return shown[at]!.length>loreSearchLineLimit?null:shown[at]!
+  })
+  return {regex,projectedPrefix,context:{...original,
+    history:history.map((line,index)=>sent[index]===plain[index]?line:{...line,text:line.said&&sent[index]?
+      namedLine(line.said.name,sent[index],requestMessageUnits):sent[index]!}),
+    ...(loreInput&&ancestry?{loreInput:{...loreInput,ancestry}}:{})}}
+}
+
 /** Project only model-visible fields from the immutable records already selected by Narrative. */
-export function boundPlan(context:Inputs,settings:PlanSettings){
+export function boundPlan(original:Inputs,settings:PlanSettings){
+  const {context,projectedPrefix,regex}=regexContext(original)
   const {configuration,preset,character,persona,history,prefix,mode,actor}=context
   const binding=configuration?.preset
   ensure(binding&&preset&&configuration,'invalid-preset-binding')
@@ -66,7 +95,8 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     knownPersona.appearance,knownPersona.personality].filter(value=>value.trim()).join('\n'):
     persona===undefined?cast.user+': '+cast.persona:undefined
   const fields=character?.fields
-  const greeting=mode==='impersonate'?undefined:promptOpening(context,names)
+  const opening=mode==='impersonate'?undefined:promptOpening(context,names)
+  const greeting=opening&&regex?regex.apply(opening,2,history.length):opening
   const narrative=(value:string|undefined,limit=requestMessageUnits)=>
     !value?.trim()||mode==='impersonate'?undefined:projectIdentity(value,names,limit)
   const accepted:Message[]=history.map(item=>({role:item.role,content:item.text}))
@@ -75,9 +105,13 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   const lore=fields||mode==='impersonate'?[]:activate(history.map(item=>item.text))
   const runtime=runtimePlan(context,settings.estimator,
     Math.min(settings.contextLimit-settings.output-(settings.margin??128)-(settings.budgetConfig?.reasoning??0),settings.inputCeiling??Infinity))
+  const blocks=(runtime?.blocks??[]).flatMap(block=>{
+    const content=regex?.apply(block.content,5,block.placement.position==='at-depth'?block.placement.depth??4:null)??block.content
+    return content?[{...block,content}]:[]
+  })
   const ids=new Map<Message,string>()
   function runtimeLore(position:string){
-    return (runtime?.blocks??[]).filter(block=>block.placement.position===position).map(({id,placement,content})=>{
+    return blocks.filter(block=>block.placement.position===position).map(({id,placement,content})=>{
       const message={role:placement.role,content}
       ids.set(message,id)
       return message
@@ -91,7 +125,7 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
   const exampleText=narrative(fields?.exampleDialogue)
   const examples=[...runtimeLore('examples-start'),...text(exampleText??undefined),...runtimeLore('examples-end')]
   const description=narrative(fields?.description,requestMessageUnits-(names.char.length+2))
-  const runtimeDepth=(runtime?.blocks??[]).filter(block=>block.placement.depth!==null)
+  const runtimeDepth=blocks.filter(block=>block.placement.depth!==null)
     .map(({id,placement,content})=>({id,position:placement.position,depth:placement.depth??0,message:{role:placement.role,content}}))
   const markers={
     worldInfoBefore:world('before-character',lore.filter(item=>item.reason==='included').flatMap(item=>text(item.text)),!!fields),
@@ -102,7 +136,8 @@ export function boundPlan(context:Inputs,settings:PlanSettings){
     chatHistory:greeting===null?{state:'message-limit' as const,messages:accepted}:source(accepted)
   }
   const note=projectNote(context,names)
-  const result=compileBound({...(context.group?{groupNudge:context.group.nudge}:{}),...(note?{authorNote:note}:{}),runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
+  const problems=regex?.diagnostics()
+  const result=compileBound({...(problems?.length?{problems}:{}),...(projectedPrefix===undefined?{}:{projectedPrefix}),...(context.group?{groupNudge:context.group.nudge}:{}),...(note?{authorNote:note}:{}),runtimeLore:ids,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
       {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{...names,
     persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,

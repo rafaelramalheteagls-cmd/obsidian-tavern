@@ -14,7 +14,8 @@ import { Narrative,hash } from './index.ts'
 import { generate } from './generation.ts'
 import { plan } from './planner.ts'
 import {gatewaySettings,profileSettings} from './bound-planner.ts'
-import {prepareGeneration,requireDispatchable} from './prepare-generation.ts'
+import {branchUsesPromptRegex,hasPromptRules,primePromptRegex} from './prompt-regex.ts'
+import {prepareGeneration,primeGeneration,requireDispatchable} from './prepare-generation.ts'
 import { LiveReviews } from './live.ts'
 import {ChronicleService} from './chronicles.ts'
 import {nexusEvidence,parseOmp} from '@tavern/core'
@@ -198,7 +199,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       return profiles.catalog()
     })
     routes.post('/live/dismiss',async req=>{live.dismiss(req.session().owner,req.body);return {closed:true}})
-    routes.post('/live/review',async req=>live.review(req.session().owner,req.body))
+    routes.post('/live/review',async req=>{
+      await live.prime(regexSandbox,req.session().owner,req.body)
+      return live.review(req.session().owner,req.body)
+    })
     routes.post('/live/models/review',async req=>live.models(req.session().owner,id.parse(req.body)))
     routes.post('/live/models/confirm',async req=>{
       const {gateway}=live.consume(req.session().owner,req.body,'models')
@@ -388,11 +392,21 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     return shadow?.inspect(branch,query??'',strategy==='deterministic',rebuild===true)??
       {enabled:false,strategy:'hybrid',reason:'disabled',evidence:[],tokens:0,elapsedMs:0,window:256,context:null,indexGeneration:0}
   })
-  routes.get('/inspect/:branch',async req=>localInspection(id.parse(req.params.branch!),req.session().owner))
+  /** Previews of the current branch plan without a command. */
+  async function primed<T>(branch:string,plan:()=>T){
+    if(branchUsesPromptRegex(repo,branch))await primePromptRegex(regexSandbox,plan)
+    return plan()
+  }
+  routes.get('/inspect/:branch',async req=>{
+    const branch=id.parse(req.params.branch!),{owner}=req.session()
+    return primed(branch,()=>localInspection(branch,owner))
+  })
   routes.post('/inspect/preview',async req=>{
     const command=start.parse(req.body)
     const {target,settings}=inspectionSettings()
-    const prepared=prepareGeneration(app,req.session().owner,command,settings,target.connection?.id)
+    const input=[req.session().owner,command,settings,target.connection?.id] as const
+    await primeGeneration(regexSandbox,app,...input)
+    const prepared=prepareGeneration(app,...input)
     return inspectArtifact(prepared.inspection,prepared.context,prepared.settings,target,'op-'+command.key)
   })
   routes.post('/inspect/activation',async req=>{
@@ -402,13 +416,18 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   routes.get('/inspect/options/:branch',async req=>comparisonOptions(app,models,id.parse(req.params.branch!)))
   routes.post('/inspect/compare',async req=>{
     const {target,settings}=inspectionSettings()
-    return compareCompilation(app,req.session().owner,inspectComparison.parse(req.body),settings,target)
+    const {owner}=req.session(),input=inspectComparison.parse(req.body)
+    // Each side can choose its own preset, so either may bring rules the branch does not have.
+    const compare=()=>compareCompilation(app,owner,input,settings,target)
+    if(Object.values(repo.readPresets?.().presetRevisions??{}).some(hasPromptRules))await primePromptRegex(regexSandbox,compare)
+    return compare()
   })
   routes.get('/inspect/history/:branch',async req=>inspectorHistory.choices(app,id.parse(req.params.branch!)))
   routes.get('/inspect/history/:branch/:attempt',async req=>
     inspectorHistory.detail(app,id.parse(req.params.branch!),req.session().owner,id.parse(req.params.attempt!)))
   routes.get('/inspect/quick/:branch',async req=>{
-    const result=localInspection(id.parse(req.params.branch!),req.session().owner)
+    const branch=id.parse(req.params.branch!),{owner}=req.session()
+    const result=await primed(branch,()=>localInspection(branch,owner))
     return {budget:result.budget,last:result.last,status:'status' in result?result.status:'compiled',
       messages:result.messages.length,diagnostics:'diagnostics' in result?result.diagnostics.length:0,
       ...('ledger' in result?{remaining:result.ledger.remaining,reasoning:result.ledger.reasoning}:{})}
@@ -425,10 +444,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration)&&!v.configuration?.group)return null
     const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
     const scene=app.nextScene(v)
-    return plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
+    return (await primed(v.guard.branch,()=>plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
       preset:v.preset,operation:'normal',mode:'normal',compilation:undefined,
       ...(manualMemory?{manualMemory}:{}),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
-      settings.contextLimit,settings.output,settings.estimator,settings).budget
+      settings.contextLimit,settings.output,settings.estimator,settings))).budget
   })
   routes.post('/candidate',async req=>{
     const {key,attempt,decision}=resolveCandidate.parse(req.body)
@@ -468,6 +487,11 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   if(live && access)routes.stream('/live/direct',(req,open)=>dispatch(req,open,true,true))
   tables.push(routes)
   async function dispatch(req:HostRequest<HostSession>,open:()=>EventSink,supervised:boolean,direct=false) {
+    // Before any check: everything from the checks to the accepted command must stay in one synchronous step.
+    if(!supervised){
+      const command=start.safeParse(req.body)
+      if(command.success)await primeGeneration(regexSandbox,app,req.session().owner,command.data,modelSettings(gatewaySettings(gateway),models,undefined,tokenizers))
+    }else await live!.prime(regexSandbox,req.session().owner,req.body)
     ensure(!grammar?.busy&&!drafts?.busy,'session-busy')
     const owner=req.session().owner
     ensure(supervised || !profiles || profiles.catalog().selected==='demo','authorization-required')

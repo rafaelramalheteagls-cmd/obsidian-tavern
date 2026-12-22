@@ -60,9 +60,11 @@ export const regexSave=z.strictObject({
 export type RegexInspection={
   rules:{
     id:string;authored:boolean;protected:boolean
+    /** A protected rule can still be turned on or off. */
+    switchable:boolean;scope:'display'|'prompt'|'both'|'message'
     index:number;name:string;pattern:string;flags:string|null;replacement:string
     enabled:boolean|null;placement:number[];min:number|null;max:number|null;edit:boolean|null
-    displayOnly:boolean;literal:boolean;trims:number
+    literal:boolean;trims:number
   }[]
   diagnostics:{index:number|null;code:string}[]
 }

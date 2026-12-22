@@ -3,6 +3,8 @@ import {ensure,matches,type CompilationProvenance,type ManualMemoryPlan,type Mod
 import {Narrative,hash,type Command} from './index.ts'
 import {plan,type PromptPlan} from './planner.ts'
 import type {PlanSettings} from './bound-planner.ts'
+import type {RegexSandbox} from './platform.ts'
+import {branchUsesPromptRegex,primePromptRegex} from './prompt-regex.ts'
 
 export class CompilationBlocked extends Error {
   constructor(readonly inspection:PromptPlan){super('compilation-blocked')}
@@ -13,6 +15,11 @@ export function requireDispatchable(inspection:PromptPlan,expected?:string){
 }
 export function memoryPayload(plan:PromptPlan){
   return hash([plan.mode,plan.budget.output,plan.messages])
+}
+
+/** Call before `prepareGeneration` with the same input, so the preset's prompt rules have their results ready. */
+export async function primeGeneration(sandbox:RegexSandbox,app:Narrative,...input:Parameters<typeof prepareGeneration> extends [unknown,...infer Rest]?Rest:never){
+  if(branchUsesPromptRegex(app.repo,input[1].guard.branch))await primePromptRegex(sandbox,()=>prepareGeneration(app,...input))
 }
 
 export function prepareGeneration(app:Narrative,owner:string,command:Start,settings:PlanSettings,

@@ -19,17 +19,19 @@ export function savedProjection(item:PresetRevision){
 }
 
 export function inspectRules(item:PresetRevision):RegexInspection{
-  const {definitions,diagnostics}=savedProjection(item)
+  const projection=savedProjection(item),{definitions}=projection
+  // A rule for both display and prompt runs in both places, so it is not a warning.
+  const diagnostics=projection.diagnostics.filter(d=>d.code!=='dual-scope')
   const authored=new Set(item.regexStudio?.authored)
   const warnings=new Set(diagnostics.map(d=>d.index))
   return {diagnostics,rules:definitions.map(({index,pattern,flags,enabledIntent,source:s})=>({
     index,id:s.id,authored:authored.has(s.id),
     protected:warnings.has(index)||s.placement.some(p=>p!==1&&p!==2)||new Set(s.placement).size!==s.placement.length||
-      s.promptOnly===true||s.markdownOnly===false||!!s.substituteRegex||!!s.trimStrings?.length,
+      !!s.substituteRegex||!!s.trimStrings?.length,
+    switchable:!warnings.has(index),scope:s.markdownOnly?s.promptOnly?'both':'display':s.promptOnly?'prompt':'message',
     name:s.scriptName,pattern,flags:flags??null,replacement:s.replaceString,
     enabled:enabledIntent??null,placement:s.placement,min:s.minDepth??null,max:s.maxDepth??null,
-    edit:s.runOnEdit??null,displayOnly:s.markdownOnly===true&&s.promptOnly===false,
-    literal:s.substituteRegex===0,trims:s.trimStrings?.length??0
+    edit:s.runOnEdit??null,literal:s.substituteRegex===0,trims:s.trimStrings?.length??0
   }))}
 }
 
@@ -100,7 +102,7 @@ export function patchRules(item:PresetRevision,patch:Patch){
     const raw=original[rule.index]!
     if(rule.authored)authored.push(rule.id)
     ids.push(rule.id)
-    if(entry.changes)ensure(!rule.protected,invalid)
+    if(entry.changes)ensure(!rule.protected||rule.switchable&&Object.keys(entry.changes).every(key=>key==='enabled'),invalid)
     return {value:entry.changes?update(raw,entry.changes,rule):raw,anchor:rule.protected?rule.index:undefined}
   })
   ensure(!remaining.size,invalid)
@@ -116,7 +118,7 @@ export function patchRules(item:PresetRevision,patch:Patch){
     if(anchors.has(index)){
       while(cursor<ordered.length&&ordered[cursor]!.anchor===undefined)scripts.push(ordered[cursor++]!.value)
       ensure(ordered[cursor]?.anchor===index,invalid)
-      scripts.push(raw);cursor++
+      scripts.push(ordered[cursor++]!.value)
     }else if(cursor<ordered.length&&ordered[cursor]!.anchor===undefined)scripts.push(ordered[cursor++]!.value)
   })
   for(const row of ordered.slice(cursor))scripts.push(row.value)

@@ -14,6 +14,11 @@ export type Exclusion='disabled'|'unknown-intent'|'unsupported-scope'|'prompt-on
 export type Failure='budget-exceeded'|'cancelled'|'timeout'|'internal-failure'|'queue-full'|'invalid-request'
 type Part=string|number|{name:string}
 export type Rule={pattern:string;flags:string;parts:Part[];trim?:string[]}
+/** One prompt batch: the same rules over many texts. The reply keeps their order. */
+export type PromptWork={rules:Rule[];texts:string[]}
+export type PromptReply={texts:string[];invalid:boolean}|{failure:'budget-exceeded'|'internal-failure'}
+/** Prompt texts are whole messages and entries, so they get more room than one displayed reply. */
+export const promptLimits=Object.freeze({matches:65536,output:524288,totalOutput:33554432,scan:67108864,trimWork:8388608,texts:4096,deadlineMs:5000})
 export type Outcome={reason:'applied'|'no-match'|'unsupported-syntax'|'unsupported-replacement';matches:number}
 export type Reply={text:string;outcomes:Outcome[]}|{failure:'budget-exceeded'|'internal-failure'}
 export type Work={input:string;rules:Rule[];expanded?:true}
@@ -82,14 +87,34 @@ function expandedParts(value:string){
   if(parts.length<=limits.tokens)return parts
 }
 
+/**
+ * Replacement text for a prompt rule: only whole match, numbered and named groups, and the two names are special.
+ * Any other macro would reach the model unexpanded, so the rule is left out instead.
+ */
+export function promptParts(value:string,names:{user:string;char:string}){
+  const parts:Part[]=[]
+  let start=0
+  for(const match of value.matchAll(/\{\{match\}\}|\$(\d{1,4})|\$<([^>]{1,64})>|\{\{(user|char)\}\}/gi)){
+    if(match.index>start)parts.push(value.slice(start,match.index))
+    parts.push(match[1]!==undefined?Number(match[1]):match[2]!==undefined?{name:match[2]}:
+      match[3]!==undefined?names[match[3].toLowerCase() as 'user'|'char']:0)
+    start=match.index+match[0].length
+  }
+  if(start<value.length)parts.push(value.slice(start))
+  let rest=value.replace(/\{\{(?:match|user|char)\}\}/gi,'')
+  return parts.length<=256&&!rest.includes('{{')?parts:undefined
+}
+
 /** Pure metadata audit. Never compile or match a supplied expression here. */
 export function inspectVisual(definition:RegexDefinition,context:Context,v2=false):Rule|Exclusion|'budget-exceeded' {
   const {source:s,pattern,flags,enabledIntent}=definition
   if(s.disabled===true||enabledIntent===false)return 'disabled'
   if(enabledIntent!==true||s.disabled!==false)return 'unknown-intent'
-  if(s.promptOnly)return s.markdownOnly?'dual-scope':'prompt-only'
-  if(s.markdownOnly!==true||s.promptOnly!==false)return 'unsupported-scope'
-  if(!s.placement.length||s.placement.length>2||s.placement.some(p=>p!==1&&p!==2)||
+  if(s.promptOnly&&!(v2&&s.markdownOnly))return s.markdownOnly?'dual-scope':'prompt-only'
+  // SillyTavern applies a rule for neither display nor prompt alone to the message itself, at any depth.
+  const everywhere=v2&&!s.markdownOnly&&!s.promptOnly
+  if(!v2&&(s.markdownOnly!==true||s.promptOnly!==false))return 'unsupported-scope'
+  if(!s.placement.length||!v2&&(s.placement.length>2||s.placement.some(p=>p!==1&&p!==2))||
     new Set(s.placement).size!==s.placement.length)return 'unsupported-placement'
   if(!s.placement.includes(context.placement))return 'other-placement'
   if(s.substituteRegex!==0)return 'unsupported-substitution'
@@ -97,7 +122,7 @@ export function inspectVisual(definition:RegexDefinition,context:Context,v2=fals
     s.trimStrings.some(t=>!t||t.length>128||t.includes('{{')))return 'unsupported-trim'
   if((s.minDepth!=null&&s.minDepth<(v2?-1:0))||(s.maxDepth!=null&&s.maxDepth<0)||
     (s.minDepth!=null&&s.maxDepth!=null&&s.minDepth>s.maxDepth))return 'unsupported-scope'
-  if((s.minDepth!=null&&context.depth<s.minDepth)||(s.maxDepth!=null&&context.depth>s.maxDepth))return 'depth'
+  if(!everywhere&&((s.minDepth!=null&&context.depth<s.minDepth)||(s.maxDepth!=null&&context.depth>s.maxDepth)))return 'depth'
   if(context.operation==='edit'&&s.runOnEdit!==true)return 'edit'
   const budget=v2?expanded:limits
   if(pattern.length>budget.pattern||s.replaceString.length>budget.replacement)return 'budget-exceeded'

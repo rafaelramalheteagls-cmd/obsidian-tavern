@@ -43,6 +43,12 @@ The paired loopback POST requires CSRF and explicit consent for each run. A 104 
 
 The shared lane runs one restricted child with up to three waiting jobs and a two-second deadline including queue time. Disconnects signal cancellation. V8 heap limits and the deadline do not provide an OS process memory cap. Native allocations can still cause memory pressure before termination. There is no fallback. Enter synthetic samples only. Samples and literal results stay transient and separate from activation, prompt construction, provider calls and stored conversations.
 
+## Regex rules that change the prompt
+
+Enabled prompt rules of the preset bound to a chat run whenever its prompt is built, without the separate display permission: choosing the preset and leaving the rule on is the choice. They run in the same restricted sandbox as display rules, never on the host thread. One run takes many texts, with a five-second deadline and limits on request, reply, matches and output; prompt work goes ahead of waiting display work. The payload holds only patterns, replacements and the texts.
+
+The result is used only in the outgoing messages and in lorebook matching. Stored messages, edits, exports and structured-reply validation keep the accepted text. Results stay in a bounded in-memory cache and are never written. If a rule exceeds a limit the prompt is blocked with a notice, so text a rule should have changed is not sent unchanged. The plan that is dispatched is built again in one synchronous step after the rules finish; if the chat changed meanwhile and a result is missing, it is blocked and can be retried.
+
 ## Dormant regex display consent
 
 The paired, same-origin, CSRF-protected `POST /api/engine/regex/consent` accepts strict JSON up to 4096 bytes. Inspect with `{action:"inspect", branch}`. The server resolves the branch guard, owning narrative session, active configuration and exact preset pin. Missing pins and historical or archived heads return an unavailable, off decision. No read or mutation moves a pin. The reserved profile `regex-display-v1` has no executor. Any future change to scope, rule semantics or safety policy requires a new version and fresh consent.

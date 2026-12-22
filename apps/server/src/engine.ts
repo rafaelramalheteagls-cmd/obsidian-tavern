@@ -53,9 +53,8 @@ function applyDraft(before:PresetRevision,draft:EngineDraft):PresetRevision{
 }
 
 function offParts(revision:PresetRevision):SillyTavernPresetReceipt['off']{
-  const {modules,rules,controls}=inactiveImport(revision)
-  return {modules:modules.map(({name,macros})=>({name,macros})),rules:rules.filter(rule=>rule.reason==='prompt').length,
-    displayOnly:rules.filter(rule=>rule.reason==='both').length,controls:Object.keys(controls)}
+  const {modules,controls}=inactiveImport(revision)
+  return {modules:modules.map(({name,macros})=>({name,macros})),controls:Object.keys(controls)}
 }
 
 export class EngineManager {

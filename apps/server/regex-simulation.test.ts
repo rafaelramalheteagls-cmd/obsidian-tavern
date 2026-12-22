@@ -71,7 +71,7 @@ test('preserves imported trim literals and absent fields, excludes unsupported s
     {...row,id:'d',disabled:undefined},{...row,id:'e',disabled:true},{...row,id:'f',replaceString:'{{user}}'}])
   const result=await run()
   expect(result.text).toBe('lp lp')
-  expect(result.trace.map(d=>d.reason)).toEqual(['applied','unsupported-trim','dual-scope','unknown-intent','disabled','unsupported-replacement'])
+  expect(result.trace.map(d=>d.reason)).toEqual(['applied','unsupported-trim','no-match','unknown-intent','disabled','unsupported-replacement'])
   const ambiguous=load([row,{id:'a'}])
   await expect(ambiguous()).rejects.toThrow('invalid-request')
   await expect(ambiguous({id:'a'})).rejects.toThrow('invalid-request')

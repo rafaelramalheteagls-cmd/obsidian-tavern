@@ -116,3 +116,35 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
     }
   })
 })
+
+for(const locale of ['en','pt-BR'])test('turns an imported prompt rule on from the studio · '+locale,async({page})=>{
+  const root=mkdtempSync(join(tmpdir(),'regex-prompt-'))
+  const repo=new SqliteRepository(join(root,'offline.sqlite'),undefined,true)
+  const host=await openLocal(repo,undefined,true,root)
+  const t=(en:string,pt:string)=>locale==='en'?en:pt
+  const rule={id:'archive',scriptName:'Archive',findRegex:'/old/g',replaceString:'',trimStrings:[],placement:[2],disabled:true,
+    markdownOnly:false,promptOnly:true,runOnEdit:false,substituteRegex:0,minDepth:6,maxDepth:null}
+  const fixture=JSON.parse(engineFixture.toString())
+  fixture.extensions.regex_scripts=[rule,{...rule,id:'named',scriptName:'Named',substituteRegex:1}]
+  try{
+    const engine=new EngineManager(repo,Date.now,nodeRegexSandbox)
+    const editor=engine.confirm('fixture',{ticket:engine.stage('fixture',Buffer.from(JSON.stringify(fixture))).ticket,name:'Harbor'})
+    await page.goto(host.link)
+    await openWorkspaceNavigation(page)
+    if(locale==='pt-BR')await page.getByRole('combobox',{name:'Language',exact:true}).selectOption(locale)
+    await page.getByRole('link',{name:t('Preset editor','Editor de presets'),exact:true}).click()
+    await page.getByRole('button',{name:/Harbor/}).first().click()
+    await page.getByRole('button',{name:t('Regex Studio','Estúdio de regex'),exact:true}).click()
+    const studio=page.getByRole('region',{name:t('Regex rules','Regras de regex')})
+    await expect(studio).toContainText(t('Changes only what the model reads. The chat stays the same.','Muda só o que o modelo lê. A conversa continua igual.'))
+    await studio.getByLabel(t('Enabled intent','Intenção de ativação')).selectOption('true')
+    await studio.getByLabel(t('Rule order','Ordem das regras')).selectOption('1')
+    await studio.getByRole('button',{name:t('Turn on rule','Ativar regra'),exact:true}).click()
+    await expect(studio.getByRole('button',{name:t('Turn off rule','Desativar regra'),exact:true})).toBeVisible()
+    await studio.getByRole('button',{name:t('Save rules','Salvar regras'),exact:true}).click()
+    await expect(studio).toContainText(t('Saved revision','Revisão salva'))
+    const head=repo.readPresets().presets[editor.base.preset]!
+    expect(repo.readPresets().presetRevisions[head.revision]!.regexStudio!.scripts)
+      .toEqual([{...rule,disabled:false},{...rule,id:'named',scriptName:'Named',substituteRegex:1,disabled:false}])
+  }finally{await host.close();rmSync(root,{recursive:true,force:true})}
+})
