@@ -1,4 +1,7 @@
+import type {ModelOffer} from '@tavern/core/models'
 import type {Connection} from './index.ts'
+
+export type {ModelOffer}
 
 /** Wire protocol Tavern speaks to the endpoint. A profile without one uses OpenAI-compatible Chat Completions. */
 export type ProviderProtocol=NonNullable<Connection['protocol']>
@@ -66,6 +69,22 @@ export function suggestModel(preset:ProviderPreset,listed:readonly string[]):str
   const names=new Set(listed)
   for(const id of preset.suggested??[])for(const name of [id,'models/'+id])if(names.has(name))return name
   return listed.length===1?listed[0]:undefined
+}
+
+export const modelOrders=['provider','name','price'] as const
+export type ModelOrder=typeof modelOrders[number]
+export const isPriced=(offer:ModelOffer)=>offer.input!==undefined&&offer.output!==undefined
+export const isFree=(offer:ModelOffer)=>offer.input===0&&offer.output===0
+/**
+ * Orders a model list. By price, free models come first, then the lowest input price (the whole chat is sent on
+ * every message, so input is most of the cost), then the lowest output price; models without a price go last.
+ */
+export function sortModels(offers:readonly ModelOffer[],order:ModelOrder):ModelOffer[]{
+  if(order==='provider')return [...offers]
+  const byName=(a:ModelOffer,b:ModelOffer)=>a.id.localeCompare(b.id,'en')
+  if(order==='name')return [...offers].sort(byName)
+  return [...offers].sort((a,b)=>Number(isPriced(b))-Number(isPriced(a))||Number(isFree(b))-Number(isFree(a))||
+    (a.input??0)-(b.input??0)||(a.output??0)-(b.output??0)||byName(a,b))
 }
 
 const byId=new Map(providerPresets.map(preset=>[preset.id,preset]))

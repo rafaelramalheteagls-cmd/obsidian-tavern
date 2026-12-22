@@ -203,7 +203,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     routes.post('/live/models/confirm',async req=>{
       const {gateway}=live.consume(req.session().owner,req.body,'models')
       checkingConnection++
-      try{return await gateway.discoverModels(new AbortController().signal)}finally{checkingConnection--}
+      const {signal}=new AbortController()
+      try{return await gateway.discoverOffers?.(signal)??(await gateway.discoverModels(signal)).map(model=>({id:model}))}finally{checkingConnection--}
     })
     routes.post('/connections/test/review',async req=>live.test(req.session().owner,id.parse(req.body)))
     routes.post('/connections/test/confirm',async req=>{

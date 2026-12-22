@@ -8,7 +8,7 @@ function delay(ms:number,signal?:AbortSignal):Promise<void>{
     signal?.addEventListener('abort',abort,{once:true})
   })
 }
-import { ensure, fallback, modelIdPattern, keyShapedModelId, sha256Hex, projectRoles,type TokenEstimator, type Completion, type Finish, type Gateway, type Progress, type ProviderEvent, type ProviderDelivery } from '@tavern/core'
+import { ensure, fallback, modelIdPattern, keyShapedModelId, sha256Hex, projectRoles,type TokenEstimator, type Completion, type Finish, type Gateway, type ModelOffer, type Progress, type ProviderEvent, type ProviderDelivery } from '@tavern/core'
 import { anthropic, anthropicRequest } from './anthropic.ts'
 import { gemini, geminiRequest } from './gemini.ts'
 import type { NativeAdapter } from './native.ts'
@@ -252,6 +252,22 @@ class InlineFilter {
 
 type Path='/models'|'/chat/completions'
 const safeModel=(id:string,key:string|null)=>modelIdPattern.test(id)&&!keyShapedModelId(id)&&(!key||!id.includes(key))
+/**
+ * OpenRouter's price format: US$ per token, as decimal text. Routers publish -1 because the price depends on the
+ * model they pick, and some models charge per request instead; neither has a token price to compare.
+ */
+function tokenPrices(value:unknown):Pick<ModelOffer,'input'|'output'>{
+  if(!value||typeof value!=='object'||Array.isArray(value))return {}
+  const pricing=object(value)
+  const amount=(text:unknown)=>{
+    const number=typeof text==='string'&&/^\d{1,6}(?:\.\d{1,20})?(?:e-\d{1,2})?$/i.test(text)?Number(text):NaN
+    return number<=1?number:undefined
+  }
+  const input=amount(pricing.prompt),output=amount(pricing.completion)
+  if(input===undefined||output===undefined||pricing.request!==undefined&&amount(pricing.request)!==0)return {}
+  const perMillion=(price:number)=>Number((price*1e6).toPrecision(6))
+  return {input:perMillion(input),output:perMillion(output)}
+}
 abstract class Compatible extends Base {
   protected mark:Observe|undefined
   protected transient=false
@@ -314,10 +330,18 @@ abstract class Compatible extends Base {
   async discoverModels(signal:AbortSignal) {
     // Rows whose id cannot be a model setting (OpenRouter's "~vendor/alias" entries, malformed rows) or that
     // echo the key are left out, as discoverInventory does, instead of failing the whole list.
-    return this.readInventory(signal,(rows,key)=>[...new Set(rows.flatMap(row=>{
-        const id=row&&typeof row==='object'&&!Array.isArray(row)?object(row).id:undefined
-        return typeof id==='string' && safeModel(id,key)?[id]:[]
-      }))])
+    return (await this.discoverOffers(signal)).map(({id})=>id)
+  }
+  async discoverOffers(signal:AbortSignal):Promise<ModelOffer[]> {
+    return this.readInventory(signal,(rows,key)=>{
+      const offers=new Map<string,ModelOffer>()
+      for(const raw of rows){
+        if(!raw||typeof raw!=='object'||Array.isArray(raw))continue
+        const row=object(raw),id=row.id
+        if(typeof id==='string'&&safeModel(id,key)&&!offers.has(id))offers.set(id,{id,...tokenPrices(row.pricing)})
+      }
+      return [...offers.values()]
+    })
   }
   // Host validation uses safe public metadata. Narrative, note text and arbitrary provider fields stay on the wire.
   async discoverInventory(signal:AbortSignal){

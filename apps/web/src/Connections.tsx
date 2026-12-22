@@ -1,11 +1,20 @@
 import { useEffect,useRef,useState, type FormEvent, type ReactNode } from 'react'
-import { defaults, detectProvider, parameters, presetBase, providerPreset, providerPresets, suggestModel, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
+import { defaults, detectProvider, parameters, presetBase, providerPreset, providerPresets, suggestModel, sortModels, isFree, isPriced, modelOrders, type ModelOffer, type ModelOrder, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
 import { api, renew } from './api.ts'
 import {saveConnectionSettings} from './connection-settings.ts'
 import { LiveAccess } from './LiveAccess.tsx'
 import { noConnection, phoneApp, scriptedReplies } from './platform.ts'
 import type { Access, AccessReason } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
+
+const orderKey='modelOrder'
+/** The price shown after a model in the list: "free", or US$ per million tokens for input and output. */
+function priceLabel(offer:ModelOffer,t:(en:string,pt:string)=>string){
+  if(!isPriced(offer))return ''
+  if(isFree(offer))return ' · '+t('free','grátis')
+  const money=(value:number)=>'$'+(value===0?'0':value<.01?String(value):value.toFixed(2))
+  return ' · '+money(offer.input!)+' / '+money(offer.output!)
+}
 
 export function Connections({initial:catalog,language,onChange,back,access,setAccess,personalSettings,modelSettings,toolbar,
   selectConnection,selectionBusy,selectionNotice,initialSection,startProvider,onStarted,
@@ -50,7 +59,12 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const anthropicNative=protocol==='anthropic-messages',geminiNative=protocol==='gemini-generate-content'
   const credentialAllowed=auth!=='keyless'&&!local
   const canProbe=!!saved&&!dirty&&catalog.selected===selected&&(saved.auth!=='required'||saved.provisioned)
-  const [models,setModels]=useState<string[]>([])
+  const [offers,setOffers]=useState<ModelOffer[]>([])
+  const [order,setOrder]=useState<ModelOrder>(()=>modelOrders.find(item=>item===localStorage.getItem(orderKey))??'provider')
+  const priced=offers.some(isPriced)
+  // Providers that publish no prices keep their own order.
+  const models=sortModels(offers,priced||order!=='price'?order:'provider')
+  const listed=(id:string)=>offers.some(offer=>offer.id===id)
   useEffect(()=>{if(initialSection)focusSection(initialSection)},[initialSection])
   useEffect(()=>{
     if(!startProvider)return
@@ -70,8 +84,8 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   }
   async function listModels(id:string,chooseNext:boolean,prefix=''){
     const {key,revision}=await api<Pick<Review,'key'|'revision'>>('live/models/review',id)
-    const ids=await api<string[]>('live/models/confirm',{key,revision})
-    setModels(ids)
+    const found=await api<ModelOffer[]>('live/models/confirm',{key,revision}),ids=found.map(({id})=>id)
+    setOffers(found)
     // A model list means the endpoint and the key answered: that is the connection check, at no cost.
     const hint=chooseNext&&ids.length&&!manualModel.current?.value.trim()?suggestModel(provider,ids):undefined
     setSuggested(hint)
@@ -174,7 +188,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     void perform(async()=>{
       const updated=await saveConnectionSettings(data)
       update(updated);setAccess(null,'profile-changed');setDirty(false);setProbeError(false)
-      if(saved?.base!==base)setModels([])
+      if(saved?.base!==base)setOffers([])
       let target=updated.profiles.find(item=>item.id===p.id)
       if(value){
         if(target)savedStatus=await changeCredential(updated,target,value)
@@ -197,7 +211,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     // Unsaved edits, or a typed key that was not saved, are lost when another profile opens.
     const unsaved=dirty||!!keyInput.current?.value
     if(ask&&unsaved&&!window.confirm(t('Discard unsaved changes to this profile?','Descartar as alterações não salvas deste perfil?')))return
-    clearKey();setDraft(undefined);setDirty(false);setSelected(value);setStatus('');setModels([]);setProbeError(false);setSuggested(undefined)
+    clearKey();setDraft(undefined);setDirty(false);setSelected(value);setStatus('');setOffers([]);setProbeError(false);setSuggested(undefined)
   }
   async function selectProfile(id=selected){
     if(!await selectConnection(id))throw Error('selection-unverified')
@@ -340,13 +354,21 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
             </fieldset>
             <div className="fields">
               {models.length>0&&<label>{t('Model','Modelo')}<select ref={modelList} aria-label={t('Model selection','Seleção de modelo')}
-                value={models.includes(manualModel.current?.value??p.model)?manualModel.current?.value??p.model:''} onChange={event=>{
+                value={listed(manualModel.current?.value??p.model)?manualModel.current?.value??p.model:''} onChange={event=>{
                 if(manualModel.current)manualModel.current.value=event.target.value
                 // Picking from the list saves at once; no second step.
                 event.currentTarget.form?.requestSubmit()
               }}><option value="" disabled>{t('Choose a model','Escolha um modelo')}</option>
-                {models.map(model=><option key={model} value={model}>{model}</option>)}</select></label>}
-              {suggested&&models.includes(suggested)&&<div className="modelSuggestion">
+                {models.map(offer=><option key={offer.id} value={offer.id}>{offer.id+priceLabel(offer,t)}</option>)}</select></label>}
+              {models.length>1&&<label>{t('Sort models by','Ordenar modelos por')}<select value={priced||order!=='price'?order:'provider'} onChange={event=>{
+                // Only a view of the list: the profile does not change, so the form stays saved.
+                event.stopPropagation()
+                const next=modelOrders.find(item=>item===event.target.value)??'provider'
+                setOrder(next);localStorage.setItem(orderKey,next)
+              }}><option value="provider">{t('Provider order','Ordem do provedor')}</option><option value="name">{t('Name','Nome')}</option>
+                {priced&&<option value="price">{t('Lowest price (free first)','Menor preço (grátis primeiro)')}</option>}</select>
+                {priced&&<small>{t('US$ per million tokens, input / output, as listed by the provider.','US$ por milhão de tokens, entrada / saída, conforme o provedor.')}</small>}</label>}
+              {suggested&&listed(suggested)&&<div className="modelSuggestion">
                 <span>{t('Suggested for roleplay','Sugerido para roleplay')}: <strong>{suggested}</strong></span>
                 <button ref={suggestButton} type="button" className="primary" disabled={busy} onClick={event=>{
                   if(manualModel.current)manualModel.current.value=suggested

@@ -1,6 +1,6 @@
 import {expect,test} from '@playwright/test'
 import {once} from 'node:events'
-import {mkdtempSync} from 'node:fs'
+import {mkdtempSync,rmSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -220,5 +220,59 @@ test('saving a connection loads its model list and picking a model saves it, wit
   }finally{
     await host.close()
     provider.closeAllConnections();provider.close()
+  }
+})
+
+test('a list with prices shows them and sorts free models first, without touching the profile',async({page,context})=>{
+  const root=mkdtempSync(join(tmpdir(),'tavern-ui-model-price-'))
+  const requests:string[]=[]
+  const provider=createServer((req,res)=>{
+    requests.push(req.method+' '+req.url)
+    res.setHeader('Content-Type','application/json')
+    res.end(JSON.stringify({data:[{id:'openrouter/auto',pricing:{prompt:'-1',completion:'-1'}},
+      {id:'lab/large',pricing:{prompt:'0.000003',completion:'0.000015'}},{id:'lab/small',pricing:{prompt:'0.0000001',completion:'0.0000004'}},
+      {id:'lab/gift:free',pricing:{prompt:'0',completion:'0'}}]}))
+  })
+  provider.listen(0,'127.0.0.1')
+  await once(provider,'listening')
+  const address=provider.address()
+  if(!address||typeof address==='string')throw Error('Mock address unavailable')
+  const host=await openLocal(new MemoryRepository(),undefined,true,root)
+  await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  const names=()=>page.getByLabel('Model selection').locator('option:not([disabled])').allTextContents()
+  try{
+    await page.goto(host.link)
+    await openWorkspaceNavigation(page)
+    await button('API Connections').click()
+    await button('New profile').click()
+    const form=page.getByRole('region',{name:'Connection setup'})
+    await form.getByLabel('Display name').fill('Priced lab')
+    await form.getByLabel('API base URL').fill('http://127.0.0.1:'+address.port+'/v1')
+    await button('Save connection').click()
+    await expect(page.getByRole('status')).toContainText('Models found · 4')
+    expect(await names()).toEqual(['openrouter/auto','lab/large · $3.00 / $15.00','lab/small · $0.10 / $0.40','lab/gift:free · free'])
+    await form.getByLabel('Sort models by').selectOption('price')
+    const cheapest=['lab/gift:free · free','lab/small · $0.10 / $0.40','lab/large · $3.00 / $15.00','openrouter/auto']
+    expect(await names()).toEqual(cheapest)
+    // Sorting is not an edit: the actions of a saved profile stay available, and the choice is kept.
+    await expect(button('Fetch models')).toBeEnabled()
+    await page.getByLabel('Model selection').selectOption('lab/gift:free')
+    await expect(page.getByRole('status')).toContainText('Profile saved locally.')
+    await expect(form.getByLabel('Manual model ID')).toHaveValue('lab/gift:free')
+    expect(await names()).toEqual(cheapest)
+    expect(requests).toEqual(['GET /v1/models'])
+    for(const width of [1280,375]){
+      await page.setViewportSize({width,height:800})
+      await form.getByLabel('Sort models by').scrollIntoViewIfNeeded()
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
+      if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+width+'-prices.png'})
+    }
+    await page.reload()
+    expect(await page.evaluate(()=>localStorage.getItem('modelOrder'))).toBe('price')
+  }finally{
+    await host.close()
+    provider.closeAllConnections();provider.close()
+    rmSync(root,{recursive:true,force:true})
   }
 })

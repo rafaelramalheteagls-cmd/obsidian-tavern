@@ -254,7 +254,7 @@ test.each(['stop','cancel-before','cancel-during','timeout','length','interrupte
       writeFileSync(join(dir,saved.credentialRef+'.dpapi'),'fixture')
       if(scenario==='discover'){
         const {key,revision}=await (await api('live/models/review',p.id)).json() as Review
-        expect(await (await api('live/models/confirm',{key,revision})).json()).toEqual(['sample'])
+        expect(await (await api('live/models/confirm',{key,revision})).json()).toEqual([{id:'sample'}])
         expect((await api('live/models/confirm',{key,revision})).ok).toBe(false)
         expect(calls).toEqual(['/v1/models']);return
       }
@@ -342,7 +342,7 @@ test('connection tests and model listings require separate approvals and honor a
     const stored=desktopProfiles(dir).catalog().profiles[0]!
     writeFileSync(join(dir,stored.credentialRef+'.dpapi'),'mock-encrypted-record')
     expect((await api('connections',{...p,auth:'optional'})).ok).toBe(true)
-    expect(await (await api(discovery+'/confirm',await review(discovery))).json()).toEqual(['sample-model'])
+    expect(await (await api(discovery+'/confirm',await review(discovery))).json()).toEqual([{id:'sample-model'}])
     expect((await api('connections',p)).ok).toBe(true)
     expect(await (await api(connect+'/confirm',await review(connect))).json()).toEqual({status:200})
     expect((await api('connections',{...p,auth:'keyless'})).ok).toBe(true)

@@ -378,3 +378,17 @@ test('the offline demo answers in the interface language',async()=>{
   demo.language=()=>'pt-BR'
   expect(await reply()).toContain('A última balsa sai ao anoitecer.')
 })
+
+test('the model list carries the token prices a provider publishes, and only those',async()=>{
+  const price=(prompt:unknown,completion:unknown,more={})=>({prompt,completion,...more})
+  const rows=[
+    {id:'lab/paid',pricing:price('0.0000003','0.0000012',{input_cache_read:'0.00000003'})},
+    {id:'lab/gift:free',pricing:price('0','0',{request:'0'})},
+    {id:'router/auto',pricing:price('-1','-1')},
+    {id:'music/per-song',pricing:price('0','0',{request:'0.08'})},
+    {id:'lab/odd',pricing:price('cheap','0.1')},{id:'lab/number',pricing:price(3,4)},{id:'lab/list',pricing:[]},{id:'lab/plain'},
+    {id:'lab/paid',pricing:price('0','0')},null,{id:key,pricing:price('0','0')}]
+  const {gateway}=await mock(res=>res.end(JSON.stringify({data:rows})))
+  expect(await gateway.discoverOffers(signal())).toEqual([{id:'lab/paid',input:.3,output:1.2},{id:'lab/gift:free',input:0,output:0},
+    {id:'router/auto'},{id:'music/per-song'},{id:'lab/odd'},{id:'lab/number'},{id:'lab/list'},{id:'lab/plain'}])
+})
