@@ -1,10 +1,11 @@
 import {randomUUID} from 'node:crypto'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
-import {expect,test} from 'vitest'
+import {expect,test,vi} from 'vitest'
 import type {ServerResponse} from 'node:http'
 import type {Access,AutomaticMemoryStatus,MemorySummaryView} from '@tavern/contracts'
 import {chapterRange,findPassages,parseSummary,summaryRanges,summaryRequest} from '@tavern/memory-engine'
+import {Narrative} from './src/index.ts'
 import {expectedChapters,historyRoom} from './src/memory-writer.ts'
 import {longChat} from '../../test/fixtures/long-chat.ts'
 
@@ -315,6 +316,50 @@ test('a very long story gets chapters, which the owner can open and redo',async(
     expect(h.summaries).toHaveLength(calls)
   }finally{await h.close()}
 },30000)
+
+test('a summary that is off splits the chapters around it, and no request is sent over and over',async()=>{
+  const h=await setup(70),join=(body:typeof h.summaries[number])=>body.messages[1]!.content.startsWith('Summaries to join:')
+  const joins=()=>h.summaries.filter(join).map(body=>body.messages[1]!.content)
+  const list=async()=>await (await h.api('sessions/automatic-memory/'+h.branch+'/summaries')).json() as MemorySummaryView[]
+  const held:ServerResponse[]=[]
+  let hold=true
+  try{
+    h.answers.summary=(res,at)=>{
+      if(!join(h.summaries.at(-1)!))h.answer(res,'SUMMARY:\nPart '+at+'. '+'Something happened at the harbor. '.repeat(45))
+      else if(hold)held.push(res)
+      else h.answer(res,'SUMMARY:\nChapter.')
+    }
+    await h.say()
+    await h.toggle(true)
+    await expect.poll(()=>held.length,{timeout:15000}).toBe(1)
+    // Turned off while a chapter with it is being written: that chapter must not bring its text back.
+    const second=(await list())[1]!
+    expect(joins()[0]).toContain('Part 2.')
+    expect((await h.api('sessions/automatic-memory/summary',{branch:h.branch,summary:second.id,text:second.text,use:'never'})).status).toBe(200)
+    hold=false
+    h.answer(held[0]!,'SUMMARY:\nChapter with the old text.')
+    await expect.poll(async()=>(await h.status()).state).toBe('idle')
+    const rows=await list()
+    expect(rows.map(row=>row.text)).not.toContain('Chapter with the old text.')
+    expect(rows[1]).toMatchObject({use:'never',from:second.from,to:second.to})
+    expect(rows.some(row=>row.parts.length)).toBe(true)
+    expect(joins().slice(1).every(text=>!text.includes('Part 1.')&&!text.includes('Part 2.'))).toBe(true)
+    expect(new Set(joins()).size).toBe(joins().length)
+  }finally{await h.close()}
+},30000)
+
+test('an answer that the story cannot use is asked for once, until the owner tries again',async()=>{
+  const h=await setup(),refusal=vi.spyOn(Narrative.prototype,'summarize').mockReturnValue('stale')
+  try{
+    await h.say()
+    await h.toggle(true)
+    await expect.poll(async()=>(await h.status()).state).toBe('failed')
+    expect(h.summaries).toHaveLength(1)
+    refusal.mockRestore()
+    await h.api('sessions/automatic-memory/retry',{branch:h.branch})
+    await expect.poll(async()=>[(await h.status()).covered>0,(await h.status()).state]).toEqual([true,'idle'])
+  }finally{refusal.mockRestore();await h.close()}
+},20000)
 
 test('a chapter that is no shorter is dropped, not asked for again and no failure for the owner',async()=>{
   const h=await setup(70),long='Something happened at the harbor. '.repeat(30)

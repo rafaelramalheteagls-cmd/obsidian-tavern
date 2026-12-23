@@ -34,11 +34,14 @@ export function expectedChapters(summaries:number,limit:number){
   return chapters
 }
 type Connected=ReturnType<typeof auxiliaryConnection>
+const jobKey=({sources,parts}:Job)=>[sources[0],sources.length,...parts??[]].join()
 /** The most one request may take, with its reply. */
 const requestSpace=({space,profile}:Connected)=>Math.min(space,(profile.inputCeiling??Infinity)+minimumOutput)
 
 /** How many tokens of messages the prompt has room for, once the context is filling up. */
 type Pressure={owner:string;room:number;limit:number;failed?:true
+  /** The last request whose answer the story could not use. The same one again would get the same answer. */
+  refused?:string
   /** Where this batch ends once it has begun. Messages that arrive meanwhile wait for the next batch. */
   end?:number}
 
@@ -93,6 +96,10 @@ export class MemoryWriter{
         this.pressures.delete(branch)
         continue
       }
+      if(pressure.refused===jobKey(job)){
+        pressure.failed=true
+        continue
+      }
       pressure.end??=work.ranges.at(-1)?.to??0
       // A local server answers one request at a time, so the reply goes first.
       const local=!work.connection.profile.base.startsWith('https:')
@@ -115,7 +122,7 @@ export class MemoryWriter{
   giveWay(){if(this.running?.local)this.cancel()}
   retry(branch:string){
     const pressure=this.pressures.get(branch)
-    if(pressure)delete pressure.failed
+    if(pressure){delete pressure.failed;delete pressure.refused}
     this.start()
   }
   /** Stops the current summary, for example because memory was turned off. */
@@ -197,8 +204,10 @@ export class MemoryWriter{
   /** The oldest summaries to join, once all of them nearly fill their share of the prompt. */
   private chapter(branch:string,{limit}:Pressure,connection:Connected):Job|undefined{
     const state=this.app.repo.read(),{history,story}=this.app.view(branch)
-    const rows=coveringSummaries(state,story,history).filter(row=>row.use!=='never')
-      .map(summary=>({summary,cost:connection.counter.output(summary.text),chapter:chapterParts(state,summary).length>0}))
+    // One that is off takes no space, but it keeps its place: its neighbours are not one unbroken part of the story.
+    const all=coveringSummaries(state,story,history)
+    const rows=all.slice(0,all.findLastIndex(row=>row.use!=='never')+1)
+      .map(summary=>({summary,cost:summary.use==='never'?0:connection.counter.output(summary.text),chapter:chapterParts(state,summary).length>0}))
     if(rows.reduce((sum,row)=>sum+row.cost,0)<limit*chapterAt)return undefined
     const range=chapterRange(rows,limit*chapterTo,Math.min(requestTokens,Math.floor(requestSpace(connection)/2)))
     const parts=range&&rows.slice(range.from,range.to)
@@ -234,12 +243,22 @@ export class MemoryWriter{
       this.useless.add(job.parts.join())
       return
     }
+    const current=()=>{
+      const {history,story}=this.app.view(branch)
+      return coveringSummaries(this.app.repo.read(),story,history).map(row=>row.id)
+    }
+    if(job.parts){
+      // The owner may have changed or turned off one of them meanwhile. A chapter would bring its old text back.
+      const ids=current(),at=ids.indexOf(job.parts[0]!)
+      if(at<0||job.parts.some((id,index)=>ids[at+index]!==id))return
+    }
     // A changed branch simply has no use for it; the next round reads the story as it is then.
     const id=randomUUID()
     // A saved summary that the story does not use would be asked for again without end.
-    if(this.app.summarize(branch,{id,sources:job.sources,text,origin:'model'})==='published'){
-      const {history,story}=this.app.view(branch)
-      ensure(coveringSummaries(this.app.repo.read(),story,history).some(row=>row.id===id),'unusable-summary')
+    if(this.app.summarize(branch,{id,sources:job.sources,text,origin:'model'})==='published')ensure(current().includes(id),'unusable-summary')
+    else{
+      const pressure=this.pressures.get(branch)
+      if(pressure)pressure.refused=jobKey(job)
     }
   }
 }
