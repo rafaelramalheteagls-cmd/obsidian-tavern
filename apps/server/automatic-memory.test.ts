@@ -5,6 +5,7 @@ import {expect,test} from 'vitest'
 import {MemoryRepository,SqliteRepository} from '@tavern/database'
 import {ensureUnfiled,nextConfiguration,type Mode,type Repository} from '@tavern/core'
 import {captureGateway,literalPreset} from '../../test/fixtures/compilation.ts'
+import {compile} from '@tavern/prompt-engine'
 import {gatewaySettings,type PlanSettings} from './src/bound-planner.ts'
 import {generate} from './src/generation.ts'
 import {Narrative} from './src/index.ts'
@@ -71,6 +72,67 @@ test('nothing changes while the owner has summaries off, and turning them off re
   const plan=h.plan()
   expect(row(plan)).toBeUndefined()
   expect(plan.messages.some(message=>message.content.includes('Letter 0.'))).toBe(true)
+})
+
+test.each([true,false])('exact old passages that match the newest message go right before it (preset %s)',preset=>{
+  const h=setup({preset}),target=h.app.execute(owner,{op:'edit',key:'edit',guard:h.app.view(h.branch).guard,target:h.ids[1]!,text:'She buried the lantern under the seal rock. Then it rained.'})
+  const branch=h.app.repo.read().branches[target]?target:Object.values(h.app.repo.read().branches).find(item=>h.app.view(item.branch).history.some(line=>line.text.includes('lantern')))!.branch
+  h.play(branch,'After',10)
+  const ids=h.app.view(branch).history.map(line=>line.id)
+  const save=(id:string)=>h.app.summarize(branch,{id,sources:ids.slice(0,4),text:'They crossed the river.',origin:'model'})
+  const ask=(text:string)=>prepareGeneration(h.app,owner,{key:randomUUID(),guard:h.app.view(branch).guard,configuration:h.app.view(branch).configuration!.id,mode:'normal',text},
+    gatewaySettings(captureGateway([],16000))).inspection
+  const recalled=(text:string)=>ask(text).messages.findIndex(message=>message.content.includes('seal rock')&&message.content.includes('[message 2, from the story]'))
+  // Without a summary the message itself is in the prompt.
+  expect(recalled('Where are the lanterns?')).toBe(-1)
+  expect(save('one')).toBe('published')
+  const plan=ask('Where are the lanterns?'),at=recalled('Where are the lanterns?')
+  expect(at).toBeGreaterThan(0)
+  expect(plan.dispatchEligible).toBe(true)
+  expect(plan.messages.findIndex(message=>message.content==='Where are the lanterns?')).toBeGreaterThan(at)
+  expect(plan.messages.findIndex(message=>message.content==='After answers 9.')).toBeLessThan(at)
+  expect(recalled('And the weather?')).toBe(-1)
+  // What the owner keeps from the AI is not found either.
+  expect(h.app.reviseSummary(branch,{replaces:'one',text:'They crossed the river.',use:'never'})).toBe('published')
+  expect(recalled('Where are the lanterns?')).toBe(-1)
+})
+
+test('old passages never cost a reply, and models that take instructions only first get them there',()=>{
+  const h=setup({preset:false})
+  h.add(0,4,'They crossed the river.')
+  const ask=(settings:PlanSettings)=>prepareGeneration(h.app,owner,{key:randomUUID(),guard:h.app.view(h.branch).guard,
+    configuration:h.app.view(h.branch).configuration!.id,mode:'normal',text:'What did letter 2 say?'},settings).inspection
+  const found=(plan:ReturnType<typeof ask>)=>plan.messages.findIndex(message=>message.content.includes('[message 3, from the user]'))
+  const settings=gatewaySettings(captureGateway([],16000))
+  expect(found(ask(settings))).toBeGreaterThan(0)
+  for(const leading of [true,false]){
+    const {messages}=compile({modules:[{id:'rules',template:'Rules.',role:'system',place:'before',required:true},
+      {id:'greeting',template:'Hello.',role:'assistant',place:'before'}],order:['rules','greeting'],values:{},mode:'normal',prefix:'',contextLimit:4000,output:100,margin:0,
+      history:[{id:'a',role:'assistant',text:'Before.'},{id:'b',role:'user',text:'Now.'}] as unknown as Parameters<typeof compile>[0]['history'],
+      automaticMemory:{reason:'included',leading,message:{role:'system',content:'Memory.'},passages:{role:'system',content:'Passages.'}}})
+    expect(messages.map(message=>message.content)).toEqual(leading?['Memory.','Passages.','Rules.','Hello.','Before.','Now.']:
+      ['Rules.','Hello.','Memory.','Before.','Passages.','Now.'])
+  }
+  for(let limit=600;limit<=3000;limit+=50){
+    const small=gatewaySettings(captureGateway([],limit)),withMemory=ask(small)
+    h.toggle(false)
+    const without=ask(small)
+    h.toggle(true)
+    if(without.dispatchEligible)expect(withMemory.dispatchEligible).toBe(true)
+  }
+})
+
+test('a chapter stands for its summaries, and a branch that leaves it midway gets them back',()=>{
+  const {app,branch,ids,add,text,play}=setup()
+  add(0,4,'First part.');add(4,8,'Second part.')
+  expect(add(0,8,'Both parts as a chapter.')).toBe('published')
+  expect(text()).toContain('Both parts as a chapter.')
+  expect(text()).not.toContain('First part.')
+  const other=app.execute(owner,{op:'fork',key:'fork',guard:app.view(branch).guard,target:ids[5]!})
+  play(other,'Other',6)
+  expect(text(other)).toContain('First part.')
+  expect(text(other)).not.toContain('Both parts as a chapter.')
+  expect(text(other)).toContain('Letter 4.')
 })
 
 test('an old fact survives after its messages are trimmed, and trimming still works after a summary',()=>{

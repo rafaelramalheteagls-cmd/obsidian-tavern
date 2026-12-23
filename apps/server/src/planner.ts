@@ -2,7 +2,8 @@ import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
-import { automaticMemoryId,automaticMemoryMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import {findPassages} from '@tavern/memory-engine'
+import { automaticMemoryId,automaticMemoryMessage,passagesId,passagesMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,uncovered,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
@@ -10,7 +11,31 @@ import { hash, type Narrative } from './index.ts'
 
 type Context=ReturnType<Narrative['context']>
 /** Summaries take at most this share of the prompt, so that recent messages keep most of it. */
-const summaryShare=.25
+export const summaryShare=.25
+
+/** Exact passages of old messages take little: they add a detail to the summaries, never a second history. */
+const passageShare=.05,passageCount=3
+
+/** Passages of the messages that summaries stand for, found by the words of the newest message. The owner's `never` holds for them too. */
+function withPassages(context:Context,summary:AutomaticMemoryInput,limit:number,estimator:TokenEstimator):AutomaticMemoryInput{
+  if(summary.reason!=='included')return summary
+  const newest=context.history.findLast(row=>row.role==='user')
+  let at=0
+  const old=context.automaticMemory!.flatMap(row=>{
+    const start=at
+    at+=row.sources.length
+    return row.use==='never'?[]:context.history.slice(start,at).map((message,index)=>({message,number:start+index+1}))
+  })
+  const found=newest?findPassages(old.map(row=>row.message),newest.text,passageCount):[]
+  for(;found.length;found.pop()){
+    const passages=passagesMessage([...found].sort((a,b)=>a.index-b.index).map(({index,text})=>{
+      const {message,number}=old[index]!
+      return '[message '+number+', '+(message.role==='user'?'from the user':'from the story')+'] '+text
+    }))
+    if(passages.content.length<=requestMessageUnits&&estimator.message(passages)<=limit*passageShare)return {...summary,passages}
+  }
+  return summary
+}
 
 /** The summaries that fit their share: first those the owner always sends, then the newest. The messages of those left out stay out too: they are the oldest. */
 function summaryBlock(context:Context,limit:number,estimator:TokenEstimator,leading:boolean):AutomaticMemoryInput{
@@ -32,6 +57,11 @@ export function plan(context:Context, contextLimit=8192,output=512,estimator=fal
   const limit=Math.min((settings?.contextLimit??contextLimit)-(settings?.output??output)-(settings?.margin??128)-(config?.reasoning??0),
     settings?.inputCeiling??Infinity)
   const summary=summaryBlock(context,limit,settings?.estimator??estimator,config?.projection.system==='leading-only')
+  const recalled=withPassages(context,summary,limit,settings?.estimator??estimator)
+  if(recalled!==summary){
+    const detailed=planWith(context,contextLimit,output,estimator,settings,recalled)
+    if(detailed.dispatchEligible)return detailed
+  }
   const result=planWith(context,contextLimit,output,estimator,settings,summary)
   if(summary.reason==='budget'||result.dispatchEligible)return result
   // Memory never costs the owner a reply that would go out without it.
@@ -169,7 +199,7 @@ function planWith(context:Context,contextLimit:number,output:number,estimator:To
       if(id==='locked-prefix')return {id,category:'history',locked:true}
       if(id===authorNoteId)return {id,category:'modules'}
       if(id==='identity')return {id,category:'character'}
-      if(id==='world'||id===manualMemoryId||id===automaticMemoryId||id.startsWith('memory/'))return {id,category:'state'}
+      if(id==='world'||id===manualMemoryId||id===automaticMemoryId||id===passagesId||id.startsWith('memory/'))return {id,category:'state'}
       if(id.startsWith('lore/'))return {id,category:'lorebook',optional:'lorebook'}
       if(id.startsWith('persona/'))return {id,category:'persona'}
       if(id.startsWith('card/')||id==='session/opening')return {id,category:'character',

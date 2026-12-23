@@ -4,7 +4,7 @@ import {LoopbackGateway,projectRequest,wireParameters,wireTurns} from '@tavern/p
 import type {PlanSettings} from './bound-planner.ts'
 import type {PromptPlan} from './planner.ts'
 import {hash,type Narrative} from './index.ts'
-import {automaticMemoryId,manualMemoryId} from '@tavern/prompt-engine'
+import {automaticMemoryId,manualMemoryId,passagesId} from '@tavern/prompt-engine'
 
 type Input=ReturnType<Narrative['context']>
 export type InspectorPlan=PromptPlan&{pro:InspectorArtifact}
@@ -34,7 +34,7 @@ function legacyProjection(plan:Inspection):InspectorProjection{
     if(!id)return []
     const category=id.startsWith('turn/')||id==='locked-prefix'?'history':id.startsWith('lore/')?'lorebook':
       id.startsWith('card/')||id==='identity'?'character':id.startsWith('persona/')?'persona':
-        id===manualMemoryId||id===automaticMemoryId||id.startsWith('memory/')||id==='world'?'state':id==='continue'||id==='draft'?'protocol':'modules'
+        id===manualMemoryId||id===automaticMemoryId||id===passagesId||id.startsWith('memory/')||id==='world'?'state':id==='continue'||id==='draft'?'protocol':'modules'
     return [{id,trace:id,category}]
   })
   const costs=plan.messages.map((_,index)=>rows.get(index)?.cost??0)

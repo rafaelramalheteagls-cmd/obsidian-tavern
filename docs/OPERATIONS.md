@@ -101,9 +101,13 @@ When a chat nearly fills the context of its model, the app offers once to summar
 
 Summaries are written after a reply, one request at a time, by the connected AI and only through that connection. They start when the messages fill 80% of the space that the preset, character and other instructions leave for them, and stop when the remaining messages take about half of it. The last four turns stay word for word, and the chat keeps every message. On a server without HTTPS, such as a local one, your next message interrupts the summary, which starts over after the reply.
 
+In a very long story the summaries themselves fill their share of the prompt, a quarter of it. The oldest are then joined into a **chapter**, with one more request each time. Summaries you edited, pinned or turned off are never joined, and a chapter that is not shorter than its summaries is dropped. The number of requests in the offer includes the chapters expected now, so it is approximate.
+
+With every reply, the app also looks in the summarized messages for uncommon words of your message and sends up to three exact passages. This makes no extra request. It finds words, not meanings: "boat" does not find "ship".
+
 A refused, cut or failed summary is not saved. The app shows a notice and tries again after the next reply or with **Try again**. Turning memory off or changing the connection stops the current summary; a provider may still charge for a request already sent. Summaries are not written while a limit of requests or tokens is set for the connection.
 
-**See summaries** opens the memory of the chat: what each summary says, which messages it covers and a way to open them. In Advanced mode you can also correct it. **Edit** changes the text, and automatic summaries never replace your version. **Redo with AI** makes one request, also under a request limit, and shows the new text beside the saved one; nothing changes until you save it. **Send to the AI** keeps a summary first when space is short (pinned), or turns it off, which leaves out its messages too. Changes apply to every branch that has the same messages, and need memory to be on.
+**See summaries** opens the memory of the chat: what each summary says, which messages it covers and a way to open them. A chapter also shows the summaries it joins. In Advanced mode you can also correct it. **Edit** changes the text, and automatic summaries never replace your version. **Redo with AI** makes one request, also under a request limit, and shows the new text beside the saved one; nothing changes until you save it. **Send to the AI** keeps a summary first when space is short (pinned), or turns it off, which leaves out its messages too. Changes apply to every branch that has the same messages, and need memory to be on.
 
 ## Author's note
 

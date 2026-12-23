@@ -70,7 +70,7 @@ export function MemoryNotice({memory:{status,pending,error,set,retry},t,blocked}
         <p>{t('Tavern can summarize the oldest messages so that the AI remembers them. Your messages stay in the chat.',
           'O Tavern pode resumir as mensagens mais antigas para a IA se lembrar delas. Suas mensagens continuam na conversa.')}</p>
         <p>{t('Now: ','Agora: ')}{count(messages,t('1 message','1 mensagem'),t('# messages','# mensagens'))}{t(' in ',' em ')}
-          {count(requests,t('1 extra request','1 pedido extra'),t('# extra requests','# pedidos extras'))}
+          {count(requests,t('1 extra request','1 pedido extra'),t('about # extra requests','cerca de # pedidos extras'))}
           {t(' to your AI, and more as the story grows. Your provider may charge for them.',' à sua IA, e outros conforme a história crescer. Seu provedor pode cobrar por eles.')}</p>
         {error&&<p role="alert">{error}</p>}</div>
       <div className="memoryActions">

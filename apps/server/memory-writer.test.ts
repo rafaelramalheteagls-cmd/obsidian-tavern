@@ -4,8 +4,8 @@ import {join} from 'node:path'
 import {expect,test} from 'vitest'
 import type {ServerResponse} from 'node:http'
 import type {Access,AutomaticMemoryStatus,MemorySummaryView} from '@tavern/contracts'
-import {parseSummary,summaryRanges,summaryRequest} from '@tavern/memory-engine'
-import {historyRoom} from './src/memory-writer.ts'
+import {chapterRange,findPassages,parseSummary,summaryRanges,summaryRequest} from '@tavern/memory-engine'
+import {expectedChapters,historyRoom} from './src/memory-writer.ts'
 import {longChat} from '../../test/fixtures/long-chat.ts'
 
 const rows=(count:number)=>Array.from({length:count},(_,index)=>({role:index%2?'assistant' as const:'user' as const}))
@@ -32,6 +32,59 @@ test('a large preset does not make summaries due at every reply',()=>{
   expect(historyRoom(plan(22145,7200),'A reply.')).toBe(8735)
   expect(historyRoom(plan(21345,6400),'A long reply. '.repeat(200))).toBe(8735)
   expect(historyRoom(plan(19669,4724,[{category:'history'}]),'A reply.')).toBe(8735)
+})
+
+test('no summary request is longer than a provider message may be',()=>{
+  const limit=32000,size=(...input:Parameters<typeof summaryRequest>)=>Math.max(...summaryRequest(...input).map(message=>message.content.length))
+  const memory=Array.from({length:8},(_,index)=>'Part '+index+'. '+'m'.repeat(4000)),passage=Array.from({length:80},()=>({name:'Mira',text:'x'.repeat(270)}))
+  for(const systemRole of [true,false]){
+    expect(size(passage,memory,systemRole)).toBeLessThan(limit)
+    expect(size([{name:'Mira',text:'a'.repeat(32000)},{name:'Ari',text:'Short.'},{name:'Mira',text:'b'.repeat(32000)}],memory,systemRole)).toBeLessThan(limit)
+    expect(size([{name:'Mira',text:'🙂'.repeat(16000)}],[],systemRole)).toBeLessThan(limit)
+  }
+  const content=summaryRequest(passage,memory,true)[1]!.content
+  expect(content).toContain('Part 7.')
+  expect(content).not.toContain('Part 0.')
+  expect(content.split('Mira: ')).toHaveLength(81)
+  expect(summaryRequest([{name:'Mira',text:'a'.repeat(32000)},{name:'Ari',text:'Short.'}],[],true)[1]!.content).toContain('Ari: Short.')
+  // Cheap tokens do not make a passage longer than that.
+  const history=rows(40),ranges=summaryRanges(history,history.map(()=>10),0,0,8000,history.map(()=>2000))
+  expect(ranges.length).toBeGreaterThan(2)
+  expect(ranges.every(range=>(range.to-range.from)*2000<=22000)).toBe(true)
+})
+
+test('chapters join the oldest summaries the owner has not touched, and never the newest',()=>{
+  const row=(cost:number,extra:object={},chapter=false,messages=10)=>({cost,chapter,
+    summary:{origin:'model',text:'',sources:Array.from({length:messages},String),...extra} as unknown as Parameters<typeof chapterRange>[0][number]['summary']})
+  const rows=(length:number)=>Array.from({length},()=>row(700))
+  expect(chapterRange(rows(8),3000,8000)).toEqual({from:0,to:5})
+  expect(chapterRange(rows(4),2700,8000)).toEqual({from:0,to:3})
+  expect(chapterRange(rows(8),3000,1500)).toEqual({from:0,to:2})
+  expect(chapterRange(rows(2),100,8000)).toBeUndefined()
+  for(const touched of [{origin:'owner'},{use:'always'},{use:'never'}])
+    expect(chapterRange([row(700),row(700,touched),row(700),row(700),row(700)],1000,8000)).toEqual({from:2,to:4})
+  // A chapter is written again only when there is nothing else to join.
+  expect(chapterRange([row(700,{},true),row(700,{},true),row(700),row(700),row(700)],1000,8000)).toEqual({from:2,to:4})
+  expect(chapterRange([row(700,{},true),row(700,{},true),row(700)],1000,8000)).toEqual({from:0,to:2})
+  expect(chapterRange([row(700,{},false,3000),row(700,{},false,3000),row(700)],1000,8000)).toBeUndefined()
+  expect(expectedChapters(3,24000)).toBe(0)
+  expect(expectedChapters(40,24000)).toBeGreaterThan(2)
+  for(let count=0;count<400;count++)expect(expectedChapters(count,2000)).toBeLessThanOrEqual(count)
+})
+
+test('word search finds exact passages by uncommon words, in any form and accent',()=>{
+  const texts=Array.from({length:40},(_,index)=>'Mira olhou o porto. A maré subiu. Carta '+index+'.')
+  texts[3]='A chuva caiu. Tomás enterrou o MAPA sob a pedra em forma de foca. Depois foram embora.'
+  texts[9]='<obs_nexus>\nmapa: perdido\n</obs_nexus>\nA cabra Berenice morreu.'
+  const find=(query:string)=>findPassages(texts.map(text=>({text})),query,3).map(row=>row.index)
+  expect(find('Onde eu enterrei os mapas?')).toEqual([3])
+  expect(findPassages(texts.map(text=>({text})),'E o mapa?',3)[0]!.text).toContain('Tomás enterrou o MAPA sob a pedra em forma de foca.')
+  expect(find('Como se chamava a cábra?')).toEqual([9])
+  // Everybody's words, filler and other subjects find nothing.
+  for(const query of ['Mira, olha o porto!','Onde? Quando? E ela?','','O dragão voltou.'])expect(find(query)).toEqual([])
+  const long=findPassages([{text:'palavra '.repeat(300)+'farol '+'palavra '.repeat(300)}],'O farol?',3)[0]!.text
+  expect(long.length).toBeLessThanOrEqual(402)
+  expect(long).toContain('farol')
 })
 
 test('only a reply in the agreed form becomes a summary',()=>{
@@ -234,6 +287,60 @@ test('the owner reads, corrects, turns off and redoes a summary',async()=>{
     h.answers.summary=good
   }finally{await h.close()}
 },20000)
+
+test('a very long story gets chapters, which the owner can open and redo',async()=>{
+  const h=await setup(70),text=(at:number)=>'SUMMARY:\nPart '+at+'. '+'Something happened at the harbor. '.repeat(45)
+  const joins=()=>h.summaries.filter(body=>body.messages[1]!.content.startsWith('Summaries to join:'))
+  try{
+    h.answers.summary=(res,at)=>h.answer(res,h.summaries.at(-1)!.messages[1]!.content.startsWith('Summaries to join:')?'SUMMARY:\nChapter with Part 1.':text(at))
+    await h.say()
+    const {offer}=await h.status()
+    await h.toggle(true)
+    await expect.poll(async()=>[(await h.status()).covered,(await h.status()).state],{timeout:15000}).toEqual([offer!.messages,'idle'])
+    expect(joins().length).toBeGreaterThan(0)
+    expect(joins()[0]!.messages[1]!.content).toContain('Part 1.')
+    const list=await (await h.api('sessions/automatic-memory/'+h.branch+'/summaries')).json() as MemorySummaryView[]
+    const chapter=list[0]!
+    expect(chapter).toMatchObject({from:1,text:'Chapter with Part 1.'})
+    expect(chapter.parts.length).toBeGreaterThan(1)
+    expect(chapter.parts[0]!.from).toBe(1)
+    expect(chapter.parts.at(-1)!.to).toBe(chapter.to)
+    expect(list.at(-1)!.parts).toEqual([])
+    const redone=await h.api('sessions/automatic-memory/redo',{branch:h.branch,summary:chapter.id})
+    expect(await redone.json()).toEqual({text:'Chapter with Part 1.'})
+    expect(h.summaries.at(-1)!.messages[1]!.content).not.toContain('Letter 0.')
+    // Nothing more is due, so the next reply costs one request.
+    const calls=h.summaries.length
+    await h.say()
+    expect(h.summaries).toHaveLength(calls)
+  }finally{await h.close()}
+},30000)
+
+test('a chapter that is no shorter is dropped, not asked for again and no failure for the owner',async()=>{
+  const h=await setup(70),long='Something happened at the harbor. '.repeat(30)
+  const join=(body:typeof h.summaries[number])=>body.messages[1]!.content.startsWith('Summaries to join:')
+  try{
+    h.answers.summary=(res,at)=>h.answer(res,'SUMMARY:\nPart '+at+'. '+long)
+    // It answers a request to join with as much text as it got.
+    const echo=h.answers.summary
+    h.answers.summary=(res,at)=>{
+      const body=h.summaries.at(-1)!
+      if(join(body))h.answer(res,'SUMMARY:\n'+body.messages[1]!.content.slice(0,7990))
+      else echo(res,at)
+    }
+    await h.say()
+    await h.toggle(true)
+    await expect.poll(async()=>[(await h.status()).covered>0,(await h.status()).state],{timeout:15000}).toEqual([true,'idle'])
+    const calls=h.summaries.filter(join).length
+    expect(calls).toBe(1)
+    await h.say('More. '+'Long question. '.repeat(60))
+    await expect.poll(async()=>(await h.status()).state).toBe('idle')
+    const ids=h.summaries.filter(join).map(body=>body.messages[1]!.content)
+    expect(new Set(ids).size).toBe(ids.length)
+    const list=await (await h.api('sessions/automatic-memory/'+h.branch+'/summaries')).json() as MemorySummaryView[]
+    expect(list.every(row=>!row.parts.length)).toBe(true)
+  }finally{await h.close()}
+},30000)
 
 test('a message on a local server, or leaving, stops a redo',async()=>{
   const h=await setup(),held:ServerResponse[]=[]

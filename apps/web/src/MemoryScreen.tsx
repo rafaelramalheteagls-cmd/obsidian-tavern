@@ -69,6 +69,7 @@ export default function MemoryScreen({branch,enabled,covered,advanced,blocked,t,
     <button type="button" className="icon close" aria-label={t('Close','Fechar')} disabled={work?.kind==='saving'} onClick={()=>leave(close)}>×</button>
     <p>{enabled?t('The AI reads these summaries in place of the older messages.','A IA lê estes resumos no lugar das mensagens mais antigas.'):
       t('Memory is off, so none of this is sent. Turn it on to make changes.','A memória está desligada, então nada disto é enviado. Ligue para fazer mudanças.')}
+      {enabled&&!!rows?.length&&' '+t('It also gets exact passages of those messages when they share words with yours.','Ela também recebe trechos exatos dessas mensagens quando têm palavras em comum com a sua.')}
       {!advanced&&!!rows?.length&&' '+t('To correct them, choose Advanced mode in Settings.','Para corrigi-los, escolha o modo Avançado nas Configurações.')}</p>
     {!rows&&!note&&<p role="status">{t('Loading…','Carregando…')}</p>}
     {rows&&!rows.length&&<p>{t('No summaries yet. They appear when the story gets long.','Ainda não há resumos. Eles aparecem quando a história fica longa.')}</p>}
@@ -78,7 +79,7 @@ export default function MemoryScreen({branch,enabled,covered,advanced,blocked,t,
       const invalid=!text.trim()||text.length>memorySummaryLimit||/\p{Surrogate}/u.test(text)
       const busy=work?.first===row.first?work.kind:undefined
       return <article key={row.first} className="memorySummary" data-use={row.use} aria-labelledby={id}>
-        <h3 id={id}>{t('Messages','Mensagens')} {row.from}–{row.to}</h3>
+        <h3 id={id}>{row.parts.length?t('Chapter · Messages','Capítulo · Mensagens'):t('Messages','Mensagens')} {row.from}–{row.to}</h3>
         <p className="memoryTags">{[row.reviewed&&t('Reviewed by you','Revisado por você'),row.use==='always'&&t('Pinned','Fixado'),row.use==='never'&&t('Off','Desligado')]
           .filter(Boolean).join(' · ')}</p>
         {editing?<>
@@ -92,6 +93,8 @@ export default function MemoryScreen({branch,enabled,covered,advanced,blocked,t,
             <button type="button" className="outline" disabled={!!work} onClick={()=>leave(()=>setDraft(undefined))}>{t('Cancel','Cancelar')}</button>
           </div>
         </>:<p className="memoryText">{row.text}</p>}
+        {!!row.parts.length&&<details><summary>{t('Joins # summaries','Reúne # resumos').replace('#',String(row.parts.length))}</summary>
+          {row.parts.map(part=><div key={part.from}><h4>{t('Messages','Mensagens')} {part.from}–{part.to}</h4><p className="memoryText">{part.text}</p></div>)}</details>}
         {row.use==='never'&&<p>{t('The AI answers without this summary and without its messages.','A IA responde sem este resumo e sem as mensagens dele.')}</p>}
         <div className="memoryActions">
           {advanced&&!editing&&<>
