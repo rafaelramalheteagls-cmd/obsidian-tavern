@@ -9,11 +9,11 @@ const opening='opening'
 
 export type TranslateState='idle'|'working'|'shown'
 export type MessageTranslations={
-  state:(message:string|null)=>TranslateState;texts:(message:string|null)=>string[]|undefined;error:(message:string|null)=>string|undefined
+  language:string;state:(message:string|null)=>TranslateState;texts:(message:string|null)=>string[]|undefined;error:(message:string|null)=>string|undefined
   toggle:(message:string|null)=>void;busy:boolean
 }
 
-/** Translations of the open chat into the language of the app. `opened` changes with the text of the opening message. */
+/** Translations of the open chat into `language`. `opened` changes with the text of the opening message. */
 export function useMessageTranslations(branch:string|undefined,language:string,opened:string|undefined,t:Translator):MessageTranslations{
   const [shown,setShown]=useState<ReadonlySet<string>>(new Set())
   const [working,setWorking]=useState<string>()
@@ -67,21 +67,23 @@ export function useMessageTranslations(branch:string|undefined,language:string,o
       const message=target??opening
       return shown.has(message)?saved.get(keyOf(message)):undefined
     }
-    return {texts,toggle,busy:working!==undefined,
+    return {language,texts,toggle,busy:working!==undefined,
       state:target=>working===(target??opening)?'working':texts(target)?'shown':'idle',
       error:target=>problem?.message===(target??opening)?problem.text:undefined}
-  },[shown,working,problem,keyOf,toggle])
+  },[language,shown,working,problem,keyOf,toggle])
 }
 
 export const translateLabel=(state:TranslateState,t:Translator)=>
-  state==='working'?t('Stop translating','Parar tradução'):state==='shown'?t('Show original','Mostrar original'):t('Translate','Traduzir')
+  state==='working'?t('Stop translating','Parar tradução'):state==='shown'?t('Hide translation','Ocultar tradução'):t('Translate','Traduzir')
 
 /** What is going on with a translation, under its message. */
 export function TranslationNote({translations,message,t}:{translations:MessageTranslations;message:string|null;t:Translator}){
   const state=translations.state(message),error=translations.error(message)
   return <>
     <small className="translationNote" role="status">{state==='working'?t('Translating…','Traduzindo…'):
-      state==='shown'?t('Translated by AI. The AI still reads the original.','Traduzido por IA. A IA continua lendo o original.'):''}</small>
+      state==='shown'?translations.language==='pt-BR'?
+        t('Translated into Portuguese by AI. The AI still reads the original.','Traduzido para o português por IA. A IA continua lendo o original.'):
+        t('Translated into English by AI. The AI still reads the original.','Traduzido para o inglês por IA. A IA continua lendo o original.'):''}</small>
     {error&&<p className="translationNote" role="alert">{error}</p>}
   </>
 }

@@ -2,7 +2,7 @@ import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useS
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
 import {messageTextLimit} from '@tavern/contracts'
-import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
+import {OmpStream,placeTranslation,translatableParts,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
 import { Icon, Brand } from './icons.tsx'
@@ -842,15 +842,17 @@ function App(){
     resize.observe(root.firstElementChild)
     return ()=>resize.disconnect()
   },[active,view])
-  const translations=useMessageTranslations(view?.guard.branch,language,view?.session?.openingText??view?.character?.firstMessage,tr)
+  const translations=useMessageTranslations(view?.guard.branch,!prefs.translateTo||prefs.translateTo==='interface'?language:prefs.translateTo,view?.session?.openingText??view?.character?.firstMessage,tr)
   const canTranslate=remote&&!generationLocked
   const historyRows=useMemo(()=>{
     if(!view||route!=='chat')return null
     const choices=view.alternatives
-    return view.history.map((m,i)=>{const translated=m.id===continuing&&run?undefined:translations.texts(m.id);return <article className="row" key={m.id} data-message={m.id}>
+    return view.history.map((m,i)=>{const translated=m.id===continuing&&run?undefined:translations.texts(m.id)
+      const place=translated&&((text:string)=>placeTranslation(text,translatableParts(m.text,m.omp),translated))
+      const look=displayRow(m.id);return <article className="row" key={m.id} data-message={m.id}>
       <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
         m.role==='user'||view.group&&m.speaker?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
-      <div className="messageBody" data-display-id={m.displayEligible&&!translated?m.id:undefined} data-display-steady={m.omp?true:undefined}><MessageActions
+      <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined} data-display-steady={m.omp?true:undefined}><MessageActions
         speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
         labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
           translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),edit:t.edit,fork:t.fork,rollback:t.undo}}
@@ -868,8 +870,10 @@ function App(){
         expanded={messageMenu===m.id} toggle={open=>setMessageMenu(open?m.id:undefined)}/>
       {m.id===continuing&&run&&ompPreview?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
         <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
-        translated?(m.omp?<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr} translation={translated}/>:<NarrativeText text={translated.join('\n\n')}/>):
-        m.omp?present(m,view.history.length-i-1,<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr}/>,displayRow(m.id)):
+        m.omp?present(m,view.history.length-i-1,<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr} translation={translated}/>,
+          place&&look.text!==undefined?{...look,text:place(look.text)}:look,!!translated):
+        translated?display(m.id,<NarrativeText text={translated.join('\n\n')}/>,
+          (fallback,text)=>text===undefined?fallback:project(m,view.history.length-i-1,fallback,text),place):
         display(m.id,<NarrativeText text={m.text} append={m.id===continuing&&run&&preview?
           <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>,
           (fallback,text)=>project(m,view.history.length-i-1,fallback,text))}

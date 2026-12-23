@@ -521,3 +521,17 @@ export function translatableParts(text:string,contract?:OmpContract):string[]{
   const parts=contract?parseOmp(text,contract).elements.flatMap(node=>node.kind==='prose'?[text.slice(node.span.start,node.span.end)]:[]):[text]
   return parts.filter(part=>part.trim())
 }
+/**
+ * Puts a translation into `shown`, the message after the display rules of a preset. Undefined when a rule changed the
+ * prose itself, so that its place is not certain. A single text for several parts goes where the first one was.
+ */
+export function placeTranslation(shown:string,sources:readonly string[],texts:readonly string[]):string|undefined{
+  let result='',rest=shown
+  for(const [index,source] of sources.entries()){
+    const part=source.trim(),at=rest.indexOf(part)
+    if(at<0)return undefined
+    result+=rest.slice(0,at)+(texts[index]??'')
+    rest=rest.slice(at+part.length)
+  }
+  return result+rest
+}

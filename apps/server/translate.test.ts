@@ -3,7 +3,7 @@ import {join} from 'node:path'
 import type {ServerResponse} from 'node:http'
 import {randomUUID} from 'node:crypto'
 import {expect,test} from 'vitest'
-import {ompSchemas,translatableParts,type OmpContract} from '@tavern/core'
+import {ompSchemas,placeTranslation,translatableParts,type OmpContract} from '@tavern/core'
 import type {Access} from '@tavern/contracts'
 import {longChat} from '../../test/fixtures/long-chat.ts'
 import {parseTranslation,translationRequest} from './src/translate.ts'
@@ -34,6 +34,13 @@ test('trackers are never part of what is translated',()=>{
   expect(translatableParts(text,contract).map(part=>part.trim())).toEqual(['She waits.','She leaves.'])
   expect(translatableParts(text)).toEqual([text])
   expect(translatableParts(' \n ')).toEqual([])
+})
+
+test('a translation takes the place of the prose inside the look of a preset, or none',()=>{
+  const shown='<b>card</b>\n\nShe waits.\n\n<i>She waits.</i>\n\nShe leaves.\n<hr>'
+  expect(placeTranslation(shown,['She waits.\n','\nShe leaves.'],['Ela $& espera.','Ela sai.'])).toBe('<b>card</b>\n\nEla $& espera.\n\n<i>She waits.</i>\n\nEla sai.\n<hr>')
+  expect(placeTranslation(shown,['She waits.','She leaves.'],['Tudo junto.'])).toBe('<b>card</b>\n\nTudo junto.\n\n<i>She waits.</i>\n\n\n<hr>')
+  expect(placeTranslation(shown,['She runs.'],['Ela corre.'])).toBeUndefined()
 })
 
 async function setup(online=false){

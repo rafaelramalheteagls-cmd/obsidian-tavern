@@ -160,7 +160,7 @@ test('manages a Windows key in the paired UI, keeps it across restart and probes
     await page.setViewportSize({width:390,height:844})
     await shot('07-mobile-connection')
     await button('Language').click()
-    await page.locator('#settings-language select').selectOption('pt-BR')
+    await page.locator('#settings-language select[aria-label]').selectOption('pt-BR')
     await shot('08-mobile-pt-br','pt-BR')
     expect(await Promise.all(credentialResponses)).toEqual([true,true,true])
     expect(foreign).toEqual([])

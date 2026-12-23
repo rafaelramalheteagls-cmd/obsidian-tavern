@@ -10,7 +10,7 @@ import {gatewaySettings} from '../../apps/server/src/bound-planner.ts'
 import {prepareGeneration} from '../../apps/server/src/prepare-generation.ts'
 import {captureGateway} from '../fixtures/compilation.ts'
 import {longChat} from '../fixtures/long-chat.ts'
-import {allInterfaces,closing,fullNexus,opening} from '../fixtures/omp.ts'
+import {allInterfaces,closing,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {reviewOmpPreset} from '../fixtures/omp-reference.ts'
 import {restrictNetwork} from '../network.ts'
 
@@ -33,7 +33,7 @@ test(`translate a message on ${form} in ${locale}`,async({page})=>{
     await page.reload()
     const id=chat.app.view(chat.branch).history.at(-1)!.id,row=page.locator(`[data-message="${id}"]`)
     const button=(en:string,br:string)=>row.getByRole('button',{name:t(en,br),exact:true})
-    const translate=button('Translate','Traduzir'),original=button('Show original','Mostrar original')
+    const translate=button('Translate','Traduzir'),original=button('Hide translation','Ocultar tradução')
 
     // Stopping leaves the original on screen.
     chat.answers.translation=res=>{held.push(res)}
@@ -67,6 +67,17 @@ test(`translate a message on ${form} in ${locale}`,async({page})=>{
     // Editing starts from the original.
     await button('Edit','Editar').click()
     await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue(/^Letter 5\./)
+    // The language of the translation can differ from the one of the interface.
+    await page.getByRole('button',{name:t('Cancel','Cancelar'),exact:true}).click()
+    const prefs=page.waitForResponse(response=>response.url().endsWith('/workspace/preferences')&&response.request().method()==='POST')
+    await page.goto(new URL('#settings',page.url()).href)
+    await page.getByLabel(t('Translate messages into','Traduzir mensagens para')).selectOption(locale==='en'?'pt-BR':'en')
+    await prefs
+    await page.goto(new URL('#chat',page.url()).href)
+    await translate.click()
+    await expect(row).toContainText(t('Translated into Portuguese by AI.','Traduzido para o inglês por IA.'))
+    expect(chat.translations).toHaveLength(calls+1)
+    expect(chat.translations.at(-1)!.messages[0]!.content).toContain(locale==='en'?'into Brazilian Portuguese':'into English')
   }finally{
     await chat.close()
     rmSync(root,{recursive:true,force:true})
@@ -106,7 +117,7 @@ test('the opening greeting is translated, and trackers of a reply stay as they a
     await greeting.getByRole('button',{name:'Translate',exact:true}).click()
     await expect(greeting).toContainText('escondeu')
     expect(chat.translations[0]!.messages[1]!.content).toContain('Iona lifts the lamp.')
-    await greeting.getByRole('button',{name:'Show original'}).click()
+    await greeting.getByRole('button',{name:'Hide translation'}).click()
     await expect(greeting).toContainText('Iona lifts the lamp.')
 
     const row=page.locator(`[data-message="${app.view(branch).history.at(-1)!.id}"]`),panels=row.locator('.ompResponse [data-schema]')
@@ -118,6 +129,65 @@ test('the opening greeting is translated, and trackers of a reply stay as they a
     await expect(row.locator('.narrativeText')).toHaveText(['O sino toca.','A balsa parte.'])
     expect(await panels.allTextContents()).toEqual(before)
     expect(chat.translations[1]!.messages[1]!.content).not.toContain('obs_')
+  }finally{
+    await chat.close()
+    rmSync(root,{recursive:true,force:true})
+  }
+})
+
+test('a translated reply keeps the look of an allowed preset',async({page})=>{
+  await page.setViewportSize({width:411,height:860})
+  const root=mkdtempSync(join(tmpdir(),'tavern-translate-'))
+  writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language:'en',translateTo:'pt-BR'}))
+  const chat=await longChat(root,3,true),{app,repo}=chat
+  const rule=(id:string,findRegex:string,replaceString:string)=>({id,scriptName:id,findRegex,replaceString,trimStrings:[],placement:[2],
+    disabled:false,markdownOnly:true,promptOnly:false,runOnEdit:false,substituteRegex:0,minDepth:null,maxDepth:null})
+  try{
+    const branch=app.createSession('synthetic',{key:'look',title:'Quay',presetFree:true})
+    const library=new PresetLibrary(repo),base=ompPreset(),preset={...base,source:{...base.source,extensions:{regex_scripts:[
+      rule('world','/<obs_world>\\s*Date: ([^\\n]*)[\\s\\S]*?<\\/obs_world>/g','<details><summary>World card</summary><div>$1</div></details>'),
+      rule('nexus','/<obs_nexus>[\\s\\S]*<\\/obs_nexus>/g','<details><summary>Nexus card</summary></details>'),
+      rule('end','/<obs_world_end>[\\s\\S]*?<\\/obs_world_end>/g','<div>End card</div>')]}}}
+    library.save('Lantern look',preset)
+    library.bindSession(branch,app.view(branch).configuration!.id,{preset:preset.preset,revision:preset.id,order:preset.orders[0]!.id,strategy:'native'})
+    const {command}=prepareGeneration(app,'synthetic',{key:'seed',guard:app.view(branch).guard,mode:'normal',text:'What now?'},gatewaySettings(captureGateway([],128000)))
+    const attempt=app.execute('synthetic',command)
+    app.finish('synthetic',attempt,[opening,prose,fullNexus,closing].join('\n\n'),'stop')
+    app.execute('synthetic',{op:'accept',key:'accept',attempt})
+    await page.goto(chat.host.link)
+    await expect(page.locator('.composer textarea')).toBeVisible()
+    await page.evaluate(async([profile,branch])=>{
+      const {csrf}=await (await fetch('/api/session')).json()
+      for(const [route,body] of [['connections',profile],['connections/select',profile.id]])
+        await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':csrf},body:JSON.stringify(body)})
+      localStorage.setItem('branch',branch)
+    },[chat.profile,branch] as const)
+    await page.reload()
+    await page.getByRole('button',{name:'Automatic Regex · Off',exact:true}).click()
+    await page.getByRole('button',{name:'Always allow for this preset',exact:true}).click()
+    const row=page.locator(`[data-message="${app.view(branch).history.at(-1)!.id}"]`),islands=row.locator('.presetLook .island')
+    await expect(islands).toHaveCount(3)
+    await expect(row).toContainText(prose)
+    await row.evaluate(el=>{
+      const seen=window as unknown as {fell:number}
+      seen.fell=0
+      new MutationObserver(()=>{if(!el.querySelector('.presetLook'))seen.fell++}).observe(el,{childList:true,subtree:true})
+    })
+    await row.getByRole('button',{name:'Translate',exact:true}).click()
+    await expect(row.locator('.presetLook')).toContainText('escondeu')
+    await expect(row).not.toContainText(prose)
+    await expect(islands).toHaveCount(3)
+    await expect(row.locator('.ompFields')).toHaveCount(0)
+    await row.getByRole('button',{name:'Hide translation',exact:true}).click()
+    await expect(row.locator('.presetLook')).toContainText(prose)
+    await expect(islands).toHaveCount(3)
+    expect(await page.evaluate(()=>(window as unknown as {fell:number}).fell)).toBe(0)
+    // Without the look, the native panels hold the translation.
+    await row.getByRole('button',{name:'Translate',exact:true}).click()
+    await row.locator('.localRegex').getByRole('button',{name:'Show original',exact:true}).click()
+    await expect(row.locator('.ompFields').first()).toBeVisible()
+    await expect(row).toContainText('escondeu')
+    expect(chat.translations).toHaveLength(1)
   }finally{
     await chat.close()
     rmSync(root,{recursive:true,force:true})

@@ -311,6 +311,12 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
           <option value="en">English</option><option value="pt-BR">Português (BR)</option>
         </select>
       </label>
+      <label>{t('Translate messages into','Traduzir mensagens para')}
+        <select value={prefs.translateTo??'interface'} onChange={e=>update('translateTo',e.target.value as NonNullable<Preferences['translateTo']>)}>
+          <option value="interface">{t('Same as the interface','O mesmo da interface')}</option>
+          <option value="en">English</option><option value="pt-BR">Português (BR)</option>
+        </select>
+      </label>
     </section>
   </>
 }

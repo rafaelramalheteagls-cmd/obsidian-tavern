@@ -31,10 +31,12 @@ function snapshotOf(context:Context,message:Message,depth:number,text:string|und
       decisionVersion:decision?.version??'',combined:!!approval.combined&&approval.combined===decision?.version}}
 }
 
-function PresetLook({look,handle,message,depth,row,children}:{look:Look;handle:WindowHandle|undefined;message:Message;depth:number;row:DisplayRow;children:ReactNode}){
+function PresetLook({look,handle,message,depth,row,translated,children}:{look:Look;handle:WindowHandle|undefined;message:Message;depth:number;row:DisplayRow;translated:boolean;children:ReactNode}){
   const ref=useRef<HTMLDivElement>(null)
   const [drawnAt,redraw]=useState<{bottom:number}>()
-  const {text}=row,held=look.replies.get(message.id)
+  // A translation has a look of its own. The one of the original stays in place until it is ready.
+  const {text}=row,id=translated?message.id+'/translated':message.id
+  const held=look.replies.get(id)??(translated&&text!==undefined?look.replies.get(message.id):undefined)
   const done=text===undefined||held?.text===text
   useLayoutEffect(()=>{
     if(!handle||done)return
@@ -43,14 +45,14 @@ function PresetLook({look,handle,message,depth,row,children}:{look:Look;handle:W
       const {result}=projection
       // All or nothing: a part that could not be drawn leaves the native panels in place.
       const whole=typeof result!=='string'&&result.some(p=>p.kind==='panel')&&!result.some(p=>p.kind==='literal')
-      look.replies.delete(message.id)
-      look.replies.set(message.id,{text,projection:whole?projection:null})
+      look.replies.delete(id)
+      look.replies.set(id,{text,projection:whole?projection:null})
       if(look.replies.size>heldReplies)look.replies.delete(look.replies.keys().next().value!)
       const host=ref.current!
       const {top,bottom}=host.getBoundingClientRect()
       redraw({bottom:top<(host.closest('.feed')?.getBoundingClientRect().top??0)?bottom:NaN})
     })
-  },[look,handle,message,depth,text,done])
+  },[look,handle,message,id,depth,text,done])
   // Cards take less room than the panels they replace. What the reader sees below them must not move.
   useLayoutEffect(()=>{
     const feed=ref.current!.closest('.feed')
@@ -134,9 +136,9 @@ export function useChatPanels(view:View|undefined,enabled:boolean,feed:RefObject
       !(text??message.text).includes('<')||text!==undefined&&(!approval?.combined||approval.combined!==decision?.version))return fallback
     return <Projected handle={handle} message={message} depth={depth} text={text}>{fallback}</Projected>
   },[handle,context,approval,decision])
-  const present=useCallback((message:Message,depth:number,original:ReactNode,row:DisplayRow)=>
+  const present=useCallback((message:Message,depth:number,original:ReactNode,row:DisplayRow,translated=false)=>
     look&&message.panelEligible&&message.role==='assistant'?
-      <PresetLook look={look} handle={handle?.context===context?handle:undefined} message={message} depth={depth} row={row}>{original}</PresetLook>:original,
+      <PresetLook look={look} handle={handle?.context===context?handle:undefined} message={message} depth={depth} row={row} translated={translated}>{original}</PresetLook>:original,
   [look,handle,context])
   function change(patch:Partial<Consent>){
     if(!scope)return
