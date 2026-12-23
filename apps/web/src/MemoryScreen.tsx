@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useId,useRef,useState} from 'react'
 import {memorySummaryLimit,type MemorySummaryView,type MemoryUse} from '@tavern/contracts'
 import {api} from './api.ts'
+import MemoryFacts from './MemoryFacts.tsx'
 import {Modal} from './Modal.tsx'
 import type {Translator} from './workspace.tsx'
 
@@ -8,11 +9,13 @@ import type {Translator} from './workspace.tsx'
 type Draft={first:string;text:string;proposed:boolean}
 
 /** Everything the memory of this chat says. Simple mode reads it; Advanced mode also corrects it. */
-export default function MemoryScreen({branch,enabled,covered,advanced,blocked,t,close,openMessage}:{
-  branch:string;enabled:boolean;covered:number;advanced:boolean;blocked:boolean;t:Translator
+export default function MemoryScreen({branch,enabled,covered,writing,advanced,blocked,t,close,openMessage}:{
+  branch:string;enabled:boolean;covered:number;writing:boolean;advanced:boolean;blocked:boolean;t:Translator
   close:()=>void;openMessage:(id:string)=>void
 }){
   const field=useId()
+  const [view,setView]=useState<'summaries'|'facts'>('summaries')
+  const [factChanged,setFactChanged]=useState(false)
   const [rows,setRows]=useState<MemorySummaryView[]>()
   const [draft,setDraft]=useState<Draft>()
   const [work,setWork]=useState<{first:string;kind:'saving'|'redoing'}>()
@@ -29,7 +32,7 @@ export default function MemoryScreen({branch,enabled,covered,advanced,blocked,t,
 
   const original=rows?.find(row=>row.first===draft?.first)
   const changed=!!draft&&(draft.proposed||draft.text!==original?.text)
-  const discard=()=>!changed||window.confirm(t('Discard this edit?','Descartar esta edição?'))
+  const discard=()=>!changed&&!factChanged||window.confirm(t('Discard this edit?','Descartar esta edição?'))
   const leave=(next:()=>void)=>{if(work?.kind!=='saving'&&discard())next()}
 
   function explain(row:MemorySummaryView,error:unknown){
@@ -67,6 +70,12 @@ export default function MemoryScreen({branch,enabled,covered,advanced,blocked,t,
   const uses:[MemoryUse,string][]=[['auto',t('While it fits','Enquanto couber')],['always',t('Always first (pinned)','Sempre primeiro (fixado)')],['never',t('Never (off)','Nunca (desligado)')]]
   return <Modal title={t('Memory of this chat','Memória desta conversa')} close={()=>leave(close)} busy={work?.kind==='saving'} className="memoryScreen">
     <button type="button" className="icon close" aria-label={t('Close','Fechar')} disabled={work?.kind==='saving'} onClick={()=>leave(close)}>×</button>
+    <div className="memoryViews" role="group" aria-label={t('What to show','O que mostrar')}>
+      {([['summaries',t('Summaries','Resumos')],['facts',t('Facts','Fatos')]] as const).map(([value,label])=>
+        <button type="button" key={value} className="outline" aria-pressed={view===value} disabled={!!work} onClick={()=>{if(view!==value)leave(()=>{setDraft(undefined);setNote(undefined);setView(value)})}}>{label}</button>)}
+    </div>
+    {view==='facts'?<MemoryFacts branch={branch} enabled={enabled} blocked={blocked} version={covered+' '+writing} t={t} setChanged={setFactChanged}
+      openMessage={id=>leave(()=>openMessage(id))}/>:<>
     <p>{enabled?t('The AI reads these summaries in place of the older messages.','A IA lê estes resumos no lugar das mensagens mais antigas.'):
       t('Memory is off, so none of this is sent. Turn it on to make changes.','A memória está desligada, então nada disto é enviado. Ligue para fazer mudanças.')}
       {enabled&&!!rows?.length&&' '+t('It also gets exact passages of those messages when they share words with yours.','Ela também recebe trechos exatos dessas mensagens quando têm palavras em comum com a sua.')}
@@ -110,6 +119,6 @@ export default function MemoryScreen({branch,enabled,covered,advanced,blocked,t,
         </div>
         <p role="status">{busy==='saving'?t('Saving…','Salvando…'):busy==='redoing'?t('Writing a new version…','Escrevendo uma nova versão…'):note?.first===row.first?note.text:''}</p>
       </article>
-    })}
+    })}</>}
   </Modal>
 }

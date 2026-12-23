@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {expect,test} from 'vitest'
-import type {Access,AutomaticMemoryStatus} from '@tavern/contracts'
+import type {Access,AutomaticMemoryStatus,MemoryFactView} from '@tavern/contracts'
 import type {RangeFacts,StoryFact} from '@tavern/core'
 import {SqliteRepository} from '@tavern/database'
 import {changedFacts,factsAt,factsRequest,readFactsReply,readReview,reviewRequest,selectFacts} from '@tavern/memory-engine'
@@ -189,5 +189,57 @@ test('a review that arrives after the owner turned memory off changes nothing',a
     expect(app.correctFacts(h.branch,record.id,{id:'late',changes:[]})).toBe('stale')
     expect(app.correctFacts(h.branch,'unknown',{id:'late',changes:[]})).toBe('stale')
     expect(h.records()).toHaveLength(1)
+  }finally{await h.close()}
+},40000)
+
+test('the owner corrects, pins, ends and restores facts, and the AI only suggests after that',async()=>{
+  const h=await setup(),view=async()=>await (await h.api('sessions/automatic-memory/'+h.branch+'/facts')).json() as MemoryFactView[]
+  const choose=(row:MemoryFactView,choice:unknown,seen=row.seen)=>h.api('sessions/automatic-memory/fact',{branch:h.branch,fact:row.id,seen,choice})
+  const ids=()=>h.app.view(h.branch).history.map(row=>row.id)
+  const publish=(from:number,to:number,changes:RangeFacts['changes'])=>
+    expect(h.app.summarize(h.branch,{id:'s'+from,sources:ids().slice(from,to),text:'Part.',origin:'model'},{id:'r'+from,changes})).toBe('published')
+  const key=(text:string,at:number):StoryFact=>fact('key','copper key',text,{source:ids()[at]!})
+  try{
+    expect(await view()).toEqual([])
+    await h.toggle(true)
+    publish(0,4,[{set:key('Mira has the key.',1)},{set:fact('map','old map','Zoltan has the map.',{source:ids()[2]!,unsure:true,knows:['Ari']})}])
+    let [first,map]=await view()
+    expect(first).toMatchObject({text:'Mira has the key.',knows:'*',message:2,owner:false,pinned:false,ended:false,unsure:false,proposal:null})
+    expect(map).toMatchObject({unsure:true,message:3,knows:['Ari']})
+    expect((await choose(first!,{title:'copper key',text:'Lia has the key.',knows:['Lia','Mira']})).status).toBe(200)
+    expect((await choose(first!,'pin')).status).toBe(200)
+    expect((await choose(map!,{title:'old map',text:'Zoltan has the map.',knows:['Ari']})).status).toBe(200)
+    ;[first,map]=await view()
+    expect(first).toMatchObject({text:'Lia has the key.',knows:['Lia','Mira'],owner:true,pinned:true,proposal:null})
+    expect(map).toMatchObject({owner:true,unsure:false})
+    // The next summary moves the key: the owner's text stays, and requests get that one.
+    publish(4,8,[{set:key('Ari has the key.',6)},{end:'map'}])
+    const old=first!
+    ;[first,map]=await view()
+    expect(first).toMatchObject({text:'Lia has the key.',pinned:true,proposal:{text:'Ari has the key.',knows:'*'}})
+    expect(map!.proposal).toBe('ended')
+    expect(h.facts().map(row=>row.text)).toEqual(['Lia has the key.','Zoltan has the map.'])
+    expect((await choose(first!,'end',old.seen)).ok).toBe(false)
+    expect((await choose(first!,{title:'copper key',text:'Lia has the key.',knows:'*'})).status).toBe(200)
+    expect((await view())[0]!.proposal).toBeNull()
+    expect((await choose(first!,'release')).status).toBe(200)
+    expect((await view())[0]).toMatchObject({text:'Ari has the key.',owner:false,pinned:true})
+    // Before the second summary, only what the owner said by then holds.
+    const state=h.repo.read(),story=h.app.view(h.branch).story,early=factsAt(state,story,h.app.view(h.branch).history.slice(0,4))
+    expect(early.map(row=>row.text)).toEqual(['Lia has the key.','Zoltan has the map.'])
+    expect((await choose((await view())[0]!,'end')).status).toBe(200)
+    expect(h.facts().map(row=>row.id)).toEqual(['map'])
+    expect((await view())[0]).toMatchObject({id:'key',ended:true})
+    expect((await choose((await view())[0]!,'restore')).status).toBe(200)
+    expect(h.facts().map(row=>row.id)).toEqual(['key','map'])
+    // Bad input and a memory that is off change nothing.
+    const before=Object.keys(h.repo.read().memories).length,row=(await view())[0]!
+    for(const choice of ['delete',{title:'',text:'x',knows:'*'},{title:'a',text:'x'.repeat(501),knows:'*'},{title:'a',text:'two\nlines',knows:'*'},{title:'a',text:'x',knows:[]}])
+      expect((await choose(row,choice)).ok).toBe(false)
+    expect((await choose({...row,id:'unknown'},'end')).ok).toBe(false)
+    await h.toggle(false)
+    expect((await choose(row,'end')).ok).toBe(false)
+    expect(await view()).toHaveLength(2)
+    expect(Object.keys(h.repo.read().memories)).toHaveLength(before)
   }finally{await h.close()}
 },40000)

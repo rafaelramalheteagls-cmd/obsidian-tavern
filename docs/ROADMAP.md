@@ -33,7 +33,7 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
    - Stage 2, done: summaries are written in the background shortly before the context fills, after the owner accepts a one-time offer ([use](OPERATIONS.md#automatic-memory)).
    - Stage 3, done: a memory screen to read, edit, redo, pin and turn off summaries.
    - Stage 4, done: chapters join the oldest summaries of very long stories, and word search brings back exact passages.
-   - Stage 5, in progress: a list of facts beside the summaries, so that details survive the chapters. Done: storing and reviewing them. Open: a screen to correct them, sending them to the AI as dated notes, and reading them from older chats on request.
+   - Stage 5, in progress: a list of facts beside the summaries, so that details survive the chapters. Done: storing and reviewing them, and a screen to correct, pin and end them. Open: sending them to the AI as dated notes, and reading them from older chats on request.
 2. **World Engine:** inventory, relationships and quests derived from structured responses and confirmed by the owner.
 3. **Story map:** a visual tree of branches with one-click return to any choice.
 4. **Continuity repair:** editing the past flags later summaries and knowledge that are no longer supported.

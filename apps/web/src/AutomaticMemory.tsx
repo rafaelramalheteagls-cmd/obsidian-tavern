@@ -105,8 +105,8 @@ export function MemoryPanel({memory:{status,pending,error,set},branch,advanced,t
       !status.available?t('Waiting for a connected AI without a request limit.','Aguardando uma IA conectada e sem limite de pedidos.'):
       status.covered?count(status.covered,t('1 message summarized','1 mensagem resumida'),t('# messages summarized','# mensagens resumidas')):
       t('On. Nothing to summarize yet.','Ligada. Nada para resumir ainda.'))}</p>
-    {status.enabled!==null&&<div className="memoryActions"><button type="button" className="outline" onClick={()=>setOpen(true)}>{t('See summaries','Ver resumos')}</button></div>}
-    {open&&<Suspense fallback={null}><MemoryScreen branch={branch} enabled={status.enabled===true} covered={status.covered} advanced={advanced}
+    {status.enabled!==null&&<div className="memoryActions"><button type="button" className="outline" onClick={()=>setOpen(true)}>{t('See memory','Ver memória')}</button></div>}
+    {open&&<Suspense fallback={null}><MemoryScreen branch={branch} enabled={status.enabled===true} covered={status.covered} writing={status.state==='writing'} advanced={advanced}
       blocked={blocked||pending} t={t} close={()=>setOpen(false)} openMessage={id=>{setOpen(false);openMessage(id)}}/></Suspense>}
   </section>
 }

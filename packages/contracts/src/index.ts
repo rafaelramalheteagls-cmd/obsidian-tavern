@@ -393,6 +393,20 @@ export const memorySummaryRedo=z.strictObject({branch:id,summary:id})
 export type MemorySummaryView={id:string;first:string;from:number;to:number;text:string;reviewed:boolean;use:MemoryUse
   /** For a chapter, the summaries it joins. */
   parts:{from:number;to:number;text:string}[]}
+export const memoryFactLimit=500,memoryFactTitleLimit=80,memoryFactNames=20
+const factLine=(most:number)=>z.string().trim().min(1).max(most).regex(/^[^\p{Cc}\p{Surrogate}]*$/u)
+/**
+ * What the owner decides about a fact; `seen` is the version on screen. A text of the owner stays until the owner
+ * changes it, and `release` gives the fact back to the AI.
+ */
+export const memoryFactSave=z.strictObject({branch:id,fact:id,seen:id,choice:z.union([z.enum(['release','end','restore','pin','unpin']),
+  z.strictObject({title:factLine(memoryFactTitleLimit),text:factLine(memoryFactLimit),knows:z.union([z.literal('*'),z.array(factLine(80)).min(1).max(memoryFactNames)])})])})
+export type MemoryFactChoice=z.infer<typeof memoryFactSave>['choice']
+/** `knows` is `*` for everybody. `message` counts messages from 1, and `source` is that message. */
+export type MemoryFactView={id:string;seen:string;kind:'object'|'promise'|'threat'|'secret'|'person'|'bond';title:string;text:string;knows:'*'|string[]
+  source:string;message:number;unsure:boolean;owner:boolean;pinned:boolean;ended:boolean
+  /** What the AI wrote after the owner's text. `ended`: that the matter is over. */
+  proposal:{text:string;knows:'*'|string[]}|'ended'|null}
 export type AutomaticMemoryReceipt={configuration:SessionVersion}
 export type AutomaticMemoryStatus={
   /** Null until the owner answers the offer. */

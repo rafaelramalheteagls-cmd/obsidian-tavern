@@ -21,10 +21,24 @@ export type FactChange={set:StoryFact}|{end:string}
  * Version 3 keeps it out of the readers of the other memory records, in this and in older releases.
  */
 export type RangeFacts={id:string;version:3;kind:'facts';story:string;sources:string[];changes:FactChange[];created:number}
+/**
+ * What the owner decided about one fact. It lies over what the AI wrote, which goes on underneath: the owner's text stays
+ * until the owner changes it. It applies where the history contains its one source message.
+ */
+export type OwnerFact={id:string;version:3;kind:'fact-choice';story:string;sources:string[];fact:string;choice:FactChoice;created:number}
+/** An object is the owner's text; `release` gives the text back to the AI. */
+export type FactChoice='release'|'end'|'restore'|'pin'|'unpin'|Pick<StoryFact,'title'|'text'|'knows'>
 export const factTextLimit=500,factTitleLimit=80,factChangeLimit=200
 const knowsLimit=20,nameLimit=80
 
 const line=(value:unknown,most:number)=>typeof value==='string'&&!!value.trim()&&value.length<=most&&!/[\p{Surrogate}\p{Cc}]/u.test(value)
+const knownBy=(knows:unknown)=>knows==='*'||Array.isArray(knows)&&knows.length>0&&knows.length<=knowsLimit&&knows.every(name=>line(name,nameLimit))
+export function validOwnerFact(state:State,row:OwnerFact):boolean{
+  const {choice}=row
+  return Object.keys(row).length===8&&row.kind==='fact-choice'&&Number.isSafeInteger(row.created)&&row.sources.length===1&&unbrokenRun(state,row.story,row.sources)&&
+    line(row.fact,80)&&(typeof choice==='string'?['release','end','restore','pin','unpin'].includes(choice):
+      !!choice&&Object.keys(choice).length===3&&line(choice.title,factTitleLimit)&&line(choice.text,factTextLimit)&&knownBy(choice.knows))
+}
 export function validFacts(state:State,row:RangeFacts):boolean{
   const own=new Set(row.sources)
   return Object.keys(row).length===7&&row.kind==='facts'&&Number.isSafeInteger(row.created)&&unbrokenRun(state,row.story,row.sources)&&
@@ -34,6 +48,6 @@ export function validFacts(state:State,row:RangeFacts):boolean{
       const {set}=change
       return !!set&&Object.keys(set).length===(set.unsure===undefined?6:7)&&(set.unsure===undefined||set.unsure===true)&&
         line(set.id,80)&&factKinds.includes(set.kind)&&line(set.title,factTitleLimit)&&line(set.text,factTextLimit)&&own.has(set.source)&&
-        (set.knows==='*'||Array.isArray(set.knows)&&set.knows.length>0&&set.knows.length<=knowsLimit&&set.knows.every(name=>line(name,nameLimit)))
+        knownBy(set.knows)
     })
 }

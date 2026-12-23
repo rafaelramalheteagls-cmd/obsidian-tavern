@@ -5,7 +5,8 @@ import type {Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
-import { coveringSummaries, publishEvidence, publishFacts, publishSummary, reviewFacts, retrieve, reviseSummary } from '@tavern/memory-engine'
+import type {MemoryFactView} from '@tavern/contracts'
+import { chooseFact, coveringSummaries, factRows, publishEvidence, publishFacts, publishSummary, reviewFacts, retrieve, reviseSummary } from '@tavern/memory-engine'
 import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {resolveManualMemory} from '@tavern/core'
@@ -238,6 +239,20 @@ export class Narrative {
     return this.repo.write(s=>{
       this.writable(s,branch)
       return reviseSummary(s,branch,{...change,id:crypto.randomUUID()},this.clock())
+    })
+  }
+  /** The facts of this branch and what the owner decided about them, also while memory is off. */
+  facts(branch:string):MemoryFactView[]{
+    const {history,story}=this.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1]))
+    return factRows(this.repo.read(),story,history).map(({fact:{id,kind,title,text,knows,source,unsure},seen,owner,pinned,ended,proposal})=>({
+      id,seen,kind,title,text,knows,source,message:places.get(source)!,unsure:!!unsure,owner,pinned,ended,
+      proposal:!proposal?null:proposal==='ended'?proposal:{text:proposal.text,knows:proposal.knows}}))
+  }
+  /** Saves the owner's decision about a fact. */
+  chooseFact(branch:string,choice:Omit<Parameters<typeof chooseFact>[2],'id'>){
+    return this.repo.write(s=>{
+      this.writable(s,branch)
+      return chooseFact(s,branch,{...choice,id:crypto.randomUUID()},this.clock())
     })
   }
   /** The summaries that stand for the oldest messages of this history. Drafting for the user and tracker repairs do without. */

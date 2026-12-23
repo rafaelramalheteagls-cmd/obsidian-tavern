@@ -53,3 +53,25 @@
 .memoryUse select { min-height: 40px; padding: 6px 8px; background: var(--surface); color: inherit; border: 1px solid var(--edge); border-radius: 8px; }
 @media (max-width: 700px) { .memoryUse { margin-inline-start: 0; width: 100%; } .memoryUse select { flex: 1; min-height: 44px; } }
 .memorySummary h4{margin:.75rem 0 .25rem}
+
+.memoryViews { display: flex; gap: 6px; margin-block: 10px; }
+.memoryViews button { flex: 1; min-height: 44px; }
+.memoryViews button[aria-pressed=true], .memoryFact button[aria-pressed=true] { border-color: var(--gold); color: var(--gold); background: color-mix(in srgb, var(--gold) 9%, transparent); }
+.memoryScreen .memoryTags { color: var(--gold); }
+.memoryFacts h3 { margin: 18px 0 4px; }
+.memoryFacts ul, .memoryEnded ul { list-style: none; margin: 0; padding: 0; }
+.memoryFact, .memoryEnded li { border-top: 1px solid var(--edge); padding-block: 12px; }
+.memoryFact h4 { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.memoryFact p, .memoryEnded p { margin: 6px 0; overflow-wrap: anywhere; }
+.memoryFact p:empty { display: none; }
+.memoryFact .memoryText { color: inherit; }
+.memoryFactSource button { min-height: 0; padding: 6px 2px; border: 0; background: none; color: var(--gold); text-decoration: underline; }
+.memoryFact summary, .memoryEnded summary { width: fit-content; padding-block: 10px; cursor: pointer; }
+.memoryFact .memoryActions { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 6px; }
+.memoryFact .memoryActions button, .memoryFact .notice button, .memoryEnded button { min-height: 44px; padding-inline: 14px; }
+.memoryFact .notice { display: block; margin-block: 8px; }
+.memoryFact .notice button { color: inherit; }
+.memoryFactForm label { display: grid; gap: 4px; margin-block: 10px; }
+.memoryFactForm :is(input, textarea) { width: 100%; min-width: 0; color: inherit; }
+.memoryFactForm textarea { min-height: 96px; }
+.memoryEnded { margin-top: 18px; }

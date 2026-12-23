@@ -1,9 +1,9 @@
-import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,pathTo,validFacts,type FactChange,type FactKind,type Message,type RangeFacts,type Revision,type State,type StoryFact} from '@tavern/core'
+import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,pathTo,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type Revision,type State,type StoryFact} from '@tavern/core'
 import {fold,stems} from './passages.ts'
 import {contentUnits,parseSummary,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
 
 const factsOf=(state:State,story:string)=>Object.values(state.memories)
-  .filter((row):row is RangeFacts=>row.version===3&&row.story===story)
+  .filter((row):row is RangeFacts=>row.version===3&&row.kind==='facts'&&row.story===story)
 
 /** The records that apply to this history, oldest first. Unlike summaries they may have gaps: older messages can lack them. */
 function applying(state:State,story:string,history:readonly Pick<Revision,'id'>[]):RangeFacts[]{
@@ -18,14 +18,51 @@ function applying(state:State,story:string,history:readonly Pick<Revision,'id'>[
   }
   return found
 }
-/** The facts of the story at the end of this history. */
-export function factsAt(state:State,story:string,history:readonly Pick<Revision,'id'>[]):StoryFact[]{
-  const facts=new Map<string,StoryFact>()
+/** A fact as it counts now, with what the owner decided about it. */
+export type FactRow={fact:StoryFact
+  /** The message of the AI's latest change. A choice made on an older one is out of date. */
+  seen:string
+  owner:boolean;pinned:boolean;ended:boolean
+  /** What the AI wrote after the owner's text: another text, or that it is over. */
+  proposal?:StoryFact|'ended'}
+/** Every fact at the end of this history, also those the owner ended. */
+export function factRows(state:State,story:string,history:readonly Pick<Revision,'id'>[]):FactRow[]{
+  const written=new Map<string,{fact:StoryFact;live:boolean;seen:string}>()
   for(const row of applying(state,story,history))for(const change of row.changes){
-    if('end' in change)facts.delete(change.end)
-    else facts.set(change.set.id,change.set)
+    const id='end' in change?change.end:change.set.id,old=written.get(id)
+    if('set' in change)written.set(id,{fact:change.set,live:true,seen:change.set.source})
+    else if(old)written.set(id,{...old,live:false,seen:row.sources.at(-1)!})
   }
-  return [...facts.values()]
+  const path=new Set(history.map(row=>row.id)),choices=new Map<string,OwnerFact[]>()
+  if(written.size)for(const row of Object.values(state.memories))if(row.version===3&&row.kind==='fact-choice'&&row.story===story&&path.has(row.sources[0]!))
+    choices.set(row.fact,[...choices.get(row.fact)??[],row])
+  return [...written].flatMap(([id,{fact,live,seen}])=>{
+    const own=(choices.get(id)??[]).sort((a,b)=>b.created-a.created),pick=(...kinds:FactChoice[])=>own.find(row=>typeof row.choice==='string'&&kinds.includes(row.choice))
+    const text=own.find(row=>typeof row.choice==='object'||row.choice==='release'),mine=typeof text?.choice==='object'?text.choice:undefined
+    if(!live&&!mine)return []
+    const proposal=!mine||text!.sources[0]===seen?undefined:live?fact:'ended' as const
+    return [{fact:mine?{id,kind:fact.kind,...mine,source:text!.sources[0]!}:fact,seen,owner:!!mine,pinned:pick('pin','unpin')?.choice==='pin',
+      ended:pick('end','restore')?.choice==='end',...(proposal?{proposal}:{})}]
+  })
+}
+/** The facts of the story at the end of this history. */
+export const factsAt=(state:State,story:string,history:readonly Pick<Revision,'id'>[]):StoryFact[]=>
+  factRows(state,story,history).filter(row=>!row.ended).map(row=>row.fact)
+/** Saves what the owner decided about a fact on screen; `seen` says which version that was. */
+export function chooseFact(state:State,branch:string,{id,fact,seen,choice}:{id:string;fact:string;seen:string;choice:FactChoice},at:number):'published'|'stale'{
+  const target=Object.hasOwn(state.branches,branch)?state.branches[branch]:undefined
+  ensure(target,'unknown-branch')
+  if(!state.sessionConfigurations[state.sessions[target.story]?.configuration??'']?.automaticMemory)return 'stale'
+  const history=pathTo(state,target.head).slice(1),old=factRows(state,target.story,history).find(row=>row.fact.id===fact)
+  if(!old||old.seen!==seen)return 'stale'
+  const own=Object.values(state.memories).filter((row):row is OwnerFact=>row.version===3&&row.kind==='fact-choice'&&row.story===target.story)
+  // A pin holds from where the fact begins, so that going back a little does not lose it.
+  const born=applying(state,target.story,history).flatMap(row=>row.changes).find(change=>'set' in change&&change.set.id===fact) as {set:StoryFact}|undefined
+  const row:OwnerFact={id,version:3,kind:'fact-choice',story:target.story,sources:[choice==='pin'||choice==='unpin'?born!.set.source:seen],fact,choice,
+    created:own.reduce((latest,other)=>Math.max(latest,other.created+1),at)}
+  ensure(!Object.hasOwn(state.memories,id)&&validOwnerFact(state,row),'invalid-facts')
+  state.memories[id]=row
+  return 'published'
 }
 /** The changes that turn one list of facts into another. */
 export function changedFacts(before:readonly StoryFact[],after:readonly StoryFact[]):FactChange[]{
