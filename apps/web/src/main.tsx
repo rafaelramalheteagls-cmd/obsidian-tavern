@@ -1,6 +1,7 @@
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
+import {messageTextLimit} from '@tavern/contracts'
 import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
@@ -1493,7 +1494,7 @@ function App(){
         if(navigate('chat'))await change(branch)
         requestAnimationFrame(()=>input.current?.focus())
       }}/>}
-    {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={8000} onChange={e=>setEdit({...edit,text:e.target.value})}/>
+    {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
       <div className="end"><button onClick={close}>{t.cancel}</button><button className="primary" disabled={!edit.text.trim()} onClick={()=>void action('edit',edit.target,edit.text)}>{t.save}</button></div>
     </Modal>}
     {dialog==='raw'&&<Modal title={tr('Raw Response','Resposta bruta')} close={close}>

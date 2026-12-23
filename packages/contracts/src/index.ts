@@ -45,8 +45,10 @@ export const locale = z.enum(['en', 'pt-BR'])
 
 export const pair = z.strictObject({ code: z.string().length(48) })
 export const createChat = z.strictObject({key:id,title:z.string().trim().min(1).max(120),sample:z.literal(true).optional(),presetFree:z.literal(true).optional()})
+/** The longest saved message, and so the longest an edit can be. Drafts are shorter. */
+export const messageTextLimit=32_000
 export const action = z.strictObject({
-  key:id, guard, op:z.enum(['select','fork','rollback','edit','repair-nexus']), target:id, text:z.string().max(8000).default('')
+  key:id, guard, op:z.enum(['select','fork','rollback','edit','repair-nexus']), target:id, text:z.string().max(messageTextLimit).default('')
 })
 export const start = z.strictObject({
   key:z.uuid(), guard, mode:z.enum(['normal','alternative','regenerate','continue','impersonate']),
@@ -63,7 +65,9 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   authorNote?:AuthorNote
   group?:GroupView
   guard:z.infer<typeof guard>; coins:number
-  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;panelEligible?:true;omp?:OmpContract;
+  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;panelEligible?:true;
+    /** Edited by the owner or imported: `omp` only says how to draw it, the model did not report it. */
+    adopted?:true;omp?:OmpContract;
     repair?:{automatic:boolean;originalText:string}}[]
   alternatives:string[]
   candidate?:{attempt:string;text:string;partial:boolean;profile:string;speaker?:string;omp?:OmpContract}

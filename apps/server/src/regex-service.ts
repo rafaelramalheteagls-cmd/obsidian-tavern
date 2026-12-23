@@ -128,7 +128,8 @@ export async function runDisplay(request:Request,sandbox:RegexSandbox):Promise<D
     (placement!==1&&placement!==2)||(operation!=='display'&&operation!=='edit')||
     !Number.isInteger(deadlineMs)||deadlineMs<1||deadlineMs>limits.deadlineMs)return fail('invalid-request')
   if(signal?.aborted)return fail('cancelled')
-  if(input.length>limits.input||definitions.length>(v2?expanded:limits).scripts)return fail('budget-exceeded')
+  const allowed=v2?expanded:limits
+  if(input.length>allowed.input||definitions.length>allowed.scripts)return fail('budget-exceeded')
 
   const rules:Work['rules']=[],trace:Decision[]=[],eligible:Decision[]=[]
   const seen=new Set<string>()

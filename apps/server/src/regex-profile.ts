@@ -4,7 +4,8 @@ export const limits=Object.freeze({
   scripts:32,input:16384,pattern:512,replacement:2048,output:16384,totalOutput:65536,
   matches:1024,tokens:64,groups:16,pending:3,deadlineMs:2000
 })
-export const expanded=Object.freeze({...limits,scripts:256,pattern:4608,replacement:11264,
+// The input is the longest message a chat can hold.
+export const expanded=Object.freeze({...limits,input:32000,scripts:256,pattern:4608,replacement:11264,
   output:131072,totalOutput:8388608,patterns:65536,replacements:262144,scan:12582912,
   trimWork:1048576,requestBytes:786432,replyBytes:819200})
 export type Context={placement:1|2;depth:number;operation:'display'|'edit'}

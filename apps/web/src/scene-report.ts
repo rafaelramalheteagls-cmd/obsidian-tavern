@@ -14,7 +14,7 @@ export const sceneScan={rows:512,units:ompLimits.bytes*4}
 
 function readReport(message:Message):SceneGroup[]|Absence{
   const {text,omp}=message
-  if(!omp)return 'unbound'
+  if(!omp||message.adopted)return 'unbound'
   const parsed=parseOmp(text,omp)
   if(parsed.structure!=='valid')return parsed.structure
   if(parsed.diagnostics.length)return 'invalid'
@@ -62,7 +62,7 @@ export function sceneReport(view:Pick<View,'guard'|'history'>,prefs:Pick<Workspa
     if(history.length-index>sceneScan.rows)return {limited:true,reason}
     const row=history[index]!
     if(row.role!=='assistant')continue
-    if(row.omp)units+=row.text.length
+    if(row.omp&&!row.adopted)units+=row.text.length
     if(units>sceneScan.units)return {limited:true,reason}
     const result=readReport(row)
     if(typeof result==='string'){

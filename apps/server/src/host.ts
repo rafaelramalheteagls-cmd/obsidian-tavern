@@ -470,7 +470,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     }
     return {branch:item.branch}
   })
-  routes.post('/action',async req=>{
+  routes.post('/action',{bodyLimit:256*1024},async req=>{
     const cmd=action.parse(req.body)
     if(cmd.op==='repair-nexus')ensure(!active.size&&!cmd.text,'invalid-request')
     const result=app.execute(req.session().owner,cmd.op==='edit'?{...cmd,op:'edit'}:{...cmd,op:cmd.op})

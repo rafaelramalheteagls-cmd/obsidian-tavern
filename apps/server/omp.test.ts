@@ -10,6 +10,7 @@ import {prepareGeneration,requireDispatchable} from './src/prepare-generation.ts
 import {generate} from './src/generation.ts'
 import {historicalOmp,ompSource} from './src/omp-history.ts'
 import {displayEligible} from './src/local-display.ts'
+import {chatView} from './src/chat-view.ts'
 import {InspectorHistory} from './src/inspector.ts'
 
 function harness(autoRepair=()=>false){
@@ -119,14 +120,42 @@ test('repairs only unambiguous Nexus wrappers while preserving the original revi
   expect(parseOmp(tip.text,contract).structure).toBe('valid')
   expect(after.revisions[original.id]?.text).toBe(raw)
   expect(ompSource(after,tip)?.id).toBe(initial.id)
-  // The repair moved wrappers only, so the preset may draw it like the reply it came from. An owner's edit is not a reply.
+  // The repair moved wrappers only, so the preset may draw it like the reply it came from. An owner's edit is drawn too.
   expect(displayEligible(after,tip)).toBe(true)
   expect(displayEligible(after,{...tip,derived:null})).toBe(false)
   expect(displayEligible(after,{...tip,derived:tip.id})).toBe(false)
-  expect(displayEligible(after,{...original,kind:'edit'})).toBe(false)
+  expect(displayEligible(after,{...original,kind:'edit'})).toBe(true)
   expect(app.view(branch).coins).toBe(10)
   expect(calls()).toBe(1)
   expect(()=>app.execute('owner',{op:'repair-nexus',key:'second-repair',guard,target:original.id})).toThrow('stale')
+})
+
+test('an edited reply keeps the look of its reply and an imported one takes the chat preset, without repair or continuation evidence',async()=>{
+  const {app,repo,branch,prepare,run}=harness()
+  await run(prepare('source','normal'),completeOmp)
+  const before=chatView(app,repo,branch,'owner').history.at(-1)!
+  const edit=(text:string,key:string)=>app.execute('owner',{op:'edit',key,guard:app.view(branch).guard,target:app.view(branch).guard.head,text})
+  edit(completeOmp.replace(prose,'A longer look at the quay.'),'first-edit')
+  edit(completeOmp.replace(prose,'The last look at the quay.'),'second-edit')
+  const edited=chatView(app,repo,branch,'owner')
+  expect(edited.history.at(-1)).toMatchObject({panelEligible:true,adopted:true,omp:before.omp})
+  expect(edited.repairNexus).toBeUndefined()
+  edit('No trackers here.','plain-edit')
+  expect(chatView(app,repo,branch,'owner').history.at(-1)!.omp).toBeUndefined()
+
+  const other=app.execute('owner',{op:'create',key:'imported-story',title:'Imported quay'})
+  app.execute('owner',{op:'import',key:'bring',guard:app.view(other).guard,turns:[
+    {role:'user',texts:['Look around.'],selected:0,at:1},{role:'assistant',texts:['Plain.',completeOmp],selected:1,at:2}]})
+  expect(chatView(app,repo,other,'owner').history.at(-1)!.omp).toBeUndefined()
+  const library=new PresetLibrary(repo),binding=app.view(branch).configuration!.preset!
+  library.bindSession(other,app.view(other).configuration!.id,binding)
+  const imported=chatView(app,repo,other,'owner')
+  expect(imported.history.at(-1)).toMatchObject({panelEligible:true,adopted:true,omp:{revision:binding.revision,mode:'fresh'}})
+  expect(imported.repairNexus).toBeUndefined()
+  // A reply still tied to a generation needs the accepted, completed one.
+  const reply=repo.read().revisions[imported.guard.head]!
+  expect(displayEligible(repo.read(),reply)).toBe(true)
+  expect(displayEligible(repo.read(),{...reply,attempt:'missing'})).toBe(false)
 })
 
 test('explicit tracker completion validates only the missing structure and retains the accepted reply on rejection',async()=>{

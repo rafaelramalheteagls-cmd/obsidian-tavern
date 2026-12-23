@@ -15,15 +15,21 @@ function same(a:Scope,b:Scope){
     a.preset===b.preset&&a.revision===b.revision&&a.profile===b.profile
 }
 
+/** Only a chat import writes a reply that no generation produced. */
+export function importedReply(source:Revision){
+  return source.role==='assistant'&&source.attempt===null&&(source.kind==='normal'||source.kind==='alternative')
+}
+/** Finished messages of the chat, as in SillyTavern: sent, received, edited by the owner or imported. */
 export function displayEligible(state:State,source:Revision):boolean{
-  if(source.role==='user')return source.kind==='send'
+  if(source.role==='user')return source.kind==='send'||source.kind==='edit'
+  if(source.role==='assistant'&&(source.kind==='edit'||importedReply(source)))return true
   // A local tracker repair only moves wrappers of the reply it came from.
   if(source.kind==='repair-nexus'){
     const origin=source.derived&&state.revisions[source.derived]
     return !!origin&&origin.kind!=='repair-nexus'&&displayEligible(state,origin)
   }
   const attempt=source.attempt&&state.attempts[source.attempt]
-  return source.role==='assistant'&&source.kind!=='edit'&&
+  return source.role==='assistant'&&
     !!attempt&&attempt.status==='accepted'&&attempt.reason==='stop'&&state.candidates[attempt.id]?.revision===source.id
 }
 
