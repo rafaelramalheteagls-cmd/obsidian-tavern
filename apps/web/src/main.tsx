@@ -560,12 +560,16 @@ function App(){
     const escape=(event:KeyboardEvent)=>{
       if(event.key==='Escape'&&!event.isComposing&&!document.querySelector('dialog[open]')&&(menu||detailsDrawer))closeDrawer()
     }
+    // The Android Back button (apps/android/src/back.ts); preventDefault says a drawer was open.
+    const back=(event:Event)=>{if(menu||detailsDrawer){event.preventDefault();closeDrawer()}}
     const width=matchMedia('(max-width: 900px)')
     const closeOnDesktop=()=>{if(mode==='studio'&&!width.matches){setMenu(false);setDetailsDrawer(false)}}
     window.addEventListener('keydown',escape)
+    window.addEventListener('tavernback',back)
     width.addEventListener('change',closeOnDesktop)
     return()=>{
       window.removeEventListener('keydown',escape)
+      window.removeEventListener('tavernback',back)
       width.removeEventListener('change',closeOnDesktop)
     }
   },[menu,detailsDrawer,mode])

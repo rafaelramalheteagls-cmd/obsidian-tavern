@@ -11,5 +11,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TavernNativePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        if (bridge != null) {
+            getOnBackPressedDispatcher().addCallback(this, new PageBack(bridge.getWebView(), getOnBackPressedDispatcher()));
+        }
     }
 }
