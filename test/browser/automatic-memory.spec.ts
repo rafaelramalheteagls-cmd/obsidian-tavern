@@ -203,6 +203,7 @@ for(const [form,locale] of [['desktop','en'],['mobile','pt-BR']] as const)test(`
     await expect(screen.getByRole('heading',{level:3})).toHaveText([t('Secrets (1)','Segredos (1)'),t('Promises and debts (1)','Promessas e dívidas (1)'),t('Objects (1)','Objetos (1)')])
     await expect(item('hidden door')).toContainText(t('Known by: Mira, Ari','Quem sabe: Mira, Ari'))
     await expect(screen).toContainText(t('1 fact needs a look','1 fato precisa de atenção'))
+    await expect(screen).toContainText(t('go to the AI with each message','vão para a IA a cada mensagem'))
     await capture('list')
     await item('debt to Zoltan').getByRole('button',{name:t('It is right','Está certo')}).click()
     await expect(item('debt to Zoltan')).toContainText(t('Reviewed by you','Revisado por você'))

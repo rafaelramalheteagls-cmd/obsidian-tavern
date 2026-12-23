@@ -5,7 +5,7 @@ import {macroRuntime,type MacroEvent,type MacroIdentity} from './macros.ts'
 import {ompContract,sameOmpShape} from './omp-contract.ts'
 import {allocateBudget,budgetDiagnostic,exceedsMessageLimit,requestMessageLimit,historyBudgetUnits,type BudgetUnit} from './budget.ts'
 import {withOriginal} from './examples.ts'
-import {automaticMemoryId,passagesId,manualMemoryId,manualMemoryMessage,type AutomaticMemoryInput,type ManualMemoryInput} from './manual-memory.ts'
+import {automaticMemoryId,recalled,manualMemoryId,manualMemoryMessage,type AutomaticMemoryInput,type ManualMemoryInput} from './manual-memory.ts'
 
 export const contextSlots=['worldInfoBefore','personaDescription','charDescription','charPersonality','scenario',
   'worldInfoAfter','dialogueExamples','chatHistory'] as const
@@ -291,8 +291,8 @@ export function compileBound(request:Request):BoundResult {
   }
   const summary=request.automaticMemory
   const summaryAt=summary&&(summary.reason==='included'&&summary.leading?0:Math.min(summary.after,history.length))
-  const passages=summary?.reason==='included'?summary.passages:undefined
-  const passagesAt=!passages?-1:summary?.reason==='included'&&summary.leading?summaryAt:history.at(-1)?.role==='user'?history.length-1:history.length
+  const old=recalled(summary)
+  const oldAt=summary?.reason==='included'&&summary.leading?summaryAt:history.at(-1)?.role==='user'?history.length-1:history.length
   function emitMemory(name:string,reason:string,message?:Message){
     let id=name
     while(definitions.has(id))id+='/context'
@@ -319,7 +319,7 @@ export function compileBound(request:Request):BoundResult {
     let next=0
     for(let index=0;index<=n;index++){
       if(summary&&index===summaryAt)emitMemory(automaticMemoryId,summary.reason,summary.reason==='included'?summary.message:undefined)
-      if(passages&&index===passagesAt)emitMemory(passagesId,'included',passages)
+      if(index===oldAt)for(const [id,message] of old)emitMemory(id,'included',message)
       while(depth[next]?.boundary===index){const entry=depth[next++]!;emit(entry.line,entry.message)}
       // A prompt rule can empty a message. Its slot still counts for depth, as in SillyTavern.
       if(index<history.length&&history[index]!.content)emit(anchor,history[index]!,historyUnits[index]!)

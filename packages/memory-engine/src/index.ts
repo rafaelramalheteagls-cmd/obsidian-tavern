@@ -22,7 +22,7 @@ export function publishEvidence(s: State, jobId: string, evidence: Omit<Evidence
 }
 
 export {chapterRange,chapterRequest,typicalSummary,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine,type SummaryRange} from './writing.ts'
-export {changedFacts,chooseFact,factRows,factsAt,factsRequest,publishFacts,readFactsReply,readReview,reviewFacts,reviewRequest,selectFacts,type FactRow} from './facts.ts'
+export {changedFacts,chooseFact,factRows,factsForReply,factsAt,factsRequest,publishFacts,readFactsReply,readReview,reviewFacts,reviewRequest,selectFacts,type FactRow} from './facts.ts'
 export {findPassages,type Passage} from './passages.ts'
 export {chapterParts,coveringSummaries,publishSummary,reviseSummary,verbatimTurns} from './summaries.ts'
 export {normalizeShadow,shadowSignals} from './shadow.ts'

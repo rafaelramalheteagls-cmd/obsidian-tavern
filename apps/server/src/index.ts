@@ -255,11 +255,11 @@ export class Narrative {
       return chooseFact(s,branch,{...choice,id:crypto.randomUUID()},this.clock())
     })
   }
-  /** The summaries that stand for the oldest messages of this history. Drafting for the user and tracker repairs do without. */
+  /** The summaries that stand for the oldest messages of this history, and the facts beside them. Drafting for the user and tracker repairs do without. */
   summaries(state:State,configuration:SessionConfiguration|undefined,history:readonly Pick<Revision,'id'|'role'>[],mode:Mode='normal',repair=false){
     const automaticMemory=configuration?.automaticMemory&&mode!=='impersonate'&&!repair?
       coveringSummaries(state,configuration.session,history):[]
-    return automaticMemory.length?{automaticMemory}:{}
+    return automaticMemory.length?{automaticMemory,facts:factRows(state,configuration!.session,history)}:{}
   }
   allowedCardRegex(configuration?:SessionConfiguration){
     const card=cardRegex(this.repo,configuration)

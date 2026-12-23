@@ -77,7 +77,7 @@ export default function MemoryFacts({branch,enabled,blocked,version,t,setChanged
       </div>:<>
         <p className="memoryText">{row.text}</p>
         <p className="memoryFactSource">{known(row.knows)} · <button type="button" className="link" onClick={()=>openMessage(row.source)}>{t('Message','Mensagem')} {row.message}</button></p>
-        {row.unsure&&<div className="notice"><p>{t('This has a name or number that is not in the messages it came from. Is it right?','Aqui há um nome ou número que não está nas mensagens de origem. Está certo?')}</p>
+        {row.unsure&&<div className="notice"><p>{t('This has a name or number that is not in the messages it came from. Is it right? The AI does not get it until you confirm or edit it.','Aqui há um nome ou número que não está nas mensagens de origem. Está certo? A IA só o recebe depois que você confirmar ou editar.')}</p>
           <button type="button" className="outline" disabled={locked||!!draft} onClick={()=>void choose(row,own(row),saved)}>{t('It is right','Está certo')}</button></div>}
         {proposal&&<div className="notice"><p>{proposal==='ended'?t('The AI thinks this is over.','A IA acha que isto já acabou.'):t('The AI suggests: ','A IA sugere: ')+proposal.text+' ('+known(proposal.knows)+')'}</p>
           <div className="memoryActions">
@@ -95,7 +95,7 @@ export default function MemoryFacts({branch,enabled,blocked,version,t,setChanged
   return <>
     <p>{t('Things that can matter much later, kept apart from the summaries. The AI fills this list with each new summary; check it, because it can be wrong or out of date.',
       'Coisas que podem importar bem mais tarde, guardadas à parte dos resumos. A IA preenche esta lista a cada resumo novo; confira, porque ela pode errar ou ficar desatualizada.')}
-      {' '+t('For now the list is only for you: it is not sent with your messages.','Por enquanto a lista é só para você: ela não vai junto com as suas mensagens.')}
+      {' '+t('Once there are summaries, the facts that fit go to the AI with each message: pinned ones first, then those closest to the scene.','Quando há resumos, os fatos que couberem vão para a IA a cada mensagem: primeiro os fixados, depois os mais ligados à cena.')}
       {!enabled&&' '+t('Turn memory on to make changes.','Ligue a memória para fazer mudanças.')}</p>
     {!!doubtful&&<p className="memoryTags">{doubtful===1?t('1 fact needs a look','1 fato precisa de atenção'):t('# facts need a look','# fatos precisam de atenção').replace('#',String(doubtful))}</p>}
     {!rows&&!note&&<p role="status">{t('Loading…','Carregando…')}</p>}

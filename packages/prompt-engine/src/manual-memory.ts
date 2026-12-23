@@ -21,12 +21,19 @@ export const automaticMemoryId='context/automatic-memory'
  * `off`: the owner keeps every one of them from the model, and their messages stay out too.
  * `leading` places the summary ahead of the opening, for models that take instructions only before the conversation.
  *
- * `passages` are exact parts of old messages. They change with every message, so they go right before the newest one:
+ * `facts` are notes on what still matters, and `passages` exact parts of old messages. They change with every message, so they go right before the newest one:
  * ahead of the conversation they would make the provider read all of it again.
  */
-export type AutomaticMemoryInput={reason:'included';message:Message;leading:boolean;passages?:Message}|{reason:'budget'|'off'}
+export type AutomaticMemoryInput={reason:'included';message:Message;leading:boolean;facts?:Message;passages?:Message}|{reason:'budget'|'off'}
+export const factsId='context/story-facts'
+export const factsMessage=(texts:readonly string[])=>
+  delimited('Facts noted earlier in this story, oldest first, each with the message where it was noted. They may no longer hold: where later events or messages say otherwise, follow those. '+
+    'Where a fact says who knows it, the other characters do not know it and must not act as if they did until they learn it in the story.',texts.join('\n'))
 export const passagesId='context/old-passages'
 export const passagesMessage=(texts:readonly string[])=>
   delimited('Exact passages from much older messages of this story that share words with the newest message, oldest first. Use them only for details. They may no longer hold: where the summary or later messages say otherwise, follow those.',texts.join('\n\n'))
+/** What goes right before the newest message, in order. */
+export const recalled=(summary:AutomaticMemoryInput|undefined):[string,Message][]=>summary?.reason!=='included'?[]:
+  [...(summary.facts?[[factsId,summary.facts] as [string,Message]]:[]),...(summary.passages?[[passagesId,summary.passages] as [string,Message]]:[])]
 export const automaticMemoryMessage=(texts:readonly string[])=>
   delimited('Summary of earlier events in this story, oldest first. They happened after the opening message and before the messages that follow.',texts.join('\n\n'))

@@ -1,7 +1,7 @@
 import {compareDepth,loreRank,noteRank,type DepthRank} from './depth-order.ts'
 import { ensure, fallback, type TokenEstimator, type Mode, type Message, type Revision } from '@tavern/core'
 import {assessBudget,exceedsMessageLimit,requestMessageUnits} from './budget.ts'
-import {automaticMemoryId,passagesId,manualMemoryId,manualMemoryMessage,type AutomaticMemoryInput,type ManualMemoryInput} from './manual-memory.ts'
+import {automaticMemoryId,recalled,manualMemoryId,manualMemoryMessage,type AutomaticMemoryInput,type ManualMemoryInput} from './manual-memory.ts'
 
 export type Block = {
   id:string; template:string; role:Message['role']; place:'before'|'depth'|'tail'
@@ -121,12 +121,12 @@ function compileLegacy(r:Request) {
   if(summary?.reason==='included'){
     add({role:summary.message.role,content:summary.message.content,id:automaticMemoryId,place:'before',index:r.order.length,depth:0,order:0,priority:0,required:true})
     if(summary.leading)units.unshift(units.pop()!)
-    if(summary.passages){
-      const newest=!r.prefix&&r.history.at(-1)?.role==='user'
-      add({role:summary.passages.role,content:summary.passages.content,id:passagesId,place:summary.leading?'before':'depth',
-        index:r.order.length+1,depth:Number(newest),order:0,priority:0,required:true})
-      if(summary.leading)units.splice(1,0,units.pop()!)
-    }
+    const newest=!r.prefix&&r.history.at(-1)?.role==='user'
+    recalled(summary).forEach(([id,message],index)=>{
+      add({role:message.role,content:message.content,id,place:summary.leading?'before':'depth',
+        index:r.order.length+1+index,depth:Number(newest),order:0,priority:0,required:true})
+      if(summary.leading)units.splice(1+index,0,units.pop()!)
+    })
   }
   else if(summary)trace.set(automaticMemoryId,{id:automaticMemoryId,reason:summary.reason,cost:0,position:null,depth:null})
 
@@ -173,7 +173,7 @@ function compileLegacy(r:Request) {
 }
 
 
-export {automaticMemoryId,automaticMemoryMessage,passagesId,passagesMessage,type AutomaticMemoryInput} from './manual-memory.ts'
+export {automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,type AutomaticMemoryInput} from './manual-memory.ts'
 export {resolvePresetPlan} from './preset-plan.ts'
 export {unsupportedTemplates} from './import-check.ts'
 export {ompContract,sameOmpShape} from './omp-contract.ts'

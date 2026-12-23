@@ -136,9 +136,11 @@ test('facts are saved with each summary, reviewed, and follow the branch',async(
     expect(h.reviews[0]!.messages[1]!.content).toContain('Part 1.')
     expect(h.facts().map(row=>row.text)).toEqual(['Mira moved the copper key to the clock.','Mira found a door.'])
     expect(h.facts()[1]).toMatchObject({knows:['Mira'],source:h.app.view(h.branch).history[1]!.id})
-    // The facts never reach the roleplay itself.
+    // The next reply gets them, as notes with their message and who knows them.
     await h.send('More.')
-    expect(JSON.stringify(h.replies.at(-1))).not.toContain('hidden door')
+    const sent=JSON.stringify(h.replies.at(-1))
+    expect(sent).toContain('[message 2] Mira found a door. (known by: Mira)')
+    expect(sent).toMatch(/\[message \d+\] Mira moved the copper key to the clock\.\\n/)
     // Going back before a passage takes its changes back.
     const first=h.records().find(row=>row.changes.length===2)!,history=h.app.view(h.branch).history
     expect(factsAt(h.repo.read(),first.story,history.slice(0,first.sources.length)).map(row=>row.text)).toEqual(['Mira has the copper key.','Mira found a door.'])

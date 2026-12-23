@@ -2,8 +2,8 @@ import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
-import {findPassages} from '@tavern/memory-engine'
-import { automaticMemoryId,automaticMemoryMessage,passagesId,passagesMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import {factsForReply,findPassages} from '@tavern/memory-engine'
+import { automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,uncovered,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
@@ -15,6 +15,26 @@ export const summaryShare=.25
 
 /** Exact passages of old messages take little: they add a detail to the summaries, never a second history. */
 const passageShare=.05,passageCount=3
+
+/** Facts are single sentences. This is room for dozens of them, and a longer list gives way in the order of `factsForReply`. */
+const factShare=.08,sceneMessages=4
+
+/** What still matters from the whole story, also from summaries that no longer fit. The owner's `never` holds for these too. */
+function withFacts(context:Context,summary:AutomaticMemoryInput,limit:number,estimator:TokenEstimator):AutomaticMemoryInput{
+  if(summary.reason!=='included'||!context.facts?.length)return summary
+  const places=new Map(context.history.map((row,index)=>[row.id,index+1])),place=(source:string)=>places.get(source)??0
+  const hidden=new Set(context.automaticMemory!.flatMap(row=>row.use==='never'?row.sources:[]))
+  const ranked=factsForReply(context.facts.filter(row=>!hidden.has(row.fact.source)),context.history.slice(-sceneMessages).map(row=>row.text).join('\n'),place)
+  const message=(count:number)=>factsMessage(ranked.slice(0,count).sort((a,b)=>place(a.source)-place(b.source))
+    .map(({text,knows,source})=>'[message '+place(source)+'] '+text+(knows==='*'?'':' (known by: '+knows.join(', ')+')')))
+  let least=0
+  for(let most=ranked.length;least<most;){
+    const count=Math.ceil((least+most)/2),facts=message(count)
+    if(facts.content.length<=requestMessageUnits&&estimator.message(facts)<=limit*factShare)least=count
+    else most=count-1
+  }
+  return least?{...summary,facts:message(least)}:summary
+}
 
 /** Passages of the messages that summaries stand for, found by the words of the newest message. The owner's `never` holds for them too. */
 function withPassages(context:Context,summary:AutomaticMemoryInput,limit:number,estimator:TokenEstimator):AutomaticMemoryInput{
@@ -57,10 +77,12 @@ export function plan(context:Context, contextLimit=8192,output=512,estimator=fal
   const limit=Math.min((settings?.contextLimit??contextLimit)-(settings?.output??output)-(settings?.margin??128)-(config?.reasoning??0),
     settings?.inputCeiling??Infinity)
   const summary=summaryBlock(context,limit,settings?.estimator??estimator,config?.projection.system==='leading-only')
-  const recalled=withPassages(context,summary,limit,settings?.estimator??estimator)
-  if(recalled!==summary){
-    const detailed=planWith(context,contextLimit,output,estimator,settings,recalled)
-    if(detailed.dispatchEligible)return detailed
+  const facts=withFacts(context,summary,limit,settings?.estimator??estimator)
+  const passages=withPassages(context,facts,limit,settings?.estimator??estimator)
+  // Details give way first, passages before facts.
+  for(const detailed of new Set([passages,facts]))if(detailed!==summary){
+    const result=planWith(context,contextLimit,output,estimator,settings,detailed)
+    if(result.dispatchEligible)return result
   }
   const result=planWith(context,contextLimit,output,estimator,settings,summary)
   if(summary.reason==='budget'||result.dispatchEligible)return result
@@ -199,7 +221,7 @@ function planWith(context:Context,contextLimit:number,output:number,estimator:To
       if(id==='locked-prefix')return {id,category:'history',locked:true}
       if(id===authorNoteId)return {id,category:'modules'}
       if(id==='identity')return {id,category:'character'}
-      if(id==='world'||id===manualMemoryId||id===automaticMemoryId||id===passagesId||id.startsWith('memory/'))return {id,category:'state'}
+      if(id==='world'||id===manualMemoryId||id===automaticMemoryId||id===factsId||id===passagesId||id.startsWith('memory/'))return {id,category:'state'}
       if(id.startsWith('lore/'))return {id,category:'lorebook',optional:'lorebook'}
       if(id.startsWith('persona/'))return {id,category:'persona'}
       if(id.startsWith('card/')||id==='session/opening')return {id,category:'character',
