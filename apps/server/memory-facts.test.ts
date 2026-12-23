@@ -262,6 +262,107 @@ test('the owner corrects, pins, ends and restores facts, and the AI only suggest
   }finally{await h.close()}
 },40000)
 
+/** Facts of an old passage stay in the library, including while its summary is off. */
+async function visibilityChat(){
+  const h=await setup(2048,true),{app,branch}=h,ids=app.view(branch).history.map(row=>row.id)
+  await h.toggle(true)
+  const part=(from:number,to:number,changes?:RangeFacts['changes'])=>{
+    const id=randomUUID()
+    expect(app.summarize(branch,{id,sources:ids.slice(from,to),text:'Part '+from+'.',origin:'model'},
+      changes?{id:randomUUID(),changes}:undefined)).toBe('published')
+    return id
+  }
+  const secret=fact('lantern','private lantern','The lantern is aquamarine.',{kind:'secret',knows:['Livia'],source:ids[1]!})
+  let first:string=part(0,4,[{set:secret}])
+  const toggleFirst=async(use:'auto'|'never')=>{
+    const response=await h.api('sessions/automatic-memory/summary',{branch,summary:first,text:'Part 0.',use})
+    expect(response.status).toBe(200)
+    first=(await response.json() as {id:string}[])[0]!.id
+  }
+  part(4,8,[{set:fact('map','harbor map','The map is blue.',{source:ids[5]!})},
+    {set:fact('key','silver key','Ari has the key.',{source:ids[7]!})}])
+  h.answers.summary=res=>h.say(res,'SUMMARY:\nThey talked.\n\nFACTS:\nKEEP | F1\nKEEP | F2')
+  return {...h,ids,part,secret,toggleFirst}
+}
+
+test.each(['automatic','search'])('an off summary keeps its facts out of %s requests and reviews until restored',async mode=>{
+  const h=await visibilityChat()
+  try{
+    if(mode==='search'){
+      h.part(8,40)
+      h.part(40,60,[{set:fact('ring','old ring','Ari found a ring.',{source:h.ids[43]!})}])
+    }
+    await h.toggleFirst('never')
+    await h.send()
+    if(mode==='search'){
+      const look=async()=>await (await h.api('sessions/automatic-memory/'+h.branch+'/search')).json() as MemoryFactSearch
+      const {requests}=await look()
+      expect((await h.api('sessions/automatic-memory/search',{branch:h.branch,requests})).status).toBe(200)
+      await expect.poll(async()=>(await look()).state,{timeout:15000}).toBe('idle')
+      expect(JSON.stringify(h.reviews)).toContain('Part 40.')
+      expect(h.summaries.length+h.reviews.length).toBeLessThanOrEqual(requests)
+    }else await expect.poll(async()=>(await h.status()).state,{timeout:15000}).toBe('idle')
+    for(const requests of [h.replies,h.summaries,h.reviews]){
+      expect(requests.length).toBeGreaterThan(0)
+      for(const body of requests){
+        const text=JSON.stringify(body)
+        expect(text).toContain('The map is blue.')
+        expect(text).not.toMatch(/aquamarine|private lantern|Livia|Part 0\.|Letter 1\./)
+      }
+    }
+    expect(h.facts()).toContainEqual(h.secret)
+    await h.toggleFirst('auto')
+    await h.send()
+    expect(JSON.stringify(h.replies.at(-1))).toContain('The lantern is aquamarine.')
+  }finally{await h.close()}
+},40000)
+
+test('an old chat search skips the parts of an off chapter, including their later reviews',async()=>{
+  const h=await visibilityChat()
+  try{
+    h.part(8,20)
+    h.part(20,30,[{set:fact('ring','old ring','Ari found a ruby.',{source:h.ids[23]!})}])
+    h.part(30,40,[{set:fact('note','old note','The note is yellow.',{source:h.ids[33]!})}])
+    const chapter=h.part(20,40)
+    h.part(40,60)
+    expect((await h.api('sessions/automatic-memory/summary',{branch:h.branch,summary:chapter,text:'Part 20.',use:'never'})).status).toBe(200)
+    const look=async()=>await (await h.api('sessions/automatic-memory/'+h.branch+'/search')).json() as MemoryFactSearch
+    const {requests,messages}=await look()
+    expect(messages).toBe(32)
+    expect((await h.api('sessions/automatic-memory/search',{branch:h.branch,requests})).status).toBe(200)
+    await expect.poll(async()=>(await look()).state,{timeout:15000}).toBe('idle')
+    const sent=JSON.stringify([...h.summaries,...h.reviews])
+    expect(sent).toContain('Letter 8.')
+    expect(sent).toContain('Letter 40.')
+    expect(sent).not.toMatch(/ruby|yellow|Part [23]0\.|Letter [23]\d\./)
+    expect((await look()).requests).toBe(0)
+    expect(h.facts().map(row=>row.id)).toEqual(expect.arrayContaining(['ring','note']))
+  }finally{await h.close()}
+},30000)
+
+test.each(['summary','review','search'])('hiding a source stops an in-flight %s without publishing a late change',async stage=>{
+  const h=await visibilityChat(),held:ServerResponse[]=[]
+  try{
+    if(stage==='review')h.answers.review=res=>{held.push(res)}
+    else h.answers.summary=res=>{held.push(res)}
+    if(stage==='search'){
+      h.part(8,60)
+      const {requests}=await (await h.api('sessions/automatic-memory/'+h.branch+'/search')).json() as MemoryFactSearch
+      expect((await h.api('sessions/automatic-memory/search',{branch:h.branch,requests})).status).toBe(200)
+    }else await h.send()
+    await expect.poll(()=>held.length,{timeout:15000}).toBe(1)
+    const before=h.records(),calls=h.summaries.length+h.reviews.length
+    const closed=new Promise<void>(resolve=>held[0]!.once('close',resolve))
+    await h.toggleFirst('never')
+    await closed
+    h.say(held[0]!,stage==='review'?'END | F1 | They talked.':'SUMMARY:\nLate.\n\nFACTS:\nEND | F1 | 1')
+    expect((await h.status()).state).toBe('idle')
+    expect(h.records()).toEqual(before)
+    expect(h.summaries.length+h.reviews.length).toBe(calls)
+    expect(h.facts()).toContainEqual(h.secret)
+  }finally{await h.close()}
+},30000)
+
 /** Eighty messages: the first forty were summarized before there were facts, the next twenty with them. */
 async function oldChat(online=false){
   const h=await setup(2048,online),ids=h.app.view(h.branch).history.map(row=>row.id)

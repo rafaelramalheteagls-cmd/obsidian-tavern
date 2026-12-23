@@ -1,6 +1,6 @@
 import {ensure,fallback,summaryTextLimit,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
 import type {AutomaticMemoryStatus,MemoryFactSearch,MemorySummaryView} from '@tavern/contracts'
-import {changedFacts,chapterParts,chapterRange,chapterRequest,coveringSummaries,factsAt,factsRequest,factSteps,joinLater,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import {changedFacts,chapterParts,chapterRange,chapterRequest,coveringSummaries,factsAt,factsRequest,factSteps,hiddenSources,joinLater,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
@@ -25,7 +25,7 @@ const replyLimit=64*1024
 const unusable=new Set(['unusable-summary','unusable-review','unusable-draft','empty','reasoning-only'])
 
 type Job={sources:string[];messages:ReturnType<typeof summaryRequest>;from?:number
-  /** The answer also updates these facts: those in the request, all of them, and the text they may come from. */
+  /** The facts sent, all visible facts before ranking, and the text they may come from. */
   facts?:{known:StoryFact[];all:StoryFact[];source:string}
   /** For a chapter: the summaries it joins and what they cost. */
   parts?:string[];cost?:number}
@@ -79,7 +79,7 @@ export class MemoryWriter{
   /** Joins that did not make the memory shorter. Asking again would cost the owner a request at every reply. */
   private useless=new Set<string>()
   private searches=new Map<string,Search>()
-  private running:{branch:string;controller:AbortController;local:boolean;search?:Search}|undefined
+  private running:{branch:string;controller:AbortController;local:boolean;search?:Search;chapter?:boolean}|undefined
   constructor(private app:Narrative,private auxiliary:Auxiliary,private replying:()=>boolean,
     private record:(event:Record<string,unknown>)=>void){}
 
@@ -115,7 +115,7 @@ export class MemoryWriter{
       // A local server answers one request at a time, so the reply goes first.
       const local=!work.connection.profile.base.startsWith('https:')
       if(local&&this.replying())return
-      const controller=new AbortController(),run=this.running={branch,controller,local}
+      const controller=new AbortController(),run=this.running={branch,controller,local,chapter:!!job.parts}
       void this.write(branch,pressure.owner,work.connection,job,controller.signal).then(()=>'saved',error=>{
         if(controller.signal.aborted)return 'cancelled'
         const current=this.pressures.get(branch)
@@ -171,42 +171,45 @@ export class MemoryWriter{
     const state=this.app.repo.read(),{configuration,history,story}=this.app.view(branch)
     ensure(configuration?.automaticMemory&&connection.maxOutput>=factsOutput,'unavailable')
     const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
-    const hidden=new Set(summaries.flatMap(row=>row.use==='never'?row.sources:[]))
+    const hidden=hiddenSources(summaries)
     const work=factSteps(state,story,history,covered,hidden)
-    if(!work.length||!split)return {state,story,history,summaries,steps:work}
+    if(!work.length||!split)return {state,story,history,summaries,hidden,steps:work}
     const lines=this.lines(history),costs=lines.map(line=>lineCost(line,connection.counter)),sizes=lines.map(lineSize)
     const chunk=Math.min(requestTokens,Math.floor(requestSpace(connection)/2))
-    return {state,story,history,summaries,steps:work.flatMap(step=>step.record?[step]:
+    return {state,story,history,summaries,hidden,steps:work.flatMap(step=>step.record?[step]:
       summaryRanges(history,costs.slice(0,step.to),step.from,0,chunk,sizes,step.to).map(range=>({...step,...range})))}
   }
   private async addFacts(branch:string,search:Search,connection:Connected,{from,to,record}:FactStep,signal:AbortSignal){
-    const {state,story,history,summaries}=this.factWork(branch,connection),before=factsAt(state,story,history.slice(0,from))
+    const {state,story,history,summaries,hidden}=this.factWork(branch,connection),before=factsAt(state,story,history.slice(0,from))
     const sources=history.slice(from,to).map(row=>row.id)
     if(record){
       const facts=replayed(before,record.changes),summary=summaryOf(state,story,record.sources)
-      let reviewed=facts
-      if(summary&&facts.length>1){
+      const visible=facts.filter(fact=>!hidden.has(fact.source))
+      let reviewed=visible
+      if(summary&&visible.length>1){
         search.left--
-        reviewed=await this.reviewed(branch,search.owner,connection,sources.at(-1)!,summary.text,facts,signal).catch(error=>{
+        reviewed=await this.reviewed(branch,search.owner,connection,sources.at(-1)!,summary.text,visible,signal).catch(error=>{
           // The list stays as it was, as after a new summary.
-          if(!signal.aborted&&error instanceof Error&&unusable.has(error.message))return facts
+          if(!signal.aborted&&error instanceof Error&&unusable.has(error.message))return visible
           throw error
         })
       }
-      ensure(this.app.correctFacts(branch,record.id,{id:randomUUID(),changes:changedFacts(before,reviewed)})==='published','stale')
+      // A fact left out of the request is not a fact the review ended.
+      const updated=replayed(facts,changedFacts(visible,reviewed))
+      ensure(this.app.correctFacts(branch,record.id,{id:randomUUID(),changes:changedFacts(before,updated)})==='published','stale')
       return
     }
     // Before a chapter it is the summaries inside it that tell what happened until here.
     const parts=(row:RangeSummary):RangeSummary[]=>{const inside=chapterParts(state,row);return inside.length?inside.flatMap(parts):[row]}
     let at=0
     const earlier=summaries.flatMap(row=>row.use==='never'?[row]:parts(row)).filter(row=>(at+=row.sources.length)<=from)
-    const job:Job={sources,...this.request(connection,this.lines(history).slice(from,to),this.earlier(earlier,connection),before)}
+    const job:Job={sources,...this.request(connection,this.lines(history).slice(from,to),this.earlier(earlier,connection),before,hidden)}
     ensure(job.facts,'unavailable')
     search.left--
     const read=await this.askFacts(search.owner,connection,job,job.facts,signal)
     ensure(read.facts,'unusable-summary')
-    const now=this.app.view(branch),facts=joinLater(this.app.repo.read(),story,now.history,to,before,read.facts),id=randomUUID()
-    ensure(this.app.addFacts(branch,{id,sources,changes:changedFacts(before,facts)})==='published','stale')
+    const now=this.app.view(branch),facts=joinLater(this.app.repo.read(),story,now.history,to,before,read.facts,hidden),id=randomUUID()
+    ensure(this.app.addFacts(branch,{id,sources,changes:changedFacts(job.facts.all,facts)})==='published','stale')
     if(facts.length>1)search.left--
     await this.review(branch,search.owner,connection,id,job,read.summary,facts,signal)
   }
@@ -239,6 +242,20 @@ export class MemoryWriter{
   }
   /** The owner sent a message: on a local server the summary gives way and starts over after the reply. */
   giveWay(){if(this.running?.local)this.cancel()}
+  /** An in-flight request may refer to the old facts. Stop the batch without sending a replacement. */
+  summaryHidden(id:string){
+    const run=this.running
+    // Chapters take no facts and already check every part again before saving.
+    if(!run||run.chapter)return
+    const state=this.app.repo.read(),row=state.memories[id]
+    if(row?.version!==2||state.branches[run.branch]?.story!==row.story)return
+    // An owner choice also applies to other branches that share the passage.
+    if(!this.app.view(run.branch).history.some(message=>message.id===row.sources.at(-1)))return
+    this.pressures.delete(run.branch)
+    this.searches.delete(run.branch)
+    this.cancel()
+    this.start()
+  }
   retry(branch:string){
     const pressure=this.pressures.get(branch)
     if(pressure){delete pressure.failed;delete pressure.refused}
@@ -320,11 +337,13 @@ export class MemoryWriter{
     const next=ranges[0]
     return {connection,ranges,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
-        ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),factsAt(state,story,history.slice(0,next.from)))}}
+        ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),factsAt(state,story,history.slice(0,next.from)),hiddenSources(summaries))}}
   }
   /** Asks for the facts too where the connection has room for them. */
-  private request(connection:Connected,lines:StoryLine[],earlier:string[],all:StoryFact[]):Pick<Job,'messages'|'facts'>{
+  private request(connection:Connected,lines:StoryLine[],earlier:string[],facts:StoryFact[],hidden:ReadonlySet<string>):Pick<Job,'messages'|'facts'>{
     const {counter,systemRole,profile,maxOutput}=connection,text=lines.map(line=>line.name+' '+storyText(line.text)).join('\n')
+    // Use the same visible list for ranking, validating the answer, and computing its changes.
+    const all=facts.filter(fact=>!hidden.has(fact.source))
     const known=selectFacts(all,text,rows=>counter.output(rows)<=requestSpace(connection)/8)
     const messages=factsRequest(lines,earlier,known,systemRole),input=counter.input(messages)
     if(maxOutput<factsOutput||input+factsOutput>connection.space||input>(profile.inputCeiling??Infinity))
