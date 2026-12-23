@@ -3,7 +3,7 @@ import type {Styling} from './model.ts'
 
 const words=(text:string)=>new Set(text.split(/\s+/))
 const functions=words('var calc min max clamp rgb rgba hsl hsla hwb oklch oklab lab lch color color-mix linear-gradient radial-gradient conic-gradient repeating-linear-gradient repeating-radial-gradient repeating-conic-gradient repeat minmax fit-content translate translatex translatey translatez translate3d rotate rotatex rotatey rotatez scale scalex scaley scale3d skew skewx skewy matrix perspective blur brightness contrast drop-shadow grayscale hue-rotate invert opacity saturate sepia cubic-bezier steps inset circle ellipse polygon')
-const properties=words('display box-sizing width height min-width min-height max-width max-height aspect-ratio position top bottom left right z-index isolation visibility opacity color accent-color background box-shadow text-shadow line-height letter-spacing word-spacing white-space overflow-wrap word-break vertical-align gap row-gap column-gap order direction writing-mode float clear object-fit transform transform-origin translate scale rotate perspective filter backdrop-filter clip-path content cursor list-style-type table-layout border-collapse border-spacing')
+const properties=words('display box-sizing width height min-width min-height max-width max-height aspect-ratio position top bottom left right z-index isolation visibility opacity color accent-color background box-shadow text-shadow line-height letter-spacing word-spacing white-space overflow-wrap word-break vertical-align gap row-gap column-gap order direction writing-mode float clear object-fit transform transform-origin translate scale rotate perspective filter backdrop-filter clip-path content cursor list-style-type table-layout border-collapse border-spacing fill fill-opacity stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset')
 const family=/^(?:background|border|margin|padding|inset|overflow|text|font|flex|grid|align|justify|place|animation|transition|container|outline|column|list-style|block-size|inline-size)(?:-[a-z]+)*$/
 const valueNodes=words('Value Function Identifier Number Percentage Dimension Operator Hash String Parentheses Brackets')
 const selectorNodes=words('SelectorList Selector NestingSelector TypeSelector ClassSelector IdSelector Combinator PseudoElementSelector PseudoClassSelector AttributeSelector Identifier String Nth AnPlusB')
@@ -89,7 +89,7 @@ function pass(text:string,inline:boolean,prefix:string,maps?:[Map<string,string>
     walk(d.value,n=>{
       requireSafe(++nodes<=128&&valueNodes.has(n.type))
       if(n.type==='String')requireSafe(key==='content'||key==='font-family'||key==='font')
-      if(n.type==='Identifier')requireSafe(!/^(inherit|revert|revert-layer|url|src|image-set)$/i.test(n.name))
+      if(n.type==='Identifier')requireSafe(!(custom?/^(inherit|revert|revert-layer|url|src|image-set)$/i:/^(revert|revert-layer|url|src|image-set)$/i).test(n.name))
       if(n.type==='Function'){
         const name=n.name.toLowerCase()
         requireSafe(functions.has(name))

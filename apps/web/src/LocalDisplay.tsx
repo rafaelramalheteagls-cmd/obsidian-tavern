@@ -5,6 +5,8 @@ import {displayWindow,endpoint,type Authority,type Results} from './display-wind
 import {NarrativeText} from './NarrativeText.tsx'
 
 type Panel={decision?:Authority;failed?:boolean;busy?:boolean}
+/** What the rules made of one message. The footer switches between it and the original. */
+export type DisplayRow={text:string|undefined;original:boolean;footer:ReactNode}
 export const channel='local-regex-display'
 export const displayTab=crypto.randomUUID()
 
@@ -135,6 +137,11 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
     finally{bus.postMessage('changed');bus.close()}
   }
 
+  const footer=useCallback((id:string,original=false,waiting=false)=><div className="alternatives localRegex">
+    <span>{original?t('Original','Original'):t('Regex · Transformed','Regex · Transformado')}</span>
+    <button disabled={waiting} onClick={()=>scheduler.current?.toggle(id)}>{original?t('Show transformed','Mostrar transformado'):
+      t('Show original','Mostrar original')}</button>
+  </div>,[t])
   const display=useCallback((id:string,original:ReactNode,project:(fallback:ReactNode,text?:string)=>ReactNode)=>{
     const entry=rows.get(id)
     if(!available||!rules)return project(original)
@@ -143,13 +150,13 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
     if(entry?.text===undefined)return original
     return <>
       {entry.original?original:project(<NarrativeText className="regexResult" text={entry.text}/>,entry.text)}
-      <div className="alternatives localRegex">
-        <span>{entry.original?t('Original','Original'):t('Regex · Transformed','Regex · Transformado')}</span>
-        <button onClick={()=>scheduler.current?.toggle(id)}>{entry.original?t('Show transformed','Mostrar transformado'):
-          t('Show original','Mostrar original')}</button>
-      </div>
+      {footer(id,entry.original)}
     </>
-  },[rows,available,rules,decision,panel.failed,t])
+  },[rows,available,rules,decision,panel.failed,footer])
+  const row=useCallback((id:string):DisplayRow=>{
+    const entry=available&&rules&&decision?.granted&&!panel.failed?rows.get(id):undefined
+    return {text:entry?.text,original:!!entry?.original,footer:footer(id,entry?.original,entry?.text===undefined)}
+  },[rows,available,rules,decision,panel.failed,footer])
   const card=decision?.sources?.includes('card'),others=decision?.sources?.some(source=>!decision.allowed?.includes(source))
   const always=()=>void change('grant',{lasting:true,...(card?{card}:{})}),revoke=()=>void change('revoke')
   const controls=available&&rules&&<div className="localRegex">
@@ -175,5 +182,5 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
         </div>}
       </>}
   </div>
-  return {display,controls,decision:panel.failed?undefined:decision,always,revoke}
+  return {display,row,controls,decision:panel.failed?undefined:decision,always,revoke}
 }

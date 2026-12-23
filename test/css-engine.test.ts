@@ -40,6 +40,11 @@ it.each([
   expect(s.loss).toBe(true)
   expect(s.sheet).not.toMatch(/pixel|display:none|color:red|url\(|paint\(|99999/)
 })
+it('keeps inherited text styles and drawing colors, but no inherited host variables',()=>{
+  expect(style('','font-family:inherit;fill:none;stroke:#bca0ed;stroke-width:1.65;stroke-linecap:round')).toMatchObject({loss:false})
+  expect(style('div{--x:inherit}').loss).toBe(true)
+  expect(style('path{fill:url(#host);stroke:url(/pixel)}').loss).toBe(true)
+})
 it('retains neighboring declarations and bounds repeated rules',()=>{
   const s=style('.badge{color:red;background:url(/pixel);display:flex}'+'b{opacity:1}'.repeat(110),'background:url(/pixel);width:80%')
   expect(s.loss).toBe(true)

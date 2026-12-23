@@ -1,7 +1,7 @@
 import {useCallback,useLayoutEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from 'react'
 import type {View} from '@tavern/contracts'
 import type {Authority} from '../display-window.ts'
-import {channel,displayTab,lastingScope} from '../LocalDisplay.tsx'
+import {channel,displayTab,lastingScope,type DisplayRow} from '../LocalDisplay.tsx'
 import {chatWindow} from './chat-window.ts'
 import type {Snapshot,View as Projection} from './controller.ts'
 import {Panels} from './Panels.tsx'
@@ -11,22 +11,61 @@ type Consent={scope:string;html:boolean;css:boolean;combined:string|undefined;ex
 type Context={view:View;approval:Consent;locale:Snapshot['locale'];theme:string;preferences:string;decision:Authority|undefined}
 type WindowHandle={context:Context;manager:ReturnType<typeof chatWindow>}
 
+// What the preset's own rules made of a tracker reply. It stays in place while the chat scrolls, writes or
+// checks its permission again, so the text under the reader does not move and open sections stay open.
+type Look={key:string;scope:string;lasting:boolean;replies:Map<string,{text:string;projection:Projection|null}>}
+const heldReplies=64
+
+function snapshotOf(context:Context,message:Message,depth:number,text:string|undefined):Snapshot{
+  const {view,approval,locale,theme,preferences,decision}=context
+  const {branch,head,epoch}=view.guard
+  const session=view.session!
+  const eligible=message.panelEligible===true
+  return {session:session.id,branch,head,epoch,path:head,audience:session.campaign,
+    revision:message.id,alternative:message.id,presetRevision:session.configuration.preset?.revision??'',
+    policy:session.configuration.id,consentGeneration:approval.generation,
+    expires:Math.min(approval.expires,decision?.expires??Infinity),locale,theme,preferences,
+    pipeline:'chat-shadow-v1',depth,accepted:eligible,validated:eligible,selected:eligible,visible:true,
+    history:eligible,imported:!eligible,html:approval.html,omp:!!message.omp,source:message.text,
+    display:text===undefined?{kind:'original'}:{kind:'regex',text,authorized:!!decision?.granted,
+      decisionVersion:decision?.version??'',combined:!!approval.combined&&approval.combined===decision?.version}}
+}
+
+function PresetLook({look,handle,message,depth,row,children}:{look:Look;handle:WindowHandle|undefined;message:Message;depth:number;row:DisplayRow;children:ReactNode}){
+  const ref=useRef<HTMLDivElement>(null)
+  const [drawnAt,redraw]=useState<{bottom:number}>()
+  const {text}=row,held=look.replies.get(message.id)
+  const done=text===undefined||held?.text===text
+  useLayoutEffect(()=>{
+    if(!handle||done)return
+    return handle.manager.watch(ref.current!,snapshotOf(handle.context,message,depth,text),projection=>{
+      if(!projection)return
+      const {result}=projection
+      // All or nothing: a part that could not be drawn leaves the native panels in place.
+      const whole=typeof result!=='string'&&result.some(p=>p.kind==='panel')&&!result.some(p=>p.kind==='literal')
+      look.replies.delete(message.id)
+      look.replies.set(message.id,{text,projection:whole?projection:null})
+      if(look.replies.size>heldReplies)look.replies.delete(look.replies.keys().next().value!)
+      const host=ref.current!
+      const {top,bottom}=host.getBoundingClientRect()
+      redraw({bottom:top<(host.closest('.feed')?.getBoundingClientRect().top??0)?bottom:NaN})
+    })
+  },[look,handle,message,depth,text,done])
+  // Cards take less room than the panels they replace. What the reader sees below them must not move.
+  useLayoutEffect(()=>{
+    const feed=ref.current!.closest('.feed')
+    if(!feed||!drawnAt||Number.isNaN(drawnAt.bottom))return
+    feed.scrollTop+=ref.current!.getBoundingClientRect().bottom-drawnAt.bottom
+    // The chat records its position from this event, and restores the recorded one as soon as the height changes.
+    feed.dispatchEvent(new Event('scroll'))
+  },[drawnAt])
+  return <div ref={ref}>{held?.projection&&!row.original?<Panels view={held.projection} backend="shadow" externalOriginal/>:children}
+    {held?.projection&&row.footer}</div>
+}
+
 function Projected({handle,message,depth,text,children}:{handle:WindowHandle;message:Message;depth:number;text:string|undefined;children:ReactNode}){
   const ref=useRef<HTMLDivElement>(null)
-  const snapshot=useMemo<Snapshot>(()=>{
-    const {view,approval,locale,theme,preferences,decision}=handle.context
-    const {branch,head,epoch}=view.guard
-    const session=view.session!
-    const eligible=message.panelEligible===true
-    return {session:session.id,branch,head,epoch,path:head,audience:session.campaign,
-      revision:message.id,alternative:message.id,presetRevision:session.configuration.preset?.revision??'',
-      policy:session.configuration.id,consentGeneration:approval.generation,
-      expires:Math.min(approval.expires,decision?.expires??Infinity),locale,theme,preferences,
-      pipeline:'chat-shadow-v1',depth,accepted:eligible,validated:eligible,selected:eligible,visible:true,
-      history:eligible,imported:!eligible,html:approval.html,omp:!!message.omp,source:message.text,
-      display:text===undefined?{kind:'original'}:{kind:'regex',text,authorized:!!decision?.granted,
-        decisionVersion:decision?.version??'',combined:!!approval.combined&&approval.combined===decision?.version}}
-  },[handle,message,depth,text])
+  const snapshot=useMemo(()=>snapshotOf(handle.context,message,depth,text),[handle,message,depth,text])
   const [shown,set]=useState<{snapshot:Snapshot;projection:Projection}|null>(null)
   useLayoutEffect(()=>{
     const host=ref.current!
@@ -53,11 +92,22 @@ export function useChatPanels(view:View|undefined,enabled:boolean,feed:RefObject
   const lasting=useMemo<Consent|undefined>(()=>scope&&decision?.lasting&&decision.version?
     {scope,html:true,css:true,combined:decision.version,expires:decision.expires,generation:0}:undefined,[scope,decision])
   const approval=lasting?(stale===view?.guard?undefined:lasting):saved?.scope===scope?saved:undefined
+  // Undefined while the permission is being read again, as after each reply. The last answer holds until then.
+  const allowed=scope&&decision&&stale!==view.guard?decision.granted&&approval?.html&&approval.combined&&approval.combined===decision.version?
+    JSON.stringify([scope,approval.css,approval.generation,locale]):'':undefined
+  const [drawn,draw]=useState<Look>()
+  const look=drawn&&drawn.scope===scope&&view?.presetStatus?.available!==false&&
+    (allowed===undefined?drawn.lasting||!!approval?.combined:allowed===drawn.key)?drawn:undefined
+  useLayoutEffect(()=>{
+    if(allowed&&!look)draw({key:allowed,scope:scope!,lasting:!!lasting,replies:new Map()})
+    else if(drawn&&!look)draw(undefined)
+  },[allowed,look,drawn,scope,lasting])
   useLayoutEffect(()=>{
     if(approval!==saved)save(undefined)
     if(!view)return
     const bus=new BroadcastChannel(channel)
     bus.onmessage=({data})=>{
+      if(data==='revoking')draw(undefined)
       if(data?.branch===view.guard.branch&&data.tab!==displayTab){
         markStale(view.guard)
         save(undefined)
@@ -84,6 +134,10 @@ export function useChatPanels(view:View|undefined,enabled:boolean,feed:RefObject
       !(text??message.text).includes('<')||text!==undefined&&(!approval?.combined||approval.combined!==decision?.version))return fallback
     return <Projected handle={handle} message={message} depth={depth} text={text}>{fallback}</Projected>
   },[handle,context,approval,decision])
+  const present=useCallback((message:Message,depth:number,original:ReactNode,row:DisplayRow)=>
+    look&&message.panelEligible&&message.role==='assistant'?
+      <PresetLook look={look} handle={handle?.context===context?handle:undefined} message={message} depth={depth} row={row}>{original}</PresetLook>:original,
+  [look,handle,context])
   function change(patch:Partial<Consent>){
     if(!scope)return
     save({scope,html:false,css:false,combined:undefined,expires:Date.now()+1800000,...approval,...patch,
@@ -113,5 +167,5 @@ export function useChatPanels(view:View|undefined,enabled:boolean,feed:RefObject
         {t('Also render this Regex output','Renderizar também a saída desta Regex')}</label>}
     </>}</>}
   </details>
-  return {settings,project,active:!!context}
+  return {settings,project,present,active:!!context}
 }

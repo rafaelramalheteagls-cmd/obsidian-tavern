@@ -4,7 +4,6 @@ import {ensure,matches,pathTo,type Guard,type State,type Revision,type Repositor
 import {RegexConsent} from './regex-consent.ts'
 import {cardRegex,withCardRegex} from './card-regex.ts'
 import {DisplayPermissions} from './display-permissions.ts'
-import {historicalOmp} from './omp-history.ts'
 import {savedProjection,scriptsOf} from './regex-studio.ts'
 import {runDisplay} from './regex-service.ts'
 import type {RegexSandbox} from './platform.ts'
@@ -16,10 +15,15 @@ function same(a:Scope,b:Scope){
     a.preset===b.preset&&a.revision===b.revision&&a.profile===b.profile
 }
 
-export function displayEligible(state:State,source:Revision){
+export function displayEligible(state:State,source:Revision):boolean{
   if(source.role==='user')return source.kind==='send'
+  // A local tracker repair only moves wrappers of the reply it came from.
+  if(source.kind==='repair-nexus'){
+    const origin=source.derived&&state.revisions[source.derived]
+    return !!origin&&origin.kind!=='repair-nexus'&&displayEligible(state,origin)
+  }
   const attempt=source.attempt&&state.attempts[source.attempt]
-  return source.role==='assistant'&&source.kind!=='edit'&&source.kind!=='repair-nexus'&&
+  return source.role==='assistant'&&source.kind!=='edit'&&
     !!attempt&&attempt.status==='accepted'&&attempt.reason==='stop'&&state.candidates[attempt.id]?.revision===source.id
 }
 
@@ -100,7 +104,7 @@ export class LocalDisplay {
         ensure(item&&source&&index>0&&state.snapshots[message]?.revision===message&&
           path[0]?.id===state.stories[decision.scope.session]?.root&&
           path.every(r=>r.story===decision.scope.session),'stale')
-        ensure(displayEligible(state,source)&&!(source.attempt&&historicalOmp(state.attempts[source.attempt],library)),'invalid-request')
+        ensure(displayEligible(state,source),'invalid-request')
         const card=decision.cardAllowed?cardRegex(this.repo,state.sessionConfigurations[decision.scope.configuration]):undefined
         const own=decision.preset?scriptsOf(item).length:0
         const {definitions,diagnostics}=savedProjection(withCardRegex(item,card,decision.preset))

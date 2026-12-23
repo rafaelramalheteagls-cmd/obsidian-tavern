@@ -1,7 +1,7 @@
 import {memo,useLayoutEffect,useRef,useState} from 'react'
 import {NarrativeText} from '../NarrativeText.tsx'
 import type {View} from './controller.ts'
-import {envelope,type ElementData,type Passive,type Styling} from './model.ts'
+import {drawn,envelope,type ElementData,type Passive,type Styling} from './model.ts'
 import './panels.css'
 
 type Backend='shadow'|'frame'
@@ -14,9 +14,9 @@ const copy={
     markup:'Marcação incompatível ou ambígua.',timeout:'Tempo de processamento esgotado.',unavailable:'Painel indisponível.'}
 }
 
-function build(node:Passive,elements:HTMLElement[]):Node {
+function build(node:Passive,elements:(HTMLElement|SVGElement)[]):Node {
   if(typeof node==='string')return document.createTextNode(node)
-  const element=document.createElement(node.tag)
+  const element=drawn(node.tag)?document.createElementNS('http://www.w3.org/2000/svg',node.tag) as SVGElement:document.createElement(node.tag)
   elements.push(element)
   for(const [key,value] of Object.entries(node.attrs))element.setAttribute(key,value)
   for(const child of node.children)element.append(build(child,elements))
@@ -32,7 +32,7 @@ const Island=memo(function Island({root,backend,locale,styling}:{
     const host=ref.current!
     if(backend==='shadow'){
       const tree=host.shadowRoot??host.attachShadow({mode:'open'})
-      const elements:HTMLElement[]=[]
+      const elements:(HTMLElement|SVGElement)[]=[]
       tree.replaceChildren(build(root,elements))
       setFailed(false)
       let cleanup=()=>{}
@@ -119,7 +119,7 @@ export function Panels({view,backend,externalOriginal=false}:{view:View;backend:
   const [original,setOriginal]=useState(false)
   const loss=typeof result==='string'
   const mixed=!loss&&result.some(p=>p.kind==='panel')
-  return <article lang={locale} className="semanticStory">
+  return <article lang={locale} className={externalOriginal?'semanticStory presetLook':'semanticStory'}>
     {loss&&<p role="status">{t[result]}</p>}
     {!loss&&!externalOriginal&&<button onClick={()=>setOriginal(!original)}>{original?t.back:t.original}</button>}
     {loss||original?<pre>{view.original}</pre>:result.map(part=>part.kind==='panel'?

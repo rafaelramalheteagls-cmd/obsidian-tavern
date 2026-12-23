@@ -10,7 +10,7 @@ export function chatWindow(feed:HTMLElement,css:boolean){
   const rows=new Map<Element,Row>()
   const near=new Set<Element>()
   const active=new Set<Element>()
-  const margin=220
+  const margin=600
   function distance(el:Element,bounds:DOMRect){
     const rect=el.getBoundingClientRect()
     return Math.max(0,bounds.top-rect.bottom,rect.top-bounds.bottom)

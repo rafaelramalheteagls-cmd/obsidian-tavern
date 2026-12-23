@@ -1,13 +1,13 @@
 import type {compile} from './css.ts'
 import {Tokenizer,TokenizerMode,parseFragment,type Token,type DefaultTreeAdapterMap} from 'parse5'
-import {bytes,candidates,check,fields,limits,receive,serialize,tagName,validateTree,type ElementData,type Part,type Passive,type Result} from './model.ts'
+import {bytes,candidates,check,drawn,fields,limits,receive,serialize,tagName,validateTree,type ElementData,type Part,type Passive,type Result} from './model.ts'
 
 const reject=():never=>{throw 'markup'}
 
-function attributes(list:readonly {name:string;value:string}[]){
+function attributes(list:readonly {name:string;value:string}[],exact=false){
   const out:Record<string,string>=Object.create(null)
   for(const {name,value} of list){
-    const key=name.toLowerCase()
+    const key=exact?name:name.toLowerCase()
     check(!Object.hasOwn(out,key))
     out[key]=value
   }
@@ -32,13 +32,17 @@ function island(input:string,budget:{nodes:number;tokens:number},classes:Map<str
     if(typeof last==='string')parent.children[parent.children.length-1]=last+chars
     else{node();parent.children.push(chars)}
   }
+  function close(tag:string,location:Token.Location|null){
+    check(stack.pop()?.tag===tag&&location)
+    if(!stack.length){end=location.endOffset;tokenizer.pause()}
+  }
   const tokenizer=new Tokenizer({sourceCodeLocationInfo:true},{
     onParseError:reject,onComment:reject,onDoctype:reject,onNullCharacter:reject,
     onCharacter:characters,onWhitespaceCharacter:characters,onEof:reject,
     onStartTag(t){
       token();node()
       check(stack.length<limits.depth,'limit')
-      check(!t.selfClosing)
+      check(!t.selfClosing||drawn(t.tagName))
       if(compiler&&t.tagName==='style'){
         check(!t.attrs.length&&!stack.some(n=>n.tag==='pre'||n.tag==='code'))
         raw=true
@@ -68,12 +72,12 @@ function island(input:string,budget:{nodes:number;tokens:number},classes:Map<str
       if(!stack.length)root=item
       else stack.at(-1)!.children.push(item)
       stack.push(item)
+      if(t.selfClosing)close(t.tagName,t.location)
     },
     onEndTag(t){
       token()
       if(raw){check(t.tagName==='style');raw=false;return}
-      check(stack.pop()?.tag===t.tagName&&t.location)
-      if(!stack.length){end=t.location.endOffset;tokenizer.pause()}
+      close(t.tagName,t.location)
     }
   })
   tokenizer.write(input,true)
@@ -83,8 +87,8 @@ function island(input:string,budget:{nodes:number;tokens:number},classes:Map<str
 
 function normalized(node:DefaultTreeAdapterMap['childNode']):Passive {
   if('value' in node)return node.value
-  check('tagName' in node&&node.namespaceURI==='http://www.w3.org/1999/xhtml')
-  return {tag:tagName(node.tagName),attrs:attributes(node.attrs),
+  check('tagName' in node&&node.namespaceURI===(drawn(node.tagName)?'http://www.w3.org/2000/svg':'http://www.w3.org/1999/xhtml'))
+  return {tag:tagName(node.tagName),attrs:attributes(node.attrs,true),
     children:node.childNodes.map(normalized)}
 }
 
