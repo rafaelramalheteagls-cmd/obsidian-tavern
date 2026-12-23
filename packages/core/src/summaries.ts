@@ -8,14 +8,18 @@ export type RangeSummary={
   id:string;version:2;kind:'summary';story:string
   /** Every message it covers, oldest first. */
   sources:string[]
-  audience:'*';text:string;origin:'model'|'owner';created:number
+  audience:'*';text:string
+  /** `owner`: the text was written or approved by the owner. */
+  origin:'model'|'owner';created:number
+  /** The owner's choice for the prompt; without one it is sent while it fits. `never` leaves its messages out as well. */
+  use?:'always'|'never'
 }
 export const summaryTextLimit=8000
 export const summarySourceLimit=512
 
 export function validSummary(state:State,summary:RangeSummary):boolean{
   const {text,sources}=summary
-  return Object.keys(summary).length===9&&summary.kind==='summary'&&summary.audience==='*'&&
+  return Object.keys(summary).length===(summary.use===undefined?9:10)&&(summary.use===undefined||summary.use==='always'||summary.use==='never')&&summary.kind==='summary'&&summary.audience==='*'&&
     (summary.origin==='model'||summary.origin==='owner')&&Number.isSafeInteger(summary.created)&&
     typeof text==='string'&&!!text.trim()&&text.length<=summaryTextLimit&&!/\p{Surrogate}/u.test(text)&&
     Array.isArray(sources)&&sources.length>0&&sources.length<=summarySourceLimit&&

@@ -22,6 +22,6 @@ export function publishEvidence(s: State, jobId: string, evidence: Omit<Evidence
 }
 
 export {lineCost,parseSummary,summaryRanges,summaryRequest,type StoryLine,type SummaryRange} from './writing.ts'
-export {coveringSummaries,publishSummary,verbatimTurns} from './summaries.ts'
+export {coveringSummaries,publishSummary,reviseSummary,verbatimTurns} from './summaries.ts'
 export {normalizeShadow,shadowSignals} from './shadow.ts'
 export type {ShadowEvidence,ShadowKind,ShadowSource} from './shadow.ts'

@@ -70,3 +70,88 @@ for(const [form,locale] of [['desktop','en'],['mobile','pt-BR']] as const)test(`
     rmSync(root,{recursive:true,force:true})
   }
 })
+
+for(const [form,locale,interfaceMode] of [['desktop','en','advanced'],['mobile','pt-BR','advanced'],['mobile','en','simple']] as const)
+test(`memory screen on ${form} in ${locale}, ${interfaceMode} mode`,async({page})=>{
+  const t=(en:string,br:string)=>locale==='pt-BR'?br:en
+  const viewport=form==='mobile'?{width:390,height:844}:{width:1440,height:1000}
+  await page.setViewportSize(viewport)
+  const root=mkdtempSync(join(tmpdir(),'tavern-memory-screen-'))
+  writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language:locale,interfaceMode}))
+  const chat=await longChat(root,14,true),held:ServerResponse[]=[]
+  const capture=async(state:string)=>{
+    const dialog=page.locator('dialog.memoryScreen')
+    expect(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true)
+    await page.screenshot({path:`test-results/automatic-memory/screen-${form}-${interfaceMode}-${state}.png`,animations:'disabled'})
+  }
+  try{
+    await page.goto(chat.host.link)
+    await expect(page.locator('.composer textarea')).toBeVisible()
+    await page.evaluate(async({profile,session,branch,configuration})=>{
+      const {csrf}=await (await fetch('/api/session')).json()
+      for(const [route,body] of [['connections',profile],['connections/select',profile.id],
+        ['sessions/automatic-memory',{session,branch,expectedConfiguration:configuration,enabled:true}]])
+        await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':csrf},body:JSON.stringify(body)})
+    },{profile:chat.profile,session:chat.app.view(chat.branch).story,branch:chat.branch,configuration:chat.app.view(chat.branch).configuration!.id})
+    const ids=chat.app.view(chat.branch).history.map(row=>row.id)
+    for(const [from,to,text] of [[0,6,'Mira lost the copper key at the ferry.'],[6,12,'The keeper promised to wait until dawn.']] as const)
+      expect(chat.app.summarize(chat.branch,{id:'s'+from,sources:ids.slice(from,to),text,origin:'model'})).toBe('published')
+    await page.reload()
+    const details=page.getByRole('button',{name:t('Session details','Detalhes da sessão'),exact:true})
+    const see=page.getByRole('button',{name:t('See summaries','Ver resumos'),exact:true})
+    await details.click()
+    await see.click()
+    const screen=page.getByRole('dialog',{name:t('Memory of this chat','Memória desta conversa')})
+    const first=screen.getByRole('article').first(),press=(name:string)=>first.getByRole('button',{name,exact:true}).click()
+    await expect(screen.getByRole('article')).toHaveCount(2)
+    await expect(first).toContainText('Mira lost the copper key')
+    await capture('list')
+    if(interfaceMode==='simple'){
+      await expect(first.getByRole('button',{name:'Edit',exact:true})).toHaveCount(0)
+      await expect(first.getByRole('combobox')).toHaveCount(0)
+    }else{
+      await press(t('Edit','Editar'))
+      await first.getByRole('textbox').fill('Mira hid the copper key.')
+      page.once('dialog',dialog=>void dialog.dismiss())
+      await page.keyboard.press('Escape')
+      await expect(first.getByRole('textbox')).toHaveValue('Mira hid the copper key.')
+      await capture('edit')
+      await press(t('Save summary','Salvar resumo'))
+      await expect(first).toContainText(t('Reviewed by you','Revisado por você'))
+      await expect(first).toContainText('Mira hid the copper key.')
+
+      chat.answers.summary=res=>{held.push(res)}
+      await press(t('Redo with AI','Refazer com a IA'))
+      await expect(first).toContainText(t('Writing a new version','Escrevendo uma nova versão'))
+      await expect.poll(()=>held.length).toBe(1)
+      await press(t('Stop','Parar'))
+      await press(t('Redo with AI','Refazer com a IA'))
+      await expect.poll(()=>held.length).toBe(2)
+      chat.say(held[1]!,'SUMMARY:\nMira buried the copper key.')
+      await expect(first.getByRole('textbox')).toHaveValue('Mira buried the copper key.')
+      await expect(first.getByText('Mira hid the copper key.')).toBeVisible()
+      await capture('redo')
+      page.once('dialog',dialog=>void dialog.accept())
+      await press(t('Cancel','Cancelar'))
+      await expect(first).toContainText('Mira hid the copper key.')
+
+      const use=first.getByRole('combobox',{name:t('Send to the AI','Enviar à IA')})
+      await use.selectOption('always')
+      await expect(first).toContainText(t('Pinned','Fixado'))
+      await use.selectOption('never')
+      await expect(first).toContainText(t('without its messages','sem as mensagens dele'))
+      await capture('off')
+    }
+    await screen.getByRole('article').nth(1).getByRole('button',{name:t('Open messages','Abrir mensagens')}).click()
+    await expect(screen).toHaveCount(0)
+    await expect(page.locator(`[data-message="${ids[6]}"]`)).toBeInViewport()
+    await expect(page.locator(`[data-message="${ids[6]}"]`)).toBeFocused()
+    await expect(page.locator('dialog')).toHaveCount(0)
+    // The page takes input again.
+    await page.locator('.composer textarea').click()
+    await expect(page.locator('.composer textarea')).toBeFocused()
+  }finally{
+    await chat.close()
+    rmSync(root,{recursive:true,force:true})
+  }
+})

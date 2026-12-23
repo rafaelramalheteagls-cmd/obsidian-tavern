@@ -103,6 +103,8 @@ Summaries are written after a reply, one request at a time, by the connected AI 
 
 A refused, cut or failed summary is not saved. The app shows a notice and tries again after the next reply or with **Try again**. Turning memory off or changing the connection stops the current summary; a provider may still charge for a request already sent. Summaries are not written while a limit of requests or tokens is set for the connection.
 
+**See summaries** opens the memory of the chat: what each summary says, which messages it covers and a way to open them. In Advanced mode you can also correct it. **Edit** changes the text, and automatic summaries never replace your version. **Redo with AI** makes one request, also under a request limit, and shows the new text beside the saved one; nothing changes until you save it. **Send to the AI** keeps a summary first when space is short (pinned), or turns it off, which leaves out its messages too. Changes apply to every branch that has the same messages, and need memory to be on.
+
 ## Author's note
 
 **Details → Author's note** holds a short direction (up to 4,000 characters) that goes with every reply of one chat, in all its branches. **Messages after the note** sets its place: with 4, it goes before the last 4 messages; with 0, after the last one. `{{user}}` and `{{char}}` become the names in use. **Use this note** turns it off without deleting it. Closing the details saves the note; to remove it, empty it and choose **Remove note**. Drafts of your own message do not receive it. The note is never cut to fit: if the context is too small, the app says so before sending.

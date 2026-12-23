@@ -536,6 +536,17 @@ function App(){
     if(el.firstElementChild)observer.observe(el.firstElementChild)
     return ()=>observer.disconnect()
   },[route,view?.guard.branch])
+  /** Goes to a message of the open chat. */
+  function showMessage(id:string){
+    drawerTrigger.current=null
+    setDetailsDrawer(false)
+    jumpTo.current=id
+  }
+  // Once the panel is gone, which keeps the focus from the chat.
+  useEffect(()=>{
+    const el=feed.current,branch=view?.guard.branch
+    if(!detailsDrawer&&jumpTo.current!==undefined&&el&&branch)restoreFeed(el,branch)
+  },[detailsDrawer])
   function closeDrawer(){
     const toggle=drawerTrigger.current??document.querySelector<HTMLButtonElement>(menu?'.navToggle':'.detailsToggle')
     drawerTrigger.current=null
@@ -1462,7 +1473,7 @@ function App(){
           note={view.authorNote} t={tr} advanced={advanced} hidden={!detailsDrawer}
           blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate} dirty={markNoteDirty} saving={markMemorySaving}
           acknowledge={receipt=>acceptNote(view.guard.branch,receipt)} reload={()=>refresh(view.guard.branch)}/></Suspense>}
-      {route==='chat'&&view.session&&detailsDrawer&&<MemoryPanel memory={automaticMemory} t={tr}
+      {route==='chat'&&view.session&&detailsDrawer&&<MemoryPanel key={'memory-'+view.guard.branch} memory={automaticMemory} branch={view.guard.branch} advanced={advanced} t={tr} openMessage={showMessage}
         blocked={archived||generationLocked||viewStatus!=='ready'||!!review}/>}
       {route==='chat'&&view.session&&(detailsDrawer||memoryDirty.current||memorySaving)&&
         <Suspense fallback={null}><ManualMemory key={view.guard.branch} view={{...view,session:view.session}}

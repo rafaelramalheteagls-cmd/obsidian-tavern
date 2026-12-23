@@ -3,7 +3,7 @@ import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {expect,test} from 'vitest'
 import type {ServerResponse} from 'node:http'
-import type {Access,AutomaticMemoryStatus} from '@tavern/contracts'
+import type {Access,AutomaticMemoryStatus,MemorySummaryView} from '@tavern/contracts'
 import {parseSummary,summaryRanges,summaryRequest} from '@tavern/memory-engine'
 import {longChat} from '../../test/fixtures/long-chat.ts'
 
@@ -173,5 +173,72 @@ test('a request or token limit the owner set is left for replies',async()=>{
     await h.toggle(true)
     expect(h.summaries).toHaveLength(0)
     expect(await (await h.api('access')).json()).toMatchObject({remaining:4})
+  }finally{await h.close()}
+},20000)
+
+test('the owner reads, corrects, turns off and redoes a summary',async()=>{
+  const h=await setup(),good=h.answers.summary
+  const list=async()=>await (await h.api('sessions/automatic-memory/'+h.branch+'/summaries')).json() as MemorySummaryView[]
+  const change=(summary:string,text:string,use:string)=>h.api('sessions/automatic-memory/summary',{branch:h.branch,summary,text,use})
+  const redo=(summary:string)=>h.api('sessions/automatic-memory/redo',{branch:h.branch,summary})
+  try{
+    await h.say()
+    expect(await list()).toEqual([])
+    await h.toggle(true)
+    await expect.poll(async()=>[(await h.status()).covered>0,(await h.status()).state]).toEqual([true,'idle'])
+    const [first]=await list()
+    expect(first).toMatchObject({from:1,first:h.app.view(h.branch).history[0]!.id,reviewed:false,use:'auto'})
+    expect(first!.to).toBeGreaterThan(1)
+
+    expect((await change(first!.id,'Mira kept the key.','always')).status).toBe(200)
+    const [edited]=await list()
+    expect(edited).toMatchObject({text:'Mira kept the key.',reviewed:true,use:'always',first:first!.first,to:first!.to})
+    expect(await (await change(first!.id,'Late.','auto')).json()).toMatchObject({code:'stale'})
+    expect((await change(edited!.id,'  ','auto')).ok).toBe(false)
+
+    // Redoing reads the original messages and saves nothing by itself.
+    const calls=h.summaries.length
+    h.answers.summary=res=>h.answer(res,'SUMMARY:\nA new version.')
+    expect(await (await redo(edited!.id)).json()).toEqual({text:'A new version.'})
+    expect(h.summaries).toHaveLength(calls+1)
+    expect(h.summaries.at(-1)!.messages[1]!.content).toContain('Letter 0.')
+    expect(await list()).toMatchObject([{text:'Mira kept the key.'}])
+    h.answers.summary=res=>h.answer(res,'I would rather not.')
+    expect(await (await redo(edited!.id)).json()).toMatchObject({code:'unusable-summary'})
+    expect(await (await redo(first!.id)).json()).toMatchObject({code:'stale'})
+
+    await change(edited!.id,'Mira kept the key.','never')
+    await h.say('Where is the key?')
+    const prompt=h.replies.at(-1)!.messages.map(message=>message.content).join('\n')
+    expect(prompt).not.toContain('Mira kept the key.')
+    expect(prompt).not.toContain('Letter 0.')
+
+    // While memory is off the list can be read, not changed.
+    await h.toggle(false)
+    const [off]=await list()
+    expect(off).toMatchObject({use:'never'})
+    expect((await change(off!.id,'Changed.','auto')).ok).toBe(false)
+    const before=h.summaries.length
+    expect((await redo(off!.id)).ok).toBe(false)
+    expect(h.summaries).toHaveLength(before)
+    h.answers.summary=good
+  }finally{await h.close()}
+},20000)
+
+test('a message on a local server, or leaving, stops a redo',async()=>{
+  const h=await setup(),held:ServerResponse[]=[]
+  try{
+    await h.say()
+    await h.toggle(true)
+    await expect.poll(async()=>[(await h.status()).covered>0,(await h.status()).state]).toEqual([true,'idle'])
+    const [first]=await (await h.api('sessions/automatic-memory/'+h.branch+'/summaries')).json() as MemorySummaryView[]
+    h.answers.summary=res=>{held.push(res)}
+    const pending=h.api('sessions/automatic-memory/redo',{branch:h.branch,summary:first!.id})
+    await expect.poll(()=>held.length).toBe(1)
+    const left=new Promise(resolve=>held[0]!.once('close',()=>resolve('left')))
+    await h.say()
+    expect(await left).toBe('left')
+    expect((await pending).ok).toBe(false)
+    expect((await h.status()).state).toBe('idle')
   }finally{await h.close()}
 },20000)

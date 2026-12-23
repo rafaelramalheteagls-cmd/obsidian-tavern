@@ -3,7 +3,7 @@ import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,t
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
 import { automaticMemoryId,automaticMemoryMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
-import {boundPlan,coveredMessages,modelArtifact,type PlanSettings} from './bound-planner.ts'
+import {boundPlan,uncovered,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
@@ -12,11 +12,14 @@ type Context=ReturnType<Narrative['context']>
 /** Summaries take at most this share of the prompt, so that recent messages keep most of it. */
 const summaryShare=.25
 
-/** The newest summaries that fit their share. The messages of those left out stay out too: they are the oldest. */
+/** The summaries that fit their share: first those the owner always sends, then the newest. The messages of those left out stay out too: they are the oldest. */
 function summaryBlock(context:Context,limit:number,estimator:TokenEstimator,leading:boolean):AutomaticMemoryInput{
-  const texts=(context.automaticMemory??[]).map(row=>row.text)
-  for(let from=0;from<texts.length;from++){
-    const message=automaticMemoryMessage(texts.slice(from))
+  const sent=(context.automaticMemory??[]).filter(row=>row.use!=='never')
+  if(!sent.length)return {reason:'off'}
+  const dropped=new Set<typeof sent[number]>()
+  for(const next of [...sent.filter(row=>!row.use),...sent.filter(row=>row.use)]){
+    const message=automaticMemoryMessage(sent.filter(row=>!dropped.has(row)).map(row=>row.text))
+    dropped.add(next)
     if(message.content.length<=requestMessageUnits&&estimator.message(message)<=limit*summaryShare)return {reason:'included',message,leading}
   }
   return {reason:'budget'}
@@ -30,7 +33,7 @@ export function plan(context:Context, contextLimit=8192,output=512,estimator=fal
     settings?.inputCeiling??Infinity)
   const summary=summaryBlock(context,limit,settings?.estimator??estimator,config?.projection.system==='leading-only')
   const result=planWith(context,contextLimit,output,estimator,settings,summary)
-  if(summary.reason!=='included'||result.dispatchEligible)return result
+  if(summary.reason==='budget'||result.dispatchEligible)return result
   // Memory never costs the owner a reply that would go out without it.
   const original=planWith(context,contextLimit,output,estimator,settings,{reason:'budget'})
   return original.dispatchEligible?original:result
@@ -45,7 +48,7 @@ function planWith(context:Context,contextLimit:number,output:number,estimator:To
     settings={...base,budgetConfig:{...(base.budgetConfig??strictBudget),policy:{kind:'history-priority',protect:longCampaign.protect,priorities:[]},longCampaign:true}}
   }
   if(context.configuration?.preset)return boundPlan(context,settings??{contextLimit,output,estimator,generation:{}},summary)
-  const history=summary?.reason==='included'?context.history.slice(coveredMessages(context)):context.history
+  const history=uncovered(context,context.history,summary)
   const cast=project(context.actor)
   const names=identityNames(context,cast)
   const actors:Record<string,string> = {...cast}

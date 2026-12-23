@@ -18,8 +18,9 @@ export function manualMemoryMessage(memory:ManualMemoryInput):Message|undefined{
 export const automaticMemoryId='context/automatic-memory'
 /**
  * `budget` means that summaries exist but were left out, so the original messages are used.
+ * `off`: the owner keeps every one of them from the model, and their messages stay out too.
  * `leading` places the summary ahead of the opening, for models that take instructions only before the conversation.
  */
-export type AutomaticMemoryInput={reason:'included';message:Message;leading:boolean}|{reason:'budget'}
+export type AutomaticMemoryInput={reason:'included';message:Message;leading:boolean}|{reason:'budget'|'off'}
 export const automaticMemoryMessage=(texts:readonly string[])=>
   delimited('Summary of earlier events in this story, oldest first. They happened after the opening message and before the messages that follow.',texts.join('\n\n'))

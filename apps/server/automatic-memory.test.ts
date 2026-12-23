@@ -214,3 +214,53 @@ test('a reply is generated from the summary, and storage keeps it across a resta
     expect(reopened.read().memories).toEqual({})
   }finally{reopened.close()}
 })
+
+test('an owner version replaces the summary, and the model never writes over it',()=>{
+  const {app,branch,ids,add,text,play}=setup()
+  add(0,4,'Mira lost the key.','first')
+  expect(app.reviseSummary(branch,{replaces:'first',text:'Mira hid the key.',use:'auto'})).toBe('published')
+  expect(text()).toContain('Mira hid the key.')
+  expect(text()).not.toContain('Mira lost the key.')
+  // An old version is not a base for another change, and a late model summary of the same messages is refused.
+  expect(app.reviseSummary(branch,{replaces:'first',text:'Late.',use:'auto'})).toBe('stale')
+  expect(add(0,4,'Model again.')).toBe('stale')
+  // Another branch summarizes the same beginning in another length; the owner's text stays on this one.
+  const other=app.execute(owner,{op:'fork',key:'fork',guard:app.view(branch).guard,target:ids[3]!})
+  play(other,'Other',5)
+  expect(app.summarize(other,{id:'short',sources:ids.slice(0,2),text:'Short model text.',origin:'model'})).toBe('published')
+  expect(text()).toContain('Mira hid the key.')
+  expect(text()).not.toContain('Short model text.')
+  expect(app.repo.read().memories.first).toMatchObject({text:'Mira lost the key.',origin:'model'})
+  for(const bad of [' ','x'.repeat(8001)]){
+    const current=Object.values(app.repo.read().memories).find(row=>row.version===2&&row.origin==='owner')!.id
+    expect(()=>app.reviseSummary(branch,{replaces:current,text:bad,use:'auto'})).toThrow('invalid-summary')
+  }
+})
+
+test.each([true,false])('a summary that is off leaves with its messages, and can come back (preset %s)',preset=>{
+  const {app,branch,add,plan,text}=setup({preset})
+  const newest=()=>Object.values(app.repo.read().memories).filter(row=>row.version===2).sort((a,b)=>b.created-a.created)[0]!.id
+  add(0,4,'Mira hid the key.','one')
+  app.reviseSummary(branch,{replaces:'one',text:'Mira hid the key.',use:'never'})
+  // The only summary is off: nothing stands for the messages.
+  expect(row(plan())?.reason).toBe('off')
+  for(const gone of ['Mira hid the key.','Letter 0.','Letter 3.'])expect(text()).not.toContain(gone)
+  expect(text()).toContain('Letter 4.')
+  add(4,8,'The ferry sank.','two')
+  expect(text()).toContain('The ferry sank.')
+  expect(text()).not.toContain('Mira hid the key.')
+  const off=Object.values(app.repo.read().memories).find(row=>row.version===2&&row.use==='never')!.id
+  expect(app.reviseSummary(branch,{replaces:off,text:'Mira hid the key.',use:'auto'})).toBe('published')
+  expect(app.repo.read().memories[newest()]).toMatchObject({origin:'model'})
+  expect(text()).toContain('Mira hid the key.')
+})
+
+test('a pinned summary stays when there is no room for all of them',()=>{
+  const {app,branch,add,text}=setup(),small=gatewaySettings(captureGateway([],6000))
+  add(0,4,'Oldest. '+'a'.repeat(3000),'old')
+  add(4,8,'Newer. '+'b'.repeat(3000))
+  expect(text(branch,small)).not.toContain('Oldest.')
+  app.reviseSummary(branch,{replaces:'old',text:'Oldest. '+'a'.repeat(3000),use:'always'})
+  expect(text(branch,small)).toContain('Oldest.')
+  expect(text(branch,small)).not.toContain('Newer.')
+})

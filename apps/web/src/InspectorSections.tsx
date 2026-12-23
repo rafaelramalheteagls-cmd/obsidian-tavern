@@ -19,6 +19,7 @@ const categories:Record<string,[string,string]>={
 const reasons:Record<string,[string,string]>={
   included:['Selected','Selecionado'],disabled:['Disabled','Desativado'],clamped:['Depth clamped','Profundidade ajustada'],
   mode:['Excluded by operation','Excluído pela operação'],'output-mode':['Excluded by output mode','Excluído pelo modo de saída'],
+  off:['Turned off by you','Desligado por você'],
   budget:['Removed by budgeting','Removido pelo orçamento'],separator:['Separator','Separador'],
   conflict:['Suppressed by conflict','Suprimido por conflito'],dependency:['Required dependency inactive','Dependência obrigatória inativa'],
   empty:['Empty','Vazio'],unavailable:['Unavailable','Indisponível'],'macro-only':['Macro-only module','Módulo somente de macro'],

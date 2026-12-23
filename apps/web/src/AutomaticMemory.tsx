@@ -1,8 +1,10 @@
-import {useCallback,useEffect,useId,useState} from 'react'
+import {lazy,Suspense,useCallback,useEffect,useId,useState} from 'react'
 import type {AutomaticMemoryReceipt,AutomaticMemoryStatus} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 import './manual-memory.css'
+
+const MemoryScreen=lazy(()=>import('./MemoryScreen.tsx'))
 
 export type MemoryState={status:AutomaticMemoryStatus|undefined;pending:boolean;error:string
   set:(enabled:boolean)=>Promise<void>;retry:()=>Promise<void>}
@@ -85,9 +87,12 @@ export function MemoryNotice({memory:{status,pending,error,set,retry},t,blocked}
   return null
 }
 
-/** Session details: turns memory on or off for this chat. */
-export function MemoryPanel({memory:{status,pending,error,set},t,blocked}:{memory:MemoryState;t:Translator;blocked:boolean}){
+/** Session details: turns memory on or off for this chat and opens what it says. */
+export function MemoryPanel({memory:{status,pending,error,set},branch,advanced,t,blocked,openMessage}:{
+  memory:MemoryState;branch:string;advanced:boolean;t:Translator;blocked:boolean;openMessage:(id:string)=>void
+}){
   const field=useId()
+  const [open,setOpen]=useState(false)
   if(!status)return null
   return <section className="manualMemory automaticMemory" aria-labelledby={field}>
     <h3 id={field}>{t('Automatic memory','Memória automática')}</h3>
@@ -100,5 +105,8 @@ export function MemoryPanel({memory:{status,pending,error,set},t,blocked}:{memor
       !status.available?t('Waiting for a connected AI without a request limit.','Aguardando uma IA conectada e sem limite de pedidos.'):
       status.covered?count(status.covered,t('1 message summarized','1 mensagem resumida'),t('# messages summarized','# mensagens resumidas')):
       t('On. Nothing to summarize yet.','Ligada. Nada para resumir ainda.'))}</p>
+    {status.enabled!==null&&<div className="memoryActions"><button type="button" className="outline" onClick={()=>setOpen(true)}>{t('See summaries','Ver resumos')}</button></div>}
+    {open&&<Suspense fallback={null}><MemoryScreen branch={branch} enabled={status.enabled===true} covered={status.covered} advanced={advanced}
+      blocked={blocked||pending} t={t} close={()=>setOpen(false)} openMessage={id=>{setOpen(false);openMessage(id)}}/></Suspense>}
   </section>
 }

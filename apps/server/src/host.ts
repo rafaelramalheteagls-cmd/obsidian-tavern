@@ -8,7 +8,7 @@ import {GrammarService} from './grammar.ts'
 import {CharacterDrafts} from './character-draft.ts'
 import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
-import { automaticMemorySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
+import { automaticMemorySave,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
@@ -75,7 +75,7 @@ export type HostOptions={gateway?:Gateway;tokenizers?:readonly LocalTokenizer[];
   /** The preset file that comes with the app, when this build has one. */
   bundledPreset?:string|undefined}
 /** POST routes that end a pending grammar review before they run. */
-const grammarGuarded=['/characters/draft','/live/review','/live/models/review','/live/models/confirm','/connections/test/review','/connections/test/confirm',
+const grammarGuarded=['/characters/draft','/sessions/automatic-memory/redo','/live/review','/live/models/review','/live/models/confirm','/connections/test/review','/connections/test/confirm',
   '/connections','/connections/select','/connections/credential','/generate','/live/direct','/live/send']
 
 export function createHost(repo:Repository,platform:HostPlatform,{gateway=new FakeGateway(),tokenizers=[],welcome=false,bundledPreset}:HostOptions={}){
@@ -308,6 +308,17 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(enabled)memoryWriter.retry(branch)
       else{memoryWriter.cancel();memoryWriter.start()}
       return result
+    })
+    routes.get('/sessions/automatic-memory/:branch/summaries',async req=>memoryWriter.list(id.parse(req.params.branch!)))
+    routes.post('/sessions/automatic-memory/summary',{bodyLimit:64*1024},async req=>{
+      const {branch,summary,text,use}=memorySummarySave.parse(req.body)
+      ensure(app.reviseSummary(branch,{replaces:summary,text,use})==='published','stale')
+      lastPlans.delete(req.session().owner)
+      return memoryWriter.list(branch)
+    })
+    routes.post('/sessions/automatic-memory/redo',async req=>{
+      const {branch,summary}=memorySummaryRedo.parse(req.body)
+      return memoryWriter.redo(req.session().owner,branch,summary,req.signal)
     })
     routes.post('/sessions/automatic-memory/retry',async req=>{
       const {branch}=sessionResume.pick({branch:true}).parse(req.body)

@@ -31,7 +31,7 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 1. **Automatic memory in prompts:** source-linked summaries the owner can review or turn off, separate from the Shadow pilot below.
    - Stage 1, done: a summary linked to its messages takes their place in the prompt, off by default ([rules](DATA_MODEL.md#world-and-memory-rules)).
    - Stage 2, done: summaries are written in the background shortly before the context fills, after the owner accepts a one-time offer ([use](OPERATIONS.md#automatic-memory)).
-   - Stage 3: a memory screen to read, edit, redo, pin and turn off summaries.
+   - Stage 3, done: a memory screen to read, edit, redo, pin and turn off summaries.
    - Stage 4: chapters for very long stories, and word search for old details.
 2. **World Engine:** inventory, relationships and quests derived from structured responses and confirmed by the owner.
 3. **Story map:** a visual tree of branches with one-click return to any choice.

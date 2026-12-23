@@ -5,7 +5,7 @@ import type {Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
-import { coveringSummaries, publishEvidence, publishSummary, retrieve } from '@tavern/memory-engine'
+import { coveringSummaries, publishEvidence, publishSummary, retrieve, reviseSummary } from '@tavern/memory-engine'
 import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {resolveManualMemory} from '@tavern/core'
@@ -222,6 +222,13 @@ export class Narrative {
     return this.repo.write(s=>{
       this.writable(s,branch)
       return publishSummary(s,branch,summary,this.clock())
+    })
+  }
+  /** Saves the owner's version of a summary in use. */
+  reviseSummary(branch:string,change:Omit<Parameters<typeof reviseSummary>[2],'id'>){
+    return this.repo.write(s=>{
+      this.writable(s,branch)
+      return reviseSummary(s,branch,{...change,id:crypto.randomUUID()},this.clock())
     })
   }
   /** The summaries that stand for the oldest messages of this history. Drafting for the user and tracker repairs do without. */
