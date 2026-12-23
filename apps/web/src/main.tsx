@@ -898,7 +898,9 @@ function App(){
           title={messageActionReason??continueDenied??tr('Request only the missing trackers. Uses one generation and keeps the original reply.','Solicita apenas os rastreadores ausentes. Usa uma geração e preserva a resposta anterior.')}
           onClick={()=>void messageOperations.current.send('continue','',undefined,undefined,undefined,true)}>{tr('Complete Trackers','Completar rastreadores')}</button>}
       </div>}
-      {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note">{view.repairCategory?
+      {/* A complete reply is the normal case: its note only describes the disabled button, off the screen. */}
+      {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note"
+        hidden={view.ompContinue==='structurally-complete'&&!view.repairCategory}>{view.repairCategory?
         tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
       </div></article>})
   },[translations,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
