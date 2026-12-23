@@ -203,6 +203,29 @@ test('a chapter stands for its summaries, and a branch that leaves it midway get
   expect(text(other)).toContain('Letter 4.')
 })
 
+test('regeneration respects shared visibility and an edit cannot restore a fact from the old path',()=>{
+  const {app,branch,ids,text,play}=setup()
+  const save=(from:number,value:string)=>app.summarize(branch,{id:'s'+from,sources:ids.slice(from,from+4),text:'Part '+from+'.',origin:'model'},
+    {id:'f'+from,changes:[{set:{id:'key'+from,kind:'object',title:'key '+from,text:value,knows:'*',source:ids[from+1]!}}]})
+  expect(save(0,'The key is copper.')).toBe('published')
+  expect(save(4,'Ari has the letter.')).toBe('published')
+  const other=app.execute(owner,{op:'fork',key:'fork',guard:app.view(branch).guard,target:ids[9]!})
+  play(other,'Other',5)
+  expect(app.reviseSummary(other,{replaces:'s0',text:'Part 0.',use:'never'})).toBe('published')
+  for(const path of [branch,other]){
+    const prompt=text(path,undefined,'regenerate')
+    expect(prompt).not.toContain('The key is copper.')
+    expect(prompt).toContain('Ari has the letter.')
+  }
+  const edited=app.execute(owner,{op:'edit',key:'edit',guard:app.view(branch).guard,target:ids[1]!,text:'An edited scene.'})
+  play(edited,'Edited',6)
+  const off=app.summaries(app.repo.read(),app.view(other).configuration,app.view(other).history).automaticMemory![0]!
+  expect(app.reviseSummary(other,{replaces:off.id,text:off.text,use:'auto'})).toBe('published')
+  expect(text(other)).toContain('The key is copper.')
+  expect(app.facts(edited)).toEqual([])
+  expect(text(edited)).not.toContain('The key is copper.')
+})
+
 test('an old fact survives after its messages are trimmed, and trimming still works after a summary',()=>{
   const h=setup(),small=gatewaySettings(captureGateway([],1500))
   expect(h.text(h.branch,small)).not.toContain('Letter 0.')

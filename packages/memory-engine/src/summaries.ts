@@ -9,6 +9,11 @@ const byOwner=(row:RangeSummary)=>row.origin==='owner'||row.use!==undefined
 const summariesOf=(state:State,story:string)=>Object.values(state.memories)
   .filter((row):row is RangeSummary=>row.version===2&&row.story===story)
 
+/** Apply the owner's choice to the summaries covering this branch, including whole chapters. */
+export function hiddenSources(summaries:readonly RangeSummary[]):ReadonlySet<string>{
+  return new Set(summaries.flatMap(row=>row.use==='never'?row.sources:[]))
+}
+
 /** Where a range ends in the history, or -1 unless it starts at `start` and covers whole turns. */
 function rangeEnd(history:readonly Line[],sources:readonly string[],start:number){
   const end=start+sources.length

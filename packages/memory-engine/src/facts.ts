@@ -36,10 +36,12 @@ export function factSteps(state:State,story:string,history:readonly Pick<Revisio
   }
   for(const {row,from} of placed(state,story,history)){
     gap(Math.min(from,covered))
+    at=Math.max(at,from+row.sources.length)
+    // A record can be smaller than the chapter the owner turned off. Do not review its old summary either.
+    if(row.sources.some(id=>hidden.has(id)))continue
     const due=row.created<newest
     if(due||steps.length)steps.push({from,to:from+row.sources.length,record:row,due})
     newest=Math.max(newest,row.created)
-    at=Math.max(at,from+row.sources.length)
   }
   gap(covered)
   return steps
@@ -51,10 +53,10 @@ export function replayed(before:readonly StoryFact[],changes:readonly FactChange
   return [...facts.values()]
 }
 /** Facts read late take the identity that later messages already gave the same matter, so that it is listed once and the owner's decisions hold. */
-export function joinLater(state:State,story:string,history:readonly Pick<Revision,'id'>[],to:number,before:readonly StoryFact[],facts:readonly StoryFact[]):StoryFact[]{
+export function joinLater(state:State,story:string,history:readonly Pick<Revision,'id'>[],to:number,before:readonly StoryFact[],facts:readonly StoryFact[],hidden:ReadonlySet<string>):StoryFact[]{
   const taken=new Set([...before,...facts].map(fact=>fact.id)),later=new Map<string,StoryFact>()
   for(const {row,from} of placed(state,story,history))if(from>=to)for(const change of row.changes)
-    if('set' in change&&!taken.has(change.set.id)&&!later.has(change.set.id))later.set(change.set.id,change.set)
+    if('set' in change&&!hidden.has(change.set.source)&&!taken.has(change.set.id)&&!later.has(change.set.id))later.set(change.set.id,change.set)
   const known=new Set(before.map(fact=>fact.id))
   return facts.map(fact=>{
     const same=known.has(fact.id)?undefined:[...later.values()].find(other=>sameMatter(fact,other))
@@ -269,7 +271,7 @@ const titled=(one:string,other:string)=>one.length<=factTitleLimit&&other.length
  * The summary in an answer and, when it can be read, the facts after it. Models translate the words of the format, so the
  * shape of a line counts as well. What cannot be read is left out: a fact without a line stays as it was.
  *
- * `known` are the facts that were sent, `all` every fact so far, `sources` the messages of the passage.
+ * `known` are the facts that were sent, `all` every visible fact so far, `sources` the messages of the passage.
  */
 export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{known:readonly StoryFact[];all:readonly StoryFact[];sources:readonly string[]
   /** What names and numbers may come from. */

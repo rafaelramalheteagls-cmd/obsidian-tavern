@@ -323,6 +323,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     routes.post('/sessions/automatic-memory/summary',{bodyLimit:64*1024},async req=>{
       const {branch,summary,text,use}=memorySummarySave.parse(req.body)
       ensure(app.reviseSummary(branch,{replaces:summary,text,use})==='published','stale')
+      if(use==='never')memoryWriter.summaryHidden(summary)
       lastPlans.delete(req.session().owner)
       return memoryWriter.list(branch)
     })
