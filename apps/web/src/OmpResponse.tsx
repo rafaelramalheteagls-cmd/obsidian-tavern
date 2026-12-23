@@ -126,16 +126,19 @@ function Nexus({node,prefs,text,t}:{node:Extract<OmpElement,{kind:'nexus'}>;pref
       <Unparsed key={group.span.start} text={text.slice(group.span.start,group.span.end)} t={t}/>)}
   </details>
 }
-export default function OmpResponse({text,contract,streaming,projection,prefs,t}:{
-  text:string;contract:OmpContract;streaming?:boolean;projection?:ParsedOmpResponse|undefined;prefs:WorkspacePreferences;t:Translator
+/** `translation` takes the place of the prose: a text for each part of it, or one for all. Structured blocks stay as they are. */
+export default function OmpResponse({text,contract,streaming,projection,prefs,t,translation}:{
+  text:string;contract:OmpContract;streaming?:boolean;projection?:ParsedOmpResponse|undefined;prefs:WorkspacePreferences;t:Translator;translation?:readonly string[]|undefined
 }){
   const parsed=useMemo(()=>streaming?projection:parseOmp(text,contract),[streaming,projection,text,contract])
   if(!parsed)return null
   const nexus=streaming?undefined:nexusEvidence(text,contract,parsed)
+  if(!prefs.ompRendering&&translation)return <NarrativeText text={translation.join('\n\n')}/>
   if(!prefs.ompRendering)return <>
     {nexus==='recognized'&&<small>{t('Nexus recognized · native rendering is off','Nexus reconhecido · renderização nativa desativada')}</small>}
     <p dir="auto" className="prose" aria-label={t('Raw response','Resposta bruta')}>{text}</p>
   </>
+  let part=0
   return <div className="ompResponse" data-density={prefs.ompDensity} data-diegetic={prefs.ompDiegetic}>
     {parsed.elements.map((node,index)=>{
       const key=node.span.start
@@ -143,7 +146,9 @@ export default function OmpResponse({text,contract,streaming,projection,prefs,t}
         {t('Receiving structured block…','Recebendo bloco estruturado…')}</div>
       if(node.kind==='prose'){
         const prose=text.slice(node.span.start,node.span.end)
-        return prose.trim()?<NarrativeText key={key} text={prose} colorQuotes={!streaming&&!prefs.ompRaw} streaming={!!streaming&&index===parsed.elements.length-1}/>:null
+        if(!prose.trim())return null
+        const shown=translation?translation[part++]:prose
+        return shown?<NarrativeText key={key} text={shown} colorQuotes={!streaming&&!prefs.ompRaw} streaming={!!streaming&&index===parsed.elements.length-1}/>:null
       }
       if(node.kind==='nexus')return <Nexus key={key} node={node} prefs={prefs} text={text} t={t}/>
       if(node.kind==='tracker'){

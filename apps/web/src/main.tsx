@@ -2,7 +2,7 @@ import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useS
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
 import {messageTextLimit} from '@tavern/contracts'
-import {OmpStream,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
+import {OmpStream,placeTranslation,translatableParts,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
 import { Icon, Brand } from './icons.tsx'
@@ -21,7 +21,8 @@ import {sameBinding} from './preset-settings.ts'
 import {useLocalDisplay} from './LocalDisplay.tsx'
 import {useChatPanels} from './semantic/ChatPanels.tsx'
 import {NarrativeText} from './NarrativeText.tsx'
-import {MessageActions} from './MessageActions.tsx'
+import {MessageActions,TranslateButton} from './MessageActions.tsx'
+import {TranslationNote,translateLabel,useMessageTranslations} from './translation.tsx'
 import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
 import {createExample} from './example.ts'
@@ -841,21 +842,27 @@ function App(){
     resize.observe(root.firstElementChild)
     return ()=>resize.disconnect()
   },[active,view])
+  const translations=useMessageTranslations(view?.guard.branch,!prefs.translateTo||prefs.translateTo==='interface'?language:prefs.translateTo,view?.session?.openingText??view?.character?.firstMessage,tr)
+  const canTranslate=remote&&!generationLocked
   const historyRows=useMemo(()=>{
     if(!view||route!=='chat')return null
     const choices=view.alternatives
-    return view.history.map((m,i)=><article className="row" key={m.id} data-message={m.id}>
+    return view.history.map((m,i)=>{const translated=m.id===continuing&&run?undefined:translations.texts(m.id)
+      const place=translated&&((text:string)=>placeTranslation(text,translatableParts(m.text,m.omp),translated))
+      const look=displayRow(m.id);return <article className="row" key={m.id} data-message={m.id}>
       <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
         m.role==='user'||view.group&&m.speaker?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined} data-display-steady={m.omp?true:undefined}><MessageActions
         speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
         labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
-          raw:tr('Raw Response','Resposta bruta'),edit:t.edit,fork:t.fork,rollback:t.undo}}
+          translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),edit:t.edit,fork:t.fork,rollback:t.undo}}
         actions={{
           ...(m.role==='assistant'?{
             copy:()=>{void navigator.clipboard.writeText(m.text).then(()=>setMessage(tr('Copied','Copiado'))).catch(reportMessageAction)},
             raw:(returnTo:HTMLButtonElement|null)=>{messageReturn.current=returnTo;setRaw(m.text);setDialog('raw')}
           }:{}),
+          ...(remote?{translate:{state:translations.state(m.id),run:()=>translations.toggle(m.id),
+            disabled:translations.state(m.id)==='idle'&&(!canTranslate||translations.busy)}}:{}),
           edit:()=>{setEdit({target:m.id,text:m.text});setDialog('edit')},
           fork:()=>{void messageOperations.current.action('fork',m.id)},
           ...(m!==tail?{rollback:()=>{void messageOperations.current.action('rollback',m.id)}}:{})
@@ -863,10 +870,14 @@ function App(){
         expanded={messageMenu===m.id} toggle={open=>setMessageMenu(open?m.id:undefined)}/>
       {m.id===continuing&&run&&ompPreview?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
         <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
-        m.omp?present(m,view.history.length-i-1,<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr}/>,displayRow(m.id)):
+        m.omp?present(m,view.history.length-i-1,<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr} translation={translated}/>,
+          place&&look.text!==undefined?{...look,text:place(look.text)}:look,!!translated):
+        translated?display(m.id,<NarrativeText text={translated.join('\n\n')}/>,
+          (fallback,text)=>text===undefined?fallback:project(m,view.history.length-i-1,fallback,text),place):
         display(m.id,<NarrativeText text={m.text} append={m.id===continuing&&run&&preview?
           <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>,
           (fallback,text)=>project(m,view.history.length-i-1,fallback,text))}
+      <TranslationNote translations={translations} message={m.id} t={tr}/>
       {m.repair&&<div className="alternatives"><small>{m.repair.automatic?tr('Tracker formatting repaired automatically','Formatação dos rastreadores reparada automaticamente'):
         tr('Tracker formatting repaired locally','Formatação dos rastreadores reparada no dispositivo')}</small>
         <button disabled={locked} onClick={()=>{setRaw(m.repair!.originalText);setDialog('raw')}}>{tr('View original response','Ver resposta original')}</button></div>}
@@ -889,8 +900,8 @@ function App(){
       </div>}
       {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note">{view.repairCategory?
         tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
-      </div></article>)
-  },[display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
+      </div></article>})
+  },[translations,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
     canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,continuationBlocked,reportMessageAction])
   function branchName(item:ChatItem){
     return ({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]
@@ -1335,7 +1346,10 @@ function App(){
           {view.openingIssue&&<p role="status">{tr('The projected opening exceeds 32,000 UTF-16 units. Its original text was kept.',
             'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}
           {greeting&&!view.openingIssue&&<article className="row" data-message="opening"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:view.group&&openingSpeaker?[...openingSpeaker.name][0]:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
-            <h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3><NarrativeText text={greeting}/>
+            <div className="messageHeader"><h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3>
+              {remote&&greeting!==t.greet&&<div className="tools"><TranslateButton state={translations.state(null)} run={()=>translations.toggle(null)}
+                disabled={translations.state(null)==='idle'&&(!canTranslate||translations.busy)} label={translateLabel(translations.state(null),tr)}/></div>}</div>
+            <NarrativeText text={translations.texts(null)?.join('\n\n')??greeting}/><TranslationNote translations={translations} message={null} t={tr}/>
             {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
               <button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}
           </div></article>}

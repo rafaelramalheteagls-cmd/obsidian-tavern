@@ -1,11 +1,16 @@
 import {useId,useRef} from 'react'
 import {Icon} from './icons.tsx'
+import type {TranslateState} from './translation.tsx'
 
 type MessageControls={
-  copy?:()=>void;raw?:(returnTo:HTMLButtonElement|null)=>void;edit:()=>void;fork:()=>void;rollback?:()=>void
+  copy?:()=>void;translate?:{state:TranslateState;disabled:boolean;run:()=>void};raw?:(returnTo:HTMLButtonElement|null)=>void;edit:()=>void;fork:()=>void;rollback?:()=>void
+}
+export function TranslateButton({state,disabled,run,label}:{state:TranslateState;disabled:boolean;run:()=>void;label:string}){
+  return <button type="button" className="messageTranslate" data-state={state} disabled={disabled} title={label} aria-label={label} onClick={run}>
+    <Icon name={state==='working'?'stop':'translate'}/></button>
 }
 export function MessageActions({speaker,labels,actions,disabled,rawDisabled,reason,expanded,toggle}:{
-  speaker:string;labels:Record<'group'|'more'|'copy'|'raw'|'edit'|'fork'|'rollback',string>;actions:MessageControls
+  speaker:string;labels:Record<'group'|'more'|'copy'|'translate'|'raw'|'edit'|'fork'|'rollback',string>;actions:MessageControls
   disabled:boolean;rawDisabled:boolean;reason:string|undefined;expanded:boolean;toggle:(value:boolean)=>void
 }){
   const id=useId()
@@ -23,6 +28,7 @@ export function MessageActions({speaker,labels,actions,disabled,rawDisabled,reas
       <h3 dir="auto">{speaker}</h3>
       <div className="tools">
         {actions.copy&&<button type="button" title={labels.copy} aria-label={labels.copy} onClick={actions.copy}><Icon name="copy"/></button>}
+        {actions.translate&&<TranslateButton {...actions.translate} label={labels.translate}/>}
         <button type="button" disabled={disabled} title={reason??labels.edit} aria-label={labels.edit}
           onClick={actions.edit}><Icon name="edit"/></button>
         <button type="button" ref={trigger} className="messageMore" aria-expanded={expanded} aria-controls={id}

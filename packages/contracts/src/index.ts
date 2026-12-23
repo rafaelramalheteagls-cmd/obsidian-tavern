@@ -224,6 +224,8 @@ export const workspacePreferences=z.strictObject({
   left:z.int().min(0).max(3),right:z.int().min(0).max(3),
   leftOpen:z.boolean(),rightOpen:z.boolean(),focus:z.boolean(),
   narrative:z.enum(['narrow','standard','wide']),accessExpanded:z.boolean(),language:locale,
+  // Absent means the language of the interface, as an explicit 'interface' does.
+  translateTo:z.enum(['interface',...locale.options]).optional(),
   // First-run welcome: 'pending' only on a fresh install opened by the app; absent means never shown.
   welcome:z.enum(['pending','done']).optional(),
   // Simple hides advanced tools (Inspector, presets, parameters, Engine, lorebook rules); nothing is removed.
@@ -403,6 +405,10 @@ export type AutomaticMemoryStatus={
   /** The context is filling up: what turning memory on would summarize now. */
   offer:{messages:number;requests:number}|null
 }
+/** A null message is the opening greeting. */
+export const messageTranslation=z.strictObject({branch:id,message:id.nullable(),language:locale})
+/** One text for each part of `translatableParts`, or a single one for all of them. */
+export type MessageTranslation={texts:string[]}
 /** Between two characters and this many in one chat. */
 export const groupLimit=16
 const groupMember=z.strictObject({revision:z.uuid(),muted:z.literal(true).optional()})

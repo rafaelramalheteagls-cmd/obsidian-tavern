@@ -17,6 +17,7 @@ const paths = {
   trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5',
   plus:'M12 5v14M5 12h14', close:'M6 6l12 12M18 6 6 18', menu:'M3 6h18M3 12h18M3 18h18',
   chat:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z',
+  translate:'M3 5h11M8.5 3v2M12 5q-2 7-9 10M5.500 9q2 4 6 5.500M12 21l4.500-11L21 21M13.700 17h5.600',
   prompt:'m7 5-6 7 6 7m10-14 6 7-6 7M14 4l-4 16', arrow:'M4 12h16m-6-6 6 6-6 6',
   left:'m15 5-7 7 7 7',right:'m9 5 7 7-7 7',send:'M12 20V4m-7 7 7-7 7 7',
   stop:'M6 6h12v12H6z',edit:'M4 16 16 4l4 4L8 20H4zM13 7l4 4',

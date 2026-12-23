@@ -142,14 +142,18 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
     <button disabled={waiting} onClick={()=>scheduler.current?.toggle(id)}>{original?t('Show transformed','Mostrar transformado'):
       t('Show original','Mostrar original')}</button>
   </div>,[t])
-  const display=useCallback((id:string,original:ReactNode,project:(fallback:ReactNode,text?:string)=>ReactNode)=>{
+  const display=useCallback((id:string,original:ReactNode,project:(fallback:ReactNode,text?:string)=>ReactNode,
+    translate?:(text:string)=>string|undefined)=>{
     const entry=rows.get(id)
     if(!available||!rules)return project(original)
     if(!decision||panel.failed||decision.expires<=Date.now())return original
     if(!decision.granted)return project(original)
     if(entry?.text===undefined)return original
+    // Without a sure place for the translation, it shows without the look.
+    const text=translate?translate(entry.text):entry.text
+    if(text===undefined)return original
     return <>
-      {entry.original?original:project(<NarrativeText className="regexResult" text={entry.text}/>,entry.text)}
+      {entry.original?original:project(<NarrativeText className="regexResult" text={text}/>,text)}
       {footer(id,entry.original)}
     </>
   },[rows,available,rules,decision,panel.failed,footer])
