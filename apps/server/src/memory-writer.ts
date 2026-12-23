@@ -1,6 +1,6 @@
 import {ensure,fallback,summaryTextLimit,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
 import type {AutomaticMemoryStatus,MemoryFactSearch,MemorySummaryView} from '@tavern/contracts'
-import {changedFacts,chapterParts,chapterRange,chapterRequest,coveringSummaries,factsAt,factsRequest,factSteps,hiddenSources,joinLater,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import {changedFacts,chapterParts,chapterRange,chapterRequest,coveringSummaries,factsAt,factsRequest,factSteps,hiddenSources,joinLater,sameFacts,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
@@ -25,8 +25,8 @@ const replyLimit=64*1024
 const unusable=new Set(['unusable-summary','unusable-review','unusable-draft','empty','reasoning-only'])
 
 type Job={sources:string[];messages:ReturnType<typeof summaryRequest>;from?:number
-  /** The facts sent, all visible facts before ranking, and the text they may come from. */
-  facts?:{known:StoryFact[];all:StoryFact[];source:string}
+  /** The facts sent, all visible facts before ranking, the text they may come from, and the facts only hidden messages have. */
+  facts?:{known:StoryFact[];all:StoryFact[];source:string;hidden:StoryFact[]}
   /** For a chapter: the summaries it joins and what they cost. */
   parts?:string[];cost?:number}
 type Due={connection:Connected;ranges:ReturnType<typeof summaryRanges>;enabled:boolean;next:Job&{from:number}|undefined}
@@ -180,11 +180,12 @@ export class MemoryWriter{
       summaryRanges(history,costs.slice(0,step.to),step.from,0,chunk,sizes,step.to).map(range=>({...step,...range})))}
   }
   private async addFacts(branch:string,search:Search,connection:Connected,{from,to,record}:FactStep,signal:AbortSignal){
-    const {state,story,history,summaries,hidden}=this.factWork(branch,connection),before=factsAt(state,story,history.slice(0,from))
+    const {state,story,history,summaries,hidden}=this.factWork(branch,connection),path=history.slice(0,from)
+    const before=factsAt(state,story,path),shown=factsAt(state,story,path,hidden)
     const sources=history.slice(from,to).map(row=>row.id)
     if(record){
       const facts=replayed(before,record.changes),summary=summaryOf(state,story,record.sources)
-      const visible=facts.filter(fact=>!hidden.has(fact.source))
+      const visible=replayed(shown,record.changes)
       let reviewed=visible
       if(summary&&visible.length>1){
         search.left--
@@ -203,12 +204,12 @@ export class MemoryWriter{
     const parts=(row:RangeSummary):RangeSummary[]=>{const inside=chapterParts(state,row);return inside.length?inside.flatMap(parts):[row]}
     let at=0
     const earlier=summaries.flatMap(row=>row.use==='never'?[row]:parts(row)).filter(row=>(at+=row.sources.length)<=from)
-    const job:Job={sources,...this.request(connection,this.lines(history).slice(from,to),this.earlier(earlier,connection),before,hidden)}
+    const job:Job={sources,...this.request(connection,this.lines(history).slice(from,to),this.earlier(earlier,connection),before,shown)}
     ensure(job.facts,'unavailable')
     search.left--
     const read=await this.askFacts(search.owner,connection,job,job.facts,signal)
     ensure(read.facts,'unusable-summary')
-    const now=this.app.view(branch),facts=joinLater(this.app.repo.read(),story,now.history,to,before,read.facts,hidden),id=randomUUID()
+    const now=this.app.view(branch),facts=joinLater(this.app.repo.read(),story,now.history,to,[...before,...shown],read.facts),id=randomUUID()
     ensure(this.app.addFacts(branch,{id,sources,changes:changedFacts(job.facts.all,facts)})==='published','stale')
     if(facts.length>1)search.left--
     await this.review(branch,search.owner,connection,id,job,read.summary,facts,signal)
@@ -337,18 +338,18 @@ export class MemoryWriter{
     const next=ranges[0]
     return {connection,ranges,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
-        ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),factsAt(state,story,history.slice(0,next.from)),hiddenSources(summaries))}}
+        ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),
+          factsAt(state,story,history.slice(0,next.from)),factsAt(state,story,history.slice(0,next.from),hiddenSources(summaries)))}}
   }
-  /** Asks for the facts too where the connection has room for them. */
-  private request(connection:Connected,lines:StoryLine[],earlier:string[],facts:StoryFact[],hidden:ReadonlySet<string>):Pick<Job,'messages'|'facts'>{
+  /** Asks for the facts too where the connection has room for them. Of `facts` the AI gets only those `all` has: the rest is hidden. */
+  private request(connection:Connected,lines:StoryLine[],earlier:string[],facts:StoryFact[],all:StoryFact[]):Pick<Job,'messages'|'facts'>{
     const {counter,systemRole,profile,maxOutput}=connection,text=lines.map(line=>line.name+' '+storyText(line.text)).join('\n')
-    // Use the same visible list for ranking, validating the answer, and computing its changes.
-    const all=facts.filter(fact=>!hidden.has(fact.source))
+    const shown=new Set(all.map(fact=>fact.id))
     const known=selectFacts(all,text,rows=>counter.output(rows)<=requestSpace(connection)/8)
     const messages=factsRequest(lines,earlier,known,systemRole),input=counter.input(messages)
     if(maxOutput<factsOutput||input+factsOutput>connection.space||input>(profile.inputCeiling??Infinity))
       return {messages:summaryRequest(lines,earlier,systemRole)}
-    return {messages,facts:{known,all,source:[text,...earlier,...all.map(fact=>fact.title+' '+fact.text+' '+(fact.knows==='*'?'':fact.knows.join(' ')))].join('\n')}}
+    return {messages,facts:{known,all,hidden:facts.filter(fact=>!shown.has(fact.id)),source:[text,...earlier,...all.map(fact=>fact.title+' '+fact.text+' '+(fact.knows==='*'?'':fact.knows.join(' ')))].join('\n')}}
   }
   /** The oldest summaries to join, once all of them nearly fill their share of the prompt. */
   private chapter(branch:string,{limit}:Pressure,connection:Connected):Job|undefined{
@@ -395,7 +396,8 @@ export class MemoryWriter{
     const read=finish==='stop'||cut?readFactsReply(text,{...facts,sources:job.sources,cut,id:randomUUID}):undefined
     // A list that ends early does no harm: what it does not mention stays as it was. A summary that ends early does.
     ensure(read&&read.summary.length<=summaryTextLimit&&(read.facts||!cut),'unusable-summary')
-    return read
+    // Written without the hidden facts, a new one may be about the same matter. Showing them again must not list it twice.
+    return read.facts?{...read,facts:sameFacts(facts.all,read.facts,facts.hidden)}:read
   }
   private async reviewed(branch:string,owner:string,connection:Connected,last:string,summary:string,facts:StoryFact[],signal:AbortSignal){
     const {history}=this.app.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1])),position=(source:string)=>places.get(source)??0

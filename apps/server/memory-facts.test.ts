@@ -317,6 +317,74 @@ test.each(['automatic','search'])('an off summary keeps its facts out of %s requ
   }finally{await h.close()}
 },40000)
 
+test.each(['automatic','search'])('a matter hidden from the AI and written again by the %s work is one fact once shown',async mode=>{
+  const h=await visibilityChat()
+  try{
+    if(mode==='search')h.part(8,60)
+    await h.toggleFirst('never')
+    h.answers.summary=res=>h.say(res,'SUMMARY:\nThey talked.\n\nFACTS:\nKEEP | F1\nKEEP | F2\nNEW | secret | private lantern | The lantern is broken. | all | 2')
+    if(mode==='search'){
+      const look=async()=>await (await h.api('sessions/automatic-memory/'+h.branch+'/search')).json() as MemoryFactSearch
+      expect((await h.api('sessions/automatic-memory/search',{branch:h.branch,requests:(await look()).requests})).status).toBe(200)
+      await expect.poll(async()=>(await look()).state,{timeout:15000}).toBe('idle')
+    }else{
+      await h.send()
+      await expect.poll(async()=>(await h.status()).state,{timeout:15000}).toBe('idle')
+    }
+    expect(JSON.stringify([...h.replies,...h.summaries,...h.reviews])).not.toContain('aquamarine')
+    for(const use of ['never','auto'] as const){
+      if(use==='auto')await h.toggleFirst(use)
+      await h.send()
+      const sent=JSON.stringify(h.replies.at(-1))
+      expect(sent).toContain('The lantern is broken.')
+      expect(sent).not.toContain('aquamarine')
+      expect(h.facts().filter(row=>row.title==='private lantern')).toMatchObject([{id:'lantern',text:'The lantern is broken.'}])
+    }
+  }finally{await h.close()}
+},40000)
+
+test('a fact that hidden messages changed or ended is as it was before them',async()=>{
+  const h=await visibilityChat()
+  try{
+    const later=h.part(8,12,[{set:{...h.secret,text:'The lantern is broken.',source:h.ids[9]!}},{end:'key'}])
+    const hide=async(summary:string,use:'auto'|'never')=>
+      ((await (await h.api('sessions/automatic-memory/summary',{branch:h.branch,summary,text:'Part 8.',use})).json()) as {id:string}[])[2]!.id
+    const sent=async()=>{await h.send();return JSON.stringify(h.replies.at(-1))}
+    const off=await hide(later,'never'),without=await sent()
+    expect(without).toContain('The lantern is aquamarine.')
+    expect(without).toContain('Ari has the key.')
+    expect(without).not.toContain('The lantern is broken.')
+    await expect.poll(async()=>(await h.status()).state,{timeout:15000}).toBe('idle')
+    expect(JSON.stringify(h.summaries)).toContain('The lantern is aquamarine.')
+    expect(JSON.stringify([...h.summaries,...h.reviews])).not.toContain('The lantern is broken.')
+    await hide(off,'auto')
+    const again=await sent()
+    expect(again).toContain('The lantern is broken.')
+    expect(again).not.toMatch(/aquamarine|Ari has the key/)
+  }finally{await h.close()}
+},40000)
+
+test('the text and the decisions of the owner hold while messages are hidden',async()=>{
+  const h=await visibilityChat()
+  try{
+    h.part(8,12,[{set:{...h.secret,text:'The lantern is broken.',source:h.ids[9]!}}])
+    const {story,history}=h.app.view(h.branch),hidden=new Set(h.ids.slice(8,12))
+    const rows=(off:ReadonlySet<string>=hidden)=>factsAt(h.repo.read(),story,history,off).find(row=>row.id==='lantern')?.text
+    const choose=(seen:string,choice:Parameters<typeof h.app.chooseFact>[1]['choice'])=>
+      expect(h.app.chooseFact(h.branch,{fact:'lantern',seen,choice})).toBe('published')
+    expect(rows()).toBe('The lantern is aquamarine.')
+    // Their own text about the hidden version is hidden, and what it corrected does not come back.
+    choose(h.ids[9]!,{title:'private lantern',text:'The lantern is lost.',knows:'*'})
+    expect(rows()).toBeUndefined()
+    expect(rows(new Set())).toBe('The lantern is lost.')
+    // Newer messages that are not hidden say what is known now.
+    h.part(12,16,[{set:{...h.secret,text:'The lantern is found.',source:h.ids[13]!}}])
+    expect(rows()).toBe('The lantern is found.')
+    choose(h.ids[13]!,'end')
+    expect(rows()).toBeUndefined()
+  }finally{await h.close()}
+},30000)
+
 test('an old chat search skips the parts of an off chapter, including their later reviews',async()=>{
   const h=await visibilityChat()
   try{
