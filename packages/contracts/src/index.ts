@@ -379,6 +379,19 @@ export const authorNote=z.strictObject({text:z.string().max(authorNoteLimit),dep
 export type AuthorNote=z.infer<typeof authorNote>
 /** Null removes the note. */
 export const authorNoteSave=z.strictObject({session:id,expectedConfiguration:id,note:authorNote.nullable()})
+export const automaticMemorySave=z.strictObject({session:id,branch:id,expectedConfiguration:id,enabled:z.boolean()})
+export type AutomaticMemoryReceipt={configuration:SessionVersion}
+export type AutomaticMemoryStatus={
+  /** Null until the owner answers the offer. */
+  enabled:boolean|null
+  /** Whether the connected AI can write summaries now. */
+  available:boolean
+  state:'idle'|'writing'|'failed'
+  /** Messages the summaries stand for. */
+  covered:number
+  /** The context is filling up: what turning memory on would summarize now. */
+  offer:{messages:number;requests:number}|null
+}
 /** Between two characters and this many in one chat. */
 export const groupLimit=16
 const groupMember=z.strictObject({revision:z.uuid(),muted:z.literal(true).optional()})

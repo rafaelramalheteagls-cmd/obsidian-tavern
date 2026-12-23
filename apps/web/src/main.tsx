@@ -34,6 +34,7 @@ import {Modal} from './Modal.tsx'
 import {Welcome} from './Welcome.tsx'
 import {ChatExport} from './ChatExport.tsx'
 import {removeChat} from './removal.ts'
+import {MemoryNotice,MemoryPanel,useAutomaticMemory} from './AutomaticMemory.tsx'
 import {GroupBar,GroupPanel,withoutName} from './GroupChat.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
 import './palette.css'
@@ -879,6 +880,9 @@ function App(){
   function branchName(item:ChatItem){
     return ({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]
   }
+  const automaticMemory=useAutomaticMemory({branch:view?.guard.branch,session:view?.session?.id,configuration:view?.session?.configuration.id,t:tr,
+    version:[view?.guard.epoch,view?.session?.configuration.id,catalog.selected,!!run].join(),
+    acknowledge:(branch,receipt)=>acceptConfiguration(branch,receipt.configuration,current=>current),reload:refresh})
   if(blocked)return <main className="blocked"><Brand/><h1>Obsidian Tavern</h1><p>{t.blocked}</p></main>
   if(!started)return <main className="blocked" aria-busy="true"><Brand/>Obsidian Tavern</main>
   const messages=view?.history??[]
@@ -1397,6 +1401,7 @@ function App(){
           <p role="alert">{tr('Verify the session preset binding before generating.','Verifique o vínculo do preset da sessão antes de gerar.')}</p>
           <button type="button" className="outline" onClick={openPresets}>{tr('Verify preset binding','Verificar vínculo do preset')}</button>
         </div>}
+        {!archived&&!run&&<MemoryNotice memory={automaticMemory} t={tr} blocked={generationLocked||viewStatus!=='ready'||!!review}/>}
         {missingModel&&<p className="notice">{tr('Save a model ID in API Connections to use this profile.','Salve um ID de modelo em Conexões de API para usar este perfil.')}</p>}
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         {unconnected&&!archived&&message!=='example'&&<div className="notice connectNotice"><span>{tr('No AI connected. Connect one to get replies.','Nenhuma IA conectada. Conecte uma para receber respostas.')}</span>
@@ -1457,6 +1462,8 @@ function App(){
           note={view.authorNote} t={tr} advanced={advanced} hidden={!detailsDrawer}
           blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate} dirty={markNoteDirty} saving={markMemorySaving}
           acknowledge={receipt=>acceptNote(view.guard.branch,receipt)} reload={()=>refresh(view.guard.branch)}/></Suspense>}
+      {route==='chat'&&view.session&&detailsDrawer&&<MemoryPanel memory={automaticMemory} t={tr}
+        blocked={archived||generationLocked||viewStatus!=='ready'||!!review}/>}
       {route==='chat'&&view.session&&(detailsDrawer||memoryDirty.current||memorySaving)&&
         <Suspense fallback={null}><ManualMemory key={view.guard.branch} view={{...view,session:view.session}}
           branch={current&&(branchName(current)||t.main)||view.guard.branch} t={tr} hidden={!detailsDrawer}

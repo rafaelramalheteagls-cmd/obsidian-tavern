@@ -10,7 +10,7 @@ export type RangeSummary={
   sources:string[]
   audience:'*';text:string;origin:'model'|'owner';created:number
 }
-export const summaryTextLimit=4000
+export const summaryTextLimit=8000
 export const summarySourceLimit=512
 
 export function validSummary(state:State,summary:RangeSummary):boolean{

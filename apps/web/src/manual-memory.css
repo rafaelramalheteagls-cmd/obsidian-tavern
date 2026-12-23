@@ -28,3 +28,11 @@
 .authorNote .noteField input { width: 76px; }
 .authorNote:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
 .groupPanel:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
+.automaticMemory:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
+.memoryOffer p { margin: 4px 0; }
+.memoryOffer .memoryActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.memoryOffer button.primary { color: #2b201b; padding-inline: 14px; }
+.memoryOffer button.outline, .memoryFailed button { color: inherit; padding-inline: 14px; white-space: nowrap; }
+@media (min-width: 701px) { .memoryOffer .memoryActions { flex: none; flex-direction: column; } }
+.memoryWriting { margin: 6px 0; color: var(--muted); }
+@media (max-width: 700px) { .memoryOffer { flex-direction: column; align-items: stretch; } .memoryFailed { flex-wrap: wrap; } }

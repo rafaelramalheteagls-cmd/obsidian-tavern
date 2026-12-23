@@ -1,0 +1,177 @@
+import {randomUUID} from 'node:crypto'
+import {mkdtempSync} from 'node:fs'
+import {join} from 'node:path'
+import {expect,test} from 'vitest'
+import type {ServerResponse} from 'node:http'
+import type {Access,AutomaticMemoryStatus} from '@tavern/contracts'
+import {parseSummary,summaryRanges,summaryRequest} from '@tavern/memory-engine'
+import {longChat} from '../../test/fixtures/long-chat.ts'
+
+const rows=(count:number)=>Array.from({length:count},(_,index)=>({role:index%2?'assistant' as const:'user' as const}))
+
+test('ranges cover whole old turns, only as many as needed, and never the recent ones',()=>{
+  const history=rows(20),costs=history.map(()=>10)
+  expect(summaryRanges(history,costs,0,200,1000)).toEqual([])
+  expect(summaryRanges(history,costs,0,150,1000)).toEqual([{from:0,to:6}])
+  expect(summaryRanges(history,costs,0,150,40)).toEqual([{from:0,to:4},{from:4,to:6}])
+  expect(summaryRanges(history,costs,6,100,1000)).toEqual([{from:6,to:10}])
+  // Four turns stay even when there is no room at all, and a turn longer than one request goes alone.
+  expect(summaryRanges(history,costs,0,0,1000)).toEqual([{from:0,to:12}])
+  expect(summaryRanges(history,costs,0,0,5).every(range=>range.to-range.from===2)).toBe(true)
+  expect(summaryRanges(rows(6),rows(6).map(()=>10),0,0,1000)).toEqual([])
+  // Several characters answering one message stay together.
+  const group=(['user','assistant','assistant','user','assistant','user','assistant','user','assistant','user','assistant'] as const).map(role=>({role}))
+  expect(summaryRanges(group,group.map(()=>10),0,75,1000)).toEqual([{from:0,to:3}])
+})
+
+test('only a reply in the agreed form becomes a summary',()=>{
+  for(const reply of ['SUMMARY:\nMira left.','**SUMMARY:**\n\nMira left.','<think>Hm.</think>\n## Summary\nMira left.','SUMMARY: Mira left.'])
+    expect(parseSummary(reply)).toBe('Mira left.')
+  for(const reply of ['I cannot help with that.','Summary of the story so far','SUMMARY:\n',''])expect(parseSummary(reply)).toBeUndefined()
+})
+
+test('the request carries names, earlier memory and the story without its trackers',()=>{
+  const [system,user]=summaryRequest([{name:'Mira',text:'I leave.\n<obs_nexus>\nGold: 3\n</obs_nexus>'}],['The ferry sank.'],true)
+  expect(system!.role).toBe('system')
+  expect(user!.content).toContain('Mira: I leave.')
+  expect(user!.content).toContain('The ferry sank.')
+  expect(user!.content).not.toContain('Gold')
+  expect(summaryRequest([],[],false).map(message=>message.role)).toEqual(['user'])
+})
+
+async function setup(turns?:number){
+  const chat=await longChat(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'writer-')),turns)
+  const {host,app,branch,profile}=chat
+  const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
+  const api=(route:string,body?:unknown)=>fetch(host.origin+'/api/'+route,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})})
+  headers.cookie=(await api('pair',{code:host.link.split('=')[1]})).headers.get('set-cookie')!.split(';')[0]!
+  headers['x-csrf']=(await (await api('session')).json() as {csrf:string}).csrf
+  expect((await api('connections',profile)).status).toBe(200)
+  expect((await api('connections/select',profile.id)).status).toBe(200)
+  const status=async()=>await (await api('sessions/automatic-memory/'+branch)).json() as AutomaticMemoryStatus
+  const configuration=()=>app.view(branch).configuration!.id
+  const send=async(text='What now?')=>{
+    const access=await (await api('access')).json() as Access
+    return api('live/direct',{version:access.version,profileId:access.profileId,command:{key:randomUUID(),guard:app.view(branch).guard,
+      mode:'normal',text,configuration:configuration()}})
+  }
+  const say=async(text?:string)=>{const stream=await (await send(text)).text();expect(stream).toContain('"accepted"')}
+  const toggle=(enabled:boolean)=>api('sessions/automatic-memory',{session:app.view(branch).story,branch,expectedConfiguration:configuration(),enabled})
+  return {...chat,answer:chat.say,api,status,send,say,toggle,saved:()=>Object.values(chat.repo.read().memories)}
+}
+
+test('the offer comes once the context fills up, and nothing is sent before the owner accepts',async()=>{
+  const h=await setup()
+  try{
+    expect(await h.status()).toMatchObject({enabled:null,available:true,offer:null,state:'idle'})
+    await h.say()
+    const {offer}=await h.status()
+    expect(offer!.messages).toBeGreaterThan(4)
+    expect(offer!.requests).toBeGreaterThan(0)
+    expect(h.summaries).toHaveLength(0)
+
+    expect((await h.toggle(true)).status).toBe(200)
+    await expect.poll(async()=>(await h.status()).state).toBe('idle')
+    expect(h.summaries).toHaveLength(offer!.requests)
+    expect(await h.status()).toMatchObject({enabled:true,offer:null,covered:offer!.messages})
+    expect(h.summaries[0]!.messages[1]!.content).toContain('Letter 0.')
+    // Later requests know what the memory already says.
+    for(const [index,body] of h.summaries.entries())if(index)expect(body.messages[1]!.content).toContain('Chapter '+index+':')
+
+    await h.say('Where is the key?')
+    const prompt=h.replies.at(-1)!.messages.map(message=>message.content).join('\n')
+    expect(prompt).toContain('Mira hid the copper key.')
+    expect(prompt).not.toContain('Letter 0.')
+    expect(prompt).toContain('Letter 27.')
+    // There is room again, so the next batch waits.
+    expect(h.summaries).toHaveLength(offer!.requests)
+    expect(h.app.view(h.branch).history).toHaveLength(32)
+  }finally{await h.close()}
+},20000)
+
+test('a short chat gets no offer, and a declined one is not asked again',async()=>{
+  const short=await setup(5)
+  try{
+    await short.say()
+    expect((await short.status()).offer).toBeNull()
+  }finally{await short.close()}
+  const h=await setup()
+  try{
+    await h.say()
+    expect((await h.toggle(false)).status).toBe(200)
+    await h.say()
+    expect(await h.status()).toMatchObject({enabled:false,offer:null,state:'idle'})
+    expect(h.summaries).toHaveLength(0)
+  }finally{await h.close()}
+},20000)
+
+test('a refusal or a cut answer is never saved, does not repeat by itself and can be retried',async()=>{
+  const h=await setup(),good=h.answers.summary
+  try{
+    h.answers.summary=res=>h.answer(res,'I would rather not.')
+    await h.say()
+    await h.toggle(true)
+    await expect.poll(async()=>(await h.status()).state).toBe('failed')
+    expect(h.summaries).toHaveLength(1)
+    h.answers.summary=res=>h.answer(res,'SUMMARY:\nCut in the mid','length')
+    await h.api('sessions/automatic-memory/retry',{branch:h.branch})
+    await expect.poll(async()=>[h.summaries.length,(await h.status()).state]).toEqual([2,'failed'])
+    expect(h.saved()).toEqual([])
+    h.answers.summary=res=>{res.statusCode=500;res.end()}
+    // The chat goes on, and the next reply tries once more.
+    await h.say()
+    await expect.poll(async()=>(await h.status()).state).toBe('failed')
+    h.answers.summary=good
+    await h.api('sessions/automatic-memory/retry',{branch:h.branch})
+    await expect.poll(async()=>(await h.status()).covered).toBeGreaterThan(0)
+  }finally{await h.close()}
+},30000)
+
+test('a message on a local server goes ahead of the summary, which starts over afterwards',async()=>{
+  const h=await setup(),good=h.answers.summary,held:ServerResponse[]=[]
+  try{
+    await h.say()
+    h.answers.summary=res=>{held.push(res)}
+    await h.toggle(true)
+    await expect.poll(()=>held.length).toBe(1)
+    expect((await h.status()).state).toBe('writing')
+    const left=new Promise(resolve=>held[0]!.once('close',()=>resolve('left')))
+    h.answers.summary=good
+    await h.say()
+    expect(await left).toBe('left')
+    await expect.poll(async()=>(await h.status()).covered).toBeGreaterThan(0)
+    expect((await h.status()).state).toBe('idle')
+  }finally{await h.close()}
+},20000)
+
+test('turning memory off or disconnecting the AI stops the summary and saves nothing',async()=>{
+  const h=await setup(),held:ServerResponse[]=[]
+  try{
+    h.answers.summary=res=>{held.push(res)}
+    await h.say()
+    await h.toggle(true)
+    await expect.poll(()=>held.length).toBe(1)
+    await h.toggle(false)
+    expect((await h.status()).state).toBe('idle')
+    await h.toggle(true)
+    await expect.poll(()=>held.length).toBe(2)
+    expect((await h.api('access/revoke',{})).status).toBe(200)
+    expect(await h.status()).toMatchObject({state:'idle',available:false})
+    expect(h.saved()).toEqual([])
+  }finally{await h.close()}
+},20000)
+
+test('a request or token limit the owner set is left for replies',async()=>{
+  const h=await setup()
+  try{
+    const catalog=await (await h.api('connections')).json() as {profiles:({id:string;credentialRef?:unknown;provisioned:boolean})[];selected:string}
+    const {credentialRef:_,provisioned,...profile}=catalog.profiles.find(item=>item.id===catalog.selected)!
+    const activated=await h.api('access',{profile,provisioned,consent:'confirmed-free',settings:{operations:['normal'],requests:5,tokens:null,minutes:null,remember:false,billing:'free'}})
+    expect(await activated.json()).toMatchObject({remaining:5})
+    await h.say()
+    expect(await h.status()).toMatchObject({available:false,offer:null})
+    await h.toggle(true)
+    expect(h.summaries).toHaveLength(0)
+    expect(await (await h.api('access')).json()).toMatchObject({remaining:4})
+  }finally{await h.close()}
+},20000)

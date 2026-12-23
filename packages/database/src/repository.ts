@@ -48,7 +48,7 @@ function validate(old: State, s: State, importing=false) {
     if(!old.sessionConfigurations[id]&&config.loreSettings!==undefined)
       ensure(validLoreSettings(config.loreSettings),'invalid-lorebook-binding')
     if(!old.sessionConfigurations[id]&&config.authorNote!==undefined)ensure(validAuthorNote(config.authorNote),'invalid-author-note')
-    if(!old.sessionConfigurations[id]&&config.automaticMemory!==undefined)ensure(config.automaticMemory===true,'invalid-automatic-memory')
+    if(!old.sessionConfigurations[id]&&config.automaticMemory!==undefined)ensure(typeof config.automaticMemory==='boolean','invalid-automatic-memory')
     if(!old.sessionConfigurations[id]&&config.group!==undefined)ensure(config.characterRevision&&validGroup(config.group),'invalid-group')
     if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){
       const memory=config.manualMemory

@@ -138,7 +138,7 @@ test('a summary covers whole turns of one unbroken stretch and has a bounded tex
   expect(()=>add(0,3,'Ends at a question.')).toThrow('invalid-summary')
   expect(add(0,0,'Nothing.')).toBe('stale')
   expect(app.summarize(branch,{id:'gap',sources:[ids[0]!,ids[3]!],text:'Gap.',origin:'model'})).toBe('stale')
-  for(const text of ['  ','x'.repeat(4001),'broken\ud800'])expect(()=>add(0,4,text)).toThrow('invalid-summary')
+  for(const text of ['  ','x'.repeat(8001),'broken\ud800'])expect(()=>add(0,4,text)).toThrow('invalid-summary')
   expect(app.repo.read().memories).toEqual({})
 })
 

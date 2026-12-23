@@ -1,0 +1,145 @@
+import {ensure,fallback,type Revision,type TokenEstimator} from '@tavern/core'
+import type {AutomaticMemoryStatus} from '@tavern/contracts'
+import {coveringSummaries,lineCost,parseSummary,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
+import {historicalSpeakers} from './chronicles.ts'
+import type {Narrative} from './index.ts'
+import type {PromptPlan} from './planner.ts'
+import {randomUUID} from './web.ts'
+
+/** Summaries start when the last prompt and its reply fill this share of the space, before anything is cut. */
+const nearlyFull=.8
+/** They then make room for this share of the messages that fit, so that the next batch is far away and prompt caches last. */
+const keptShare=.5
+const requestTokens=8000
+const minimumOutput=512
+const replyLimit=64*1024
+
+/** How many tokens of messages the prompt has room for, once the context is filling up. */
+type Pressure={owner:string;room:number;failed?:true}
+
+/** What the last prompt of a chat says about its space; undefined while there is plenty. */
+export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=fallback):number|undefined{
+  const ledger='ledger' in plan?plan.ledger:undefined
+  const turns=plan.trace.filter(row=>row.id.startsWith('turn/'))
+  const limit=ledger?ledger.inputLimit:'budgetAssessment' in plan?
+    Math.min(plan.budgetAssessment.contextInputLimit,plan.budgetAssessment.configuredInputCeiling??Infinity):
+    plan.budget.contextLimit-plan.budget.output-plan.budget.margin
+  const cut=ledger?ledger.removed.some(row=>row.category==='history'):turns.some(row=>row.reason==='budget')
+  if(!cut&&plan.budget.input+counter.output(reply)<limit*nearlyFull)return undefined
+  const history=ledger?ledger.costs.history:turns.reduce((sum,row)=>sum+(row.position===null?0:row.cost),0)
+  return Math.max(0,limit-(plan.budget.input-history))
+}
+
+/**
+ * Writes summaries of old messages in the background, one request at a time, for chats whose owner turned them on.
+ * Nothing here can hold up a reply: a failure waits for the next reply or a retry, and the chat goes on as without memory.
+ */
+export class MemoryWriter{
+  private pressures=new Map<string,Pressure>()
+  private running:{branch:string;controller:AbortController;local:boolean}|undefined
+  constructor(private app:Narrative,private auxiliary:Auxiliary,private replying:()=>boolean,
+    private record:(event:Record<string,unknown>)=>void){}
+
+  /** Reads the prompt of a reply that was just accepted. */
+  observe(owner:string,branch:string,plan:PromptPlan,reply:string,counter?:TokenEstimator){
+    const room=historyRoom(plan,reply,counter)
+    if(room===undefined)this.pressures.delete(branch)
+    else this.pressures.set(branch,{owner,room})
+  }
+  /** Starts the next summary that is due, if any. */
+  start(){
+    if(this.running)return
+    for(const [branch,pressure] of this.pressures){
+      if(pressure.failed)continue
+      let work:ReturnType<MemoryWriter['due']>
+      try{work=this.due(branch,pressure)}catch{continue}
+      if(!work.enabled||!work.next)continue
+      // A local server answers one request at a time, so the reply goes first.
+      const local=!work.connection.profile.base.startsWith('https:')
+      if(local&&this.replying())return
+      const controller=new AbortController(),run=this.running={branch,controller,local}
+      void this.write(branch,pressure.owner,work,controller.signal).then(()=>'saved',error=>{
+        if(controller.signal.aborted)return 'cancelled'
+        const current=this.pressures.get(branch)
+        if(current)current.failed=true
+        return error instanceof Error&&/^[a-z-]{1,40}$/.test(error.message)?error.message:'failed'
+      }).then(status=>{
+        this.record({operation:'summary',event:'terminal',status})
+        if(this.running===run)this.running=undefined
+        if(!controller.signal.aborted)this.start()
+      })
+      return
+    }
+  }
+  /** The owner sent a message: on a local server the summary gives way and starts over after the reply. */
+  giveWay(){if(this.running?.local)this.cancel()}
+  retry(branch:string){
+    const pressure=this.pressures.get(branch)
+    if(pressure)delete pressure.failed
+    this.start()
+  }
+  /** Stops the current summary, for example because memory was turned off. */
+  cancel(branch?:string){
+    if(!this.running||branch!==undefined&&this.running.branch!==branch)return
+    this.running.controller.abort()
+    this.running=undefined
+  }
+  /** Stops and forgets what is due: the connection, the library or the owner's access changed. */
+  close(){this.cancel();this.pressures.clear()}
+
+  status(branch:string,owner:string):AutomaticMemoryStatus{
+    const {configuration,history,story}=this.app.view(branch),enabled=configuration?.automaticMemory??null
+    const summaries=enabled?coveringSummaries(this.app.repo.read(),story,history):[]
+    const pressure=this.pressures.get(branch)
+    let available=false,offer:AutomaticMemoryStatus['offer']=null
+    try{
+      this.permitted(owner)
+      available=true
+      const ranges=enabled===null&&pressure?this.due(branch,pressure).ranges:[]
+      if(ranges.length)offer={messages:ranges.at(-1)!.to-ranges[0]!.from,requests:ranges.length}
+    }catch{/* No connection that can write summaries. */}
+    return {enabled,available,offer,covered:summaries.reduce((sum,row)=>sum+row.sources.length,0),
+      state:this.running?.branch===branch?'writing':enabled&&pressure?.failed?'failed':'idle'}
+  }
+
+  private permitted(owner:string){
+    const connection=auxiliaryConnection(this.auxiliary),scope=this.auxiliary.access.status(owner)
+    // Background requests never use up a number of requests or tokens the owner set aside for replies.
+    ensure(scope?.profileId===connection.profile.id&&scope.operations.includes('normal')&&scope.requests===null&&scope.tokens===null,
+      'authorization-required')
+    return connection
+  }
+  private due(branch:string,{owner,room}:Pressure){
+    const connection=this.permitted(owner),state=this.app.repo.read(),{configuration,history,story}=this.app.view(branch)
+    const names=historicalSpeakers(this.app.repo,state,history)
+    const lines=history.map((row,index):StoryLine=>({name:names[index]!.speaker?.name??(row.role==='user'?'User':'Character'),text:row.text}))
+    // The reply needs room too, and so does what the memory already says.
+    const space=Math.min(connection.space,(connection.profile.inputCeiling??Infinity)+minimumOutput)
+    const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
+    const ranges=summaryRanges(history,lines.map(line=>lineCost(line,connection.counter)),covered,room*keptShare,Math.min(requestTokens,Math.floor(space/2)))
+    const earlier:string[]=[]
+    for(let index=summaries.length-1,left=space/8;index>=0;index--){
+      left-=connection.counter.output(summaries[index]!.text)
+      if(left<0)break
+      earlier.unshift(summaries[index]!.text)
+    }
+    const next=ranges[0]
+    return {connection,ranges,enabled:configuration?.automaticMemory===true,
+      ...(next?{next:{sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
+        messages:summaryRequest(lines.slice(next.from,next.to),earlier,connection.systemRole)}}:{})}
+  }
+  private async write(branch:string,owner:string,{connection,next}:ReturnType<MemoryWriter['due']>,signal:AbortSignal){
+    const {text,finish}=await auxiliaryText(this.auxiliary,owner,connection,next!.messages,minimumOutput,replyLimit,signal)
+    signal.throwIfAborted()
+    const summary=finish==='stop'?parseSummary(text):undefined
+    ensure(summary,'unusable-summary')
+    // A changed branch simply has no use for it; the next round reads the story as it is then.
+    const id=randomUUID()
+    // A saved summary that the story does not use would be asked for again without end.
+    if(this.app.summarize(branch,{id,sources:next!.sources,text:summary,origin:'model'})==='published'){
+      const {history,story}=this.app.view(branch)
+      ensure(coveringSummaries(this.app.repo.read(),story,history).some(row=>row.id===id),'unusable-summary')
+    }
+  }
+}

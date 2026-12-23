@@ -1,0 +1,41 @@
+import {createServer,type ServerResponse} from 'node:http'
+import {once} from 'node:events'
+import {randomUUID} from 'node:crypto'
+import {join} from 'node:path'
+import {defaults} from '../../packages/contracts/src/index.ts'
+import {SqliteRepository} from '../../packages/database/src/index.ts'
+import {openLocal} from '../../apps/server/src/http.ts'
+import {Narrative} from '../../apps/server/src/index.ts'
+
+type Body={messages:{role:string;content:string}[];max_tokens:number}
+/** A synthetic provider, and a chat of `turns` whole turns that nearly fills the context of its model. */
+export async function longChat(root:string,turns=14,page=false){
+  const replies:Body[]=[],summaries:Body[]=[]
+  const say=(res:ServerResponse,content:string,finish='stop')=>{
+    res.setHeader('Content-Type','text/event-stream')
+    res.end('data: '+JSON.stringify({choices:[{index:0,delta:{content},finish_reason:finish}]})+'\n\ndata: [DONE]\n\n')
+  }
+  const answers={
+    reply:(res:ServerResponse)=>say(res,'The keeper nods.'),
+    summary:(res:ServerResponse,at:number)=>say(res,'SUMMARY:\nChapter '+at+': Mira hid the copper key.')
+  }
+  const provider=createServer(async(req,res)=>{
+    let raw=''
+    for await(const part of req)raw+=part
+    const body=JSON.parse(raw) as Body
+    if(body.messages[0]!.content.startsWith('You keep the memory'))answers.summary(res,summaries.push(body))
+    else{replies.push(body);answers.reply(res)}
+  })
+  provider.listen(0,'127.0.0.1');await once(provider,'listening')
+  const address=provider.address()
+  if(!address||typeof address==='string')throw Error('address')
+  const repo=new SqliteRepository(join(root,'stories.sqlite'),undefined,true),app=new Narrative(repo,Date.now)
+  const branch=app.createSession('synthetic',{key:'long',title:'Copper watch',presetFree:true})
+  app.execute('synthetic',{op:'import',key:'history',guard:app.view(branch).guard,turns:Array.from({length:turns*2},(_,index)=>
+    ({role:index%2?'assistant' as const:'user' as const,texts:['Letter '+index+'. '+'Old text here. '.repeat(40)],selected:0,at:index}))})
+  const host=await openLocal(repo,undefined,page,root)
+  const profile={...defaults(randomUUID()),name:'Lab',auth:'keyless' as const,base:'http://127.0.0.1:'+address.port+'/v1',model:'synthetic',
+    contextLimit:8000,maxOutput:1000}
+  return {host,repo,app,branch,profile,replies,summaries,answers,say,
+    close:async()=>{await host.close();provider.closeAllConnections();provider.close()}}
+}

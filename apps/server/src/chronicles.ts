@@ -1,5 +1,5 @@
 import {randomUUID} from './web.ts'
-import {groupSave,authorNoteSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
+import {automaticMemorySave,type AutomaticMemoryReceipt,groupSave,authorNoteSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
@@ -268,6 +268,21 @@ export class ChronicleService {
       state.sessionConfigurations[id]=config
       session.configuration=id
       return {configuration:sessionVersion(config),note}
+    })
+  }
+  /** Answers the offer of automatic memory, or changes it later. Saved summaries stay when it is turned off. */
+  saveAutomaticMemory(input:unknown):AutomaticMemoryReceipt{
+    const {session:key,branch,expectedConfiguration,enabled}=automaticMemorySave.parse(input)
+    return this.repo.write(state=>{
+      const session=state.sessions[key]
+      ensure(session?.configuration===expectedConfiguration&&state.branches[branch]?.story===session.id,'stale')
+      ensure(!state.campaigns[session.campaign]!.archived,'campaign-archived')
+      this.requireIdle(state,session.id)
+      const id=this.nextId()
+      const config={...nextConfiguration(state.sessionConfigurations[session.configuration]!,id,this.now()),automaticMemory:enabled}
+      state.sessionConfigurations[id]=config
+      session.configuration=id
+      return {configuration:sessionVersion(config)}
     })
   }
   saveMemory(input:unknown):ManualMemoryReceipt{

@@ -95,6 +95,14 @@ Each request has only the card of the character that replies. The chat history n
 
 Only the character that started the chat has an opening greeting. Not available yet: replies chosen by mention or talkativeness, automatic rounds, joined cards, and SillyTavern group migration. Automatic-memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
 
+## Automatic memory
+
+When a chat nearly fills the context of its model, the app offers once to summarize its oldest messages. The offer says how many messages and extra requests that takes now. Until you accept, nothing extra is sent. **Details → Automatic memory** changes the choice later, for all branches of the chat.
+
+Summaries are written after a reply, one request at a time, by the connected AI and only through that connection. They start when the prompt and reply reach 80% of the space and stop when the remaining messages take about half of it. The last four turns stay word for word, and the chat keeps every message. On a server without HTTPS, such as a local one, your next message interrupts the summary, which starts over after the reply.
+
+A refused, cut or failed summary is not saved. The app shows a notice and tries again after the next reply or with **Try again**. Turning memory off or changing the connection stops the current summary; a provider may still charge for a request already sent. Summaries are not written while a limit of requests or tokens is set for the connection.
+
 ## Author's note
 
 **Details → Author's note** holds a short direction (up to 4,000 characters) that goes with every reply of one chat, in all its branches. **Messages after the note** sets its place: with 4, it goes before the last 4 messages; with 0, after the last one. `{{user}}` and `{{char}}` become the names in use. **Use this note** turns it off without deleting it. Closing the details saves the note; to remove it, empty it and choose **Remove note**. Drafts of your own message do not receive it. The note is never cut to fit: if the context is too small, the app says so before sending.
