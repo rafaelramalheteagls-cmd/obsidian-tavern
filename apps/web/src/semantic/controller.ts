@@ -9,6 +9,7 @@ export type Snapshot=Readonly<{
   display:Readonly<{kind:'original'}|{kind:'regex';text:string;decisionVersion:string;authorized:boolean;combined:boolean}>
 }>
 export type View=Readonly<{original:string;locale:Snapshot['locale'];result:Result}>
+const cacheBytes=4194304
 type Priority='visible'|'overscan'
 type Job={id:symbol;read:()=>Snapshot|null;publish:(view:View|null)=>void;key:Authority;timer:number;priority:Priority}
 type Admission='admitted'|'retry'|'limit'|'denied'
@@ -28,7 +29,9 @@ function authority(s:Snapshot,grants:WeakMap<object,Binding>){
   const originalBytes=bytes(s.source),projectedBytes=source===s.source?originalBytes:bytes(source)
   if(metaBytes>4096||originalBytes>limits.input||projectedBytes>limits.input)return 'limit'
   if(s.accepted!==true||s.validated!==true||s.selected!==true||s.visible!==true||s.history!==true||s.imported!==false||
-    s.omp!==false||s.html!==true||/<\/?obs_/i.test(s.source)||!Number.isFinite(s.expires)||Date.now()>=s.expires||
+    s.html!==true||
+    // Tracker replies keep their native panels unless the owner allowed the preset's own look.
+    (s.omp?d.kind!=='regex':/<\/?obs_/i.test(s.source))||!Number.isFinite(s.expires)||Date.now()>=s.expires||
     ![s.epoch,s.consentGeneration,s.depth].every(Number.isSafeInteger)||
     !(d.kind==='original'||d.kind==='regex'&&d.authorized===true&&d.combined===true))return null
   const key={source,original:s.source,locale:s.locale,expires:s.expires,
@@ -207,8 +210,8 @@ export class ProjectionWindow {
       if(typeof result!=='string'){
         // An exact hit has the same authority charge and frozen result.
         const size=cachedSize??(key.size+bytes(JSON.stringify(result)))
-        if(size<=1048576){
-          while(this.cache.size>=32||this.size+size>1048576)this.evict(this.cache.keys().next().value!)
+        if(size<=cacheBytes){
+          while(this.cache.size>=32||this.size+size>cacheBytes)this.evict(this.cache.keys().next().value!)
           this.cache.set(key,{result,size});this.size+=size
         }
       }
@@ -254,7 +257,7 @@ export class ProjectionWindow {
         if(!this.ready&&e.data==='ready'){
           this.ready=true
           clearTimeout(this.watchdog)
-          this.watchdog=window.setTimeout(()=>fail('timeout'),100)
+          this.watchdog=window.setTimeout(()=>fail('timeout'),limits.processMs)
           return
         }
         let result:Result
@@ -263,7 +266,7 @@ export class ProjectionWindow {
       }
       // Every consent change starts a new worker. A busy computer can take longer
       // than the processing limit to start one, and that must not lose the panel.
-      this.watchdog=window.setTimeout(()=>fail(this.ready?'timeout':'unavailable'),this.ready?100:10000)
+      this.watchdog=window.setTimeout(()=>fail(this.ready?'timeout':'unavailable'),this.ready?limits.processMs:10000)
       worker.postMessage(job.key.css?{source}:source)
     }catch{fail('unavailable')}
   }

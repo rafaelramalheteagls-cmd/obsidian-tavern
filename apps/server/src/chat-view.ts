@@ -50,9 +50,10 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     const omp=source&&historicalOmp(source,presets)
     const original=revision?.derived&&revision.kind==='repair-nexus'?state.revisions[revision.derived]:undefined
     const repair=original?{automatic:revision?.automaticRepair===true,originalText:original.text}:undefined
-    const eligible=revision&&!omp&&displayEligible(state,revision)
-    const panelEligible=selected&&eligible&&revision.role==='assistant'&&source&&source.mode===revision.kind&&
-      state.candidates[source.id]?.text===revision.text&&state.snapshots[revision.id]?.revision===revision.id
+    const eligible=revision&&displayEligible(state,revision)
+    const written=original??revision
+    const panelEligible=selected&&eligible&&revision.role==='assistant'&&source&&written&&source.mode===written.kind&&
+      state.candidates[source.id]?.text===written.text&&state.snapshots[revision.id]?.revision===revision.id
     return {...message,...(hasDisplayRules&&eligible?{displayEligible:true as const}:{}),
       ...(panelEligible?{panelEligible:true as const}:{}),...(omp?{omp}:{}),...(repair?{repair}:{})}
   })

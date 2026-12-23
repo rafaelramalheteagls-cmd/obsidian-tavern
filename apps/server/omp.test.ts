@@ -9,6 +9,7 @@ import {gatewaySettings} from './src/bound-planner.ts'
 import {prepareGeneration,requireDispatchable} from './src/prepare-generation.ts'
 import {generate} from './src/generation.ts'
 import {historicalOmp,ompSource} from './src/omp-history.ts'
+import {displayEligible} from './src/local-display.ts'
 import {InspectorHistory} from './src/inspector.ts'
 
 function harness(autoRepair=()=>false){
@@ -118,6 +119,11 @@ test('repairs only unambiguous Nexus wrappers while preserving the original revi
   expect(parseOmp(tip.text,contract).structure).toBe('valid')
   expect(after.revisions[original.id]?.text).toBe(raw)
   expect(ompSource(after,tip)?.id).toBe(initial.id)
+  // The repair moved wrappers only, so the preset may draw it like the reply it came from. An owner's edit is not a reply.
+  expect(displayEligible(after,tip)).toBe(true)
+  expect(displayEligible(after,{...tip,derived:null})).toBe(false)
+  expect(displayEligible(after,{...tip,derived:tip.id})).toBe(false)
+  expect(displayEligible(after,{...original,kind:'edit'})).toBe(false)
   expect(app.view(branch).coins).toBe(10)
   expect(calls()).toBe(1)
   expect(()=>app.execute('owner',{op:'repair-nexus',key:'second-repair',guard,target:original.id})).toThrow('stale')

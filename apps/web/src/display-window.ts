@@ -4,6 +4,9 @@ import {api} from './api.ts'
 export const endpoint='engine/regex/display'
 export type Authority=ExperimentalDecision&{expires:number}
 type Entry={text?:string;original?:boolean;top?:number}
+// A steady row keeps its look after it leaves, so it can be prepared before the reader gets there.
+const ahead=600
+const steady=(row:HTMLElement)=>row.dataset.displaySteady!==undefined
 export type Results=Map<string,Entry>
 
 // One instance per inspected version and immutable path. Within that path
@@ -19,7 +22,8 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
   function current(row:HTMLElement|undefined){
     if(closed||!row?.isConnected||document.hidden||Date.now()>=decision.expires)return false
     const rect=row.getBoundingClientRect(),bounds=feed.getBoundingClientRect()
-    return rect.bottom>Math.max(0,bounds.top)&&rect.top<Math.min(innerHeight,bounds.bottom)
+    const margin=steady(row)?ahead:0
+    return rect.bottom>Math.max(0,bounds.top)-margin&&rect.top<Math.min(innerHeight,bounds.bottom)+margin
   }
   function pump(){
     if(closed||active)return
@@ -51,7 +55,7 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
       }
       // A shrinking result can move its own row out of the viewport.
       // Restoring a taller original must not start a render/inspect loop.
-      if(entry.top===feed.scrollTop)entry.original=true
+      if(entry.top===feed.scrollTop&&!steady(selected.get(id)!))entry.original=true
       if(entry.text!==undefined&&!entry.original){
         if(!await fresh())return
         entry.top=feed.scrollTop
@@ -69,7 +73,7 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
     shown.set(id,entry)
     publish(new Map(shown))
   }
-  const observer=new IntersectionObserver(entries=>{
+  const seen=(entries:IntersectionObserverEntry[])=>{
     if(closed)return
     let withdrawn=false
     for(const change of entries){
@@ -91,8 +95,10 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
     }
     if(withdrawn)publish(new Map(shown))
     pump()
-  },{root:feed,threshold:[0,0.000001]})
-  feed.querySelectorAll('[data-display-id]').forEach(row=>observer.observe(row))
+  }
+  const observer=new IntersectionObserver(seen,{root:feed,threshold:[0,0.000001]})
+  const early=new IntersectionObserver(seen,{root:feed,rootMargin:ahead+'px 0px',threshold:[0,0.000001]})
+  feed.querySelectorAll<HTMLElement>('[data-display-id]').forEach(row=>(steady(row)?early:observer).observe(row))
   return {
     toggle(id:string){
       const entry=shown.get(id)
@@ -108,6 +114,7 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
     close(){
       closed=true
       observer.disconnect()
+      early.disconnect()
       active?.controller.abort()
       intersecting.clear()
       selected.clear()

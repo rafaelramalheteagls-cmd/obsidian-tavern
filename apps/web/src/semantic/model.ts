@@ -1,5 +1,6 @@
 // Provisional experiment budgets, shared by both consumers.
-export const limits=Object.freeze({input:32768,islands:8,tokens:2048,nodes:512,depth:16,rows:20,columns:6,output:65536})
+// A reply where a preset draws every tracker with icons and scenery fits with room to spare.
+export const limits=Object.freeze({input:131072,islands:64,tokens:16384,nodes:8192,depth:32,disclosures:4,rows:20,columns:6,output:524288,processMs:1000})
 export const bytes=(s:string)=>new TextEncoder().encode(s).length
 export type Loss='limit'|'markup'|'style'|'timeout'|'unavailable'
 export function check(ok:unknown,reason:Loss='markup'):asserts ok {
@@ -8,15 +9,34 @@ export function check(ok:unknown,reason:Loss='markup'):asserts ok {
 
 const inline=['span','strong','b','em','i','small','code','meter','progress'] as const
 const blocks=['div','section','article','p','h1','h2','h3','h4','h5','h6','pre','ul','ol','table','details'] as const
-const tags=[...inline,...blocks,'li','summary','caption','thead','tbody','tfoot','tr','td','th'] as const
+// Drawn shapes only: no text, links, images, references, animation or embedded documents.
+const shapes=['g','path','circle','ellipse','rect','line','polyline','polygon'] as const
+const tags=['svg',...shapes,...inline,...blocks,'li','summary','caption','thead','tbody','tfoot','tr','td','th'] as const
 type Tag=typeof tags[number]
-type Fields=Readonly<{class?:string;id?:string;scope?:'row'|'col';open?:'';min?:string;max?:string;value?:string;'aria-label'?:string}>
+type Fields=Readonly<{class?:string;id?:string;scope?:'row'|'col';open?:'';min?:string;max?:string;value?:string;'aria-label'?:string}&Record<string,string>>
 export type ElementData={readonly tag:Tag;readonly attrs:Fields;readonly children:readonly Passive[]}
 export type Passive=string|ElementData
 export type Styling={sheet:string;inline:readonly [number,string,string,boolean][];loss:boolean}
 export type Part=Readonly<{start:number;end:number}&({kind:'narrative';text:string}|{kind:'literal';text:string;reason:'markup'|'style'}|{kind:'panel';root:ElementData;styling?:Styling})>
 export type Result=readonly Part[]|Loss
 const has=(list:readonly string[],key:string)=>list.includes(key)
+
+export const drawn=(tag:string)=>tag==='svg'||has(shapes,tag)
+const number='[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d{1,2})?'
+const exact=(pattern:string)=>new RegExp('^(?:'+pattern+')$','i')
+const length=exact(number+'(?:px|%)?'),plain=exact(number),list=exact('[\\d\\s.,e+-]+')
+const paint=exact('#[\\da-f]{3,8}|[a-z]{3,24}|(?:rgb|hsl)a?\\([\\d\\s.,%]+\\)')
+// Every value is a closed grammar, so none can name a resource or another element.
+const drawing:Record<string,RegExp>={
+  viewBox:list,preserveAspectRatio:/^(?:none|x(?:Min|Mid|Max)Y(?:Min|Mid|Max)(?: (?:meet|slice))?)$/,'aria-hidden':/^(?:true|false)$/,
+  d:/^[\d\s.,e+\-MZLHVCSQTA]{1,8192}$/i,points:list,
+  transform:/^(?:(?:translate|rotate|scale|skewX|skewY|matrix)\([\d\s.,e+-]+\)[\s,]*){1,8}$/,
+  fill:paint,stroke:paint,'stroke-dasharray':/^(?:none|[\d\s.,]+)$/,'stroke-linecap':/^(?:butt|round|square)$/,
+  'stroke-linejoin':/^(?:miter|round|bevel)$/,'fill-rule':/^(?:nonzero|evenodd)$/,
+  ...Object.fromEntries(['x','y','x1','y1','x2','y2','cx','cy','r','rx','ry','width','height','stroke-width'].map(key=>[key,length])),
+  ...Object.fromEntries(['opacity','fill-opacity','stroke-opacity','stroke-miterlimit','stroke-dashoffset'].map(key=>[key,plain]))
+}
+const spelling:Record<string,string>={viewbox:'viewBox',preserveaspectratio:'preserveAspectRatio'}
 
 export function tagName(name:string):Tag {
   check(name!=='style','style')
@@ -26,7 +46,8 @@ export function tagName(name:string):Tag {
 
 export function fields(tag:Tag,input:Record<string,string>,classes?:Map<string,string>):Fields {
   const out:Record<string,string>=Object.create(null)
-  for(const [key,value] of Object.entries(input)){
+  for(const [name,value] of Object.entries(input)){
+    const key=drawn(tag)?spelling[name]??name:name
     check(typeof value==='string'&&!/[\x00-\x1f]/.test(value))
     check(key!=='style','style')
     if(key==='id'&&!classes){
@@ -42,6 +63,9 @@ export function fields(tag:Tag,input:Record<string,string>,classes?:Map<string,s
         if(!classes.has(name))classes.set(name,'c'+classes.size)
         return classes.get(name)!
       }).join(' ')
+    }else if(drawn(tag)){
+      check(Object.hasOwn(drawing,key)&&value.length<=8192&&drawing[key]!.test(value))
+      out[key]=value
     }else if(tag==='details'&&key==='open')out.open=''
     else if(tag==='th'&&key==='scope'&&has(['row','col'],value))out.scope=value
     else if(tag==='meter'||tag==='progress'){
@@ -56,11 +80,12 @@ export function fields(tag:Tag,input:Record<string,string>,classes?:Map<string,s
   if(tag==='th')check(out.scope)
   if(tag==='meter'||tag==='progress'){
     const min=Number(out.min??0),max=Number(out.max??1),value=Number(out.value)
-    check(out['aria-label']&&min<max&&min<=value&&value<=max)
+    check((out['aria-label']||tag==='progress')&&min<max&&min<=value&&value<=max)
   }
   return Object.freeze(out)
 }
 
+const flow=(node:ElementData)=>node.tag==='svg'||has(inline,node.tag)||has(blocks,node.tag)
 export function validateTree(root:ElementData,budget:{nodes:number}){
   function visit(node:Passive,depth:number,disclosures:number){
     check(++budget.nodes<=limits.nodes,'limit')
@@ -85,12 +110,13 @@ export function validateTree(root:ElementData,budget:{nodes:number}){
       case 'ul':case 'ol':check(/^(li( li)*)?$/.test(sequence));break
       case 'meter':case 'progress':check(!children.length);break
       case 'details':
-        check(++disclosures<=2,'limit')
+        check(++disclosures<=limits.disclosures,'limit')
         check(node.children.find(c=>typeof c!=='string'||c.trim())===children[0]&&children[0]?.tag==='summary')
-        check(children.slice(1).every(c=>has(inline,c.tag)||has(blocks,c.tag)));break
-      case 'div':case 'section':case 'article':case 'li':case 'td':case 'th':
-        check(children.every(c=>has(inline,c.tag)||has(blocks,c.tag)));break
-      default:check(children.every(c=>has(inline,c.tag)))
+        check(children.slice(1).every(flow));break
+      case 'div':case 'section':case 'article':case 'li':case 'td':case 'th':check(children.every(flow));break
+      default:
+        if(drawn(tag))check(children.every(c=>has(shapes,c.tag))&&node.children.every(n=>typeof n!=='string'||!n.trim()))
+        else check(children.every(c=>c.tag==='svg'||has(inline,c.tag)))
     }
     for(const child of node.children)visit(child,depth+1,disclosures)
     Object.freeze(node.attrs);Object.freeze(node.children);Object.freeze(node)

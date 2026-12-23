@@ -32,17 +32,43 @@ const rows=(n:number,m:number)=>'<table><tbody>'+('<tr>'+'<td></td>'.repeat(m)+'
 const nested=(n:number)=>'<details><summary>x</summary>'.repeat(n)+'</details>'.repeat(n)
 const fixed=bytes(envelope({tag:'div',attrs:{},children:[]},'pt-BR'))
 const caps:[string,number,(n:number)=>string][]=[
-  ['input',32768,n=>'é'.repeat(16384)+'x'.repeat(n-32768)],
-  ['islands',8,n=>(panel+'\n').repeat(n)],
-  ['nodes',512,n=>'<div>'+'<span></span>'.repeat(n-1)+'</div>'],
-  ['tokens',2048,n=>'<div>'+'a '.repeat(1023)+'x'.repeat(n-2048)+'</div>'],
-  ['depth',16,n=>'<div>'.repeat(n)+'</div>'.repeat(n)],
-  ['disclosures',2,n=>nested(n)],
+  ['input',131072,n=>'é'.repeat(65536)+'x'.repeat(n-131072)],
+  ['islands',64,n=>(panel+'\n').repeat(n)],
+  ['nodes',8192,n=>'<div>'+'<span></span>'.repeat(n-1)+'</div>'],
+  ['tokens',16384,n=>'<div>'+'a '.repeat(8191)+'x'.repeat(n-16384)+'</div>'],
+  ['depth',32,n=>'<div>'.repeat(n)+'</div>'.repeat(n)],
+  ['disclosures',4,n=>nested(n)],
   ['columns',6,n=>rows(1,n)],['rows',20,n=>rows(n,1)],
   ['class length',64,n=>'<div class="'+'x'.repeat(n)+'"></div>'],
   ['classes',8,n=>'<div class="'+'a '.repeat(n)+'"></div>'],
-  ['output',65536,n=>'<div>'+'"'.repeat(10000)+'x'.repeat(n-fixed-60000)+'</div>']
+  ['output',524288,n=>'<div>'+'"'.repeat(85000)+'x'.repeat(n-fixed-510000)+'</div>']
 ]
+it('draws passive SVG icons, and refuses every shape that could load, link, run or animate',()=>{
+  const icon=(inside:string,attrs='viewBox="0 0 24 24"')=>'<details><summary><span><svg aria-hidden="true" '+attrs+'>'+inside+'</svg></span>Title</summary></details>'
+  const drawn=project(icon('<g fill="none"><path d="M3 12h18a15 15 0 0 1 0-18z" stroke="#bca0ed"/><circle cx="12" cy="12" r="9"></circle></g>')) as Part[]
+  expect(drawn).toMatchObject([{kind:'panel',root:{children:[{children:[{children:[{tag:'svg',attrs:{viewBox:'0 0 24 24'},
+    children:[{tag:'g',children:[{tag:'path'},{tag:'circle'}]}]}]},'Title']}]}}])
+  for(const inside of ['<use href="#x"/>','<image href="/pixel"/>','<a href="/x"><path d="M0 0"/></a>','<script>x</script>','<foreignObject><div>x</div></foreignObject>',
+    '<animate attributeName="x"/>','<path d="M0 0" onclick="x()"/>','<path d="M0 0" fill="url(#x)"/>','<path d="M0 0" stroke="url(/pixel)"/>','<path d="url(/pixel)"/>',
+    '<path d="M0 0" filter="url(#x)"/>','<div>x</div>','text','<title>x</title>'])expect([inside,project(icon(inside))]).toEqual([inside,'markup'])
+  expect(project(icon('','xmlns:xlink="x"'))).toBe('markup')
+  expect(project('<div><path d="M0 0"/></div>')).toBe('markup')
+  expect(project('<div><b/></div>')).toBe('markup')
+})
+it('renders a tracker reply only from complete, authorized Regex output',()=>scenario((c,w)=>{
+  const base={...snapshot('<obs_world>\nDate: Now\n</obs_world>'),omp:true}
+  const regex={kind:'regex' as const,text:panel,authorized:true,combined:true,decisionVersion:'v'}
+  for(const display of [{kind:'original' as const},{...regex,authorized:false},{...regex,combined:false}])
+    expect(c.select(()=>({...base,display}),vi.fn()).status).toBe('denied')
+  expect(c.select(()=>({...base,omp:false,display:regex}),vi.fn()).status).toBe('denied')
+  // A block no rule recognized must not reach the reader as half a panel.
+  const publish=vi.fn()
+  c.select(()=>({...base,display:{...regex,text:panel+'\n<obs_letter>'}}),publish)
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({result:'markup'}))
+  expect(w.postMessage).not.toHaveBeenCalled()
+  c.select(()=>({...base,display:regex}),publish)
+  expect(w.postMessage).toHaveBeenLastCalledWith(panel)
+}))
 it.each(caps)('checks %s at limit and plus one',(_,limit,make)=>{
   expect(Array.isArray(project(make(limit)))).toBe(true)
   expect(project(make(limit+1))).toBe('limit')
@@ -106,7 +132,7 @@ it('keeps all authority local, gates OMP and history, expires, kills and ignores
     expect(worker.postMessage.mock.calls).toEqual([[panel]])
     const late=worker.onmessage
     worker.onmessage({data:'ready'})
-    vi.advanceTimersByTime(100)
+    vi.advanceTimersByTime(1000)
     expect(worker.terminate).toHaveBeenCalledOnce()
     expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({result:'timeout'}))
     select()
@@ -236,7 +262,7 @@ it('bounds both texts and metadata before retaining work or serializing caller d
   const huge='x'.repeat(2_000_000)
   const display={kind:'regex' as const,text:panel,authorized:true,combined:true,decisionVersion:'v'}
   const base={...snapshot(panel),display,toJSON:vi.fn()}
-  for(const change of [{source:huge},{source:'🌙'.repeat(9000)},{display:{...display,text:huge}},
+  for(const change of [{source:huge},{source:'🌙'.repeat(33000)},{display:{...display,text:huge}},
     {display:{...display,decisionVersion:huge}},{preferences:huge},{path:'é'.repeat(2049)}]){
     const publish=vi.fn()
     expect(c.select(()=>({...base,...change}),publish).status).toBe('limit')
@@ -251,11 +277,11 @@ it('bounds both texts and metadata before retaining work or serializing caller d
 }))
 
 it('charges both texts to the LRU budget and caps live subscriptions',()=>scenario(c=>{
-  const source='x'.repeat(32768),text='y'.repeat(32768)
+  const source='x'.repeat(131072),text='y'.repeat(131072)
   const base=snapshot(source)
   for(let i=0;i<64;i++){
     c.select(()=>({...base,revision:String(i),display:{kind:'regex',text,authorized:true,combined:true,decisionVersion:'v'}}),vi.fn())
-    expect(c['size']).toBeLessThanOrEqual(1048576)
+    expect(c['size']).toBeLessThanOrEqual(4194304)
   }
   expect(c['cache'].size).toBeGreaterThan(0)
   expect(c['cache'].size).toBeLessThan(16)
@@ -410,12 +436,12 @@ it('counts the processing limit from the moment the worker is ready, and still b
   vi.advanceTimersByTime(3000)
   expect(publish).not.toHaveBeenCalled()
   w.onmessage({data:'ready'})
-  vi.advanceTimersByTime(99)
+  vi.advanceTimersByTime(999)
   w.onmessage({data:project(panel)})
   expect(publish.mock.calls).toEqual([[expect.objectContaining({result:project(panel)})]])
   // The same worker is ready already, so the next one has the processing limit only.
   select('stuck')
-  vi.advanceTimersByTime(100)
+  vi.advanceTimersByTime(1000)
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({result:'timeout'}))
   // Its replacement starts from zero, and may never start.
   select('dead')
@@ -449,7 +475,7 @@ it('binds CSS consent to the exact authority and ignores late work on revocation
   c.select(()=>state,publish)
   const timeout=w.onmessage
   timeout({data:'ready'})
-  vi.advanceTimersByTime(101)
+  vi.advanceTimersByTime(1001)
   timeout({data:'style'})
   expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({result:'timeout'}))
 }))
