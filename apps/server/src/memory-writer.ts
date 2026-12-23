@@ -20,7 +20,9 @@ type Connected=ReturnType<typeof auxiliaryConnection>
 const requestSpace=({space,profile}:Connected)=>Math.min(space,(profile.inputCeiling??Infinity)+minimumOutput)
 
 /** How many tokens of messages the prompt has room for, once the context is filling up. */
-type Pressure={owner:string;room:number;failed?:true}
+type Pressure={owner:string;room:number;failed?:true
+  /** Where this batch ends once it has begun. Messages that arrive meanwhile wait for the next batch. */
+  end?:number}
 
 /** What the last prompt of a chat says about its space; undefined while there is plenty. */
 export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=fallback):number|undefined{
@@ -47,6 +49,8 @@ export class MemoryWriter{
 
   /** Reads the prompt of a reply that was just accepted. */
   observe(owner:string,branch:string,plan:PromptPlan,reply:string,counter?:TokenEstimator){
+    // That prompt was built without the summary being written now, so it says nothing about the space afterwards.
+    if(this.running?.branch===branch&&this.pressures.get(branch)?.end!==undefined)return
     const room=historyRoom(plan,reply,counter)
     if(room===undefined)this.pressures.delete(branch)
     else this.pressures.set(branch,{owner,room})
@@ -58,7 +62,12 @@ export class MemoryWriter{
       if(pressure.failed)continue
       let work:ReturnType<MemoryWriter['due']>
       try{work=this.due(branch,pressure)}catch{continue}
-      if(!work.enabled||!work.next)continue
+      if(!work.enabled)continue
+      if(!work.next||work.next.from>=(pressure.end??Infinity)){
+        this.pressures.delete(branch)
+        continue
+      }
+      pressure.end??=work.ranges.at(-1)!.to
       // A local server answers one request at a time, so the reply goes first.
       const local=!work.connection.profile.base.startsWith('https:')
       if(local&&this.replying())return
@@ -153,7 +162,7 @@ export class MemoryWriter{
     const ranges=summaryRanges(history,lines.map(line=>lineCost(line,connection.counter)),covered,room*keptShare,Math.min(requestTokens,Math.floor(space/2)))
     const next=ranges[0]
     return {connection,ranges,enabled:configuration?.automaticMemory===true,
-      ...(next?{next:{sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
+      ...(next?{next:{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
         messages:summaryRequest(lines.slice(next.from,next.to),this.earlier(summaries,connection),connection.systemRole)}}:{})}
   }
   private lines(history:Revision[]):StoryLine[]{

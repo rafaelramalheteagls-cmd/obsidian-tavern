@@ -39,8 +39,8 @@ test('the request carries names, earlier memory and the story without its tracke
   expect(summaryRequest([],[],false).map(message=>message.role)).toEqual(['user'])
 })
 
-async function setup(turns?:number){
-  const chat=await longChat(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'writer-')),turns)
+async function setup(turns?:number,online=false){
+  const chat=await longChat(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'writer-')),turns,false,online)
   const {host,app,branch,profile}=chat
   const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
   const api=(route:string,body?:unknown)=>fetch(host.origin+'/api/'+route,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})})
@@ -242,3 +242,26 @@ test('a message on a local server, or leaving, stops a redo',async()=>{
     expect((await h.status()).state).toBe('idle')
   }finally{await h.close()}
 },20000)
+
+test('messages sent while an online service writes the summary cause no extra request',async()=>{
+  const h=await setup(undefined,true),held:ServerResponse[]=[]
+  try{
+    await h.say()
+    const {offer}=await h.status()
+    expect(offer!.requests).toBe(1)
+    h.answers.summary=res=>{held.push(res)}
+    await h.toggle(true)
+    await expect.poll(()=>held.length).toBe(1)
+    // The reply does not wait for the summary or stop it.
+    await h.say('And now? '+'Long question. '.repeat(40))
+    expect((await h.status()).state).toBe('writing')
+    h.answer(held[0]!,'SUMMARY:\nMira hid the copper key.')
+    await expect.poll(async()=>(await h.status()).state).toBe('idle')
+    expect(h.summaries).toHaveLength(1)
+    expect((await h.status()).covered).toBe(offer!.messages)
+    // The next batch is due once the context fills again.
+    h.answers.summary=res=>h.answer(res,'SUMMARY:\nLater events.')
+    for(let index=0;index<16&&h.summaries.length===1;index++)await h.say('More. '+'Long question. '.repeat(60))
+    await expect.poll(async()=>(await h.status()).covered).toBeGreaterThan(offer!.messages)
+  }finally{await h.close()}
+},30000)

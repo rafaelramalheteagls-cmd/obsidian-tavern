@@ -35,6 +35,8 @@
 .memoryOffer button.outline, .memoryFailed button { color: inherit; padding-inline: 14px; white-space: nowrap; }
 @media (min-width: 701px) { .memoryOffer .memoryActions { flex: none; flex-direction: column; } }
 .memoryWriting { margin: 6px 0; color: var(--muted); }
+/* An open phone keyboard leaves too little room: the offer would cover the reply. It returns with the space. */
+@media (max-height: 560px) { .memoryOffer { display: none; } }
 @media (max-width: 700px) { .memoryOffer { flex-direction: column; align-items: stretch; } .memoryFailed { flex-wrap: wrap; } }
 .memoryScreen { width: min(720px, 94vw); }
 .memorySummary { border-top: 1px solid var(--edge); padding-block: 14px; }

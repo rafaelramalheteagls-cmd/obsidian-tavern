@@ -8,8 +8,9 @@ import {openLocal} from '../../apps/server/src/http.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 
 type Body={messages:{role:string;content:string}[];max_tokens:number}
-/** A synthetic provider, and a chat of `turns` whole turns that nearly fills the context of its model. */
-export async function longChat(root:string,turns=14,page=false){
+/** A synthetic provider, and a chat of `turns` whole turns that nearly fills the context of its model.
+ * `online` reaches the provider as an HTTPS service, which can answer a message and a summary at once. */
+export async function longChat(root:string,turns=14,page=false,online=false){
   const replies:Body[]=[],summaries:Body[]=[]
   const say=(res:ServerResponse,content:string,finish='stop')=>{
     res.setHeader('Content-Type','text/event-stream')
@@ -33,8 +34,9 @@ export async function longChat(root:string,turns=14,page=false){
   const branch=app.createSession('synthetic',{key:'long',title:'Copper watch',presetFree:true})
   app.execute('synthetic',{op:'import',key:'history',guard:app.view(branch).guard,turns:Array.from({length:turns*2},(_,index)=>
     ({role:index%2?'assistant' as const:'user' as const,texts:['Letter '+index+'. '+'Old text here. '.repeat(40)],selected:0,at:index}))})
-  const host=await openLocal(repo,undefined,page,root)
-  const profile={...defaults(randomUUID()),name:'Lab',auth:'keyless' as const,base:'http://127.0.0.1:'+address.port+'/v1',model:'synthetic',
+  const host=await openLocal(repo,undefined,page,root,undefined,[],online?{transport:{request:({path,method,headers,body,signal})=>
+    fetch('http://127.0.0.1:'+address.port+'/v1'+path,{method,headers,signal,...(body===undefined?{}:{body})})}}:{})
+  const profile={...defaults(randomUUID()),name:'Lab',auth:'keyless' as const,base:online?'https://synthetic.example/v1':'http://127.0.0.1:'+address.port+'/v1',model:'synthetic',
     contextLimit:8000,maxOutput:1000}
   return {host,repo,app,branch,profile,replies,summaries,answers,say,
     close:async()=>{await host.close();provider.closeAllConnections();provider.close()}}

@@ -41,6 +41,12 @@ for(const [form,locale] of [['desktop','en'],['mobile','pt-BR']] as const)test(`
     await expect(offer).toBeVisible()
     await expect(offer).toContainText(t('Your messages stay in the chat','Suas mensagens continuam na conversa'))
     await capture('offer')
+    // A phone keyboard takes half of the screen; the reply and the message box come first.
+    await page.setViewportSize({width:viewport.width,height:475})
+    await expect(offer).toBeHidden()
+    await expect(page.locator('.composer textarea')).toBeInViewport()
+    await page.setViewportSize(viewport)
+    await expect(offer).toBeVisible()
 
     chat.answers.summary=res=>{held.push(res)}
     await button(t('Turn memory on','Ligar memória')).click()
