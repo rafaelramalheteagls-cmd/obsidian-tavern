@@ -1,0 +1,88 @@
+import {mkdtempSync} from 'node:fs'
+import {join} from 'node:path'
+import type {ServerResponse} from 'node:http'
+import {randomUUID} from 'node:crypto'
+import {expect,test} from 'vitest'
+import {ompSchemas,translatableParts,type OmpContract} from '@tavern/core'
+import type {Access} from '@tavern/contracts'
+import {longChat} from '../../test/fixtures/long-chat.ts'
+import {parseTranslation,translationRequest} from './src/translate.ts'
+
+test('a translation is read only in the agreed form',()=>{
+  expect(parseTranslation('TRANSLATION:\nOlá.\n\n*Ela sorri.*',1)).toEqual(['Olá.\n\n*Ela sorri.*'])
+  expect(parseTranslation('<think>Hm.</think>\n**TRANSLATION:** Olá.',1)).toEqual(['Olá.'])
+  expect(parseTranslation('TRANSLATION:\n<text>\nOlá.\n</text>',1)).toEqual(['Olá.'])
+  for(const reply of ['I cannot translate this.','','TRANSLATION:\n  '])expect(parseTranslation(reply,1)).toBeUndefined()
+  expect(parseTranslation('TRANSLATION:\n[[1]]\nUm.\n\n[[2]]\nDois.',2)).toEqual(['Um.','Dois.'])
+  // Nothing is lost when the marks are not as asked.
+  expect(parseTranslation('TRANSLATION:\nUm.\n\nDois.',2)).toEqual(['Um.\n\nDois.'])
+  expect(parseTranslation('TRANSLATION:\n[[2]]\nDois.\n\n[[1]]\nUm.',2)).toEqual(['Dois.\n\nUm.'])
+  const [system,user]=translationRequest(['One.','Two.'],'pt-BR',true)
+  expect(system!.content).toContain('Brazilian Portuguese')
+  expect(user!.content).toBe('<text>\n[[1]]\nOne.\n\n[[2]]\nTwo.\n</text>')
+  expect(translationRequest(['One.'],'en',false).map(message=>message.role)).toEqual(['user'])
+})
+
+test('trackers are never part of what is translated',()=>{
+  const contract:OmpContract={version:1,revision:'r',mode:'fresh',trackers:ompSchemas.map(schema=>schema.id),diegetic:[],sequence:false,integrity:false,routing:false,worldEnd:'off',opening:'allowed'}
+  const text='She waits.\n\n<obs_nexus>\n<obs_scene>\nLocation: Pier\n</obs_scene>\n</obs_nexus>\n\nShe leaves.'
+  expect(translatableParts(text,contract).map(part=>part.trim())).toEqual(['She waits.','She leaves.'])
+  expect(translatableParts(text)).toEqual([text])
+  expect(translatableParts(' \n ')).toEqual([])
+})
+
+async function setup(online=false){
+  const chat=await longChat(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'translate-')),5,false,online),{host,app,branch,profile}=chat
+  const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
+  const api=(route:string,body?:unknown,signal?:AbortSignal)=>fetch(host.origin+'/api/'+route,{headers,...(signal?{signal}:{}),...(body?{method:'POST',body:JSON.stringify(body)}:{})})
+  headers.cookie=(await api('pair',{code:host.link.split('=')[1]})).headers.get('set-cookie')!.split(';')[0]!
+  headers['x-csrf']=(await (await api('session')).json() as {csrf:string}).csrf
+  await api('connections',profile);await api('connections/select',profile.id)
+  const translate=(message:string|null=app.view(branch).history[1]!.id,signal?:AbortSignal)=>api('sessions/translate',{branch,message,language:'pt-BR'},signal)
+  const say=async()=>{
+    const access=await (await api('access')).json() as Access,view=app.view(branch)
+    return (await api('live/direct',{version:access.version,profileId:access.profileId,command:{key:randomUUID(),guard:view.guard,mode:'normal',text:'And now?',configuration:view.configuration!.id}})).text()
+  }
+  return {...chat,answer:chat.say,api,translate,say}
+}
+
+test('one request translates one message, and neither the chat nor later prompts change',async()=>{
+  const h=await setup()
+  try{
+    const before=JSON.stringify(h.app.view(h.branch))
+    expect(await (await h.translate()).json()).toEqual({texts:['*Mira* escondeu a "chave".']})
+    expect(h.translations).toHaveLength(1)
+    expect(h.translations[0]!.messages[1]!.content).toContain('Letter 1.')
+    expect(h.translations[0]!.messages[1]!.content).not.toContain('Letter 0.')
+    expect(JSON.stringify(h.app.view(h.branch))).toBe(before)
+    expect(await h.say()).toContain('"accepted"')
+    expect(JSON.stringify(h.replies)).not.toContain('escondeu')
+    expect(await (await h.translate('gone')).json()).toMatchObject({code:'stale'})
+    for(const answer of [(res:ServerResponse)=>h.answer(res,'I would rather not.'),(res:ServerResponse)=>h.answer(res,'TRANSLATION:\nCut in the mid','length')]){
+      h.answers.translation=answer
+      expect(await (await h.translate()).json()).toMatchObject({code:'unusable-translation'})
+    }
+  }finally{await h.close()}
+},20000)
+
+test('a message goes ahead of a translation on a local server only, and one translation runs at a time',async()=>{
+  for(const online of [false,true]){
+    const h=await setup(online),held:ServerResponse[]=[]
+    try{
+      h.answers.translation=res=>{held.push(res)}
+      const pending=h.translate()
+      await expect.poll(()=>held.length).toBe(1)
+      expect(await (await h.translate()).json()).toMatchObject({code:'session-busy'})
+      expect(await h.say()).toContain('"accepted"')
+      if(online)h.answer(held[0]!,'TRANSLATION:\nPronto.')
+      expect(await (await pending).json()).toMatchObject(online?{texts:['Pronto.']}:{code:'interrupted'})
+      // Leaving stops the request too.
+      const leave=new AbortController(),left=h.translate(undefined,leave.signal).catch(()=>'left')
+      await expect.poll(()=>held.length).toBe(2)
+      const closed=new Promise(resolve=>held[1]!.once('close',()=>resolve('closed')))
+      leave.abort()
+      expect(await left).toBe('left')
+      expect(await closed).toBe('closed')
+    }finally{await h.close()}
+  }
+},20000)

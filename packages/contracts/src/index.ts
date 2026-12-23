@@ -403,6 +403,10 @@ export type AutomaticMemoryStatus={
   /** The context is filling up: what turning memory on would summarize now. */
   offer:{messages:number;requests:number}|null
 }
+/** A null message is the opening greeting. */
+export const messageTranslation=z.strictObject({branch:id,message:id.nullable(),language:locale})
+/** One text for each part of `translatableParts`, or a single one for all of them. */
+export type MessageTranslation={texts:string[]}
 /** Between two characters and this many in one chat. */
 export const groupLimit=16
 const groupMember=z.strictObject({revision:z.uuid(),muted:z.literal(true).optional()})

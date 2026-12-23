@@ -95,6 +95,12 @@ Each request has only the card of the character that replies. The chat history n
 
 Only the character that started the chat has an opening greeting. Not available yet: replies chosen by mention or talkativeness, automatic rounds, joined cards, and SillyTavern group migration. Automatic-memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
 
+## Translating messages
+
+With an AI connected, every message and the opening greeting have a **Translate** button. It shows the message in the language of the app; **Show original** brings the original back. Each translation is one extra request to the connected AI, sent only when you tap, and it counts toward your request limits. While it runs, the same button stops it; a provider may still charge for a stopped request.
+
+A translation is only for reading. It is never saved in the chat, copied, edited or sent to the AI, which keeps reading the original. The app keeps it until it closes or reloads, so going back and forth costs nothing more. Trackers and other structured blocks of a preset stay in their original language, and card scripts that change how a message looks do not run on its translation. A refused or cut translation is not shown. One message is translated at a time, and on a local server your next message to the story goes first.
+
 ## Automatic memory
 
 When a chat nearly fills the context of its model, the app offers once to summarize its oldest messages. The offer says how many messages and extra requests that takes now. Until you accept, nothing extra is sent. On a phone the offer waits until the keyboard is closed. **Details → Automatic memory** changes the choice later, for all branches of the chat.

@@ -512,3 +512,12 @@ export function classifyOmpContinuation(text:string,contract:OmpContract):OmpCon
   if(parsed.structure==='incomplete')return 'ambiguous'
   return /[.!?…]["'”’»)]*$/u.test(text.trimEnd())?'ambiguous':'interrupted-narrative'
 }
+
+/**
+ * The parts of a message to translate, in order: its prose. Trackers and other structured blocks stay as they are, because
+ * the app reads them by their exact words.
+ */
+export function translatableParts(text:string,contract?:OmpContract):string[]{
+  const parts=contract?parseOmp(text,contract).elements.flatMap(node=>node.kind==='prose'?[text.slice(node.span.start,node.span.end)]:[]):[text]
+  return parts.filter(part=>part.trim())
+}

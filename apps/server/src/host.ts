@@ -6,6 +6,7 @@ import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
 import {GrammarService} from './grammar.ts'
 import {CharacterDrafts} from './character-draft.ts'
+import {Translations} from './translate.ts'
 import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
 import { automaticMemorySave,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
@@ -145,6 +146,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   let checkingConnection=0
   const auxiliary=profiles&&access&&vault?{profiles,access,models,tokenizers,vault}:undefined
   const drafts=auxiliary?new CharacterDrafts(auxiliary,()=>!!active.size):undefined
+  const translations=auxiliary?new Translations(auxiliary,()=>!!active.size,(branch,owner)=>chatView(app,repo,branch,owner)):undefined
   const memoryWriter=auxiliary?new MemoryWriter(app,auxiliary,()=>!!active.size,record):undefined
   const grammar=dataRoot&&profiles&&live?new GrammarService(dataRoot,profiles,repo,gateway,
     ()=>!!active.size||live.awaitingApproval||!!checkingConnection||!!drafts?.busy,models,tokenizers,Date.now,vault):undefined
@@ -176,6 +178,12 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       return await grammar.confirm(req.session(),req.body,req.signal)
     })
   }
+  if(translations)routes.post('/sessions/translate',async req=>{
+    // On a local server a summary in the background gives way to the owner, and starts over afterwards.
+    memoryWriter?.giveWay()
+    try{return await translations.create(req.session().owner,req.body,req.signal)}
+    finally{memoryWriter?.start()}
+  })
   if(drafts)routes.post('/characters/draft',async req=>drafts.create(req.session().owner,req.body,req.signal))
   if(profiles && live && access && dataRoot) {
     routes.get('/access/status',async req=>access.describe(req.session().owner))
@@ -187,13 +195,13 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     })
     routes.post('/access/revoke',async req=>{
       const owner=req.session().owner
-      access.revoke();live.clear();drafts?.close();memoryWriter?.close()
+      access.revoke();live.clear();drafts?.close();memoryWriter?.close();translations?.close()
       for(const [id,task] of active)if(task.owner===owner){task.controller.abort();app.cancel(owner,id)}
       return {revoked:true}
     })
     routes.get('/connections',async()=>profiles.catalog())
-    routes.post('/connections',async req=>{live.clear();lastPlans.clear();memoryWriter?.close();access.revoke('profile-changed');return profiles.save(req.body)})
-    routes.post('/connections/select',async req=>{live.clear();lastPlans.clear();memoryWriter?.close();access.revoke('profile-changed');return profiles.select(id.parse(req.body))})
+    routes.post('/connections',async req=>{live.clear();lastPlans.clear();memoryWriter?.close();translations?.close();access.revoke('profile-changed');return profiles.save(req.body)})
+    routes.post('/connections/select',async req=>{live.clear();lastPlans.clear();memoryWriter?.close();translations?.close();access.revoke('profile-changed');return profiles.select(id.parse(req.body))})
     routes.post('/connections/credential',{bodyLimit:8*1024},async req=>{
       const change=credentialChange.parse(req.body)
       const catalog=profiles.catalog()
@@ -202,7 +210,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       ensure(profile.base.startsWith('https:')&&(change.operation==='delete'||profile.auth!=='keyless'),'forbidden')
       if(catalog.selected===profile.id){
         ensure(!active.size,'authorization-required')
-        live.clear();lastPlans.clear();memoryWriter?.close();access.revoke('credential-changed')
+        live.clear();lastPlans.clear();memoryWriter?.close();translations?.close();access.revoke('credential-changed')
       }
       if(change.operation==='save')await vault!.store(profile,change.key)
       else await vault!.remove(profile)
@@ -240,6 +248,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       live?.clear()
       lastPlans.clear()
       memoryWriter?.close()
+      translations?.close()
       access?.revoke('profile-changed')
       return {configuration:result}
     })
@@ -589,6 +598,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const controller=new AbortController()
     active.set(attempt,{controller,owner})
     memoryWriter?.giveWay()
+    translations?.giveWay()
     // A caller that leaves mid-stream cancels the attempt; the host aborts req.signal only before the stream ends.
     const disconnect=()=>{
       controller.abort()
@@ -733,6 +743,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       grammar?.close()
       drafts?.close()
       memoryWriter?.close()
+      translations?.close()
       old.display.close()
       sessions.delete(old)
       return openSession(old.owner,expires)
@@ -752,6 +763,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       grammar?.close()
       drafts?.close()
       memoryWriter?.close()
+      translations?.close()
       for(const {controller} of active.values()) controller.abort()
       for(const s of sessions)s.display.close()
       await drain?.()

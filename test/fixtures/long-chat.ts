@@ -11,20 +11,22 @@ type Body={messages:{role:string;content:string}[];max_tokens:number}
 /** A synthetic provider, and a chat of `turns` whole turns that nearly fills the context of its model.
  * `online` reaches the provider as an HTTPS service, which can answer a message and a summary at once. */
 export async function longChat(root:string,turns=14,page=false,online=false){
-  const replies:Body[]=[],summaries:Body[]=[]
+  const replies:Body[]=[],summaries:Body[]=[],translations:Body[]=[]
   const say=(res:ServerResponse,content:string,finish='stop')=>{
     res.setHeader('Content-Type','text/event-stream')
     res.end('data: '+JSON.stringify({choices:[{index:0,delta:{content},finish_reason:finish}]})+'\n\ndata: [DONE]\n\n')
   }
   const answers={
     reply:(res:ServerResponse)=>say(res,'The keeper nods.'),
-    summary:(res:ServerResponse,at:number)=>say(res,'SUMMARY:\nChapter '+at+': Mira hid the copper key.')
+    summary:(res:ServerResponse,at:number)=>say(res,'SUMMARY:\nChapter '+at+': Mira hid the copper key.'),
+    translation:(res:ServerResponse,_at:number)=>say(res,'TRANSLATION:\n*Mira* escondeu a "chave".')
   }
   const provider=createServer(async(req,res)=>{
     let raw=''
     for await(const part of req)raw+=part
     const body=JSON.parse(raw) as Body
     if(body.messages[0]!.content.startsWith('You keep the memory'))answers.summary(res,summaries.push(body))
+    else if(body.messages[0]!.content.startsWith('You translate messages'))answers.translation(res,translations.push(body))
     else{replies.push(body);answers.reply(res)}
   })
   provider.listen(0,'127.0.0.1');await once(provider,'listening')
@@ -38,6 +40,6 @@ export async function longChat(root:string,turns=14,page=false,online=false){
     fetch('http://127.0.0.1:'+address.port+'/v1'+path,{method,headers,signal,...(body===undefined?{}:{body})})}}:{})
   const profile={...defaults(randomUUID()),name:'Lab',auth:'keyless' as const,base:online?'https://synthetic.example/v1':'http://127.0.0.1:'+address.port+'/v1',model:'synthetic',
     contextLimit:8000,maxOutput:1000}
-  return {host,repo,app,branch,profile,replies,summaries,answers,say,
+  return {host,repo,app,branch,profile,replies,summaries,translations,answers,say,
     close:async()=>{await host.close();provider.closeAllConnections();provider.close()}}
 }
