@@ -6,8 +6,9 @@ import {loreSources} from './runtime-lore.ts'
 import {LorebookStudio} from './lorebooks.ts'
 import {GrammarService} from './grammar.ts'
 import {CharacterDrafts} from './character-draft.ts'
+import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
-import { credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
+import { automaticMemorySave,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
@@ -74,7 +75,7 @@ export type HostOptions={gateway?:Gateway;tokenizers?:readonly LocalTokenizer[];
   /** The preset file that comes with the app, when this build has one. */
   bundledPreset?:string|undefined}
 /** POST routes that end a pending grammar review before they run. */
-const grammarGuarded=['/characters/draft','/live/review','/live/models/review','/live/models/confirm','/connections/test/review','/connections/test/confirm',
+const grammarGuarded=['/characters/draft','/sessions/automatic-memory/redo','/live/review','/live/models/review','/live/models/confirm','/connections/test/review','/connections/test/confirm',
   '/connections','/connections/select','/connections/credential','/generate','/live/direct','/live/send']
 
 export function createHost(repo:Repository,platform:HostPlatform,{gateway=new FakeGateway(),tokenizers=[],welcome=false,bundledPreset}:HostOptions={}){
@@ -142,7 +143,9 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   }
   const active = new Map<string,{controller:AbortController;owner:string}>()
   let checkingConnection=0
-  const drafts=profiles&&access&&vault?new CharacterDrafts(profiles,access,()=>!!active.size,models,tokenizers,vault):undefined
+  const auxiliary=profiles&&access&&vault?{profiles,access,models,tokenizers,vault}:undefined
+  const drafts=auxiliary?new CharacterDrafts(auxiliary,()=>!!active.size):undefined
+  const memoryWriter=auxiliary?new MemoryWriter(app,auxiliary,()=>!!active.size,record):undefined
   const grammar=dataRoot&&profiles&&live?new GrammarService(dataRoot,profiles,repo,gateway,
     ()=>!!active.size||live.awaitingApproval||!!checkingConnection||!!drafts?.busy,models,tokenizers,Date.now,vault):undefined
   const tables:Routes<HostSession>[]=[]
@@ -184,13 +187,13 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     })
     routes.post('/access/revoke',async req=>{
       const owner=req.session().owner
-      access.revoke();live.clear();drafts?.close()
+      access.revoke();live.clear();drafts?.close();memoryWriter?.close()
       for(const [id,task] of active)if(task.owner===owner){task.controller.abort();app.cancel(owner,id)}
       return {revoked:true}
     })
     routes.get('/connections',async()=>profiles.catalog())
-    routes.post('/connections',async req=>{live.clear();lastPlans.clear();access.revoke('profile-changed');return profiles.save(req.body)})
-    routes.post('/connections/select',async req=>{live.clear();lastPlans.clear();access.revoke('profile-changed');return profiles.select(id.parse(req.body))})
+    routes.post('/connections',async req=>{live.clear();lastPlans.clear();memoryWriter?.close();access.revoke('profile-changed');return profiles.save(req.body)})
+    routes.post('/connections/select',async req=>{live.clear();lastPlans.clear();memoryWriter?.close();access.revoke('profile-changed');return profiles.select(id.parse(req.body))})
     routes.post('/connections/credential',{bodyLimit:8*1024},async req=>{
       const change=credentialChange.parse(req.body)
       const catalog=profiles.catalog()
@@ -199,7 +202,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       ensure(profile.base.startsWith('https:')&&(change.operation==='delete'||profile.auth!=='keyless'),'forbidden')
       if(catalog.selected===profile.id){
         ensure(!active.size,'authorization-required')
-        live.clear();lastPlans.clear();access.revoke('credential-changed')
+        live.clear();lastPlans.clear();memoryWriter?.close();access.revoke('credential-changed')
       }
       if(change.operation==='save')await vault!.store(profile,change.key)
       else await vault!.remove(profile)
@@ -236,6 +239,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       const result=models.bind(req.body)
       live?.clear()
       lastPlans.clear()
+      memoryWriter?.close()
       access?.revoke('profile-changed')
       return {configuration:result}
     })
@@ -244,6 +248,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   if(canRemove(repo)){
     routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body))
     routes.post('/sessions/remove',async req=>{
+      memoryWriter?.cancel()
       const session=removeChat(repo,assets,req.body)
       for(const item of sessions)item.display.invalidateSession(session)
       // Reviews, retained prompts and local indexes can hold text of the chat.
@@ -263,6 +268,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     routes.post('/backup/restore/commit',async req=>{
       // A reply in progress would be saved into a library that no longer has its chat.
       ensure(!active.size&&!checkingConnection&&!drafts?.busy&&!grammar?.busy,'session-busy')
+      memoryWriter?.close()
       const {counts,workspace:restored}=backup.commit(req.body)
       recover(repo)
       // The interface settings come along, but the welcome guide does not start again.
@@ -294,6 +300,32 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     return result
   })
   routes.post('/sessions/resume',async req=>chronicles.resume(req.body))
+  routes.get('/sessions/automatic-memory/:branch',async req=>memoryWriter?.status(id.parse(req.params.branch!),req.session().owner)??null)
+  if(memoryWriter){
+    routes.post('/sessions/automatic-memory',async req=>{
+      const result=chronicles.saveAutomaticMemory(req.body),{branch,enabled}=automaticMemorySave.parse(req.body)
+      lastPlans.delete(req.session().owner)
+      if(enabled)memoryWriter.retry(branch)
+      else{memoryWriter.cancel();memoryWriter.start()}
+      return result
+    })
+    routes.get('/sessions/automatic-memory/:branch/summaries',async req=>memoryWriter.list(id.parse(req.params.branch!)))
+    routes.post('/sessions/automatic-memory/summary',{bodyLimit:64*1024},async req=>{
+      const {branch,summary,text,use}=memorySummarySave.parse(req.body)
+      ensure(app.reviseSummary(branch,{replaces:summary,text,use})==='published','stale')
+      lastPlans.delete(req.session().owner)
+      return memoryWriter.list(branch)
+    })
+    routes.post('/sessions/automatic-memory/redo',async req=>{
+      const {branch,summary}=memorySummaryRedo.parse(req.body)
+      return memoryWriter.redo(req.session().owner,branch,summary,req.signal)
+    })
+    routes.post('/sessions/automatic-memory/retry',async req=>{
+      const {branch}=sessionResume.pick({branch:true}).parse(req.body)
+      memoryWriter.retry(branch)
+      return memoryWriter.status(branch,req.session().owner)
+    })
+  }
   routes.post('/sessions/manual-memory',{bodyLimit:64*1024},async req=>{
     const result=chronicles.saveMemory(req.body)
     lastPlans.delete(req.session().owner)
@@ -376,7 +408,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
       preset:v.preset,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
       ...(memory?{manualMemory:memory}:{}),
-      memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
+      ...app.summaries(state,v.configuration,v.history),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
     const resolved=settings.resolve?.(context)??settings
     const result=plan(context,resolved.contextLimit,resolved.output,resolved.estimator,resolved)
     return {...inspectArtifact(result,context,resolved,target,'preview'),last:false}
@@ -455,7 +487,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const scene=app.nextScene(v)
     return (await primed(v.guard.branch,()=>plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
       preset:v.preset,operation:'normal',mode:'normal',compilation:undefined,
-      ...(manualMemory?{manualMemory}:{}),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
+      ...(manualMemory?{manualMemory}:{}),...app.summaries(state,v.configuration,v.history),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
       settings.contextLimit,settings.output,settings.estimator,settings))).budget
   })
   routes.post('/candidate',async req=>{
@@ -556,6 +588,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(prior) return new StatusReply(409,{code:'duplicate'})
     const controller=new AbortController()
     active.set(attempt,{controller,owner})
+    memoryWriter?.giveWay()
     // A caller that leaves mid-stream cancels the attempt; the host aborts req.signal only before the stream ends.
     const disconnect=()=>{
       controller.abort()
@@ -622,6 +655,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(result.status==='accepted'){
         shadow?.warm(command.guard.branch)
         if(catalogMemoryEnabled())memoryCatalog?.enqueue(command.guard.branch)
+        // Before the reply ends for the page, which then asks for the state of the memory.
+        if(compiled&&approved)memoryWriter?.observe(owner,command.guard.branch,compiled,result.visible,prepared?.settings.estimator)
       }
       if(compiled && observed && result.status==='accepted') {
         const epoch=app.view(command.guard.branch).guard.epoch
@@ -641,6 +676,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       finishResponse({type:'end',status,...(approved?{transport:deliverySummary}:{})})
     } finally {
       active.delete(attempt)
+      memoryWriter?.start()
       req.signal.removeEventListener('abort',disconnect)
       sink.end()
       const transport=approved?.gateway instanceof ProductionGateway?approved.gateway.transport:null
@@ -696,6 +732,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       live?.clear()
       grammar?.close()
       drafts?.close()
+      memoryWriter?.close()
       old.display.close()
       sessions.delete(old)
       return openSession(old.owner,expires)
@@ -714,6 +751,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     async close(drain?:()=>Promise<void>){
       grammar?.close()
       drafts?.close()
+      memoryWriter?.close()
       for(const {controller} of active.values()) controller.abort()
       for(const s of sessions)s.display.close()
       await drain?.()

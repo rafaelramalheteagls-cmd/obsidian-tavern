@@ -379,6 +379,28 @@ export const authorNote=z.strictObject({text:z.string().max(authorNoteLimit),dep
 export type AuthorNote=z.infer<typeof authorNote>
 /** Null removes the note. */
 export const authorNoteSave=z.strictObject({session:id,expectedConfiguration:id,note:authorNote.nullable()})
+export const automaticMemorySave=z.strictObject({session:id,branch:id,expectedConfiguration:id,enabled:z.boolean()})
+export const memorySummaryLimit=8000
+/** `auto` sends the summary while it fits, `always` before the others, and `never` leaves it out with its messages. */
+export const memoryUse=z.enum(['auto','always','never'])
+export type MemoryUse=z.infer<typeof memoryUse>
+/** The owner's version of a summary; `summary` is the version on screen. */
+export const memorySummarySave=z.strictObject({branch:id,summary:id,text:z.string().max(memorySummaryLimit),use:memoryUse})
+export const memorySummaryRedo=z.strictObject({branch:id,summary:id})
+/** `first` is the message it starts at, `from` and `to` count messages from 1. */
+export type MemorySummaryView={id:string;first:string;from:number;to:number;text:string;reviewed:boolean;use:MemoryUse}
+export type AutomaticMemoryReceipt={configuration:SessionVersion}
+export type AutomaticMemoryStatus={
+  /** Null until the owner answers the offer. */
+  enabled:boolean|null
+  /** Whether the connected AI can write summaries now. */
+  available:boolean
+  state:'idle'|'writing'|'failed'
+  /** Messages the summaries stand for. */
+  covered:number
+  /** The context is filling up: what turning memory on would summarize now. */
+  offer:{messages:number;requests:number}|null
+}
 /** Between two characters and this many in one chat. */
 export const groupLimit=16
 const groupMember=z.strictObject({revision:z.uuid(),muted:z.literal(true).optional()})

@@ -5,7 +5,7 @@ import {macroRuntime,type MacroEvent,type MacroIdentity} from './macros.ts'
 import {ompContract,sameOmpShape} from './omp-contract.ts'
 import {allocateBudget,budgetDiagnostic,exceedsMessageLimit,requestMessageLimit,historyBudgetUnits,type BudgetUnit} from './budget.ts'
 import {withOriginal} from './examples.ts'
-import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manual-memory.ts'
+import {automaticMemoryId,manualMemoryId,manualMemoryMessage,type AutomaticMemoryInput,type ManualMemoryInput} from './manual-memory.ts'
 
 export const contextSlots=['worldInfoBefore','personaDescription','charDescription','charPersonality','scenario',
   'worldInfoAfter','dialogueExamples','chatHistory'] as const
@@ -46,6 +46,8 @@ type Request={
   // Runtime lorebook entries placed at a chat depth or beside the author's note, in emission order.
   readonly runtimeDepth?:readonly {readonly id:string;readonly position?:string;readonly message:Message;readonly depth:number}[]
   readonly manualMemory?:ManualMemoryInput
+  /** Stands for the oldest messages, which `markers.chatHistory` then omits. `after` counts the opening lines before it. */
+  readonly automaticMemory?:AutomaticMemoryInput&{readonly after:number}
   /** Group chats: who writes the next reply. It closes the history, before a continued reply. */
   readonly groupNudge?:string
   /** What the host already found while projecting the context, such as a prompt rule it could not run. */
@@ -287,6 +289,16 @@ export function compileBound(request:Request):BoundResult {
     trace.push(line)
     if(memory)emit(line,memory,{id:manualMemoryId,category:'state'})
   }
+  const summary=request.automaticMemory
+  const summaryAt=summary&&(summary.reason==='included'&&summary.leading?0:Math.min(summary.after,history.length))
+  function emitSummary(){
+    if(!summary)return
+    let id=automaticMemoryId
+    while(definitions.has(id))id+='/context'
+    const line:BoundTrace={id,source:'automatic-memory',category:'state',reason:summary.reason,cost:0,position:null,depth:null}
+    trace.push(line)
+    if(summary.reason==='included')emit(line,summary.message,{id:automaticMemoryId,category:'state'})
+  }
   for(const block of relative){
     if(block.line!==anchor){
       for(const message of block.messages){
@@ -305,6 +317,7 @@ export function compileBound(request:Request):BoundResult {
     }
     let next=0
     for(let index=0;index<=n;index++){
+      if(index===summaryAt)emitSummary()
       while(depth[next]?.boundary===index){const entry=depth[next++]!;emit(entry.line,entry.message)}
       // A prompt rule can empty a message. Its slot still counts for depth, as in SillyTavern.
       if(index<history.length&&history[index]!.content)emit(anchor,history[index]!,historyUnits[index]!)

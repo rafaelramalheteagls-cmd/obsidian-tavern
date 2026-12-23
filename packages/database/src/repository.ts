@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
-import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validGroup,validLoreSettings,validManualMemoryText} from '@tavern/core'
+import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validGroup,validLoreSettings,validManualMemoryText,validSummary} from '@tavern/core'
 import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
 type Table = keyof State
@@ -48,6 +48,7 @@ function validate(old: State, s: State, importing=false) {
     if(!old.sessionConfigurations[id]&&config.loreSettings!==undefined)
       ensure(validLoreSettings(config.loreSettings),'invalid-lorebook-binding')
     if(!old.sessionConfigurations[id]&&config.authorNote!==undefined)ensure(validAuthorNote(config.authorNote),'invalid-author-note')
+    if(!old.sessionConfigurations[id]&&config.automaticMemory!==undefined)ensure(typeof config.automaticMemory==='boolean','invalid-automatic-memory')
     if(!old.sessionConfigurations[id]&&config.group!==undefined)ensure(config.characterRevision&&validGroup(config.group),'invalid-group')
     if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){
       const memory=config.manualMemory
@@ -143,6 +144,7 @@ function validate(old: State, s: State, importing=false) {
     (!c.revision || s.revisions[c.revision]?.attempt === id), 'invalid-candidate')
   for (const j of Object.values(s.jobs)) ensure(s.branches[j.branch]?.story === s.revisions[j.source]?.story && j.source === j.head, 'invalid-job')
   for (const m of Object.values(s.memories)) ensure(m.sources.length && m.sources.every(id => s.revisions[id]), 'invalid-evidence')
+  for (const [id,m] of Object.entries(s.memories)) if (m.version === 2 && !old.memories[id]) ensure(m.id === id && validSummary(s,m), 'invalid-summary')
 }
 
 export class MemoryRepository implements Repository {

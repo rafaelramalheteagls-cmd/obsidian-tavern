@@ -4,7 +4,7 @@ import {ensure,fallback,type BudgetConfig,type BudgetLedger,type EffectiveModel,
 import {project} from '@tavern/character-engine'
 import {activate,loreSearchLineLimit} from '@tavern/lore-engine'
 import {namedLine} from '@tavern/chat-engine'
-import {compileBound,exampleDialogues,requestMessageUnits,type ContextProjection} from '@tavern/prompt-engine'
+import {compileBound,exampleDialogues,requestMessageUnits,type AutomaticMemoryInput,type ContextProjection} from '@tavern/prompt-engine'
 import {projectRequest,wireParameters} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
@@ -12,6 +12,14 @@ import {promptRegex,type PromptRegex} from './prompt-regex.ts'
 import {withCardRegex} from './card-regex.ts'
 import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
+
+/** How many of the oldest messages the summaries stand for. They always start at the beginning. */
+const coveredMessages=(context:Pick<Inputs,'automaticMemory'>)=>
+  context.automaticMemory?.reduce((sum,row)=>sum+row.sources.length,0)??0
+
+/** The history to send: without the messages that summaries stand for, unless there was no room for any summary. */
+export const uncovered=<T>(context:Pick<Inputs,'automaticMemory'>,history:T[],summary?:AutomaticMemoryInput)=>
+  !summary||summary.reason==='budget'?history:history.slice(coveredMessages(context))
 
 export type PlanSettings={
   readonly contextLimit:number;readonly output:number;readonly estimator:TokenEstimator
@@ -83,7 +91,7 @@ function regexContext(original:Inputs):{context:Inputs;projectedPrefix?:string;r
 }
 
 /** Project only model-visible fields from the immutable records already selected by Narrative. */
-export function boundPlan(original:Inputs,settings:PlanSettings){
+export function boundPlan(original:Inputs,settings:PlanSettings,summary?:AutomaticMemoryInput){
   const {context,projectedPrefix,regex}=regexContext(original)
   const {configuration,preset,character,persona,history,prefix,mode,actor}=context
   const binding=configuration?.preset
@@ -100,7 +108,9 @@ export function boundPlan(original:Inputs,settings:PlanSettings){
   const greeting=opening&&regex?regex.apply(opening,2,history.length):opening
   const narrative=(value:string|undefined,limit=requestMessageUnits)=>
     !value?.trim()||mode==='impersonate'?undefined:projectIdentity(value,names,limit)
-  const accepted:Message[]=history.map(item=>({role:item.role,content:item.text}))
+  // Lorebooks and prompt rules above read the whole history; only the messages sent leave the covered ones out.
+  const sentHistory=uncovered(context,history,summary)
+  const accepted:Message[]=sentHistory.map(item=>({role:item.role,content:item.text}))
   if(greeting?.trim())accepted.unshift({role:'assistant',content:greeting})
   // The existing built-in lore provider is eligible only for the demo cast on this lineage.
   const lore=fields||mode==='impersonate'?[]:activate(history.map(item=>item.text))
@@ -150,7 +160,8 @@ export function boundPlan(original:Inputs,settings:PlanSettings){
     output:settings.output,margin:settings.margin??128,...(settings.maxOutput===undefined?{}:{maxOutput:settings.maxOutput}),
     ...(settings.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling}),
     ...(settings.budgetConfig?{budgetConfig:settings.budgetConfig}:{}),
-    historyIds:[...(greeting?.trim()?['opening/'+configuration.id]:[]),...history.map(item=>item.id)],
+    historyIds:[...(greeting?.trim()?['opening/'+configuration.id]:[]),...sentHistory.map(item=>item.id)],
+    ...(summary?{automaticMemory:{...summary,after:Number(!!greeting?.trim())}}:{}),
     ...(context.manualMemory?{manualMemory:context.manualMemory}:{}),
     ...(context.prefixContract?{prefixContract:context.prefixContract}:{}),
     ...(context.trackerRepair?{trackerRepair:context.trackerRepair}:{})})

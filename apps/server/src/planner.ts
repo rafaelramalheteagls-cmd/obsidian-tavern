@@ -1,15 +1,45 @@
 import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
-import { fallback,manualMemoryMetadata,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
+import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
-import { allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
-import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
+import { automaticMemoryId,automaticMemoryMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import {boundPlan,uncovered,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
-export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings) {
+type Context=ReturnType<Narrative['context']>
+/** Summaries take at most this share of the prompt, so that recent messages keep most of it. */
+const summaryShare=.25
+
+/** The summaries that fit their share: first those the owner always sends, then the newest. The messages of those left out stay out too: they are the oldest. */
+function summaryBlock(context:Context,limit:number,estimator:TokenEstimator,leading:boolean):AutomaticMemoryInput{
+  const sent=(context.automaticMemory??[]).filter(row=>row.use!=='never')
+  if(!sent.length)return {reason:'off'}
+  const dropped=new Set<typeof sent[number]>()
+  for(const next of [...sent.filter(row=>!row.use),...sent.filter(row=>row.use)]){
+    const message=automaticMemoryMessage(sent.filter(row=>!dropped.has(row)).map(row=>row.text))
+    dropped.add(next)
+    if(message.content.length<=requestMessageUnits&&estimator.message(message)<=limit*summaryShare)return {reason:'included',message,leading}
+  }
+  return {reason:'budget'}
+}
+
+export function plan(context:Context, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings) {
   settings=settings?.resolve?.(context)??settings
+  if(!context.automaticMemory?.length)return planWith(context,contextLimit,output,estimator,settings)
+  const config=settings?.budgetConfig
+  const limit=Math.min((settings?.contextLimit??contextLimit)-(settings?.output??output)-(settings?.margin??128)-(config?.reasoning??0),
+    settings?.inputCeiling??Infinity)
+  const summary=summaryBlock(context,limit,settings?.estimator??estimator,config?.projection.system==='leading-only')
+  const result=planWith(context,contextLimit,output,estimator,settings,summary)
+  if(summary.reason==='budget'||result.dispatchEligible)return result
+  // Memory never costs the owner a reply that would go out without it.
+  const original=planWith(context,contextLimit,output,estimator,settings,{reason:'budget'})
+  return original.dispatchEligible?original:result
+}
+
+function planWith(context:Context,contextLimit:number,output:number,estimator:TokenEstimator,settings?:PlanSettings,summary?:AutomaticMemoryInput) {
   const longCampaign=context.configuration?.model?.longCampaign
   // The app's own default gives way to any policy that already says what to leave out.
   const ownPolicy=longCampaign?.auto&&settings?.budgetConfig&&settings.budgetConfig.policy.kind!=='strict'&&settings.effective?.sources.budget!=='session'
@@ -17,7 +47,8 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
     const base=settings??{contextLimit,output,estimator,generation:{}}
     settings={...base,budgetConfig:{...(base.budgetConfig??strictBudget),policy:{kind:'history-priority',protect:longCampaign.protect,priorities:[]},longCampaign:true}}
   }
-  if(context.configuration?.preset)return boundPlan(context,settings??{contextLimit,output,estimator,generation:{}})
+  if(context.configuration?.preset)return boundPlan(context,settings??{contextLimit,output,estimator,generation:{}},summary)
+  const history=uncovered(context,context.history,summary)
   const cast=project(context.actor)
   const names=identityNames(context,cast)
   const actors:Record<string,string> = {...cast}
@@ -114,7 +145,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const margin=actual?.margin??128
   const runtime=runtimePlan(context,actual?.estimator??estimator,
     Math.min((actual?.contextLimit??contextLimit)-(actual?.output??output)-margin-(actual?.budgetConfig?.reasoning??0),settings?.inputCeiling??Infinity))
-  const length=context.history.length+Number(!!context.prefix)
+  const length=history.length+Number(!!context.prefix)
   // Adaptive trimming can remove whole turns. Only target boundaries guaranteed to survive it.
   const policy=actual?.budgetConfig?.policy
   const mayTrim=!actual?.budgetConfig?.longCampaign&&policy&&(policy.kind==='history-priority'||policy.kind==='adaptive'&&policy.priorities.includes('history'))
@@ -122,15 +153,15 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
   const loreNotices=loreHistoryDiagnostics(context,runtime?.historyLimited)
   const literal=runtime?.blocks.filter(item=>!mayTrim||item.placement.position!=='at-depth'||(item.placement.depth??0)<=protectedDepth)
     .map(({id,placement,content})=>({id,...placement,content}))
-  const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history:context.history,mode:context.mode,
+  const result = compile({...(literal?{lore:literal}:{}),modules,order:modules.map(m=>m.id),values,history,mode:context.mode,
     prefix:context.prefix,contextLimit:actual?.contextLimit??contextLimit,output:actual?.output??output,
     estimator:actual?.estimator??estimator,margin,retainAll:specialized,
-    ...(memory?{manualMemory:memory}:{}),inspectOverflow:true,
+    ...(memory?{manualMemory:memory}:{}),...(summary?{automaticMemory:summary}:{}),inspectOverflow:true,
     ...(settings?.inputCeiling===undefined?{}:{inputCeiling:settings.inputCeiling,
       inputCeilingPruning:runtime?'always':'with-manual-memory'}),
     ...(settings?.maxOutput===undefined?{}:{maxOutput:settings.maxOutput})})
   if(actual){
-    const historyUnits=historyBudgetUnits(context.history.map(row=>({role:row.role,content:row.text})),context.history.map(row=>'turn/'+row.id),
+    const historyUnits=historyBudgetUnits(history.map(row=>({role:row.role,content:row.text})),history.map(row=>'turn/'+row.id),
       actual.budgetConfig?.longCampaign,!!context.group)
     const rows=new Map(historyUnits.map(row=>[row.id,row]))
     const units:BudgetUnit[]=result.trace.filter(row=>row.position!==null).sort((a,b)=>a.position!-b.position!).map(row=>{
@@ -138,7 +169,7 @@ export function plan(context:ReturnType<Narrative['context']>, contextLimit=8192
       if(id==='locked-prefix')return {id,category:'history',locked:true}
       if(id===authorNoteId)return {id,category:'modules'}
       if(id==='identity')return {id,category:'character'}
-      if(id==='world'||id===manualMemoryId||id.startsWith('memory/'))return {id,category:'state'}
+      if(id==='world'||id===manualMemoryId||id===automaticMemoryId||id.startsWith('memory/'))return {id,category:'state'}
       if(id.startsWith('lore/'))return {id,category:'lorebook',optional:'lorebook'}
       if(id.startsWith('persona/'))return {id,category:'persona'}
       if(id.startsWith('card/')||id==='session/opening')return {id,category:'character',
