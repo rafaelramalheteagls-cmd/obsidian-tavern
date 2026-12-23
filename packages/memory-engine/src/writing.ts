@@ -5,9 +5,9 @@ export type SummaryRange={from:number;to:number}
 /**
  * Which messages to summarize so that those left take at most `target` tokens: whole turns, oldest first, after the
  * `covered` ones and before the turns that stay word for word. Each range is one request of up to `chunk` tokens;
- * a longer turn gets a request of its own.
+ * a longer turn gets a request of its own. `sizes` are the characters of each message, which a request limits as well.
  */
-export function summaryRanges(history:readonly Pick<Revision,'role'>[],costs:readonly number[],covered:number,target:number,chunk:number):SummaryRange[]{
+export function summaryRanges(history:readonly Pick<Revision,'role'>[],costs:readonly number[],covered:number,target:number,chunk:number,sizes:readonly number[]=[]):SummaryRange[]{
   const users=history.flatMap((row,index)=>row.role==='user'?[index]:[])
   const limit=users.at(-verbatimTurns)??0
   let left=costs.slice(covered).reduce((sum,cost)=>sum+cost,0),from=covered
@@ -17,7 +17,7 @@ export function summaryRanges(history:readonly Pick<Revision,'role'>[],costs:rea
     for(let end=from+1;end<=limit&&end-from<=summarySourceLimit&&left-size>target;end++){
       if(history[end]!.role!=='user'||history[end-1]!.role!=='assistant')continue
       const next=costs.slice(from,end).reduce((sum,cost)=>sum+cost,0)
-      if(to>from&&next>chunk)break
+      if(to>from&&(next>chunk||sizes.slice(from,end).reduce((sum,length)=>sum+length,0)>passageUnits))break
       to=end;size=next
     }
     if(to===from)break
@@ -25,6 +25,9 @@ export function summaryRanges(history:readonly Pick<Revision,'role'>[],costs:rea
   }
   return ranges
 }
+
+/** Providers get no message over 32,000 characters. These leave room for the instruction, and for what the memory already says. */
+const contentUnits=29_000,passageUnits=22_000
 
 const marker='SUMMARY:'
 const instruction='You keep the memory of a long roleplay story. The user message has a passage of it and, when there is one, what the memory already says. '+
@@ -39,9 +42,21 @@ const instruction='You keep the memory of a long roleplay story. The user messag
 /** Trackers repeat the state of every turn and would crowd out the story. */
 export const storyText=(text:string)=>text.replace(/<obs_nexus>[\s\S]*?<\/obs_nexus>/gi,'').trim()||text.trim()
 export type StoryLine={name:string;text:string}
+/** A single turn can be longer than a request. Its longest messages lose their middle, so that the memory never gets stuck there. */
+function shortened(texts:string[]):string[]{
+  let most=passageUnits
+  while(texts.reduce((sum,text)=>sum+Math.min(text.length,most)+2,0)>passageUnits+2*texts.length)most=Math.floor(most*.9)
+  return texts.map(text=>text.length>most?(text.slice(0,most/2)+' […] '+text.slice(text.length-most/2)).replace(/\p{Surrogate}/gu,''):text)
+}
 export function summaryRequest(lines:readonly StoryLine[],earlier:readonly string[],systemRole:boolean):Message[]{
-  const passage=(earlier.length?'What the memory already says:\n<memory>\n'+earlier.join('\n\n')+'\n</memory>\n\n':'')+
-    'Passage to summarize:\n<passage>\n'+lines.map(line=>line.name+': '+storyText(line.text)).join('\n\n')+'\n</passage>'
+  const story='Passage to summarize:\n<passage>\n'+shortened(lines.map(line=>line.name+': '+storyText(line.text))).join('\n\n')+'\n</passage>'
+  // The newest summaries say what the passage continues from, so the oldest give way.
+  let known=earlier,left=contentUnits-story.length
+  for(let index=earlier.length;index--;){
+    left-=earlier[index]!.length+2
+    if(left<0){known=earlier.slice(index+1);break}
+  }
+  const passage=(known.length?'What the memory already says:\n<memory>\n'+known.join('\n\n')+'\n</memory>\n\n':'')+story
   return systemRole?[{role:'system',content:instruction},{role:'user',content:passage}]:[{role:'user',content:instruction+'\n\n'+passage}]
 }
 
@@ -67,11 +82,12 @@ export const typicalSummary=600
 export function chapterRange(rows:readonly {summary:RangeSummary;cost:number;chapter:boolean}[],target:number,chunk:number):{from:number;to:number}|undefined{
   const excess=rows.reduce((sum,row)=>sum+row.cost,0)-target
   for(const usable of [(row:typeof rows[number])=>!row.chapter,()=>true])for(let from=0;from<rows.length-2;from++){
-    let to=from,size=0,messages=0
+    let to=from,size=0,messages=0,units=0
     while(to<rows.length-1){
       const row=rows[to]!
       if(row.summary.origin!=='model'||row.summary.use!==undefined||!usable(row))break
-      if(size+row.cost>chunk||messages+row.summary.sources.length>summarySourceLimit)break
+      units+=row.summary.text.length+40
+      if(units>contentUnits||size+row.cost>chunk||messages+row.summary.sources.length>summarySourceLimit)break
       if(to-from>=3&&size-typicalSummary>=excess)break
       size+=row.cost;messages+=row.summary.sources.length;to++
     }
@@ -79,6 +95,7 @@ export function chapterRange(rows:readonly {summary:RangeSummary;cost:number;cha
   }
   return undefined
 }
+export const lineSize=(line:StoryLine)=>line.name.length+storyText(line.text).length+4
 export const lineCost=(line:StoryLine,counter:TokenEstimator)=>counter.output(line.name+': '+storyText(line.text)+'\n\n')
 
 /** The summary in a reply. Without the agreed first line it is a refusal or a comment, which must never become memory. */

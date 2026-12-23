@@ -34,9 +34,28 @@ test('a large preset does not make summaries due at every reply',()=>{
   expect(historyRoom(plan(19669,4724,[{category:'history'}]),'A reply.')).toBe(8735)
 })
 
+test('no summary request is longer than a provider message may be',()=>{
+  const limit=32000,size=(...input:Parameters<typeof summaryRequest>)=>Math.max(...summaryRequest(...input).map(message=>message.content.length))
+  const memory=Array.from({length:8},(_,index)=>'Part '+index+'. '+'m'.repeat(4000)),passage=Array.from({length:80},()=>({name:'Mira',text:'x'.repeat(270)}))
+  for(const systemRole of [true,false]){
+    expect(size(passage,memory,systemRole)).toBeLessThan(limit)
+    expect(size([{name:'Mira',text:'a'.repeat(32000)},{name:'Ari',text:'Short.'},{name:'Mira',text:'b'.repeat(32000)}],memory,systemRole)).toBeLessThan(limit)
+    expect(size([{name:'Mira',text:'🙂'.repeat(16000)}],[],systemRole)).toBeLessThan(limit)
+  }
+  const content=summaryRequest(passage,memory,true)[1]!.content
+  expect(content).toContain('Part 7.')
+  expect(content).not.toContain('Part 0.')
+  expect(content.split('Mira: ')).toHaveLength(81)
+  expect(summaryRequest([{name:'Mira',text:'a'.repeat(32000)},{name:'Ari',text:'Short.'}],[],true)[1]!.content).toContain('Ari: Short.')
+  // Cheap tokens do not make a passage longer than that.
+  const history=rows(40),ranges=summaryRanges(history,history.map(()=>10),0,0,8000,history.map(()=>2000))
+  expect(ranges.length).toBeGreaterThan(2)
+  expect(ranges.every(range=>(range.to-range.from)*2000<=22000)).toBe(true)
+})
+
 test('chapters join the oldest summaries the owner has not touched, and never the newest',()=>{
   const row=(cost:number,extra:object={},chapter=false,messages=10)=>({cost,chapter,
-    summary:{origin:'model',sources:Array.from({length:messages},String),...extra} as unknown as Parameters<typeof chapterRange>[0][number]['summary']})
+    summary:{origin:'model',text:'',sources:Array.from({length:messages},String),...extra} as unknown as Parameters<typeof chapterRange>[0][number]['summary']})
   const rows=(length:number)=>Array.from({length},()=>row(700))
   expect(chapterRange(rows(8),3000,8000)).toEqual({from:0,to:5})
   expect(chapterRange(rows(4),2700,8000)).toEqual({from:0,to:3})

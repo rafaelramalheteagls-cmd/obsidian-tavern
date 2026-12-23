@@ -1,6 +1,6 @@
 import {ensure,fallback,summaryTextLimit,type RangeSummary,type Revision,type TokenEstimator} from '@tavern/core'
 import type {AutomaticMemoryStatus,MemorySummaryView} from '@tavern/contracts'
-import {chapterParts,chapterRange,chapterRequest,coveringSummaries,typicalSummary,lineCost,parseSummary,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import {chapterParts,chapterRange,chapterRequest,coveringSummaries,typicalSummary,lineCost,lineSize,parseSummary,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
@@ -188,7 +188,7 @@ export class MemoryWriter{
     // The reply needs room too, and so does what the memory already says.
     const space=requestSpace(connection)
     const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
-    const ranges=summaryRanges(history,lines.map(line=>lineCost(line,connection.counter)),covered,room*keptShare,Math.min(requestTokens,Math.floor(space/2)))
+    const ranges=summaryRanges(history,lines.map(line=>lineCost(line,connection.counter)),covered,room*keptShare,Math.min(requestTokens,Math.floor(space/2)),lines.map(lineSize))
     const next=ranges[0]
     return {connection,ranges,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
