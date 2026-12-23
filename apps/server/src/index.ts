@@ -6,7 +6,7 @@ import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
 import type {MemoryFactView} from '@tavern/contracts'
-import { chooseFact, coveringSummaries, factRows, publishEvidence, publishFacts, publishSummary, reviewFacts, retrieve, reviseSummary } from '@tavern/memory-engine'
+import { chooseFact, coveringSummaries, factRows, hiddenSources, publishEvidence, publishFacts, publishSummary, reviewFacts, retrieve, reviseSummary } from '@tavern/memory-engine'
 import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {resolveManualMemory} from '@tavern/core'
@@ -266,7 +266,7 @@ export class Narrative {
   summaries(state:State,configuration:SessionConfiguration|undefined,history:readonly Pick<Revision,'id'|'role'>[],mode:Mode='normal',repair=false){
     const automaticMemory=configuration?.automaticMemory&&mode!=='impersonate'&&!repair?
       coveringSummaries(state,configuration.session,history):[]
-    return automaticMemory.length?{automaticMemory,facts:factRows(state,configuration!.session,history)}:{}
+    return automaticMemory.length?{automaticMemory,facts:factRows(state,configuration!.session,history,hiddenSources(automaticMemory))}:{}
   }
   allowedCardRegex(configuration?:SessionConfiguration){
     const card=cardRegex(this.repo,configuration)

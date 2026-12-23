@@ -52,18 +52,22 @@ export function replayed(before:readonly StoryFact[],changes:readonly FactChange
   for(const change of changes)if('end' in change)facts.delete(change.end);else facts.set(change.set.id,change.set)
   return [...facts.values()]
 }
-/** Facts read late take the identity that later messages already gave the same matter, so that it is listed once and the owner's decisions hold. */
-export function joinLater(state:State,story:string,history:readonly Pick<Revision,'id'>[],to:number,before:readonly StoryFact[],facts:readonly StoryFact[],hidden:ReadonlySet<string>):StoryFact[]{
-  const taken=new Set([...before,...facts].map(fact=>fact.id)),later=new Map<string,StoryFact>()
-  for(const {row,from} of placed(state,story,history))if(from>=to)for(const change of row.changes)
-    if('set' in change&&!hidden.has(change.set.source)&&!taken.has(change.set.id)&&!later.has(change.set.id))later.set(change.set.id,change.set)
-  const known=new Set(before.map(fact=>fact.id))
+/** New facts, those not in `before`, take the identity of the same matter in `others`, so that it is listed once and the owner's decisions hold. */
+export function sameFacts(before:readonly StoryFact[],facts:readonly StoryFact[],others:readonly StoryFact[]):StoryFact[]{
+  const known=new Set(before.map(fact=>fact.id)),left=new Set(others)
   return facts.map(fact=>{
-    const same=known.has(fact.id)?undefined:[...later.values()].find(other=>sameMatter(fact,other))
+    const same=known.has(fact.id)?undefined:[...left].find(other=>sameMatter(fact,other))
     if(!same)return fact
-    later.delete(same.id)
+    left.delete(same)
     return {...fact,id:same.id}
   })
+}
+/** Facts read late take the identity that later messages already gave the same matter. */
+export function joinLater(state:State,story:string,history:readonly Pick<Revision,'id'>[],to:number,before:readonly StoryFact[],facts:readonly StoryFact[]):StoryFact[]{
+  const taken=new Set([...before,...facts].map(fact=>fact.id)),later=new Map<string,StoryFact>()
+  for(const {row,from} of placed(state,story,history))if(from>=to)for(const change of row.changes)
+    if('set' in change&&!taken.has(change.set.id)&&!later.has(change.set.id))later.set(change.set.id,change.set)
+  return sameFacts(before,facts,[...later.values()])
 }
 /** The summary of exactly these messages, unless the owner keeps it from the AI. */
 export function summaryOf(state:State,story:string,sources:readonly string[]):RangeSummary|undefined{
@@ -78,20 +82,31 @@ export type FactRow={fact:StoryFact
   owner:boolean;pinned:boolean;ended:boolean
   /** What the AI wrote after the owner's text: another text, or that it is over. */
   proposal?:StoryFact|'ended'}
-/** Every fact at the end of this history, also those the owner ended. */
-export function factRows(state:State,story:string,history:readonly Pick<Revision,'id'>[]):FactRow[]{
+/**
+ * Every fact at the end of this history, also those the owner ended. `hidden` messages count as never read: a fact they
+ * changed or ended is as it was before them.
+ */
+export function factRows(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>=new Set()):FactRow[]{
   const written=new Map<string,{fact:StoryFact;live:boolean;seen:string}>()
   for(const row of applying(state,story,history))for(const change of row.changes){
+    // An end does not say which message it comes from, so it counts unless the owner hides all of them.
+    if('set' in change?hidden.has(change.set.source):row.sources.every(id=>hidden.has(id)))continue
     const id='end' in change?change.end:change.set.id,old=written.get(id)
     if('set' in change)written.set(id,{fact:change.set,live:true,seen:change.set.source})
     else if(old)written.set(id,{...old,live:false,seen:row.sources.at(-1)!})
   }
-  const path=new Set(history.map(row=>row.id)),choices=new Map<string,OwnerFact[]>()
+  const path=new Map(history.map((row,index)=>[row.id,index])),choices=new Map<string,OwnerFact[]>()
   if(written.size)for(const row of Object.values(state.memories))if(row.version===3&&row.kind==='fact-choice'&&row.story===story&&path.has(row.sources[0]!))
     choices.set(row.fact,[...choices.get(row.fact)??[],row])
   return [...written].flatMap(([id,{fact,live,seen}])=>{
     const own=(choices.get(id)??[]).sort((a,b)=>b.created-a.created),pick=(...kinds:FactChoice[])=>own.find(row=>typeof row.choice==='string'&&kinds.includes(row.choice))
-    const text=own.find(row=>typeof row.choice==='object'||row.choice==='release'),mine=typeof text?.choice==='object'?text.choice:undefined
+    let text=own.find(row=>typeof row.choice==='object'||row.choice==='release'&&!hidden.has(row.sources[0]!))
+    if(text&&hidden.has(text.sources[0]!)){
+      // The owner's text is hidden too. An older one of the AI, which it corrected, must not take its place.
+      if(path.get(text.sources[0]!)!>path.get(seen)!)return []
+      text=undefined
+    }
+    const mine=typeof text?.choice==='object'?text.choice:undefined
     if(!live&&!mine)return []
     const proposal=!mine||text!.sources[0]===seen?undefined:live?fact:'ended' as const
     return [{fact:mine?{id,kind:fact.kind,...mine,source:text!.sources[0]!}:fact,seen,owner:!!mine,pinned:pick('pin','unpin')?.choice==='pin',
@@ -99,8 +114,8 @@ export function factRows(state:State,story:string,history:readonly Pick<Revision
   })
 }
 /** The facts of the story at the end of this history. */
-export const factsAt=(state:State,story:string,history:readonly Pick<Revision,'id'>[]):StoryFact[]=>
-  factRows(state,story,history).filter(row=>!row.ended).map(row=>row.fact)
+export const factsAt=(...input:Parameters<typeof factRows>):StoryFact[]=>
+  factRows(...input).filter(row=>!row.ended).map(row=>row.fact)
 /** Saves what the owner decided about a fact on screen; `seen` says which version that was. */
 export function chooseFact(state:State,branch:string,{id,fact,seen,choice}:{id:string;fact:string;seen:string;choice:FactChoice},at:number):'published'|'stale'{
   const target=Object.hasOwn(state.branches,branch)?state.branches[branch]:undefined

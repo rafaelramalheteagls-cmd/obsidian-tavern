@@ -2,7 +2,7 @@ import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
-import {factsForReply,findPassages,hiddenSources} from '@tavern/memory-engine'
+import {factsForReply,findPassages} from '@tavern/memory-engine'
 import { automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,uncovered,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectNote} from './author-note.ts'
@@ -19,12 +19,11 @@ const passageShare=.05,passageCount=3
 /** Facts are single sentences. This is room for dozens of them, and a longer list gives way in the order of `factsForReply`. */
 const factShare=.08,sceneMessages=4
 
-/** What still matters from the whole story, also from summaries that no longer fit. The owner's `never` holds for these too. */
+/** What still matters from the whole story, also from summaries that no longer fit. */
 function withFacts(context:Context,summary:AutomaticMemoryInput,limit:number,estimator:TokenEstimator):AutomaticMemoryInput{
   if(summary.reason!=='included'||!context.facts?.length)return summary
   const places=new Map(context.history.map((row,index)=>[row.id,index+1])),place=(source:string)=>places.get(source)??0
-  const hidden=hiddenSources(context.automaticMemory!)
-  const ranked=factsForReply(context.facts.filter(row=>!hidden.has(row.fact.source)),context.history.slice(-sceneMessages).map(row=>row.text).join('\n'),place)
+  const ranked=factsForReply(context.facts,context.history.slice(-sceneMessages).map(row=>row.text).join('\n'),place)
   const message=(count:number)=>factsMessage(ranked.slice(0,count).sort((a,b)=>place(a.source)-place(b.source))
     .map(({text,knows,source})=>'[message '+place(source)+'] '+text+(knows==='*'?'':' (known by: '+knows.join(', ')+')')))
   let least=0
