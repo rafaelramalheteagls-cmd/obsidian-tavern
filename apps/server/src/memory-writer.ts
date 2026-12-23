@@ -1,6 +1,6 @@
-import {ensure,fallback,summaryTextLimit,type RangeSummary,type Revision,type TokenEstimator} from '@tavern/core'
+import {ensure,fallback,summaryTextLimit,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
 import type {AutomaticMemoryStatus,MemorySummaryView} from '@tavern/contracts'
-import {chapterParts,chapterRange,chapterRequest,coveringSummaries,typicalSummary,lineCost,lineSize,parseSummary,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import {changedFacts,chapterParts,chapterRange,chapterRequest,coveringSummaries,factsAt,factsRequest,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
@@ -18,9 +18,13 @@ const keptShare=.5
 const chapterAt=summaryShare*nearlyFull,chapterTo=summaryShare*keptShare
 const requestTokens=8000
 const minimumOutput=512
+/** A summary and the changes of the facts in one answer. With less room the summary comes alone. */
+const factsOutput=2048
 const replyLimit=64*1024
 
 type Job={sources:string[];messages:ReturnType<typeof summaryRequest>;from?:number
+  /** The answer also updates these facts: those in the request, all of them, and the text they may come from. */
+  facts?:{known:StoryFact[];all:StoryFact[];source:string}
   /** For a chapter: the summaries it joins and what they cost. */
   parts?:string[];cost?:number}
 type Due={connection:Connected;ranges:ReturnType<typeof summaryRanges>;enabled:boolean;next:Job&{from:number}|undefined}
@@ -142,8 +146,10 @@ export class MemoryWriter{
     try{
       this.permitted(owner)
       available=true
-      const ranges=enabled===null&&pressure?this.due(branch,pressure).ranges:[]
-      if(ranges.length)offer={messages:ranges.at(-1)!.to-ranges[0]!.from,requests:ranges.length+expectedChapters(ranges.length,pressure!.limit)}
+      const work=enabled===null&&pressure?this.due(branch,pressure):undefined,ranges=work?.ranges??[]
+      // Each list of facts is reviewed with a request of its own.
+      if(work?.ranges.length)offer={messages:ranges.at(-1)!.to-ranges[0]!.from,
+        requests:ranges.length*(work.next?.facts?2:1)+expectedChapters(ranges.length,pressure!.limit)}
     }catch{/* No connection that can write summaries. */}
     return {enabled,available,offer,covered:summaries.reduce((sum,row)=>sum+row.sources.length,0),
       state:this.running?.branch===branch?'writing':enabled&&pressure?.failed?'failed':'idle'}
@@ -199,7 +205,16 @@ export class MemoryWriter{
     const next=ranges[0]
     return {connection,ranges,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
-        messages:summaryRequest(lines.slice(next.from,next.to),this.earlier(summaries,connection),connection.systemRole)}}
+        ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),factsAt(state,story,history.slice(0,next.from)))}}
+  }
+  /** Asks for the facts too where the connection has room for them. */
+  private request(connection:Connected,lines:StoryLine[],earlier:string[],all:StoryFact[]):Pick<Job,'messages'|'facts'>{
+    const {counter,systemRole,profile,maxOutput}=connection,text=lines.map(line=>line.name+' '+storyText(line.text)).join('\n')
+    const known=selectFacts(all,text,rows=>counter.output(rows)<=requestSpace(connection)/8)
+    const messages=factsRequest(lines,earlier,known,systemRole),input=counter.input(messages)
+    if(maxOutput<factsOutput||input+factsOutput>connection.space||input>(profile.inputCeiling??Infinity))
+      return {messages:summaryRequest(lines,earlier,systemRole)}
+    return {messages,facts:{known,all,source:[text,...earlier,...all.map(fact=>fact.title+' '+fact.text+' '+(fact.knows==='*'?'':fact.knows.join(' ')))].join('\n')}}
   }
   /** The oldest summaries to join, once all of them nearly fill their share of the prompt. */
   private chapter(branch:string,{limit}:Pressure,connection:Connected):Job|undefined{
@@ -230,15 +245,44 @@ export class MemoryWriter{
     }
     return texts
   }
-  private async ask(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal){
-    const {text,finish}=await auxiliaryText(this.auxiliary,owner,connection,messages,minimumOutput,replyLimit,signal)
+  private async reply(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal,output=minimumOutput){
+    const reply=await auxiliaryText(this.auxiliary,owner,connection,messages,output,replyLimit,signal)
     signal.throwIfAborted()
+    return reply
+  }
+  private async ask(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal){
+    const {text,finish}=await this.reply(owner,connection,messages,signal)
     const summary=finish==='stop'?parseSummary(text):undefined
     ensure(summary&&summary.length<=summaryTextLimit,'unusable-summary')
     return summary
   }
+  private async askFacts(owner:string,connection:Connected,job:Job,facts:NonNullable<Job['facts']>,signal:AbortSignal){
+    const {text,finish}=await this.reply(owner,connection,job.messages,signal,factsOutput),cut=finish==='length'
+    const read=finish==='stop'||cut?readFactsReply(text,{...facts,sources:job.sources,cut,id:randomUUID}):undefined
+    // A list that ends early does no harm: what it does not mention stays as it was. A summary that ends early does.
+    ensure(read&&read.summary.length<=summaryTextLimit&&(read.facts||!cut),'unusable-summary')
+    return read
+  }
+  /** Looks for facts that the new summary proves wrong. Without a usable answer the list stays as it is. */
+  private async review(branch:string,owner:string,connection:Connected,saved:string,job:Job,summary:string,facts:StoryFact[],signal:AbortSignal){
+    if(facts.length<2)return
+    let status='saved'
+    try{
+      const {history}=this.app.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1])),position=(source:string)=>places.get(source)??0
+      const known=selectFacts(facts,summary,rows=>connection.counter.output(rows)<=requestSpace(connection)/3,20_000)
+      const {text,finish}=await this.reply(owner,connection,reviewRequest(known,summary,position,connection.systemRole),signal)
+      ensure(finish==='stop','unusable-review')
+      const reviewed=readReview(text,{known,all:facts,summary,last:job.sources.at(-1)!,position}),changes=changedFacts(job.facts!.all,reviewed)
+      if(changedFacts(facts,reviewed).length)status=this.app.correctFacts(branch,saved,{id:randomUUID(),changes})
+    }catch(error){
+      signal.throwIfAborted()
+      status=error instanceof Error&&/^[a-z-]{1,40}$/.test(error.message)?error.message:'failed'
+    }
+    this.record({operation:'facts',event:'terminal',status})
+  }
   private async write(branch:string,owner:string,connection:Connected,job:Job,signal:AbortSignal){
-    const text=await this.ask(owner,connection,job.messages,signal)
+    const read=job.facts?await this.askFacts(owner,connection,job,job.facts,signal):undefined
+    const text=read?.summary??await this.ask(owner,connection,job.messages,signal)
     if(job.parts&&connection.counter.output(text)>=job.cost!){
       this.useless.add(job.parts.join())
       return
@@ -253,10 +297,12 @@ export class MemoryWriter{
       if(at<0||job.parts.some((id,index)=>ids[at+index]!==id))return
     }
     // A changed branch simply has no use for it; the next round reads the story as it is then.
-    const id=randomUUID()
+    const id=randomUUID(),facts=read?.facts&&{id:randomUUID(),changes:changedFacts(job.facts!.all,read.facts)}
     // A saved summary that the story does not use would be asked for again without end.
-    if(this.app.summarize(branch,{id,sources:job.sources,text,origin:'model'})==='published')ensure(current().includes(id),'unusable-summary')
-    else{
+    if(this.app.summarize(branch,{id,sources:job.sources,text,origin:'model'},facts)==='published'){
+      ensure(current().includes(id),'unusable-summary')
+      if(facts)await this.review(branch,owner,connection,facts.id,job,text,read.facts!,signal)
+    }else{
       const pressure=this.pressures.get(branch)
       if(pressure)pressure.refused=jobKey(job)
     }

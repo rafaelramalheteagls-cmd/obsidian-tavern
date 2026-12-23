@@ -7,11 +7,11 @@ const fillers=new Set(('the and was were are you your she her him his they them 
   'que nao com uma uns umas por para pra dos das nos nas aos ele ela eles elas seu sua seus suas meu minha meus minhas esse essa isso este esta isto aquele aquela aquilo '+
   'onde quando quem qual quais como porque quanto quantos quantas era foi sao ser estar esta estou tem tinha ter vai vou mas mais muito muita ainda agora aqui ali entao '+
   'voce voces nossa nosso pelo pela depois antes sem sob sobre ate tudo nada algo alguem ja so sim me te lhe').split(' '))
-const fold=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+export const fold=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 const word=/[\p{L}\p{N}]+/gu
 /** The start of a word stands for its forms: "enterrei" and "enterrado", "maps" and "map". */
 const stem=(value:string)=>value.length>6?value.slice(0,6):value.length>3?value.replace(/s$/,''):value
-const stems=(text:string)=>(fold(text).match(word)??[]).filter(value=>(value.length>2||/\p{N}/u.test(value))&&!fillers.has(value)).map(stem)
+export const stems=(text:string)=>(fold(text).match(word)??[]).filter(value=>(value.length>2||/\p{N}/u.test(value))&&!fillers.has(value)).map(stem)
 
 export type Passage={index:number;text:string}
 const passageLength=400

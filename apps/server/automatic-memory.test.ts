@@ -3,7 +3,7 @@ import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {expect,test} from 'vitest'
 import {MemoryRepository,SqliteRepository} from '@tavern/database'
-import {ensureUnfiled,nextConfiguration,type Mode,type Repository} from '@tavern/core'
+import {ensureUnfiled,nextConfiguration,type Mode,type RangeSummary,type Repository} from '@tavern/core'
 import {captureGateway,literalPreset} from '../../test/fixtures/compilation.ts'
 import {compile} from '@tavern/prompt-engine'
 import {gatewaySettings,type PlanSettings} from './src/bound-planner.ts'
@@ -269,7 +269,7 @@ test('a reply is generated from the summary, and storage keeps it across a resta
   try{
     expect(reopened.read().memories.kept).toMatchObject({version:2,text:'Mira hid the copper key.'})
     const state=reopened.read()
-    expect(()=>reopened.write(draft=>{draft.memories.kept!.text='Changed.'})).toThrow('immutable')
+    expect(()=>reopened.write(draft=>{(draft.memories.kept as RangeSummary).text='Changed.'})).toThrow('immutable')
     expect(()=>reopened.write(draft=>{draft.memories.bad={...state.memories.kept!,id:'bad',sources:[h.ids[0]!,h.ids[2]!]}})).toThrow('invalid-summary')
     const session=state.branches[h.branch]!.story
     reopened.removeSession!(session)

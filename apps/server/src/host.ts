@@ -9,7 +9,7 @@ import {CharacterDrafts} from './character-draft.ts'
 import {Translations} from './translate.ts'
 import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
-import { automaticMemorySave,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
+import { automaticMemorySave,memoryFactSave,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
@@ -325,6 +325,12 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       ensure(app.reviseSummary(branch,{replaces:summary,text,use})==='published','stale')
       lastPlans.delete(req.session().owner)
       return memoryWriter.list(branch)
+    })
+    routes.get('/sessions/automatic-memory/:branch/facts',async req=>app.facts(id.parse(req.params.branch!)))
+    routes.post('/sessions/automatic-memory/fact',{bodyLimit:16*1024},async req=>{
+      const {branch,...choice}=memoryFactSave.parse(req.body)
+      ensure(app.chooseFact(branch,choice)==='published','stale')
+      return app.facts(branch)
     })
     routes.post('/sessions/automatic-memory/redo',async req=>{
       const {branch,summary}=memorySummaryRedo.parse(req.body)

@@ -1,0 +1,260 @@
+import {randomUUID} from 'node:crypto'
+import {mkdtempSync} from 'node:fs'
+import {join} from 'node:path'
+import {expect,test} from 'vitest'
+import type {Access,AutomaticMemoryStatus,MemoryFactView} from '@tavern/contracts'
+import type {RangeFacts,StoryFact} from '@tavern/core'
+import {SqliteRepository} from '@tavern/database'
+import {changedFacts,factsAt,factsRequest,readFactsReply,readReview,reviewRequest,selectFacts} from '@tavern/memory-engine'
+import {Narrative} from './src/index.ts'
+import {longChat} from '../../test/fixtures/long-chat.ts'
+
+const fact=(id:string,title:string,text:string,extra:Partial<StoryFact>={}):StoryFact=>({id,kind:'object',title,text,knows:'*',source:'m1',...extra})
+const story='Mira hides the copper key in the harbor clock. Ari owes Tomas forty coins. Lia guards the map.'
+const read=(list:string,known:StoryFact[]=[],extra:Partial<Parameters<typeof readFactsReply>[1]>={})=>{
+  let next=0
+  return readFactsReply('SUMMARY:\nMira hid the key.\n\nFACTS:\n'+list,{known,all:known,sources:['m5','m6','m7'],source:story,cut:false,id:()=>'n'+ ++next,...extra})
+}
+
+test('an answer gives the summary and what changed in the facts',()=>{
+  const known=[fact('a','copper key','Mira has the copper key.'),fact('b','debt to Tomas','Ari owes Tomas forty coins.',{kind:'promise'}),fact('c','old map','Lia guards the map.')]
+  const result=read('KEEP | F3\nCHANGE | F1 | copper key | The copper key is in the harbor clock. | Mira and Lia | 2\nEND | F2 | 3\nNEW | secret | hidden door | Mira found a door. | Mira, Lia | 3',known)!
+  expect(result.summary).toBe('Mira hid the key.')
+  expect(result.facts).toEqual([
+    {...known[0]!,text:'The copper key is in the harbor clock.',knows:['Mira','Lia'],source:'m6'},known[2],
+    {id:'n1',kind:'secret',title:'hidden door',text:'Mira found a door.',knows:['Mira','Lia'],source:'m7'}])
+  expect(changedFacts(known,result.facts!)).toEqual([{end:'b'},{set:result.facts![0]},{set:result.facts![2]}])
+  // Without a line a fact stays, and a number that is no message counts as the last one.
+  expect(read('NEW | person | lost hand | Ari lost a hand. | all | 99',known)!.facts!.map(row=>[row.id,row.source])).toEqual([['a','m1'],['b','m1'],['c','m1'],['n1','m7']])
+  expect(read('CHANGE | F1 | Lia has the copper key. | all | 1',known)!.facts![0]).toMatchObject({id:'a',title:'copper key',text:'Lia has the copper key.'})
+})
+
+test('titles keep two matters apart and one matter together',()=>{
+  const known=[fact('a','debt to Sabela','Ari owes Sabela twelve coins.',{kind:'promise'}),fact('b','black wax candle','Lia has the candle.')]
+  // A secret about the same person written over the debt, which is then paid: only the debt ends.
+  const mixed=read('CHANGE | F1 | secret work of Sabela | Sabela works for Mira. | Ari | 1\nEND | F1 | 2',known)!.facts!
+  expect(mixed.map(row=>row.text)).toEqual(['Lia has the candle.','Sabela works for Mira.'])
+  const again=read('NEW | secret | black wax candle | The candle is inside the clock. | Mira | 2',known)!.facts!
+  expect(again).toHaveLength(2)
+  expect(again[1]).toMatchObject({id:'b',text:'The candle is inside the clock.',knows:['Mira']})
+  expect(read('NEW | promise | debt to Marta | Ari owes Marta two coins. | all | 2',known)!.facts).toHaveLength(3)
+})
+
+test('translated words of the format still count, but a refusal never becomes memory',()=>{
+  const options={known:[] as StoryFact[],all:[] as StoryFact[],sources:['m5'],source:story,cut:false,id:()=>'n1'}
+  expect(readFactsReply('RESUMO:\nMira escondeu a chave.\n\nFATOS:\nNOVO | objeto | chave de cobre | A chave está no relógio. | todos | 1',options))
+    .toEqual({summary:'Mira escondeu a chave.',facts:[{id:'n1',kind:'object',title:'chave de cobre',text:'A chave está no relógio.',knows:'*',source:'m5'}]})
+  expect(readFactsReply('**SUMMARY:**\nMira hid the key.\n\n**FACTS:**\n',options)).toEqual({summary:'Mira hid the key.',facts:[]})
+  expect(readFactsReply('SUMMARY:\nMira hid the key.',options)).toEqual({summary:'Mira hid the key.',facts:undefined})
+  expect(readFactsReply('Summary:\nMira hid the key.\nNEW | object | copper key | Mira has it. | all | 1',options)).toMatchObject({summary:'Mira hid the key.',facts:[{title:'copper key'}]})
+  for(const refusal of ['SORRY: I cannot help with that.','I cannot help with that.\n\nFACTS:\nNEW | none','SORRY:\nI cannot.\n\nNOTE:\nPlease | ask | again'])expect(readFactsReply(refusal,options)).toBeUndefined()
+})
+
+test('unreadable lines are left out, a cut answer loses its last one, and invented names are marked',()=>{
+  const known=[fact('a','copper key','Mira has the copper key.')]
+  expect(read('END | F7 | 1\nNEW | animal | grey cat | A cat. | all | 1\nCHANGE | F1\nNEW | object | '+'x'.repeat(90)+' | Long. | all | 1\nsome comment',known)!.facts).toEqual(known)
+  expect(read('KEEP | F1\nEND | F1 | 1',known,{cut:true})!.facts).toEqual(known)
+  const facts=read('NEW | object | coins | Ari owes Zoltan forty coins. | all | 1\nNEW | object | tower | The tower has 345 steps. | all | 1\nNEW | object | chart | Lia guards the map for Ari. | all | 1')!.facts!
+  expect(facts.map(row=>row.unsure)).toEqual([true,true,undefined])
+})
+
+test('a review changes only what it proves',()=>{
+  const known=[fact('a','fatal secret','Mira will die.',{kind:'secret',knows:['Mira','Ari']}),fact('b','torn page','Tomas has the page.',{source:'m2'}),fact('c','page','Lia has the page.',{source:'m4'}),fact('d','map','Lia guards the map.')]
+  const position=(id:string)=>Number(id.slice(1)),summary='Ari told Lia that Mira will die. They went on.'
+  const review=(reply:string)=>readReview(reply,{known,all:known,summary,last:'m9',position})
+  expect(review('CHANGE | F1 | Mira will die, and Lia knows. | Mira, Ari and Lia | proof: "told Lia that Mira will die"\nEND | F2 | F3'))
+    .toEqual([{...known[0]!,text:'Mira will die, and Lia knows.',knows:['Mira','Ari','Lia'],source:'m9'},known[2],known[3]])
+  for(const reply of ['NONE','NENHUM','END | F4 | the map burned','END | F4 | Lia','END | F3 | F2','END | F4 | F4','END | F9 | They went on'])expect(review(reply),reply).toEqual(known)
+})
+
+test('a repeated title does not push the text into who knows it',()=>{
+  const key=fact('key','copper key','Mira has the key.',{knows:['Mira']}),moved='Ari threw the copper key into the lake.'
+  const changed=(row:string)=>read('CHANGE | F1 | '+row,[key])!.facts![0]
+  expect(changed('copper key | '+moved+' | 2')).toMatchObject({title:'copper key',text:moved,knows:['Mira'],source:'m6'})
+  expect(changed('copper key | '+moved+' | Ari, Mira')).toMatchObject({text:moved,knows:['Ari','Mira'],source:'m7'})
+  expect(changed('Ari has it. | Ari, Mira (who saw it from the old tower, at night) | 2')).toMatchObject({text:'Ari has it.',source:'m6'})
+  expect(changed('copper key | copper key | all | 2')).toEqual(key)
+  const review=(row:string)=>readReview('CHANGE | F1 | '+row,{known:[key],all:[key],summary:moved,last:'m9',position:()=>1})[0]
+  expect(review('copper key | '+moved+' | threw the copper key')).toMatchObject({text:moved,knows:['Mira'],source:'m9'})
+  expect(review('copper key of Ari | '+moved+' | threw the copper key')).toMatchObject({title:'copper key',text:moved,knows:['Mira']})
+  expect(review('copper key | '+moved+' | Ari | threw the copper key')).toMatchObject({text:moved,knows:['Ari']})
+  expect(review('Ari threw it. | Ari, Mira | threw the copper key')).toMatchObject({text:'Ari threw it.',knows:['Ari','Mira']})
+  expect(review('copper key | all | threw the copper key')).toEqual(key)
+})
+
+test('requests stay within the limits of a message and put related facts first',()=>{
+  const facts=Array.from({length:200},(_,index)=>fact('f'+index,'thing number '+index,'Somebody left it there. '.repeat(8)))
+  facts[3]=fact('f3','copper key','Mira has the copper key.')
+  const known=selectFacts(facts,story,()=>true)
+  expect(known[0]!.id).toBe('f3')
+  expect(known.at(-1)!.id).toBe('f199')
+  expect(known.length).toBeLessThan(40)
+  const passage=Array.from({length:80},()=>({name:'Mira',text:'x'.repeat(400)})),earlier=Array.from({length:8},()=>'m'.repeat(4000))
+  for(const role of [true,false]){
+    expect(Math.max(...factsRequest(passage,earlier,known,role).map(row=>row.content.length))).toBeLessThan(32000)
+    expect(Math.max(...reviewRequest(selectFacts(facts,story,()=>true,20000),'s'.repeat(8000),()=>1,role).map(row=>row.content.length))).toBeLessThan(32000)
+  }
+})
+
+async function setup(output=2048){
+  const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'facts-')),chat=await longChat(root,40),{host,app,branch}=chat
+  const profile={...chat.profile,contextLimit:16000,maxOutput:output}
+  const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
+  const api=(route:string,body?:unknown)=>fetch(host.origin+'/api/'+route,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})})
+  headers.cookie=(await api('pair',{code:host.link.split('=')[1]})).headers.get('set-cookie')!.split(';')[0]!
+  headers['x-csrf']=(await (await api('session')).json() as {csrf:string}).csrf
+  expect((await api('connections',profile)).status).toBe(200)
+  expect((await api('connections/select',profile.id)).status).toBe(200)
+  const status=async()=>await (await api('sessions/automatic-memory/'+branch)).json() as AutomaticMemoryStatus
+  const toggle=(enabled:boolean)=>api('sessions/automatic-memory',{session:app.view(branch).story,branch,expectedConfiguration:app.view(branch).configuration!.id,enabled})
+  const say=async(text='What now?')=>{
+    const access=await (await api('access')).json() as Access
+    const stream=await (await api('live/direct',{version:access.version,profileId:access.profileId,command:{key:randomUUID(),guard:app.view(branch).guard,mode:'normal',text,configuration:app.view(branch).configuration!.id}})).text()
+    expect(stream).toContain('"accepted"')
+  }
+  const records=()=>Object.values(chat.repo.read().memories).filter((row):row is RangeFacts=>row.version===3)
+  const facts=(on=branch)=>{const view=app.view(on);return factsAt(chat.repo.read(),view.story,view.history)}
+  return {...chat,root,api,status,toggle,send:say,records,facts}
+}
+
+test('facts are saved with each summary, reviewed, and follow the branch',async()=>{
+  const h=await setup()
+  let saved:{first:RangeFacts;history:{id:string}[];facts:StoryFact[]}
+  try{
+    h.answers.summary=(res,at)=>h.say(res,'SUMMARY:\nPart '+at+'. Mira moved the key.\n\nFACTS:\n'+(at===1?
+      'NEW | object | copper key | Mira has the copper key. | all | 1\nNEW | secret | hidden door | Mira found a door. | Mira | 2':'KEEP | F1\nKEEP | F2'))
+    h.answers.review=(res,at)=>h.say(res,at===1?'NONE':'CHANGE | F1 | Mira moved the copper key to the clock. | all | Mira moved the key')
+    await h.send()
+    const {offer}=await h.status()
+    expect(h.summaries.length+h.reviews.length).toBe(0)
+    await h.toggle(true)
+    await expect.poll(async()=>[(await h.status()).covered,(await h.status()).state],{timeout:15000}).toEqual([offer!.messages,'idle'])
+    // The offer said how many requests this takes, reviews included.
+    expect(h.summaries.length).toBeGreaterThan(1)
+    expect(h.summaries.length+h.reviews.length).toBe(offer!.requests)
+    expect(h.summaries[1]!.messages[1]!.content).toContain('F1 | object | copper key | Mira has the copper key. | all')
+    expect(h.reviews[0]!.messages[1]!.content).toContain('Part 1.')
+    expect(h.facts().map(row=>row.text)).toEqual(['Mira moved the copper key to the clock.','Mira found a door.'])
+    expect(h.facts()[1]).toMatchObject({knows:['Mira'],source:h.app.view(h.branch).history[1]!.id})
+    // The facts never reach the roleplay itself.
+    await h.send('More.')
+    expect(JSON.stringify(h.replies.at(-1))).not.toContain('hidden door')
+    // Going back before a passage takes its changes back.
+    const first=h.records().find(row=>row.changes.length===2)!,history=h.app.view(h.branch).history
+    expect(factsAt(h.repo.read(),first.story,history.slice(0,first.sources.length)).map(row=>row.text)).toEqual(['Mira has the copper key.','Mira found a door.'])
+    expect(factsAt(h.repo.read(),first.story,history.slice(0,first.sources.length-1))).toEqual([])
+    expect(factsAt(h.repo.read(),first.story,history.slice(2))).toHaveLength(1)
+    saved={first,history,facts:h.facts()}
+  }finally{await h.close()}
+  // They survive a restart, never change, and must belong to the messages of their record.
+  const {first,history,facts}=saved,again=new SqliteRepository(join(h.root,'stories.sqlite'))
+  try{
+    expect(factsAt(again.read(),first.story,history)).toEqual(facts)
+    expect(()=>again.write(state=>{(state.memories[first.id] as RangeFacts).changes=[]})).toThrow('immutable')
+    expect(()=>again.write(state=>{state.memories.bad={...first,id:'bad',sources:first.sources.slice(2)}})).toThrow('invalid-facts')
+    expect(()=>again.write(state=>{state.memories.bad={...first,id:'bad',sources:[first.sources[0]!,first.sources[2]!],changes:[]}})).toThrow('invalid-facts')
+    again.removeSession(first.story)
+    expect(again.read().memories).toEqual({})
+  }finally{again.close()}
+},40000)
+
+test('a failed review or an unreadable list costs neither the summary nor the facts',async()=>{
+  const h=await setup()
+  try{
+    h.answers.summary=(res,at)=>h.say(res,'SUMMARY:\nPart '+at+'. Mira moved the key.'+(at===1?'\n\nFACTS:\nNEW | object | copper key | Mira has the copper key. | all | 1\nNEW | bond | old friends | Mira and Ari are friends. | all | 2\nNEW | obj':''),at===1?'length':'stop')
+    h.answers.review=res=>{res.statusCode=500;res.end()}
+    await h.send()
+    const {offer}=await h.status()
+    await h.toggle(true)
+    await expect.poll(async()=>[(await h.status()).covered,(await h.status()).state],{timeout:15000}).toEqual([offer!.messages,'idle'])
+    expect(h.reviews).toHaveLength(1)
+    expect(h.facts().map(row=>row.title)).toEqual(['copper key','old friends'])
+  }finally{await h.close()}
+},40000)
+
+test('a summary that is cut is refused, and a small answer limit leaves the facts out',async()=>{
+  const cut=await setup(),small=await setup(1000)
+  try{
+    cut.answers.summary=res=>cut.say(res,'SUMMARY:\nMira moved the',"length")
+    await cut.send();await cut.toggle(true)
+    await expect.poll(async()=>(await cut.status()).state).toBe('failed')
+    expect(Object.keys(cut.repo.read().memories)).toEqual([])
+    await small.send()
+    const {offer}=await small.status()
+    await small.toggle(true)
+    await expect.poll(async()=>[(await small.status()).covered,(await small.status()).state],{timeout:15000}).toEqual([offer!.messages,'idle'])
+    expect(small.summaries).toHaveLength(offer!.requests)
+    expect(small.summaries[0]!.messages[0]!.content).not.toContain('FACTS')
+    expect(small.reviews).toHaveLength(0)
+    expect(small.records()).toHaveLength(0)
+  }finally{await cut.close();await small.close()}
+},40000)
+
+test('a review that arrives after the owner turned memory off changes nothing',async()=>{
+  const h=await setup()
+  try{
+    h.answers.summary=res=>h.say(res,'SUMMARY:\nMira moved the key.\n\nFACTS:\nNEW | object | copper key | Mira has the copper key. | all | 1\nNEW | object | old map | Lia guards the map. | all | 1')
+    h.answers.review=()=>{}
+    await h.send();await h.toggle(true)
+    await expect.poll(()=>h.reviews.length,{timeout:15000}).toBe(1)
+    expect(h.records()).toHaveLength(1)
+    await h.toggle(false)
+    expect((await h.status()).state).toBe('idle')
+    const record=h.records()[0]!,app=new Narrative(h.repo,Date.now)
+    expect(app.correctFacts(h.branch,record.id,{id:'late',changes:[]})).toBe('stale')
+    expect(app.correctFacts(h.branch,'unknown',{id:'late',changes:[]})).toBe('stale')
+    expect(h.records()).toHaveLength(1)
+  }finally{await h.close()}
+},40000)
+
+test('the owner corrects, pins, ends and restores facts, and the AI only suggests after that',async()=>{
+  const h=await setup(),view=async()=>await (await h.api('sessions/automatic-memory/'+h.branch+'/facts')).json() as MemoryFactView[]
+  const choose=(row:MemoryFactView,choice:unknown,seen=row.seen)=>h.api('sessions/automatic-memory/fact',{branch:h.branch,fact:row.id,seen,choice})
+  const ids=()=>h.app.view(h.branch).history.map(row=>row.id)
+  const publish=(from:number,to:number,changes:RangeFacts['changes'])=>
+    expect(h.app.summarize(h.branch,{id:'s'+from,sources:ids().slice(from,to),text:'Part.',origin:'model'},{id:'r'+from,changes})).toBe('published')
+  const key=(text:string,at:number):StoryFact=>fact('key','copper key',text,{source:ids()[at]!})
+  try{
+    expect(await view()).toEqual([])
+    await h.toggle(true)
+    publish(0,4,[{set:key('Mira has the key.',1)},{set:fact('map','old map','Zoltan has the map.',{source:ids()[2]!,unsure:true,knows:['Ari']})}])
+    let [first,map]=await view()
+    expect(first).toMatchObject({text:'Mira has the key.',knows:'*',message:2,owner:false,pinned:false,ended:false,unsure:false,proposal:null})
+    expect(map).toMatchObject({unsure:true,message:3,knows:['Ari']})
+    expect((await choose(first!,{title:'copper key',text:'Lia has the key.',knows:['Lia','Mira']})).status).toBe(200)
+    expect((await choose(first!,'pin')).status).toBe(200)
+    expect((await choose(map!,{title:'old map',text:'Zoltan has the map.',knows:['Ari']})).status).toBe(200)
+    ;[first,map]=await view()
+    expect(first).toMatchObject({text:'Lia has the key.',knows:['Lia','Mira'],owner:true,pinned:true,proposal:null})
+    expect(map).toMatchObject({owner:true,unsure:false})
+    // The next summary moves the key: the owner's text stays, and requests get that one.
+    publish(4,8,[{set:key('Ari has the key.',6)},{end:'map'}])
+    const old=first!
+    ;[first,map]=await view()
+    expect(first).toMatchObject({text:'Lia has the key.',pinned:true,proposal:{text:'Ari has the key.',knows:'*'}})
+    expect(map!.proposal).toBe('ended')
+    expect(h.facts().map(row=>row.text)).toEqual(['Lia has the key.','Zoltan has the map.'])
+    expect((await choose(first!,'end',old.seen)).ok).toBe(false)
+    expect((await choose(first!,{title:'copper key',text:'Lia has the key.',knows:'*'})).status).toBe(200)
+    expect((await view())[0]!.proposal).toBeNull()
+    expect((await choose(first!,'release')).status).toBe(200)
+    expect((await view())[0]).toMatchObject({text:'Ari has the key.',owner:false,pinned:true})
+    // Before the second summary, only what the owner said by then holds.
+    const state=h.repo.read(),story=h.app.view(h.branch).story,early=factsAt(state,story,h.app.view(h.branch).history.slice(0,4))
+    expect(early.map(row=>row.text)).toEqual(['Lia has the key.','Zoltan has the map.'])
+    expect((await choose((await view())[0]!,'end')).status).toBe(200)
+    expect(h.facts().map(row=>row.id)).toEqual(['map'])
+    expect((await view())[0]).toMatchObject({id:'key',ended:true})
+    expect((await choose((await view())[0]!,'restore')).status).toBe(200)
+    expect(h.facts().map(row=>row.id)).toEqual(['key','map'])
+    // Bad input and a memory that is off change nothing.
+    const before=Object.keys(h.repo.read().memories).length,row=(await view())[0]!
+    for(const choice of ['delete',{title:'',text:'x',knows:'*'},{title:'a',text:'x'.repeat(501),knows:'*'},{title:'a',text:'two\nlines',knows:'*'},{title:'a',text:'x',knows:[]}])
+      expect((await choose(row,choice)).ok).toBe(false)
+    expect((await choose({...row,id:'unknown'},'end')).ok).toBe(false)
+    await h.toggle(false)
+    expect((await choose(row,'end')).ok).toBe(false)
+    expect(await view()).toHaveLength(2)
+    expect(Object.keys(h.repo.read().memories)).toHaveLength(before)
+  }finally{await h.close()}
+},40000)

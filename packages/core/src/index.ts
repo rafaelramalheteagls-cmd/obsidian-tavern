@@ -8,6 +8,9 @@ export * from './lorebooks.ts'
 import type {RangeSummary} from './summaries.ts'
 export {validSummary,summaryTextLimit,summarySourceLimit} from './summaries.ts'
 export type {RangeSummary} from './summaries.ts'
+import type {OwnerFact,RangeFacts} from './facts.ts'
+export {factKinds,factTextLimit,factTitleLimit,factChangeLimit,validFacts,validOwnerFact} from './facts.ts'
+export type {FactChange,FactChoice,FactKind,OwnerFact,RangeFacts,StoryFact} from './facts.ts'
 export {privateJsonKey,privateJsonText,redactPrivateFragments,scriptJsonKey} from './portable-json.ts'
 import type {CharacterRepository,CharacterRevision} from './characters.ts'
 import type {CompilationProvenance,PresetRepository} from './presets.ts'
@@ -56,7 +59,7 @@ export type Candidate = { attempt: string; text: string; revision: string | null
 export type Job = Guard & { id: string; source: string; status: 'pending' | 'published' | 'stale' }
 /** One fact taken from a reply, for those who may know it. */
 export type Evidence = { id: string; sources: string[]; audience: string; text: string; version: 1 }
-export type Memory = Evidence | RangeSummary
+export type Memory = Evidence | RangeSummary | RangeFacts | OwnerFact
 export type Receipt = { digest: string; result: string }
 export type State = {
   stories: Record<string, Story>; branches: Record<string, Branch>
