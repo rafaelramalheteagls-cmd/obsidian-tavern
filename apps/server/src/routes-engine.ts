@@ -5,6 +5,9 @@ import type {LocalDisplay} from './local-display.ts'
 
 type Owner=Session&{regex:RegexConsent;display:LocalDisplay}
 
+/** The phone session never ends, but a display decision always carries a time to ask again. */
+const decisionMs=12*3600000
+
 export function engineRoutes<S extends Owner>(engine:EngineManager,routes=new Routes<S>()){
   return routes
     .get('/engine',()=>engine.list())
@@ -16,12 +19,13 @@ export function engineRoutes<S extends Owner>(engine:EngineManager,routes=new Ro
       const owner=req.session()
       const controller=new AbortController()
       const cancel=()=>controller.abort()
-      const expiry=setTimeout(cancel,Math.max(0,owner.expires-Date.now()))
+      const now=Date.now(),expires=Math.min(owner.expires,now+decisionMs)
+      const expiry=setTimeout(cancel,Math.max(0,expires-now))
       req.signal.addEventListener('abort',cancel,{once:true})
       if(req.signal.aborted)cancel()
       try{
         const result=await owner.display.request(req.body,controller.signal,()=>req.session()===owner)
-        return 'granted' in result?{...result,expires:owner.expires}:result
+        return 'granted' in result?{...result,expires}:result
       }finally{
         clearTimeout(expiry)
         req.signal.removeEventListener('abort',cancel)

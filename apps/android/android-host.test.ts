@@ -10,6 +10,7 @@ import {CharacterAssets} from '../server/src/character-assets.ts'
 import type {EventSink} from '../server/src/host-routes.ts'
 import {wasmDatabase,type WasmDb} from './src/worker/wasm-sql.ts'
 import {SqlAssets,SqlDocuments,prepareFiles} from './src/worker/files.ts'
+import {nodeRegexSandbox} from '../server/src/regex-sandbox.ts'
 import {imageHeader} from './src/worker/canvas-codec.ts'
 import {workerSandbox} from './src/worker/worker-sandbox.ts'
 import type {ImageCodec} from '../server/src/platform.ts'
@@ -173,6 +174,35 @@ test('the shared host runs on the Android storage adapters',async()=>{
       body:{key:crypto.randomUUID(),mode:'normal',text:'Hello.',guard:view.guard}})
     expect(events.at(-1)).toMatchObject({type:'end'})
     expect(await call('GET','/characters')).toBeDefined()
+  }finally{await host.close()}
+})
+
+test('display regex runs in the phone session, which has no end',async()=>{
+  const files=memory()
+  prepareFiles(files)
+  const codec:ImageCodec={normalize:async()=>new Uint8Array([1]),png:async()=>new Uint8Array([1])}
+  const host=createHost(new SqlRepository(memory()),{root:'android',documents:new SqlDocuments(files),transport:nodeTransport,
+    regex:nodeRegexSandbox,assets:new CharacterAssets(new SqlAssets(files),codec)})
+  const owner=host.pair('owner')
+  // Replies cross to the page as JSON, which has no Infinity.
+  const call=async(method:'GET'|'POST',path:string,body?:unknown)=>
+    JSON.parse(JSON.stringify(await host.dispatch({method,path,session:()=>owner,body})??null))
+  try{
+    const {branch}=await call('POST','/chats',{key:'new',title:'Phone'})
+    const {base}=await call('POST','/engine/regex',{base:(await call('POST','/engine/create',{name:'Lamp'})).base,remove:[],
+      rows:[{create:{name:'Lamp',pattern:'lamp',flags:'gu',replacement:'star',enabled:true,edit:false,placement:[1],min:null,max:null}}]})
+    const bindings=await call('GET','/engine/bindings')
+    await call('POST','/engine/bind',{kind:'session',target:branch,expected:bindings.sessions[0].expected,binding:{...base,order:'default',strategy:'native'}})
+    const before=await call('GET','/chats/'+branch) as View
+    const sink:EventSink={closed:false,async write(){},end(){}}
+    await host.dispatch({method:'POST',path:'/generate',session:()=>owner,open:()=>sink,
+      body:{key:crypto.randomUUID(),mode:'normal',text:'An old lamp.',guard:before.guard,configuration:before.session!.configuration.id}})
+    const {guard,history}=await call('GET','/chats/'+branch) as View
+    const display='/engine/regex/display',message=history.find(item=>item.text==='An old lamp.')!.id
+    const asked=await call('POST',display,{action:'inspect',branch,guard})
+    expect(asked.expires).toBeGreaterThan(Date.now())
+    const {scope,version}=await call('POST',display,{action:'grant',scope:asked.scope,expected:asked.version,guard,lasting:true})
+    expect(await call('POST',display,{action:'display',scope,expected:version,guard,message})).toEqual({status:'ok',text:'An old star.'})
   }finally{await host.close()}
 })
 
