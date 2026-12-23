@@ -10,7 +10,7 @@ import {CharacterAssets} from '../server/src/character-assets.ts'
 import type {EventSink} from '../server/src/host-routes.ts'
 import {wasmDatabase,type WasmDb} from './src/worker/wasm-sql.ts'
 import {SqlAssets,SqlDocuments,prepareFiles} from './src/worker/files.ts'
-import {nodeRegexSandbox} from '../server/src/regex-sandbox.ts'
+import {transform} from '../server/src/regex-transform.ts'
 import {imageHeader} from './src/worker/canvas-codec.ts'
 import {workerSandbox} from './src/worker/worker-sandbox.ts'
 import type {ImageCodec} from '../server/src/platform.ts'
@@ -178,11 +178,13 @@ test('the shared host runs on the Android storage adapters',async()=>{
 })
 
 test('display regex runs in the phone session, which has no end',async()=>{
+  // The rules of regex-worker.ts, after a pause in which a session wrongly taken as ended would cancel them.
+  const answer=(worker:FakeWorker,payload:string)=>{setTimeout(()=>worker.onmessage?.({data:JSON.stringify(transform(JSON.parse(payload)))}),30)}
   const files=memory()
   prepareFiles(files)
   const codec:ImageCodec={normalize:async()=>new Uint8Array([1]),png:async()=>new Uint8Array([1])}
   const host=createHost(new SqlRepository(memory()),{root:'android',documents:new SqlDocuments(files),transport:nodeTransport,
-    regex:nodeRegexSandbox,assets:new CharacterAssets(new SqlAssets(files),codec)})
+    regex:workerSandbox(()=>new FakeWorker(answer) as unknown as Worker),assets:new CharacterAssets(new SqlAssets(files),codec)})
   const owner=host.pair('owner')
   // Replies cross to the page as JSON, which has no Infinity.
   const call=async(method:'GET'|'POST',path:string,body?:unknown)=>
