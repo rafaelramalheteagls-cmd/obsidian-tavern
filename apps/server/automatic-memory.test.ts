@@ -5,6 +5,8 @@ import {expect,test} from 'vitest'
 import {MemoryRepository,SqliteRepository} from '@tavern/database'
 import {ensureUnfiled,nextConfiguration,type Mode,type RangeSummary,type Repository} from '@tavern/core'
 import {captureGateway,literalPreset} from '../../test/fixtures/compilation.ts'
+import type {StoryFact} from '@tavern/core'
+import {factsForReply,type FactRow} from '@tavern/memory-engine'
 import {compile} from '@tavern/prompt-engine'
 import {gatewaySettings,type PlanSettings} from './src/bound-planner.ts'
 import {generate} from './src/generation.ts'
@@ -109,9 +111,9 @@ test('old passages never cost a reply, and models that take instructions only fi
     const {messages}=compile({modules:[{id:'rules',template:'Rules.',role:'system',place:'before',required:true},
       {id:'greeting',template:'Hello.',role:'assistant',place:'before'}],order:['rules','greeting'],values:{},mode:'normal',prefix:'',contextLimit:4000,output:100,margin:0,
       history:[{id:'a',role:'assistant',text:'Before.'},{id:'b',role:'user',text:'Now.'}] as unknown as Parameters<typeof compile>[0]['history'],
-      automaticMemory:{reason:'included',leading,message:{role:'system',content:'Memory.'},passages:{role:'system',content:'Passages.'}}})
-    expect(messages.map(message=>message.content)).toEqual(leading?['Memory.','Passages.','Rules.','Hello.','Before.','Now.']:
-      ['Rules.','Hello.','Memory.','Before.','Passages.','Now.'])
+      automaticMemory:{reason:'included',leading,message:{role:'system',content:'Memory.'},facts:{role:'system',content:'Facts.'},passages:{role:'system',content:'Passages.'}}})
+    expect(messages.map(message=>message.content)).toEqual(leading?['Memory.','Facts.','Passages.','Rules.','Hello.','Before.','Now.']:
+      ['Rules.','Hello.','Memory.','Before.','Facts.','Passages.','Now.'])
   }
   for(let limit=600;limit<=3000;limit+=50){
     const small=gatewaySettings(captureGateway([],limit)),withMemory=ask(small)
@@ -120,6 +122,72 @@ test('old passages never cost a reply, and models that take instructions only fi
     h.toggle(true)
     if(without.dispatchEligible)expect(withMemory.dispatchEligible).toBe(true)
   }
+})
+
+test.each([true,false])('facts go right before the newest message as dated notes (preset %s)',preset=>{
+  const h=setup({preset}),fact=(id:string,text:string,at:number,extra:Partial<StoryFact>={})=>
+    ({set:{id,kind:'object' as const,title:'title of '+id,text,knows:'*' as const,source:h.ids[at]!,...extra}})
+  const save=(from:number,to:number,facts:ReturnType<typeof fact>[])=>
+    h.app.summarize(h.branch,{id:'s'+from,sources:h.ids.slice(from,to),text:'Part '+from+'.',origin:'model'},{id:'f'+from,changes:facts})
+  const find=(plan:ReturnType<typeof h.plan>)=>plan.messages.findIndex(message=>message.content.includes('[message '))
+  const notes=()=>{const plan=h.plan();return plan.messages[find(plan)]?.content.match(/^\[message.*$/gm)??[]}
+  expect(save(0,4,[fact('door','Mira found a door.',3,{knows:['Mira','Ari']}),fact('key','Mira has the key.',1),fact('map','Zoltan has the map.',2,{unsure:true})])).toBe('published')
+  expect(save(4,8,[fact('key','Ari has the key.',6)])).toBe('published')
+  const plan=h.plan(),at=find(plan)
+  expect(plan.dispatchEligible).toBe(true)
+  expect(notes()).toEqual(['[message 4] Mira found a door. (known by: Mira, Ari)','[message 7] Ari has the key.'])
+  expect(plan.messages[at]!.content).not.toContain('title of')
+  expect(plan.messages.findIndex(message=>message.content==='New question.')).toBeGreaterThan(at)
+  expect(plan.messages.findIndex(message=>message.content.startsWith('Letter 19.'))).toBeLessThan(at)
+  expect(plan.trace.find(row=>row.id==='context/story-facts')?.reason).toBe('included')
+  // What the owner decides counts from the next message on.
+  const choose=(id:string,choice:Parameters<typeof h.app.chooseFact>[1]['choice'])=>{
+    const row=h.app.facts(h.branch).find(row=>row.id===id)!
+    expect(h.app.chooseFact(h.branch,{fact:id,seen:row.seen,choice})).toBe('published')
+  }
+  choose('map',{title:'map',text:'Zoltan has the map.',knows:'*'})
+  choose('key',{title:'key',text:'Lia has the key.',knows:['Lia']})
+  choose('door','end')
+  expect(notes()).toEqual(['[message 3] Zoltan has the map.','[message 7] Lia has the key. (known by: Lia)'])
+  // A summary that is off keeps its facts from the AI too.
+  expect(h.app.reviseSummary(h.branch,{replaces:'s0',text:'Part 0.',use:'never'})).toBe('published')
+  expect(notes()).toEqual(['[message 7] Lia has the key. (known by: Lia)'])
+  expect(find(h.plan(h.branch,undefined,'impersonate'))).toBe(-1)
+  h.toggle(false)
+  expect(notes()).toEqual([])
+})
+
+test('a long list of facts keeps its share of the prompt and never costs a reply',()=>{
+  const h=setup({preset:false})
+  const changes=Array.from({length:120},(_,index)=>({set:{id:'k'+index,kind:'object' as const,title:'thing '+index,
+    text:'Mira left thing number'+index+' in the harbor, behind the old warehouse with the green door.',knows:'*' as const,source:h.ids[index%8]!}}))
+  h.app.summarize(h.branch,{id:'s',sources:h.ids.slice(0,8),text:'They crossed the river.',origin:'model'},{id:'f',changes})
+  h.app.chooseFact(h.branch,{fact:'k0',seen:h.ids[0]!,choice:'pin'})
+  const block=(limit:number)=>h.plan(h.branch,gatewaySettings(captureGateway([],limit))).messages.find(message=>message.content.startsWith('Facts noted'))?.content
+  const large=block(16000)!,small=block(6000)!
+  expect(large).toContain('number0 ')
+  expect(small).toContain('number0 ')
+  expect(large.length).toBeGreaterThan(small.length)
+  expect(large.length).toBeLessThan(16000*.08*5)
+  expect(large).not.toContain('number8 ')
+  for(let limit=600;limit<=3000;limit+=50){
+    const small=gatewaySettings(captureGateway([],limit)),withMemory=h.plan(h.branch,small)
+    h.toggle(false)
+    const without=h.plan(h.branch,small)
+    h.toggle(true)
+    if(without.dispatchEligible)expect(withMemory.dispatchEligible).toBe(true)
+  }
+})
+
+test('facts for a reply: pinned first, then the scene, then the newest',()=>{
+  const row=(id:string,text:string,extra:Partial<FactRow>={}):FactRow=>
+    ({fact:{id,kind:'object',title:id,text,knows:'*',source:id},seen:id,owner:false,pinned:false,ended:false,...extra})
+  const rows=[row('a','Mira hid a lantern in the tower.'),row('b','Mira owes forty coins.'),row('c','Mira lost the map.',{pinned:true}),
+    row('d','Mira broke her arm.'),row('e','Mira sold the boat.',{ended:true})]
+  const order=(scene:string)=>factsForReply(rows,scene,source=>source.charCodeAt(0)).map(fact=>fact.id).join('')
+  expect(order('Mira looks for the lanterns.')).toBe('cadb')
+  // The name alone, which every fact has, does not count.
+  expect(order('Mira waits.')).toBe('cdba')
 })
 
 test('a chapter stands for its summaries, and a branch that leaves it midway gets them back',()=>{

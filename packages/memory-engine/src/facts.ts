@@ -153,6 +153,19 @@ export function selectFacts(facts:readonly StoryFact[],text:string,fits:(rows:st
   }
   return facts.filter(fact=>chosen.has(fact))
 }
+/**
+ * The facts for a reply, in the order in which they should give way when space is short: pinned ones, then those that share
+ * words with the scene, then the newest. A fact with a name or number nobody confirmed waits for the owner.
+ */
+export function factsForReply(rows:readonly FactRow[],scene:string,place:(source:string)=>number):StoryFact[]{
+  const usable=rows.filter(row=>!row.ended&&!row.fact.unsure),story=new Set(stems(storyText(scene)))
+  const words=usable.map(({fact})=>new Set(stems(fact.title+' '+fact.text))),counts=new Map<string,number>()
+  for(const set of words)for(const word of set)counts.set(word,(counts.get(word)??0)+1)
+  // A word in most facts, such as the name of a main character, says little about which of them the scene needs.
+  return usable.map(({fact,pinned},index)=>({fact,pinned,at:place(fact.source),
+    score:[...words[index]!].reduce((sum,word)=>sum+(story.has(word)?Math.log(usable.length/counts.get(word)!):0),0)}))
+    .sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.score-a.score||b.at-a.at).map(row=>row.fact)
+}
 /** Asks for the summary of a passage and, in the same answer, for what it changed in the facts. */
 export function factsRequest(lines:readonly StoryLine[],earlier:readonly string[],facts:readonly StoryFact[],systemRole:boolean):Message[]{
   const story='Passage:\n<passage>\n'+shortened(lines.map(({name,text},index)=>'['+(index+1)+'] '+name+': '+storyText(text))).join('\n\n')+'\n</passage>'
