@@ -52,3 +52,4 @@
 .memoryUse { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
 .memoryUse select { min-height: 40px; padding: 6px 8px; background: var(--surface); color: inherit; border: 1px solid var(--edge); border-radius: 8px; }
 @media (max-width: 700px) { .memoryUse { margin-inline-start: 0; width: 100%; } .memoryUse select { flex: 1; min-height: 44px; } }
+.memorySummary h4{margin:.75rem 0 .25rem}

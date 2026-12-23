@@ -45,6 +45,19 @@ export function coveringSummaries(state:State,story:string,history:readonly Line
   return chosen
 }
 
+/** The summaries a chapter was made from, oldest first; empty for a summary of messages. */
+export function chapterParts(state:State,chapter:RangeSummary):RangeSummary[]{
+  const smaller=summariesOf(state,chapter.story).filter(row=>row.created<chapter.created&&row.sources.length<chapter.sources.length)
+    .sort((a,b)=>b.created-a.created||(a.id<b.id?-1:1))
+  const parts:RangeSummary[]=[]
+  for(let start=0;start<chapter.sources.length;){
+    const next=smaller.find(row=>row.sources.every((id,index)=>chapter.sources[start+index]===id))
+    if(!next)return []
+    parts.push(next);start+=next.sources.length
+  }
+  return parts
+}
+
 /**
  * Saves a summary while the branch still contains every message it covers. The chat may have moved on meanwhile,
  * unlike with `publishEvidence`, which belongs to one exact head.

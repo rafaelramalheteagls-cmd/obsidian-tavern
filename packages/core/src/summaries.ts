@@ -15,7 +15,8 @@ export type RangeSummary={
   use?:'always'|'never'
 }
 export const summaryTextLimit=8000
-export const summarySourceLimit=512
+/** A chapter covers the messages of all the summaries it was made from. */
+export const summarySourceLimit=4096
 
 export function validSummary(state:State,summary:RangeSummary):boolean{
   const {text,sources}=summary

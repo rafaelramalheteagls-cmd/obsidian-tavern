@@ -388,7 +388,9 @@ export type MemoryUse=z.infer<typeof memoryUse>
 export const memorySummarySave=z.strictObject({branch:id,summary:id,text:z.string().max(memorySummaryLimit),use:memoryUse})
 export const memorySummaryRedo=z.strictObject({branch:id,summary:id})
 /** `first` is the message it starts at, `from` and `to` count messages from 1. */
-export type MemorySummaryView={id:string;first:string;from:number;to:number;text:string;reviewed:boolean;use:MemoryUse}
+export type MemorySummaryView={id:string;first:string;from:number;to:number;text:string;reviewed:boolean;use:MemoryUse
+  /** For a chapter, the summaries it joins. */
+  parts:{from:number;to:number;text:string}[]}
 export type AutomaticMemoryReceipt={configuration:SessionVersion}
 export type AutomaticMemoryStatus={
   /** Null until the owner answers the offer. */
