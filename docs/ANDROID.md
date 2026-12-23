@@ -98,6 +98,7 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
 - **Timeout:** the profile timeout now bounds the time without any progress (text or reasoning), not the whole reply. A steady slow stream is no longer cut off at 180 s; a fixed 20-minute ceiling still bounds a reply.
 - **Access:** the default access is standing: the selected profile with a saved key is connected again after a restart, with nothing to approve. Access with owner-chosen limits (requests, tokens, expiry) lasts for the app session only, as the UI offers no "remember" option on either platform.
 - **Online services only:** the phone refuses plain HTTP, so the welcome screen and the provider list hide local backends in the app (`data-platform="android"` on the page, `apps/web/src/platform.ts`).
+- **Back button:** `PageBack.java` asks the page first (`src/back.ts`). Back closes the topmost dialog the way Escape does (a busy dialog stays, unsaved edits still ask), then an open side drawer, and otherwise leaves the app. If the page does not answer within 2 s, Back leaves the app.
 - **Known issues and limits:**
   - **Memory indexes** are not enabled yet.
   - **The regex worker** has been exercised only by unit tests.
