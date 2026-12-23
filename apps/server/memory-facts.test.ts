@@ -67,6 +67,21 @@ test('a review changes only what it proves',()=>{
   for(const reply of ['NONE','NENHUM','END | F4 | the map burned','END | F4 | Lia','END | F3 | F2','END | F4 | F4','END | F9 | They went on'])expect(review(reply),reply).toEqual(known)
 })
 
+test('a repeated title does not push the text into who knows it',()=>{
+  const key=fact('key','copper key','Mira has the key.',{knows:['Mira']}),moved='Ari threw the copper key into the lake.'
+  const changed=(row:string)=>read('CHANGE | F1 | '+row,[key])!.facts![0]
+  expect(changed('copper key | '+moved+' | 2')).toMatchObject({title:'copper key',text:moved,knows:['Mira'],source:'m6'})
+  expect(changed('copper key | '+moved+' | Ari, Mira')).toMatchObject({text:moved,knows:['Ari','Mira'],source:'m7'})
+  expect(changed('Ari has it. | Ari, Mira (who saw it from the old tower, at night) | 2')).toMatchObject({text:'Ari has it.',source:'m6'})
+  expect(changed('copper key | copper key | all | 2')).toEqual(key)
+  const review=(row:string)=>readReview('CHANGE | F1 | '+row,{known:[key],all:[key],summary:moved,last:'m9',position:()=>1})[0]
+  expect(review('copper key | '+moved+' | threw the copper key')).toMatchObject({text:moved,knows:['Mira'],source:'m9'})
+  expect(review('copper key of Ari | '+moved+' | threw the copper key')).toMatchObject({title:'copper key',text:moved,knows:['Mira']})
+  expect(review('copper key | '+moved+' | Ari | threw the copper key')).toMatchObject({text:moved,knows:['Ari']})
+  expect(review('Ari threw it. | Ari, Mira | threw the copper key')).toMatchObject({text:'Ari threw it.',knows:['Ari','Mira']})
+  expect(review('copper key | all | threw the copper key')).toEqual(key)
+})
+
 test('requests stay within the limits of a message and put related facts first',()=>{
   const facts=Array.from({length:200},(_,index)=>fact('f'+index,'thing number '+index,'Somebody left it there. '.repeat(8)))
   facts[3]=fact('f3','copper key','Mira has the copper key.')

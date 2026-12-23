@@ -195,7 +195,10 @@ function likeness(a:string,b:string){
 function foreign(text:string,source:ReadonlySet<string>){
   return [...text.matchAll(/(?<=[^\s.!?…]\s+["“'(]?)\p{Lu}\p{L}{2,}|\p{N}{2,}/gu)].some(([word])=>stems(word).some(stem=>!source.has(stem)))
 }
-const fit=(title:string,text:string)=>!!title&&title.length<=factTitleLimit&&!!text&&text.length<=factTextLimit
+const fit=(title:string,text:string)=>!!title&&title.length<=factTitleLimit&&!!text&&text.length<=factTextLimit&&fold(text)!==fold(title)
+/** Whether two fields are a title and its text. Models repeat the title of a fact and leave out who knows it, although the format has the text and who knows it here. */
+const titled=(one:string,other:string)=>one.length<=factTitleLimit&&other.length>one.length&&
+  other.replace(/\([^)]*\)/g,'').split(/[,;]/).some(name=>name.trim().split(' ').length>4)
 
 /**
  * The summary in an answer and, when it can be read, the facts after it. Models translate the words of the format, so the
@@ -226,7 +229,12 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
       if(!old||!facts.has(old.id)||word==='KEEP')continue
       if(word==='END'||!english&&row.length===3){facts.delete(old.id);continue}
     }
-    if(word==='CHANGE'&&old&&row.length===5)row.splice(2,0,old.title)
+    let unsaid=false
+    if(word==='CHANGE'&&old&&row.length===5){
+      if(!titled(row[2]!,row[3]!))row.splice(2,0,old.title)
+      else if(/^\D{0,12}\d+\D?$/.test(row[4]!)){unsaid=true;row.splice(4,0,'')}
+      else row.push('')
+    }
     if(row.length!==6||english&&(word==='CHANGE')!==!!old)continue
     const [title,said]=[row[2]!,row[3]!],kind=old?.kind??kindOf(row[1]!)
     if(!kind||!fit(title,said))continue
@@ -234,7 +242,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
     // The titles show what the model mixed up: another matter written over a fact, or a known matter written as a new one.
     const same=old&&likeness(title,old.title)>.5?facts.get(old.id):
       [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1)
-    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:knowers(row[4]!),
+    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:knowers(row[4]!),
       source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
     facts.set(fact.id,fact)
   }
@@ -250,13 +258,16 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
   const facts=new Map(all.map(fact=>[fact.id,fact])),words=new Set(stems(summary+' '+all.map(fact=>fact.title+' '+fact.text+' '+knownBy(fact)).join(' ')))
   for(const row of fieldsOf(text)){
     const old=target(row,known)
-    if(!old||!facts.has(old.id)||row.length!==3&&row.length!==5)continue
+    if(!old||!facts.has(old.id)||![3,5,6].includes(row.length))continue
     const proof=row.at(-1)!.replace(/^proof:?\s*/i,''),number=/^F(\d+)$/.exec(proof)?.[1],other=number?known[Number(number)-1]:undefined
     const proven=number?!!other&&other!==old&&facts.has(other.id)&&position(other.source)>=position(old.source):plain(proof).length>8&&story.includes(plain(proof))
     if(!proven)continue
     if(row.length===3)facts.delete(old.id)
-    else if(fit(old.title,row[2]!))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:row[2]!,knows:knowers(row[3]!),source:last,
-      ...(old.unsure||foreign(row[2]!,words)?{unsure:true as const}:{})})
+    else{
+      const extra=row.length===6,moved=extra||titled(row[2]!,row[3]!),said=row[moved?3:2]!
+      if(fit(old.title,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!),source:last,
+        ...(old.unsure||foreign(said,words)?{unsure:true as const}:{})})
+    }
   }
   return [...facts.values()]
 }
