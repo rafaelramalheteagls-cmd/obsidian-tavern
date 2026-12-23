@@ -1,5 +1,6 @@
 import {beforeAll,expect,test} from 'vitest'
 import {projectPresetRegex} from '@tavern/compatibility'
+import {messageTextLimit} from '@tavern/contracts'
 import type {Json} from '@tavern/core'
 import {literalPreset} from '../../test/fixtures/compilation.ts'
 import {reviewOmpPreset} from '../../test/fixtures/omp-reference.ts'
@@ -234,4 +235,10 @@ test('expanded catastrophic matching rolls back earlier results and frees the ch
   const job=expandedRequest('a'.repeat(64)+'!',{findRegex:'!',replaceString:'?'},{findRegex:'/^(a+)+$/'})
   expect(await runDisplay({...job,deadlineMs:400},nodeRegexSandbox)).toMatchObject({status:'timeout',text:job.input})
   expect(await runDisplay(expandedRequest('a',{}),nodeRegexSandbox)).toMatchObject({status:'ok',text:'b'})
+})
+
+test('a reply as long as a chat message can be is displayed, and nothing longer',async()=>{
+  const text='a'+'x'.repeat(messageTextLimit-1)
+  expect(await runDisplay(expandedRequest(text,{findRegex:'^a',replaceString:'b'}),nodeRegexSandbox)).toMatchObject({status:'ok',text:'b'+text.slice(1)})
+  expect((await runDisplay(expandedRequest(text+'x',{findRegex:'^a'}),nodeRegexSandbox)).status).toBe('budget-exceeded')
 })

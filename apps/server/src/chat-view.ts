@@ -1,11 +1,11 @@
 import {id,type View} from '@tavern/contracts'
-import {bindingMatches,matches,missingNexusPlan,classifyOmpContinuation,rewrapNexusContinuity,type Repository} from '@tavern/core'
+import {bindingMatches,matches,missingNexusPlan,classifyOmpContinuation,rewrapNexusContinuity,type OmpContract,type Repository,type Revision} from '@tavern/core'
 import {retryableTurn,waitingMembers} from '@tavern/chat-engine'
 import {project} from '@tavern/character-engine'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
 import {cardRegex} from './card-regex.ts'
 import {scriptsOf} from './regex-studio.ts'
-import {displayEligible} from './local-display.ts'
+import {displayEligible,importedReply} from './local-display.ts'
 import {historicalSpeakers,manualMemoryView,summarizeSession} from './chronicles.ts'
 import {identityNames,projectOpening} from './character-identity.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
@@ -44,25 +44,41 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
   // completions with an exact candidate and committed snapshot may project.
   const selected=info&&!info.archived&&matches(state.branches[v.guard.branch]!,v.guard)&&
     v.history[0]?.parent===state.stories[info.id]?.root&&v.history.every(r=>r.story===info.id)
+  const binding=v.configuration?.preset
+  let chatOmp:OmpContract|undefined|null=null
+  // Text the owner edited or imported has no generation of its own. An edit is read like the reply it came from
+  // and an import like a new reply of the chat's preset. This only decides how the message is drawn.
+  const adoptedOmp=(revision:Revision)=>{
+    if(!/<obs_/i.test(revision.text))return
+    let origin:Revision|undefined=revision
+    while(origin?.kind==='edit'&&origin.derived)origin=state.revisions[origin.derived]
+    const own=historicalOmp(ompSource(state,origin),presets)
+    if(own)return own
+    if(chatOmp===null)chatOmp=binding?.strategy==='native'&&v.preset?
+      ompContract(v.preset,resolvePresetPlan(v.preset,binding,'normal'),'normal'):undefined
+    return chatOmp
+  }
   const history=messages.map((message,index)=>{
     const revision=v.history[index]
     const source=ompSource(state,revision)
-    const omp=source&&historicalOmp(source,presets)
+    const adopted=revision?.role==='assistant'&&(revision.kind==='edit'||importedReply(revision))||undefined
+    const omp=adopted&&revision?adoptedOmp(revision):source&&historicalOmp(source,presets)
     const original=revision?.derived&&revision.kind==='repair-nexus'?state.revisions[revision.derived]:undefined
     const repair=original?{automatic:revision?.automaticRepair===true,originalText:original.text}:undefined
     const eligible=revision&&displayEligible(state,revision)
     const written=original??revision
-    const panelEligible=selected&&eligible&&revision.role==='assistant'&&source&&written&&source.mode===written.kind&&
-      state.candidates[source.id]?.text===written.text&&state.snapshots[revision.id]?.revision===revision.id
+    const panelEligible=selected&&eligible&&revision.role==='assistant'&&
+      (adopted||source&&written&&source.mode===written.kind&&state.candidates[source.id]?.text===written.text)&&
+      state.snapshots[revision.id]?.revision===revision.id
     return {...message,...(hasDisplayRules&&eligible?{displayEligible:true as const}:{}),
-      ...(panelEligible?{panelEligible:true as const}:{}),...(omp?{omp}:{}),...(repair?{repair}:{})}
+      ...(panelEligible?{panelEligible:true as const}:{}),...(omp?{omp,...(adopted?{adopted}:{})}:{}),...(repair?{repair}:{})}
   })
   const tail=history.at(-1)
-  const binding=v.configuration?.preset
+  // Repair and continuation need the generation itself, so an edited or imported reply has no contract here.
+  const prior=tail&&historicalOmp(ompSource(state,v.history.at(-1)),presets)
   const current=tail?.role==='assistant'&&binding?.strategy==='native'&&v.preset?
-    ompContract(v.preset,resolvePresetPlan(v.preset,binding,'continue'),'continue',tail.text,'omp' in tail?tail.omp:undefined):
+    ompContract(v.preset,resolvePresetPlan(v.preset,binding,'continue'),'continue',tail.text,prior):
     undefined
-  const prior=tail&&'omp' in tail?tail.omp:undefined
   const retryTurn=a?undefined:retryableTurn(state,v.guard)
   const lastAttempt=tail&&v.history.at(-1)?.attempt
   const canRepair=prior&&tail&&lastAttempt&&state.attempts[lastAttempt]?.status==='accepted'&&rewrapNexusContinuity(tail.text,prior)

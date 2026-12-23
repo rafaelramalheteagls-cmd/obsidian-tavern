@@ -132,3 +132,48 @@ test('tracker replies take the look of an allowed preset, keep it while the chat
     rmSync(root,{recursive:true,force:true})
   }
 })
+
+test('edited and imported replies take the look too, and a long reply can be edited',async({page,context})=>{
+  test.setTimeout(60000)
+  const root=mkdtempSync(join(tmpdir(),'preset-look-edit-'))
+  const repo=new SqliteRepository(join(root,'offline.sqlite'))
+  const app=new Narrative(repo,()=>42),library=new PresetLibrary(repo)
+  const base=ompPreset(),preset={...base,source:{...base.source,extensions:{regex_scripts:rules}}}
+  library.save('Lantern look',preset)
+  const long='The lamps ação burn along the quay. '.repeat(600).trim()
+  const reply=[opening,prose,long,fullNexus,closing].join('\n\n')
+  const branch=app.execute('owner',{op:'create',key:'edit',title:'The quay'})
+  library.bindSession(branch,branch,{preset:preset.preset,revision:preset.id,order:preset.orders[0]!.id,strategy:'native'})
+  app.execute('owner',{op:'import',key:'bring',guard:app.view(branch).guard,turns:[
+    {role:'user',texts:['Look around.'],selected:0,at:1},{role:'assistant',texts:[reply],selected:0,at:2}]})
+  const host=await openLocal(repo,undefined,true,root)
+  try{
+    const errors:string[]=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+    await page.goto(host.link)
+    const click=(name:string)=>page.getByRole('button',{name,exact:true}).click()
+    const last=page.locator('.messageBody').last()
+    // Before the permission: native panels, never raw blocks.
+    await expect(last.locator('.ompFields').first()).toBeAttached()
+    await expect(last).not.toContainText('obs_world')
+    await click('Automatic Regex · Off')
+    await click('Always allow for this preset')
+    await expect(last.locator('.presetLook .island')).toHaveCount(3)
+
+    await last.getByRole('button',{name:'Edit',exact:true}).click()
+    const editor=page.getByRole('dialog').getByRole('textbox')
+    await expect(editor).toHaveValue(reply)
+    const next=reply.replace(prose,'An edited look at the quay.')
+    await editor.fill(next)
+    await click('Save edit')
+    await expect(last).toContainText('An edited look at the quay.')
+    await expect(last.locator('.presetLook .island')).toHaveCount(3)
+    await expect(last).not.toContainText('obs_world')
+    expect(app.view(branch).history.at(-1)).toMatchObject({kind:'edit',text:next})
+    expect(errors).toEqual([])
+  }finally{
+    await host.close()
+    rmSync(root,{recursive:true,force:true})
+  }
+})
