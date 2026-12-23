@@ -407,6 +407,13 @@ export type MemoryFactView={id:string;seen:string;kind:'object'|'promise'|'threa
   source:string;message:number;unsure:boolean;owner:boolean;pinned:boolean;ended:boolean
   /** What the AI wrote after the owner's text. `ended`: that the matter is over. */
   proposal:{text:string;knows:'*'|string[]}|'ended'|null}
+/** Reads summarized messages that have no facts yet; `requests` is the most that the owner agreed to on screen. */
+export const memoryFactSearch=z.strictObject({branch:id,requests:z.number().int().positive().max(100_000)})
+export type MemoryFactSearch={state:'idle'|'reading'|'failed'
+  /** Whether the connected AI can do it now. */
+  available:boolean
+  /** Messages still without facts, and the most requests that takes. */
+  messages:number;requests:number}
 export type AutomaticMemoryReceipt={configuration:SessionVersion}
 export type AutomaticMemoryStatus={
   /** Null until the owner answers the offer. */

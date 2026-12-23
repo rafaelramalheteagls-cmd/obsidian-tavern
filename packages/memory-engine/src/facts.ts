@@ -1,22 +1,73 @@
-import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,pathTo,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type Revision,type State,type StoryFact} from '@tavern/core'
+import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,pathTo,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
 import {fold,stems} from './passages.ts'
 import {contentUnits,parseSummary,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
 
 const factsOf=(state:State,story:string)=>Object.values(state.memories)
   .filter((row):row is RangeFacts=>row.version===3&&row.kind==='facts'&&row.story===story)
 
-/** The records that apply to this history, oldest first. Unlike summaries they may have gaps: older messages can lack them. */
-function applying(state:State,story:string,history:readonly Pick<Revision,'id'>[]):RangeFacts[]{
+/** The records that apply to this history with the place of their first message, oldest first. Unlike summaries they may have gaps: older messages can lack them. */
+function placed(state:State,story:string,history:readonly Pick<Revision,'id'>[]):{row:RangeFacts;from:number}[]{
   const starts=new Map<string,RangeFacts[]>()
   for(const row of factsOf(state,story).sort((a,b)=>b.created-a.created||(a.id<b.id?-1:1)))
     starts.set(row.sources[0]!,[...starts.get(row.sources[0]!)??[],row])
-  const found:RangeFacts[]=[]
+  const found:{row:RangeFacts;from:number}[]=[]
   for(let at=0;starts.size&&at<history.length;){
     const next=starts.get(history[at]!.id)?.find(row=>row.sources.every((id,index)=>history[at+index]?.id===id))
-    if(next)found.push(next)
+    if(next)found.push({row:next,from:at})
     at+=next?.sources.length??1
   }
   return found
+}
+const applying=(...input:Parameters<typeof placed>)=>placed(...input).map(({row})=>row)
+/**
+ * What is left to do so that every summarized message has its facts, oldest first: messages to `read`, and records to
+ * `check` because they were written without the facts of earlier messages. `due` once those earlier facts are there.
+ */
+export type FactStep={from:number;to:number;record?:RangeFacts;due:boolean}
+export function factSteps(state:State,story:string,history:readonly Pick<Revision,'id'>[],covered:number,hidden:ReadonlySet<string>):FactStep[]{
+  const steps:FactStep[]=[]
+  let at=0,newest=-Infinity
+  const gap=(end:number)=>{
+    for(;at<end;at++)if(!hidden.has(history[at]!.id)){
+      const last=steps.at(-1)
+      if(last&&!last.record&&last.to===at)last.to++
+      else steps.push({from:at,to:at+1,due:true})
+    }
+  }
+  for(const {row,from} of placed(state,story,history)){
+    gap(Math.min(from,covered))
+    const due=row.created<newest
+    if(due||steps.length)steps.push({from,to:from+row.sources.length,record:row,due})
+    newest=Math.max(newest,row.created)
+    at=Math.max(at,from+row.sources.length)
+  }
+  gap(covered)
+  return steps
+}
+/** The facts once these changes were made to them. */
+export function replayed(before:readonly StoryFact[],changes:readonly FactChange[]):StoryFact[]{
+  const facts=new Map(before.map(fact=>[fact.id,fact]))
+  for(const change of changes)if('end' in change)facts.delete(change.end);else facts.set(change.set.id,change.set)
+  return [...facts.values()]
+}
+/** Facts read late take the identity that later messages already gave the same matter, so that it is listed once and the owner's decisions hold. */
+export function joinLater(state:State,story:string,history:readonly Pick<Revision,'id'>[],to:number,before:readonly StoryFact[],facts:readonly StoryFact[]):StoryFact[]{
+  const taken=new Set([...before,...facts].map(fact=>fact.id)),later=new Map<string,StoryFact>()
+  for(const {row,from} of placed(state,story,history))if(from>=to)for(const change of row.changes)
+    if('set' in change&&!taken.has(change.set.id)&&!later.has(change.set.id))later.set(change.set.id,change.set)
+  const known=new Set(before.map(fact=>fact.id))
+  return facts.map(fact=>{
+    const same=known.has(fact.id)?undefined:[...later.values()].find(other=>sameMatter(fact,other))
+    if(!same)return fact
+    later.delete(same.id)
+    return {...fact,id:same.id}
+  })
+}
+/** The summary of exactly these messages, unless the owner keeps it from the AI. */
+export function summaryOf(state:State,story:string,sources:readonly string[]):RangeSummary|undefined{
+  const range=sources.join(),newest=Object.values(state.memories).filter((row):row is RangeSummary=>row.version===2&&row.story===story&&row.sources.length===sources.length&&row.sources.join()===range)
+    .sort((a,b)=>b.created-a.created)[0]
+  return newest?.use==='never'?undefined:newest
 }
 /** A fact as it counts now, with what the owner decided about it. */
 export type FactRow={fact:StoryFact
@@ -204,6 +255,7 @@ function likeness(a:string,b:string){
   // A single shared word, such as a name, proves nothing.
   return least<2?0:[...one].filter(word=>other.has(word)).length/least
 }
+const sameMatter=(a:StoryFact,b:StoryFact)=>fold(a.title)===fold(b.title)||a.kind===b.kind&&likeness(a.title,b.title)===1
 /** Names and larger numbers that the source does not have. Small numbers are often written as words. */
 function foreign(text:string,source:ReadonlySet<string>){
   return [...text.matchAll(/(?<=[^\s.!?…]\s+["“'(]?)\p{Lu}\p{L}{2,}|\p{N}{2,}/gu)].some(([word])=>stems(word).some(stem=>!source.has(stem)))
