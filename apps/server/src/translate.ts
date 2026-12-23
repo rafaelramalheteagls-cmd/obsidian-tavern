@@ -16,17 +16,26 @@ const instruction=(language:keyof typeof languages,parts:number)=>
   'Start your answer with the line '+marker+' exactly like that, never translated, and write nothing after the translation.'
 
 export function translationRequest(parts:readonly string[],language:keyof typeof languages,systemRole:boolean):Message[]{
-  const text='<text>\n'+(parts.length>1?parts.map((part,index)=>'[['+(index+1)+']]\n'+part.trim()).join('\n\n'):parts[0]!.trim())+'\n</text>'
+  const text='<text>\n'+(parts.length>1?parts.map((part,index)=>'[['+(index+1)+']]\n'+part.trim()).join('\n\n'):parts[0]!.trim())+'\n</text>\n\n'+
+    'Translate the text above into '+languages[language]+'. The first line of your answer is '+marker
   const rules=instruction(language,parts.length)
   return systemRole?[{role:'system',content:rules},{role:'user',content:text}]:[{role:'user',content:rules+'\n\n'+text}]
 }
 
+const paragraphs=(text:string)=>text.split(/\n\s*\n/).filter(part=>part.trim()).length
+/** Some models forget the first line. A reply built like the text, several paragraphs of about the same length, is no refusal. */
+function resembles(reply:string,source:string){
+  const count=paragraphs(source)
+  return count>1&&paragraphs(reply)===count&&reply.length>source.length/2&&reply.length<source.length*2
+}
+
 /** The translated parts. When the marks between them are missing or wrong, the whole translation comes as one part. */
-export function parseTranslation(reply:string,parts:number):string[]|undefined{
-  const text=reply.replace(/^\s*<(think|thinking)>[\s\S]*?<\/\1>/i,'')
-  // Without the agreed first line it is a refusal or a comment.
+export function parseTranslation(reply:string,sources:readonly string[]):string[]|undefined{
+  const parts=sources.length,text=reply.replace(/^\s*<(think|thinking)>[\s\S]*?<\/\1>/i,'')
   const start=/^[\s#*]*TRANSLATION[ \t*]*(?::[ \t*]*|\r?\n)/i.exec(text)
-  const body=start&&text.slice(start[0].length).replace(/^\s*<text>\s*|\s*<\/text>\s*$/g,'').trim()
+  // Without the agreed first line it may be a refusal or a comment.
+  if(!start&&!resembles(text.trim(),sources.map(part=>part.trim()).join('\n\n')))return undefined
+  const body=text.slice(start?.[0].length??0).replace(/^\s*<text>\s*|\s*<\/text>\s*$/g,'').trim()
   if(!body)return undefined
   if(parts===1)return [body]
   const pieces=body.split(/^[ \t]*\[\[(\d+)\]\][ \t]*/m)
@@ -58,7 +67,7 @@ export class Translations{
     try{
       const {text:reply,finish}=await auxiliaryText(this.auxiliary,owner,connection,messages,Math.max(256,needed),replyLimit,
         AbortSignal.any([controller.signal,signal]))
-      const texts=finish==='stop'?parseTranslation(reply,parts.length):undefined
+      const texts=finish==='stop'?parseTranslation(reply,parts):undefined
       ensure(texts,'unusable-translation')
       return {texts}
     }catch(error){

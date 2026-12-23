@@ -9,17 +9,22 @@ import {longChat} from '../../test/fixtures/long-chat.ts'
 import {parseTranslation,translationRequest} from './src/translate.ts'
 
 test('a translation is read only in the agreed form',()=>{
-  expect(parseTranslation('TRANSLATION:\nOlá.\n\n*Ela sorri.*',1)).toEqual(['Olá.\n\n*Ela sorri.*'])
-  expect(parseTranslation('<think>Hm.</think>\n**TRANSLATION:** Olá.',1)).toEqual(['Olá.'])
-  expect(parseTranslation('TRANSLATION:\n<text>\nOlá.\n</text>',1)).toEqual(['Olá.'])
-  for(const reply of ['I cannot translate this.','','TRANSLATION:\n  '])expect(parseTranslation(reply,1)).toBeUndefined()
-  expect(parseTranslation('TRANSLATION:\n[[1]]\nUm.\n\n[[2]]\nDois.',2)).toEqual(['Um.','Dois.'])
+  expect(parseTranslation('TRANSLATION:\nOlá.\n\n*Ela sorri.*',['One.'])).toEqual(['Olá.\n\n*Ela sorri.*'])
+  expect(parseTranslation('<think>Hm.</think>\n**TRANSLATION:** Olá.',['One.'])).toEqual(['Olá.'])
+  expect(parseTranslation('TRANSLATION:\n<text>\nOlá.\n</text>',['One.'])).toEqual(['Olá.'])
+  for(const reply of ['I cannot translate this.','','TRANSLATION:\n  '])expect(parseTranslation(reply,['One.'])).toBeUndefined()
+  expect(parseTranslation('TRANSLATION:\n[[1]]\nUm.\n\n[[2]]\nDois.',['One.','Two.'])).toEqual(['Um.','Dois.'])
   // Nothing is lost when the marks are not as asked.
-  expect(parseTranslation('TRANSLATION:\nUm.\n\nDois.',2)).toEqual(['Um.\n\nDois.'])
-  expect(parseTranslation('TRANSLATION:\n[[2]]\nDois.\n\n[[1]]\nUm.',2)).toEqual(['Dois.\n\nUm.'])
+  expect(parseTranslation('TRANSLATION:\nUm.\n\nDois.',['One.','Two.'])).toEqual(['Um.\n\nDois.'])
+  expect(parseTranslation('TRANSLATION:\n[[2]]\nDois.\n\n[[1]]\nUm.',['One.','Two.'])).toEqual(['Dois.\n\nUm.'])
+  // A model that forgets the first line but gives the whole text back is understood; a refusal or a cut text is not.
+  const story=['She waits by the door.\n\n"Is it you?"','He nods, and the lamp goes out.']
+  expect(parseTranslation('Ela espera junto à porta.\n\n"É você?"\n\nEle assente, e a lâmpada se apaga.',story)).toEqual(['Ela espera junto à porta.\n\n"É você?"\n\nEle assente, e a lâmpada se apaga.'])
+  expect(parseTranslation('[[1]]\nEla espera junto à porta.\n\n"É você?"\n\n[[2]]\nEle assente, e a lâmpada se apaga.',story)).toEqual(['Ela espera junto à porta.\n\n"É você?"','Ele assente, e a lâmpada se apaga.'])
+  for(const reply of ['I cannot help with this text.','No.\n\nSorry.\n\nNo.','Ela espera junto à porta.\n\n"É você?"'])expect(parseTranslation(reply,story)).toBeUndefined()
   const [system,user]=translationRequest(['One.','Two.'],'pt-BR',true)
   expect(system!.content).toContain('Brazilian Portuguese')
-  expect(user!.content).toBe('<text>\n[[1]]\nOne.\n\n[[2]]\nTwo.\n</text>')
+  expect(user!.content).toBe('<text>\n[[1]]\nOne.\n\n[[2]]\nTwo.\n</text>\n\nTranslate the text above into Brazilian Portuguese. The first line of your answer is TRANSLATION:')
   expect(translationRequest(['One.'],'en',false).map(message=>message.role)).toEqual(['user'])
 })
 
