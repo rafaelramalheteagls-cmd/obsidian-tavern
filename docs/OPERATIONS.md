@@ -99,7 +99,7 @@ Only the character that started the chat has an opening greeting. Not available 
 
 When a chat nearly fills the context of its model, the app offers once to summarize its oldest messages. The offer says how many messages and extra requests that takes now. Until you accept, nothing extra is sent. On a phone the offer waits until the keyboard is closed. **Details → Automatic memory** changes the choice later, for all branches of the chat.
 
-Summaries are written after a reply, one request at a time, by the connected AI and only through that connection. They start when the prompt and reply reach 80% of the space and stop when the remaining messages take about half of it. The last four turns stay word for word, and the chat keeps every message. On a server without HTTPS, such as a local one, your next message interrupts the summary, which starts over after the reply.
+Summaries are written after a reply, one request at a time, by the connected AI and only through that connection. They start when the messages fill 80% of the space that the preset, character and other instructions leave for them, and stop when the remaining messages take about half of it. The last four turns stay word for word, and the chat keeps every message. On a server without HTTPS, such as a local one, your next message interrupts the summary, which starts over after the reply.
 
 A refused, cut or failed summary is not saved. The app shows a notice and tries again after the next reply or with **Try again**. Turning memory off or changing the connection stops the current summary; a provider may still charge for a request already sent. Summaries are not written while a limit of requests or tokens is set for the connection.
 

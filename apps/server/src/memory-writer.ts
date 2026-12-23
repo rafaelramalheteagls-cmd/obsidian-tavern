@@ -7,7 +7,10 @@ import type {Narrative} from './index.ts'
 import type {PromptPlan} from './planner.ts'
 import {randomUUID} from './web.ts'
 
-/** Summaries start when the last prompt and its reply fill this share of the space, before anything is cut. */
+/**
+ * Summaries start when the messages and the last reply fill this share of the space that messages have, before any is
+ * cut. A share of the whole prompt would be exceeded at every reply once a preset takes most of the context.
+ */
 const nearlyFull=.8
 /** They then make room for this share of the messages that fit, so that the next batch is far away and prompt caches last. */
 const keptShare=.5
@@ -32,9 +35,9 @@ export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=
     Math.min(plan.budgetAssessment.contextInputLimit,plan.budgetAssessment.configuredInputCeiling??Infinity):
     plan.budget.contextLimit-plan.budget.output-plan.budget.margin
   const cut=ledger?ledger.removed.some(row=>row.category==='history'):turns.some(row=>row.reason==='budget')
-  if(!cut&&plan.budget.input+counter.output(reply)<limit*nearlyFull)return undefined
   const history=ledger?ledger.costs.history:turns.reduce((sum,row)=>sum+(row.position===null?0:row.cost),0)
-  return Math.max(0,limit-(plan.budget.input-history))
+  const room=Math.max(0,limit-(plan.budget.input-history))
+  return cut||history+counter.output(reply)>=room*nearlyFull?room:undefined
 }
 
 /**

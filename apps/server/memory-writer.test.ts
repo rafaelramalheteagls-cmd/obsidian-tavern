@@ -5,6 +5,7 @@ import {expect,test} from 'vitest'
 import type {ServerResponse} from 'node:http'
 import type {Access,AutomaticMemoryStatus,MemorySummaryView} from '@tavern/contracts'
 import {parseSummary,summaryRanges,summaryRequest} from '@tavern/memory-engine'
+import {historyRoom} from './src/memory-writer.ts'
 import {longChat} from '../../test/fixtures/long-chat.ts'
 
 const rows=(count:number)=>Array.from({length:count},(_,index)=>({role:index%2?'assistant' as const:'user' as const}))
@@ -22,6 +23,15 @@ test('ranges cover whole old turns, only as many as needed, and never the recent
   // Several characters answering one message stay together.
   const group=(['user','assistant','assistant','user','assistant','user','assistant','user','assistant','user','assistant'] as const).map(role=>({role}))
   expect(summaryRanges(group,group.map(()=>10),0,75,1000)).toEqual([{from:0,to:3}])
+})
+
+test('a large preset does not make summaries due at every reply',()=>{
+  // Measured on a phone with the default preset: 19,669 of 23,680 tokens, of which 4,724 are messages.
+  const plan=(input:number,history:number,removed:unknown[]=[])=>({trace:[],budget:{input},ledger:{inputLimit:23680,removed,costs:{history}}}) as unknown as Parameters<typeof historyRoom>[0]
+  expect(historyRoom(plan(19669,4724),'A reply.')).toBeUndefined()
+  expect(historyRoom(plan(22145,7200),'A reply.')).toBe(8735)
+  expect(historyRoom(plan(21345,6400),'A long reply. '.repeat(200))).toBe(8735)
+  expect(historyRoom(plan(19669,4724,[{category:'history'}]),'A reply.')).toBe(8735)
 })
 
 test('only a reply in the agreed form becomes a summary',()=>{
