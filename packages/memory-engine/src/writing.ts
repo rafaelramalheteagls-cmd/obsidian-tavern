@@ -5,11 +5,10 @@ export type SummaryRange={from:number;to:number}
 /**
  * Which messages to summarize so that those left take at most `target` tokens: whole turns, oldest first, after the
  * `covered` ones and before the turns that stay word for word. Each range is one request of up to `chunk` tokens;
- * a longer turn gets a request of its own. `sizes` are the characters of each message, which a request limits as well.
+ * a longer turn gets a request of its own. `limit` is where the turns that stay begin. `sizes` are the characters of each message, which a request limits as well.
  */
-export function summaryRanges(history:readonly Pick<Revision,'role'>[],costs:readonly number[],covered:number,target:number,chunk:number,sizes:readonly number[]=[]):SummaryRange[]{
-  const users=history.flatMap((row,index)=>row.role==='user'?[index]:[])
-  const limit=users.at(-verbatimTurns)??0
+export function summaryRanges(history:readonly Pick<Revision,'role'>[],costs:readonly number[],covered:number,target:number,chunk:number,sizes:readonly number[]=[],
+  limit=history.flatMap((row,index)=>row.role==='user'?[index]:[]).at(-verbatimTurns)??0):SummaryRange[]{
   let left=costs.slice(covered).reduce((sum,cost)=>sum+cost,0),from=covered
   const ranges:SummaryRange[]=[]
   while(left>target){

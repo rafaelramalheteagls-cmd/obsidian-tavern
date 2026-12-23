@@ -1,10 +1,11 @@
-import {useCallback,useEffect,useId,useState} from 'react'
-import {memoryFactLimit,memoryFactNames,memoryFactTitleLimit,type MemoryFactChoice,type MemoryFactView} from '@tavern/contracts'
+import {useCallback,useEffect,useId,useRef,useState} from 'react'
+import {memoryFactLimit,memoryFactNames,memoryFactTitleLimit,type MemoryFactChoice,type MemoryFactSearch,type MemoryFactView} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
 type Draft={id:string;title:string;text:string;knows:string}
 const names=(value:string)=>[...new Set(value.split(',').map(name=>name.trim()).filter(Boolean))]
+const many=(value:number,one:string,more:string)=>value===1?one:more.replace('#',String(value))
 const oneLine=(value:string)=>value.replace(/\s+/g,' ')
 
 /** What matters much later, one sentence each. `version` changes when the background may have written new ones. */
@@ -18,11 +19,39 @@ export default function MemoryFacts({branch,enabled,blocked,version,t,setChanged
   const [draft,setDraft]=useState<Draft>()
   const [saving,setSaving]=useState<string>()
   const [note,setNote]=useState<{id?:string;text:string;failed:boolean}>()
+  const [search,setSearch]=useState<MemoryFactSearch>()
+  const [searching,setSearching]=useState(false)
   const load=useCallback(async()=>{
     try{setRows(await api<MemoryFactView[]>('sessions/automatic-memory/'+encodeURIComponent(branch)+'/facts'))}
     catch{setNote({text:t('The facts could not be loaded.','Não foi possível carregar os fatos.'),failed:true})}
   },[branch])
-  useEffect(()=>{void load()},[load,version])
+  const route='sessions/automatic-memory/'
+  const look=useCallback(async()=>{
+    try{setSearch(await api<MemoryFactSearch>(route+encodeURIComponent(branch)+'/search'))}catch{setSearch(undefined)}
+  },[branch])
+  const reading=search?.state==='reading'
+  const was=useRef(false)
+  useEffect(()=>{
+    if(was.current&&search?.state==='idle'&&search.available&&!search.requests)setNote({text:t('The search is finished. Check what it found.','A busca terminou. Confira o que ela encontrou.'),failed:false})
+    was.current=reading
+  },[search])
+  // What the search saves shows up as it goes.
+  useEffect(()=>{void load()},[load,version,search?.messages,reading])
+  useEffect(()=>{if(enabled)void look();else setSearch(undefined)},[look,version,enabled])
+  useEffect(()=>{
+    if(!reading)return
+    const timer=setTimeout(()=>void look(),2000)
+    return()=>clearTimeout(timer)
+  },[search,look])
+  async function change(path:string,body:object){
+    setSearching(true);setNote(undefined)
+    try{setSearch(await api<MemoryFactSearch>(route+path,body))}
+    catch(error){
+      setNote({failed:true,text:error instanceof Error&&error.message==='stale'?t('The number of requests changed. Check it and try again.','O número de pedidos mudou. Confira e tente de novo.'):
+        t('That did not work. Try again.','Não deu certo. Tente de novo.')})
+      void look()
+    }finally{setSearching(false)}
+  }
 
   const known=(knows:'*'|string[])=>knows==='*'?t('Everybody knows','Todos sabem'):t('Known by: ','Quem sabe: ')+knows.join(', ')
   const draftOf=(row:MemoryFactView):Draft=>({id:row.id,title:row.title,text:row.text,knows:row.knows==='*'?'':row.knows.join(', ')})
@@ -97,6 +126,16 @@ export default function MemoryFacts({branch,enabled,blocked,version,t,setChanged
       'Coisas que podem importar bem mais tarde, guardadas à parte dos resumos. A IA preenche esta lista a cada resumo novo; confira, porque ela pode errar ou ficar desatualizada.')}
       {' '+t('Once there are summaries, the facts that fit go to the AI with each message: pinned ones first, then those closest to the scene.','Quando há resumos, os fatos que couberem vão para a IA a cada mensagem: primeiro os fixados, depois os mais ligados à cena.')}
       {!enabled&&' '+t('Turn memory on to make changes.','Ligue a memória para fazer mudanças.')}</p>
+    {enabled&&search&&(reading||search.requests>0)&&<section className="notice memorySearch" aria-label={t('Facts of older messages','Fatos de mensagens antigas')}>
+      <p role="status">{reading?(search.messages?many(search.messages,t('Looking for facts. 1 old message left.','Buscando fatos. Falta 1 mensagem antiga.'),t('Looking for facts. # old messages left.','Buscando fatos. Faltam # mensagens antigas.')):t('Comparing the list with the summaries.','Comparando a lista com os resumos.'))+' '+t('You can keep writing.','Você pode continuar escrevendo.'):
+        (search.state==='failed'?t('The search stopped before the end. What it found is saved.','A busca parou antes do fim. O que ela encontrou está salvo.')+' ':'')+
+        (search.messages?many(search.messages,t('1 old message was summarized without facts.','1 mensagem antiga foi resumida sem fatos.'),t('# old messages were summarized without facts.','# mensagens antigas foram resumidas sem fatos.')):
+          t('The list still has to be compared with later summaries.','Ainda falta comparar a lista com resumos mais novos.'))}</p>
+      {!reading&&<p>{many(search.requests,t('Looking for them takes up to 1 extra request','Buscar os que faltam leva até 1 pedido extra'),t('Looking for them takes up to # extra requests','Buscar os que faltam leva até # pedidos extras'))}
+        {t(' to your AI, which your provider may charge for. Your summaries and corrections stay.',' à sua IA, que seu provedor pode cobrar. Seus resumos e correções ficam como estão.')}</p>}
+      {reading?<button type="button" className="outline" disabled={searching} onClick={()=>void change('search/stop',{branch})}>{t('Stop','Parar')}</button>:
+        <button type="button" className="outline" disabled={blocked||searching} onClick={()=>void change('search',{branch,requests:search.requests})}>{search.state==='failed'?t('Continue','Continuar'):t('Look for facts','Buscar fatos')}</button>}
+    </section>}
     {!!doubtful&&<p className="memoryTags">{doubtful===1?t('1 fact needs a look','1 fato precisa de atenção'):t('# facts need a look','# fatos precisam de atenção').replace('#',String(doubtful))}</p>}
     {!rows&&!note&&<p role="status">{t('Loading…','Carregando…')}</p>}
     {rows&&!rows.length&&<p>{t('No facts yet. They come with the next summary, if your connection allows answers of at least 2,048 tokens.','Ainda não há fatos. Eles vêm com o próximo resumo, se a sua conexão permitir respostas de pelo menos 2.048 tokens.')}</p>}

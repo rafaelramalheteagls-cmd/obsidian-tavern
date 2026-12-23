@@ -227,6 +227,13 @@ export class Narrative {
       return status
     })
   }
+  /** Saves the facts of messages that were summarized without them. */
+  addFacts(branch:string,facts:Parameters<typeof publishFacts>[2]){
+    return this.repo.write(s=>{
+      this.writable(s,branch)
+      return publishFacts(s,branch,facts,this.clock())
+    })
+  }
   /** Replaces the facts that came with a summary by the reviewed ones, while they still apply. */
   correctFacts(branch:string,replaces:string,facts:Parameters<typeof reviewFacts>[3]){
     return this.repo.write(s=>{

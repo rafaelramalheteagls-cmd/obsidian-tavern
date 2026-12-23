@@ -9,7 +9,7 @@ import {CharacterDrafts} from './character-draft.ts'
 import {Translations} from './translate.ts'
 import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
-import { automaticMemorySave,memoryFactSave,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
+import { automaticMemorySave,memoryFactSave,memoryFactSearch,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
   type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
@@ -332,6 +332,13 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       ensure(app.chooseFact(branch,choice)==='published','stale')
       return app.facts(branch)
     })
+    routes.get('/sessions/automatic-memory/:branch/search',async req=>memoryWriter.searchStatus(id.parse(req.params.branch!),req.session().owner))
+    routes.post('/sessions/automatic-memory/search',async req=>{
+      const {branch,requests}=memoryFactSearch.parse(req.body)
+      return memoryWriter.search(branch,req.session().owner,requests)
+    })
+    routes.post('/sessions/automatic-memory/search/stop',async req=>
+      memoryWriter.stopSearch(sessionResume.pick({branch:true}).parse(req.body).branch,req.session().owner))
     routes.post('/sessions/automatic-memory/redo',async req=>{
       const {branch,summary}=memorySummaryRedo.parse(req.body)
       return memoryWriter.redo(req.session().owner,branch,summary,req.signal)

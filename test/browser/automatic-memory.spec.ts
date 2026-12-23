@@ -244,3 +244,61 @@ for(const [form,locale] of [['desktop','en'],['mobile','pt-BR']] as const)test(`
     rmSync(root,{recursive:true,force:true})
   }
 })
+
+for(const [form,locale] of [['desktop','en'],['mobile','pt-BR']] as const)test(`facts of an old chat on ${form} in ${locale}`,async({page})=>{
+  const t=(en:string,br:string)=>locale==='pt-BR'?br:en
+  await page.setViewportSize(form==='mobile'?{width:390,height:844}:{width:1440,height:1000})
+  const root=mkdtempSync(join(tmpdir(),'tavern-old-facts-'))
+  writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language:locale,interfaceMode:'simple'}))
+  const chat=await longChat(root,14,true),held:ServerResponse[]=[],reviews:ServerResponse[]=[]
+  const capture=async(state:string)=>{
+    expect(await page.locator('dialog.memoryScreen').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true)
+    await page.screenshot({path:`test-results/automatic-memory/search-${form}-${state}.png`,animations:'disabled'})
+  }
+  try{
+    await page.goto(chat.host.link)
+    await expect(page.locator('.composer textarea')).toBeVisible()
+    await page.evaluate(async({profile,memory})=>{
+      const {csrf}=await (await fetch('/api/session')).json()
+      for(const [route,body] of [['connections',profile],['connections/select',profile.id],['sessions/automatic-memory',memory]])
+        await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':csrf},body:JSON.stringify(body)})
+    },{profile:{...chat.profile,contextLimit:16000,maxOutput:2048},memory:{session:chat.app.view(chat.branch).story,branch:chat.branch,
+      expectedConfiguration:chat.app.view(chat.branch).configuration!.id,enabled:true}})
+    const ids=chat.app.view(chat.branch).history.map(row=>row.id)
+    for(const from of [0,10])expect(chat.app.summarize(chat.branch,{id:'s'+from,sources:ids.slice(from,from+10),text:'They met at the ferry.',origin:'model'})).toBe('published')
+    await page.reload()
+    await page.getByRole('button',{name:t('Session details','Detalhes da sessão'),exact:true}).click()
+    await page.getByRole('button',{name:t('See memory','Ver memória'),exact:true}).click()
+    const screen=page.getByRole('dialog',{name:t('Memory of this chat','Memória desta conversa')}),button=(name:string)=>screen.getByRole('button',{name,exact:true})
+    await button(t('Facts','Fatos')).click()
+    const search=screen.getByRole('region',{name:t('Facts of older messages','Fatos de mensagens antigas')})
+    await expect(search).toContainText(t('20 old messages were summarized without facts.','20 mensagens antigas foram resumidas sem fatos.'))
+    await expect(search).toContainText(t('extra requests to your AI','pedidos extras à sua IA'))
+    await capture('ask')
+    expect(chat.summaries.length).toBe(0)
+
+    chat.answers.summary=res=>{held.push(res)}
+    chat.answers.review=res=>{reviews.push(res)}
+    await button(t('Look for facts','Buscar fatos')).click()
+    await expect(search).toContainText(t('Looking for facts.','Buscando fatos.'))
+    await expect.poll(()=>held.length).toBe(1)
+    await capture('reading')
+    await button(t('Stop','Parar')).click()
+    await expect(button(t('Look for facts','Buscar fatos'))).toBeVisible()
+    await button(t('Look for facts','Buscar fatos')).click()
+    await expect.poll(()=>held.length).toBe(2)
+    const answer=(rows:string)=>'SUMMARY:\nThey talked.\n\nFACTS:\n'+rows
+    chat.answers.summary=res=>chat.say(res,'I cannot help with that.')
+    chat.say(held[1]!,answer('NEW | object | copper key | Mira has the copper key. | all | 1\nNEW | promise | debt to Marta | Ari owes Marta ten coins. | all | 2'))
+    // The facts appear while the rest is still being read.
+    await expect(screen.getByRole('listitem')).toHaveCount(2)
+    await expect.poll(()=>reviews.length).toBe(1)
+    chat.say(reviews[0]!,'NONE')
+    await expect(screen).toContainText(t('The search is finished.','A busca terminou.'))
+    await expect(search).toHaveCount(0)
+    await capture('found')
+  }finally{
+    await chat.close()
+    rmSync(root,{recursive:true,force:true})
+  }
+})

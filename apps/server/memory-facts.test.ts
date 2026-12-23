@@ -2,7 +2,8 @@ import {randomUUID} from 'node:crypto'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {expect,test} from 'vitest'
-import type {Access,AutomaticMemoryStatus,MemoryFactView} from '@tavern/contracts'
+import type {Access,AutomaticMemoryStatus,MemoryFactSearch,MemoryFactView} from '@tavern/contracts'
+import type {ServerResponse} from 'node:http'
 import type {RangeFacts,StoryFact} from '@tavern/core'
 import {SqliteRepository} from '@tavern/database'
 import {changedFacts,factsAt,factsRequest,readFactsReply,readReview,reviewRequest,selectFacts} from '@tavern/memory-engine'
@@ -96,8 +97,8 @@ test('requests stay within the limits of a message and put related facts first',
   }
 })
 
-async function setup(output=2048){
-  const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'facts-')),chat=await longChat(root,40),{host,app,branch}=chat
+async function setup(output=2048,online=false){
+  const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'facts-')),chat=await longChat(root,40,false,online),{host,app,branch}=chat
   const profile={...chat.profile,contextLimit:16000,maxOutput:output}
   const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
   const api=(route:string,body?:unknown)=>fetch(host.origin+'/api/'+route,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})})
@@ -258,5 +259,117 @@ test('the owner corrects, pins, ends and restores facts, and the AI only suggest
     expect((await choose(row,'end')).ok).toBe(false)
     expect(await view()).toHaveLength(2)
     expect(Object.keys(h.repo.read().memories)).toHaveLength(before)
+  }finally{await h.close()}
+},40000)
+
+/** Eighty messages: the first forty were summarized before there were facts, the next twenty with them. */
+async function oldChat(online=false){
+  const h=await setup(2048,online),ids=h.app.view(h.branch).history.map(row=>row.id)
+  await h.toggle(true)
+  const part=(from:number,to:number,facts?:Parameters<typeof h.app.summarize>[2])=>
+    expect(h.app.summarize(h.branch,{id:'s'+from,sources:ids.slice(from,to),text:'Old part '+from+'.',origin:'model'},facts)).toBe('published')
+  part(0,20);part(20,40)
+  part(40,60,{id:'f40',changes:[{set:fact('late-key','copper key','Ari has the copper key.',{source:ids[45]!})},{set:fact('door','hidden door','Mira found a door.',{source:ids[50]!,kind:'secret'})}]})
+  const look=async()=>await (await h.api('sessions/automatic-memory/'+h.branch+'/search')).json() as MemoryFactSearch
+  const search=(requests:number)=>h.api('sessions/automatic-memory/search',{branch:h.branch,requests})
+  const sent=()=>h.summaries.length+h.reviews.length
+  const list=(rows:string)=>'SUMMARY:\nThey talked.\n\nFACTS:\n'+rows
+  return {...h,ids,look,search,sent,list,texts:()=>h.facts().map(row=>row.text).sort()}
+}
+
+test('facts of old messages are read only when asked, join the later ones and are checked against them',async()=>{
+  const h=await oldChat()
+  try{
+    const before=await h.look(),summaries=Object.values(h.repo.read().memories).filter(row=>row.version===2)
+    expect(before).toMatchObject({state:'idle',available:true,messages:40})
+    await h.send()
+    expect(h.sent()).toBe(0)
+    // The owner decided about the later facts before the older ones are known.
+    const view=async()=>await (await h.api('sessions/automatic-memory/'+h.branch+'/facts')).json() as MemoryFactView[]
+    const choose=async(id:string,choice:unknown)=>{
+      const row=(await view()).find(row=>row.id===id)!
+      expect((await h.api('sessions/automatic-memory/fact',{branch:h.branch,fact:id,seen:row.seen,choice})).status).toBe(200)
+    }
+    await choose('late-key',{title:'copper key',text:'Lia has the copper key.',knows:'*'})
+    await choose('door','end')
+    h.answers.summary=(res,at)=>h.say(res,h.list(at===1?'NEW | object | copper key | Mira has the copper key. | all | 1\nNEW | object | old map | Zoltan has the old map. | all | 2\nNEW | promise | debt to Marta | Ari owes Marta ten coins. | all | 3':'KEEP | F1\nKEEP | F2\nKEEP | F3'))
+    h.answers.review=(res)=>h.say(res,JSON.stringify(h.reviews.at(-1)).includes('Old part 40.')?'END | F2 | Old part 40.':'NONE')
+    expect((await h.search(before.requests-1)).ok).toBe(false)
+    expect(h.sent()).toBe(0)
+    expect((await h.search(before.requests)).status).toBe(200)
+    await expect.poll(async()=>(await h.look()).state,{timeout:15000}).toBe('idle')
+    expect(await h.look()).toMatchObject({messages:0,requests:0})
+    expect(h.sent()).toBeLessThanOrEqual(before.requests)
+    expect(h.reviews.some(body=>body.messages[1]!.content.includes('Old part 40.'))).toBe(true)
+    // One key, as the owner wrote it; the map ended with what the later summary says; the door stays ended.
+    expect(h.texts()).toEqual(['Ari owes Marta ten coins.','Lia has the copper key.'])
+    expect((await view()).find(row=>row.id==='late-key')).toMatchObject({owner:true,proposal:null})
+    expect((await view()).find(row=>row.id==='door')).toMatchObject({ended:true})
+    // Before the later summary the key is where it was then.
+    const story=h.app.view(h.branch).story,early=factsAt(h.repo.read(),story,h.app.view(h.branch).history.slice(0,40))
+    expect(early.map(row=>[row.id,row.text])).toContainEqual(['late-key','Mira has the copper key.'])
+    expect(Object.values(h.repo.read().memories).filter(row=>row.version===2)).toEqual(summaries)
+    const spent=h.sent()
+    await h.send('More.')
+    expect(h.sent()).toBe(spent)
+  }finally{await h.close()}
+},40000)
+
+test('a search can be stopped and continued, and gives up only the passage nobody could read',async()=>{
+  const h=await oldChat(true),held:ServerResponse[]=[]
+  try{
+    const first=await h.look()
+    h.answers.summary=(res,at)=>{if(at===2)held.push(res);else h.say(res,h.list('NEW | object | map '+at+' of the harbor | Zoltan has map number '+at+'. | all | 1'))}
+    await h.search(first.requests)
+    await expect.poll(()=>held.length,{timeout:15000}).toBe(1)
+    expect(await h.look()).toMatchObject({state:'reading'})
+    expect((await h.status()).state).toBe('idle')
+    const left=new Promise(resolve=>held[0]!.once('close',()=>resolve('left')))
+    const stopped=await (await h.api('sessions/automatic-memory/search/stop',{branch:h.branch})).json() as MemoryFactSearch
+    expect(await left).toBe('left')
+    expect(stopped.state).toBe('idle')
+    expect(stopped.messages).toBeGreaterThan(0)
+    expect(stopped.messages).toBeLessThan(first.messages)
+    expect(h.texts()).toContain('Zoltan has map number 1.')
+    const spent=h.sent()
+    await h.send()
+    expect(h.sent()).toBe(spent)
+    // A refusal costs its own passage; the others are still read.
+    h.answers.summary=(res,at)=>h.say(res,at===3?'I cannot help with that.':h.list('KEEP | F1'))
+    await h.search(stopped.requests)
+    await expect.poll(async()=>(await h.look()).state,{timeout:15000}).toBe('failed')
+    const refused=await h.look()
+    expect(refused.messages).toBeGreaterThan(0)
+    expect(h.sent()-spent).toBeLessThanOrEqual(stopped.requests)
+    h.answers.summary=res=>h.say(res,h.list('KEEP | F1'))
+    await h.search(refused.requests)
+    await expect.poll(async()=>(await h.look()).state,{timeout:15000}).toBe('idle')
+    expect(await h.look()).toMatchObject({messages:0,requests:0})
+  }finally{await h.close()}
+},40000)
+
+test('a search never reads what the owner keeps from the AI, and ends with the connection or the memory',async()=>{
+  const h=await oldChat()
+  try{
+    expect(h.app.reviseSummary(h.branch,{replaces:'s0',text:'Old part 0.',use:'never'})).toBe('published')
+    const work=await h.look()
+    expect(work.messages).toBe(20)
+    h.answers.summary=res=>h.say(res,h.list('KEEP | F1'))
+    await h.search(work.requests)
+    await expect.poll(async()=>(await h.look()).state,{timeout:15000}).toBe('idle')
+    expect(JSON.stringify(h.summaries)).not.toMatch(/Letter (?:\d|1\d)\./)
+    expect(JSON.stringify(h.summaries)).toContain('Letter 20.')
+    expect(await h.look()).toMatchObject({messages:0,requests:0})
+    expect(h.app.reviseSummary(h.branch,{replaces:Object.values(h.repo.read().memories).find(row=>row.version===2&&row.use==='never')!.id,text:'Old part 0.',use:'auto'})).toBe('published')
+    const more=await h.look(),held:ServerResponse[]=[]
+    expect(more.messages).toBe(20)
+    h.answers.summary=res=>{held.push(res)}
+    await h.search(more.requests)
+    await expect.poll(()=>held.length).toBe(1)
+    const left=new Promise(resolve=>held[0]!.once('close',()=>resolve('left')))
+    await h.toggle(false)
+    expect(await left).toBe('left')
+    expect((await h.look()).available).toBe(false)
+    expect((await h.search(more.requests)).ok).toBe(false)
   }finally{await h.close()}
 },40000)

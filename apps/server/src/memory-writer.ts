@@ -1,6 +1,6 @@
 import {ensure,fallback,summaryTextLimit,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
-import type {AutomaticMemoryStatus,MemorySummaryView} from '@tavern/contracts'
-import {changedFacts,chapterParts,chapterRange,chapterRequest,coveringSummaries,factsAt,factsRequest,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import type {AutomaticMemoryStatus,MemoryFactSearch,MemorySummaryView} from '@tavern/contracts'
+import {changedFacts,chapterParts,chapterRange,chapterRequest,coveringSummaries,factsAt,factsRequest,factSteps,joinLater,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
@@ -21,6 +21,8 @@ const minimumOutput=512
 /** A summary and the changes of the facts in one answer. With less room the summary comes alone. */
 const factsOutput=2048
 const replyLimit=64*1024
+/** The AI answered, but with nothing usable: a refusal, for example. Unlike a lost connection this says nothing about the next request. */
+const unusable=new Set(['unusable-summary','unusable-review','unusable-draft','empty','reasoning-only'])
 
 type Job={sources:string[];messages:ReturnType<typeof summaryRequest>;from?:number
   /** The answer also updates these facts: those in the request, all of them, and the text they may come from. */
@@ -37,6 +39,10 @@ export function expectedChapters(summaries:number,limit:number){
   }
   return chapters
 }
+/** Facts the owner asked for in messages that were summarized without them. It ends with the app, never costs more than agreed, and what was read stays. */
+type Search={owner:string;left:number;failed?:true
+  /** First messages of passages whose answer could not be used. The rest goes on without them. */
+  skipped:Set<string>}
 type Connected=ReturnType<typeof auxiliaryConnection>
 const jobKey=({sources,parts}:Job)=>[sources[0],sources.length,...parts??[]].join()
 /** The most one request may take, with its reply. */
@@ -72,14 +78,15 @@ export class MemoryWriter{
   private pressures=new Map<string,Pressure>()
   /** Joins that did not make the memory shorter. Asking again would cost the owner a request at every reply. */
   private useless=new Set<string>()
-  private running:{branch:string;controller:AbortController;local:boolean}|undefined
+  private searches=new Map<string,Search>()
+  private running:{branch:string;controller:AbortController;local:boolean;search?:Search}|undefined
   constructor(private app:Narrative,private auxiliary:Auxiliary,private replying:()=>boolean,
     private record:(event:Record<string,unknown>)=>void){}
 
   /** Reads the prompt of a reply that was just accepted. */
   observe(owner:string,branch:string,plan:PromptPlan,reply:string,counter?:TokenEstimator){
     // That prompt was built without the summary being written now, so it says nothing about the space afterwards.
-    if(this.running?.branch===branch&&this.pressures.get(branch)?.end!==undefined)return
+    if(this.running?.branch===branch&&!this.running.search&&this.pressures.get(branch)?.end!==undefined)return
     const room=historyRoom(plan,reply,counter)
     if(room===undefined)this.pressures.delete(branch)
     else this.pressures.set(branch,{owner,room,limit:inputLimit(plan)})
@@ -121,6 +128,114 @@ export class MemoryWriter{
       })
       return
     }
+    this.continueSearch()
+  }
+  /** The next request of a search. New summaries go first: they also say what these facts turned into. */
+  private continueSearch(){
+    for(const [branch,search] of this.searches){
+      if(search.failed)continue
+      let connection:Connected,step:FactStep|undefined
+      try{
+        connection=this.permitted(search.owner)
+        const work=this.factWork(branch,connection)
+        step=work.steps.find(step=>step.due&&!search.skipped.has(work.history[step.from]!.id))
+      }catch{search.failed=true;continue}
+      if(!step||search.left<(step.record?1:2)){
+        if(search.skipped.size)search.failed=true
+        else this.searches.delete(branch)
+        continue
+      }
+      const local=!connection.profile.base.startsWith('https:'),{left}=search,next=step
+      if(local&&this.replying())return
+      const controller=new AbortController(),run=this.running={branch,controller,local,search}
+      void this.addFacts(branch,search,connection,next,controller.signal).then(()=>'saved',error=>{
+        if(controller.signal.aborted){
+          // A local server starts this request over; it is not one more.
+          if(local)search.left=left
+          return 'cancelled'
+        }
+        const status=error instanceof Error&&/^[a-z-]{1,40}$/.test(error.message)?error.message:'failed'
+        if(unusable.has(status))search.skipped.add(this.app.view(branch).history[next.from]?.id??'')
+        else search.failed=true
+        return status
+      }).then(status=>{
+        this.record({operation:'fact-search',event:'terminal',status})
+        if(this.running===run)this.running=undefined
+        if(!controller.signal.aborted)this.start()
+      })
+      return
+    }
+  }
+  /** What a branch lacks, with each passage small enough for one request. Messages the owner keeps from the AI are not read. */
+  private factWork(branch:string,connection:Connected,split=true){
+    const state=this.app.repo.read(),{configuration,history,story}=this.app.view(branch)
+    ensure(configuration?.automaticMemory&&connection.maxOutput>=factsOutput,'unavailable')
+    const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
+    const hidden=new Set(summaries.flatMap(row=>row.use==='never'?row.sources:[]))
+    const work=factSteps(state,story,history,covered,hidden)
+    if(!work.length||!split)return {state,story,history,summaries,steps:work}
+    const lines=this.lines(history),costs=lines.map(line=>lineCost(line,connection.counter)),sizes=lines.map(lineSize)
+    const chunk=Math.min(requestTokens,Math.floor(requestSpace(connection)/2))
+    return {state,story,history,summaries,steps:work.flatMap(step=>step.record?[step]:
+      summaryRanges(history,costs.slice(0,step.to),step.from,0,chunk,sizes,step.to).map(range=>({...step,...range})))}
+  }
+  private async addFacts(branch:string,search:Search,connection:Connected,{from,to,record}:FactStep,signal:AbortSignal){
+    const {state,story,history,summaries}=this.factWork(branch,connection),before=factsAt(state,story,history.slice(0,from))
+    const sources=history.slice(from,to).map(row=>row.id)
+    if(record){
+      const facts=replayed(before,record.changes),summary=summaryOf(state,story,record.sources)
+      let reviewed=facts
+      if(summary&&facts.length>1){
+        search.left--
+        reviewed=await this.reviewed(branch,search.owner,connection,sources.at(-1)!,summary.text,facts,signal).catch(error=>{
+          // The list stays as it was, as after a new summary.
+          if(!signal.aborted&&error instanceof Error&&unusable.has(error.message))return facts
+          throw error
+        })
+      }
+      ensure(this.app.correctFacts(branch,record.id,{id:randomUUID(),changes:changedFacts(before,reviewed)})==='published','stale')
+      return
+    }
+    // Before a chapter it is the summaries inside it that tell what happened until here.
+    const parts=(row:RangeSummary):RangeSummary[]=>{const inside=chapterParts(state,row);return inside.length?inside.flatMap(parts):[row]}
+    let at=0
+    const earlier=summaries.flatMap(row=>row.use==='never'?[row]:parts(row)).filter(row=>(at+=row.sources.length)<=from)
+    const job:Job={sources,...this.request(connection,this.lines(history).slice(from,to),this.earlier(earlier,connection),before)}
+    ensure(job.facts,'unavailable')
+    search.left--
+    const read=await this.askFacts(search.owner,connection,job,job.facts,signal)
+    ensure(read.facts,'unusable-summary')
+    const now=this.app.view(branch),facts=joinLater(this.app.repo.read(),story,now.history,to,before,read.facts),id=randomUUID()
+    ensure(this.app.addFacts(branch,{id,sources,changes:changedFacts(before,facts)})==='published','stale')
+    if(facts.length>1)search.left--
+    await this.review(branch,search.owner,connection,id,job,read.summary,facts,signal)
+  }
+  /** What a search would do now, or how far it is. */
+  searchStatus(branch:string,owner:string):MemoryFactSearch{
+    const search=this.searches.get(branch),status={state:search?search.failed?'failed' as const:'reading' as const:'idle' as const}
+    try{
+      const {steps}=this.factWork(branch,this.permitted(owner),status.state!=='reading')
+      return {...status,available:true,messages:steps.reduce((sum,step)=>sum+(step.record?0:step.to-step.from),0),
+        requests:status.state==='reading'?search!.left:steps.reduce((sum,step)=>sum+(step.record?1:2),0)}
+    }catch{return {...status,available:false,messages:0,requests:0}}
+  }
+  search(branch:string,owner:string,agreed:number){
+    const {state,available,requests}=this.searchStatus(branch,owner)
+    if(state==='reading')return this.searchStatus(branch,owner)
+    ensure(available,'authorization-required')
+    ensure(requests<=agreed,'stale')
+    if(requests)this.searches.set(branch,{owner,left:requests,skipped:new Set()})
+    this.start()
+    return this.searchStatus(branch,owner)
+  }
+  stopSearch(branch:string,owner:string){
+    const search=this.searches.get(branch)
+    this.searches.delete(branch)
+    if(search&&this.running?.search===search){
+      this.cancel()
+      this.start()
+    }
+    return this.searchStatus(branch,owner)
   }
   /** The owner sent a message: on a local server the summary gives way and starts over after the reply. */
   giveWay(){if(this.running?.local)this.cancel()}
@@ -136,7 +251,7 @@ export class MemoryWriter{
     this.running=undefined
   }
   /** Stops and forgets what is due: the connection, the library or the owner's access changed. */
-  close(){this.cancel();this.pressures.clear()}
+  close(){this.cancel();this.pressures.clear();this.searches.clear()}
 
   status(branch:string,owner:string):AutomaticMemoryStatus{
     const {configuration,history,story}=this.app.view(branch),enabled=configuration?.automaticMemory??null
@@ -152,7 +267,7 @@ export class MemoryWriter{
         requests:ranges.length*(work.next?.facts?2:1)+expectedChapters(ranges.length,pressure!.limit)}
     }catch{/* No connection that can write summaries. */}
     return {enabled,available,offer,covered:summaries.reduce((sum,row)=>sum+row.sources.length,0),
-      state:this.running?.branch===branch?'writing':enabled&&pressure?.failed?'failed':'idle'}
+      state:this.running?.branch===branch&&!this.running.search?'writing':enabled&&pressure?.failed?'failed':'idle'}
   }
 
   /** The summaries this branch uses, also while memory is off. */
@@ -263,16 +378,19 @@ export class MemoryWriter{
     ensure(read&&read.summary.length<=summaryTextLimit&&(read.facts||!cut),'unusable-summary')
     return read
   }
+  private async reviewed(branch:string,owner:string,connection:Connected,last:string,summary:string,facts:StoryFact[],signal:AbortSignal){
+    const {history}=this.app.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1])),position=(source:string)=>places.get(source)??0
+    const known=selectFacts(facts,summary,rows=>connection.counter.output(rows)<=requestSpace(connection)/3,20_000)
+    const {text,finish}=await this.reply(owner,connection,reviewRequest(known,summary,position,connection.systemRole),signal)
+    ensure(finish==='stop','unusable-review')
+    return readReview(text,{known,all:facts,summary,last,position})
+  }
   /** Looks for facts that the new summary proves wrong. Without a usable answer the list stays as it is. */
   private async review(branch:string,owner:string,connection:Connected,saved:string,job:Job,summary:string,facts:StoryFact[],signal:AbortSignal){
     if(facts.length<2)return
     let status='saved'
     try{
-      const {history}=this.app.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1])),position=(source:string)=>places.get(source)??0
-      const known=selectFacts(facts,summary,rows=>connection.counter.output(rows)<=requestSpace(connection)/3,20_000)
-      const {text,finish}=await this.reply(owner,connection,reviewRequest(known,summary,position,connection.systemRole),signal)
-      ensure(finish==='stop','unusable-review')
-      const reviewed=readReview(text,{known,all:facts,summary,last:job.sources.at(-1)!,position}),changes=changedFacts(job.facts!.all,reviewed)
+      const reviewed=await this.reviewed(branch,owner,connection,job.sources.at(-1)!,summary,facts,signal),changes=changedFacts(job.facts!.all,reviewed)
       if(changedFacts(facts,reviewed).length)status=this.app.correctFacts(branch,saved,{id:randomUUID(),changes})
     }catch(error){
       signal.throwIfAborted()
