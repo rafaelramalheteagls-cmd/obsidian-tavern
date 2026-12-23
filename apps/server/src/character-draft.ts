@@ -1,13 +1,6 @@
-import {randomUUID} from './web.ts'
 import {characterDraftRequest,characterFields,type CharacterDraft} from '@tavern/contracts'
-import {ensure,fallback,type Completion} from '@tavern/core'
-import {projectRequest} from '@tavern/provider-gateway'
-import {hash} from './index.ts'
-import type {OwnerAccess} from './access.ts'
-import {modelEstimator,type LocalTokenizer,type ModelLibrary} from './models.ts'
-import {production} from './production.ts'
-import type {Profiles} from './profiles.ts'
-import type {CredentialVault} from './platform.ts'
+import {ensure,type Completion} from '@tavern/core'
+import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 
 const sections=['NAME','TAGS','DESCRIPTION','PERSONALITY','SCENARIO','FIRST_MESSAGE','EXAMPLE_DIALOGUE'] as const
 type Section=typeof sections[number]
@@ -60,55 +53,19 @@ export function parseDraft(reply:string,complete=true):CharacterDraft{
 /** Asks the selected connection for a character draft. One request per user click; nothing is saved here. */
 export class CharacterDrafts{
   private running:AbortController|undefined
-  constructor(private profiles:Profiles,private access:OwnerAccess,private occupied:()=>boolean,
-    private models?:ModelLibrary,private tokenizers:readonly LocalTokenizer[]=[],private vault:CredentialVault=profiles.vault){}
+  constructor(private auxiliary:Auxiliary,private occupied:()=>boolean){}
   get busy(){return !!this.running}
   close(){this.running?.abort()}
-  private prepare(description:string,language:keyof typeof languages){
-    const catalog=this.profiles.catalog()
-    const p=catalog.profiles.find(item=>item.id===catalog.selected)
-    ensure(p&&p.id!=='demo','authorization-required')
-    ensure(p.model,'model-required')
-    ensure(p.auth!=='required'||p.provisioned,'credential-unavailable')
-    const model=p.modelProfile?this.models?.find(p.modelProfile)?.fields:undefined
-    if(p.modelProfile)ensure(model&&model.model===p.model&&(model.scope===p.id||model.scope==='compatible'),'unsupported')
-    const normalization=model?.normalization??'exact'
-    const systemRole=!model||model.roles.includes(normalization==='system-as-developer'?'developer':'system')
-    const messages:Completion['messages']=systemRole?
-      [{role:'system',content:instruction(language)},{role:'user',content:description}]:
-      [{role:'user',content:instruction(language)+'\n\nThe idea:\n'+description}]
-    const counter=model?modelEstimator(model,this.tokenizers).estimator:fallback
-    const input=counter.input(messages)
-    const contextLimit=Math.min(p.contextLimit,model?.context??Infinity)
-    const reasoning=model&&model.reasoning!=='none'&&model.reasoningAccounting!=='included'?model.reasoningReserve:0
-    const output=Math.min(p.maxOutput,model?.maxOutput??Infinity,contextLimit-input-reasoning-(model?.margin??128))
-    ensure(output>=256&&input<=(p.inputCeiling??Infinity),'context-overflow')
-    const stream=p.streaming&&model?.streaming!==false
-    const request:Completion={id:randomUUID(),mode:'normal',model:p.model,output,stream,reasoning:'disabled',normalization,messages}
-    return {effective:{...p,contextLimit,maxOutput:output,streaming:stream},request,counter,reserved:input+output+reasoning}
-  }
   async create(owner:string,raw:unknown,signal:AbortSignal):Promise<CharacterDraft>{
     const {description,language}=characterDraftRequest.parse(raw)
     ensure(!this.busy&&!this.occupied(),'session-busy')
-    const {effective,request,counter,reserved}=this.prepare(description,language)
-    const {id,base,model}=effective
-    ensure(this.access.status(owner)?.profileId===id,'authorization-required')
-    const gateway=production(this.profiles,{operation:'chat',profileId:id,base,model,expires:Date.now()+120000,
-      bodyHash:hash(projectRequest(effective,request))},undefined,effective,counter,this.vault)
+    const connection=auxiliaryConnection(this.auxiliary)
+    const messages:Completion['messages']=connection.systemRole?
+      [{role:'system',content:instruction(language)},{role:'user',content:description}]:
+      [{role:'user',content:instruction(language)+'\n\nThe idea:\n'+description}]
     const controller=this.running=new AbortController()
     try{
-      this.access.reserve(owner,id,'normal',reserved)
-      let text='',finish=''
-      for await(const event of gateway.generate(request,AbortSignal.any([controller.signal,signal]))){
-        if(event.type==='failed')throw Error(event.code)
-        if(event.type==='cancelled')throw Error('cancelled')
-        if(event.type==='textDelta'){
-          text+=event.text
-          ensure(text.length<=replyLimit,'unusable-draft')
-        }
-        if(event.type==='choiceEnd')finish=event.reason
-      }
-      ensure(text.trim(),finish==='length'?'reasoning-only':'empty')
+      const {text,finish}=await auxiliaryText(this.auxiliary,owner,connection,messages,256,replyLimit,AbortSignal.any([controller.signal,signal]))
       ensure(finish!=='filtered','unusable-draft')
       return parseDraft(text,finish!=='length')
     }finally{

@@ -28,3 +28,27 @@
 .authorNote .noteField input { width: 76px; }
 .authorNote:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
 .groupPanel:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
+.automaticMemory:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
+.memoryOffer p { margin: 4px 0; }
+.memoryOffer .memoryActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.memoryOffer button.primary { color: #2b201b; padding-inline: 14px; }
+.memoryOffer button.outline, .memoryFailed button { color: inherit; padding-inline: 14px; white-space: nowrap; }
+@media (min-width: 701px) { .memoryOffer .memoryActions { flex: none; flex-direction: column; } }
+.memoryWriting { margin: 6px 0; color: var(--muted); }
+/* An open phone keyboard leaves too little room: the offer would cover the reply. It returns with the space. */
+@media (max-height: 560px) { .memoryOffer { display: none; } }
+@media (max-width: 700px) { .memoryOffer { flex-direction: column; align-items: stretch; } .memoryFailed { flex-wrap: wrap; } }
+.memoryScreen { width: min(720px, 94vw); }
+.memorySummary { border-top: 1px solid var(--edge); padding-block: 14px; }
+.memorySummary h3 { margin: 0; }
+.memorySummary p { margin: 6px 0; }
+.memorySummary p:empty { display: none; }
+.memorySummary .memoryTags { color: var(--gold); }
+.memorySummary .memoryText { white-space: pre-wrap; color: inherit; }
+.memorySummary[data-use=never] .memoryText { color: var(--muted); }
+.memorySummary textarea { display: block; width: 100%; min-width: 0; color: inherit; resize: vertical; }
+.memorySummary .memoryActions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 10px; }
+.memorySummary .memoryActions button { padding-inline: 12px; }
+.memoryUse { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+.memoryUse select { min-height: 40px; padding: 6px 8px; background: var(--surface); color: inherit; border: 1px solid var(--edge); border-radius: 8px; }
+@media (max-width: 700px) { .memoryUse { margin-inline-start: 0; width: 100%; } .memoryUse select { flex: 1; min-height: 44px; } }

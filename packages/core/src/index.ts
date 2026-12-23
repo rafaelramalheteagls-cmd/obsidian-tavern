@@ -5,6 +5,9 @@ export {authorNoteDepthLimit,authorNoteLimit,validAuthorNote,validGroup,manualMe
 export type {AuthorNote,GroupMember,Campaign,Session,SessionConfiguration,Opening} from './chronicles.ts'
 import type {LorebookRepository} from './lorebooks.ts'
 export * from './lorebooks.ts'
+import type {RangeSummary} from './summaries.ts'
+export {validSummary,summaryTextLimit,summarySourceLimit} from './summaries.ts'
+export type {RangeSummary} from './summaries.ts'
 export {privateJsonKey,privateJsonText,redactPrivateFragments,scriptJsonKey} from './portable-json.ts'
 import type {CharacterRepository,CharacterRevision} from './characters.ts'
 import type {CompilationProvenance,PresetRepository} from './presets.ts'
@@ -51,7 +54,9 @@ export type Attempt = Guard & {
 }
 export type Candidate = { attempt: string; text: string; revision: string | null }
 export type Job = Guard & { id: string; source: string; status: 'pending' | 'published' | 'stale' }
-export type Memory = { id: string; sources: string[]; audience: string; text: string; version: 1 }
+/** One fact taken from a reply, for those who may know it. */
+export type Evidence = { id: string; sources: string[]; audience: string; text: string; version: 1 }
+export type Memory = Evidence | RangeSummary
 export type Receipt = { digest: string; result: string }
 export type State = {
   stories: Record<string, Story>; branches: Record<string, Branch>
