@@ -109,6 +109,8 @@ Summaries are written after a reply, one request at a time, by the connected AI 
 
 In a very long story the summaries themselves fill their share of the prompt, a quarter of it. The oldest are then joined into a **chapter**, with one more request each time. Summaries you edited, pinned or turned off are never joined, and a chapter that is not shorter than its summaries is dropped. The number of requests in the offer includes the chapters expected now, so it is approximate.
 
+Where the connection allows answers of 2,048 tokens and the request fits, the same request also keeps a list of **facts**: who has which object, open promises and dangers, secrets and who knows them, lasting injuries and changes between people. A second, short request then compares the list with the new summary and corrects what is outdated, so each summary takes two requests; the offer counts both. If that review fails, the list stays as it was and the summary is kept. The facts are only stored for now: no screen shows them and no reply receives them.
+
 With every reply, the app also looks in the summarized messages for uncommon words of your message and sends up to three exact passages. This makes no extra request. It finds words, not meanings: "boat" does not find "ship".
 
 A refused, cut or failed summary is not saved. The app shows a notice and tries again after the next reply or with **Try again**. Turning memory off or changing the connection stops the current summary; a provider may still charge for a request already sent. Summaries are not written while a limit of requests or tokens is set for the connection.

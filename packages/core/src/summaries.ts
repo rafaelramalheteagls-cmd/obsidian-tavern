@@ -23,9 +23,13 @@ export function validSummary(state:State,summary:RangeSummary):boolean{
   return Object.keys(summary).length===(summary.use===undefined?9:10)&&(summary.use===undefined||summary.use==='always'||summary.use==='never')&&summary.kind==='summary'&&summary.audience==='*'&&
     (summary.origin==='model'||summary.origin==='owner')&&Number.isSafeInteger(summary.created)&&
     typeof text==='string'&&!!text.trim()&&text.length<=summaryTextLimit&&!/\p{Surrogate}/u.test(text)&&
-    Array.isArray(sources)&&sources.length>0&&sources.length<=summarySourceLimit&&
+    unbrokenRun(state,summary.story,sources)
+}
+/** Whether these are consecutive messages of one story, oldest first. */
+export function unbrokenRun(state:State,story:string,sources:readonly string[]):boolean{
+  return Array.isArray(sources)&&sources.length>0&&sources.length<=summarySourceLimit&&
     sources.every((id,index)=>{
       const row:Revision|undefined=Object.hasOwn(state.revisions,id)?state.revisions[id]:undefined
-      return row?.story===summary.story&&row.parent!==null&&(!index||row.parent===sources[index-1])
+      return row?.story===story&&row.parent!==null&&(!index||row.parent===sources[index-1])
     })
 }

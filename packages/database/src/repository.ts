@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
-import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validGroup,validLoreSettings,validManualMemoryText,validSummary} from '@tavern/core'
+import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts} from '@tavern/core'
 import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
 type Table = keyof State
@@ -145,6 +145,7 @@ function validate(old: State, s: State, importing=false) {
   for (const j of Object.values(s.jobs)) ensure(s.branches[j.branch]?.story === s.revisions[j.source]?.story && j.source === j.head, 'invalid-job')
   for (const m of Object.values(s.memories)) ensure(m.sources.length && m.sources.every(id => s.revisions[id]), 'invalid-evidence')
   for (const [id,m] of Object.entries(s.memories)) if (m.version === 2 && !old.memories[id]) ensure(m.id === id && validSummary(s,m), 'invalid-summary')
+    else if (m.version === 3 && !old.memories[id]) ensure(m.id === id && validFacts(s,m), 'invalid-facts')
 }
 
 export class MemoryRepository implements Repository {

@@ -5,7 +5,7 @@ import type {Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
-import { coveringSummaries, publishEvidence, publishSummary, retrieve, reviseSummary } from '@tavern/memory-engine'
+import { coveringSummaries, publishEvidence, publishFacts, publishSummary, reviewFacts, retrieve, reviseSummary } from '@tavern/memory-engine'
 import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {resolveManualMemory} from '@tavern/core'
@@ -218,10 +218,19 @@ export class Narrative {
     return this.repo.write(s=>publishEvidence(s,job,{text,audience,sources}))
   }
   /** Saves a summary of accepted messages unless the branch dropped any of them, or the owner turned summaries off. */
-  summarize(branch:string,summary:Parameters<typeof publishSummary>[2]){
+  summarize(branch:string,summary:Parameters<typeof publishSummary>[2],facts?:Omit<Parameters<typeof publishFacts>[2],'sources'>){
     return this.repo.write(s=>{
       this.writable(s,branch)
-      return publishSummary(s,branch,summary,this.clock())
+      const status=publishSummary(s,branch,summary,this.clock())
+      if(facts&&status==='published')publishFacts(s,branch,{...facts,sources:summary.sources},this.clock())
+      return status
+    })
+  }
+  /** Replaces the facts that came with a summary by the reviewed ones, while they still apply. */
+  correctFacts(branch:string,replaces:string,facts:Parameters<typeof reviewFacts>[3]){
+    return this.repo.write(s=>{
+      this.writable(s,branch)
+      return reviewFacts(s,branch,replaces,facts,this.clock())
     })
   }
   /** Saves the owner's version of a summary in use. */
