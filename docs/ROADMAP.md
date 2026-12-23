@@ -28,7 +28,11 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 6. Native adapter follow-ups: image input, tool use, Gemini safety settings and explicit thinking controls per model.
 
 ## Then — Beyond SillyTavern
-1. **Automatic memory in prompts:** source-linked summaries the owner can review or turn off, built on the Shadow pilot below.
+1. **Automatic memory in prompts:** source-linked summaries the owner can review or turn off, separate from the Shadow pilot below.
+   - Stage 1, done, not yet reachable from the app: a summary linked to its messages takes their place in the prompt, off by default ([rules](DATA_MODEL.md#world-and-memory-rules)).
+   - Stage 2: write summaries in the background shortly before the context fills, after the owner accepts a one-time offer.
+   - Stage 3: a memory screen to read, edit, redo, pin and turn off summaries.
+   - Stage 4: chapters for very long stories, and word search for old details.
 2. **World Engine:** inventory, relationships and quests derived from structured responses and confirmed by the owner.
 3. **Story map:** a visual tree of branches with one-click return to any choice.
 4. **Continuity repair:** editing the past flags later summaries and knowledge that are no longer supported.

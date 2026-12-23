@@ -5,7 +5,7 @@ import type {Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
-import { publishEvidence, retrieve } from '@tavern/memory-engine'
+import { coveringSummaries, publishEvidence, publishSummary, retrieve } from '@tavern/memory-engine'
 import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {resolveManualMemory} from '@tavern/core'
@@ -212,10 +212,23 @@ export class Narrative {
       ...(manualMemory?{manualMemory}:{}),...(attempt.manualMemoryPlan?{manualMemoryPlan:attempt.manualMemoryPlan}:{}),
       configuration,story:story.id,operation:attempt.mode,compilation:attempt.compilation,preset:this.presetFor(configuration),...this.allowedCardRegex(configuration), character:this.characterForStory(story.id,s,configuration),
       persona:this.personaForStory(configuration?configuration.persona:story.persona), resumed:!!attempt.resumedFrom, guard:guardOf(attempt), coins:s.snapshots[input.base]!.coins,
-      memories:retrieve(s,input.base,input.actor)}
+      ...this.summaries(s,configuration,input.history,input.mode,attempt.completeTrackers),memories:retrieve(s,input.base,input.actor)}
   }
   evidence(job:string, text:string, audience:string, sources:string[]) {
     return this.repo.write(s=>publishEvidence(s,job,{text,audience,sources}))
+  }
+  /** Saves a summary of accepted messages unless the branch dropped any of them, or the owner turned summaries off. */
+  summarize(branch:string,summary:Parameters<typeof publishSummary>[2]){
+    return this.repo.write(s=>{
+      this.writable(s,branch)
+      return publishSummary(s,branch,summary,this.clock())
+    })
+  }
+  /** The summaries that stand for the oldest messages of this history. Drafting for the user and tracker repairs do without. */
+  summaries(state:State,configuration:SessionConfiguration|undefined,history:readonly Pick<Revision,'id'|'role'>[],mode:Mode='normal',repair=false){
+    const automaticMemory=configuration?.automaticMemory&&mode!=='impersonate'&&!repair?
+      coveringSummaries(state,configuration.session,history):[]
+    return automaticMemory.length?{automaticMemory}:{}
   }
   allowedCardRegex(configuration?:SessionConfiguration){
     const card=cardRegex(this.repo,configuration)

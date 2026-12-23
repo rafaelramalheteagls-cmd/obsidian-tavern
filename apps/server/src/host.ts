@@ -376,7 +376,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
       preset:v.preset,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
       ...(memory?{manualMemory:memory}:{}),
-      memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
+      ...app.summaries(state,v.configuration,v.history),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
     const resolved=settings.resolve?.(context)??settings
     const result=plan(context,resolved.contextLimit,resolved.output,resolved.estimator,resolved)
     return {...inspectArtifact(result,context,resolved,target,'preview'),last:false}
@@ -455,7 +455,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const scene=app.nextScene(v)
     return (await primed(v.guard.branch,()=>plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
       preset:v.preset,operation:'normal',mode:'normal',compilation:undefined,
-      ...(manualMemory?{manualMemory}:{}),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
+      ...(manualMemory?{manualMemory}:{}),...app.summaries(state,v.configuration,v.history),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
       settings.contextLimit,settings.output,settings.estimator,settings))).budget
   })
   routes.post('/candidate',async req=>{

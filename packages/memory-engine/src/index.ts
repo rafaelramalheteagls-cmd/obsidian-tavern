@@ -1,14 +1,14 @@
-import { ensure, matches, pathTo, type Memory, type State } from '@tavern/core'
+import { ensure, matches, pathTo, type Evidence, type State } from '@tavern/core'
 
 export function retrieve(s: State, base: string, actor: string) {
   const allowed = new Set(pathTo(s,base).map(r => r.id))
-  return Object.values(s.memories).filter(m =>
+  return Object.values(s.memories).filter((m): m is Evidence =>
     m.version === 1 && m.sources.length > 0 && m.sources.every(id => allowed.has(id)) &&
     (m.audience === '*' || m.audience === actor))
     .sort((a,b) => a.id < b.id ? -1 : a.id === b.id ? 0 : 1)
 }
 
-export function publishEvidence(s: State, jobId: string, evidence: Omit<Memory,'id'|'version'>) {
+export function publishEvidence(s: State, jobId: string, evidence: Omit<Evidence,'id'|'version'>) {
   const job = s.jobs[jobId]
   ensure(job, 'unknown-job')
   if (job.status !== 'pending') return job.status
@@ -21,5 +21,6 @@ export function publishEvidence(s: State, jobId: string, evidence: Omit<Memory,'
   return job.status = 'published'
 }
 
+export {coveringSummaries,publishSummary,verbatimTurns} from './summaries.ts'
 export {normalizeShadow,shadowSignals} from './shadow.ts'
 export type {ShadowEvidence,ShadowKind,ShadowSource} from './shadow.ts'

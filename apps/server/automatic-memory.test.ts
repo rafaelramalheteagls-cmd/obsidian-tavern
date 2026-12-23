@@ -1,0 +1,216 @@
+import {randomUUID} from 'node:crypto'
+import {mkdtempSync} from 'node:fs'
+import {join} from 'node:path'
+import {expect,test} from 'vitest'
+import {MemoryRepository,SqliteRepository} from '@tavern/database'
+import {ensureUnfiled,nextConfiguration,type Mode,type Repository} from '@tavern/core'
+import {captureGateway,literalPreset} from '../../test/fixtures/compilation.ts'
+import {gatewaySettings,type PlanSettings} from './src/bound-planner.ts'
+import {generate} from './src/generation.ts'
+import {Narrative} from './src/index.ts'
+import {prepareGeneration} from './src/prepare-generation.ts'
+import {PresetLibrary} from './src/presets.ts'
+
+const owner='owner',block='context/automatic-memory'
+/** Twenty messages: Letter 0 from the user, Letter 1 from the character, and so on. */
+function setup({preset=true,enabled=true,repo=new MemoryRepository() as Repository}={}){
+  const app=new Narrative(repo,()=>42),presets=new PresetLibrary(repo),fixture=literalPreset()
+  presets.save('Fixture',fixture)
+  if(preset)repo.write(state=>{ensureUnfiled(state,1).defaultPreset={preset:fixture.preset,revision:fixture.id,strategy:'native',order:'main'}})
+  const branch=app.createSession(owner,{key:'a',title:'Harbor',...(preset?{}:{presetFree:true as const})})
+  const toggle=(on:boolean)=>repo.write(state=>{
+    const session=state.sessions[state.branches[branch]!.story]!
+    const {automaticMemory:_,...config}=nextConfiguration(state.sessionConfigurations[session.configuration]!,randomUUID(),43)
+    state.sessionConfigurations[config.id]={...config,...(on?{automaticMemory:true as const}:{})}
+    session.configuration=config.id
+  })
+  if(enabled)toggle(true)
+  app.execute(owner,{op:'import',key:'history',guard:app.view(branch).guard,turns:Array.from({length:20},(_,index)=>
+    ({role:index%2?'assistant' as const:'user' as const,texts:['Letter '+index+'. '+'Old text. '.repeat(20)],selected:0,at:index}))})
+  const ids=app.view(branch).history.map(row=>row.id)
+  const add=(from:number,to:number,text:string,id=randomUUID() as string)=>app.summarize(branch,{id,sources:ids.slice(from,to),text,origin:'model'})
+  const plan=(target=branch,settings:PlanSettings=gatewaySettings(captureGateway([],16000)),mode:Mode='normal')=>
+    prepareGeneration(app,owner,{key:randomUUID(),guard:app.view(target).guard,configuration:app.view(target).configuration!.id,mode,
+      text:mode==='normal'?'New question.':''},settings).inspection
+  const text=(...input:Parameters<typeof plan>)=>plan(...input).messages.map(message=>message.content).join('\n')
+  /** Plays whole turns: a message from the user and the reply it gets. */
+  const play=(target:string,name:string,turns:number)=>{
+    for(let index=0;index<turns;index++){
+      const attempt=app.execute(owner,{op:'begin',key:randomUUID(),guard:app.view(target).guard,mode:'normal',text:name+' asks '+index+'.'})
+      app.finish(owner,attempt,name+' answers '+index+'.','stop')
+      app.execute(owner,{op:'accept',key:randomUUID(),attempt})
+    }
+  }
+  return {repo,app,branch,ids,add,plan,text,toggle,play}
+}
+const row=(plan:{trace:readonly {id:string;reason:string}[]})=>plan.trace.find(item=>item.id===block)
+
+test.each([true,false])('a summary takes the place of its messages in the prompt only (preset %s)',preset=>{
+  const {app,branch,add,plan}=setup({preset})
+  const before=app.view(branch).history
+  expect(add(0,4,'Mira hid the copper key.')).toBe('published')
+  expect(add(4,8,'The ferry sank.')).toBe('published')
+  const result=plan(),contents=result.messages.map(message=>message.content),text=contents.join('\n')
+  expect(result.dispatchEligible).toBe(true)
+  for(const gone of [0,3,4,7])expect(text).not.toContain('Letter '+gone+'.')
+  expect(text).toContain('Letter 8.')
+  const at=contents.findIndex(content=>content.includes('Mira hid the copper key.\n\nThe ferry sank.'))
+  expect(at).toBeGreaterThanOrEqual(0)
+  expect(at).toBeLessThan(contents.findIndex(content=>content.includes('Letter 8.')))
+  expect(row(result)?.reason).toBe('included')
+  expect(app.view(branch).history).toEqual(before)
+})
+
+test('nothing changes while the owner has summaries off, and turning them off restores the messages',()=>{
+  const off=setup({enabled:false})
+  expect(off.add(0,4,'Never saved.')).toBe('stale')
+  expect(off.repo.read().memories).toEqual({})
+  const h=setup()
+  h.add(0,4,'Mira hid the copper key.')
+  h.toggle(false)
+  const plan=h.plan()
+  expect(row(plan)).toBeUndefined()
+  expect(plan.messages.some(message=>message.content.includes('Letter 0.'))).toBe(true)
+})
+
+test('an old fact survives after its messages are trimmed, and trimming still works after a summary',()=>{
+  const h=setup(),small=gatewaySettings(captureGateway([],1500))
+  expect(h.text(h.branch,small)).not.toContain('Letter 0.')
+  h.add(0,4,'Mira hid the copper key.')
+  const plan=h.plan(h.branch,small),text=plan.messages.map(message=>message.content).join('\n')
+  expect(plan.dispatchEligible).toBe(true)
+  expect(text).toContain('copper key')
+  expect(text).not.toContain('Letter 4.')
+  expect(text).toContain('Letter 19.')
+})
+
+test('branches share only the summaries of the messages they share',()=>{
+  const {app,branch,ids,add,text,play}=setup()
+  add(0,4,'Shared past.')
+  add(4,8,'Only on the first path.')
+  const other=app.execute(owner,{op:'fork',key:'fork',guard:app.view(branch).guard,target:ids[5]!})
+  play(other,'Other',6)
+  expect(text(other)).toContain('Shared past.')
+  expect(text(other)).not.toContain('Only on the first path.')
+  expect(text(other)).toContain('Letter 4.')
+  expect(text(branch)).toContain('Only on the first path.')
+  // A summary that finishes after the owner has changed the branch does not enter it.
+  expect(app.summarize(other,{id:'late',sources:ids.slice(4,8),text:'Late.',origin:'model'})).toBe('stale')
+})
+
+test('editing a message drops the summary that covers it and keeps the earlier one',()=>{
+  const {app,branch,ids,add,text,play}=setup()
+  add(0,4,'Before the edit.')
+  add(4,8,'Covers the edited message.')
+  const target=app.execute(owner,{op:'edit',key:'edit',guard:app.view(branch).guard,target:ids[5]!,text:'Letter 5 rewritten.'})
+  const edited=app.repo.read().branches[target]?target:Object.values(app.repo.read().branches).find(item=>app.view(item.branch).history.some(line=>line.text==='Letter 5 rewritten.'))!.branch
+  play(edited,'After',6)
+  expect(text(edited)).toContain('Before the edit.')
+  expect(text(edited)).toContain('Letter 5 rewritten.')
+  expect(text(edited)).not.toContain('Covers the edited message.')
+})
+
+test('a summary that arrives after new messages is saved, and the newest version of a range wins',()=>{
+  const {app,branch,ids,add,text,play}=setup()
+  play(branch,'Newer',1)
+  expect(add(0,4,'First version.','one')).toBe('published')
+  expect(add(0,4,'First version.','one')).toBe('published')
+  expect(()=>add(0,4,'Same id.','one')).toThrow('invalid-summary')
+  expect(app.summarize(branch,{id:'two',sources:ids.slice(0,4),text:'Owner version.',origin:'owner'})).toBe('published')
+  expect(text()).toContain('Owner version.')
+  expect(text()).not.toContain('First version.')
+})
+
+test('recent turns stay word for word, also after going back in the story',()=>{
+  const {app,branch,ids,add,text}=setup()
+  add(0,8,'Eight messages.')
+  add(8,18,'Too recent.')
+  expect(text()).toContain('Eight messages.')
+  expect(text()).not.toContain('Too recent.')
+  const back=app.execute(owner,{op:'fork',key:'back',guard:app.view(branch).guard,target:ids[9]!})
+  expect(text(back)).not.toContain('Eight messages.')
+  expect(text(back)).toContain('Letter 0.')
+})
+
+test('a summary covers whole turns of one unbroken stretch and has a bounded text',()=>{
+  const {app,branch,ids,add}=setup()
+  expect(()=>add(1,4,'Starts at a reply.')).toThrow('invalid-summary')
+  expect(()=>add(0,3,'Ends at a question.')).toThrow('invalid-summary')
+  expect(add(0,0,'Nothing.')).toBe('stale')
+  expect(app.summarize(branch,{id:'gap',sources:[ids[0]!,ids[3]!],text:'Gap.',origin:'model'})).toBe('stale')
+  for(const text of ['  ','x'.repeat(4001),'broken\ud800'])expect(()=>add(0,4,text)).toThrow('invalid-summary')
+  expect(app.repo.read().memories).toEqual({})
+})
+
+test('summaries keep to their share of the prompt, oldest out first, and never block a reply',()=>{
+  const h=setup()
+  h.add(0,4,'Oldest. '+'a'.repeat(3000))
+  h.add(4,8,'Newer. '+'b'.repeat(3000))
+  const one=h.plan(h.branch,gatewaySettings(captureGateway([],6000))),text=one.messages.map(message=>message.content).join('\n')
+  expect(text).toContain('Newer.')
+  expect(text).not.toContain('Oldest.')
+  expect(text).not.toContain('Letter 0.')
+  const none=h.plan(h.branch,gatewaySettings(captureGateway([],1500)))
+  expect(none.dispatchEligible).toBe(true)
+  expect(row(none)?.reason).toBe('budget')
+  // It fits its share, but the protected turns need that space.
+  const tight=setup()
+  tight.add(0,4,'Short. '+'c'.repeat(500))
+  for(let limit=600;limit<=1600;limit+=25){
+    const settings=gatewaySettings(captureGateway([],limit)),withMemory=tight.plan(tight.branch,settings)
+    tight.toggle(false)
+    const without=tight.plan(tight.branch,settings)
+    tight.toggle(true)
+    if(without.dispatchEligible)expect(withMemory.dispatchEligible).toBe(true)
+  }
+})
+
+test.each([true,false])('models that take instructions only first get the summary ahead of the conversation (preset %s)',preset=>{
+  const h=setup({preset})
+  h.add(0,4,'Mira hid the copper key.')
+  const settings=gatewaySettings(captureGateway([],16000))
+  const plan=h.plan(h.branch,{...settings,budgetConfig:{policy:{kind:'strict',protect:2,priorities:[]},reasoning:0,uncertainty:'estimated',
+    projection:{roles:['system','user','assistant'],system:'leading-only',consecutive:'allow',normalization:'exact',continuation:'allow'}}})
+  const codes='diagnostics' in plan?plan.diagnostics.map(item=>item.code):[]
+  const without=setup({preset,enabled:false}).plan(undefined,{...settings})
+  expect(without.dispatchEligible).toBe(true)
+  if(plan.dispatchEligible){
+    const roles=plan.messages.map(message=>message.role),at=plan.messages.findIndex(message=>message.content.includes('copper key'))
+    expect(at).toBeGreaterThanOrEqual(0)
+    expect(roles.slice(0,at).every(role=>role==='system')).toBe(true)
+  // This preset places its own instructions inside the conversation, which such a model refuses anyway.
+  }else expect(codes).toContain('model-intermediate-system')
+})
+
+test('drafting for the user reads the original messages',()=>{
+  const h=setup()
+  h.add(0,4,'Mira hid the copper key.')
+  expect(h.text(h.branch,undefined,'impersonate')).toContain('Letter 0.')
+  expect(h.text(h.branch,undefined,'impersonate')).not.toContain('copper key')
+})
+
+test('a reply is generated from the summary, and storage keeps it across a restart',async()=>{
+  const file=join(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'automatic-memory-')),'stories.sqlite')
+  const h=setup({repo:new SqliteRepository(file)}),calls:Parameters<typeof captureGateway>[0]=[]
+  h.add(0,4,'Mira hid the copper key.','kept')
+  const gateway=captureGateway(calls,16000)
+  const prepared=prepareGeneration(h.app,owner,{key:randomUUID(),guard:h.app.view(h.branch).guard,configuration:h.app.view(h.branch).configuration!.id,
+    mode:'normal',text:'New question.'},gatewaySettings(gateway))
+  const attempt=h.app.execute(owner,prepared.command)
+  // Saving another summary while the reply is on its way does not disturb it.
+  h.add(4,8,'The ferry sank.')
+  const result=await generate(h.app,gateway,owner,attempt,new AbortController().signal,async()=>{},true,undefined,prepared.inspection)
+  expect(result.status).toBe('accepted')
+  expect(calls[0]!.content.some(message=>message.content.includes('copper key'))).toBe(true)
+  h.repo.close()
+  const reopened=new SqliteRepository(file)
+  try{
+    expect(reopened.read().memories.kept).toMatchObject({version:2,text:'Mira hid the copper key.'})
+    const state=reopened.read()
+    expect(()=>reopened.write(draft=>{draft.memories.kept!.text='Changed.'})).toThrow('immutable')
+    expect(()=>reopened.write(draft=>{draft.memories.bad={...state.memories.kept!,id:'bad',sources:[h.ids[0]!,h.ids[2]!]}})).toThrow('invalid-summary')
+    const session=state.branches[h.branch]!.story
+    reopened.removeSession!(session)
+    expect(reopened.read().memories).toEqual({})
+  }finally{reopened.close()}
+})

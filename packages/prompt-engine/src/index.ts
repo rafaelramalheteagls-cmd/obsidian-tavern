@@ -1,7 +1,7 @@
 import {compareDepth,loreRank,noteRank,type DepthRank} from './depth-order.ts'
 import { ensure, fallback, type TokenEstimator, type Mode, type Message, type Revision } from '@tavern/core'
 import {assessBudget,exceedsMessageLimit,requestMessageUnits} from './budget.ts'
-import {manualMemoryId,manualMemoryMessage,type ManualMemoryInput} from './manual-memory.ts'
+import {automaticMemoryId,manualMemoryId,manualMemoryMessage,type AutomaticMemoryInput,type ManualMemoryInput} from './manual-memory.ts'
 
 export type Block = {
   id:string; template:string; role:Message['role']; place:'before'|'depth'|'tail'
@@ -15,6 +15,7 @@ export type Request = {
   lore?:readonly (Message & {id:string;position:string;depth:number|null})[]
   retainAll?:boolean
   manualMemory?:ManualMemoryInput
+  automaticMemory?:AutomaticMemoryInput
   inputCeiling?:number
   inputCeilingPruning?:'always'|'with-manual-memory'
   maxOutput?:number
@@ -115,6 +116,14 @@ function compileLegacy(r:Request) {
   if (r.prefix) add({id:'locked-prefix',role:'assistant',content:r.prefix,place:'history',index:r.history.length,
     required:true,priority:100,depth:0,order:0})
 
+  // Closes the blocks before the history, after an opening message.
+  const summary=r.automaticMemory
+  if(summary?.reason==='included'){
+    add({role:summary.message.role,content:summary.message.content,id:automaticMemoryId,place:'before',index:r.order.length,depth:0,order:0,priority:0,required:true})
+    if(summary.leading)units.unshift(units.pop()!)
+  }
+  else if(summary)trace.set(automaticMemoryId,{id:automaticMemoryId,reason:summary.reason,cost:0,position:null,depth:null})
+
   let cost = counter.input(units)
   const omitted = new Set<string>()
   const optional = units.filter(u=>!u.required).sort((a,b)=>a.priority-b.priority || a.index-b.index)
@@ -158,6 +167,7 @@ function compileLegacy(r:Request) {
 }
 
 
+export {automaticMemoryId,automaticMemoryMessage,type AutomaticMemoryInput} from './manual-memory.ts'
 export {resolvePresetPlan} from './preset-plan.ts'
 export {unsupportedTemplates} from './import-check.ts'
 export {ompContract,sameOmpShape} from './omp-contract.ts'

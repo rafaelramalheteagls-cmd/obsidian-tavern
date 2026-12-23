@@ -24,6 +24,8 @@ export type SessionConfiguration={
   lorebooks?:LorebookPin[]
   loreSettings?:LoreSettings
   authorNote?:AuthorNote
+  /** The owner turned summaries of old messages on for this chat. */
+  automaticMemory?:true
   /** Who takes part in a group chat, in reply order. `characterRevision` stays the character of the opening. */
   group?:GroupMember[]
 }
