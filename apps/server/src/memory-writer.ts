@@ -15,6 +15,8 @@ import {randomUUID} from './web.ts'
 const nearlyFull=.8
 /** They then make room for this share of the messages that fit, so that the next batch is far away and prompt caches last. */
 const keptShare=.5
+/** From here on the owner's next message may leave an old one out. */
+const full=.9
 /** What `nearlyFull` and `keptShare` are for messages also holds for the summaries within their own share of the prompt. */
 const chapterAt=summaryShare*nearlyFull,chapterTo=summaryShare*keptShare
 const requestTokens=8000
@@ -22,6 +24,8 @@ const minimumOutput=512
 /** A summary and the changes of the facts in one answer. With less room the summary comes alone. */
 const factsOutput=2048
 const replyLimit=64*1024
+/** Providers usually count requests per minute. After a refusal the memory sends none for this long, unless the provider names a time. */
+const limitRest=60_000,longestRest=300_000,limitTries=3
 /** The AI answered, but with nothing usable: a refusal, for example. Unlike a lost connection this says nothing about the next request. */
 const unusable=new Set(['unusable-summary','unusable-review','unusable-draft','empty','reasoning-only'])
 
@@ -30,7 +34,9 @@ type Job={sources:string[];messages:ReturnType<typeof summaryRequest>;from?:numb
   facts?:{known:StoryFact[];all:StoryFact[];source:string;hidden:StoryFact[]}
   /** For a chapter: the summaries it joins and what they cost. */
   parts?:string[];cost?:number}
-type Due={connection:Connected;ranges:ReturnType<typeof summaryRanges>;enabled:boolean;next:Job&{from:number}|undefined}
+type Due={connection:Connected;ranges:ReturnType<typeof summaryRanges>;enabled:boolean;next:Job&{from:number}|undefined
+  /** What the messages without a summary cost in a summary request. */
+  waiting:number}
 /** How many chapters a first batch of summaries will need, so that the offer does not hide their requests. */
 export function expectedChapters(summaries:number,limit:number){
   let chapters=0
@@ -61,11 +67,11 @@ type Pressure={owner:string;room:number;limit:number;failed?:true
 const memoryCost=(plan:PromptPlan,...ids:string[])=>plan.trace.reduce((sum,row)=>sum+(ids.includes(row.id)&&row.position!==null?row.cost:0),0)
 
 /** What the last prompt of a chat says about its space; undefined while there is plenty. */
-export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=fallback):number|undefined{
+export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=fallback,share=nearlyFull):number|undefined{
   const {limit,input,history,cut}=promptSpace(plan)
   // Facts and passages give way to messages, so the space they take is free.
   const room=Math.max(0,limit-(input-history-memoryCost(plan,factsId,passagesId)))
-  return cut||history+counter.output(reply)>=room*nearlyFull?room:undefined
+  return cut||history+counter.output(reply)>=room*share?room:undefined
 }
 
 /**
@@ -77,12 +83,19 @@ export class MemoryWriter{
   /** Joins that did not make the memory shorter. Asking again would cost the owner a request at every reply. */
   private useless=new Set<string>()
   private searches=new Map<string,Search>()
+  private restUntil=0
+  private wake:(()=>void)|undefined
   private running:{branch:string;controller:AbortController;local:boolean;search?:Search;chapter?:boolean}|undefined
   constructor(private app:Narrative,private auxiliary:Auxiliary,private replying:()=>boolean,
     private record:(event:Record<string,unknown>)=>void){}
 
   /** Reads the prompt of a reply that was just accepted. */
   observe(owner:string,branch:string,plan:PromptPlan,reply:string,counter?:TokenEstimator){
+    // The provider just answered the owner. Where the next prompt may leave messages out, the memory rests no longer.
+    if(this.running?.branch===branch&&historyRoom(plan,reply,counter,full)!==undefined){
+      this.restUntil=0
+      this.wake?.()
+    }
     // That prompt was built without the summary being written now, so it says nothing about the space afterwards.
     if(this.running?.branch===branch&&!this.running.search&&this.pressures.get(branch)?.end!==undefined)return
     const room=historyRoom(plan,reply,counter)
@@ -101,7 +114,7 @@ export class MemoryWriter{
     return lines?Math.min(4,Math.max(1,cost/lines)):1
   }
   /** Starts the next summary that is due, if any. */
-  start(){
+  start():void{
     if(this.running)return
     for(const [branch,pressure] of this.pressures){
       if(pressure.failed)continue
@@ -113,6 +126,11 @@ export class MemoryWriter{
         job=work.next&&work.next.from<(pressure.end??Infinity)?work.next:this.chapter(branch,pressure,work.connection)
       }catch{continue}
       if(!job){
+        // Messages that arrived meanwhile may already fill the space again.
+        if(work.next&&pressure.end!==undefined&&work.waiting*pressure.scale>=pressure.room*nearlyFull){
+          delete pressure.end
+          return this.start()
+        }
         this.pressures.delete(branch)
         continue
       }
@@ -250,6 +268,21 @@ export class MemoryWriter{
     }
     return this.searchStatus(branch,owner)
   }
+  /** The provider refused a request because there were too many. The memory leaves the next ones to the owner. */
+  limited(retryAt?:number|null){
+    const now=Date.now()
+    this.restUntil=Math.max(this.restUntil,Math.min(retryAt??now+limitRest,now+longestRest))
+  }
+  private async rested(signal:AbortSignal){
+    for(let left;(left=this.restUntil-Date.now())>0;)await new Promise<void>((resolve,reject)=>{
+      const stop=()=>{clearTimeout(timer);reject(signal.reason as Error)}
+      const go=()=>{clearTimeout(timer);signal.removeEventListener('abort',stop);resolve()}
+      const timer=setTimeout(go,left)
+      this.wake=go
+      signal.addEventListener('abort',stop,{once:true})
+      if(signal.aborted)stop()
+    })
+  }
   /** The owner sent a message: on a local server the summary gives way and starts over after the reply. */
   giveWay(){if(this.running?.local)this.cancel()}
   /** An in-flight request may refer to the old facts. Stop the batch without sending a replacement. */
@@ -323,7 +356,7 @@ export class MemoryWriter{
     this.cancel()
     const controller=new AbortController()
     const run=this.running={branch,controller,local:!connection.profile.base.startsWith('https:')}
-    try{return {text:await this.ask(owner,connection,messages,AbortSignal.any([controller.signal,signal]))}}
+    try{return {text:await this.ask(owner,connection,messages,AbortSignal.any([controller.signal,signal]),true)}}
     finally{
       if(this.running===run)this.running=undefined
       this.start()
@@ -343,9 +376,10 @@ export class MemoryWriter{
     // The reply needs room too, and so does what the memory already says.
     const space=requestSpace(connection)
     const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
-    const ranges=summaryRanges(history,lines.map(line=>lineCost(line,connection.counter)),covered,room*keptShare/scale,Math.min(requestTokens,Math.floor(space/2)),lines.map(lineSize))
+    const costs=lines.map(line=>lineCost(line,connection.counter)),waiting=costs.slice(covered).reduce((sum,cost)=>sum+cost,0)
+    const ranges=summaryRanges(history,costs,covered,room*keptShare/scale,Math.min(requestTokens,Math.floor(space/2)),lines.map(lineSize))
     const next=ranges[0]
-    return {connection,ranges,enabled:configuration?.automaticMemory===true,
+    return {connection,ranges,waiting,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
         ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),
           factsAt(state,story,history.slice(0,next.from)),factsAt(state,story,history.slice(0,next.from),hiddenSources(summaries)))}}
@@ -391,13 +425,24 @@ export class MemoryWriter{
     }
     return texts
   }
-  private async reply(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal,output=minimumOutput){
-    const reply=await auxiliaryText(this.auxiliary,owner,connection,messages,output,replyLimit,signal)
-    signal.throwIfAborted()
-    return reply
+  private async reply(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal,output=minimumOutput,waiting=false){
+    for(let refused=1;;refused++){
+      // Nobody waits for a request in the background, but the owner waits for one they asked for.
+      if(!waiting)await this.rested(signal)
+      try{
+        const reply=await auxiliaryText(this.auxiliary,owner,connection,messages,output,replyLimit,signal)
+        signal.throwIfAborted()
+        return reply
+      }catch(error){
+        if(signal.aborted||!(error instanceof Error)||error.message!=='rate-limit')throw error
+        const retryAt=typeof error.cause==='number'?error.cause:undefined
+        this.limited(retryAt)
+        if(waiting||refused>=limitTries||(retryAt??0)-Date.now()>longestRest)throw error
+      }
+    }
   }
-  private async ask(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal){
-    const {text,finish}=await this.reply(owner,connection,messages,signal)
+  private async ask(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal,waiting=false){
+    const {text,finish}=await this.reply(owner,connection,messages,signal,minimumOutput,waiting)
     const summary=finish==='stop'?parseSummary(text):undefined
     ensure(summary&&summary.length<=summaryTextLimit,'unusable-summary')
     return summary

@@ -48,7 +48,7 @@ export async function auxiliaryText(auxiliary:Auxiliary,owner:string,connection:
   access.reserve(owner,profile.id,'normal',input+output+connection.reasoning)
   let text='',finish=''
   for await(const event of gateway.generate(request,signal)){
-    if(event.type==='failed')throw Error(event.code)
+    if(event.type==='failed')throw Error(event.code,{cause:event.retryAt})
     if(event.type==='cancelled')throw Error('cancelled')
     if(event.type==='textDelta'){
       text+=event.text
