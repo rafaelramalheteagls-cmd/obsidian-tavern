@@ -37,6 +37,7 @@ import {Modal} from './Modal.tsx'
 import {Welcome} from './Welcome.tsx'
 import {ChatExport} from './ChatExport.tsx'
 import {removeChat} from './removal.ts'
+import {LorebookChoicePanel} from './LorebookChoices.tsx'
 import {MemoryNotice,MemoryPanel,useAutomaticMemory} from './AutomaticMemory.tsx'
 import {GroupBar,GroupPanel,withoutName} from './GroupChat.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
@@ -1310,7 +1311,7 @@ function App(){
     route==='lorebooks'?<Suspense fallback={<p role="status">{tr('Loading lorebooks…','Carregando estúdio de livros de mundo…')}</p>}>
       <LorebookStudio t={tr} toolbar={<>{navigationControls}{viewControls}</>} canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}
         sessionSaved={async id=>{
-          if(view?.session?.id!==id)return
+          if(!view||id&&view.session?.id!==id)return
           const updated=await refresh(view.guard.branch)
           if(updated)acceptConfigurationView(updated)
         }}/></Suspense>:
@@ -1533,6 +1534,10 @@ function App(){
           group={view.group} alone={view.session.configuration.characterRevision&&character?
             {revision:view.session.configuration.characterRevision,name:character.name,avatar:character.avatar}:undefined}
           t={tr} blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate} saving={markMemorySaving}
+          reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
+      {route==='chat'&&view.session&&detailsDrawer&&
+        <LorebookChoicePanel key={'lore-'+view.session.id} kind="session" id={view.session.id} revision={view.session.configuration.id} always={advanced} t={tr}
+          blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate} saving={markMemorySaving} open={()=>navigate('lorebooks')}
           reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
       {route==='chat'&&view.session&&(detailsDrawer||noteDirty.current||memorySaving)&&
         <Suspense fallback={null}><AuthorNotePanel key={view.session.id} session={view.session.id} configuration={view.session.configuration.id}

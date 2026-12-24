@@ -1,0 +1,7 @@
+.manualMemory.lorebookChoices ul { list-style: none; padding: 0; margin: 8px 0; max-height: 320px; overflow-y: auto; }
+.manualMemory.lorebookChoices li + li { border-top: 1px solid var(--edge); }
+.manualMemory.lorebookChoices .memoryToggle { align-items: center; min-height: 44px; margin: 0; padding-block: 6px; cursor: pointer; }
+.manualMemory.lorebookChoices .memoryToggle input { width: 20px; height: 20px; margin: 0; }
+.manualMemory.lorebookChoices .memoryToggle span { min-width: 0; overflow-wrap: anywhere; }
+.manualMemory.lorebookChoices small { display: block; color: var(--muted); }
+.manualMemory.lorebookChoices input[type=search] { width: 100%; min-height: 40px; padding: 6px 8px; background: var(--surface); color: inherit; border: 1px solid var(--edge); border-radius: 8px; }

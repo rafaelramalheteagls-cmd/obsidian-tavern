@@ -142,3 +142,41 @@ test('staged imports flag only identical content as already present, not a same-
   expect(other.existing).toBeUndefined()
   expect(other.targetCandidates.map(item=>item.id)).toEqual([id])
 })
+
+test('new chats start with the books of their characters in the latest version, and only new ones',async()=>{
+  const {repo,library,studio,transfer,pins}=setup(),app=new Narrative(repo,Date.now)
+  const preview=await transfer.preview(owner,bytes(v2Fixture()))
+  const card=transfer.confirm(owner,{ticket:preview.ticket,mode:'new',lorebook:true})
+  const [imported]=studio.catalog().books
+  const latest=studio.save({target:{book:imported!.id,expectedRevision:imported!.revision,epoch:imported!.epoch},name:'Edited',entries:[]})
+  expect(library.list().characters[0]!.lorebooks).toEqual(['Edited'])
+  const chat=(key:string)=>app.createSession(owner,{key,title:key,characterRevision:library.forPlay(card.id).id,presetFree:true})
+  const bound=(id:string)=>studio.binding({kind:'session',id})
+  const first=chat('first')
+  expect(bound(first)).toMatchObject({pins:[]})
+  studio.begin(first,[library.forPlay(card.id).id])
+  expect(bound(first)).toMatchObject({runtime:true,pins:[{book:imported!.id,revision:latest.revision}]})
+
+  // Turned off by the owner, it stays off when the same request comes again.
+  const target={kind:'session' as const,id:first}
+  studio.use({...target,expectedRevision:bound(first).revision,book:imported!.id,on:false})
+  studio.begin(first,[library.forPlay(card.id).id])
+  expect(bound(first)).toMatchObject({pins:[]})
+
+  // The choice for a character adds a revision, keeps the card, and reaches only chats made afterwards.
+  const person={kind:'character' as const,id:card.id},other=studio.save({name:'Tides',entries:[]})
+  const before=library.forPlay(card.id),saved=studio.use({...person,expectedRevision:before.id,book:other.summary.id,on:true})
+  expect(saved.books.map(({name,on,older})=>[name,on,older])).toEqual([['Edited',true,undefined],['Tides',true,undefined]])
+  expect(library.forPlay(card.id)).toMatchObject({prior:before.id,fields:before.fields})
+  expect(()=>studio.use({...person,expectedRevision:before.id,book:other.summary.id,on:false})).toThrow('stale')
+  expect(pins(card.id)).toHaveLength(2)
+  expect(bound(first)).toMatchObject({pins:[]})
+
+  // Archived books stay out.
+  const {revision,epoch}=repo.readLorebooks().lorebooks[imported!.id]!
+  studio.archive({book:imported!.id,expectedRevision:revision,epoch,archived:true})
+  const second=chat('second')
+  studio.begin(second,[library.forPlay(card.id).id])
+  expect(bound(second).pins.map(item=>item.book)).toEqual([other.summary.id])
+  expect(library.list().characters[0]!.lorebooks).toEqual(['Tides'])
+})
