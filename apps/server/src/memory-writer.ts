@@ -15,6 +15,8 @@ import {randomUUID} from './web.ts'
 const nearlyFull=.8
 /** They then make room for this share of the messages that fit, so that the next batch is far away and prompt caches last. */
 const keptShare=.5
+/** From here on the owner's next message may leave an old one out. */
+const full=.9
 /** What `nearlyFull` and `keptShare` are for messages also holds for the summaries within their own share of the prompt. */
 const chapterAt=summaryShare*nearlyFull,chapterTo=summaryShare*keptShare
 const requestTokens=8000
@@ -32,7 +34,9 @@ type Job={sources:string[];messages:ReturnType<typeof summaryRequest>;from?:numb
   facts?:{known:StoryFact[];all:StoryFact[];source:string;hidden:StoryFact[]}
   /** For a chapter: the summaries it joins and what they cost. */
   parts?:string[];cost?:number}
-type Due={connection:Connected;ranges:ReturnType<typeof summaryRanges>;enabled:boolean;next:Job&{from:number}|undefined}
+type Due={connection:Connected;ranges:ReturnType<typeof summaryRanges>;enabled:boolean;next:Job&{from:number}|undefined
+  /** What the messages without a summary cost in a summary request. */
+  waiting:number}
 /** How many chapters a first batch of summaries will need, so that the offer does not hide their requests. */
 export function expectedChapters(summaries:number,limit:number){
   let chapters=0
@@ -63,11 +67,11 @@ type Pressure={owner:string;room:number;limit:number;failed?:true
 const memoryCost=(plan:PromptPlan,...ids:string[])=>plan.trace.reduce((sum,row)=>sum+(ids.includes(row.id)&&row.position!==null?row.cost:0),0)
 
 /** What the last prompt of a chat says about its space; undefined while there is plenty. */
-export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=fallback):number|undefined{
+export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=fallback,share=nearlyFull):number|undefined{
   const {limit,input,history,cut}=promptSpace(plan)
   // Facts and passages give way to messages, so the space they take is free.
   const room=Math.max(0,limit-(input-history-memoryCost(plan,factsId,passagesId)))
-  return cut||history+counter.output(reply)>=room*nearlyFull?room:undefined
+  return cut||history+counter.output(reply)>=room*share?room:undefined
 }
 
 /**
@@ -80,12 +84,18 @@ export class MemoryWriter{
   private useless=new Set<string>()
   private searches=new Map<string,Search>()
   private restUntil=0
+  private wake:(()=>void)|undefined
   private running:{branch:string;controller:AbortController;local:boolean;search?:Search;chapter?:boolean}|undefined
   constructor(private app:Narrative,private auxiliary:Auxiliary,private replying:()=>boolean,
     private record:(event:Record<string,unknown>)=>void){}
 
   /** Reads the prompt of a reply that was just accepted. */
   observe(owner:string,branch:string,plan:PromptPlan,reply:string,counter?:TokenEstimator){
+    // The provider just answered the owner. Where the next prompt may leave messages out, the memory rests no longer.
+    if(this.running?.branch===branch&&historyRoom(plan,reply,counter,full)!==undefined){
+      this.restUntil=0
+      this.wake?.()
+    }
     // That prompt was built without the summary being written now, so it says nothing about the space afterwards.
     if(this.running?.branch===branch&&!this.running.search&&this.pressures.get(branch)?.end!==undefined)return
     const room=historyRoom(plan,reply,counter)
@@ -104,7 +114,7 @@ export class MemoryWriter{
     return lines?Math.min(4,Math.max(1,cost/lines)):1
   }
   /** Starts the next summary that is due, if any. */
-  start(){
+  start():void{
     if(this.running)return
     for(const [branch,pressure] of this.pressures){
       if(pressure.failed)continue
@@ -116,6 +126,11 @@ export class MemoryWriter{
         job=work.next&&work.next.from<(pressure.end??Infinity)?work.next:this.chapter(branch,pressure,work.connection)
       }catch{continue}
       if(!job){
+        // Messages that arrived meanwhile may already fill the space again.
+        if(work.next&&pressure.end!==undefined&&work.waiting*pressure.scale>=pressure.room*nearlyFull){
+          delete pressure.end
+          return this.start()
+        }
         this.pressures.delete(branch)
         continue
       }
@@ -261,7 +276,9 @@ export class MemoryWriter{
   private async rested(signal:AbortSignal){
     for(let left;(left=this.restUntil-Date.now())>0;)await new Promise<void>((resolve,reject)=>{
       const stop=()=>{clearTimeout(timer);reject(signal.reason as Error)}
-      const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve()},left)
+      const go=()=>{clearTimeout(timer);signal.removeEventListener('abort',stop);resolve()}
+      const timer=setTimeout(go,left)
+      this.wake=go
       signal.addEventListener('abort',stop,{once:true})
       if(signal.aborted)stop()
     })
@@ -359,9 +376,10 @@ export class MemoryWriter{
     // The reply needs room too, and so does what the memory already says.
     const space=requestSpace(connection)
     const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
-    const ranges=summaryRanges(history,lines.map(line=>lineCost(line,connection.counter)),covered,room*keptShare/scale,Math.min(requestTokens,Math.floor(space/2)),lines.map(lineSize))
+    const costs=lines.map(line=>lineCost(line,connection.counter)),waiting=costs.slice(covered).reduce((sum,cost)=>sum+cost,0)
+    const ranges=summaryRanges(history,costs,covered,room*keptShare/scale,Math.min(requestTokens,Math.floor(space/2)),lines.map(lineSize))
     const next=ranges[0]
-    return {connection,ranges,enabled:configuration?.automaticMemory===true,
+    return {connection,ranges,waiting,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
         ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),
           factsAt(state,story,history.slice(0,next.from)),factsAt(state,story,history.slice(0,next.from),hiddenSources(summaries)))}}

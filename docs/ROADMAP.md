@@ -85,7 +85,7 @@ Found in a [long story on the phone](evidence/phone-long-story/2026-12-24.md) wi
 - **M03** — Fixed and played on the phone: a text about another matter no longer replaces a fact under its old title; it becomes a fact of its own.
 - **M04** — Fixed: **New chat** offers the persona.
 - **M05** — Reduced and played on the phone: a chapter that is joined again starts from the first summaries, and facts also note who somebody is and whom they have met. A long story still loses small details, because a chapter has a fixed length.
-- **M06** — Fixed in the code, not yet played with a real provider: when the provider refuses a request because there were too many, memory waits and leaves the next ones to the owner's messages.
+- **M06** — Fixed in the code, not yet played with a real provider: when the provider refuses a request because there were too many, memory waits and leaves the next ones to the owner's messages. In a simulation with a large preset, up to three messages sent during the wait left no message out of the prompt. While the provider keeps refusing memory's requests, old messages can still be left out.
 
 ## Shadow pilot follow-ups
 

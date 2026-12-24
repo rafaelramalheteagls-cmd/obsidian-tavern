@@ -459,6 +459,35 @@ test('with a large preset every message reaches the AI, word for word or summari
   }finally{await h.close()}
 },60000)
 
+test('messages sent while memory waits for the provider do not push others out of the prompt',async()=>{
+  const words=(count:number)=>'The keeper counts lanterns along the harbor wall. '.repeat(Math.ceil(count/50))
+  const h=await setup(1,true,Array.from({length:4},()=>words(11000)))
+  try{
+    await h.api('connections',{...h.profile,contextLimit:32000,maxOutput:8192})
+    let number=0,refusals=0,refuse=true
+    h.answers.reply=res=>h.answer(res,'Answer '+number+'. '+words(3300)+'\n<obs_nexus>\n'+words(1200)+'\n</obs_nexus>')
+    // The first request of every batch is refused for much longer than this test takes.
+    h.answers.summary=(res,at)=>{
+      if(refuse){refuse=false;refusals++;res.statusCode=429;res.setHeader('Retry-After','240');res.end('{}')}
+      else h.answer(res,'SUMMARY:\nPart '+at+'. '+words(1800))
+    }
+    await h.toggle(true)
+    const lost:string[]=[]
+    for(number=1;number<=24;number++){
+      const {covered,state}=await h.status()
+      if(state==='idle')refuse=true
+      await h.say('Question '+number+'.')
+      const sent=h.replies.at(-1)!.messages.map(message=>message.content.trim()),after=Math.max(0,covered/2-1)
+      for(let turn=after+1;turn<=number;turn++)if(!sent.includes('Question '+turn+'.'))lost.push(turn+' in '+number)
+      // Time to read the reply: a memory that no longer rests is done by then.
+      for(let wait=0;wait<8&&(await h.status()).state==='writing';wait++)await new Promise(done=>setTimeout(done,50))
+    }
+    expect(lost).toEqual([])
+    expect(refusals).toBeGreaterThan(2)
+    expect((await h.status()).covered).toBeGreaterThan(20)
+  }finally{await h.close()}
+},60000)
+
 test('after the provider refuses a request, memory waits and then goes on by itself',async()=>{
   const h=await setup(undefined,true),refuse=(res:ServerResponse,seconds?:number)=>{
     res.statusCode=429
