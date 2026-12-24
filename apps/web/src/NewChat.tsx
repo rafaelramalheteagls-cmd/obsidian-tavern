@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import type {CharacterCard,CharacterLibrary} from '@tavern/contracts'
+import type {CharacterCard,CharacterLibrary,PersonaLibrary} from '@tavern/contracts'
 import {api} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
 import {Modal} from './Modal.tsx'
@@ -18,6 +18,9 @@ export function NewChat({t,language,preset,close,start,library}:{
   const [search,setSearch]=useState('')
   const [title,setTitle]=useState('')
   const [presetFree,setPresetFree]=useState(false)
+  const [people,setPeople]=useState<PersonaLibrary>()
+  /** Empty for the default, `none`, or a persona. */
+  const [persona,setPersona]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const key=useRef(crypto.randomUUID())
@@ -28,13 +31,16 @@ export function NewChat({t,language,preset,close,start,library}:{
   useEffect(()=>{
     void api<CharacterLibrary>('characters').then(data=>setCharacters(data.characters.filter(item=>!item.archived)
       .sort((a,b)=>(b.lastPlayed??-1)-(a.lastPlayed??-1)||b.updated-a.updated))).catch(e=>setError(characterError(e,t)))
+    // Without the list a chat still starts with the default persona.
+    void api<PersonaLibrary>('personas').then(setPeople).catch(()=>{})
   },[])
   async function play(pick:()=>string|Promise<string>){
     if(busy)return
     setBusy(true);setError('')
     try{
       const id=await pick(),name=title.trim()
-      const {branch}=await api<{branch:string}>('characters/play',{id,key:key.current,...(name?{title:name}:{}),...(presetFree?{presetFree:true}:{})})
+      const {branch}=await api<{branch:string}>('characters/play',{id,key:key.current,...(name?{title:name}:{}),...(presetFree?{presetFree:true}:{}),
+        ...(persona?{persona:persona==='none'?null:persona}:{})})
       await start(branch)
     }catch(e){
       // A new key: the choice can differ on the next try.
@@ -45,6 +51,8 @@ export function NewChat({t,language,preset,close,start,library}:{
   const locale=language==='pt-BR'?'pt-BR':'en'
   const term=search.trim().toLocaleLowerCase(locale)
   const shown=characters?.filter(item=>!term||[item.name,...item.tags].some(value=>value.toLocaleLowerCase(locale).includes(term)))
+  const personas=people?.personas.filter(item=>!item.archived).sort((a,b)=>a.name.localeCompare(b.name,locale))??[]
+  const usual=personas.find(item=>item.id===people?.defaultId)
   const row=(id:string,name:string,note:string,face:string|null,pick:()=>string|Promise<string>)=>
     <li key={id}><button type="button" disabled={busy} aria-label={t('Chat with','Conversar com')+' '+name} onClick={()=>void play(pick)}>
       <span className="newChatFace">{face?<img src={face} alt="" loading="lazy"/>:<span aria-hidden="true">{[...name][0]?.toLocaleUpperCase(locale)}</span>}</span>
@@ -55,6 +63,12 @@ export function NewChat({t,language,preset,close,start,library}:{
       t('Who do you want to chat with?','Com quem você quer conversar?')}</p>
     {(characters?.length??0)>6&&<label>{t('Search characters','Buscar personagens')}
       <input type="search" autoFocus value={search} onChange={event=>setSearch(event.target.value)}/></label>}
+    {personas.length>0&&<label className="newChatPersona">{t('Your persona','Sua persona')}
+      <select value={persona} disabled={busy} onChange={event=>setPersona(event.target.value)}>
+        <option value="">{t('Default','Padrão')}{usual?' · '+usual.name:''}</option>
+        <option value="none">{t('No persona','Sem persona')}</option>
+        {personas.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>}
     {error&&<p role="alert" className="notice">{error}</p>}
     {shown?<ul className="newChatList" aria-label={t('Characters','Personagens')}>
       {characters?.length?shown.map(item=>row(item.id,item.name,item.description,item.avatar&&assetUrl(item.avatar),()=>item.id)):

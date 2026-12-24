@@ -206,6 +206,17 @@ test('requires paired CSRF-protected library and image writes and withholds priv
     const inspection=await (await request('inspect/'+play.branch,{headers})).text()
     expect(inspection).toContain('Knows the salt roads.')
     expect(inspection).not.toMatch(/PRIVATE_LOCAL|CREATOR_LOCAL|LORE_LOCAL|EXTENSION_LOCAL/)
+    // A new chat can say who plays, whatever the default is.
+    const post=(path:string,body:object)=>request(path,{method:'POST',headers,body:JSON.stringify(body)})
+    const person=async(name:string)=>(await (await post('personas',{fields:{name,description:name+' sells maps.',avatar:null,background:'',appearance:'',personality:'',privateNotes:''},tags:[]})).json() as {persona:{id:string}}).persona.id
+    const usual=await person('Usual'),other=await person('Other')
+    expect((await post('personas/default',{id:usual})).status).toBe(200)
+    const who=async(key:string,extra:object)=>{
+      const {branch}=await (await post('characters/play',{id:card.character.id,key,...extra})).json() as {branch:string}
+      return (await (await request('chats/'+branch,{headers})).json() as {persona?:{name:string}|null}).persona?.name
+    }
+    expect([await who('who-1',{}),await who('who-2',{persona:other}),await who('who-3',{persona:null})]).toEqual(['Usual','Other',undefined])
+    expect((await post('characters/play',{id:card.character.id,key:'who-4',persona:card.character.id})).ok).toBe(false)
     const deletion=await request('character-assets/remove',{method:'POST',headers,body:JSON.stringify(id)})
     expect(await deletion.json()).toEqual({code:'asset-in-use'})
   }finally{await host.close()}

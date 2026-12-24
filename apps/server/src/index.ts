@@ -30,12 +30,15 @@ export class Narrative {
   constructor(readonly repo:Repository, private clock:()=>number, private retainPartials=false,private autoRepair=()=>false,
     /** Which cards the owner allows to run their own regex rules. Nothing is allowed until the host says so. */
     readonly cardPermissions:{hasCard(key:string):boolean}={hasCard:()=>false}) {}
-  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection={}){
+  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
     const stored=receipt&&state.stories[receipt.result]
     const character=request.characterRevision?this.repo.readLibrary?.().characterRevisions[request.characterRevision]?.character:null
-    const resolution=resolvePersona(this.repo.readPersonas?.()??emptyPersonas(),{...selection,character:character??null})
+    const chosen=selection?.sessionOverride,people=this.repo.readPersonas?.()
+    ensure(stored||!chosen||people?.personas[chosen]&&!people.personas[chosen].archived,'invalid-persona-binding')
+    // `null` is a chat without a persona, whatever the default is.
+    const resolution=selection===null?{source:'none' as const,revision:null}:resolvePersona(this.repo.readPersonas?.()??emptyPersonas(),{...selection,character:character??null})
     // A retry must use the original binding even if the global head has changed meanwhile.
     const persona=stored?stored.persona:resolution.source!=='none'?resolution:request.sample?undefined:null
     const {sample,...command}=request

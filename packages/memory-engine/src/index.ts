@@ -21,9 +21,9 @@ export function publishEvidence(s: State, jobId: string, evidence: Omit<Evidence
   return job.status = 'published'
 }
 
-export {chapterRange,chapterRequest,typicalSummary,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine,type SummaryRange} from './writing.ts'
+export {chapterRange,chapterRequest,contentUnits,typicalSummary,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine,type SummaryRange} from './writing.ts'
 export {changedFacts,chooseFact,factRows,factSteps,joinLater,sameFacts,replayed,summaryOf,factsForReply,factsAt,factsRequest,publishFacts,readFactsReply,readReview,reviewFacts,reviewRequest,selectFacts,type FactRow,type FactStep} from './facts.ts'
 export {findPassages,type Passage} from './passages.ts'
-export {chapterParts,coveringSummaries,hiddenSources,publishSummary,reviseSummary,verbatimTurns} from './summaries.ts'
+export {chapterParts,coveringSummaries,hiddenSources,originalParts,publishSummary,reviseSummary,verbatimTurns} from './summaries.ts'
 export {normalizeShadow,shadowSignals} from './shadow.ts'
 export type {ShadowEvidence,ShadowKind,ShadowSource} from './shadow.ts'
