@@ -5,6 +5,8 @@ dialog.newChat{width:min(560px,94vw)}
 .newChatList button:hover:not(:disabled),.newChatList button:focus-visible{border-color:var(--gold)}
 .newChatList strong{color:#f3e6da;overflow-wrap:anywhere}
 .newChatList small{color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.newChatPersona{display:grid;gap:6px;margin:12px 0}
+.newChatPersona select{width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--edge);border-radius:12px;background:#191a20}
 .newChatFace{grid-row:span 2;width:44px;height:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#332a29;color:var(--gold)}
 .newChatFace img{width:100%;height:100%;object-fit:cover}
 .newChatOptions summary{cursor:pointer;padding:8px 0;color:var(--muted)}

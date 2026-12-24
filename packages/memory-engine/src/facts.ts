@@ -169,7 +169,7 @@ const factsInstruction='You keep the memory of a long roleplay story. The user m
   'promise: a promise, deal or debt still to be kept\n'+
   'threat: a danger, enemy plan or deadline still open\n'+
   'secret: something that some people know and others do not\n'+
-  'person: a lasting injury, a death, or someone held or missing\n'+
+  'person: who somebody besides the main characters is and whom they have met or recognized, a lasting injury, a death, or someone held or missing\n'+
   'bond: a lasting change between two people\n'+
   'Lines, with | between the fields:\n'+
   'KEEP | F-number\n'+
@@ -181,7 +181,7 @@ const factsInstruction='You keep the memory of a long roleplay story. The user m
   'First go through the listed facts in order and write one line for every one of them: KEEP when it is still true as written, CHANGE when any part of it is no longer true '+
   '(an object changed hands or place, a share or deadline changed, one more person learned a secret), END when it is over '+
   '(a promise kept, a debt paid, a danger passed, a damage repaired, a prisoner freed, a secret everybody concerned knows).\n'+
-  'CHANGE is only for the same matter. Anything else is NEW, also when it is about the same person.\n'+
+  'CHANGE is only for the same matter: its sentence must still be about what the title names. Anything else is NEW, also when it is about the same person.\n'+
   'Then add the NEW facts. Never write two facts about the same thing. If something changed more than once in the passage, give only how it ended. Each sentence must be understood alone, with names instead of pronouns.\n'+
   'Never list borrowed cups, meals, weather, jokes or what happened only once and has no effect. Say only what the passage says: never invent, guess or predict.\n\n'+
   'Keep the words SUMMARY, FACTS, KEEP, CHANGE, END, NEW and the kinds in English, never translated.'
@@ -277,6 +277,24 @@ const sameMatter=(a:StoryFact,b:StoryFact)=>fold(a.title)===fold(b.title)||a.kin
 function foreign(text:string,source:ReadonlySet<string>){
   return [...text.matchAll(/(?<=[^\s.!?…]\s+["“'(]?)\p{Lu}\p{L}{2,}|\p{N}{2,}/gu)].some(([word])=>stems(word).some(stem=>!source.has(stem)))
 }
+/**
+ * Whether a new text for a fact is about something else: it lost most of the title words that the old text had. Words of
+ * many facts, such as the name of a main character, count little.
+ */
+function strayed({title,text}:StoryFact,said:string,facts:readonly StoryFact[]){
+  const rows=facts.map(fact=>new Set(stems(fact.title+' '+fact.text))),before=new Set(stems(text)),after=new Set(stems(said))
+  const weight=(words:string[])=>words.reduce((sum,word)=>sum+Math.log((rows.length+1)/Math.max(1,rows.filter(row=>row.has(word)).length)),0)
+  // "Ari has it" names nothing else.
+  if(after.size<3)return false
+  const named=[...new Set(stems(title))].filter(word=>before.has(word))
+  return weight(named.filter(word=>after.has(word)))<weight(named)/2
+}
+/** A title for a text that came without one of its own: how it begins. */
+function openingWords(text:string){
+  const words=text.split(' ').slice(0,6)
+  while(words.length>1&&(words.join(' ').length>factTitleLimit||!stems(words.at(-1)!).length))words.pop()
+  return words.join(' ').replace(/[\p{P}\s]+$/u,'')
+}
 const fit=(title:string,text:string)=>!!title&&title.length<=factTitleLimit&&!!text&&text.length<=factTextLimit&&fold(text)!==fold(title)
 /** Whether two fields are a title and its text. Models repeat the title of a fact and leave out who knows it, although the format has the text and who knows it here. */
 const titled=(one:string,other:string)=>one.length<=factTitleLimit&&other.length>one.length&&
@@ -318,11 +336,13 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
       else row.push('')
     }
     if(row.length!==6||english&&(word==='CHANGE')!==!!old)continue
-    const [title,said]=[row[2]!,row[3]!],kind=old?.kind??kindOf(row[1]!)
+    const said=row[3]!,kind=old?.kind??kindOf(row[1]!)
+    // The title was copied, but another matter was written under it. Both stay, and a review can end the first.
+    const other=!!old&&likeness(row[2]!,old.title)>.5&&strayed(facts.get(old.id)!,said,all),title=other?openingWords(said):row[2]!
     if(!kind||!fit(title,said))continue
     const number=Number(/\d+/.exec(row[5]!)?.[0]??0)
     // The titles show what the model mixed up: another matter written over a fact, or a known matter written as a new one.
-    const same=old&&likeness(title,old.title)>.5?facts.get(old.id):
+    const same=old&&!other&&likeness(title,old.title)>.5?facts.get(old.id):
       [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1)
     const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:knowers(row[4]!),
       source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
@@ -347,7 +367,7 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
     if(row.length===3)facts.delete(old.id)
     else{
       const extra=row.length===6,moved=extra||titled(row[2]!,row[3]!),said=row[moved?3:2]!
-      if(fit(old.title,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!),source:last,
+      if(fit(old.title,said)&&!strayed(old,said,all))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!),source:last,
         ...(old.unsure||foreign(said,words)?{unsure:true as const}:{})})
     }
   }

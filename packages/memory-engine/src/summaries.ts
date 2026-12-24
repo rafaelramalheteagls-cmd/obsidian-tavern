@@ -67,6 +67,15 @@ export function chapterParts(state:State,chapter:RangeSummary):RangeSummary[]{
 }
 
 /**
+ * The summaries of messages under a chapter, also when it was made from other chapters. Joining these again loses less
+ * than joining a text that was already shortened.
+ */
+export function originalParts(state:State,row:RangeSummary):RangeSummary[]{
+  const parts=chapterParts(state,row)
+  return parts.length?parts.flatMap(part=>originalParts(state,part)):[row]
+}
+
+/**
  * Saves a summary while the branch still contains every message it covers. The chat may have moved on meanwhile,
  * unlike with `publishEvidence`, which belongs to one exact head.
  */

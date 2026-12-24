@@ -41,6 +41,27 @@ test('titles keep two matters apart and one matter together',()=>{
   expect(read('NEW | promise | debt to Marta | Ari owes Marta two coins. | all | 2',known)!.facts).toHaveLength(3)
 })
 
+test('another matter written under a copied title does not replace the fact',()=>{
+  // Both happened in a long story with a real model.
+  const known=[fact('a','Ilha da Ferradura','A Ilha da Ferradura fica a três horas de remo e tem uma vila nova.'),
+    fact('b','farol apagou junto com Caio','O farol apagou na mesma semana em que Caio sumiu.',{kind:'secret'}),
+    fact('c','caderno vermelho de Helena','Helena desenha as ilhas no caderno vermelho.'),
+    fact('d','ilha sem nome','A ilha sem nome não aparece em mapa nenhum e Caio procurou por ela.'),
+    fact('e','carta do farol','A carta lacrada só pode ser aberta dentro do farol.'),fact('f','moedas de Bento','Helena deve seis moedas a Bento.',{kind:'promise'})]
+  const change=(row:string)=>read('CHANGE | '+row+' | all | 2',known)!.facts!
+  const island=change('F1 | Ilha da Ferradura | O Andorinha chegou de remo ao norte da ilha sem nome antes do amanhecer.')
+  expect(island.slice(0,6)).toEqual(known)
+  expect(island[6]).toMatchObject({id:'n1',title:'O Andorinha chegou de remo',text:'O Andorinha chegou de remo ao norte da ilha sem nome antes do amanhecer.'})
+  expect(change('F2 | farol apagou junto com Caio | A luz do farol era uma conta de devedores.')).toHaveLength(7)
+  // The same matter in other words is still one fact.
+  for(const row of ['F3 | caderno vermelho de Helena | Helena arrancou as páginas do caderno e as prendeu na parede do poço.',
+    'F1 | Ilha da Ferradura | A Ferradura foi abandonada depois do vento grande.','F6 | moedas de Bento | Helena pagou as moedas, e as contas estão quites.'])
+    expect(change(row),row).toHaveLength(6)
+  const review=(row:string)=>readReview('CHANGE | '+row+' | all | proof: "o barco chegou de remo"',{known,all:known,summary:'De madrugada o barco chegou de remo à ilha.',last:'m9',position:()=>1})
+  expect(review('F1 | O barco chegou de remo ao norte da ilha sem nome.')).toEqual(known)
+  expect(review('F1 | O barco chegou de remo à Ilha da Ferradura.')[0]).toMatchObject({id:'a',source:'m9'})
+})
+
 test('translated words of the format still count, but a refusal never becomes memory',()=>{
   const options={known:[] as StoryFact[],all:[] as StoryFact[],sources:['m5'],source:story,cut:false,id:()=>'n1'}
   expect(readFactsReply('RESUMO:\nMira escondeu a chave.\n\nFATOS:\nNOVO | objeto | chave de cobre | A chave está no relógio. | todos | 1',options))

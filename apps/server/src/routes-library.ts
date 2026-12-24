@@ -32,7 +32,8 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
       const command=playCharacter.parse(req.body)
       const character=library.forPlay(command.id)
       return {branch:app.createSession(req.session().owner,{key:command.key,
-        title:command.title??character.fields.name,characterRevision:character.id,...(command.presetFree?{presetFree:true}:{})})}
+        title:command.title??character.fields.name,characterRevision:character.id,...(command.presetFree?{presetFree:true}:{})},
+        command.persona===null?null:{sessionOverride:command.persona??null})}
     })
   if(personas)routes
     .get('/personas',()=>personas.list())

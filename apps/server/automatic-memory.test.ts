@@ -6,7 +6,7 @@ import {MemoryRepository,SqliteRepository} from '@tavern/database'
 import {ensureUnfiled,nextConfiguration,type Mode,type RangeSummary,type Repository} from '@tavern/core'
 import {captureGateway,literalPreset} from '../../test/fixtures/compilation.ts'
 import type {StoryFact} from '@tavern/core'
-import {factsForReply,type FactRow} from '@tavern/memory-engine'
+import {factsForReply,originalParts,type FactRow} from '@tavern/memory-engine'
 import {compile} from '@tavern/prompt-engine'
 import {gatewaySettings,type PlanSettings} from './src/bound-planner.ts'
 import {generate} from './src/generation.ts'
@@ -201,6 +201,14 @@ test('a chapter stands for its summaries, and a branch that leaves it midway get
   expect(text(other)).toContain('First part.')
   expect(text(other)).not.toContain('Both parts as a chapter.')
   expect(text(other)).toContain('Letter 4.')
+})
+
+test('a chapter that is joined again starts from the first summaries',()=>{
+  const {repo,app,branch,ids,add}=setup()
+  add(0,4,'First part.');add(4,8,'Second part.');add(0,8,'A chapter.');add(8,12,'Third part.')
+  app.summarize(branch,{id:'longer',sources:ids.slice(0,12),text:'A longer chapter.',origin:'model'})
+  const state=repo.read(),row=(id:string)=>state.memories[id] as RangeSummary
+  expect(originalParts(state,row('longer')).map(part=>part.text)).toEqual(['First part.','Second part.','Third part.'])
 })
 
 test('regeneration respects shared visibility and an edit cannot restore a fact from the old path',()=>{

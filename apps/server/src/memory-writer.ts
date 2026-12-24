@@ -1,6 +1,6 @@
 import {ensure,fallback,summaryTextLimit,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
 import type {AutomaticMemoryStatus,MemoryFactSearch,MemorySummaryView} from '@tavern/contracts'
-import {changedFacts,chapterParts,chapterRange,chapterRequest,coveringSummaries,factsAt,factsRequest,factSteps,hiddenSources,joinLater,sameFacts,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,coveringSummaries,factsAt,factsRequest,factSteps,hiddenSources,originalParts,joinLater,sameFacts,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
@@ -369,10 +369,12 @@ export class MemoryWriter{
       .map(summary=>({summary,cost:summary.use==='never'?0:connection.counter.output(summary.text),chapter:chapterParts(state,summary).length>0}))
     if(rows.reduce((sum,row)=>sum+row.cost,0)<limit*chapterAt)return undefined
     const range=chapterRange(rows,limit*chapterTo,Math.min(requestTokens,Math.floor(requestSpace(connection)/2)))
-    const parts=range&&rows.slice(range.from,range.to)
+    const parts=range&&rows.slice(range.from,range.to),chunk=Math.min(requestTokens,Math.floor(requestSpace(connection)/2))
     if(!parts||this.useless.has(parts.map(row=>row.summary.id).join()))return undefined
+    const texts=parts.map(row=>row.summary.text),originals=parts.flatMap(row=>originalParts(state,row.summary)).map(row=>row.text)
+    const fits=originals.reduce((sum,text)=>sum+text.length+40,0)<=contentUnits&&originals.reduce((sum,text)=>sum+connection.counter.output(text),0)<=chunk
     return {parts:parts.map(row=>row.summary.id),cost:parts.reduce((sum,row)=>sum+row.cost,0),
-      sources:parts.flatMap(row=>row.summary.sources),messages:chapterRequest(parts.map(row=>row.summary.text),connection.systemRole)}
+      sources:parts.flatMap(row=>row.summary.sources),messages:chapterRequest(fits?originals:texts,connection.systemRole)}
   }
   private lines(history:Revision[]):StoryLine[]{
     const names=historicalSpeakers(this.app.repo,this.app.repo.read(),history)

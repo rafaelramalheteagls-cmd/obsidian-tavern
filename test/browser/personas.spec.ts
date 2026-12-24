@@ -122,6 +122,11 @@ test('personas manage defaults and revisions without changing an existing chroni
     await inspect('A winter courier','A navigator')
     await newChat('Northern ice')
     await inspect('A navigator familiar','A winter courier')
+    // One chat can have another persona, or none, without touching the default.
+    await startChat(page,'Reed road',{persona:'Mara Quill'})
+    await inspect('A cartographer recording','A navigator familiar')
+    await startChat(page,'Nobody home',{persona:'No persona'})
+    await inspect('Triple pay','A navigator familiar')
     await openWorkspaceNavigation(page)
     await route('Personas').click()
     await page.setViewportSize({width:390,height:844})
