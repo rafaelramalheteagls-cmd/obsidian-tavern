@@ -235,3 +235,49 @@ test('historical fixed-budget and settings-only provenance restores without rewr
     restored.write(state=>expect(state.attempts).toEqual(initial.attempts))
   }finally{restored.close()}
 })
+
+test('one press in a chat turns a lorebook on with its latest text, and off again',()=>{
+  const {studio,id,target,editor,plan,repo}=setup()
+  const use=(book:string,on:boolean)=>studio.use({session:id,expectedConfiguration:studio.chat({session:id}).configuration,book,on})
+  const book=editor.summary.id,row=(book:string)=>studio.chat({session:id}).books.find(item=>item.id===book)
+  expect(row(book)).toEqual({id:book,name:'Synthetic Harbor',count:4,on:true})
+  expect(use(book,false).books[0]).toMatchObject({on:false})
+  expect(studio.binding(target)).toMatchObject({pins:[]})
+  expect(studio.binding(target).runtime).toBeUndefined()
+  expect(plan('The harbor.').inspection.runtimeLore).toBeUndefined()
+
+  use(book,true)
+  expect(plan('The harbor.').inspection.messages.map(message=>message.content).join()).toContain('The harbor keeps a ledger of ships.')
+  // A second book joins the first, and settings made on the other screen stay.
+  const settings={...defaultLoreSettings,budget:{kind:'tokens' as const,tokens:900}}
+  studio.bind({...target,pins:studio.binding(target).pins,expectedRevision:studio.binding(target).revision,settings})
+  const second=studio.save({name:'Tides',entries:[{keys:['tide'],enabled:true,content:'Low tide at six.',order:1,position:'before-character'}]})
+  use(second.summary.id,true)
+  expect(studio.binding(target)).toMatchObject({runtime:true,settings,pins:[{book},{book:second.summary.id}]})
+  expect(plan('The tide.').inspection.messages.map(message=>message.content).join()).toContain('Low tide at six.')
+
+  // Pressing the same state again saves nothing, and an old screen cannot overwrite a newer choice.
+  const before=studio.binding(target).revision
+  use(book,true)
+  expect(studio.binding(target).revision).toBe(before)
+  use(book,false)
+  expect(()=>studio.use({session:id,expectedConfiguration:before,book,on:true})).toThrow('stale')
+  expect(()=>use(randomUUID(),true)).toThrow('unknown-lorebook')
+
+  // Pinned but never allowed is off, and turning on another book does not allow it.
+  const pins=[{book,revision:editor.revision}]
+  studio.bind({...target,pins,expectedRevision:studio.binding(target).revision})
+  expect(row(book)!.on).toBe(false)
+  use(second.summary.id,true)
+  expect(studio.binding(target).pins.map(item=>item.book)).toEqual([second.summary.id])
+
+  // An archived book can be turned off, not on. An edited one says so.
+  const head=(id:string)=>{const item=repo.readLorebooks().lorebooks[id]!;return {book:id,expectedRevision:item.revision,epoch:item.epoch}}
+  studio.archive({...head(book),archived:true})
+  expect(row(book)).toBeUndefined()
+  expect(()=>use(book,true)).toThrow('archived-lorebook')
+  studio.save({target:head(second.summary.id),name:'Tides',entries:[]})
+  expect(row(second.summary.id)).toMatchObject({on:true,older:true})
+  use(second.summary.id,false);use(second.summary.id,true)
+  expect(row(second.summary.id)).toEqual({id:second.summary.id,name:'Tides',count:0,on:true})
+})

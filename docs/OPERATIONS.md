@@ -146,6 +146,12 @@ A refused, cut or failed summary is not saved. The app shows a notice and tries 
 
 Importing a SillyTavern chat brings its note. Notes set to appear every few messages, or outside the chat, are placed inside the chat for every reply, and the import says so.
 
+## Lorebooks in a chat
+
+Open a chat, then **Session details → Lorebooks in this chat**, and check the books this chat uses. One press saves the choice and lets the AI get the entries whose keywords come up. The list also shows in Simple mode once you have a lorebook, and **Create, import or edit** opens the lorebook screen. A chat keeps the version of the book from when you turned it on; if you edit the book, the list says so, and turning it off and on takes the new version. Order, older versions and limits are in **Lorebooks → Bindings**.
+
+A lorebook bound to a character does not reach that character's chats yet.
+
 ## Lorebook filters
 
 In the lorebook editor, **Advanced activation → Who it applies to** limits an entry to some characters, character tags or personas. **Any of these** needs one match among the items with that rule, **Required** must always match, and **Excluded** leaves the entry out. Without a filter the entry works in every chat. The activation preview and the prompt inspector say when an entry was left out by its filter.
