@@ -17,8 +17,8 @@ const utf8=0x0800
 async function deflate(bytes:Uint8Array<ArrayBuffer>){
   return new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))
 }
-async function inflate(file:Blob,size:number){
-  const reader=file.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+async function inflate(packed:Uint8Array<ArrayBuffer>,size:number){
+  const reader=new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
   const out=new Uint8Array(size)
   let used=0
   while(true){
@@ -78,16 +78,21 @@ export class ZipWriter{
 }
 
 type Entry={method:number;crc:number;packed:number;size:number;offset:number}
+/** A file read piece by piece, for storage that cannot offer a Blob without loading everything. */
+export type FileSource={size:number;read(from:number,to:number):Promise<Uint8Array<ArrayBuffer>>}
+const sourceOf=(file:Blob|FileSource):FileSource=>file instanceof Blob?
+  {size:file.size,read:async(from,to)=>new Uint8Array(await file.slice(from,to).arrayBuffer())}:file
 export class ZipReader{
-  private constructor(private file:Blob,private entries:Map<string,Entry>){}
-  static async open(file:Blob){
-    const tail=new Uint8Array(await file.slice(Math.max(0,file.size-22-0xffff)).arrayBuffer()),view=new DataView(tail.buffer)
+  private constructor(private file:FileSource,private entries:Map<string,Entry>){}
+  static async open(input:Blob|FileSource){
+    const file=sourceOf(input)
+    const tail=await file.read(Math.max(0,file.size-22-0xffff),file.size),view=new DataView(tail.buffer)
     let end=tail.length-22
     while(end>=0&&view.getUint32(end,true)!==0x06054b50)end--
     if(end<0)throw Error('zip')
     const count=view.getUint16(end+10,true),size=view.getUint32(end+12,true),start=view.getUint32(end+16,true)
     if(start+size>file.size)throw Error('zip')
-    const bytes=new Uint8Array(await file.slice(start,start+size).arrayBuffer()),list=new DataView(bytes.buffer)
+    const bytes=await file.read(start,start+size),list=new DataView(bytes.buffer)
     const entries=new Map<string,Entry>()
     for(let index=0,at=0;index<count;index++){
       if(at+46>bytes.length||list.getUint32(at,true)!==0x02014b50)throw Error('zip')
@@ -103,11 +108,12 @@ export class ZipReader{
   async read(name:string,most:number){
     const entry=this.entries.get(name)
     if(!entry||entry.size>most||entry.packed>most+1024)throw Error('zip')
-    const head=new DataView(await this.file.slice(entry.offset,entry.offset+30).arrayBuffer())
+    const head=new DataView((await this.file.read(entry.offset,Math.min(this.file.size,entry.offset+30))).buffer)
     if(head.byteLength<30||head.getUint32(0,true)!==0x04034b50)throw Error('zip')
     const start=entry.offset+30+head.getUint16(26,true)+head.getUint16(28,true)
-    const body=this.file.slice(start,start+entry.packed)
-    const bytes=entry.method===0?new Uint8Array(await body.arrayBuffer()):entry.method===8?await inflate(body,entry.size):undefined
+    if(start+entry.packed>this.file.size)throw Error('zip')
+    const body=await this.file.read(start,start+entry.packed)
+    const bytes=entry.method===0?body:entry.method===8?await inflate(body,entry.size):undefined
     if(!bytes||bytes.length!==entry.size||crc32(bytes)!==entry.crc)throw Error('zip')
     return bytes
   }

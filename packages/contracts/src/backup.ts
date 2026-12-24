@@ -32,8 +32,8 @@ export type RestoreStart={ticket:string;images:string[]}
 export const automaticCopyName=/^obsidian-tavern-(auto|before-restore)-(\d{4}-\d\d-\d\d)-(\d{6})-([a-f0-9]{8})\.zip$/
 export const automaticBackupSettings=z.strictObject({
   enabled:z.boolean(),
-  /** An absolute folder path, or null for the usual place. */
-  folder:z.string().trim().min(1).max(1000).refine(path=>!path.includes('\0')).nullable()
+  /** An absolute path, on Android the folder the system screen returned, or null for the usual place. */
+  folder:z.string().trim().min(1).max(2000).refine(path=>!path.includes('\0')).nullable()
 })
 export type AutomaticBackupSettings=z.infer<typeof automaticBackupSettings>
 export const automaticCopyRestore=z.strictObject({name:z.string().regex(automaticCopyName)})
@@ -41,6 +41,8 @@ export type AutomaticCopy={name:string;kind:'auto'|'before-restore';bytes:number
   /** Null when the file can no longer be read. */
   manifest:Pick<BackupManifest,'created'|'counts'>|null}
 export type AutomaticBackupStatus={enabled:boolean;folder:string;usualFolder:string
+  /** Set where the owner picks the folder on a system screen; `name` is null for copies kept inside the app. */
+  picked?:{name:string|null}
   /** Newest first. */
   copies:AutomaticCopy[]
   /** Set while the last attempt failed. `long` means it has been failing with no copy for a week. */

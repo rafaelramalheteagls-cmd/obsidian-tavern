@@ -11,7 +11,7 @@ export * from './inspector.ts'
 export * from './migration.ts'
 export * from './backup.ts'
 export * from './backup-file.ts'
-export {ZipReader,ZipWriter} from './zip.ts'
+export {ZipReader,ZipWriter,type FileSource} from './zip.ts'
 export * from './chat-search.ts'
 export * from './providers.ts'
 

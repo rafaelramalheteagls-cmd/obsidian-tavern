@@ -42,7 +42,6 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 
 ## Later — Platform
 - Automatic updates for the Windows app (pairs with Now 7).
-- Automatic backups on Android. (Done on Windows, with one-file backup and restore on both.)
 - Sync between phone and PC libraries.
 - Extensions only if sandboxed and explicitly permitted.
 - Creator tools, Laboratory integration and release.
@@ -51,7 +50,7 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 
 ## Done recently
 - **Chats:** group chats (#114), deleting chats (#118), author's note (#112), message search and chat export (#111).
-- **Library:** backup, restore and deletion of characters, personas, lorebooks and presets (#109); lorebook filters and author's-note positions (#113).
+- **Library:** automatic copies on Windows and Android, backup, restore and deletion of characters, personas, lorebooks and presets (#109); lorebook filters and author's-note positions (#113).
 - **SillyTavern migration:** chat presets with their regex rules and the global ones (#124). Regex rules that change the prompt now run (#127). One lasting permission (#128) covers a preset's display rules, HTML and CSS. Card instructions replace the preset's Main Prompt and Post-History Instructions where allowed, example dialogue is sent in blocks, and regex rules inside a card run once allowed.
 - **First use:** Simple and Advanced modes (#99, #100), connection wizard (#101), starter characters (#102, #107), character from a description (#103), plainer names (#104).
 - **Default preset:** the Obsidian preset comes with the app as the preset of new chats (#130), and its replies show the preset's own cards, as in SillyTavern, once its display is allowed (#133). Chats with a preset drop their oldest turns from the prompt when the context is full, and new connections start with 32,000 tokens of context and 8,192 for the reply.

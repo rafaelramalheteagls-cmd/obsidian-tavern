@@ -28,7 +28,7 @@ export function BackupPanel({t,language,hidden}:{t:Translator;language:string;hi
       'backup-version':t('This backup comes from a newer version of the app. Update the app and try again.','Este backup é de uma versão mais nova do app. Atualize o app e tente de novo.'),
       'backup-damaged':t('This backup is incomplete or damaged. Nothing was changed.','Este backup está incompleto ou danificado. Nada foi alterado.'),
       'session-busy':t('Wait for the current reply to finish and try again. Nothing was changed.','Espere a resposta atual terminar e tente de novo. Nada foi alterado.'),
-      'backup-folder':t('This folder cannot be used. Choose a folder on this computer, with its full path, such as D:\\Backups.','Esta pasta não pode ser usada. Escolha uma pasta deste computador, com o caminho completo, como D:\\Backups.'),
+      'backup-folder':automatic?.picked?t('This folder cannot be used. Choose another one.','Esta pasta não pode ser usada. Escolha outra.'):t('This folder cannot be used. Choose a folder on this computer, with its full path, such as D:\\Backups.','Esta pasta não pode ser usada. Escolha uma pasta deste computador, com o caminho completo, como D:\\Backups.'),
       'backup-copy':t('What is here now could not be copied first, so nothing was changed. Check the folder of the automatic copies.','Não foi possível copiar antes o que está aqui, então nada foi alterado. Confira a pasta das cópias automáticas.'),
       'zip-size':t('The library is too large for one backup file.','A biblioteca é grande demais para um arquivo de backup.')
     } as Record<string,string>)[code]
@@ -67,6 +67,12 @@ export function BackupPanel({t,language,hidden}:{t:Translator;language:string;hi
   const configure=(change:Partial<AutomaticBackupSettings>)=>{
     const {enabled,folder,usualFolder}=automatic!
     return ask('backup/automatic',{enabled,folder:folder===usualFolder?null:folder,...change},()=>t('Saved.','Salvo.'))
+  }
+  async function pickFolder(){
+    try{
+      const folder=await globalThis.tavernPickFolder?.()
+      if(folder)await configure({folder})
+    }catch{setError(t('This folder cannot be used. Choose another one.','Esta pasta não pode ser usada. Escolha outra.'))}
   }
   const copyNow=()=>ask('backup/automatic/run',{},status=>status.copies.length?t('The copies are up to date.','As cópias estão em dia.'):
     t('There is nothing to copy yet.','Ainda não há nada para copiar.'),t('The copy could not be made. Check the folder and the free space.','Não foi possível fazer a cópia. Confira a pasta e o espaço livre.'))
@@ -130,7 +136,17 @@ export function BackupPanel({t,language,hidden}:{t:Translator;language:string;hi
         'Só com o app aberto e quando algo mudou. Ficam os últimos 7 dias com cópia e uma de cada uma das 4 semanas anteriores; as mais antigas são apagadas. Conversas apagadas continuam nas cópias até elas saírem.')}</p>
       {automatic.problem&&<p role="alert">{automatic.problem.code==='folder'?t('The last copy failed: the folder cannot be used.','A última cópia falhou: não foi possível usar a pasta.'):
         t('The last copy failed: the file could not be written. Check the free space.','A última cópia falhou: não foi possível gravar o arquivo. Confira o espaço livre.')}</p>}
-      <form className="copyFolder" onSubmit={event=>{
+      {automatic.picked?<div className="copyFolder">
+        <p><strong>{t('Folder','Pasta')}:</strong> {automatic.picked.name===null?t('inside the app','dentro do app'):automatic.picked.name||t('the one you chose','a que você escolheu')}</p>
+        <p>{automatic.picked.name===null?t('Uninstalling the app also deletes these copies. Choose a folder of the phone to keep them apart; those already made move there.',
+          'Desinstalar o app também apaga estas cópias. Escolha uma pasta do celular para guardá-las à parte; as já feitas vão para lá.'):
+          t('The app can only use this folder. If another app syncs it, the copies go to the cloud too.','O app só tem acesso a esta pasta. Se outro app sincronizar a pasta, as cópias também vão para a nuvem.')}</p>
+        <div className="backupActions">
+          <button type="button" className={automatic.picked.name===null?'primary':'outline'} disabled={working} onClick={()=>void pickFolder()}>
+            {automatic.picked.name===null?t('Choose a folder…','Escolher uma pasta…'):t('Choose another folder…','Escolher outra pasta…')}</button>
+          {automatic.picked.name!==null&&<button type="button" className="outline" disabled={working} onClick={()=>void configure({folder:null})}>{t('Keep inside the app','Guardar dentro do app')}</button>}
+        </div>
+      </div>:<form className="copyFolder" onSubmit={event=>{
         event.preventDefault()
         const value=(folder??automatic.folder).trim()
         void configure({folder:value&&value!==automatic.usualFolder?value:null}).then(done=>{if(done)setFolder(undefined)})
@@ -143,7 +159,7 @@ export function BackupPanel({t,language,hidden}:{t:Translator;language:string;hi
           <div className="backupActions"><button className="primary" disabled={working}>{t('Use this folder','Usar esta pasta')}</button>
             <button type="button" className="outline" disabled={working} onClick={()=>setFolder(undefined)}>{t('Cancel','Cancelar')}</button></div>
         </>}
-      </form>
+      </form>}
       <div className="backupActions"><button type="button" className="outline" disabled={working} onClick={()=>void copyNow()}>{t('Copy now','Copiar agora')}</button></div>
       {busy&&<p role="status">{t('Working…','Trabalhando…')}</p>}
       {saved&&<p role="status">{saved}</p>}

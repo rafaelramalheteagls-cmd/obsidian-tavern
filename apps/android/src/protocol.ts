@@ -14,6 +14,7 @@ export type HostAnswer={kind:'ready'}|{kind:'failed';reason:string}
 
 // Native plugin calls the worker asks the page to make (Capacitor plugins live on the page).
 export type NativeMethod='seal'|'open'|'resolve'|'request'|'cancel'
+  |'copiesCheck'|'copiesKeep'|'copiesList'|'copiesBegin'|'copiesWrite'|'copiesEnd'|'copiesRead'|'copiesRemove'
 /** Streamed provider response events from the native plugin, keyed by request id. */
 export type NativeHttpEvent={id:string}&({kind:'head';status:number;retryAfter?:string}|{kind:'chunk';data:string}|{kind:'end'}
   |{kind:'error';code:string;headed:boolean})

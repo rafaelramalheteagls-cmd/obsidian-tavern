@@ -51,6 +51,7 @@ import javax.net.ssl.SSLSocketFactory;
  *   verified for the original host name, no redirects, and the body streamed to JS as it arrives.
  *   HttpsExchange speaks HTTP/1.1 directly on an SSLSocket: HttpURLConnection sends no SNI when given an IP address.
  * - saveOpen/saveWrite/saveClose: writes a file the owner exports to the place they pick on the system screen.
+ * - copies*: automatic copies of the library, in the app's own files or in a folder the owner picked (CopyFolder).
  * - A foreground service runs while any request is open, so Samsung's app freezer does not stop a reply.
  */
 @CapacitorPlugin(name = "TavernNative")
@@ -263,6 +264,101 @@ public class TavernNativePlugin extends Plugin {
         saving = null;
         savingTo = null;
         return closed;
+    }
+
+    // ---------- Automatic copies ----------
+
+    private CopyFolder copies;
+
+    private synchronized CopyFolder copies() {
+        if (copies == null) copies = new CopyFolder(getContext(), new java.io.File(getContext().getFilesDir(), "copies"));
+        return copies;
+    }
+
+    private interface CopyWork { JSObject run(CopyFolder copies) throws Exception; }
+
+    private synchronized void copies(PluginCall call, CopyWork work) {
+        try { call.resolve(work.run(copies())); }
+        catch (Exception e) { call.reject("copies"); }
+    }
+
+    /** Opens the system screen; the app keeps access to the picked folder and to nothing else. */
+    @PluginMethod
+    public void copiesPick(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(call, intent, "copiesPicked"); }
+        catch (Exception e) { call.reject("copies"); }
+    }
+
+    @ActivityCallback
+    private void copiesPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null) { call.resolve(new JSObject()); return; }
+        copies(call, folder -> {
+            folder.take(uri);
+            JSObject reply = new JSObject();
+            reply.put("folder", uri.toString());
+            return reply;
+        });
+    }
+
+    @PluginMethod
+    public void copiesCheck(PluginCall call) {
+        copies(call, folder -> { folder.check(call.getString("folder")); return new JSObject(); });
+    }
+
+    @PluginMethod
+    public void copiesKeep(PluginCall call) {
+        copies(call, folder -> { folder.keepOnly(call.getString("folder")); return new JSObject(); });
+    }
+
+    @PluginMethod
+    public void copiesList(PluginCall call) {
+        copies(call, folder -> {
+            JSArray files = new JSArray();
+            for (CopyFolder.Entry entry : folder.list(call.getString("folder"))) {
+                JSObject file = new JSObject();
+                file.put("name", entry.name);
+                file.put("bytes", entry.bytes);
+                files.put(file);
+            }
+            JSObject reply = new JSObject();
+            reply.put("files", files);
+            return reply;
+        });
+    }
+
+    @PluginMethod
+    public void copiesBegin(PluginCall call) {
+        copies(call, folder -> { folder.begin(call.getString("folder"), call.getString("name")); return new JSObject(); });
+    }
+
+    @PluginMethod
+    public void copiesWrite(PluginCall call) {
+        copies(call, folder -> { folder.write(Base64.decode(call.getString("data"), Base64.NO_WRAP)); return new JSObject(); });
+    }
+
+    /** `step` is "written" (closed, ready to be read back), "keep" (gets its name) or "drop". */
+    @PluginMethod
+    public void copiesEnd(PluginCall call) {
+        copies(call, folder -> { folder.end(call.getString("step")); return new JSObject(); });
+    }
+
+    @PluginMethod
+    public void copiesRead(PluginCall call) {
+        copies(call, folder -> {
+            byte[] data = folder.read(call.getString("folder"), call.getString("name"), call.getData().getLong("at"), call.getInt("length", 0));
+            JSObject reply = new JSObject();
+            reply.put("data", Base64.encodeToString(data, Base64.NO_WRAP));
+            return reply;
+        });
+    }
+
+    @PluginMethod
+    public void copiesRemove(PluginCall call) {
+        copies(call, folder -> { folder.remove(call.getString("folder"), call.getString("name")); return new JSObject(); });
     }
 
     // ---------- Foreground service while requests are open ----------
