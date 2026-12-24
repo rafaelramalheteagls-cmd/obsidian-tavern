@@ -18,6 +18,7 @@ export function QuickConnectionPicker({
   t,
   demoLabel,
   boundModel,
+  chatTokens,
   onSelect,
   onModel,
   onManage,
@@ -37,6 +38,8 @@ export function QuickConnectionPicker({
   onSelect: (id: string) => Promise<void> | void
   /** The chat has a model profile of its own, which fits one model only. */
   boundModel: boolean
+  /** What the chat sends with each reply, when it is known. */
+  chatTokens: number | undefined
   onModel: (model: string) => void
   onManage: () => void
   onClose: () => void
@@ -98,7 +101,7 @@ export function QuickConnectionPicker({
     {error && <p role="alert" className="notice">{error}</p>}
     {refresh && <div className="quickPickerRecovery">{refresh}</div>}
     {activeProfile && selectionKnown && <ModelChoices profile={activeProfile} query={query} connected={connected}
-      busy={selecting} disabled={!verified} t={t} onChoose={onModel}/>}
+      busy={selecting} disabled={!verified} chatTokens={chatTokens} t={t} onChoose={onModel}/>}
     {activeProfile && boundModel && <p className="quickPickerNote">{t(
       'This chat has a model profile of its own. With another model, choose a matching profile in Model Profiles.',
       'Esta conversa tem um perfil de modelo próprio. Com outro modelo, escolha um perfil compatível em Perfis de modelo.'

@@ -1611,6 +1611,7 @@ function App(){
         selectionKnown={connectionSync!=='unverified'}
         t={tr}
         demoLabel={offlineName}
+        chatTokens={budgetSummary?.input}
         boundModel={!!view?.model?.profile}
         onSelect={id=>{void selectConnection(id,true)}}
         onModel={model=>{void changeModel(model)}}

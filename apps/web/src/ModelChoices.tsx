@@ -1,15 +1,15 @@
 import {useEffect,useId,useMemo,useState} from 'react'
 import {isPriced,keyShapedModelId,modelIdPattern,sortModels,type ModelOffer} from '@tavern/contracts'
 import {Icon} from './icons.tsx'
-import {canList,listed,listKey,offersOf,priceOf,savedOrder} from './model-offers.ts'
+import {canList,listed,listKey,offersOf,costLabel,savedOrder,usualChat} from './model-offers.ts'
 import type {SavedConnection} from './connection-settings.ts'
 import type {Translator} from './workspace.tsx'
 
 type Found={key:string;offers:ModelOffer[]}|{key:string;problem:string}
 
 /** The models of the connection in use. Choosing one saves it in that connection. */
-export function ModelChoices({profile,query,connected,busy,disabled,t,onChoose}:{
-  profile:SavedConnection;query:string;connected:boolean;busy:boolean;disabled:boolean;t:Translator;onChoose:(model:string)=>void
+export function ModelChoices({profile,query,connected,busy,disabled,chatTokens,t,onChoose}:{
+  profile:SavedConnection;chatTokens:number|undefined;query:string;connected:boolean;busy:boolean;disabled:boolean;t:Translator;onChoose:(model:string)=>void
 }){
   const title=useId()
   const [found,setFound]=useState<Found>()
@@ -59,11 +59,13 @@ export function ModelChoices({profile,query,connected,busy,disabled,t,onChoose}:
       !available?t('This connection does not list its models. Type a model ID in the search box.','Esta conexão não lista os modelos. Digite o ID de um modelo na busca.'):
       offers?words.length?t(shown.length+' of '+offers.length+' models',shown.length+' de '+offers.length+' modelos'):
         t(offers.length+' models',offers.length+' modelos'):''}</p>
-    {shown.some(isPriced)&&<p className="modelChoicesStatus">{t('US$ per million tokens, input / output.','US$ por milhão de tokens, entrada / saída.')}</p>}
+    {shown.some(isPriced)&&<p className="modelChoicesStatus">{chatTokens?
+      t('Approximate cost of 100 replies in this chat.','Custo aproximado de 100 respostas nesta conversa.'):
+      t('Approximate cost of 100 replies in a chat of average size.','Custo aproximado de 100 respostas em uma conversa de tamanho médio.')}</p>}
     {available&&!wanted&&!own&&!busy&&<button type="button" className="outline" onClick={()=>ask(n=>n+1)}>{t('Load models','Carregar modelos')}</button>}
     {(shown.length>0||custom)&&<ul>
       {shown.map(offer=>{
-        const price=priceOf(offer,t)
+        const price=costLabel(offer,chatTokens||usualChat.input,t)
         return <li key={offer.id}><button type="button" aria-pressed={offer.id===profile.model} disabled={disabled} onClick={()=>onChoose(offer.id)}>
           <span>{offer.id}</span>{price&&<small>{price}</small>}</button></li>
       })}

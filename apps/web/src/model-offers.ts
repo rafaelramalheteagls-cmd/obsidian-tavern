@@ -14,6 +14,19 @@ export function priceOf(offer:ModelOffer,t:(en:string,pt:string)=>string){
   return money(offer.input!)+' / '+money(offer.output!)
 }
 
+/** What a chat sends and gets back per reply, when its own size is not known. */
+export const usualChat={input:16000,output:1000}
+/** Roughly what 100 replies cost in US$ for a chat that sends `input` tokens each time. Undefined without a price. */
+export const hundredReplies=(offer:ModelOffer,input:number)=>isPriced(offer)?
+  (offer.input!*input+offer.output!*usualChat.output)*100/1e6:undefined
+export function costLabel(offer:ModelOffer,input:number,t:(en:string,pt:string)=>string){
+  const cost=hundredReplies(offer,input)
+  if(cost===undefined)return ''
+  if(cost===0)return t('free','grátis')
+  if(cost<.01)return t('under US$ 0.01','menos de US$ 0,01')
+  return '≈ US$ '+cost.toLocaleString(t('en-US','pt-BR'),{minimumFractionDigits:2,maximumFractionDigits:2})
+}
+
 /** Asks the provider of a saved connection which models it serves. It writes nothing and generates nothing. */
 export async function fetchOffers(id:string){
   const {key,revision}=await api<Pick<Review,'key'|'revision'>>('live/models/review',id)
