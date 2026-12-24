@@ -1323,7 +1323,7 @@ function App(){
       key={route+destinationKey} home={route==='home'} toolbar={<>{navigationControls}{viewControls}</>} t={tr} language={language} catalog={catalog}
       campaignId={route==='home'?undefined:campaignId} setCampaign={openCampaign} onResume={(id,branch)=>void resumeSession(id,branch)}
       current={current?{title:current.title,messages:messages.length}:undefined} onQuickResume={backToChat}
-      onQuickNew={openNew} onDeleted={chatDeleted} dirtyChanged={dirtyChanged} canLeave={canLeaveLibrary}/>:
+      onQuickNew={openNew} onDeleted={chatDeleted} onBackup={()=>showSettings('backup')} dirtyChanged={dirtyChanged} canLeave={canLeaveLibrary}/>:
     !view?<EmptyChat t={tr} toolbar={navigationControls} controls={viewControls} connected={!unconnected} busy={preparing||locked}
       message={message&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard} onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
       onCharacter={openNew} onExample={()=>void openExample()} onConnect={connectAI}/>:

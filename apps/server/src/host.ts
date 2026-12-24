@@ -30,7 +30,7 @@ import {PersonaService} from './personas.ts'
 import {CharacterLibraryService} from './characters.ts'
 import {CharacterAssets} from './character-assets.ts'
 import { Profiles } from './profiles.ts'
-import type { CredentialVault,DocumentStore,GrantStore,IndexFiles,RegexSandbox } from './platform.ts'
+import type { BackupFolder,CredentialVault,DocumentStore,GrantStore,IndexFiles,RegexSandbox } from './platform.ts'
 import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
 import {ShadowMemory} from './memory-shadow.ts'
@@ -42,6 +42,7 @@ import {exportChat} from './chat-export.ts'
 import {searchMessages} from './message-search.ts'
 import {errorReply} from './http-errors.ts'
 import {LibraryBackup,hasBackup} from './backup.ts'
+import {AutomaticBackups} from './automatic-backup.ts'
 import {canRemove,removeChat,removeFromLibrary} from './removal.ts'
 import {engineRoutes} from './routes-engine.ts'
 import {libraryRoutes} from './routes-library.ts'
@@ -67,6 +68,8 @@ export type HostPlatform={
   regex:RegexSandbox
   assets?:CharacterAssets|undefined
   indexes?:IndexFiles|undefined
+  /** Without it the app makes no copies by itself. */
+  backups?:BackupFolder|undefined
   /** zlib inflate for compressed PNG card chunks; without it those chunks are not read. */
   inflate?:((bytes:Uint8Array,limit:number)=>Uint8Array)|undefined
   /** Asynchronous zlib inflate, for hosts without a synchronous one (Android); bounded by `limit`. */
@@ -267,6 +270,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       return {removed:true}
     })
   }
+  let automatic:AutomaticBackups|undefined
   if(documents&&assets&&hasBackup(repo)){
     const backup=new LibraryBackup(repo,documents,assets)
     routes.post('/backup/start',async()=>backup.start())
@@ -275,11 +279,17 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     routes.post('/backup/restore/start',{bodyLimit:8*1024*1024},async req=>backup.begin(req.body))
     routes.post('/backup/restore/part',{bodyLimit:backupPartLimit,binary:true},async req=>{backup.receive(bytes(req.body));return {received:true}})
     routes.post('/backup/restore/cancel',async req=>{backup.cancel(req.body);return {closed:true}})
-    routes.post('/backup/restore/commit',async req=>{
+    const working=()=>!!(active.size||checkingConnection||drafts?.busy||grammar?.busy)
+    if(platform.backups)automatic=new AutomaticBackups(backup,id=>assets.read(id),platform.backups,documents,working)
+    async function commit(ticket:unknown){
       // A reply in progress would be saved into a library that no longer has its chat.
-      ensure(!active.size&&!checkingConnection&&!drafts?.busy&&!grammar?.busy,'session-busy')
+      ensure(!working(),'session-busy')
       memoryWriter?.close()
-      const {counts,workspace:restored}=backup.commit(req.body)
+      const replace=()=>{
+        ensure(!working(),'session-busy')
+        return backup.commit(ticket)
+      }
+      const {counts,workspace:restored}=automatic?await automatic.beforeRestore(replace):replace()
       recover(repo)
       // The interface settings come along, but the welcome guide does not start again.
       if(restored&&workspacePath)saveWorkspace(workspacePath,{...restored,welcome:'done'})
@@ -291,7 +301,20 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       for(const session of sessions){session.display.close();Object.assign(session,pairing())}
       for(const owner of new Set([...sessions].map(session=>session.owner)))adoptPending(owner)
       return {counts}
-    })
+    }
+    routes.post('/backup/restore/commit',async req=>commit(req.body))
+    routes.get('/backup/automatic',async()=>await automatic?.status()??null)
+    if(automatic){
+      const copies=automatic
+      routes.post('/backup/automatic',async req=>copies.configure(req.body))
+      routes.post('/backup/automatic/run',async()=>copies.copyNow())
+      routes.post('/backup/automatic/restore',async req=>{
+        ensure(!working(),'session-busy')
+        const ticket=await copies.stage(req.body)
+        try{return await commit(ticket)}catch(error){backup.cancel(ticket);throw error}
+      })
+      copies.start()
+    }
   }
   routes.get('/chronicles',async()=>chronicles.list())
   routes.post('/campaigns',async req=>chronicles.campaign(req.body))
@@ -781,6 +804,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       translations?.close()
       for(const {controller} of active.values()) controller.abort()
       for(const s of sessions)s.display.close()
+      await automatic?.close()
       await drain?.()
       lastPlans.clear()
       sessions.clear()

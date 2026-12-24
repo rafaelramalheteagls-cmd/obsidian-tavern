@@ -1,5 +1,5 @@
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react'
-import type {CampaignCard,Catalog,Chronicles,SessionCard,SessionVersion} from '@tavern/contracts'
+import type {AutomaticBackupStatus,CampaignCard,Catalog,Chronicles,SessionCard,SessionVersion} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
 import {campaignTitle} from './campaign-title.ts'
@@ -13,13 +13,20 @@ type CampaignDraft={title:string;description:string;cover:string|null;character:
 type SessionDraft={title:string;campaign:string;characterRevision:string;personaRevision:string;provider:string;opening:string;presetFree?:boolean}
 type Editor={type:'campaign';id?:string}|{type:'session';session?:SessionCard}
 
-export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,setCampaign,onResume,current,onQuickResume,onQuickNew,onDeleted,dirtyChanged,canLeave}:{
+export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,setCampaign,onResume,current,onQuickResume,onQuickNew,onDeleted,onBackup,dirtyChanged,canLeave}:{
   home?:boolean;toolbar:ReactNode;t:Translator;language:string;catalog:Catalog
   campaignId?:string|undefined;setCampaign:(id?:string)=>void;onResume:(id:string,branch:string)=>void
-  current?:{title:string;messages:number}|undefined;onQuickResume:()=>void;onQuickNew:()=>void;onDeleted:(session:string)=>Promise<void>
+  current?:{title:string;messages:number}|undefined;onQuickResume:()=>void;onQuickNew:()=>void;onDeleted:(session:string)=>Promise<void>;onBackup:()=>void
   dirtyChanged:(dirty:boolean)=>void;canLeave:()=>boolean
 }){
   const [data,setData]=useState(empty)
+  const [copiesFailing,setCopiesFailing]=useState(false)
+  useEffect(()=>{
+    if(!home)return
+    let open=true
+    api<AutomaticBackupStatus|null>('backup/automatic').then(status=>{if(open)setCopiesFailing(status?.problem?.long===true)}).catch(()=>{/* Shown in Settings. */})
+    return ()=>{open=false}
+  },[home])
   const [editing,setEditing]=useState<Editor>()
   const [campaignDraft,setCampaignDraft]=useState<CampaignDraft>({
     title:'',description:'',cover:null,character:'',defaultCharacterRevision:'',defaultPersonaRevision:''
@@ -158,6 +165,8 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
     <div className="characterScroll">
       {error&&<p className="notice" role="alert">{error}</p>}
       {notice&&<p className="notice" role="status">{notice}</p>}
+      {copiesFailing&&<div className="notice" role="status">{t('No automatic copy of your chats was made for a week.','Há uma semana não é feita uma cópia automática das suas conversas.')}
+        <button onClick={onBackup}>{t('See why','Ver o motivo')}</button></div>}
       {home?<><section className="scene"><div><h2>Obsidian Tavern</h2><p>{t('Return to your current chat or pick a campaign.','Volte à conversa atual ou escolha uma campanha.')}</p></div></section>
         {current&&<section className="homeChronicle"><h2>{t('Current chat','Conversa atual')}</h2>
           <p>{current.title}</p><p className="count">{current.messages} {current.messages===1?t('message','mensagem'):t('messages','mensagens')}</p>

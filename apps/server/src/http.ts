@@ -10,7 +10,7 @@ import { CharacterAssets } from './character-assets.ts'
 import { DesktopVault } from './desktop-vault.ts'
 import { DesktopGrantStore } from './desktop-grant-store.ts'
 import { nodeTransport } from '@tavern/provider-gateway/node'
-import type { AssetFiles,CredentialVault,DocumentStore,GrantStore,ImageCodec,IndexFiles,RegexSandbox } from './platform.ts'
+import type { AssetFiles,BackupFolder,CredentialVault,DocumentStore,GrantStore,ImageCodec,IndexFiles,RegexSandbox } from './platform.ts'
 import { desktopAssets } from './desktop-asset-files.ts'
 import { sharpCodec } from './sharp-codec.ts'
 import { DesktopIndexFiles } from './desktop-index-files.ts'
@@ -27,14 +27,14 @@ import {randomHex} from './web.ts'
 const secret = ()=>randomHex(24)
 const sessionMs=12*3600000
 export async function openLocal(repo:Repository, gateway:Gateway = new FakeGateway(), serveAssets=true, dataRoot?:string, onPaired?:()=>void,
-  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;bundledPreset?:string|undefined;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport;regex?:RegexSandbox;images?:ImageCodec;indexes?:IndexFiles;assets?:AssetFiles}={}) {
+  tokenizers:readonly LocalTokenizer[]=[],options:{welcome?:boolean;backups?:BackupFolder|undefined;bundledPreset?:string|undefined;vault?:CredentialVault;grants?:GrantStore;documents?:DocumentStore;transport?:HttpTransport;regex?:RegexSandbox;images?:ImageCodec;indexes?:IndexFiles;assets?:AssetFiles}={}) {
   // Windows defaults; tests pass their own adapters.
   const documents=options.documents??(dataRoot?new DesktopDocuments(dataRoot):undefined)
   const vault=options.vault??(dataRoot?new DesktopVault(dataRoot):undefined)
   const grants=options.grants??(dataRoot?new DesktopGrantStore(dataRoot):undefined)
   const assets=options.assets?new CharacterAssets(options.assets,options.images??sharpCodec):dataRoot?desktopAssets(dataRoot,options.images):undefined
   const indexes=options.indexes??(dataRoot?new DesktopIndexFiles(dataRoot):undefined)
-  const host=createHost(repo,{root:dataRoot,documents,vault,grants,assets,indexes,inflate:nodeInflate,
+  const host=createHost(repo,{root:dataRoot,documents,vault,grants,assets,indexes,backups:options.backups,inflate:nodeInflate,
     transport:options.transport??nodeTransport,regex:options.regex??nodeRegexSandbox},
     {gateway,tokenizers,welcome:options.welcome===true,bundledPreset:options.bundledPreset})
   const server = Fastify({logger:false,bodyLimit:48*1024,requestTimeout:15000})

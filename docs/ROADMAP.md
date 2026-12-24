@@ -42,7 +42,7 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 
 ## Later — Platform
 - Automatic updates for the Windows app (pairs with Now 7).
-- Automatic backups. (One-file backup and restore is done on Windows and Android.)
+- Automatic backups on Android. (Done on Windows, with one-file backup and restore on both.)
 - Sync between phone and PC libraries.
 - Extensions only if sandboxed and explicitly permitted.
 - Creator tools, Laboratory integration and release.
