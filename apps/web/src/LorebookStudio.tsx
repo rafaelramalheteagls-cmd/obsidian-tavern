@@ -9,7 +9,9 @@ import type {Translator} from './workspace.tsx'
 import './lorebook-studio.css'
 import {LoreSimulator} from './LoreSimulator.tsx'
 
-type Props={t:Translator;toolbar:ReactNode;canLeave:()=>boolean;dirtyChanged:(dirty:boolean)=>void;sessionSaved:(id:string)=>Promise<void>}
+type Props={t:Translator;toolbar:ReactNode;canLeave:()=>boolean;dirtyChanged:(dirty:boolean)=>void;
+  /** The settings of a chat changed; without an id, of any chat. */
+  sessionSaved:(id?:string)=>Promise<void>}
 type DraftEntry={key:string;value:StudioEntry;advanced?:Record<string,unknown>}
 type Draft={name?:string|undefined;description?:string|undefined;entries:DraftEntry[]}
 const path='lorebooks/'
@@ -286,16 +288,25 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
     setEditor(undefined);setDraft({entries:[]});setDirty(false);setExpanded('');setError('');setStatus('')
   }
   const edit=(next:Draft)=>{setDraft(next);setDirty(true);setProjection(undefined)}
+  /** Says what was saved and which chats it reached, and brings the open chat up to date. */
+  const announce=async(done:string,{chats}:StudioEditor)=>{
+    if(chats?.updated)await sessionSaved()
+    if(!mounted.current)return
+    await refresh()
+    setStatus([done,...(chats?.updated?[chats.updated===1?t('1 chat now uses this version.','1 conversa já usa esta versão.'):
+      chats.updated+' '+t('chats now use this version.','conversas já usam esta versão.')]:[]),
+      ...(chats?.waiting?[t('Chats with an unfinished reply keep the previous version.','Conversas com uma resposta por terminar ficam com a versão anterior.')]:[])].join(' '))
+  }
   const save=()=>run(async()=>{
     if(!draft)return
-    showEditor(await api<StudioEditor>(path+'save',{name:draft.name,description:draft.description,entries:draft.entries.map(item=>item.value),
-      ...(editor?{target:target(editor.summary)}:{})}))
-    setStatus(t('Revision saved.','Revisão salva.'));await refresh()
+    const saved=await api<StudioEditor>(path+'save',{name:draft.name,description:draft.description,entries:draft.entries.map(item=>item.value),
+      ...(editor?{target:target(editor.summary)}:{})})
+    showEditor(saved);await announce(t('Revision saved.','Revisão salva.'),saved)
   })
   const revert=()=>run(async()=>{
     if(!editor||!window.confirm(t('Save this historical content as a new revision?','Salvar este conteúdo histórico como nova revisão?')))return
-    showEditor(await api<StudioEditor>(path+'revert',{...target(editor.summary),revision:editor.revision}))
-    setStatus(t('Revision saved.','Revisão salva.'));await refresh()
+    const saved=await api<StudioEditor>(path+'revert',{...target(editor.summary),revision:editor.revision})
+    showEditor(saved);await announce(t('Revision saved.','Revisão salva.'),saved)
   })
   const archive=()=>run(async()=>{
     if(!editor)return
@@ -326,10 +337,11 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
     if(!review||!ack)return
     const match=review.targetCandidates.find(item=>item.id===replace)
     const linked=!match&&review.attachable&&attach
-    showEditor(await api<StudioEditor>(path+'confirm',{ticket:review.ticket,accept:true,...(match?{target:target(match)}:{}),
-      ...(linked?{attach:true}:{})}))
+    const saved=await api<StudioEditor>(path+'confirm',{ticket:review.ticket,accept:true,...(match?{target:target(match)}:{}),
+      ...(linked?{attach:true}:{})})
+    showEditor(saved)
     setReview(undefined);setFile(undefined);setFilter('');setArchived(false)
-    setStatus(t('Import saved.','Importação salva.'));await refresh()
+    await announce(t('Import saved.','Importação salva.'),saved)
   })
   const exportBook=(accept=false)=>run(async()=>{
     if(!editor)return

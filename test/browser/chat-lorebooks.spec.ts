@@ -65,6 +65,18 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await expect(panel.getByRole('checkbox')).toHaveCount(1)
       await panel.getByRole('button',{name:t('Create, import or edit','Criar, importar ou editar')}).click()
       await expect(page.getByRole('heading',{name:t('Lorebooks','Livros de mundo (lorebooks)'),exact:true})).toBeVisible()
+      // An edit reaches this chat, and the next message goes out without reloading anything.
+      await page.getByRole('button',{name:'Área do cais',exact:true}).click()
+      await page.getByRole('textbox',{name:t('Description','Descrição'),exact:true}).fill('Edited')
+      await page.getByRole('button',{name:t('Save revision','Salvar revisão'),exact:true}).click()
+      await expect(page.getByText(t('1 chat now uses this version.','1 conversa já usa esta versão.'))).toBeVisible()
+      await expect(page.getByRole('button',{name:t('Library','Biblioteca'),exact:true})).toBeEnabled()
+      await page.evaluate(()=>{location.hash='#chat'})
+      await input.fill('Again')
+      await input.press('Enter')
+      const area=studio.catalog().books.find(item=>item.name==='Área do cais')!
+      expect(area.number).toBe(2)
+      await expect.poll(()=>Object.values(repo.read().attempts).filter(item=>item.status==='accepted'&&item.lorePlan?.runtime.pins[0]?.revision===area.revision).length,{timeout:15000}).toBe(1)
       expect(errors).toEqual([])
     }finally{await host.close();rmSync(root,{recursive:true,force:true})}
   })

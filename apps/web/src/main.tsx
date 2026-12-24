@@ -1311,7 +1311,7 @@ function App(){
     route==='lorebooks'?<Suspense fallback={<p role="status">{tr('Loading lorebooks…','Carregando estúdio de livros de mundo…')}</p>}>
       <LorebookStudio t={tr} toolbar={<>{navigationControls}{viewControls}</>} canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged}
         sessionSaved={async id=>{
-          if(view?.session?.id!==id)return
+          if(!view||id&&view.session?.id!==id)return
           const updated=await refresh(view.guard.branch)
           if(updated)acceptConfigurationView(updated)
         }}/></Suspense>:

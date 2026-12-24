@@ -276,8 +276,50 @@ test('one press in a chat turns a lorebook on with its latest text, and off agai
   studio.archive({...head(book),archived:true})
   expect(row(book)).toBeUndefined()
   expect(()=>use(book,true)).toThrow('archived-lorebook')
+  // The chat had chosen an earlier revision, so an edit does not move it.
+  const earlier=second.revision
   studio.save({target:head(second.summary.id),name:'Tides',entries:[]})
+  studio.bind({...target,pins:[{book:second.summary.id,revision:earlier}],expectedRevision:studio.binding(target).revision})
+  studio.bind({...target,pins:[{book:second.summary.id,revision:earlier}],expectedRevision:studio.binding(target).revision,runtime:true})
+  expect(studio.save({target:head(second.summary.id),name:'Tides',entries:[]}).chats).toBeUndefined()
   expect(row(second.summary.id)).toMatchObject({on:true,older:true})
   use(second.summary.id,false);use(second.summary.id,true)
   expect(row(second.summary.id)).toEqual({id:second.summary.id,name:'Tides',count:0,on:true})
+})
+
+test('an edited book reaches the chats that use its latest revision, except while a reply is open',async()=>{
+  const f=setup(),{studio,app,editor,repo,target,plan,turn}=f,book=editor.summary.id
+  const head=()=>{const item=repo.readLorebooks().lorebooks[book]!;return {book,expectedRevision:item.revision,epoch:item.epoch}}
+  const chat=(key:string)=>{
+    const session={kind:'session' as const,id:app.createSession(owner,{key,title:key,presetFree:true})}
+    studio.use({...session,expectedRevision:studio.binding(session).revision,book,on:true})
+    return session
+  }
+  const second=chat('second'),unused={kind:'session' as const,id:app.createSession(owner,{key:'unused',title:'Unused',presetFree:true})}
+  const allowed={kind:'session' as const,id:app.createSession(owner,{key:'pinned',title:'Pinned only',presetFree:true})}
+  studio.bind({...allowed,pins:[{book,revision:editor.revision}],expectedRevision:studio.binding(allowed).revision})
+  await turn('The harbor.')
+  const history=JSON.stringify(app.view(target.id).history)
+  const entries=()=>studio.read({book}).entries.map(({advanced:_,...entry})=>entry.keys[0]==='ledger'?entry:{...entry,content:entry.content.replace('ships','lighthouses')})
+  const settings={...defaultLoreSettings,budget:{kind:'tokens' as const,tokens:900}}
+  f.bind({settings})
+
+  const saved=studio.save({target:head(),name:'Synthetic Harbor',entries:entries()})
+  expect(saved.chats).toEqual({updated:2,waiting:0})
+  for(const session of [target,second])expect(studio.binding(session)).toMatchObject({runtime:true,pins:[{book,revision:saved.revision}]})
+  expect(studio.binding(target).settings).toEqual(settings)
+  expect(studio.binding(unused).pins).toEqual([])
+  expect(studio.binding(allowed)).toMatchObject({pins:[{revision:editor.revision}]})
+  expect(studio.binding(allowed).runtime).toBeUndefined()
+  expect(plan('The harbor.').inspection.messages.map(message=>message.content).join()).toContain('ledger of lighthouses')
+  expect(JSON.stringify(app.view(target.id).history)).toBe(history)
+
+  // The open reply was compiled with the previous text, so its chat waits; the owner can take the new one afterwards.
+  const attempt=app.execute(owner,plan('The harbor again.').command)
+  const next=studio.revert({...head(),revision:editor.revision})
+  expect(next.chats).toEqual({updated:1,waiting:1})
+  expect(studio.binding(target)).toMatchObject({runtime:true,pins:[{revision:saved.revision}]})
+  expect(studio.binding(second)).toMatchObject({runtime:true,pins:[{revision:next.revision}]})
+  app.cancel(owner,attempt)
+  expect(studio.choices(target).books[0]).toMatchObject({on:true,older:true})
 })

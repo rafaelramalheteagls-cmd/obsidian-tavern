@@ -64,7 +64,7 @@ export function LorebookChoicePanel({kind,id,revision,always,t,blocked,saving,re
         onChange={event=>void use(book.id,event.target.checked)}/>
       <span>{name(book)}<small>{book.count===1?t('1 entry','1 entrada'):book.count+' '+t('entries','entradas')}
         {book.archived?' · '+t('Archived','Arquivado'):''}
-        {book.older?' · '+t('Edited since. Turn it off and on to use the new version.','Editado depois. Desligue e ligue para usar a versão nova.'):''}</small></span></label></li>)}</ul>}
+        {book.older?' · '+t('An earlier version. Turn it off and on for the latest.','Versão anterior. Desligue e ligue para usar a mais recente.'):''}</small></span></label></li>)}</ul>}
     {!!books.length&&!shown.length&&<p>{t('No lorebook found.','Nenhum lorebook encontrado.')}</p>}
     <p role="status">{error||(pending?t('Saving…','Salvando…'):!active?'':active===1?t('1 lorebook on','1 lorebook ligado'):active+' '+t('lorebooks on','lorebooks ligados'))}</p>
     {open&&<div className="memoryActions"><button type="button" className="outline" onClick={open}>{t('Create, import or edit','Criar, importar ou editar')}</button></div>}

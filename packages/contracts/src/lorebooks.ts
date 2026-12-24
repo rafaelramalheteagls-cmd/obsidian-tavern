@@ -117,6 +117,8 @@ export type StudioEditor={
   advanced:Record<string,unknown>
   diagnostics:StudioNotice[]
   history:{id:string;number:number}[]
+  /** After an edit: how many chats now use it, and how many keep the previous revision because a reply is not finished. */
+  chats?:{updated:number;waiting:number}
 }
 export type StudioCatalog={
   // Names an entry's filter can use. `value` is what is saved: the avatar file for a persona that came from SillyTavern.

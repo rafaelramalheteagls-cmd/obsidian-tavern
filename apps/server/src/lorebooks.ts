@@ -28,13 +28,14 @@ function selected(state:LorebookState,book:Lorebook,revision=book.revision){
   ensure(item?.book===book.id,'unknown-lorebook-revision')
   return item
 }
+const pending=(state:State,session:string)=>Object.values(state.attempts).some(attempt=>state.branches[attempt.branch]?.story===session&&
+  (attempt.status==='running'||attempt.status==='ready'||attempt.status==='partial'))
 /** The settings of a chat, while no reply depends on them. */
 function openSession(state:State,id:string,expected:string){
   const session=state.sessions[id]
   ensure(session&&!state.campaigns[session.campaign]?.archived,'invalid-session')
   ensure(session.configuration===expected,'stale')
-  ensure(!Object.values(state.attempts).some(attempt=>state.branches[attempt.branch]?.story===id&&
-    (attempt.status==='running'||attempt.status==='ready'||attempt.status==='partial')),'session-busy')
+  ensure(!pending(state,id),'session-busy')
   return {session,current:state.sessionConfigurations[session.configuration]!}
 }
 function guard(state:LorebookState,target:StudioHead){
@@ -247,7 +248,7 @@ export class LorebookStudio {
   }
   save(input:unknown){
     const request=lorebookSave.parse(input)
-    const id=this.repo.writeLorebooks(state=>{
+    const prior=request.target?.expectedRevision,id=this.repo.writeLorebooks(state=>{
       const book=request.target?guard(state,request.target):this.newBook(state)
       ensure(!book.archived,'archived-lorebook')
       const prior=state.lorebookRevisions[book.revision]
@@ -271,7 +272,7 @@ export class LorebookStudio {
         .map(item=>[item.reason+item.path,item])).values()]
       return this.revise(state,book,canonical,ids,{...(prior?.source??{kind:'native'}),diagnostics})
     })
-    return this.read({book:id})
+    return this.followed(id,prior)
   }
   revert(input:unknown){
     const request=lorebookRevert.parse(input)
@@ -282,7 +283,7 @@ export class LorebookStudio {
       if(revision.id===book.revision)return book.id
       return this.revise(state,book,document(revision),revision.entries.map(item=>item.id),revision.source)
     })
-    return this.read({book:id})
+    return this.followed(id,request.expectedRevision)
   }
   archive(input:unknown){
     const request=lorebookArchive.parse(input)
@@ -407,7 +408,7 @@ export class LorebookStudio {
       return this.revise(state,book,stage.book,ids,stage.source)
     })
     this.imports.delete(owner)
-    return this.read({book:id})
+    return this.followed(id,target?.expectedRevision)
   }
   export(input:unknown):StudioExport{
     const {book:id,revision:key,dialect,accept}=lorebookExport.parse(input)
@@ -480,20 +481,39 @@ export class LorebookStudio {
     ensure(!book.archived,'archived-lorebook')
     return {book:id,revision:selected(library,book).id}
   }
-  private pinAndAllow(id:string,expected:string,pins:LorebookPin[]){
-    const pinned=this.repo.write(state=>{
+  private pinAndAllow(id:string,expected:string,pins:LorebookPin[]){this.changePins([{id,expected,pins}])}
+  /** One write pins the books of all these chats and the next allows them: the records only accept permission for books pinned before it. Without the second one the books are off. */
+  private changePins(changes:readonly {id:string;expected:string;pins:LorebookPin[]}[]){
+    const pinned=this.repo.write(state=>changes.map(({id,expected,pins})=>{
       const {session,current:config}=openSession(state,id,expected)
       const revision=randomUUID(),{loreConsent:_previous,...next}=nextConfiguration(config,revision,this.now())
       state.sessionConfigurations[revision]={...next,lorebooks:pins}
       session.configuration=revision
-      return revision
+      return {id,expected:revision,allow:pins.length>0}
+    })).filter(item=>item.allow)
+    if(pinned.length)this.repo.write(state=>{
+      for(const {id,expected} of pinned){
+        const {session,current:config}=openSession(state,id,expected),revision=randomUUID()
+        state.sessionConfigurations[revision]={...nextConfiguration(config,revision,this.now()),loreConsent:revision}
+        session.configuration=revision
+      }
     })
-    // The records only accept permission for books pinned before it, one change per write. Without this one all books are off.
-    if(pins.length)this.repo.write(state=>{
-      const {session,current:config}=openSession(state,id,pinned),revision=randomUUID()
-      state.sessionConfigurations[revision]={...nextConfiguration(config,revision,this.now()),loreConsent:revision}
-      session.configuration=revision
+  }
+  /**
+   * After an edit, the chats that used the latest revision go on with the new one. A chat on an older revision keeps it,
+   * because the owner chose that, and so does one with a reply that is not finished.
+   */
+  private followed(id:string,prior:string|undefined):StudioEditor{
+    const editor=this.read({book:id}),state=this.repo.read()
+    if(!prior||prior===editor.revision)return editor
+    const using=Object.values(state.sessions).flatMap(session=>{
+      const config=state.sessionConfigurations[session.configuration]
+      return config?.loreConsent&&!state.campaigns[session.campaign]?.archived&&config.lorebooks?.some(pin=>pin.book===id&&pin.revision===prior)?
+        [{id:session.id,expected:config.id,pins:config.lorebooks.map(pin=>pin.book===id?{book:id,revision:editor.revision}:pin)}]:[]
     })
+    const free=using.filter(item=>!pending(state,item.id))
+    if(free.length)this.changePins(free)
+    return using.length?{...editor,chats:{updated:free.length,waiting:using.length-free.length}}:editor
   }
   bind(input:unknown):StudioBinding{
     const {kind,id,expectedRevision,pins,runtime,settings}=lorebookBind.parse(input)
