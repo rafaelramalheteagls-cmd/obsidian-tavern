@@ -14,3 +14,9 @@ dialog.newChat{width:min(560px,94vw)}
 .newChat .end{flex-wrap:wrap;margin-top:14px}
 .newChat .end .outline{padding:10px 17px}
 .newChatIntro:focus{outline:none}
+.newChatList button[aria-pressed="true"]{border-color:#9f7459;background:#2d2424}
+.personaChoices .newChatFace{grid-row:span 2}
+.personaSearch{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--edge);border-radius:12px;background:#191a20;color:inherit}
+.composerRow .personaButton{flex:none;min-width:44px;padding:4px;display:grid;place-items:center}
+.personaButton .newChatFace{width:30px;height:30px;font-size:14px}
+.personaButton .newChatFace svg{width:17px;height:17px}

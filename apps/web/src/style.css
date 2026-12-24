@@ -896,7 +896,7 @@ small{font-size:12px}
   .composer .composerRow .draft svg{display:block}
   .composer .composerRow .writingOpen{border-color:transparent;background:none}
   .composer .composerRow .writingOpen+.writingOpen{order:0;width:auto}
-  .composer[data-filled] .draft{display:none}
+  .composer[data-filled] :is(.draft,.personaButton){display:none}
   .hint{display:none}
 }
 /* Changing the model from the chat: the models of the connection in use, then the other connections. */

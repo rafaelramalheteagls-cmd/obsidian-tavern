@@ -27,6 +27,7 @@ import {MessageActions,TranslateButton} from './MessageActions.tsx'
 import {TranslationNote,translateLabel,useMessageTranslations} from './translation.tsx'
 import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
+import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
 import {createExample} from './example.ts'
 import {markScriptedReplies,noConnection,scriptedReplies} from './platform.ts'
 import type {SearchDestination} from './LibrarySearch.tsx'
@@ -271,7 +272,7 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|null>(null)
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
   const generationTitle=tr('Generation parameters','Parâmetros de geração')
   const selectingProfile=connectionSync==='selecting'
@@ -939,6 +940,8 @@ function App(){
   const budgetLabel=budgetSummary?tr('Context estimate','Estimativa de contexto')+' · '+budgetUse+' · '+
     budgetSummary.output.toLocaleString(language)+' '+tr('output reserved','reservados para saída'):''
   const draftLabel=persona?tr('Draft as ','Rascunho como ')+persona.name:persona===null?tr('Draft a message','Rascunhar mensagem'):t.draft
+  const personaLabel=tr('Your persona','Sua persona')+': '+(persona?.name??tr('No persona','Sem persona'))
+  const personaBlocked=archived||generationLocked||viewStatus!=='ready'||!!review||!!view?.candidate
   const character=view?.character
   const speaker=character?.name??'Mira'
   const managedOpening=view?.session?.configuration.opening!=='original'&&!!view?.session
@@ -1500,6 +1503,8 @@ function App(){
               if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
             }}/>
           <div className="composerRow">
+            {view.session&&<button type="button" className="personaButton" disabled={personaBlocked} title={personaLabel} aria-label={personaLabel} aria-haspopup="dialog"
+              onClick={()=>setDialog('persona')}><PersonaFace persona={persona}/></button>}
             <button title={denied('impersonate')??draftLabel} disabled={generationLocked||!allowed('impersonate')||!!text} className="draft" onClick={()=>void send('impersonate')}><Icon name="spark"/><span className="actionLabel">{draftLabel}</span></button>
             <WritingControl key={JSON.stringify([view.guard.branch,view.guard.epoch,view.guard.head,view.session?.id,configuration])}
               text={text} input={input} composing={composing} t={tr} catalog={catalog}
@@ -1563,7 +1568,8 @@ function App(){
           archived={archived} locked={locked} useForNewChats={()=>void saveRoleplayDefault(view.guard.branch)}
           defaultName={roleplayDefault?.name} clearDefault={()=>void saveRoleplayDefault(null)}
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
-          usePreferred={id=>void selectConnection(id)} profile={profile}/>}
+          usePreferred={id=>void selectConnection(id)} profile={profile}
+          changePersona={route==='chat'&&view.session?{blocked:personaBlocked,open:()=>setDialog('persona')}:undefined}/>}
       {route==='chat'&&<ChatExport key={view.guard.branch} t={tr} branch={view.guard.branch} title={current?.title??''} empty={!messages.length&&!view.character}/>}
       </>}
     </aside>
@@ -1583,6 +1589,9 @@ function App(){
         if(navigate('chat'))await change(branch)
         requestAnimationFrame(()=>input.current?.focus())
       }}/>}
+    {dialog==='persona'&&route==='chat'&&view?.session&&<PersonaPicker session={view.session.id} configuration={view.session.configuration.id} current={view.persona}
+      t={tr} language={language} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close} manage={()=>{close();navigate('personas')}}
+      reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
     {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
       <div className="end"><button onClick={close}>{t.cancel}</button><button className="primary" disabled={!edit.text.trim()} onClick={()=>void action('edit',edit.target,edit.text)}>{t.save}</button></div>
     </Modal>}

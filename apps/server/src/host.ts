@@ -388,6 +388,11 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     lastPlans.clear()
     return result
   })
+  routes.post('/sessions/persona',async req=>{
+    const result=chronicles.savePersona(req.body)
+    lastPlans.clear()
+    return result
+  })
   routes.post('/sessions/manual-memory/estimate',{bodyLimit:64*1024},async req=>{
     const {guard,expectedConfiguration,text}=manualMemoryEstimate.parse(req.body)
     const view=app.view(guard.branch)

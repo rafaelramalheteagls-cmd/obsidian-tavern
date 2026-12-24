@@ -33,7 +33,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
   const opening=projectOpening(v,names)
   const character=version?{name:version.fields.name,firstMessage:opening??'',
     avatar:version.fields.avatar,cover:version.fields.cover,revision:version.number}:undefined
-  const persona=v.persona?{name:v.persona.revision.fields.name,avatar:v.persona.revision.fields.avatar,
+  const persona=v.persona?{id:v.persona.revision.persona,name:v.persona.revision.fields.name,avatar:v.persona.revision.fields.avatar,
     revision:v.persona.revision.number,source:v.persona.source}:v.persona
   const info=summarizeSession(state,branch,opening??null)
   const memory=manualMemoryView(state,v.configuration,state.branches[v.guard.branch]!)

@@ -17,10 +17,11 @@ export function EngineDetails({context,tr}:{context:EngineContext|undefined;tr:T
 type Profile=Catalog['profiles'][number]
 
 export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,index,generationLabel,archived,locked,
-  useForNewChats,defaultName,clearDefault,preferred,selectedProfile,preferredBlocked,usePreferred,profile}:{
+  useForNewChats,defaultName,clearDefault,preferred,selectedProfile,preferredBlocked,usePreferred,profile,changePersona}:{
   tr:Translator;view:View;chronicle:string|undefined;branch:string|undefined;messageCount:number;choices:readonly string[];index:number
   generationLabel:string;archived:boolean;locked:boolean;useForNewChats:()=>void;defaultName:string|undefined;clearDefault:()=>void
   preferred:Profile|undefined;selectedProfile:string;preferredBlocked:boolean;usePreferred:(id:string)=>void;profile:Profile|undefined
+  changePersona:{blocked:boolean;open:()=>void}|undefined
 }){
   return <dl>
     <div><dt>{tr('Chat','Conversa')}</dt><dd>{chronicle}</dd></div>
@@ -45,7 +46,8 @@ export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,in
         {preferred&&preferred.id!==selectedProfile&&!archived&&<button className="outline usePreferred" disabled={preferredBlocked} onClick={()=>usePreferred(preferred.id)}>{tr('Use preferred profile','Usar perfil preferido')}</button>}</dd></div>
     </>}
     {view.persona!==undefined&&<div><dt>{tr('Persona','Persona')}</dt><dd>{view.persona?.name??tr('No persona','Sem persona')}
-      {view.persona&&<small>{tr('Pinned revision','Revisão fixada')} {view.persona.revision}</small>}</dd></div>}
+      {view.persona&&<small>{tr('Pinned revision','Revisão fixada')} {view.persona.revision}</small>}
+      {changePersona&&<button className="outline usePreferred" disabled={changePersona.blocked} onClick={changePersona.open}>{tr('Change persona','Trocar persona')}</button>}</dd></div>}
     {profile&&<div><dt>{tr('Provider profile','Perfil do provedor')}</dt><dd>{profile.name}<small>{profile.model}</small></dd></div>}
   </dl>
 }

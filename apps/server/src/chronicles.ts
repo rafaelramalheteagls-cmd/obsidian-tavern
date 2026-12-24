@@ -1,5 +1,5 @@
 import {randomUUID} from './web.ts'
-import {automaticMemorySave,type AutomaticMemoryReceipt,groupSave,authorNoteSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
+import {automaticMemorySave,type AutomaticMemoryReceipt,sessionPersona,groupSave,authorNoteSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
@@ -221,6 +221,27 @@ export class ChronicleService {
       session.provider=request.provider
       session.campaign=target.id
       return {id:session.id,configuration:session.configuration}
+    })
+  }
+  /** Changes who the owner plays from the next message on. Sent messages keep the persona they had. */
+  savePersona(input:unknown){
+    const {session:key,expectedConfiguration,persona:id}=sessionPersona.parse(input)
+    const chosen=id===null?undefined:this.repo.readPersonas?.().personas[id]
+    ensure(id===null||chosen&&!chosen.deleted,'unknown-persona')
+    ensure(!chosen?.archived,'archived-persona')
+    const persona=this.persona(chosen?.revision??null,'session')
+    return this.repo.write(state=>{
+      const session=state.sessions[key]
+      ensure(session?.configuration===expectedConfiguration,'stale')
+      ensure(!state.campaigns[session.campaign]!.archived,'campaign-archived')
+      this.requireIdle(state,session.id)
+      const current=state.sessionConfigurations[session.configuration]!
+      if(persona?current.persona?.revision===persona.revision:current.persona===null&&current.explicitNoPersona)
+        return {configuration:current.id}
+      const next=this.nextId()
+      state.sessionConfigurations[next]=nextConfiguration(current,next,this.now(),persona)
+      session.configuration=next
+      return {configuration:next}
     })
   }
   /** The opening on screen stays when the character of the chat changes. */

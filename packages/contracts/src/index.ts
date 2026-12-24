@@ -355,7 +355,9 @@ export type PersonaCard={
 }
 export type PersonaLibrary={personas:PersonaCard[];defaultId:string|null}
 export type PersonaEditor={persona:PersonaCard;revision:PersonaRevision;history:{id:string;number:number;created:number}[]}
-export type PersonaSpeaker={name:string;avatar:string|null;revision:number;source:'session'|'campaign'|'global'}
+export type PersonaSpeaker={id:string;name:string;avatar:string|null;revision:number;source:'session'|'campaign'|'global'}
+/** Who the owner plays in a chat from its next message on: the latest revision of a persona, or nobody. */
+export const sessionPersona=z.strictObject({session:id,expectedConfiguration:id,persona:z.uuid().nullable()})
 
 
 export const campaignSave=z.strictObject({

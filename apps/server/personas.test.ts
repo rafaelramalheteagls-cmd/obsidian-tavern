@@ -146,7 +146,7 @@ test('HTTP scopes persona data to paired editors and excludes local fields from 
     expect((await post('personas/default',{id:persona.persona.id})).ok).toBe(true)
     const result=await (await post('chats',{key:'http-persona',title:'HTTP persona'})).json() as {branch:string}
     const view=await (await api('chats/'+result.branch,{headers})).json() as View
-    expect(view.persona).toEqual({name:'Lark Reed',avatar,revision:1,source:'global'})
+    expect(view.persona).toEqual({id:persona.persona.id,name:'Lark Reed',avatar,revision:1,source:'global'})
     const profile={...defaults(randomUUID()),name:'Synthetic',base:'https://fixture.example.invalid/v1',model:'fixture',auth:'keyless'}
     await post('connections',profile)
     await post('connections/select',profile.id)
