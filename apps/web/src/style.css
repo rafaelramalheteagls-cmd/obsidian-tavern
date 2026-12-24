@@ -933,3 +933,12 @@ small{font-size:12px}
   .settingsList svg{width:16px;height:16px}
   .editor > [role=status]{top:108px}
 }
+.automaticCopies{display:grid;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid var(--edge)}
+.automaticCopies h4,.automaticCopies p{margin:0}
+.automaticCopies .backupActions .outline,.copyList>li>.outline{padding:8px 13px;min-height:44px}
+.copyFolder{display:grid;gap:10px}
+.copyList{list-style:none;margin:0;padding:0;display:grid}
+.copyList>li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--edge)}
+.copyList>li>div:first-child{display:grid;gap:3px;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.copyList .backupReview{flex:1 1 100%}
+.automaticCopies [role=status]{background:none;padding:0}

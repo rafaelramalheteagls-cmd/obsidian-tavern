@@ -89,3 +89,16 @@ export interface AssetFiles{
   create(id:string,bytes:Uint8Array):boolean
   remove(id:string):void
 }
+
+/** A folder outside the app's own data where it keeps copies of the library. Failures throw; nothing is overwritten. */
+export interface BackupFolder{
+  /** Where copies go until the owner picks another place. */
+  readonly usual:string
+  /** Creates the folder when absent and proves it can be written. Returns its normal form. */
+  check(folder:string):string
+  list(folder:string):{name:string;bytes:number}[]
+  /** Writes under a temporary name and gives the file its name only after `check` accepted what was written. */
+  write(folder:string,name:string,file:Blob,check:(written:Blob)=>Promise<void>):Promise<void>
+  open(folder:string,name:string):Promise<Blob>
+  remove(folder:string,name:string):void
+}

@@ -41,11 +41,10 @@ export class LibraryBackup{
     if(this.exported&&this.now()-this.exported.used>lifetime)this.exported=undefined
     if(this.staged&&this.now()-this.staged.used>lifetime)this.discard()
   }
-  /** Takes the snapshot. Images are content-addressed, so the UI reads them from the usual route. */
-  start():BackupStart{
-    this.expire()
+  /** Everything the owner made, as it is now. Images are content-addressed and read separately. */
+  snapshot(){
     const {schema,records}=this.repo.exportRecords()
-    const parts:Uint8Array[]=[]
+    const parts:Uint8Array<ArrayBuffer>[]=[]
     let rows:string[]=[],size=0
     const flush=()=>{
       if(rows.length)parts.push(encoder.encode('{"records":[\n'+rows.join(',\n')+'\n]}'))
@@ -67,7 +66,12 @@ export class LibraryBackup{
     const wanted=[...referencedAssets(this.repo)],images=wanted.filter(id=>this.assets.has(id))
     const manifest=backupManifest.parse({format:backupFormat,version:1,schema,created:this.now(),records:records.length,
       counts,parts:names,images,missing:wanted.length-images.length})
-    const ticket=randomUUID()
+    return {manifest,parts}
+  }
+  /** Keeps a snapshot for the UI, which reads the images from the usual route. */
+  start():BackupStart{
+    this.expire()
+    const {manifest,parts}=this.snapshot(),ticket=randomUUID()
     this.exported={ticket,used:this.now(),parts}
     return {ticket,manifest}
   }

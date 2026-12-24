@@ -81,6 +81,15 @@ Keep secrets out of names, model IDs and paths. These are visible metadata. Back
 
 **Restore a backup** shows what the file holds and asks before replacing everything in the app. The whole file is sent and checked first, and the library changes in one transaction: a damaged, incomplete or incompatible backup leaves the current data as it was. Model profiles already on the device stay, because its connections can use them. The welcome guide also offers the restore.
 
+**Automatic copies (Windows app).** While the app is open and no reply is in progress, it makes one copy a day when something changed, in the same format as a saved backup. The copies go to `Obsidian Tavern Backups` in your user folder; **Settings → Backup** can turn them off, choose another local folder, copy now and restore from the list. Each file is read back and checked before it gets its name.
+
+- It keeps the newest copy of each of the last 7 days that have one, one for each of the 4 weeks before them, and the last 3 made before a restore. If the library suddenly shrinks to less than half, the fullest copy also stays. Only files made by this installation are removed.
+- Restoring, from the list or from a file, first copies what is there now. If that copy fails, nothing is replaced. Turning the automatic copies off also turns this one off.
+- A failed copy is shown in Settings, and on Home after a week without one.
+- The copies are not encrypted, stay on the same computer and keep deleted chats until they are removed. The app sends them nowhere, but a sync service will if you choose a folder it watches.
+
+`automatic-backup.json` in the data folder holds the choice and the last copy. The launcher names the usual folder in `TAVERN_BACKUP_ROOT`; with `TAVERN_HOME`, or without the launcher, copies go beside the data. The development server makes none.
+
 The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images/<id>.webp`. The records carry the database schema; older records are converted while restoring, in the same transaction and by the same code that updates a database, and a backup from a newer app is refused with `backup-version`. When the schema changes, add the conversion to `convertRecords` and a sample of the previous format beside `test/fixtures/backup-schema-6.json`.
 
 ## Search messages and export a chat

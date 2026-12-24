@@ -38,6 +38,8 @@ export async function checkPackage(stage){
       replacement:'b',enabled:true,edit:true,placement:[2],min:null,max:null}}]})).json()
     const result=await (await call('/api/engine/regex/simulate',{base:saved.base,consent:true,input:'aa',selection:'all',placement:2,depth:0,operation:'display'})).json()
     must(result.status==='ok'&&result.text==='bb','regex worker '+JSON.stringify(result))
+    const copied=await (await call('/api/backup/automatic/run',{})).json()
+    must(copied.folder===join(home,'backups')&&copied.copies.length===1&&copied.copies[0].manifest?.counts.presets>0,'automatic copy '+JSON.stringify(copied))
     // The launcher stops the server by closing this pipe.
     child.stdin.end()
     const [code]=await Promise.race([exit,new Promise((_,reject)=>setTimeout(()=>reject(Error('Packaged server did not stop')),8000).unref())])

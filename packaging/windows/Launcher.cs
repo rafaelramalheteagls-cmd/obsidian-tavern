@@ -29,8 +29,13 @@ static class Launcher {
   static int Main() {
     // TAVERN_HOME moves data and window profile together, for tests and separate setups.
     string home = Environment.GetEnvironmentVariable("TAVERN_HOME");
-    if (string.IsNullOrEmpty(home))
+    // Copies of the library stay apart from the data, where uninstalling or cleaning up does not reach them.
+    string backups;
+    if (string.IsNullOrEmpty(home)) {
       home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Obsidian Tavern");
+      backups = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Obsidian Tavern Backups");
+    }
+    else backups = Path.Combine(Path.GetFullPath(home), "backups");
     home = Path.GetFullPath(home);
     string id;
     using (SHA256 sha = SHA256.Create())
@@ -48,7 +53,7 @@ static class Launcher {
       try {
         while (true) {
           show.Reset();
-          int result = Run(home, show);
+          int result = Run(home, backups, show);
           // Opened again while the last window was closing: start over, now that the old server released the data.
           if (result != 0 || !show.WaitOne(0)) return result;
         }
@@ -66,7 +71,7 @@ static class Launcher {
     catch (AbandonedMutexException) { return true; }
   }
 
-  static int Run(string home, EventWaitHandle show) {
+  static int Run(string home, string backups, EventWaitHandle show) {
     string app = AppDomain.CurrentDomain.BaseDirectory;
     Directory.CreateDirectory(home);
     ProcessStartInfo info = new ProcessStartInfo(Path.Combine(app, "node.exe"), "\"" + Path.Combine(app, "app", "server", "src", "desktop.mjs") + "\"");
@@ -76,6 +81,7 @@ static class Launcher {
     info.RedirectStandardInput = info.RedirectStandardOutput = info.RedirectStandardError = true;
     info.StandardErrorEncoding = info.StandardOutputEncoding = Encoding.UTF8;
     info.EnvironmentVariables["TAVERN_DATA_ROOT"] = Path.Combine(home, "data");
+    info.EnvironmentVariables["TAVERN_BACKUP_ROOT"] = backups;
     info.EnvironmentVariables.Remove("NODE_OPTIONS");
     StringBuilder errors = new StringBuilder();
     using (Process server = Process.Start(info)) {
