@@ -17,13 +17,13 @@ test('ranges cover whole old turns, only as many as needed, and never the recent
   expect(summaryRanges(history,costs,0,150,1000)).toEqual([{from:0,to:6}])
   expect(summaryRanges(history,costs,0,150,40)).toEqual([{from:0,to:4},{from:4,to:6}])
   expect(summaryRanges(history,costs,6,100,1000)).toEqual([{from:6,to:10}])
-  // Four turns stay even when there is no room at all, and a turn longer than one request goes alone.
-  expect(summaryRanges(history,costs,0,0,1000)).toEqual([{from:0,to:12}])
+  // Two turns stay even when there is no room at all, and a turn longer than one request goes alone.
+  expect(summaryRanges(history,costs,0,0,1000)).toEqual([{from:0,to:16}])
   expect(summaryRanges(history,costs,0,0,5).every(range=>range.to-range.from===2)).toBe(true)
-  expect(summaryRanges(rows(6),rows(6).map(()=>10),0,0,1000)).toEqual([])
+  expect(summaryRanges(rows(4),rows(4).map(()=>10),0,0,1000)).toEqual([])
   // Several characters answering one message stay together.
   const group=(['user','assistant','assistant','user','assistant','user','assistant','user','assistant','user','assistant'] as const).map(role=>({role}))
-  expect(summaryRanges(group,group.map(()=>10),0,75,1000)).toEqual([{from:0,to:3}])
+  expect(summaryRanges(group,group.map(()=>10),0,80,1000)).toEqual([{from:0,to:3}])
 })
 
 test('a large preset does not make summaries due at every reply',()=>{
@@ -103,8 +103,8 @@ test('the request carries names, earlier memory and the story without its tracke
   expect(summaryRequest([],[],false).map(message=>message.role)).toEqual(['user'])
 })
 
-async function setup(turns?:number,online=false){
-  const chat=await longChat(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'writer-')),turns,false,online)
+async function setup(turns?:number,online=false,instructions?:string[]){
+  const chat=await longChat(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'writer-')),turns,false,online,instructions)
   const {host,app,branch,profile}=chat
   const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
   const api=(route:string,body?:unknown)=>fetch(host.origin+'/api/'+route,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})})
@@ -427,3 +427,34 @@ test('messages sent while an online service writes the summary cause no extra re
     await expect.poll(async()=>(await h.status()).covered).toBeGreaterThan(offer!.messages)
   }finally{await h.close()}
 },30000)
+
+test('with a large preset every message reaches the AI, word for word or summarized, and memory works in batches',async()=>{
+  // As measured on a phone: the preset takes some 13,800 of 23,680 tokens, and replies with their trackers about 1,600.
+  const words=(count:number)=>'The keeper counts lanterns along the harbor wall. '.repeat(Math.ceil(count/50))
+  const h=await setup(1,true,Array.from({length:4},()=>words(11000)))
+  try{
+    await h.api('connections',{...h.profile,contextLimit:32000,maxOutput:8192})
+    let number=0
+    h.answers.reply=res=>h.answer(res,'Answer '+number+'. '+words(3300)+'\n<obs_nexus>\n'+words(1200)+'\n</obs_nexus>')
+    h.answers.summary=(res,at)=>h.answer(res,'SUMMARY:\nPart '+at+'. '+words(1800)+
+      (h.summaries.at(-1)!.messages[1]!.content.startsWith('Summaries to join:')?'':'\n\nFACTS:\nNEW | object | lantern'+at+' | Mira left lantern'+at+' at the harbor wall. | all | 1'))
+    await h.toggle(true)
+    const seen:{covered:number;missing:number[];facts:boolean}[]=[]
+    let batches=0
+    for(number=1;number<=30;number++){
+      const {covered}=await h.status(),calls=h.summaries.length
+      await h.say('Question '+number+'.')
+      // Whole messages only: an old passage quotes parts of them.
+      const sent=h.replies.at(-1)!.messages.map(message=>message.content.trim()),after=Math.max(0,covered/2-1)
+      seen.push({covered,facts:sent.some(content=>content.startsWith('Facts noted')),
+        missing:Array.from({length:number-after},(_,index)=>after+index+1).filter(turn=>!sent.includes('Question '+turn+'.'))})
+      await expect.poll(async()=>(await h.status()).state,{timeout:9000}).toBe('idle')
+      if(h.summaries.length>calls)batches++
+    }
+    expect(seen.filter(({missing})=>missing.length)).toEqual([])
+    const late=seen.filter(({covered})=>covered>0)
+    expect(late.length).toBeGreaterThan(10)
+    expect(late.filter(({facts})=>!facts)).toEqual([])
+    expect(batches).toBeLessThanOrEqual(late.length*.6)
+  }finally{await h.close()}
+},60000)

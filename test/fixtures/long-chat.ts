@@ -6,11 +6,13 @@ import {defaults} from '../../packages/contracts/src/index.ts'
 import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
+import {PresetLibrary} from '../../apps/server/src/presets.ts'
+import {ensureUnfiled} from '../../packages/core/src/index.ts'
 
 type Body={messages:{role:string;content:string}[];max_tokens:number}
 /** A synthetic provider, and a chat of `turns` whole turns that nearly fills the context of its model.
  * `online` reaches the provider as an HTTPS service, which can answer a message and a summary at once. */
-export async function longChat(root:string,turns=14,page=false,online=false){
+export async function longChat(root:string,turns=14,page=false,online=false,instructions?:string[]){
   const replies:Body[]=[],summaries:Body[]=[],reviews:Body[]=[],translations:Body[]=[]
   const say=(res:ServerResponse,content:string,finish='stop')=>{
     res.setHeader('Content-Type','text/event-stream')
@@ -35,7 +37,15 @@ export async function longChat(root:string,turns=14,page=false,online=false){
   const address=provider.address()
   if(!address||typeof address==='string')throw Error('address')
   const repo=new SqliteRepository(join(root,'stories.sqlite'),undefined,true),app=new Narrative(repo,Date.now)
-  const branch=app.createSession('synthetic',{key:'long',title:'Copper watch',presetFree:true})
+  if(instructions){
+    // A preset that takes part of every prompt, as large ones do.
+    const library=new PresetLibrary(repo),prompts=instructions.map((content,index)=>({identifier:'part'+index,name:'Part '+index,role:'system',content}))
+    const order=[...prompts,{identifier:'chatHistory',name:'History',marker:true}]
+    const preset=library.save('Large',library.stage(new TextEncoder().encode(JSON.stringify({prompts:order,
+      prompt_order:[100000,100001].map(character_id=>({character_id,order:order.map(({identifier})=>({identifier,enabled:true}))}))}))))
+    repo.write(state=>{ensureUnfiled(state,1).defaultPreset={preset:preset.id,revision:preset.revision,order:'100001',strategy:'native'}})
+  }
+  const branch=app.createSession('synthetic',{key:'long',title:'Copper watch',...(instructions?{}:{presetFree:true})})
   app.execute('synthetic',{op:'import',key:'history',guard:app.view(branch).guard,turns:Array.from({length:turns*2},(_,index)=>
     ({role:index%2?'assistant' as const:'user' as const,texts:['Letter '+index+'. '+'Old text here. '.repeat(40)],selected:0,at:index}))})
   const host=await openLocal(repo,undefined,page,root,undefined,[],online?{transport:{request:({path,method,headers,body,signal})=>
