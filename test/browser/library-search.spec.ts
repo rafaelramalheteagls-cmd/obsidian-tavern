@@ -11,7 +11,7 @@ import {PersonaService} from '../../apps/server/src/personas.ts'
 import {EngineManager} from '../../apps/server/src/engine.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
 
 function seed(repo:SqliteRepository){
@@ -300,7 +300,7 @@ test('paginates hundreds of saved records with bounded DOM, keyboard focus, RTL 
   expect(f.reads.some(read=>read.startsWith('/api/chats/'))).toBe(false)
   await openWorkspaceNavigation(page)
   await button(page,'API Connections').click()
-  await button(page,'Language').click()
+  await openSettingsPart(page,'Language')
   await page.getByLabel('Interface language',{exact:true}).selectOption('pt-BR')
   await button(page,'Taverna').click()
   await ready(page)

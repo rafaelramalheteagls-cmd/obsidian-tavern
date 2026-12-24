@@ -12,7 +12,7 @@ import {prepareGeneration} from '../../apps/server/src/prepare-generation.ts'
 import {closing,completeOmp,fixtureRecord,footerRecords,fullNexus,opening,prose} from '../fixtures/omp.ts'
 import {reviewOmpPreset} from '../fixtures/omp-reference.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
@@ -193,7 +193,7 @@ test('renders all OMP schemas and recovers, inspects and swipes from the real of
 
     await openWorkspaceNavigation(page)
     await page.getByRole('link',{name:'Settings',exact:true}).click()
-    await button('Appearance').click()
+    await openSettingsPart(page,'Appearance')
     await page.getByText('Tracker visibility',{exact:true}).click()
     const save=async(action:()=>Promise<unknown>)=>{await Promise.all([
       page.waitForResponse(r=>r.url().endsWith('/api/workspace/preferences')&&r.request().method()==='POST'&&r.ok()),action()
@@ -203,6 +203,7 @@ test('renders all OMP schemas and recovers, inspects and swipes from the real of
     await save(()=>page.getByLabel('Inventory',{exact:true}).uncheck())
     await shot('10-desktop-preferences',page.locator('.ompPreferences'))
     await page.reload()
+    await openSettingsPart(page,'Appearance')
     await expect(page.getByLabel('Panel density')).toHaveValue('compact')
     await page.getByText('Tracker visibility',{exact:true}).click()
     await expect(page.getByLabel('Inventory',{exact:true})).not.toBeChecked()
@@ -211,13 +212,13 @@ test('renders all OMP schemas and recovers, inspects and swipes from the real of
     await expect(panel('T02').locator('summary')).toBeVisible()
     await openWorkspaceNavigation(page)
     await page.getByRole('link',{name:'Settings',exact:true}).click()
-    await button('Appearance').click()
+    await openSettingsPart(page,'Appearance')
     await save(()=>page.getByLabel('Render native panels').uncheck())
     await go('Quay Watch')
     await expect(page.getByLabel('Raw response',{exact:true})).toContainText('<obs_nexus>')
     await openWorkspaceNavigation(page)
     await page.getByRole('link',{name:'Settings',exact:true}).click()
-    await button('Appearance').click()
+    await openSettingsPart(page,'Appearance')
     await save(()=>page.getByLabel('Render native panels').check())
     const beforeImmersive=repo.read()
     await save(()=>page.getByLabel('Diegetic presentation').selectOption('immersive'))

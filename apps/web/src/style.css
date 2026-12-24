@@ -914,3 +914,22 @@ small{font-size:12px}
 .modelChoices li button[aria-pressed="true"]{background:#2d2424;border-color:#9f7459;color:var(--gold)}
 .modelChoices li span{min-width:0;overflow-wrap:anywhere}
 .modelChoices li small{flex-shrink:0;color:var(--muted)}
+/* Settings shows one part at a time. A phone starts at the list of parts. */
+.settings [hidden]{display:none}
+.settings[data-single]{grid-template-columns:minmax(0,1fr);max-width:820px}
+.settingsSections button svg,.settingsList{display:none}
+@media(min-width:761px){
+  .settingsSections{flex-wrap:wrap;position:static}
+  .profiles{top:98px}
+  .editor > [role=status]{top:84px}
+}
+.settingsSections button[aria-current]{background:#332a29;border-color:#9f7459;color:var(--gold)}
+@media(max-width:760px){
+  .connections[data-index] .settings,.connections:not([data-index]) .settingsSections{display:none}
+  .connections[data-index] .settingsSections{display:grid;gap:0;padding:8px 14px 40px;position:static;border:0;background:none}
+  .connections[data-index] .settingsSections button{justify-content:space-between;width:100%;min-height:54px;padding:12px 6px;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:none;color:#ece6e0;font-size:15.5px}
+  .settingsSections button svg{display:block;width:16px;height:16px;color:var(--muted)}
+  .connections:not([data-index]) .settingsList{display:flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-height:44px;padding:8px 14px;position:sticky;top:58px;z-index:2;background:#17181e;border-bottom:1px solid var(--edge);border-radius:0;color:var(--gold);font-size:13.5px}
+  .settingsList svg{width:16px;height:16px}
+  .editor > [role=status]{top:108px}
+}

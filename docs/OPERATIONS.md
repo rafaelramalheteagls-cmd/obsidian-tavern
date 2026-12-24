@@ -57,6 +57,8 @@ Use Stop to cancel a reply. A sent user turn remains saved. Inspect and accept o
 
 ## API Connections
 
+**Settings** shows one part at a time: Connections, Generation, Model Profiles, Appearance, Workspace, Interface mode, Language, Backup and Advanced. On a phone it opens on the list of parts. Generation and Advanced edit the connection chosen in Connections, and unsaved edits are kept while moving between parts. Simple mode leaves out Generation, Model Profiles and Advanced.
+
 Open **API Connections** from the sidebar and choose a provider, or enter a display name, the canonical base URL and its authentication type. Enter a key when required and choose **Save connection**. Confirm the exact destination when saving a new key. The model list loads right after, when the provider offers one: use the suggested model, pick another or type a model ID. Renew session rotates a still-valid cookie and CSRF token for another 12 hours. After expiry restart and pair again.
 
 When the list has more than one model, **Sort models by** offers the provider's order or the name. When the provider publishes prices, as OpenRouter does, each model shows its price in US$ per million tokens (input / output) and the list can also be sorted by lowest price: free models first, then the lowest input price. Models without a fixed token price, such as automatic routers, go last. The choice is remembered on this device.

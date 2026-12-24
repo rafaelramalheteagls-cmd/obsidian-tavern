@@ -9,7 +9,7 @@ import { SqliteRepository } from '../../packages/database/src/index.ts'
 import { LoopbackGateway } from '../../packages/provider-gateway/src/index.ts'
 import { openLocal } from '../../apps/server/src/http.ts'
 import { restrictNetwork } from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test('paired web review, explicit send, reload and mobile pre-header stop on loopback',async({page,context})=>{
@@ -44,14 +44,17 @@ test('paired web review, explicit send, reload and mobile pre-header stop on loo
     await page.getByLabel('Display name').fill('Loopback · Offline test')
     await page.getByLabel('API base URL').fill(base)
     await page.getByLabel('Manual model ID').fill('mock-chat')
+    await openSettingsPart(page,'Advanced')
     await expect(page.getByLabel('Timeout without a response (ms)')).toHaveValue('180000')
     await page.getByLabel('Timeout without a response (ms)').fill('15000')
-    // Local URLs are always keyless.
-    await expect(page.getByLabel('Authentication')).toHaveValue('keyless')
     await page.getByLabel('Input ceiling (optional)').fill('512')
+    await openSettingsPart(page,'Generation')
     // The loopback fixture accepts at most its own context and output limits.
     await page.getByLabel('Context limit').fill('4096')
     await page.getByLabel('Response limit').fill('512')
+    await openSettingsPart(page,'Connections')
+    // Local URLs are always keyless.
+    await expect(page.getByLabel('Authentication')).toHaveValue('keyless')
     // This fixture answers only the chat stream, so model discovery after saving stays off.
     await page.getByLabel('Allow discovery after approval').uncheck()
     await button('Save connection').click()

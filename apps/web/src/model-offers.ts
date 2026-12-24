@@ -6,14 +6,6 @@ const orderKey='modelOrder'
 export const savedOrder=():ModelOrder=>modelOrders.find(item=>item===localStorage.getItem(orderKey))??'provider'
 export const keepOrder=(order:ModelOrder)=>localStorage.setItem(orderKey,order)
 
-/** The price of a model: "free", or US$ per million tokens for input and output. Empty when the provider lists none. */
-export function priceOf(offer:ModelOffer,t:(en:string,pt:string)=>string){
-  if(!isPriced(offer))return ''
-  if(isFree(offer))return t('free','grátis')
-  const money=(value:number)=>'$'+(value===0?'0':value<.01?String(value):value.toFixed(2))
-  return money(offer.input!)+' / '+money(offer.output!)
-}
-
 /** What a chat sends and gets back per reply, when its own size is not known. */
 export const usualChat={input:16000,output:1000}
 /** Roughly what 100 replies cost in US$ for a chat that sends `input` tokens each time. Undefined without a price. */
@@ -26,6 +18,10 @@ export function costLabel(offer:ModelOffer,input:number,t:(en:string,pt:string)=
   if(cost<.01)return t('under US$ 0.01','menos de US$ 0,01')
   return '≈ US$ '+cost.toLocaleString(t('en-US','pt-BR'),{minimumFractionDigits:2,maximumFractionDigits:2})
 }
+
+export const costNote=(chatTokens:number|undefined,t:(en:string,pt:string)=>string)=>chatTokens?
+  t('Approximate cost of 100 replies in this chat.','Custo aproximado de 100 respostas nesta conversa.'):
+  t('Approximate cost of 100 replies in a chat of average size.','Custo aproximado de 100 respostas em uma conversa de tamanho médio.')
 
 /** Asks the provider of a saved connection which models it serves. It writes nothing and generates nothing. */
 export async function fetchOffers(id:string){

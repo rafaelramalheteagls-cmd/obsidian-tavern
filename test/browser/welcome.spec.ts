@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { openLocal } from '../../apps/server/src/http.ts'
 import { SqliteRepository } from '../../packages/database/src/index.ts'
 import { restrictNetwork } from '../network.ts'
+import {openSettingsPart} from './navigation.ts'
 
 let host:Awaited<ReturnType<typeof openLocal>>
 let root:string
@@ -108,18 +109,21 @@ test('a fresh install starts Simple; Advanced in Settings brings every tool back
   await expect(page.locator('.promptBtn')).toHaveCount(0)
   expect(saved()).toMatchObject({interfaceMode:'simple'})
   await tools.getByRole('button',{name:'Settings'}).click()
+  await openSettingsPart(page,'Interface mode')
   const mode=page.getByRole('group',{name:'Interface mode'})
   await expect(mode.getByRole('radio',{name:/Simple/})).toBeChecked()
-  await expect(page.getByRole('group',{name:'Structured responses'})).toHaveCount(0)
+  await expect(page.getByRole('group',{name:'Structured responses',includeHidden:true})).toHaveCount(0)
   // Simple Settings: no generation, model profile or session tools in the index or on the page.
   const index=page.getByRole('navigation',{name:'Settings sections'})
   await expect(index.getByRole('button',{name:'Connections'})).toBeVisible()
   for(const name of ['Generation','Model Profiles','Advanced'])await expect(index.getByRole('button',{name,exact:true})).toHaveCount(0)
-  await expect(page.getByRole('button',{name:'Renew session'})).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Renew session',includeHidden:true})).toHaveCount(0)
   await mode.getByRole('radio',{name:/Advanced/}).check()
-  await expect(page.getByRole('group',{name:'Structured responses'})).toBeVisible()
   for(const name of ['Generation','Model Profiles','Advanced'])await expect(index.getByRole('button',{name,exact:true})).toBeVisible()
+  await openSettingsPart(page,'Advanced')
   await expect(page.getByRole('button',{name:'Renew session'})).toBeVisible()
+  await openSettingsPart(page,'Appearance')
+  await expect(page.getByRole('group',{name:'Structured responses'})).toBeVisible()
   await expect.poll(()=>saved()).toMatchObject({interfaceMode:'advanced'})
   await expect(page.getByRole('navigation',{name:'Workspace navigation'}).getByRole('link',{name:'Preset editor'})).toBeVisible()
   await page.getByRole('button',{name:'Back to chat'}).click()

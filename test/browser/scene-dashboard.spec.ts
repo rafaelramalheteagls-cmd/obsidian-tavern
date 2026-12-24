@@ -13,7 +13,7 @@ import {Narrative} from '../../apps/server/src/index.ts'
 import {PresetLibrary} from '../../apps/server/src/presets.ts'
 import {closing,fixtureRecord,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 const west=[opening,prose,fullNexus,closing].join('\n')
@@ -49,7 +49,7 @@ async function shot(page:Page,name:string){
 async function appearance(page:Page){
   await openWorkspaceNavigation(page)
   await button(page,'API Connections').click()
-  await button(page,'Appearance').click()
+  await openSettingsPart(page,'Appearance')
 }
 
 type Fixture={
@@ -322,7 +322,7 @@ test('isolates branches, filters hidden data and displays localized narrow repor
   await close(page)
   await appearance(page)
   await page.getByLabel('Render native panels').check()
-  await button(page,'Language').click()
+  await openSettingsPart(page,'Language')
   await page.getByLabel('Interface language',{exact:true}).selectOption('pt-BR')
   await button(page,'Taverna').click()
   await open(page)

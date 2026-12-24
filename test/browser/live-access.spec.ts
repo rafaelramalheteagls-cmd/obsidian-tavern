@@ -10,7 +10,7 @@ import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {LoopbackGateway} from '../../packages/provider-gateway/src/index.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 test.beforeAll(()=>restrictNetwork())
@@ -114,9 +114,12 @@ test('connects with unlimited local limits, restores on restart and explicitly d
     const reasoning=page.getByLabel('Show provider-exposed reasoning during streaming')
     await expect(reasoning).not.toBeChecked()
     await reasoning.check()
+    await openSettingsPart(page,'Connections')
     await expect(settings.getByRole('heading',{name:'Connected',exact:true})).toBeVisible()
     expect(await enabled()).toEqual(access)
+    await openSettingsPart(page,'Generation')
     await reasoning.uncheck()
+    await openSettingsPart(page,'Connections')
     await button('Back to chat').click()
     await expect(header.getByRole('button',{name:'Connected',exact:true})).toBeVisible()
     await expect(page.locator('.accessDetails')).toHaveCount(0)
@@ -183,8 +186,9 @@ test('connects with unlimited local limits, restores on restart and explicitly d
     await expect(settings.getByRole('heading',{name:'Disconnected',exact:true})).toBeVisible()
     await page.setViewportSize({width:390,height:844})
     await shot('07-mobile-connection',settings)
-    await button('Language').click()
+    await openSettingsPart(page,'Language')
     await page.getByRole('combobox',{name:'Interface language',exact:true}).selectOption('pt-BR')
+    await openSettingsPart(page,'Conexões')
     await button('Conectar').click()
     const translated=page.getByRole('form',{name:'Estado da conexão'})
     await expect(translated.getByRole('heading',{name:'Conectado',exact:true})).toBeVisible()

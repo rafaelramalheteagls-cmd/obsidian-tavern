@@ -2,24 +2,24 @@ import { useEffect,useRef,useState, type FormEvent, type ReactNode } from 'react
 import { defaults, detectProvider, parameters, presetBase, providerPreset, providerPresets, suggestModel, sortModels, isPriced, modelOrders, type ModelOffer, type ModelOrder, type Catalog, type Connection, type CredentialChange, type Review } from '@tavern/contracts'
 import { api, renew } from './api.ts'
 import {saveConnectionSettings} from './connection-settings.ts'
-import {fetchOffers,keepOrder,priceOf,savedOrder} from './model-offers.ts'
+import {costLabel,costNote,fetchOffers,keepOrder,savedOrder,usualChat} from './model-offers.ts'
 import { LiveAccess } from './LiveAccess.tsx'
 import { noConnection, phoneApp, scriptedReplies } from './platform.ts'
 import type { Access, AccessReason } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
 
-const priceLabel=(offer:ModelOffer,t:(en:string,pt:string)=>string)=>{
-  const price=priceOf(offer,t)
-  return price&&' · '+price
-}
+export type SettingsSection='connections'|'generation'|'models'|'appearance'|'workspace'|'interface'|'language'|'backup'|'advanced'
 
 export function Connections({initial:catalog,language,onChange,back,access,setAccess,personalSettings,modelSettings,toolbar,
-  selectConnection,selectionBusy,selectionNotice,initialSection,startProvider,onStarted,
+  selectConnection,selectionBusy,selectionNotice,section,setSection,chatTokens,startProvider,onStarted,
   supervised,setSupervised,restricted,connectionReason,connectionError,exposedReasoning,setExposedReasoning,advanced=true}:{
   selectConnection:(id:string)=>Promise<boolean>;selectionBusy:boolean;selectionNotice:ReactNode
   /** Simple mode hides generation parameters, response handling, model profiles and session tools. */
   advanced?:boolean
-  initialSection:'generation'|'models'|'backup'|undefined
+  /** The part on screen. Without one, a phone shows the list of parts and a wider screen the connections. */
+  section:SettingsSection|undefined;setSection:(value:SettingsSection|undefined)=>void
+  /** What the open chat sends with each reply, when it is known. */
+  chatTokens:number|undefined
   /** Opens a new profile prefilled for this provider preset, e.g. from the first-run guide. */
   startProvider?:string|undefined;onStarted?:()=>void
   personalSettings:ReactNode;modelSettings:(apply:(catalog:Catalog)=>void)=>ReactNode;toolbar:ReactNode;access:Access|null;setAccess:(value:Access|null,reason?:AccessReason)=>void
@@ -38,6 +38,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   const manualModel=useRef<HTMLInputElement>(null)
   const modelList=useRef<HTMLSelectElement>(null)
   const suggestButton=useRef<HTMLButtonElement>(null)
+  const revealing=useRef(false)
   const [suggested,setSuggested]=useState<string>()
   const [showKey,setShowKey]=useState(false)
   const [draft,setDraft]=useState<Pick<Connection,'base'|'auth'|'protocol'>&{provider?:string;name?:string}>()
@@ -63,7 +64,15 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
   // Providers that publish no prices keep their own order.
   const models=sortModels(offers,priced||order!=='price'?order:'provider')
   const listed=(id:string)=>offers.some(offer=>offer.id===id)
-  useEffect(()=>{if(initialSection)focusSection(initialSection)},[initialSection])
+  const shown=section??'connections'
+  const page=useRef<HTMLElement>(null),index=useRef<HTMLDivElement>(null)
+  const previous=useRef<SettingsSection>(undefined)
+  useEffect(()=>{
+    if(page.current)page.current.scrollTop=0
+    if(section)document.getElementById('settings-'+section)?.focus({preventScroll:true})
+    else if(previous.current)index.current?.querySelector<HTMLElement>('[data-section='+previous.current+']')?.focus({preventScroll:true})
+    previous.current=section
+  },[section])
   useEffect(()=>{
     if(!startProvider)return
     const preset=providerPreset(startProvider)
@@ -75,10 +84,19 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
       t('Paste your '+preset.name+' API key and save. The model list loads next.','Cole sua chave de API do '+preset.name+' e salve. A lista de modelos carrega em seguida.'))
     onStarted?.()
   },[startProvider])
-  function focusSection(id:string){
-    const section=document.getElementById('settings-'+id)
-    section?.scrollIntoView({block:'start'})
-    section?.focus({preventScroll:true})
+  /** The form spans several parts. A value that needs attention brings its own part on screen. */
+  function showInvalid(event:FormEvent<HTMLFormElement>){
+    const field=event.target
+    if(!(field instanceof HTMLElement)||!field.closest('[hidden]'))return
+    event.preventDefault()
+    if(revealing.current)return
+    const part=field.closest('#settings-generation')?'generation':field.closest('#settings-advanced-profile')?'advanced':'connections'
+    revealing.current=true
+    setSection(part)
+    setTimeout(()=>{
+      revealing.current=false
+      if(field instanceof HTMLInputElement||field instanceof HTMLSelectElement)field.reportValidity()
+    })
   }
   // Once the list is on screen and ready for use, however long that takes.
   useEffect(()=>{
@@ -224,22 +242,26 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
     <label>{text}<input name={name} type={min===undefined?'text':'number'} min={min} max={max} step={step}
       required={name!=='inputCeiling'&&value!==undefined} defaultValue={value} autoComplete="off"/></label>
   // A section asked for by name (a tool that opens Generation or Model Profiles) shows even in Simple mode.
-  const shows=(id:'generation'|'models'|'advanced')=>advanced||initialSection===id
+  const shows=(id:'generation'|'models'|'advanced')=>advanced||section===id
   const sections=([
-    ['interface',t('Interface mode','Modo da interface')],['connections',t('Connections','Conexões')],['generation',t('Generation','Geração')],
-    ['appearance',t('Appearance','Aparência')],
-    ['workspace',t('Workspace','Espaço de trabalho')],['backup',t('Backup','Backup')],['language',t('Language','Idioma')],['models',t('Model Profiles','Perfis de modelo')],
+    ['connections',t('Connections','Conexões')],['generation',t('Generation','Geração')],['models',t('Model Profiles','Perfis de modelo')],
+    ['appearance',t('Appearance','Aparência')],['workspace',t('Workspace','Espaço de trabalho')],['interface',t('Interface mode','Modo da interface')],
+    ['language',t('Language','Idioma')],['backup',t('Backup','Backup')],
     ['advanced',t('Advanced','Avançado')]
   ] as const).filter(([id])=>!(id==='generation'||id==='models'||id==='advanced')||shows(id))
-  return <main className="connections">
+  // Generation and Advanced edit the same saved connection, so they show which one it is.
+  const ofConnection=shown==='connections'||shown==='generation'||shown==='advanced'
+  return <main ref={page} className="connections" data-index={!section||undefined}>
     <header>{toolbar}<h1>{title}</h1>
       <button className="icon settingsBack" onClick={back} aria-label={t('Back to chat','Voltar à conversa')}><Icon name="left"/></button>
     </header>
-    <div className="settingsSections" role="navigation" aria-label={t('Settings sections','Seções de configurações')}>
-      {sections.map(([id,label])=><button className="outline" key={id} onClick={()=>focusSection(id)}>{label}</button>)}
+    <div ref={index} className="settingsSections" role="navigation" aria-label={t('Settings sections','Seções de configurações')}>
+      {sections.map(([id,label])=><button className="outline" key={id} data-section={id} aria-current={shown===id?'page':undefined}
+        onClick={()=>setSection(id)}>{label}<Icon name="right"/></button>)}
     </div>
-    <div className="settings">
-      <section className="profiles" aria-label={t('Provider profiles','Perfis de provedores')}>
+    <button className="settingsList" onClick={()=>setSection(undefined)}><Icon name="left"/>{t('All settings','Todas as configurações')}</button>
+    <div className="settings" data-single={shown!=='connections'||undefined}>
+      <section className="profiles" hidden={shown!=='connections'} aria-label={t('Provider profiles','Perfis de provedores')}>
         <button className="new" disabled={busy} onClick={()=>choose(crypto.randomUUID())}><Icon name="plus"/>{t('New profile','Novo perfil')}</button>
         {[{id:'demo',name:offline},...catalog.profiles].map(item=>
           <button key={item.id} disabled={busy} aria-current={selected===item.id?'page':undefined} onClick={()=>choose(item.id)}>
@@ -248,29 +270,30 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
 
       </section>
       <div className="editor">
-        <div id="settings-connections" tabIndex={-1} className="connectionTitle"><h2>{demo?offline:saved?.name??t('New profile','Novo perfil')}</h2>
+        <div id="settings-connections" tabIndex={-1} className="connectionTitle" hidden={!ofConnection}><h2>{demo?offline:saved?.name??t('New profile','Novo perfil')}</h2>
           {(demo||saved)&&<button className="outline" disabled={busy||dirty||catalog.selected===selected}
             onClick={()=>void perform(async()=>{await selectProfile(selected)
               setStatus(demo?offline:t('Profile selected. Connect when ready.','Perfil selecionado. Conecte quando estiver pronto.'))})}>{catalog.selected===selected?t('Selected','Selecionado'):t('Select profile','Selecionar perfil')}</button>}</div>
-        {saved&&<LiveAccess key={saved.id} profile={saved} t={t} selected={catalog.selected===selected}
+        {/* Its key differs from the one of the form below, which is a sibling. */}
+        {saved&&<div key={'access-'+saved.id} hidden={shown!=='connections'}><LiveAccess profile={saved} t={t} selected={catalog.selected===selected}
           access={access?.profileId===saved.id?access:null} dirty={dirty} busy={busy} setBusy={setBusy} restricted={restricted}
           supervised={catalog.selected===selected&&supervised} setSupervised={setSupervised} chosen={selectProfile}
           reason={catalog.selected===selected?connectionError||connectionReason:t('Connect to use this saved profile.','Conecte para usar este perfil salvo.')}
           error={probeError||catalog.selected===selected&&!!connectionError} update={value=>{
             setStatus('');setProbeError(false);setAccess(value)
-          }}/>}
+          }}/></div>}
         {selectionNotice}
-        <div role="status">{status}</div>
-        {demo&&!scriptedReplies()?<section id="settings-generation" className="panel" tabIndex={-1}>
+        <div role="status" hidden={!ofConnection}>{status}</div>
+        {demo&&!scriptedReplies()?<section id="settings-generation" className="panel" tabIndex={-1} hidden={!ofConnection}>
           <p>{t('Without a connection you can read, edit and organize your chats, but no character replies.',
             'Sem uma conexão, você pode ler, editar e organizar suas conversas, mas nenhum personagem responde.')}</p>
           <button type="button" className="primary" disabled={busy} onClick={()=>choose(crypto.randomUUID())}>{t('Connect an AI','Conectar uma IA')}</button></section>:
-        demo?<section id="settings-generation" className="panel" tabIndex={-1}><h3>{t('River demo','Demonstração do rio')}</h3><button className="outline" disabled={busy} onClick={()=>void perform(async()=>{
+        demo?<section id="settings-generation" className="panel" tabIndex={-1} hidden={!ofConnection}><h3>{t('River demo','Demonstração do rio')}</h3><button className="outline" disabled={busy} onClick={()=>void perform(async()=>{
           const models=await api<string[]>('connections/models','demo')
           setStatus(offline+' · '+models.join(', '))
         })}>{t('List demo models','Listar modelos de demonstração')}</button></section>:
-        <form key={selected} onChange={event=>{if(!keyInput.current?.isSameNode(event.target))setDirty(true)}} onSubmit={save}>
-          <section className="panel connectionSetup" aria-label={t('Connection setup','Configuração da conexão')}>
+        <form key={selected} onChange={event=>{if(!keyInput.current?.isSameNode(event.target))setDirty(true)}} onSubmit={save} onInvalidCapture={showInvalid}>
+          <section className="panel connectionSetup" hidden={shown!=='connections'} aria-label={t('Connection setup','Configuração da conexão')}>
             <h3>{t('Connection setup','Configuração da conexão')}</h3>
             <div className="fields">
               {input('name',t('Display name','Nome de exibição'),draft?.name??p.name)}
@@ -363,7 +386,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                 // Picking from the list saves at once; no second step.
                 event.currentTarget.form?.requestSubmit()
               }}><option value="" disabled>{t('Choose a model','Escolha um modelo')}</option>
-                {models.map(offer=><option key={offer.id} value={offer.id}>{offer.id+priceLabel(offer,t)}</option>)}</select></label>}
+                {models.map(offer=><option key={offer.id} value={offer.id}>{[offer.id,costLabel(offer,chatTokens||usualChat.input,t)].filter(Boolean).join(' · ')}</option>)}</select></label>}
               {models.length>1&&<label>{t('Sort models by','Ordenar modelos por')}<select value={priced||order!=='price'?order:'provider'} onChange={event=>{
                 // Only a view of the list: the profile does not change, so the form stays saved.
                 event.stopPropagation()
@@ -371,7 +394,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                 setOrder(next);keepOrder(next)
               }}><option value="provider">{t('Provider order','Ordem do provedor')}</option><option value="name">{t('Name','Nome')}</option>
                 {priced&&<option value="price">{t('Lowest price (free first)','Menor preço (grátis primeiro)')}</option>}</select>
-                {priced&&<small>{t('US$ per million tokens, input / output, as listed by the provider.','US$ por milhão de tokens, entrada / saída, conforme o provedor.')}</small>}</label>}
+                {priced&&<small>{costNote(chatTokens,t)}</small>}</label>}
               {suggested&&listed(suggested)&&<div className="modelSuggestion">
                 <span>{t('Suggested for roleplay','Sugerido para roleplay')}: <strong>{suggested}</strong></span>
                 <button ref={suggestButton} type="button" className="primary" disabled={busy} onClick={event=>{
@@ -397,8 +420,8 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
               <button className="primary" disabled={busy}>{t('Save connection','Salvar conexão')}</button>
             </div>
           </section>
-          {/* Hidden, not removed: the profile form still saves these values in Simple mode. */}
-          <section id="settings-generation" className="panel" tabIndex={-1} hidden={!shows('generation')}>
+          {/* Hidden, not removed: the profile form saves these values from every part, and in Simple mode. */}
+          <section id="settings-generation" className="panel" tabIndex={-1} hidden={shown!=='generation'}>
             <h3>{t('Generation parameters','Parâmetros de geração')}</h3>
             <div className="fields">
               {input('contextLimit',t('Context limit','Limite de contexto'),p.contextLimit,512,2000000)}
@@ -421,7 +444,7 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
                 defaultValue={k==='min_p'||k==='repetition_penalty'?p.custom[k]:p[k]}/>}
             </div>)}</div>
           </section>
-          <section id="settings-advanced-profile" className="panel" hidden={!shows('advanced')}>
+          <section id="settings-advanced-profile" className="panel" hidden={shown!=='advanced'}>
             <h3>{t('Response handling','Tratamento da resposta')}</h3>
             <div className="fields">
               {input('inputCeiling',t('Input ceiling (optional)','Limite de entrada (opcional)'),p.inputCeiling,1,2000000)}
@@ -433,16 +456,17 @@ export function Connections({initial:catalog,language,onChange,back,access,setAc
             <div className="toggles">{(['reasoning','reasoning_content','reasoning_details','thinking'] as const).map(k=>
               <label key={k}><input name="fields" type="checkbox" value={k} defaultChecked={p.fields.includes(k)}/>{k}</label>)}</div>
           </section>
+          {(shown==='generation'||shown==='advanced')&&<div className="connectionActions">
+            <button className="primary" disabled={busy}>{t('Save connection','Salvar conexão')}</button></div>}
         </form>}
-        {shows('models')&&<section id="settings-models" className="panel modelSettings" tabIndex={-1}>{modelSettings(update)}</section>}
+        {shows('models')&&<section id="settings-models" className="panel modelSettings" tabIndex={-1} hidden={shown!=='models'}>{modelSettings(update)}</section>}
         {personalSettings}
-        {shows('advanced')&&<section id="settings-advanced" className="panel" tabIndex={-1}>
+        {shows('advanced')&&<section id="settings-advanced" className="panel" tabIndex={-1} hidden={shown!=='advanced'}>
           <h3>{t('Advanced','Avançado')}</h3>
           <button className="outline" disabled={busy} onClick={()=>void perform(async()=>{
             await renew()
             setStatus(t('Session renewed','Sessão renovada'))
           })}>{t('Renew session','Renovar sessão')}</button>
-          {!demo&&<button className="outline" onClick={()=>document.getElementById('settings-advanced-profile')?.scrollIntoView({block:'start'})}>{t('Response handling','Tratamento da resposta')}</button>}
         </section>}
       </div>
     </div>

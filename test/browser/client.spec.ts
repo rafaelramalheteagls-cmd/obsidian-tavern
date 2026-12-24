@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { openLocal } from '../../apps/server/src/http.ts'
 import { SqliteRepository } from '../../packages/database/src/index.ts'
 import { restrictNetwork } from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 import {newChat} from './new-chat.ts'
 
 let host:Awaited<ReturnType<typeof openLocal>>
@@ -105,8 +105,10 @@ test('Connections persist, renew, select and keep discovery and live actions gat
   await button(page,'API Connections').click()
   await button(page,'List demo models').click()
   await expect(page.getByRole('status')).toContainText('river-demo')
+  await openSettingsPart(page,'Advanced')
   await button(page,'Renew session').click()
   await expect(page.getByRole('status')).toContainText('renewed')
+  await openSettingsPart(page,'Connections')
   await button(page,'New profile').click()
   await page.getByLabel('Display name').fill('Workshop')
   await page.getByLabel('API base URL').fill('https://user@api.example.invalid')
@@ -114,12 +116,15 @@ test('Connections persist, renew, select and keep discovery and live actions gat
   await button(page,'Save connection').click()
   await expect(page.getByRole('status')).toContainText('refused')
   await page.getByLabel('API base URL').fill('https://api.example.invalid/v1')
+  await openSettingsPart(page,'Generation')
   await page.getByLabel('Response limit').fill('731')
   await page.getByRole('checkbox',{name:'Temperature'}).check()
   await page.getByRole('spinbutton',{name:'Temperature'}).fill('0')
+  await openSettingsPart(page,'Advanced')
   await page.getByLabel('Stream ending').selectOption('finish-eof')
   await button(page,'Save connection').click()
   await expect(page.getByRole('status')).toContainText('saved locally')
+  await openSettingsPart(page,'Connections')
   await expect(page.getByText('No encrypted record')).toBeVisible()
   await button(page,'Select profile').click()
   await expect(button(page,'Selected')).toBeDisabled()
@@ -131,9 +136,11 @@ test('Connections persist, renew, select and keep discovery and live actions gat
   await expect(page.getByText('Save the required API key in API Connections.')).toBeVisible()
   await openWorkspaceNavigation(page)
   await page.locator('.sidebarFoot .connectionsButton').click()
+  await openSettingsPart(page,'Generation')
   await expect(page.getByLabel('Response limit')).toHaveValue('731')
   await expect(page.getByRole('spinbutton',{name:'Temperature'})).toHaveValue('0')
   await page.screenshot({path:'test-results/connections.png'})
+  await openSettingsPart(page,'Connections')
   await page.getByLabel('Display name').fill('Updated fixture')
   await button(page,'Save connection').click()
   await expect(page.getByRole('heading',{name:'Updated fixture'})).toBeVisible()
@@ -165,12 +172,15 @@ test('BeaverNet synthetic review matches the proposed hash and cannot send witho
   await page.getByLabel('Display name').fill('BeaverNet')
   await page.getByLabel('API base URL').fill('https://net.beaverai.org/v1')
   await page.getByLabel('Manual model ID').fill('blue/DeepSeek-V4.1-Flash')
-  await page.getByLabel('Input ceiling (optional)').fill('512')
+  await openSettingsPart(page,'Generation')
   await page.getByLabel('Response limit').fill('1024')
+  await openSettingsPart(page,'Advanced')
+  await page.getByLabel('Input ceiling (optional)').fill('512')
   await page.getByLabel('Inline reasoning filter').selectOption('think')
   await page.getByLabel('reasoning_details',{exact:true}).check()
   await page.getByLabel('thinking',{exact:true}).check()
   await button(page,'Save connection').click()
+  await openSettingsPart(page,'Connections')
   await button(page,'Select profile').click()
   await expect(button(page,'Selected')).toBeDisabled()
   // A required key is missing, so the profile stays disconnected and per-message review is available directly.
