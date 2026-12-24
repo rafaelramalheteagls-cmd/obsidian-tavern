@@ -8,21 +8,21 @@ An independent, local-first AI roleplay platform built around a modular Chat Com
 
 ## What Tavern supports today
 
-- **Tavern workspace:** responsive chat-first interface in English and Brazilian Portuguese, with a guided first run and two modes: Simple, the default on fresh installs, and Advanced, which adds presets, lorebooks, parameters and the Inspector. Appearance profiles, independent dialogue colors, and narrative and structured-response views.
+- **Tavern workspace:** responsive chat-first interface in English and Brazilian Portuguese, with a guided first run and two modes: Simple, the default on fresh installs, with chat, characters, personas, connections and the preset editor; and Advanced, which adds lorebooks, parameters, model profiles and the Inspector. Appearance profiles, independent dialogue colors, and narrative and structured-response views.
 - **Conversations and characters:** characters, personas and campaigns, four starter characters, character drafts from a short description, alternatives, regeneration, Continue, Impersonate drafts, editing, branching and rollback. Accepted and unselected narrative paths remain isolated.
 - **Group chats:** two to 16 characters in one chat, replying in list order or when asked, with one request per reply.
-- **Your data:** one-file backup and restore, search in the text of messages, export of a chat as text or as a SillyTavern file, and deletion of chats, characters, personas, lorebooks and presets after a confirmation.
+- **Your data:** automatic daily copies of the library while the app is open, one-file backup and restore, search in the text of messages, export of a chat as text or as a SillyTavern file, and deletion of chats, characters, personas, lorebooks and presets after a confirmation.
 - **Prompt engine and Preset editor:** versioned presets and modules, explicit session bindings, native and compatibility compilation strategies, supported macros, model profiles, token budgeting and Prompt Inspector Pro with activation and provenance evidence.
 - **Structured narrative:** OMP tracker and diegetic-schema presentation, read-only scene dashboards and explicitly reviewed recovery for supported tracker structures. These observations are not yet an authoritative persistent World Engine.
 - **Lorebooks:** versioned local books, editor with advanced rules, reviewed import/export, immutable revision bindings, activation simulator and explicit session-level runtime activation. Lorebook Engine A.2 covers regex keys (linear-time matcher), secondary logic, recursion, probability, inclusion groups, sticky/cooldown/delay, generation triggers, extra scan sources and a configurable session budget. Binding or importing a book does not enable it. Entries can be limited to some characters, tags or personas, and can go with the author's note. Outlet positions and vector activation are preserved but inactive.
-- **Writing and memory tools:** an author's note for each chat, local spelling support, explicitly authorized auxiliary writing operations, and branch-aware user-authored manual memory. An opt-in Shadow memory pilot indexes narrative evidence for the local Inspector only; it never adds evidence to prompts. Automatic prompt memory and semantic retrieval remain planned.
-- **Connections and privacy:** OpenAI-compatible Chat Completion connections, native Anthropic Messages and Gemini adapters, host-side credential handling, connection setup that loads the model list and suggests a model, streaming and cancellation. A ready profile is connected by default without recording billing consent the owner never gave; owner-chosen limits never widen to unlimited access.
+- **Writing and memory tools:** an author's note for each chat, local spelling support, explicitly authorized auxiliary writing operations, translation of a message for reading, and branch-aware user-authored manual memory. Automatic memory, offered once when a chat nearly fills the context, writes summaries, chapters and a list of facts that the owner can review, correct or turn off, and finds exact old passages by their words. A separate opt-in Shadow memory pilot indexes narrative evidence for the local Inspector only; it never adds evidence to prompts. Search by meaning remains planned.
+- **Connections and privacy:** OpenAI-compatible Chat Completion connections, native Anthropic Messages and Gemini adapters, host-side credential handling, connection setup that loads the model list and suggests a model, changing the model from the chat with an estimated cost when the provider lists prices, streaming and cancellation. A ready profile is connected by default without recording billing consent the owner never gave; owner-chosen limits never widen to unlimited access.
 
 ## Quick start
 
 **Windows app.** `pnpm package:windows` builds an installer that needs no administrator rights and keeps its data across updates ([details](docs/OPERATIONS.md#windows-installer)). It is not signed, and there is no public download yet.
 
-**Android app.** It runs entirely on the phone and works with online providers only. Build and install it from the [Android guide](docs/ANDROID.md#building-the-app).
+**Android app.** It runs entirely on the phone and works with online providers only. Moving a whole SillyTavern folder works only on Windows for now; the phone imports single cards, lorebooks, personas and presets. Build and install it from the [Android guide](docs/ANDROID.md#building-the-app).
 
 ### From a checkout (Windows)
 
@@ -51,8 +51,8 @@ Windows is the primary verified development environment. The Android app has bee
 | **4 · Compatibility** | **In development.** Integrated: advanced lorebook activation and filters, Regex Studio, card/chat/persona migration, author's note and group chats. Chat Completion presets and regex rules also migrate. Pending: group-chat migration, CHARX, remaining macros and lorebook follow-ups. |
 | 4.10 · Context optimization | Planned: measured scalability, budgeting and data-management improvements. |
 | 5 · World Engine | Planned: validated, reversible world state, entity knowledge, inventory, relationships and quests. |
-| 6 · Memory Engine | Planned: source-linked summaries, compaction and audience-aware retrieval. |
-| 6.5 · Android and desktop | First versions integrated ahead of phases 5 and 6: Android app and Windows installer. Pending: code signing, public downloads, automatic updates and wider device validation. |
+| 6 · Memory Engine | First version integrated ahead of phase 5: summaries linked to their messages, chapters, facts and word search. Pending: search by meaning and audience-aware retrieval. |
+| 6.5 · Android and desktop | First versions integrated ahead of phase 5: Android app, Windows installer and automatic copies on both. Pending: SillyTavern folder migration on the phone, sync between devices, code signing, public downloads, automatic updates and wider device validation. |
 | 7–9 · Laboratory, Creator Studio and release | Planned: reviewed Laboratory exchange, creator tools and distribution. |
 
 See the [product roadmap](docs/ROADMAP.md) for current priorities. GitHub merges establish what is integrated; historical phase plans, task contracts, reports and evidence are preserved in Git history and the [pre-v5 docs snapshot](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/tree/37ee48314110c8367692dfef2266d2ad4fec0629/docs).
@@ -61,7 +61,7 @@ See the [product roadmap](docs/ROADMAP.md) for current priorities. GitHub merges
 
 On Windows, a local Node/Fastify service coordinates headless TypeScript engines and a replaceable provider gateway, and a React client talks to it over an authenticated loopback connection. On Android, the same host code runs in a worker inside the app, with no open port. SQLite stores accepted revisions and immutable configuration lineage. Credentials stay in the trusted host. Imports are staged and do not grant execution permission.
 
-SillyTavern is a behavioral and format reference, not an upstream runtime dependency. Obsidian Preset and Obsidian Laboratory remain independent projects with separate data and development cycles. Verified card, preset and World Info subsets are recorded in the [compatibility matrix](docs/COMPATIBILITY_MATRIX.md); full SillyTavern parity is not established. Arbitrary imported scripts, production regex transformations and complete format migration remain outside the integrated scope.
+SillyTavern is a behavioral and format reference, not an upstream runtime dependency. Obsidian Preset and Obsidian Laboratory remain independent projects with separate data and development cycles. Verified card, preset and World Info subsets are recorded in the [compatibility matrix](docs/COMPATIBILITY_MATRIX.md); full SillyTavern parity is not established. Imported regex rules run in an isolated process or worker with a time limit. Arbitrary imported scripts and complete format migration remain outside the integrated scope.
 
 ## Reading guide
 

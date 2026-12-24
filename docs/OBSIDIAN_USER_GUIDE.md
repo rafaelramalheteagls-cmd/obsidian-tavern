@@ -1,6 +1,6 @@
 # Preset editor user guide
 
-The Preset editor (earlier called Obsidian Engine), the Inspector and Model Profiles appear in **Advanced** mode. Fresh installs start in Simple: change it in **Settings → Interface mode**.
+The Preset editor (earlier called Obsidian Engine) is in both modes. The Inspector and Model Profiles appear in **Advanced** mode. Fresh installs start in Simple: change it in **Settings → Interface mode**.
 
 ## Start Tavern on Windows
 
@@ -40,7 +40,7 @@ Inspect the budget ledger before changing a binding or disabling modules. Requir
 
 **Native** applies Tavern's supported activation and protocol rules, including structural Continue guards. **Compatibility** follows the verified source order, trigger, placement and postfix subset. Use the comparison view to check the current scope and mode. [Compatibility findings](COMPATIBILITY_MATRIX.md)
 
-In **Settings → Appearance → OMP presentation**, use **Diegetic presentation** to switch between **Unified** and **Immersive**. Both show the same parsed content. The appearance controls also expose raw response, Nexus expansion, panel density and tracker visibility. Raw text remains available for checking unsupported or malformed structures. World State and Nexus display claims made in the response. Persistent world simulation, memory extraction and cross-session retrieval are future work.
+In **Settings → Appearance → OMP presentation**, use **Diegetic presentation** to switch between **Unified** and **Immersive**. Both show the same parsed content. The appearance controls also expose raw response, Nexus expansion, panel density and tracker visibility. Raw text remains available for checking unsupported or malformed structures. World State and Nexus display claims made in the response. They are not stored as facts of the world. [Automatic memory](OPERATIONS.md#automatic-memory) keeps its own summaries and facts. Persistent world simulation and retrieval across chats are future work.
 
 If compilation is blocked, check the translated diagnostics and the identified module or budget. Select a valid saved revision and scope, check the model's supported roles and parameters, and resolve unsupported template syntax explicitly in a new revision. Send a new user turn when Native Continue reports a complete footer. For an ambiguous or incompatible prefix, use a reviewed alternative or regenerate.
 

@@ -47,7 +47,7 @@ The prepared BeaverNet chat is separate from the default data and the earlier NV
 
 Pair within ten minutes. Only the manual `start` command prints a private URL. Do not share it or capture it in diagnostics. The one-use code is carried in a fragment and removed during pairing. A browser refresh uses the local session cookie. Restart the service to pair again after expiry or losing the session. Only one local service may own a data root. The port is chosen dynamically on numeric loopback.
 
-A new install has no chats. The welcome guide can open an example story, connect an AI, or bring data from SillyTavern or a backup; the empty chat page offers the example and the characters again. The example is an ordinary chat with a starter character, written in advance, with two versions of its last reply and a branch: it can be edited, continued with an AI or deleted.
+A new install has no chats. The welcome guide can open an example story, connect an AI, or bring data from SillyTavern (Windows only for now) or a backup; the empty chat page offers the example and the characters again. The example is an ordinary chat with a starter character, written in advance, with two versions of its last reply and a branch: it can be edited, continued with an AI or deleted.
 
 **New chat** lists your characters, last used first; press one to start. With an empty library it offers the starter characters, and the chosen one joins the library. **Options** holds an optional chat name and, when a preset is set for new chats, **Start without a preset**. A new session in a campaign also needs a character, unless the campaign has a default one. Older chats without a character keep their original scene.
 
@@ -106,7 +106,7 @@ After your message, each character in the round replies once, in list order. Eac
 
 Each request has only the card of the character that replies. The chat history names who said each line, and a short instruction tells the AI whom to write as. If the reply starts with the character's own name, the name is removed; if it goes on to write a line for another character or for you, it is cut there. Replies with tracker blocks are not cut. Lorebook filters and `{{char}}` follow the character that replies.
 
-Only the character that started the chat has an opening greeting. Not available yet: replies chosen by mention or talkativeness, automatic rounds, joined cards, and SillyTavern group migration. Automatic-memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
+Only the character that started the chat has an opening greeting. Not available yet: replies chosen by mention or talkativeness, automatic rounds, joined cards, and SillyTavern group migration. Shadow memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
 
 ## Translating messages
 
@@ -142,7 +142,7 @@ A refused, cut or failed summary is not saved. The app shows a notice and tries 
 
 **The Obsidian preset** comes with the app. The first time a version that has it opens, it joins the library and becomes the preset of new chats, unless you already chose a preset or none. Existing chats do not change. If you delete it, it stays deleted until the app brings a new version of it or you restore a backup. The preset is private and is not in the repository: put its file at `bundled/obsidian-preset.json` before you build. A build without the file prints a warning and has no preset.
 
-**Presets.** The SillyTavern folder import also brings the chat presets (`OpenAI Settings`) with their regex rules and your global rules. A single file can be imported in the Preset editor. Nothing changes in your chats until you choose a preset. Parts this app cannot send yet, such as `{{random}}` or regex rules that change the prompt, are saved switched off, and the result lists them. Temperature and other generation values are not applied.
+**Presets.** The SillyTavern folder import also brings the chat presets (`OpenAI Settings`) with their regex rules and your global rules. A single file can be imported in the Preset editor. Nothing changes in your chats until you choose a preset. Parts this app cannot send yet, such as prompts with `{{random}}`, are saved switched off, and the result lists them. Temperature and other generation values are not applied.
 
 Importing a SillyTavern chat brings its note. Notes set to appear every few messages, or outside the chat, are placed inside the chat for every reply, and the import says so.
 
