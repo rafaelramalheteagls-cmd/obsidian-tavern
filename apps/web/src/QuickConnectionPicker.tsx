@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Catalog } from '@tavern/contracts'
 import { Icon } from './icons.tsx'
+import { ModelChoices } from './ModelChoices.tsx'
 import { scriptedReplies } from './platform.ts'
 import type { Translator } from './workspace.tsx'
 
@@ -16,7 +17,10 @@ export function QuickConnectionPicker({
   selectionKnown,
   t,
   demoLabel,
+  boundModel,
+  chatTokens,
   onSelect,
+  onModel,
   onManage,
   onClose
 }:{
@@ -32,12 +36,19 @@ export function QuickConnectionPicker({
   t: Translator
   demoLabel: string
   onSelect: (id: string) => Promise<void> | void
+  /** The chat has a model profile of its own, which fits one model only. */
+  boundModel: boolean
+  /** What the chat sends with each reply, when it is known. */
+  chatTokens: number | undefined
+  onModel: (model: string) => void
   onManage: () => void
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
+    // On a phone the keyboard would cover the list before the owner asks to search.
+    if (matchMedia('(pointer: coarse)').matches) return
     const id = requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }))
     return () => cancelAnimationFrame(id)
   }, [])
@@ -60,12 +71,6 @@ export function QuickConnectionPicker({
     <button type="button" className="close icon" aria-label={t('Close', 'Fechar')} disabled={selecting} onClick={onClose}>
       <Icon name="close"/>
     </button>
-    <p className="quickPickerIntro">
-      {t(
-        'Choose a saved connection and model pair for chat. Selecting a profile preserves existing authorization checks.',
-        'Escolha uma conexão e modelo salvos para conversar. Trocar de perfil preserva as verificações de autorização.'
-      )}
-    </p>
     <div className="quickPickerCurrent" data-connected={connected}>
       <div>
         <span className="quickPickerMetaLabel">{selectionKnown ? t('Current selection', 'Seleção atual') : t('Last known selection', 'Última seleção conhecida')}</span>
@@ -95,6 +100,13 @@ export function QuickConnectionPicker({
     </label>
     {error && <p role="alert" className="notice">{error}</p>}
     {refresh && <div className="quickPickerRecovery">{refresh}</div>}
+    {activeProfile && selectionKnown && <ModelChoices profile={activeProfile} query={query} connected={connected}
+      busy={selecting} disabled={!verified} chatTokens={chatTokens} t={t} onChoose={onModel}/>}
+    {activeProfile && boundModel && <p className="quickPickerNote">{t(
+      'This chat has a model profile of its own. With another model, choose a matching profile in Model Profiles.',
+      'Esta conversa tem um perfil de modelo próprio. Com outro modelo, escolha um perfil compatível em Perfis de modelo.'
+    )}</p>}
+    <h3 className="quickPickerHeading">{t('Connections', 'Conexões')}</h3>
     <div className="quickPickerList" role="region" aria-label={t('Available profiles', 'Perfis disponíveis')}>
       {demoMatches && <button
         type="button"
@@ -145,12 +157,13 @@ export function QuickConnectionPicker({
           'Nenhum perfil de provedor salvo ainda. Adicione uma conexão e um ID de modelo em Configurações.'
         )}
       </p>}
-      {!demoMatches && matchingProfiles.length === 0 && <div className="quickPickerEmpty">
+      {!demoMatches && matchingProfiles.length === 0 && (activeProfile ?
+        <p className="quickPickerEmpty">{t('No matching connections.', 'Nenhuma conexão correspondente.')}</p> : <div className="quickPickerEmpty">
         <p>{t('No matching profiles or models.', 'Nenhum perfil ou modelo correspondente.')}</p>
         <button type="button" className="outline" onClick={() => setQuery('')}>
           {t('Clear search', 'Limpar busca')}
         </button>
-      </div>}
+      </div>)}
     </div>
     <div className="quickPickerFoot">
       <button type="button" className="outline" disabled={selecting} onClick={onManage}>

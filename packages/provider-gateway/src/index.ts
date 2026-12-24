@@ -256,17 +256,29 @@ const safeModel=(id:string,key:string|null)=>modelIdPattern.test(id)&&!keyShaped
  * OpenRouter's price format: US$ per token, as decimal text. Routers publish -1 because the price depends on the
  * model they pick, and some models charge per request instead; neither has a token price to compare.
  */
-function tokenPrices(value:unknown):Pick<ModelOffer,'input'|'output'>{
-  if(!value||typeof value!=='object'||Array.isArray(value))return {}
+type Prices={input:number;output:number}
+function listedPrices(value:unknown):Prices|undefined{
+  if(!value||typeof value!=='object'||Array.isArray(value))return
   const pricing=object(value)
   const amount=(text:unknown)=>{
     const number=typeof text==='string'&&/^\d{1,6}(?:\.\d{1,20})?(?:e-\d{1,2})?$/i.test(text)?Number(text):NaN
-    return number<=1?number:undefined
+    return number<=highestPrice?number:undefined
   }
   const input=amount(pricing.prompt),output=amount(pricing.completion)
-  if(input===undefined||output===undefined||pricing.request!==undefined&&amount(pricing.request)!==0)return {}
-  const perMillion=(price:number)=>Number((price*1e6).toPrecision(6))
-  return {input:perMillion(input),output:perMillion(output)}
+  if(input===undefined||output===undefined||pricing.request!==undefined&&amount(pricing.request)!==0)return
+  return {input,output}
+}
+/** US$ per million tokens. Nothing on sale costs near this, so a higher price is a misread one. */
+const highestPrice=10000
+/**
+ * Most providers list US$ per token, as OpenRouter does; some list US$ per million tokens in the same fields.
+ * The middle price of the list tells which: a token at US$ 0.001 would be US$ 1,000 per million.
+ */
+function perMillion(listed:readonly Prices[]){
+  const paid=listed.flatMap(({input,output})=>[input,output]).filter(price=>price>0).sort((a,b)=>a-b)
+  const factor=(paid[Math.floor(paid.length/2)]??0)>=.001?1:1e6
+  const scaled=(price:number)=>Number((price*factor).toPrecision(6))
+  return ({input,output}:Prices):Partial<Prices>=>Math.max(input,output)*factor>highestPrice?{}:{input:scaled(input),output:scaled(output)}
 }
 abstract class Compatible extends Base {
   protected mark:Observe|undefined
@@ -334,13 +346,14 @@ abstract class Compatible extends Base {
   }
   async discoverOffers(signal:AbortSignal):Promise<ModelOffer[]> {
     return this.readInventory(signal,(rows,key)=>{
-      const offers=new Map<string,ModelOffer>()
+      const offers=new Map<string,Prices|undefined>()
       for(const raw of rows){
         if(!raw||typeof raw!=='object'||Array.isArray(raw))continue
         const row=object(raw),id=row.id
-        if(typeof id==='string'&&safeModel(id,key)&&!offers.has(id))offers.set(id,{id,...tokenPrices(row.pricing)})
+        if(typeof id==='string'&&safeModel(id,key)&&!offers.has(id))offers.set(id,listedPrices(row.pricing))
       }
-      return [...offers.values()]
+      const priced=perMillion([...offers.values()].filter(price=>price!==undefined))
+      return [...offers].map(([id,price]):ModelOffer=>({id,...(price?priced(price):{})}))
     })
   }
   // Host validation uses safe public metadata. Narrative, note text and arbitrary provider fields stay on the wire.

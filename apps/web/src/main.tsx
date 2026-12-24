@@ -16,6 +16,7 @@ import {assetUrl} from './CharacterEditor.tsx'
 import {continueNote} from './omp-copy.ts'
 import {AttemptDetails,attemptExplanation} from './AttemptDetails.tsx'
 import { QuickConnectionPicker } from './QuickConnectionPicker.tsx'
+import {canList} from './model-offers.ts'
 import {connectionSettings,sameConnectionSettings,saveConnectionSettings,type SavedConnection} from './connection-settings.ts'
 import {sameBinding} from './preset-settings.ts'
 import {useLocalDisplay} from './LocalDisplay.tsx'
@@ -62,7 +63,7 @@ function OmpResponse(props:ComponentProps<typeof StructuredResponse>){
 /** Asks one member of a group to reply. `alone` does not go on to the others. */
 type GroupTurn={speaker:string;alone?:true}
 type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
-type ParameterSave={base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
+type ParameterSave={from:'generation'|'picker';base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
 type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:string;kind:'error'|'status'}}
 type StreamedOmp={contract:OmpContract;text:string;parsed:ParsedOmpResponse}
 function App(){
@@ -145,7 +146,8 @@ function App(){
   const inactiveReason=missingCredential?tr('Save the required API key in API Connections.','Salve a chave de API obrigatória em Conexões de API.'):inactiveReasons[accessReason??'not-enabled']
   const parameterProblem=parameterSave.current
     ?parameterSave.current.outcome==='committed'
-      ?tr('Parameters saved. Connection status could not be verified.','Parâmetros salvos. Não foi possível verificar o estado da conexão.')
+      ?parameterSave.current.from==='picker'?tr('Model saved. Connection status could not be verified.','Modelo salvo. Não foi possível verificar o estado da conexão.'):
+        tr('Parameters saved. Connection status could not be verified.','Parâmetros salvos. Não foi possível verificar o estado da conexão.')
       :parameterSave.current.outcome==='rejected'
         ?tr('Save refused. Connection status could not be verified.','Gravação recusada. Não foi possível verificar o estado da conexão.')
         :['preflight','stale'].includes(parameterSave.current.outcome)
@@ -1007,10 +1009,12 @@ function App(){
     accessRead.current++
     clearSelectionContext()
     let outcome:Exclude<ConnectionSync,'ready'|'selecting'>='unverified'
-    let refusal:string|undefined
+    let refusal:string|undefined,chosen:SavedConnection|undefined
     try{
       try{
-        applyCatalog(await api<Catalog>('connections/select',nextId))
+        const data=await api<Catalog>('connections/select',nextId)
+        chosen=data.profiles.find(item=>item.id===nextId)
+        applyCatalog(data)
         outcome='committed'
       }catch(error){
         if(error instanceof RequestError&&['invalid-profile','invalid-request','unauthorized','forbidden'].includes(error.message)){
@@ -1033,7 +1037,8 @@ function App(){
           :tr('The requested selection could not be confirmed. Showing the saved selection.','Não foi possível confirmar a seleção solicitada. A seleção salva está exibida.'))
         return selectedProfile.current===nextId
       }
-      if(fromPicker)setDialog(null)
+      // A connection that lists its models stays open, so one of them can be chosen right away.
+      if(fromPicker&&!canList(chosen))setDialog(null)
       return true
     }catch{
       setSync(outcome)
@@ -1050,6 +1055,11 @@ function App(){
     const saved=data.profiles.find(item=>item.id===data.selected)
     const matching=!!saved&&saved.id===transaction.base.id&&sameConnectionSettings(connectionSettings(saved),transaction.settings)
     if(matching&&(transaction.outcome==='committed'||transaction.outcome==='unverified')){
+      if(transaction.from==='picker'){
+        setMessage(tr('Model changed to ','Modelo trocado para ')+transaction.settings.model)
+        if(dialog==='picker')close()
+        return
+      }
       setMessage(transaction.outcome==='committed'?
         tr('Generation parameters saved. Reconnect or review again before generating.','Parâmetros de geração salvos. Reconecte ou revise novamente antes de gerar.'):
         tr('Saved parameters verified after the response was lost. Reconnect or review again before generating.',
@@ -1058,6 +1068,12 @@ function App(){
       return
     }
     const stale=!matchesParameterBase(data,transaction.base)
+    if(transaction.from==='picker'){
+      setPickerError(stale||transaction.outcome==='stale'?
+        tr('The saved connection changed. Choose the model again.','A conexão salva mudou. Escolha o modelo de novo.'):
+        tr('The model was not changed. Try again.','O modelo não foi trocado. Tente de novo.'))
+      return
+    }
     const text=stale||transaction.outcome==='stale'?
       tr('The saved connection changed. Reopen Generation parameters to edit the current values.',
         'A conexão salva mudou. Reabra Parâmetros de geração para editar os valores atuais.'):
@@ -1072,12 +1088,24 @@ function App(){
   }
   async function applyParameters(settings:Connection){
     const base=parameterEdit?.base
-    if(!base||parameterEdit.stale||dialog!=='generation'||route!=='chat'||profileSwitchBlocked||
-      sync.current!=='ready'||controller.current||selectedProfile.current!==base.id||settings.id!==base.id||
+    if(!base||parameterEdit.stale||dialog!=='generation'||route!=='chat')return
+    await saveProfile('generation',base,settings)
+  }
+  /** Changes the model of the connection in use, from the chat. The rest of the connection stays as it is. */
+  async function changeModel(model:string){
+    if(!profile||dialog!=='picker')return
+    if(model===profile.model){close();return}
+    // A model profile describes one model, so it does not follow the connection to another.
+    const {modelProfile:_previous,...settings}=connectionSettings(profile)
+    await saveProfile('picker',profile,{...settings,model})
+  }
+  async function saveProfile(from:ParameterSave['from'],base:SavedConnection,settings:Connection){
+    if(profileSwitchBlocked||sync.current!=='ready'||controller.current||selectedProfile.current!==base.id||settings.id!==base.id||
       sameConnectionSettings(connectionSettings(base),settings))return
-    const transaction:ParameterSave={base,settings,outcome:'preflight'}
+    const transaction:ParameterSave={from,base,settings,outcome:'preflight'}
     parameterSave.current=transaction
-    setParameterEdit({base})
+    setPickerError('')
+    if(from==='generation')setParameterEdit({base})
     setSync('selecting')
     accessRead.current++
     clearSelectionContext()
@@ -1583,7 +1611,10 @@ function App(){
         selectionKnown={connectionSync!=='unverified'}
         t={tr}
         demoLabel={offlineName}
+        chatTokens={budgetSummary?.input}
+        boundModel={!!view?.model?.profile}
         onSelect={id=>{void selectConnection(id,true)}}
+        onModel={model=>{void changeModel(model)}}
         onManage={()=>{setDialog(null);setPickerError('');showConnections()}}
         onClose={close}
       />

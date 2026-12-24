@@ -392,3 +392,17 @@ test('the model list carries the token prices a provider publishes, and only tho
   expect(await gateway.discoverOffers(signal())).toEqual([{id:'lab/paid',input:.3,output:1.2},{id:'lab/gift:free',input:0,output:0},
     {id:'router/auto'},{id:'music/per-song'},{id:'lab/odd'},{id:'lab/number'},{id:'lab/list'},{id:'lab/plain'}])
 })
+
+test('prices listed per million tokens are told apart from prices per token',async()=>{
+  const row=(id:string,prompt:string,completion:string)=>({id,pricing:{prompt,completion}})
+  const offers=async(...rows:object[])=>{
+    const {gateway}=await mock(res=>res.end(JSON.stringify({data:rows})))
+    return gateway.discoverOffers(signal())
+  }
+  expect(await offers(row('flash','0.3','1'),row('small','0.08','0.28'),row('large','1.25','3.5'),row('embed','0.001','0'),row('gift','0','0')))
+    .toEqual([{id:'flash',input:.3,output:1},{id:'small',input:.08,output:.28},{id:'large',input:1.25,output:3.5},
+      {id:'embed',input:.001,output:0},{id:'gift',input:0,output:0}])
+  // The dearest models sold per token stay per token, and one odd row does not change the others.
+  expect(await offers(row('dear','0.00015','0.0006'),row('cheap','0.0000001','0.0000002'),row('odd','2','3')))
+    .toEqual([{id:'dear',input:150,output:600},{id:'cheap',input:.1,output:.2},{id:'odd'}])
+})

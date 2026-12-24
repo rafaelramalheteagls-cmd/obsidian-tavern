@@ -505,6 +505,11 @@ test('guards stale drafts, reviews, demo and mobile keyboard workflows in both l
   await expect(trigger(page)).toBeFocused()
   await picker(page).click()
   await page.getByRole('dialog',{name:'Conexão e modelo'}).getByRole('button',{name:/Amber Fixture/}).click()
+  // It lists its models, so the picker stays open on them.
+  await expect(page.getByRole('region',{name:'Modelos de Amber Fixture'})).toBeVisible()
+  // It cannot be closed while the switch is being checked.
+  await expect(page.getByRole('dialog',{name:'Conexão e modelo'}).getByRole('button',{name:'Fechar',exact:true}).first()).toBeEnabled()
+  await page.keyboard.press('Escape')
   await openParameters(page,'Parâmetros de geração')
   await pt.getByRole('spinbutton',{name:'Temperatura'}).fill('1.375')
   await expect(pt.getByRole('button',{name:'Salvar parâmetros'})).toBeEnabled()
