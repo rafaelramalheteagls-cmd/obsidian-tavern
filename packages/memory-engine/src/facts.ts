@@ -291,7 +291,9 @@ function strayed({title,text}:StoryFact,said:string,facts:readonly StoryFact[]){
 }
 /** A title for a text that came without one of its own: how it begins. */
 function openingWords(text:string){
-  const words=text.split(' ').slice(0,6)
+  // Five words with a meaning, so that a list of names does not fill the title.
+  const words:string[]=[]
+  for(const word of text.split(' '))if(words.length<12&&stems(words.join(' ')).length<5)words.push(word)
   while(words.length>1&&(words.join(' ').length>factTitleLimit||!stems(words.at(-1)!).length))words.pop()
   return words.join(' ').replace(/[\p{P}\s]+$/u,'')
 }

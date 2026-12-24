@@ -82,9 +82,10 @@ Performance limit: canonical scanning yields between pages, but SQLite publicati
 
 Found in a [long story on the phone](evidence/phone-long-story/2026-12-24.md) with a large preset and 32,000 tokens of context:
 - **M01, M02** — Fixed and played on the phone: recent messages were left out of the prompt, and memory wrote after almost every reply.
-- **M03** — Fixed in the code, not yet played with a real model: a text about another matter no longer replaces a fact under its old title; it becomes a fact of its own.
+- **M03** — Fixed and played on the phone: a text about another matter no longer replaces a fact under its old title; it becomes a fact of its own.
 - **M04** — Fixed: **New chat** offers the persona.
-- **M05** — Reduced in the code, not yet played with a real model: a chapter that is joined again starts from the first summaries, and facts also note who somebody is and whom they have met. A long story still loses small details, because a chapter has a fixed length.
+- **M05** — Reduced and played on the phone: a chapter that is joined again starts from the first summaries, and facts also note who somebody is and whom they have met. A long story still loses small details, because a chapter has a fixed length.
+- **M06** — Memory sends several requests in a row, and a message sent meanwhile can hit the provider's limit. Memory could wait a little when that happens.
 
 ## Shadow pilot follow-ups
 

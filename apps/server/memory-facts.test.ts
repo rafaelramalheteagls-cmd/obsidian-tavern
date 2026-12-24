@@ -51,7 +51,7 @@ test('another matter written under a copied title does not replace the fact',()=
   const change=(row:string)=>read('CHANGE | '+row+' | all | 2',known)!.facts!
   const island=change('F1 | Ilha da Ferradura | O Andorinha chegou de remo ao norte da ilha sem nome antes do amanhecer.')
   expect(island.slice(0,6)).toEqual(known)
-  expect(island[6]).toMatchObject({id:'n1',title:'O Andorinha chegou de remo',text:'O Andorinha chegou de remo ao norte da ilha sem nome antes do amanhecer.'})
+  expect(island[6]).toMatchObject({id:'n1',title:'O Andorinha chegou de remo ao norte da ilha',text:'O Andorinha chegou de remo ao norte da ilha sem nome antes do amanhecer.'})
   expect(change('F2 | farol apagou junto com Caio | A luz do farol era uma conta de devedores.')).toHaveLength(7)
   // The same matter in other words is still one fact.
   for(const row of ['F3 | caderno vermelho de Helena | Helena arrancou as páginas do caderno e as prendeu na parede do poço.',
