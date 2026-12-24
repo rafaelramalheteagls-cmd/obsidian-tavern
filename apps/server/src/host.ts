@@ -716,6 +716,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       }
       const terminal=approved && 'error' in result && result.error?result.error:result.status
       deliverySummary=summarize(terminal)
+      if(terminal==='rate-limit')memoryWriter?.limited(deliverySummary.retryAt)
       finishResponse({type:'end',status:terminal,hasInspection:!!compiled,...(approved?{transport:deliverySummary}:{})})
     } catch (err) {
       const cancelled=app.cancel(owner,attempt)

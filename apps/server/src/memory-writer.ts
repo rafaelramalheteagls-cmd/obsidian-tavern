@@ -22,6 +22,8 @@ const minimumOutput=512
 /** A summary and the changes of the facts in one answer. With less room the summary comes alone. */
 const factsOutput=2048
 const replyLimit=64*1024
+/** Providers usually count requests per minute. After a refusal the memory sends none for this long, unless the provider names a time. */
+const limitRest=60_000,longestRest=300_000,limitTries=3
 /** The AI answered, but with nothing usable: a refusal, for example. Unlike a lost connection this says nothing about the next request. */
 const unusable=new Set(['unusable-summary','unusable-review','unusable-draft','empty','reasoning-only'])
 
@@ -77,6 +79,7 @@ export class MemoryWriter{
   /** Joins that did not make the memory shorter. Asking again would cost the owner a request at every reply. */
   private useless=new Set<string>()
   private searches=new Map<string,Search>()
+  private restUntil=0
   private running:{branch:string;controller:AbortController;local:boolean;search?:Search;chapter?:boolean}|undefined
   constructor(private app:Narrative,private auxiliary:Auxiliary,private replying:()=>boolean,
     private record:(event:Record<string,unknown>)=>void){}
@@ -250,6 +253,19 @@ export class MemoryWriter{
     }
     return this.searchStatus(branch,owner)
   }
+  /** The provider refused a request because there were too many. The memory leaves the next ones to the owner. */
+  limited(retryAt?:number|null){
+    const now=Date.now()
+    this.restUntil=Math.max(this.restUntil,Math.min(retryAt??now+limitRest,now+longestRest))
+  }
+  private async rested(signal:AbortSignal){
+    for(let left;(left=this.restUntil-Date.now())>0;)await new Promise<void>((resolve,reject)=>{
+      const stop=()=>{clearTimeout(timer);reject(signal.reason as Error)}
+      const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve()},left)
+      signal.addEventListener('abort',stop,{once:true})
+      if(signal.aborted)stop()
+    })
+  }
   /** The owner sent a message: on a local server the summary gives way and starts over after the reply. */
   giveWay(){if(this.running?.local)this.cancel()}
   /** An in-flight request may refer to the old facts. Stop the batch without sending a replacement. */
@@ -323,7 +339,7 @@ export class MemoryWriter{
     this.cancel()
     const controller=new AbortController()
     const run=this.running={branch,controller,local:!connection.profile.base.startsWith('https:')}
-    try{return {text:await this.ask(owner,connection,messages,AbortSignal.any([controller.signal,signal]))}}
+    try{return {text:await this.ask(owner,connection,messages,AbortSignal.any([controller.signal,signal]),true)}}
     finally{
       if(this.running===run)this.running=undefined
       this.start()
@@ -391,13 +407,24 @@ export class MemoryWriter{
     }
     return texts
   }
-  private async reply(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal,output=minimumOutput){
-    const reply=await auxiliaryText(this.auxiliary,owner,connection,messages,output,replyLimit,signal)
-    signal.throwIfAborted()
-    return reply
+  private async reply(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal,output=minimumOutput,waiting=false){
+    for(let refused=1;;refused++){
+      // Nobody waits for a request in the background, but the owner waits for one they asked for.
+      if(!waiting)await this.rested(signal)
+      try{
+        const reply=await auxiliaryText(this.auxiliary,owner,connection,messages,output,replyLimit,signal)
+        signal.throwIfAborted()
+        return reply
+      }catch(error){
+        if(signal.aborted||!(error instanceof Error)||error.message!=='rate-limit')throw error
+        const retryAt=typeof error.cause==='number'?error.cause:undefined
+        this.limited(retryAt)
+        if(waiting||refused>=limitTries||(retryAt??0)-Date.now()>longestRest)throw error
+      }
+    }
   }
-  private async ask(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal){
-    const {text,finish}=await this.reply(owner,connection,messages,signal)
+  private async ask(owner:string,connection:Connected,messages:ReturnType<typeof summaryRequest>,signal:AbortSignal,waiting=false){
+    const {text,finish}=await this.reply(owner,connection,messages,signal,minimumOutput,waiting)
     const summary=finish==='stop'?parseSummary(text):undefined
     ensure(summary&&summary.length<=summaryTextLimit,'unusable-summary')
     return summary

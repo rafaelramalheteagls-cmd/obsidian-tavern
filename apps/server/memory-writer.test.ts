@@ -458,3 +458,40 @@ test('with a large preset every message reaches the AI, word for word or summari
     expect(batches).toBeLessThanOrEqual(late.length*.6)
   }finally{await h.close()}
 },60000)
+
+test('after the provider refuses a request, memory waits and then goes on by itself',async()=>{
+  const h=await setup(undefined,true),refuse=(res:ServerResponse,seconds?:number)=>{
+    res.statusCode=429
+    if(seconds)res.setHeader('Retry-After',String(seconds))
+    res.end('{}')
+  }
+  try{
+    await h.say()
+    const {offer}=await h.status(),times:number[]=[]
+    // Memory is refused first: it is not a failure, and the same request goes again later.
+    h.answers.summary=(res,at)=>{times.push(Date.now());if(at===1)refuse(res,2);else h.answer(res,'SUMMARY:\nMira hid the copper key.')}
+    await h.toggle(true)
+    await expect.poll(()=>times.length).toBe(1)
+    expect((await h.status()).state).toBe('writing')
+    await expect.poll(async()=>(await h.status()).covered,{timeout:8000}).toBe(offer!.messages)
+    expect(times[1]!-times[0]!).toBeGreaterThan(1000)
+    expect((await h.status()).state).toBe('idle')
+  }finally{await h.close()}
+},30000)
+
+test('a refused message keeps memory from sending more, and a retry goes ahead of it',async()=>{
+  const h=await setup(undefined,true)
+  try{
+    await h.say()
+    const {offer}=await h.status(),reply=h.answers.reply
+    h.answers.reply=res=>{res.statusCode=429;res.setHeader('Retry-After','3');res.end('{}')}
+    expect(await (await h.send('And now?')).text()).toContain('rate-limit')
+    const refused=Date.now()
+    await h.toggle(true)
+    h.answers.reply=reply
+    await h.say('Again?')
+    expect(h.summaries).toHaveLength(0)
+    await expect.poll(async()=>(await h.status()).covered,{timeout:9000}).toBeGreaterThanOrEqual(offer!.messages)
+    expect(Date.now()-refused).toBeGreaterThan(1900)
+  }finally{await h.close()}
+},30000)
