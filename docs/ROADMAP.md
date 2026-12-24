@@ -2,7 +2,7 @@
 
 ## Direction
 
-Make Tavern better than SillyTavern for long stories while staying easy for people who have never used a roleplay frontend. Design rule: **simple by default, deep on demand**. A Simple mode shows chat, characters and connection; Advanced mode exposes presets, modules, lorebook rules and the Inspector. Nothing advanced is removed, only revealed when needed.
+Make Tavern better than SillyTavern for long stories while staying easy for people who have never used a roleplay frontend. Design rule: **simple by default, deep on demand**. A Simple mode shows chat, characters, connection and the preset editor; Advanced mode exposes quick presets and modules, lorebook rules and the Inspector. Nothing advanced is removed, only revealed when needed.
 
 The groups below are priorities, not gates. Each change still ships with its own focused acceptance criteria.
 

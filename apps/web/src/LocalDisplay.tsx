@@ -6,7 +6,7 @@ import {NarrativeText} from './NarrativeText.tsx'
 
 type Panel={decision?:Authority;failed?:boolean;busy?:boolean}
 /** What the rules made of one message. The footer switches between it and the original. */
-export type DisplayRow={text:string|undefined;original:boolean;footer:ReactNode}
+export type DisplayRow={text:string|undefined;original:boolean;footer:ReactNode;toggle?:()=>void}
 export const channel='local-regex-display'
 export const displayTab=crypto.randomUUID()
 
@@ -137,10 +137,10 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
     finally{bus.postMessage('changed');bus.close()}
   }
 
-  const footer=useCallback((id:string,original=false,waiting=false)=><div className="alternatives localRegex">
-    <span>{original?t('Original','Original'):t('Regex · Transformed','Regex · Transformado')}</span>
-    <button disabled={waiting} onClick={()=>scheduler.current?.toggle(id)}>{original?t('Show transformed','Mostrar transformado'):
-      t('Show original','Mostrar original')}</button>
+  // The usual look needs no line of its own: the message menu switches it off. The way back stays in sight.
+  const footer=useCallback((id:string,original=false)=>original&&<div className="alternatives localRegex">
+    <span>{t('Original','Original')}</span>
+    <button onClick={()=>scheduler.current?.toggle(id)}>{t('Show transformed','Mostrar transformado')}</button>
   </div>,[t])
   const display=useCallback((id:string,original:ReactNode,project:(fallback:ReactNode,text?:string)=>ReactNode,
     translate?:(text:string)=>string|undefined)=>{
@@ -159,16 +159,15 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
   },[rows,available,rules,decision,panel.failed,footer])
   const row=useCallback((id:string):DisplayRow=>{
     const entry=available&&rules&&decision?.granted&&!panel.failed?rows.get(id):undefined
-    return {text:entry?.text,original:!!entry?.original,footer:footer(id,entry?.original,entry?.text===undefined)}
+    return {text:entry?.text,original:!!entry?.original,footer:footer(id,entry?.original),
+      ...(entry?.text===undefined?{}:{toggle:()=>scheduler.current?.toggle(id)})}
   },[rows,available,rules,decision,panel.failed,footer])
   const card=decision?.sources?.includes('card'),others=decision?.sources?.some(source=>!decision.allowed?.includes(source))
   const always=()=>void change('grant',{lasting:true,...(card?{card}:{})}),revoke=()=>void change('revoke')
   const controls=available&&rules&&<div className="localRegex">
     {panel.failed&&<button type="button" onClick={()=>refresh.current()}>{t('Regex unavailable · Check again','Regex indisponível · Verificar novamente')}</button>}
     {panel.busy?<span role="status">{t('Updating Regex…','Atualizando Regex…')}</span>:
-      decision?.granted?<button type="button" onClick={revoke}>{decision.lasting?t('Display always allowed · Revoke','Visual sempre permitido · Revogar'):
-        t('Automatic Regex · Revoke consent','Regex automática · Revogar consentimento')}</button>:
-      !panel.failed&&decision&&<button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{t('Automatic Regex · Off','Regex automática · Desativada')}</button>}
+      !panel.failed&&decision&&!decision.granted&&<button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{t('Automatic Regex · Off','Regex automática · Desativada')}</button>}
     {!panel.busy&&!panel.failed&&decision&&<>
         {decision.granted&&others&&card&&<button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
           {decision.allowed?.includes('card')?t('The preset has rules too','O preset também tem regras'):t('This character has rules too','Este personagem também tem regras')}</button>}
@@ -186,5 +185,10 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
         </div>}
       </>}
   </div>
-  return {display,row,controls,decision:panel.failed?undefined:decision,always,revoke}
+  const granted=available&&rules&&!panel.failed&&!panel.busy&&decision?.granted&&<section className="localRegex">
+    <h3>{t('Message display','Visual das mensagens')}</h3>
+    <button type="button" onClick={revoke}>{decision.lasting?t('Display always allowed · Revoke','Visual sempre permitido · Revogar'):
+      t('Automatic Regex · Revoke consent','Regex automática · Revogar consentimento')}</button>
+  </section>
+  return {display,row,controls,granted,decision:panel.failed?undefined:decision,always,revoke}
 }

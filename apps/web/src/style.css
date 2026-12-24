@@ -877,3 +877,26 @@ small{font-size:12px}
 .engineLibraryActions .engineInline{align-items:end}
 :is(.engineTabs,.editorTabs,.libraryActions) button:is([aria-pressed=true],[aria-current]):hover:not(:disabled){background:#463530;color:var(--gold)}
 @media(max-width:760px){.connections header .detailsToggle{display:none}.workspace header .shellSwitchButton,.connections header .shellSwitchButton{padding-inline:6px}}
+
+/* The end of a reply and the message box: one line each on phones. Labels stay as the accessible names. */
+.budgetSummary{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.budgetSummary svg{width:14px;height:14px}
+.composerRow .writingOpen{display:inline-flex;align-items:center;gap:6px}
+.composerRow .writingOpen svg{width:16px;height:16px}
+@media(max-width:760px){
+  .actionLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .replyActions{margin-top:4px;gap:2px}
+  .replyActions button{position:relative;justify-content:center;min-height:40px;min-width:44px;padding:4px 8px}
+  .replyActions .pager{border-color:transparent;background:none}
+  footer.inner{padding-top:2px}
+  .quickInspectorBar .budgetSummary{min-height:28px;margin:0 0 2px;padding:0 6px;border-color:transparent;background:none;color:var(--muted)}
+  .composer{display:flex;align-items:flex-end;gap:2px;padding:3px 4px}
+  .composer textarea{flex:1 1 0;min-width:0;min-height:44px;padding:10px 6px}
+  .composer .composerRow,.composer .composerRow:has(.writingOpen){flex:none;flex-wrap:nowrap;gap:2px;padding:0;border:0}
+  .composer .composerRow button{position:relative;width:auto;min-width:44px;max-width:none;justify-content:center;padding:8px}
+  .composer .composerRow .draft svg{display:block}
+  .composer .composerRow .writingOpen{border-color:transparent;background:none}
+  .composer .composerRow .writingOpen+.writingOpen{order:0;width:auto}
+  .composer[data-filled] .draft{display:none}
+  .hint{display:none}
+}

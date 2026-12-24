@@ -1,4 +1,5 @@
 import type {Catalog,GrammarInput,Locale,WritingDictionary} from '@tavern/contracts'
+import {Icon} from './icons.tsx'
 import {lazy,Suspense,useLayoutEffect,useRef,useState,type RefObject} from 'react'
 
 const Assistant=lazy(()=>import('./WritingAssistant.tsx').catch(()=>({
@@ -61,14 +62,14 @@ export function WritingControl({text,input,composing,disabled,t,change,catalog,c
   }
   return <>
     {text.trim()&&<button type="button" className="outline writingOpen" aria-haspopup="dialog"
-      disabled={blocked} onClick={open} title={title} aria-label={title}>{t('Writing','Escrita')}</button>}
+      disabled={blocked} onClick={open} title={title} aria-label={title}><Icon name="edit"/><span className="actionLabel">{t('Writing','Escrita')}</span></button>}
     {undo&&undo.after===text&&<button type="button" className="writingOpen" disabled={blocked} onClick={()=>{
       if(!current())return
       restore.current=undo.before
       change(undo.before.text)
       setUndo(undefined)
-    }}>{undo.tool==='grammar'?t('Undo grammar','Desfazer gramática'):undo.tool==='writing'?
-      t('Undo writing edit','Desfazer edição de escrita'):t('Undo spelling','Desfazer correção')}</button>}
+    }}><Icon name="undo"/><span className="actionLabel">{undo.tool==='grammar'?t('Undo grammar','Desfazer gramática'):undo.tool==='writing'?
+      t('Undo writing edit','Desfazer edição de escrita'):t('Undo spelling','Desfazer correção')}</span></button>}
     {visible&&<dialog className="writingModal" ref={modal} aria-labelledby="writingTitle"
       onCancel={event=>{event.preventDefault();close()}}>
       <div className="writingHeader"><h2 id="writingTitle">{title}</h2>

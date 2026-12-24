@@ -171,7 +171,7 @@ export function PrimaryRoutes({route,choose,t,locked,advanced=true}:{
     {route:'settings',label:t('Settings','Configurações'),icon:'gear'}
   ] as const
   // Simple mode keeps the routes a new owner needs; the advanced ones stay reachable from Settings.
-  const shown=advanced?items:items.filter(item=>item.route!=='lorebooks'&&item.route!=='engine')
+  const shown=advanced?items:items.filter(item=>item.route!=='lorebooks')
   return <div className="primaryRoutes" role="navigation" aria-label={t('Workspace navigation','Navegação do espaço de trabalho')}>
     {shown.map(item=><a key={item.route} href={'#'+item.route}
       aria-label={item.label} title={item.label} aria-current={route===item.route?'page':undefined}
@@ -207,11 +207,11 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       <h3>{t('Interface mode','Modo da interface')}</h3>
       <fieldset className="interfaceMode" aria-label={t('Interface mode','Modo da interface')}>
         <label><input type="radio" name="interface-mode" checked={!advanced} onChange={()=>update('interfaceMode','simple')}/>
-          <span><strong>{t('Simple','Simples')}</strong> · {t('Chat, characters, personas and connection. Best for getting started.',
-            'Conversa, personagens, personas e conexão. Ideal para começar.')}</span></label>
+          <span><strong>{t('Simple','Simples')}</strong> · {t('Chat, characters, personas, connection and the preset editor. Best for getting started.',
+            'Conversa, personagens, personas, conexão e editor de presets. Ideal para começar.')}</span></label>
         <label><input type="radio" name="interface-mode" checked={advanced} onChange={()=>update('interfaceMode','advanced')}/>
-          <span><strong>{t('Advanced','Avançado')}</strong> · {t('Adds the Prompt Inspector, presets and modules, generation parameters, lorebooks and the preset editor.',
-            'Inclui o Inspetor de prompt, presets e módulos, parâmetros de geração, livros de mundo e editor de presets.')}</span></label>
+          <span><strong>{t('Advanced','Avançado')}</strong> · {t('Adds the Prompt Inspector, quick presets and modules, generation parameters and lorebooks.',
+            'Inclui o Inspetor de prompt, presets e módulos rápidos, parâmetros de geração e livros de mundo.')}</span></label>
       </fieldset>
       <p>{t('Switching only shows or hides tools. Nothing is deleted or turned off.',
         'Trocar só mostra ou esconde ferramentas. Nada é apagado nem desativado.')}</p>

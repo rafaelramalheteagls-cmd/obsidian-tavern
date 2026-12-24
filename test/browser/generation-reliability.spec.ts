@@ -237,6 +237,7 @@ test('shows intact and missing Nexus and exports evidence for the exact failed a
     await failure.getByRole('button',{name:'Close',exact:true}).click()
     await button('Discard response').click()
     await send('Where can I wait?', 'Mira points to the empty bench.',11)
+    await page.getByRole('button',{name:/^Quick Inspector/}).click()
     await button('Inspect last attempt').click()
     const plain=page.getByRole('dialog')
     await plain.getByText('OMP structural diagnostics · 0').click()

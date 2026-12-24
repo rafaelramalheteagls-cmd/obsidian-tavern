@@ -13,6 +13,7 @@ import {longChat} from '../fixtures/long-chat.ts'
 import {allInterfaces,closing,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {reviewOmpPreset} from '../fixtures/omp-reference.ts'
 import {restrictNetwork} from '../network.ts'
+import {showOriginal} from './navigation.ts'
 
 test.beforeAll(()=>restrictNetwork())
 for(const [form,locale] of [['desktop','en'],['mobile','pt-BR']] as const)
@@ -184,7 +185,7 @@ test('a translated reply keeps the look of an allowed preset',async({page})=>{
     expect(await page.evaluate(()=>(window as unknown as {fell:number}).fell)).toBe(0)
     // Without the look, the native panels hold the translation.
     await row.getByRole('button',{name:'Translate',exact:true}).click()
-    await row.locator('.localRegex').getByRole('button',{name:'Show original',exact:true}).click()
+    await showOriginal(row)
     await expect(row.locator('.ompFields').first()).toBeVisible()
     await expect(row).toContainText('escondeu')
     expect(chat.translations).toHaveLength(1)
