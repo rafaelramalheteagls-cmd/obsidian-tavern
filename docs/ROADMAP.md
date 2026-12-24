@@ -9,11 +9,11 @@ The groups below are priorities, not gates. Each change still ships with its own
 Success measures: time from download to first message under 5 minutes; new users connect a provider without help; SillyTavern migration completes without failures; the same features on Windows and Android.
 
 ## Now — First ten minutes (new users)
-1. **Android app, everything on the phone** for online providers, without Termux or a computer left on ([status](ANDROID.md)). In use on the owner's phone. Still open: SillyTavern migration from a `.zip`, memory indexes, a signed release build and tests on other devices.
+1. **Android app, everything on the phone** for online providers, without Termux or a computer left on ([status](ANDROID.md)). In use on the owner's phone. Still open: SillyTavern migration from a `.zip` (postponed by the owner; until then the welcome guide offers a folder choice that does not work on the phone), memory indexes, a signed release build and tests on other devices.
 2. **Guided first run** (done): language, then open an example story, connect an AI, import from SillyTavern or restore a backup.
 3. **Connection wizard** (done): provider cards, the model list loading after save, and a plain "Connection works" check (the free models request) with a one-click suggested model per provider (free or low-cost first, only when the provider lists it).
 4. **Starter characters** (done), ready to chat (four original characters in EN and PT-BR, offered in an empty library and behind "Starter characters"; one click adds and opens a chat, each with its own scene and portrait), plus "Create from a description": the connected AI drafts the character in the interface language and the owner reviews it in the editor before saving.
-5. **Simple and Advanced modes**, Simple by default. First version in: fresh installs start Simple (chat, characters, personas, connection, settings); the Settings choice brings back the Inspector, presets, parameters, Lorebook Studio and Engine. Settings in Simple show interface mode, connections, appearance, workspace and language; generation parameters, response handling, model profiles and session tools appear in Advanced.
+5. **Simple and Advanced modes**, Simple by default. First version in: fresh installs start Simple (chat, characters, personas, connection, the preset editor and settings); the Settings choice brings back the Inspector, parameters, model profiles and lorebooks. Settings in Simple show interface mode, connections, appearance, workspace and language; generation parameters, response handling, model profiles and session tools appear in Advanced.
 6. **Plain language**, first pass in: Chronicles is now Campaigns (and "chat" for a single conversation), Obsidian Engine is Preset editor, Lorebook Studio is Lorebooks. Campaigns, presets, lorebooks, personas and Nexus/OMP have a short explanation, and empty lists say the next step. EN and PT-BR together. Still open: revisions, bindings and Inspector vocabulary.
 7. **One-click Windows install and launch**, first version in: a per-user installer of about 34 MB, a shortcut that opens a paired app window with no terminal, and data kept across updates and uninstall ([details](OPERATIONS.md#windows-installer)). Still open: code signing, a project license, public downloads and automatic updates.
 
@@ -49,8 +49,11 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental. Persona lorebook references are retained for later integration; persona Author's Note placement falls back to the prompt with a warning.
 
 ## Done recently
+- **Memory:** background summaries (#136), chapters and word search (#138), facts to review (#141), facts in replies (#142) and from older chats (#143). Turned-off summaries stay out of every memory request (#145, #146).
+- **Everyday use:** translate a message with one tap (#139), more room for the chat on phones and the preset editor in Simple mode (#148), changing the model from the chat with an estimated cost (#149), Settings one part at a time (#150).
+- **Automatic copies:** restoring backups of earlier formats (#151), daily copies on Windows (#152) and on Android (#153).
 - **Chats:** group chats (#114), deleting chats (#118), author's note (#112), message search and chat export (#111).
-- **Library:** automatic copies on Windows and Android, backup, restore and deletion of characters, personas, lorebooks and presets (#109); lorebook filters and author's-note positions (#113).
+- **Library:** backup, restore and deletion of characters, personas, lorebooks and presets (#109); lorebook filters and author's-note positions (#113).
 - **SillyTavern migration:** chat presets with their regex rules and the global ones (#124). Regex rules that change the prompt now run (#127). One lasting permission (#128) covers a preset's display rules, HTML and CSS. Card instructions replace the preset's Main Prompt and Post-History Instructions where allowed, example dialogue is sent in blocks, and regex rules inside a card run once allowed.
 - **First use:** Simple and Advanced modes (#99, #100), connection wizard (#101), starter characters (#102, #107), character from a description (#103), plainer names (#104).
 - **Default preset:** the Obsidian preset comes with the app as the preset of new chats (#130), and its replies show the preset's own cards, as in SillyTavern, once its display is allowed (#133). Chats with a preset drop their oldest turns from the prompt when the context is full, and new connections start with 32,000 tokens of context and 8,192 for the reply.
@@ -65,9 +68,9 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 - Import and lore stabilization (PR #55): non-repairable historical OMP skipped only for lore matching, legacy embedded lore metadata preserved, UTF-8 persona TXT import with descriptions up to 32,768 units.
 - Lorebook Engine A.2 (PR #54): configurable session budget (tokens or share of available context, with cap), regex keys in a linear-time matcher, secondary logic, recursion with per-entry controls and step limits, probability, inclusion groups, sticky/cooldown/delay from accepted path history, generation triggers, extra scan sources, example and depth positions in both planners, advanced-rule editing and per-entry runtime status in the Studio.
 
-## Automatic Memory pilot (R&D-009.1, PR #50)
+## Shadow memory pilot (R&D-009.1, PR #50)
 
-Shadow mode is off by default. The local Inspector shows narrative evidence with unverified character knowledge. Automatic memory never adds evidence to prompts.
+This pilot is separate from the automatic memory above, which does go to prompts. Shadow mode is off by default. The local Inspector shows narrative evidence with unverified character knowledge. The pilot never adds evidence to prompts.
 
 Accepted limits include a window of 256 assistant revisions per branch and support for individual characters only. The pilot has no embeddings or long-term consolidation. Free-form prose filters cannot guarantee confidentiality.
 

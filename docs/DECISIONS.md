@@ -261,6 +261,14 @@ History stays immutable in normal use, but the owner can permanently erase a who
 
 The installed apps no longer answer with prewritten lines when no AI is connected: they looked like a broken or poor AI and did not match the character on screen. The app says that no AI is connected and offers to connect one, and an example story shows versions and branches. Scripted replies (`FakeGateway`) remain for tests and the practice commands; the app entries use `UnconnectedGateway`.
 
+## 2026-12-23 · Automatic memory is offered, not imposed
+
+Summaries, chapters and facts are written by the connected AI only after the owner accepts an offer that says how many extra requests it takes. Every record names the exact messages it came from and applies only on paths that contain them, so edits and branches need no cleanup, and all messages stay in the chat. Word search is used instead of embeddings: it needs no extra request or index. [Data model](DATA_MODEL.md#world-and-memory-rules)
+
+## 2026-12-24 · Automatic copies stay on the device
+
+The app copies the library once a day while it is open, in the format of the manual backup, and once more before a restore. Copies are plain files, not encrypted, in a folder outside the program. On Android they stay inside the app until the owner picks a folder, because access to shared storage must come from the owner. The app sends copies nowhere; sync between devices is a separate feature. [Operations](OPERATIONS.md#backup-from-the-app)
+
 ## Product direction carried from the pre-v5 coordination log
 
 Process and merge records were retired with Lean v5; these product decisions remain in force unless the roadmap supersedes them.

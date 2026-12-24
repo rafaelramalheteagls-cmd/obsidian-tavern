@@ -1,6 +1,6 @@
 # Android app
 
-**Status (2026-12-22): in use on the owner's phone, version 0.1.5.** The app runs the same host and interface as Windows, entirely on the phone, with online providers. Not available on the phone yet: SillyTavern folder migration, memory indexes and local model backends. Only debug builds exist, installed over USB. The sections below keep the original plan, the measurements behind it and the progress of each stage.
+**Status (2026-12-24): in use on the owner's phone, version 0.1.11.** The app runs the same host and interface as Windows, entirely on the phone, with online providers. Not available on the phone yet: SillyTavern folder migration, Shadow memory indexes and local model backends. Automatic memory works. Only debug builds exist, installed over USB or by opening the APK. The Android app info shows version 1.0 for all of them, because the build does not read the version of the project. The sections below keep the original plan, the measurements behind it and the progress of each stage.
 
 Decision (2026-12-19): ship Tavern as an installable Android app that runs entirely on the phone, for online providers (OpenRouter, NVIDIA NIM, OpenAI-compatible endpoints such as BeaverAI, Anthropic, Gemini). No Termux, no computer left on, no remote server. The goal is the same features as Windows; anything that cannot work on Android is listed explicitly below instead of silently dropped.
 
@@ -57,7 +57,7 @@ Still open: a large real campaign size. Stage 1 keeps the synchronous repository
 
 1. **Host interfaces (no visible change).** **Done.** Introduce interfaces for storage, file store, credential vault, outbound HTTP, regex sandbox, image codec and crypto. Move the route handlers out of Fastify registration into framework-free handlers (`(session, body) → reply | stream`). The Fastify server becomes the Windows adapter of those handlers. New domain logic goes into the engine packages, not into `apps/server`.
 2. **Android proof of concept.** **Done.** App shell (Capacitor) with the existing React UI, an in-app dispatcher and the Android adapters. Scope: connect OpenRouter or NIM, chat with streaming, characters with card import, lorebooks, personas. Validated on a real device.
-3. **Parity.** **In progress**; backup between phone and PC is done. The remaining features in Settings, Inspector, Regex Studio, memory and Studio panels; backup export/import between phone and PC; device tests in CI where possible.
+3. **Parity.** **In progress**; backup between phone and PC, automatic copies and automatic memory are done. The remaining features in Settings, Inspector, Regex Studio, memory and Studio panels; backup export/import between phone and PC; device tests in CI where possible.
 
 ## Required before the Android integration
 
@@ -77,7 +77,7 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
   - **CSP:** the page CSP allows no network connection, and Android cloud backup is off (`allowBackup=false`) so chats are not copied off the device.
   - **Checked on the Android 17 emulator:** first start with the welcome screen, a streamed demo reply, the chat surviving a force stop, and a character image upload.
   - **Tests:** `apps/android/android-host.test.ts` runs the real repository and the host on the WASM SQLite adapter in Node, the file stores, the image headers and the sandbox cases (hung, crashed, cancelled, oversized reply).
-- **Provider connections (`TavernNativePlugin.java`, `keystore-vault.ts`, `native-transport.ts`).** The worker reaches the plugin through the page with a small relay that exposes five methods: `seal`, `open`, `resolve`, `request` and `cancel`.
+- **Provider connections (`TavernNativePlugin.java`, `keystore-vault.ts`, `native-transport.ts`).** The worker reaches the plugin through the page with a small relay. For providers it exposes five methods: `seal`, `open`, `resolve`, `request` and `cancel`; the copies have their own (`copiesList`, `copiesRead` and others in `src/protocol.ts`).
   - **Keys:** sealed with an AES-GCM key that stays in the Android Keystore. The associated data is `reference(profile)` (profile id and destination), so a sealed key does not open for another profile or base. Only the sealed text is stored, in `files.sqlite3`.
   - **Requests:** the host is resolved natively, and the shared `publicAddress()` picks a public IPv4 address. The plugin then speaks HTTP/1.1 on an `SSLSocket` to that address, with SNI and certificate checks for the original host name; `HttpURLConnection` sends no SNI to an IP address. There are no redirects, the body streams to JS as it arrives, and cancel closes the socket. Plain HTTP (local backends) is refused on the phone.
   - **Foreground service:** a `dataSync` service with a "Generating reply…" notification runs while any request is open. Notification permission is asked at the first request; the service also works without it.
@@ -96,13 +96,13 @@ The stage 1 review of the regex sandbox interface (#75) found these items. Each 
   - **Layout:** the app stays below the status bar. On phones, the text and the tool strip are compact (#92).
 - **Checked on the Galaxy A56 (2026-12-22), version 0.1.5, with NVIDIA NIM and the owner's key:** a group chat with two characters, each replying with its own card. Deleting chats was installed on the phone afterwards; the deletion itself has been tested only on the PC.
 - **Checked on the Galaxy A56 (2026-12-23), automatic memory:** first in a separate debug app with a simulated provider. Offer, background summary, a message sent meanwhile, refusal and retry, the memory screen, a force stop and the default preset. Then in the owner's app with FreeInference (`glm-5.3-flash`, 32,000 tokens) and a fictional story: real summaries in Portuguese, one of them with the app in the background, and a reply that used them. A fictional story of 722 messages then gave nine summaries and two chapters, and word search brought back details that the chapters had left out.
+- **Checked on the Galaxy A56 (2026-12-24), automatic copies:** a copy inside the app, no second file when nothing changed, and a copy in a folder picked by the owner, with nothing left inside. Restoring was not tried on the phone.
 - **Timeout:** the profile timeout now bounds the time without any progress (text or reasoning), not the whole reply. A steady slow stream is no longer cut off at 180 s; a fixed 20-minute ceiling still bounds a reply.
 - **Access:** the default access is standing: the selected profile with a saved key is connected again after a restart, with nothing to approve. Access with owner-chosen limits (requests, tokens, expiry) lasts for the app session only, as the UI offers no "remember" option on either platform.
 - **Online services only:** the phone refuses plain HTTP, so the welcome screen and the provider list hide local backends in the app (`data-platform="android"` on the page, `apps/web/src/platform.ts`).
 - **Back button:** `PageBack.java` asks the page first (`src/back.ts`). Back closes the topmost dialog the way Escape does (a busy dialog stays, unsaved edits still ask), then an open side drawer, and otherwise leaves the app. If the page does not answer within 2 s, Back leaves the app.
 - **Known issues and limits:**
-  - **Memory indexes** are not enabled yet.
-  - **The regex worker** has been exercised only by unit tests.
+  - **Shadow memory indexes** are not enabled yet.
   - **Tried on the device by the owner:** NVIDIA NIM and BeaverAI. **Not yet tried:** Anthropic and Gemini. They use the same native transport as OpenRouter.
 
 ### Building the app
@@ -120,7 +120,7 @@ The debug APK is `apps/android/android/app/build/outputs/apk/debug/app-debug.apk
 
 ## Known differences
 
-- SillyTavern migration: pick a `.zip` of the `data/default-user` folder instead of a folder (planned; not implemented yet).
+- SillyTavern migration: pick a `.zip` of the `data/default-user` folder instead of a folder (planned; not implemented yet). The welcome guide and the character library still offer the folder choice on the phone, where it does not work. Single cards, lorebooks, personas and presets can be imported; chats cannot.
 - Local model backends (Ollama, KoboldCpp, LM Studio, llama.cpp) on the phone are out of scope; they can still be reached on the local network later if wanted.
 - Phone and PC keep separate libraries until a sync feature exists; the backup file in Settings moves everything from one to the other (it replaces, it does not merge). The WebView has no downloads, so every export goes through the system "Save as" screen (`saveOpen`/`saveWrite`/`saveClose`, page only). Automatic copies are written by `CopyFolder.java`: the worker reads, writes and removes copy files there, and only the page can open the screen that picks the folder (`copiesPick`).
 
