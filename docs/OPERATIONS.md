@@ -81,7 +81,7 @@ Keep secrets out of names, model IDs and paths. These are visible metadata. Back
 
 **Restore a backup** shows what the file holds and asks before replacing everything in the app. The whole file is sent and checked first, and the library changes in one transaction: a damaged, incomplete or incompatible backup leaves the current data as it was. Model profiles already on the device stay, because its connections can use them. The welcome guide also offers the restore.
 
-The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images/<id>.webp`. The records carry the database schema; a future schema must keep reading older backups or refuse them with `backup-version`.
+The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images/<id>.webp`. The records carry the database schema; older records are converted while restoring, in the same transaction and by the same code that updates a database, and a backup from a newer app is refused with `backup-version`. When the schema changes, add the conversion to `convertRecords` and a sample of the previous format beside `test/fixtures/backup-schema-6.json`.
 
 ## Search messages and export a chat
 

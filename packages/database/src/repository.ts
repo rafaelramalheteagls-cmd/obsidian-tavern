@@ -14,6 +14,12 @@ const tables = Object.keys(emptyState()) as Table[]
 const schemaVersion=6
 const allTables=[...tables,...Object.keys(emptyLibrary()),...Object.keys(emptyPersonas()),...Object.keys(emptyPresets()),...Object.keys(emptyLorebooks())]
 const workspaceTables=new Set<Table>(['campaigns','sessions','sessionConfigurations'])
+/** The tables a schema had. Records of a later table cannot come from it. */
+const tablesOf=(schema:number)=>new Set<string>([
+  ...tables.filter(table=>schema>=4||!workspaceTables.has(table)),
+  ...schema>=2?Object.keys(emptyLibrary()):[],...schema>=3?Object.keys(emptyPersonas()):[],
+  ...schema>=5?Object.keys(emptyPresets()):[],...schema>=6?Object.keys(emptyLorebooks()):[]
+])
 const immutable = new Set<Table>(['stories','revisions','snapshots','receipts','memories','sessionConfigurations'])
 export type Fault = (stage: 'beforeSnapshot' | 'beforeCommit' | 'afterCommit') => void
 const noop: Fault = () => {}
@@ -257,6 +263,25 @@ const references: Partial<Record<Table, Record<string, Table>>> = {
   attempts: { branch:'branches', base:'revisions', head:'revisions' }, candidates: { attempt:'attempts',revision:'revisions' },
   jobs: { source:'revisions', branch:'branches' }
 }
+/**
+ * Brings the stored records of an older schema to the current one, once every current table exists. A database
+ * being opened and a backup being restored both pass here, so a schema change that converts data belongs here.
+ */
+function convertRecords(db:SqlDatabase,from:number){
+  if(from<4){
+    const state=load(db)
+    for(const story of Object.values(state.stories))adoptChronicle(state,story)
+    for(const attempt of Object.values(state.attempts)){
+      const branch=state.branches[attempt.branch]
+      const session=branch&&state.sessions[branch.story]
+      if(session)session.lastOpened=Math.max(session.lastOpened,attempt.created)
+    }
+    for(const table of workspaceTables){
+      const insert=db.prepare('INSERT INTO '+table+'(id,data) VALUES (?,?)')
+      for(const [id,data] of Object.entries(state[table]))insert.run(id,encode(data))
+    }
+  }
+}
 function migrate(db: SqlDatabase) {
   const v = db.prepare('PRAGMA user_version').get()?.user_version
   ensure(v === 0 || v === 1 || v === 2 || v === 3 || v === 4 || v === 5 || v === 6, 'unsupported-version')
@@ -276,23 +301,11 @@ function migrate(db: SqlDatabase) {
     }
     if(v<2)migrateLibrary(db)
     if(v<3)migratePersonas(db)
-    if(Number(v)<4){
-      for(const table of workspaceTables)
-        db.exec('CREATE TABLE '+table+'(id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))) STRICT')
-      const state=load(db)
-      for(const story of Object.values(state.stories))adoptChronicle(state,story)
-      for(const attempt of Object.values(state.attempts)){
-        const branch=state.branches[attempt.branch]
-        const session=branch&&state.sessions[branch.story]
-        if(session)session.lastOpened=Math.max(session.lastOpened,attempt.created)
-      }
-      for(const table of workspaceTables){
-        const insert=db.prepare('INSERT INTO '+table+'(id,data) VALUES (?,?)')
-        for(const [id,data] of Object.entries(state[table]))insert.run(id,encode(data))
-      }
-    }
+    if(v<4)for(const table of workspaceTables)
+      db.exec('CREATE TABLE '+table+'(id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))) STRICT')
     if(v<5)migratePresets(db)
     migrateLorebooks(db)
+    convertRecords(db,v)
     db.exec('PRAGMA user_version=6; COMMIT')
   } catch (error) { db.exec('ROLLBACK'); throw error }
 }
@@ -410,13 +423,16 @@ export class SqlRepository implements Repository {
       return {schema:schemaVersion,records}
     }catch(error){this.db.exec('ROLLBACK');throw error}
   }
-  replaceRecords(records:readonly BackupRecord[]){
+  replaceRecords(records:readonly BackupRecord[],schema=schemaVersion){
     const db=this.db
-    ensure(records.every(record=>allTables.includes(record.table)),'unknown-table')
+    ensure(Number.isSafeInteger(schema)&&schema>=1&&schema<=schemaVersion,'unsupported-version')
+    const known=tablesOf(schema)
+    ensure(records.every(record=>known.has(record.table)),'unknown-table')
     db.exec('BEGIN IMMEDIATE')
     try{
       for(const table of allTables)db.exec('DELETE FROM '+table)
       for(const {table,id,data} of records)db.prepare('INSERT INTO '+table+'(id,data) VALUES (?,?)').run(id,data)
+      convertRecords(db,schema)
       // The same checks as opening a database: integrity, references, ancestry and bindings.
       verify(db)
       this.fault('beforeCommit')

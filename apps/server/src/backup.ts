@@ -87,7 +87,8 @@ export class LibraryBackup{
     ensure(head.version===1,'backup-version')
     const parsed=backupManifest.safeParse(input)
     ensure(parsed.success,'backup-damaged')
-    ensure(parsed.data.schema===this.repo.recordSchema,'backup-version')
+    // Older records are converted in the last step; only a newer app knows a newer schema.
+    ensure(parsed.data.schema<=this.repo.recordSchema,'backup-version')
     this.discard()
     const ticket=randomUUID()
     this.staged={ticket,used:this.now(),manifest:parsed.data,records:[],settings:undefined,parts:0,bytes:0,added:new Set()}
@@ -135,7 +136,7 @@ export class LibraryBackup{
     ensure(settings&&stage.parts===manifest.parts.length&&records.length===manifest.records&&
       manifest.images.every(id=>this.assets.has(id)),'backup-damaged')
     const before=referencedAssets(this.repo)
-    try{this.repo.replaceRecords(records)}
+    try{this.repo.replaceRecords(records,manifest.schema)}
     catch{
       this.discard()
       throw Error('backup-damaged')

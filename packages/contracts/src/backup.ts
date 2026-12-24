@@ -10,7 +10,7 @@ export const backupPartLimit=40*1024*1024
 const count=z.int().min(0)
 export const backupManifest=z.strictObject({
   format:z.literal(backupFormat),version:z.literal(1),
-  /** Database schema of the records; an app with an older schema cannot read them. */
+  /** Database schema of the records; a newer app converts them, an app with an older schema cannot read them. */
   schema:z.int().min(1),
   created:count,records:count,
   /** What the owner recognizes, for the confirmation before restoring. */
