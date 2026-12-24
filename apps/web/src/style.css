@@ -670,7 +670,6 @@ ol.engineTrace li:before{content:counter(engine-order) ". ";color:var(--gold)}
 .quickProfileModel{max-width:145px;font-family:Consolas,"Courier New",monospace;font-size:11.5px;color:#b9b5c0}
 .quickProfileTrigger .quickProfileModel::before{content:"· ";color:#878392;font-family:"Segoe UI",system-ui,sans-serif}
 .modalBody h2{padding-right:34px}
-.quickPickerIntro{font-size:13px;color:var(--muted);margin:-8px 0 14px;line-height:1.5}
 .quickPickerCurrent{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 14px;padding:12px 14px;border:1px solid #3d3e48;border-radius:11px;background:#17181e;margin-bottom:14px}
 .quickPickerCurrent>div{min-width:0;max-width:100%}
 .quickPickerMetaLabel{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:1.4px;color:#a19faa;margin-bottom:3px}
@@ -900,3 +899,18 @@ small{font-size:12px}
   .composer[data-filled] .draft{display:none}
   .hint{display:none}
 }
+/* Changing the model from the chat: the models of the connection in use, then the other connections. */
+.quickPickerNote{margin:0 0 12px;font-size:12.5px;color:var(--muted)}
+.quickPickerHeading,.modelChoices h3{margin:0;font-size:13px;color:#ded6de}
+.quickPickerHeading{margin-bottom:8px}
+.modelChoices{margin-bottom:16px}
+.modelChoicesHead{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.modelChoicesHead h3{min-width:0;overflow-wrap:anywhere}
+.modelChoicesStatus{margin:0 0 6px;font-size:12px;color:var(--muted)}
+.modelChoicesStatus:empty{display:none}
+.modelChoices ul{list-style:none;margin:0;padding:2px 1px;max-height:38dvh;overflow-y:auto;scrollbar-width:thin}
+.modelChoices li button{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:11px 12px;border:1px solid transparent;border-radius:8px;text-align:left;font-size:13.5px;color:#e9e5e1}
+.modelChoices li button:hover:not(:disabled){background:#24252f}
+.modelChoices li button[aria-pressed="true"]{background:#2d2424;border-color:#9f7459;color:var(--gold)}
+.modelChoices li span{min-width:0;overflow-wrap:anywhere}
+.modelChoices li small{flex-shrink:0;color:var(--muted)}

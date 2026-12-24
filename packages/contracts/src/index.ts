@@ -1,4 +1,5 @@
 import {modelContextLimit,modelIdPattern} from '@tavern/core/models'
+export {keyShapedModelId,modelIdPattern} from '@tavern/core/models'
 import { z } from 'zod'
 import type {OmpContract,OmpContinuation} from './omp.ts'
 import {modelReference,parameters} from './models.ts'
