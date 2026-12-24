@@ -9,7 +9,7 @@ import {openLocal} from '../../apps/server/src/http.ts'
 import {PresetLibrary} from '../../apps/server/src/presets.ts'
 import {closing,fixtureRecord,fullNexus,ompPreset,opening} from '../fixtures/omp.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 
 const tick=String.fromCharCode(96)
 const fence=tick.repeat(3)
@@ -334,7 +334,7 @@ test('styles attested OMP prose and preserves structured values, raw mode and lo
   await button(page,'API Connections').click()
   await button(page,'Appearance').click()
   await page.getByLabel('Render native panels').check()
-  await button(page,'Language').click()
+  await openSettingsPart(page,'Language')
   await page.getByLabel('Interface language',{exact:true}).selectOption('pt-BR')
   await button(page,'Taverna').click()
   await native.locator('.narrativeText').scrollIntoViewIfNeeded()
@@ -569,9 +569,9 @@ test('appearance studio applies light and dark themes across chat, OMP and searc
   await openStudio(page)
   await studioShot(page,'12-parchment-mobile-en')
   await page.keyboard.press('Escape')
-  await button(page,'Language').click()
+  await openSettingsPart(page,'Language')
   await page.getByLabel('Interface language',{exact:true}).selectOption('pt-BR')
-  await button(page,'Aparência').click()
+  await openSettingsPart(page,'Aparência')
   await button(page,'Estúdio de aparência').click()
   await control(page,'Duplicar').click()
   await studio(page).getByLabel('Nome do perfil').fill('Farol')
@@ -761,7 +761,7 @@ test('local spelling uses VERO on Parchment in Portuguese with mobile review and
   await openStudio(page)
   await applyTheme(page,'Parchment')
   await page.keyboard.press('Escape')
-  await button(page,'Language').click()
+  await openSettingsPart(page,'Language')
   await page.getByLabel('Interface language',{exact:true}).selectOption('pt-BR')
   await button(page,'Taverna').click()
   const draft='O viajnte ouviu o coracao da floresta.'

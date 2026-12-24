@@ -184,7 +184,9 @@ export function PrimaryRoutes({route,choose,t,locked,advanced=true}:{
   </div>
 }
 
-export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,commit,status,dirtyChanged}:{
+export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,commit,status,dirtyChanged,section}:{
+  /** The part of Settings on screen; the others stay mounted. */
+  section:string
   commit:(change:AppearanceChange)=>Promise<boolean>;status:SaveState;dirtyChanged:(value:boolean)=>void
   prefs:Preferences;update:PreferenceUpdate;reset:(section:'appearance'|'workspace')=>void
   t:Translator;language:string;setLanguage:(value:string)=>void
@@ -203,7 +205,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
   </select></label>
   const advanced=prefs.interfaceMode!=='simple'
   return <>
-    <section id="settings-interface" tabIndex={-1} className="panel personalSetting">
+    <section id="settings-interface" hidden={section!=='interface'} tabIndex={-1} className="panel personalSetting">
       <h3>{t('Interface mode','Modo da interface')}</h3>
       <fieldset className="interfaceMode" aria-label={t('Interface mode','Modo da interface')}>
         <label><input type="radio" name="interface-mode" checked={!advanced} onChange={()=>update('interfaceMode','simple')}/>
@@ -216,7 +218,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       <p>{t('Switching only shows or hides tools. Nothing is deleted or turned off.',
         'Trocar só mostra ou esconde ferramentas. Nada é apagado nem desativado.')}</p>
     </section>
-    <section id="settings-appearance" tabIndex={-1} className="panel personalSetting">
+    <section id="settings-appearance" hidden={section!=='appearance'} tabIndex={-1} className="panel personalSetting">
       <h3>{t('Appearance','Aparência')}</h3>
       <div className="appearanceLaunch">
         <button ref={trigger} className="primary" aria-haspopup="dialog" onClick={()=>setStudio(true)}>
@@ -278,7 +280,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       </fieldset>}
       <button className="outline preferenceReset" onClick={()=>reset('appearance')}>{t('Reset appearance','Restaurar aparência')}</button>
     </section>
-    <section id="settings-workspace" tabIndex={-1} className="panel personalSetting">
+    <section id="settings-workspace" hidden={section!=='workspace'} tabIndex={-1} className="panel personalSetting">
       <h3>{t('Workspace','Espaço de trabalho')}</h3>
       <div className="fields">
         {panelWidth('left',t('Navigation width','Largura da navegação'))}
@@ -303,8 +305,8 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       </>}
       <button className="outline preferenceReset" onClick={()=>reset('workspace')}>{t('Reset workspace','Restaurar espaço de trabalho')}</button>
     </section>
-    <BackupPanel t={t} language={language}/>
-    <section id="settings-language" tabIndex={-1} className="panel personalSetting">
+    <BackupPanel t={t} language={language} hidden={section!=='backup'}/>
+    <section id="settings-language" hidden={section!=='language'} tabIndex={-1} className="panel personalSetting">
       <h3>{t('Language','Idioma')}</h3>
       <label>{t('Interface language','Idioma da interface')}
         <select aria-label={t('Interface language','Idioma da interface')} value={language} onChange={e=>setLanguage(e.target.value)}>

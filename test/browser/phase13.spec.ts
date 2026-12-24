@@ -10,7 +10,7 @@ import { defaults } from '../../packages/contracts/src/index.ts'
 import { LoopbackGateway } from '../../packages/provider-gateway/src/index.ts'
 import { openLocal } from '../../apps/server/src/http.ts'
 import { restrictNetwork } from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 test.beforeAll(()=>restrictNetwork())
@@ -82,10 +82,7 @@ test('owner chat, local swipes, interrupted recovery, revocation and bilingual e
     res.end(frame({content},'stop')+'data: [DONE]\n\n')
     await expect(button('Stop')).toHaveCount(0)
   }
-  const settings=async()=>page.getByRole('heading',{name:'Generation parameters'}).evaluate(e=>{
-    e.closest('section')!.scrollIntoView({block:'start'})
-    e.closest('.connections')!.scrollBy(0,-84)
-  })
+  const settings=()=>openSettingsPart(page,'Generation')
   try {
     await context.route('**/*',r=>new URL(r.request().url()).origin===host.origin?r.continue():r.abort())
     await context.routeWebSocket('**/*',ws=>ws.close())
@@ -103,6 +100,7 @@ test('owner chat, local swipes, interrupted recovery, revocation and bilingual e
     await shot(2)
     await settings()
     await shot(3)
+    await openSettingsPart(page,'Connections')
     // The selected profile connects with unlimited access by default; disconnect to choose limits.
     await click('Disconnect')
     await expect(button('Connect')).toBeVisible()

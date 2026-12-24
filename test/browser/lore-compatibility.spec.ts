@@ -7,7 +7,7 @@ import {openLocal} from '../../apps/server/src/http.ts'
 import {LorebookStudio} from '../../apps/server/src/lorebooks.ts'
 import {v2Fixture} from '../fixtures/card-fixtures.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 
 // Synthetic standalone 1.19.1 shape with template defaults; the last entry carries an active unsupported rule.
 const template={keysecondary:[],comment:'',constant:false,vectorized:false,selective:true,selectiveLogic:0,addMemo:true,
@@ -44,7 +44,7 @@ for(const language of ['en','pt-BR'])for(const layout of ['desktop','mobile']){
         await openWorkspaceNavigation(page)
         if(language!=='en'){
           await button('API Connections').click()
-          await button('Language').click()
+          await openSettingsPart(page,'Language')
           await page.getByLabel('Interface language',{exact:true}).selectOption(language)
           await openWorkspaceNavigation(page)
         }

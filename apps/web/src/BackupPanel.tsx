@@ -5,7 +5,7 @@ import {phoneApp,saveFile} from './platform.ts'
 import type {Translator} from './workspace.tsx'
 
 /** Settings section: save everything to one file, or replace everything with a saved file. */
-export function BackupPanel({t,language}:{t:Translator;language:string}){
+export function BackupPanel({t,language,hidden}:{t:Translator;language:string;hidden:boolean}){
   const input=useRef<HTMLInputElement>(null)
   const [work,setWork]=useState<{kind:'save'|'restore';percent:number}>()
   const [notice,setNotice]=useState(''),[error,setError]=useState(''),[opened,setOpened]=useState<OpenBackup>()
@@ -42,7 +42,7 @@ export function BackupPanel({t,language}:{t:Translator;language:string}){
     [counts.chats,t('chats','conversas')],[counts.characters,t('characters','personagens')],[counts.personas,t('personas','personas')],
     [counts.lorebooks,t('lorebooks','livros de mundo')],[counts.presets,t('presets','presets')]
   ].map(([count,label])=>label+': '+count).join(' · ')
-  return <section id="settings-backup" tabIndex={-1} className="panel personalSetting backupPanel">
+  return <section id="settings-backup" hidden={hidden} tabIndex={-1} className="panel personalSetting backupPanel">
     <h3>{t('Backup','Backup')}</h3>
     <p>{t('One file with all your chats, characters, personas, lorebooks, presets, images and settings. Use it to be safe or to move to another device.',
       'Um arquivo com todas as suas conversas, personagens, personas, livros de mundo, presets, imagens e configurações. Use para se proteger ou para mudar de aparelho.')}</p>

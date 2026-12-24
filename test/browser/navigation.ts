@@ -34,3 +34,12 @@ export async function revokeDisplay(page:Page,name:string,pt=false){
   await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0)
   await closeDetails(page,pt)
 }
+
+/** Settings shows one part at a time. A phone goes through the list of parts. */
+export async function openSettingsPart(page:Page,name:string){
+  await expect(page.locator('main.connections')).toBeVisible()
+  const list=page.getByRole('button',{name:/^(All settings|Todas as configurações)$/})
+  if(await list.isVisible())await list.click()
+  const part=page.getByRole('navigation',{name:/^(Settings sections|Seções de configurações)$/}).getByRole('button',{name,exact:true})
+  await part.click()
+}

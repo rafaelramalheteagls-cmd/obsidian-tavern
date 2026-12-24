@@ -17,7 +17,7 @@ import {PresetLibrary} from '../../apps/server/src/presets.ts'
 import {Profiles} from '../../apps/server/src/profiles.ts'
 import {literalPreset} from '../fixtures/compilation.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 import {DesktopDocuments} from '../../apps/server/src/desktop-documents.ts'
 
@@ -492,7 +492,7 @@ test('guards stale drafts, reviews, demo and mobile keyboard workflows in both l
   await expect(save).toHaveCount(0)
   await page.keyboard.press('Escape')
   await toolbar(page).getByRole('button',{name:'Demo',exact:true}).click()
-  await button(page,'Language').click()
+  await openSettingsPart(page,'Language')
   await page.getByLabel('Interface language',{exact:true}).selectOption('pt-BR')
   await button(page,'Taverna').click()
   const pt=page.getByRole('dialog',{name:'Parâmetros de geração'})

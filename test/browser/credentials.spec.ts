@@ -11,7 +11,7 @@ import {LoopbackGateway} from '../../packages/provider-gateway/src/index.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {unlock} from '../../apps/server/src/vault.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 
 test.beforeAll(()=>restrictNetwork())
@@ -159,8 +159,9 @@ test('manages a Windows key in the paired UI, keeps it across restart and probes
     await button('Synthetic key practice').click()
     await page.setViewportSize({width:390,height:844})
     await shot('07-mobile-connection')
-    await button('Language').click()
+    await openSettingsPart(page,'Language')
     await page.locator('#settings-language select[aria-label]').selectOption('pt-BR')
+    await openSettingsPart(page,'Conexões')
     await shot('08-mobile-pt-br','pt-BR')
     expect(await Promise.all(credentialResponses)).toEqual([true,true,true])
     expect(foreign).toEqual([])

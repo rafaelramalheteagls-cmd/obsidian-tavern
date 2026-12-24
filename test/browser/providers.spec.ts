@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import {MemoryRepository} from '../../packages/database/src/index.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {openWorkspaceNavigation,openSettingsPart} from './navigation.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1280,height:900}})
@@ -109,9 +109,11 @@ test('provider presets fill editable defaults, offer native Anthropic and Gemini
     await expect(page.getByRole('region',{name:'Connection setup'}).getByLabel('Provider',{exact:true})).toHaveValue('anthropic')
     await expect(page.getByRole('region',{name:'Connection setup'}).getByLabel('Protocol',{exact:true})).toHaveValue('anthropic-messages')
     // Turning prompt caching off is saved with the profile.
+    await openSettingsPart(page,'Generation')
     await page.getByLabel(/^Prompt caching/).uncheck()
     await button('Save connection').click()
     await expect(page.getByRole('status').filter({hasText:'Profile saved locally.'})).toBeVisible()
+    await openSettingsPart(page,'Connections')
     await profiles.getByRole('button',{name:'Ollama'}).click()
     await profiles.getByRole('button',{name:'My Claude'}).click()
     await expect(page.getByLabel(/^Prompt caching/)).not.toBeChecked()
@@ -120,6 +122,7 @@ test('provider presets fill editable defaults, offer native Anthropic and Gemini
 
     await button('Language').click()
     await page.getByLabel('Interface language',{exact:true}).selectOption('pt-BR')
+    await openSettingsPart(page,'Conexões')
     const pt=page.getByRole('region',{name:'Configuração da conexão'})
     await expect(pt.getByLabel('Provedor',{exact:true})).toHaveValue('ollama')
     await expect(pt.locator('#provider-protocol')).toContainText('Roda neste aparelho')
@@ -253,9 +256,9 @@ test('a list with prices shows them and sorts free models first, without touchin
     await form.getByLabel('API base URL').fill('http://127.0.0.1:'+address.port+'/v1')
     await button('Save connection').click()
     await expect(page.getByRole('status')).toContainText('Models found · 4')
-    expect(await names()).toEqual(['openrouter/auto','lab/large · $3.00 / $15.00','lab/small · $0.10 / $0.40','lab/gift:free · free'])
+    expect(await names()).toEqual(['openrouter/auto','lab/large · ≈ US$ 6.30','lab/small · ≈ US$ 0.20','lab/gift:free · free'])
     await form.getByLabel('Sort models by').selectOption('price')
-    const cheapest=['lab/gift:free · free','lab/small · $0.10 / $0.40','lab/large · $3.00 / $15.00','openrouter/auto']
+    const cheapest=['lab/gift:free · free','lab/small · ≈ US$ 0.20','lab/large · ≈ US$ 6.30','openrouter/auto']
     expect(await names()).toEqual(cheapest)
     // Sorting is not an edit: the actions of a saved profile stay available, and the choice is kept.
     await expect(button('Fetch models')).toBeEnabled()

@@ -13,7 +13,7 @@ import {longChat} from '../fixtures/long-chat.ts'
 import {allInterfaces,closing,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {reviewOmpPreset} from '../fixtures/omp-reference.ts'
 import {restrictNetwork} from '../network.ts'
-import {showOriginal} from './navigation.ts'
+import {showOriginal,openSettingsPart} from './navigation.ts'
 
 test.beforeAll(()=>restrictNetwork())
 for(const [form,locale] of [['desktop','en'],['mobile','pt-BR']] as const)
@@ -72,6 +72,7 @@ test(`translate a message on ${form} in ${locale}`,async({page})=>{
     await page.getByRole('button',{name:t('Cancel','Cancelar'),exact:true}).click()
     const prefs=page.waitForResponse(response=>response.url().endsWith('/workspace/preferences')&&response.request().method()==='POST')
     await page.goto(new URL('#settings',page.url()).href)
+    await openSettingsPart(page,t('Language','Idioma'))
     await page.getByLabel(t('Translate messages into','Traduzir mensagens para')).selectOption(locale==='en'?'pt-BR':'en')
     await prefs
     await page.goto(new URL('#chat',page.url()).href)

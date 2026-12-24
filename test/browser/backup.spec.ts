@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {restrictNetwork} from '../network.ts'
+import {openSettingsPart} from './navigation.ts'
 
 const hosts:Awaited<ReturnType<typeof openLocal>>[]=[]
 test.beforeAll(()=>restrictNetwork())
@@ -28,6 +29,7 @@ test('a backup saved on one install restores on a fresh one, from the welcome gu
   await first.getByRole('button',{name:/Add and chat/}).first().click()
   await expect(first.getByRole('textbox',{name:/message/i}).first()).toBeVisible()
   await first.goto(first.url().split('#')[0]+'#settings')
+  await openSettingsPart(first,'Backup')
   const panel=first.locator('#settings-backup')
   const [download]=await Promise.all([first.waitForEvent('download'),panel.getByRole('button',{name:'Save a backup'}).click()])
   expect(download.suggestedFilename()).toMatch(/^obsidian-tavern-backup-.*\.zip$/)

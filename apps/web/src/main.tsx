@@ -17,6 +17,7 @@ import {continueNote} from './omp-copy.ts'
 import {AttemptDetails,attemptExplanation} from './AttemptDetails.tsx'
 import { QuickConnectionPicker } from './QuickConnectionPicker.tsx'
 import {canList} from './model-offers.ts'
+import type {SettingsSection} from './Connections.tsx'
 import {connectionSettings,sameConnectionSettings,saveConnectionSettings,type SavedConnection} from './connection-settings.ts'
 import {sameBinding} from './preset-settings.ts'
 import {useLocalDisplay} from './LocalDisplay.tsx'
@@ -77,7 +78,9 @@ function App(){
   const [lastStudioRoute,setLastStudioRoute]=useState<StudioRoute>(()=>route==='chat'?'home':route)
   const mode=route==='chat'?'tavern':'studio'
   const [campaignId,setCampaignId]=useState<string>()
-  const [settingsSection,setSettingsSection]=useState<'generation'|'models'|'backup'>()
+  const [settingsSection,setSettingsSection]=useState<SettingsSection>()
+  // Back on a phone returns to the list of parts only when the owner came from it.
+  const fromSettingsList=useRef(false)
   const [startProvider,setStartProvider]=useState<string>()
   const [startMigration,setStartMigration]=useState(false)
   const [searchTarget,setSearchTarget]=useState<SearchDestination>()
@@ -170,7 +173,12 @@ function App(){
     insufficientAllowance?tr('Estimated tokens remaining cannot cover the configured output limit.','Os tokens estimados restantes não cobrem o limite de saída.'):live?tr('This operation is outside the authorization.','Esta operação não faz parte da autorização.') : inactiveReason
   const sendBlocked=remote?(live?!allowed('normal'):!supervised):unconnected
   const offlineName=noConnection(tr)
-  function showConnections(){navigate('settings')}
+  function showSettings(section:SettingsSection){
+    if(!navigate('settings'))return false
+    setSettingsSection(section)
+    return true
+  }
+  function showConnections(){showSettings('connections')}
   /** Picks a saved connection, or the service to create the first one. */
   function connectAI(){
     if(catalog.profiles.length){setPickerError('');setDialog('picker')}
@@ -336,7 +344,7 @@ function App(){
       rememberChatScroll(feed.current)
     }
     if(next!=='chat')setLastStudioRoute(next)
-    if(next==='settings')setSettingsSection(undefined)
+    if(next==='settings'){setSettingsSection(undefined);fromSettingsList.current=false}
     if(next==='engine')setStudioPreset(undefined)
     if(next!=='chat'&&dialog==='presets'){presetsDirty.current=false;setDialog(null)}
     if(next!=='chat'&&dialog==='generation'){setDialog(null);setParameterEdit(undefined)}
@@ -564,7 +572,13 @@ function App(){
       if(event.key==='Escape'&&!event.isComposing&&!document.querySelector('dialog[open]')&&(menu||detailsDrawer))closeDrawer()
     }
     // The Android Back button (apps/android/src/back.ts); preventDefault says a drawer was open.
-    const back=(event:Event)=>{if(menu||detailsDrawer){event.preventDefault();closeDrawer()}}
+    const back=(event:Event)=>{
+      if(menu||detailsDrawer){event.preventDefault();closeDrawer()}
+      else if(route==='settings'&&settingsSection&&fromSettingsList.current&&matchMedia('(max-width: 760px)').matches){
+        event.preventDefault()
+        setSettingsSection(undefined)
+      }
+    }
     const width=matchMedia('(max-width: 900px)')
     const closeOnDesktop=()=>{if(mode==='studio'&&!width.matches){setMenu(false);setDetailsDrawer(false)}}
     window.addEventListener('keydown',escape)
@@ -575,7 +589,7 @@ function App(){
       window.removeEventListener('tavernback',back)
       width.removeEventListener('change',closeOnDesktop)
     }
-  },[menu,detailsDrawer,mode])
+  },[menu,detailsDrawer,mode,route,settingsSection])
   useEffect(()=>{
     const pop=()=>{
       const next=readRoute()
@@ -587,7 +601,7 @@ function App(){
       if(dialog==='search')setDialog(null)
       setSearchTarget(undefined)
       if(next!=='chat')setLastStudioRoute(next)
-      if(next==='settings')setSettingsSection(undefined)
+      if(next==='settings'){setSettingsSection(undefined);fromSettingsList.current=false}
       if(next==='engine')setStudioPreset(undefined)
       if(next!=='chat'&&dialog==='presets'){presetsDirty.current=false;setDialog(null)}
       if(next!=='chat'&&dialog==='generation'){setDialog(null);setParameterEdit(undefined)}
@@ -1276,7 +1290,8 @@ function App(){
         if(!value&&(reason==='profile-changed'||reason==='credential-changed'))void refreshAccess().catch(report)
       }} initial={catalog} language={language}
       onChange={data=>{accessRead.current++;applyCatalog(data);setReviewProfile(undefined);setConnectionError('')}} back={backToChat}
-      selectionBusy={connectionSync!=='ready'} selectConnection={selectConnection} selectionNotice={connectionNotice} initialSection={settingsSection}
+      selectionBusy={connectionSync!=='ready'} selectConnection={selectConnection} selectionNotice={connectionNotice} section={settingsSection} chatTokens={budgetSummary?.input}
+      setSection={value=>{fromSettingsList.current=!!value;setSettingsSection(value)}}
       startProvider={startProvider} onStarted={()=>setStartProvider(undefined)} advanced={advanced}
       supervised={supervised} setSupervised={next=>setReviewProfile(next?profile?.id:undefined)} restricted={accessReason==='restricted'}
       connectionReason={inactiveReason} connectionError={connectionError} exposedReasoning={exposedReasoning}
@@ -1288,7 +1303,7 @@ function App(){
           clearSelectionContext()
           if(view)void refresh(view.guard.branch).catch(report)
         }}/></Suspense>}
-      personalSettings={<WorkspaceSettings commit={commit} status={workspaceStatus} dirtyChanged={dirtyChanged} prefs={prefs} update={update} reset={reset} t={tr} language={language} setLanguage={setLanguage}/>}/></Suspense>:
+      personalSettings={<WorkspaceSettings section={settingsSection??'connections'} commit={commit} status={workspaceStatus} dirtyChanged={dirtyChanged} prefs={prefs} update={update} reset={reset} t={tr} language={language} setLanguage={setLanguage}/>}/></Suspense>:
     route==='engine'?<Suspense fallback={<p role="status">{tr('Loading preset editor…','Carregando editor de presets…')}</p>}>
       <EngineWorkspace key={destinationKey} initialEditor={searchTarget?.route==='engine'?searchTarget.editor:undefined} t={tr} initialPreset={studioPreset} toolbar={<>{navigationControls}{viewControls}</>}
         canLeave={canLeaveLibrary} dirtyChanged={dirtyChanged} contextChanged={setEngineContext}/></Suspense>:
@@ -1550,10 +1565,10 @@ function App(){
     {prefs.welcome==='pending'&&<Welcome t={tr} language={language} setLanguage={setLanguage}
       skip={()=>update('welcome','done')}
       choose={path=>{update('welcome','done');if(path==='import'){setStartMigration(true);navigate('characters')}
-        else if(path==='backup'){if(navigate('settings'))setSettingsSection('backup')}else void openExample()}}
-      connect={provider=>{update('welcome','done');setStartProvider(provider);navigate('settings')}}/>}
+        else if(path==='backup'){showSettings('backup')}else void openExample()}}
+      connect={provider=>{update('welcome','done');setStartProvider(provider);showConnections()}}/>}
     {connecting&&<Welcome t={tr} language={language} setLanguage={setLanguage} providersOnly skip={()=>setConnecting(false)} choose={()=>setConnecting(false)}
-      connect={provider=>{setConnecting(false);setStartProvider(provider);navigate('settings')}}/>}
+      connect={provider=>{setConnecting(false);setStartProvider(provider);showConnections()}}/>}
     {dialog==='search'&&<Suspense fallback={<p role="status">{tr('Loading search…','Carregando busca…')}</p>}>
       <LibrarySearch t={tr} language={language} branch={view?.guard.branch??'none'} session={view?.session?.id} close={dismissSearch} choose={chooseSearch}/>
     </Suspense>}
@@ -1594,7 +1609,7 @@ function App(){
         locked={connectionSync!=='ready'||!!parameterEdit?.stale}
         notice={syncProblem?{text:syncProblem,kind:'error'}:parameterEdit?.notice}
         refresh={syncProblem?refreshConnectionControl:undefined} close={close} manage={section=>{
-          if(navigate('settings'))setSettingsSection(section)
+          showSettings(section)
         }} save={settings=>{void applyParameters(settings)}}/>
       </Suspense>
     </Modal>}
