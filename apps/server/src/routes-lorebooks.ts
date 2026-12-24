@@ -14,8 +14,8 @@ export function lorebookRoutes<S extends Session>(lorebooks:LorebookStudio,route
     .post('/lorebooks/extract',req=>lorebooks.extract(req.session().owner,req.body))
     .post('/lorebooks/confirm',req=>lorebooks.confirm(req.session().owner,req.body))
     .post('/lorebooks/export',req=>lorebooks.export(req.body))
-    .get('/lorebooks/chat',req=>lorebooks.chat(req.query))
-    .post('/lorebooks/chat',req=>lorebooks.use(req.body))
+    .get('/lorebooks/choices',req=>lorebooks.choices(req.query))
+    .post('/lorebooks/choices',req=>lorebooks.use(req.body))
     .get('/lorebooks/binding',req=>lorebooks.binding(req.query))
     .post('/lorebooks/binding',req=>lorebooks.bind(req.body))
 }

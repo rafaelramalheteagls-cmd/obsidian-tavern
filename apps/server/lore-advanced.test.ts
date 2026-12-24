@@ -238,8 +238,8 @@ test('historical fixed-budget and settings-only provenance restores without rewr
 
 test('one press in a chat turns a lorebook on with its latest text, and off again',()=>{
   const {studio,id,target,editor,plan,repo}=setup()
-  const use=(book:string,on:boolean)=>studio.use({session:id,expectedConfiguration:studio.chat({session:id}).configuration,book,on})
-  const book=editor.summary.id,row=(book:string)=>studio.chat({session:id}).books.find(item=>item.id===book)
+  const use=(book:string,on:boolean)=>studio.use({...target,expectedRevision:studio.choices(target).revision,book,on})
+  const book=editor.summary.id,row=(book:string)=>studio.choices(target).books.find(item=>item.id===book)
   expect(row(book)).toEqual({id:book,name:'Synthetic Harbor',count:4,on:true})
   expect(use(book,false).books[0]).toMatchObject({on:false})
   expect(studio.binding(target)).toMatchObject({pins:[]})
@@ -261,7 +261,7 @@ test('one press in a chat turns a lorebook on with its latest text, and off agai
   use(book,true)
   expect(studio.binding(target).revision).toBe(before)
   use(book,false)
-  expect(()=>studio.use({session:id,expectedConfiguration:before,book,on:true})).toThrow('stale')
+  expect(()=>studio.use({...target,expectedRevision:before,book,on:true})).toThrow('stale')
   expect(()=>use(randomUUID(),true)).toThrow('unknown-lorebook')
 
   // Pinned but never allowed is off, and turning on another book does not allow it.

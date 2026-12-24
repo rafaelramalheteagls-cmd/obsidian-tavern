@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react'
 import {cardTextLimit,greetingLimit,characterFields,characterKind,type CharacterDraft,type CharacterEditor as EditorData,type CharacterFields} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
+import {LorebookChoicePanel} from './LorebookChoices.tsx'
 import type {Translator} from './workspace.tsx'
 
 export const assetUrl=(id:string)=>'/api/character-assets/'+id
@@ -174,7 +175,15 @@ export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,
           {text('postHistoryInstructions',t('Post-history instructions','Instruções após o histórico'),true)}
         </>}
         {tab==='lorebook'&&<>
-          <p>{t('Embedded lorebook JSON is preserved locally. It is inactive in generation.','O JSON do lorebook incorporado é preservado localmente. Ele fica inativo durante a geração.')}</p>
+          {record?<LorebookChoicePanel kind="character" id={record.character.id} revision={record.character.revision} always t={t} blocked={busy} saving={setBusy}
+            reload={async()=>{
+              // Only the record: text that is not saved yet stays in the fields.
+              const next=await api<EditorData>('characters/'+record.character.id)
+              setRecord(next);onSave(next)
+            }}/>:<p>{t('Save the character to choose its lorebooks.','Salve o personagem para escolher os lorebooks dele.')}</p>}
+          <h3>{t('Lorebook inside the card','Lorebook dentro do cartão')}</h3>
+          <p>{t('A copy that travels with the card when you export it. The AI does not read it from here: bring it to your library in Lorebooks → Import and extract, then turn it on above.',
+            'Uma cópia que acompanha o cartão na exportação. A IA não lê daqui: leve-a para a biblioteca em Lorebooks → Importar e extrair e depois ligue acima.')}</p>
           <label className="editorField">{t('Embedded lorebook JSON','JSON do lorebook incorporado')}
             <textarea className="jsonEditor" aria-label={t('Embedded lorebook JSON','JSON do lorebook incorporado')} value={lore} maxLength={131072} onChange={event=>{setLore(event.target.value);mark()}}/></label>
         </>}

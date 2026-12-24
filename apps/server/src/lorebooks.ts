@@ -4,8 +4,8 @@ import {loreEffects,loreIdentity,scanSources,selectionSettings} from './runtime-
 import {sha256Hex,guardOf,matches,pathTo} from '@tavern/core'
 import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type StudioRules} from '@tavern/contracts'
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
-import {lorebookArchive,lorebookBind,lorebookChat,lorebookChatUse,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,
-  type ChatLorebooks,type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
+import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,lorebookUse,
+  type LorebookChoices,type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
 import {defaultLoreSettings,emptyLorebooks,ensure,loreFilter,loreFilterField,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
   type LorebookDiagnostic,type LorebookPin,type LorebookRepository,type LorebookRevision,type LorebookState,type Repository,type State} from '@tavern/core'
 
@@ -441,45 +441,59 @@ export class LorebookStudio {
     return {revision:session.configuration,pins:config.lorebooks??[],settings:config.loreSettings??defaultLoreSettings,
       ...(config.loreConsent?{runtime:true}:{})}
   }
-  /** What the owner can turn on in a chat. A book is on only when its text may reach the AI: pinned and allowed. */
-  chat(input:unknown):ChatLorebooks{
-    const {session:id}=lorebookChat.parse(input),state=this.repo.read(),library=this.repo.readLorebooks(),session=state.sessions[id]
-    ensure(session&&!state.campaigns[session.campaign]?.archived,'invalid-session')
-    const config=state.sessionConfigurations[session.configuration]!
-    const pins=new Map((config.loreConsent?config.lorebooks??[]:[]).map(item=>[item.book,item.revision]))
-    return {configuration:config.id,books:Object.values(library.lorebooks).filter(book=>!book.deleted&&(!book.archived||pins.has(book.id))).map(book=>{
-      const {id,name,count}=head(book,selected(library,book)),pinned=pins.get(id)
-      return {id,name,count,on:pinned!==undefined,...(pinned!==undefined&&pinned!==book.revision?{older:true as const}:{}),
+  /**
+   * What the owner can turn on in a chat, or for the new chats of a character. In a chat a book is on only when its text
+   * may reach the AI: pinned and allowed.
+   */
+  choices(input:unknown):LorebookChoices{
+    const target=lorebookTarget.parse(input),{revision,pins,runtime}=this.binding(target),library=this.repo.readLorebooks(),chat=target.kind==='session'
+    const used=new Map((!chat||runtime?pins:[]).map(item=>[item.book,item.revision]))
+    return {revision,books:Object.values(library.lorebooks).filter(book=>!book.deleted&&(!book.archived||used.has(book.id))).map(book=>{
+      const {id,name,count}=head(book,selected(library,book)),pinned=used.get(id)
+      return {id,name,count,on:pinned!==undefined,...(chat&&pinned!==undefined&&pinned!==book.revision?{older:true as const}:{}),
         ...(book.archived?{archived:true as const}:{})}
     })}
   }
-  /** Turns one book on or off in a chat: the owner's press both chooses the latest revision and allows it. */
-  use(input:unknown):ChatLorebooks{
-    const {session:id,expectedConfiguration,book,on}=lorebookChatUse.parse(input),library=this.repo.readLorebooks()
+  /** Turns one book on or off: the owner's press both chooses the latest revision and, in a chat, allows it. */
+  use(input:unknown):LorebookChoices{
+    const {book,on,expectedRevision,...target}=lorebookUse.parse(input),{kind,id}=target,{pins,runtime,revision}=this.binding(target)
+    ensure(revision===expectedRevision,'stale')
+    // Books that were pinned in a chat but never allowed show as off, so this press does not turn them on.
+    const active=kind==='character'||runtime?pins:[],others=active.filter(item=>item.book!==book)
+    if((others.length<active.length)!==on){
+      const next=on?[...others,this.latest(book)]:others
+      ensure(next.length<=lorebookBindingLimit,'too-many-lorebooks')
+      if(kind==='character')this.bind({kind,id,expectedRevision,pins:next})
+      else this.pinAndAllow(id,expectedRevision,next)
+    }
+    return this.choices(target)
+  }
+  /** A new chat starts with the lorebooks of its characters, in their latest revisions. A chat that already has settings of its own stays as it is. */
+  begin(session:string,characterRevisions:readonly string[]){
+    const story=this.repo.read(),config=story.sessionConfigurations[story.sessions[session]?.configuration??''],library=this.repo.readLorebooks()
+    const books=new Set(characterRevisions.flatMap(id=>this.repo.readLibrary?.().characterRevisions[id]?.lorebooks??[]).map(item=>item.book)
+      .filter(id=>library.lorebooks[id]&&!library.lorebooks[id].deleted&&!library.lorebooks[id].archived))
+    if(books.size&&config&&config.prior===null)this.pinAndAllow(session,config.id,[...books].slice(0,lorebookBindingLimit).map(id=>this.latest(id)))
+  }
+  private latest(id:string):LorebookPin{
+    const library=this.repo.readLorebooks(),book=current(library,id)
+    ensure(!book.archived,'archived-lorebook')
+    return {book:id,revision:selected(library,book).id}
+  }
+  private pinAndAllow(id:string,expected:string,pins:LorebookPin[]){
     const pinned=this.repo.write(state=>{
-      const {session,current:config}=openSession(state,id,expectedConfiguration)
-      // Books that were pinned but never allowed show as off, so this press does not turn them on.
-      const allowed=config.loreConsent?config.lorebooks??[]:[],used=allowed.some(item=>item.book===book)
-      if(used===on)return
-      let pins=allowed.filter(item=>item.book!==book)
-      if(on){
-        const item=current(library,book)
-        ensure(!item.archived,'archived-lorebook')
-        ensure(pins.length<lorebookBindingLimit,'too-many-lorebooks')
-        pins=[...pins,{book,revision:selected(library,item).id}]
-      }
+      const {session,current:config}=openSession(state,id,expected)
       const revision=randomUUID(),{loreConsent:_previous,...next}=nextConfiguration(config,revision,this.now())
       state.sessionConfigurations[revision]={...next,lorebooks:pins}
       session.configuration=revision
-      return pins.length?revision:undefined
+      return revision
     })
     // The records only accept permission for books pinned before it, one change per write. Without this one all books are off.
-    if(pinned)this.repo.write(state=>{
+    if(pins.length)this.repo.write(state=>{
       const {session,current:config}=openSession(state,id,pinned),revision=randomUUID()
       state.sessionConfigurations[revision]={...nextConfiguration(config,revision,this.now()),loreConsent:revision}
       session.configuration=revision
     })
-    return this.chat({session:id})
   }
   bind(input:unknown):StudioBinding{
     const {kind,id,expectedRevision,pins,runtime,settings}=lorebookBind.parse(input)

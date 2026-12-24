@@ -69,8 +69,7 @@ export const lorebookTarget=z.strictObject({kind:z.enum(['character','session'])
 const pin=z.strictObject({book:key,revision:key})
 export const lorebookBind=lorebookTarget.extend({expectedRevision:targetKey,pins:z.array(pin).max(32),runtime:z.boolean().optional(),
   settings:loreSettings.optional()})
-export const lorebookChat=z.strictObject({session:targetKey})
-export const lorebookChatUse=lorebookChat.extend({expectedConfiguration:targetKey,book:key,on:z.boolean()})
+export const lorebookUse=lorebookTarget.extend({expectedRevision:targetKey,book:key,on:z.boolean()})
 export const simulationBudgetLimit=65536
 const budget=z.int().min(0).max(simulationBudgetLimit)
 export const loreSimulation=z.discriminatedUnion('mode',[
@@ -136,6 +135,6 @@ export type StudioReview={
   attachable?:boolean // character extraction: may pin the book to that character revision in the same commit
 }
 export type StudioExport={diagnostics:StudioNotice[];text?:string}
-/** The lorebooks a chat can use. `older` means the chat keeps a revision from before the latest edit. */
-export type ChatLorebooks={configuration:string;books:{id:string;name:string;count:number;on:boolean;older?:true;archived?:true}[]}
+/** The lorebooks a chat, or the new chats of a character, can use. `older` means a chat keeps a revision from before the latest edit. */
+export type LorebookChoices={revision:string;books:{id:string;name:string;count:number;on:boolean;older?:true;archived?:true}[]}
 export type StudioBinding={runtime?:true;revision:string;pins:StudioPin[];settings?:StudioLoreSettings}

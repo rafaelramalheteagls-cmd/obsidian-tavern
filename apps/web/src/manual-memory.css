@@ -28,7 +28,7 @@
 .authorNote .noteField input { width: 76px; }
 .authorNote:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
 .groupPanel:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
-.chatLorebooks:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
+.lorebookChoices:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
 .automaticMemory:has(+ .manualMemory:not([hidden])) { border-bottom: 0; margin-bottom: 0; }
 .memoryOffer p { margin: 4px 0; }
 .memoryOffer .memoryActions { display: flex; flex-wrap: wrap; gap: 6px; }

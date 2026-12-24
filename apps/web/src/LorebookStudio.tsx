@@ -512,8 +512,8 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
       </section>}
       {catalog&&panel==='bindings'&&<section className="lorePanel">
         <h2>{t('Bindings','Vínculos')}</h2>
-        <p>{t('Pin exact revisions in order. Character bindings stay with that character revision. Sessions have their own bindings.',
-          'Vincule revisões exatas em ordem. Vínculos de personagem ficam nessa revisão. Cada sessão tem os próprios vínculos.')}</p>
+        <p>{t('Choose books, their order and, for a chat, an exact revision. New chats with a character start with its books in their latest revision.',
+          'Escolha os livros, a ordem e, para uma conversa, uma revisão exata. Conversas novas com um personagem começam com os livros dele na revisão mais recente.')}</p>
         <fieldset disabled={busy}>
           <label>{t('Binding target','Destino do vínculo')}<select value={bindingTarget?bindingTarget.kind+':'+bindingTarget.id:''}
             onChange={event=>chooseTarget(event.target.value)}>

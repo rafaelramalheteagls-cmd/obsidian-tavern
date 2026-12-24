@@ -150,7 +150,7 @@ Importing a SillyTavern chat brings its note. Notes set to appear every few mess
 
 Open a chat, then **Session details → Lorebooks in this chat**, and check the books this chat uses. One press saves the choice and lets the AI get the entries whose keywords come up. The list also shows in Simple mode once you have a lorebook, and **Create, import or edit** opens the lorebook screen. A chat keeps the version of the book from when you turned it on; if you edit the book, the list says so, and turning it off and on takes the new version. Order, older versions and limits are in **Lorebooks → Bindings**.
 
-A lorebook bound to a character does not reach that character's chats yet.
+A character can bring its own lorebooks: **Open editor → Lorebook → Lorebooks for new chats**. A book imported with a card is already on there. New chats with the character start with those books on, in their latest version, and **New chat** names them under the character; **Options → Start with the character's lorebooks** leaves them out of one chat. A group chat starts with the books of all its members, so each of them can know what those books say. Chats you already have do not change.
 
 ## Lorebook filters
 

@@ -3,11 +3,12 @@ import {BinaryReply,Routes,bytes,type Session} from './host-routes.ts'
 import type {CardTransfer} from './card-transfer.ts'
 import {type CharacterAssets,assetLimit} from './character-assets.ts'
 import type {CharacterLibraryService} from './characters.ts'
+import type {LorebookStudio} from './lorebooks.ts'
 import type {PersonaService} from './personas.ts'
 import type {Narrative} from './index.ts'
 
 export type LibraryServices={library:CharacterLibraryService|null;personas:PersonaService|null;
-  assets:CharacterAssets|undefined;cards:CardTransfer|null;usedAsset:(id:string)=>boolean}
+  assets:CharacterAssets|undefined;cards:CardTransfer|null;lorebooks:LorebookStudio|null|undefined;usedAsset:(id:string)=>boolean}
 
 const revision=(query:unknown)=>{
   const value=(query as {revision?:string}|undefined)?.revision
@@ -15,7 +16,7 @@ const revision=(query:unknown)=>{
 }
 const buffer=(body:unknown)=>bytes(body)
 
-export function libraryRoutes<S extends Session>({library,personas,assets,cards,usedAsset}:LibraryServices,app:Narrative,routes=new Routes<S>()){
+export function libraryRoutes<S extends Session>({library,personas,assets,cards,lorebooks,usedAsset}:LibraryServices,app:Narrative,routes=new Routes<S>()){
   if(library&&assets)routes
     .get('/characters',()=>library.list())
     .get('/characters/:id',req=>library.editor(id.parse(req.params.id),revision(req.query)))
@@ -25,15 +26,19 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
     .post('/characters/play-group',req=>{
       const command=playGroup.parse(req.body)
       const members=command.characters.map(member=>library.forPlay(member))
-      return {branch:app.createSession(req.session().owner,{key:command.key,title:members.map(({fields})=>fields.name).join(', ').slice(0,120),
-        characterRevision:members[0]!.id,group:members.map(member=>({revision:member.id}))})}
+      const branch=app.createSession(req.session().owner,{key:command.key,title:members.map(({fields})=>fields.name).join(', ').slice(0,120),
+        characterRevision:members[0]!.id,group:members.map(member=>({revision:member.id}))})
+      lorebooks?.begin(branch,members.map(member=>member.id))
+      return {branch}
     })
     .post('/characters/play',req=>{
       const command=playCharacter.parse(req.body)
       const character=library.forPlay(command.id)
-      return {branch:app.createSession(req.session().owner,{key:command.key,
+      const branch=app.createSession(req.session().owner,{key:command.key,
         title:command.title??character.fields.name,characterRevision:character.id,...(command.presetFree?{presetFree:true}:{})},
-        command.persona===null?null:{sessionOverride:command.persona??null})}
+        command.persona===null?null:{sessionOverride:command.persona??null})
+      if(command.lorebooks!==false)lorebooks?.begin(branch,[character.id])
+      return {branch}
     })
   if(personas)routes
     .get('/personas',()=>personas.list())

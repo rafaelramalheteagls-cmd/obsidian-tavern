@@ -314,7 +314,7 @@ export const sessionRemoval=z.strictObject({id})
 export const saveCollection=z.strictObject({id:z.uuid().optional(),name:z.string().trim().min(1).max(80)})
 /** `persona`: absent for the usual default, null for none. */
 export const playCharacter=z.strictObject({id:z.uuid(),key:id,title:z.string().trim().min(1).max(120).optional(),presetFree:z.literal(true).optional(),
-  persona:z.uuid().nullable().optional()})
+  persona:z.uuid().nullable().optional(),lorebooks:z.literal(false).optional()})
 export type CharacterRevision={
   id:string;character:string;prior:string|null;number:number;created:number;fields:CharacterFields
   source?:{format:'native'|'v2'|'v3';container:'json'|'png';warnings:string[]}
@@ -323,6 +323,8 @@ export type CharacterCard={
   id:string;revision:string;number:number;name:string;kind:z.infer<typeof characterKind>;description:string
   avatar:string|null;cover:string|null;created:number;updated:number;lastPlayed:number|null
   tags:string[];collections:string[];favorite:boolean;archived:boolean
+  /** Names of the lorebooks its new chats start with. */
+  lorebooks?:string[]
 }
 export type CharacterLibrary={characters:CharacterCard[];collections:{id:string;name:string}[]}
 export type CharacterEditor={character:CharacterCard;revision:CharacterRevision;history:{id:string;number:number;created:number}[]}

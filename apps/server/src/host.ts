@@ -257,7 +257,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       return {configuration:result}
     })
   }
-  tables.push(libraryRoutes<HostSession>({library,personas,assets,cards,usedAsset},app))
+  tables.push(libraryRoutes<HostSession>({library,personas,assets,cards,lorebooks,usedAsset},app))
   if(canRemove(repo)){
     routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body))
     routes.post('/sessions/remove',async req=>{

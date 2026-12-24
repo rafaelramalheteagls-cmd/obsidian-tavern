@@ -8,7 +8,7 @@ function hasLibrary(repo:Repository):repo is Repository & CharacterRepository {
 }
 
 export class CharacterLibraryService {
-  constructor(private repo:Repository & CharacterRepository,private assetExists:(id:string)=>boolean,
+  constructor(private repo:Repository & CharacterRepository & Partial<LorebookRepository>,private assetExists:(id:string)=>boolean,
     private now=Date.now,private nextId=randomUUID){}
   static open(repo:Repository,assetExists:(id:string)=>boolean){
     return hasLibrary(repo)?new CharacterLibraryService(repo,assetExists):null
@@ -36,8 +36,13 @@ export class CharacterLibraryService {
   private card(state:LibraryState,character:Character,lastPlayed:number|null):CharacterCard {
     const revision=state.characterRevisions[character.revision]!
     const {name,kind,description,avatar,cover}=revision.fields
+    const books=revision.lorebooks?.length?this.repo.readLorebooks?.():undefined
+    const lorebooks=revision.lorebooks?.flatMap(({book})=>{
+      const item=books?.lorebooks[book]
+      return item&&!item.deleted&&!item.archived?[books!.lorebookRevisions[item.revision]?.details.name??'']:[]
+    })??[]
     return {...character,lastPlayed,name,kind,description:description.slice(0,360),avatar,cover,
-      number:revision.number,updated:revision.created}
+      number:revision.number,updated:revision.created,...(lorebooks.length?{lorebooks}:{})}
   }
   list():CharacterLibrary {
     const state=this.repo.readLibrary()

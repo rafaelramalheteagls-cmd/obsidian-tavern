@@ -203,8 +203,8 @@ export function CardTransferPanel({character,t,onBack,onImported}:{
               'Vincular o lorebook idêntico existente a este personagem'):
               t('Create the lorebook and attach it to this character','Criar o lorebook e vinculá-lo a este personagem')}</label>
           <p>{imported.lorebook.entries} {t('entries','entradas')} · {imported.lorebook.diagnostics.length} {t('diagnostics','diagnósticos')}
-            {' · '}{t('Existing sessions are not changed. Runtime lore still requires consent per session.',
-              'Sessões existentes não são alteradas. A lore na geração ainda exige consentimento por sessão.')}</p>
+            {' · '}{t('New chats with this character start with it. Chats you already have do not change.',
+              'Conversas novas com este personagem começam com ele. As que você já tem não mudam.')}</p>
           {imported.lorebook.runtime?<p>
             {t('Eligible','Aptas')}: {imported.lorebook.runtime.eligible} · {t('Disabled','Desativadas')}: {imported.lorebook.runtime.disabled} · {t('Blocked','Bloqueadas')}: {imported.lorebook.runtime.blocked}
             {' '}{t('Eligibility does not override entry settings or token budgets.','Estar apta não ignora as regras nem o orçamento de tokens.')}

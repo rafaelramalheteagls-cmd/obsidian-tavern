@@ -37,7 +37,7 @@ import {Modal} from './Modal.tsx'
 import {Welcome} from './Welcome.tsx'
 import {ChatExport} from './ChatExport.tsx'
 import {removeChat} from './removal.ts'
-import {ChatLorebookPanel} from './ChatLorebooks.tsx'
+import {LorebookChoicePanel} from './LorebookChoices.tsx'
 import {MemoryNotice,MemoryPanel,useAutomaticMemory} from './AutomaticMemory.tsx'
 import {GroupBar,GroupPanel,withoutName} from './GroupChat.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
@@ -1536,7 +1536,7 @@ function App(){
           t={tr} blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate} saving={markMemorySaving}
           reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
       {route==='chat'&&view.session&&detailsDrawer&&
-        <ChatLorebookPanel key={'lore-'+view.session.id} session={view.session.id} configuration={view.session.configuration.id} advanced={advanced} t={tr}
+        <LorebookChoicePanel key={'lore-'+view.session.id} kind="session" id={view.session.id} revision={view.session.configuration.id} always={advanced} t={tr}
           blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate} saving={markMemorySaving} open={()=>navigate('lorebooks')}
           reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
       {route==='chat'&&view.session&&(detailsDrawer||noteDirty.current||memorySaving)&&
