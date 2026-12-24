@@ -4,7 +4,8 @@ import {changedFacts,chapterParts,chapterRange,chapterRequest,coveringSummaries,
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
-import {summaryShare,type PromptPlan} from './planner.ts'
+import {automaticMemoryId,factsId,passagesId} from '@tavern/prompt-engine'
+import {promptSpace,summaryShare,summarySpace,type PromptPlan} from './planner.ts'
 import {randomUUID} from './web.ts'
 
 /**
@@ -50,23 +51,20 @@ const requestSpace=({space,profile}:Connected)=>Math.min(space,(profile.inputCei
 
 /** How many tokens of messages the prompt has room for, once the context is filling up. */
 type Pressure={owner:string;room:number;limit:number;failed?:true
+  /** How much longer the messages are in the prompt than in a summary request, which leaves their trackers out. */
+  scale:number
   /** The last request whose answer the story could not use. The same one again would get the same answer. */
   refused?:string
   /** Where this batch ends once it has begun. Messages that arrive meanwhile wait for the next batch. */
   end?:number}
 
-const inputLimit=(plan:PromptPlan)=>'ledger' in plan&&plan.ledger?plan.ledger.inputLimit:'budgetAssessment' in plan?
-  Math.min(plan.budgetAssessment.contextInputLimit,plan.budgetAssessment.configuredInputCeiling??Infinity):
-  plan.budget.contextLimit-plan.budget.output-plan.budget.margin
+const memoryCost=(plan:PromptPlan,...ids:string[])=>plan.trace.reduce((sum,row)=>sum+(ids.includes(row.id)&&row.position!==null?row.cost:0),0)
 
 /** What the last prompt of a chat says about its space; undefined while there is plenty. */
 export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=fallback):number|undefined{
-  const ledger='ledger' in plan?plan.ledger:undefined
-  const turns=plan.trace.filter(row=>row.id.startsWith('turn/'))
-  const limit=inputLimit(plan)
-  const cut=ledger?ledger.removed.some(row=>row.category==='history'):turns.some(row=>row.reason==='budget')
-  const history=ledger?ledger.costs.history:turns.reduce((sum,row)=>sum+(row.position===null?0:row.cost),0)
-  const room=Math.max(0,limit-(plan.budget.input-history))
+  const {limit,input,history,cut}=promptSpace(plan)
+  // Facts and passages give way to messages, so the space they take is free.
+  const room=Math.max(0,limit-(input-history-memoryCost(plan,factsId,passagesId)))
   return cut||history+counter.output(reply)>=room*nearlyFull?room:undefined
 }
 
@@ -88,8 +86,19 @@ export class MemoryWriter{
     // That prompt was built without the summary being written now, so it says nothing about the space afterwards.
     if(this.running?.branch===branch&&!this.running.search&&this.pressures.get(branch)?.end!==undefined)return
     const room=historyRoom(plan,reply,counter)
-    if(room===undefined)this.pressures.delete(branch)
-    else this.pressures.set(branch,{owner,room,limit:inputLimit(plan)})
+    const {limit,input,history,removed}=promptSpace(plan),summaries=memoryCost(plan,automaticMemoryId)
+    // Without pressure from the messages the summaries can still fill their own space.
+    if(room===undefined&&!summaries){this.pressures.delete(branch);return}
+    const space=summarySpace(limit,limit-(input-history-memoryCost(plan,automaticMemoryId,factsId,passagesId)))
+    this.pressures.set(branch,{owner,room:room??Infinity,limit:space/summaryShare,scale:this.scale(branch,history+removed,counter)})
+  }
+  /** Compares what the messages cost in the prompt with their lines in a summary request. */
+  private scale(branch:string,cost:number,counter:TokenEstimator=fallback){
+    const {history,story}=this.app.view(branch)
+    const covered=coveringSummaries(this.app.repo.read(),story,history).reduce((sum,row)=>sum+row.sources.length,0)
+    // The newest message is the reply, which that prompt did not have.
+    const lines=this.lines(history).slice(covered,-1).reduce((sum,line)=>sum+lineCost(line,counter),0)
+    return lines?Math.min(4,Math.max(1,cost/lines)):1
   }
   /** Starts the next summary that is due, if any. */
   start(){
@@ -328,13 +337,13 @@ export class MemoryWriter{
       'authorization-required')
     return connection
   }
-  private due(branch:string,{owner,room}:Pressure):Due{
+  private due(branch:string,{owner,room,scale}:Pressure):Due{
     const connection=this.permitted(owner),state=this.app.repo.read(),{configuration,history,story}=this.app.view(branch)
     const lines=this.lines(history)
     // The reply needs room too, and so does what the memory already says.
     const space=requestSpace(connection)
     const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
-    const ranges=summaryRanges(history,lines.map(line=>lineCost(line,connection.counter)),covered,room*keptShare,Math.min(requestTokens,Math.floor(space/2)),lines.map(lineSize))
+    const ranges=summaryRanges(history,lines.map(line=>lineCost(line,connection.counter)),covered,room*keptShare/scale,Math.min(requestTokens,Math.floor(space/2)),lines.map(lineSize))
     const next=ranges[0]
     return {connection,ranges,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),

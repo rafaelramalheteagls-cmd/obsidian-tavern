@@ -1,7 +1,10 @@
 import {ensure,pathTo,validSummary,type RangeSummary,type Revision,type State} from '@tavern/core'
 
-/** The newest turns always reach the model word for word. The message being answered counts as one. */
-export const verbatimTurns=4
+/**
+ * The newest turns always reach the model word for word. The message being answered counts as one. Where there is room
+ * more of them stay: see `summaryRanges`. With a larger number here long replies would never leave room for a batch.
+ */
+export const verbatimTurns=2
 
 type Line=Pick<Revision,'id'|'role'>
 type Use=NonNullable<RangeSummary['use']>|'auto'

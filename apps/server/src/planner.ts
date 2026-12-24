@@ -12,15 +12,22 @@ import { hash, type Narrative } from './index.ts'
 type Context=ReturnType<Narrative['context']>
 /** Summaries take at most this share of the prompt, so that recent messages keep most of it. */
 export const summaryShare=.25
+/** With a large preset the messages and the memory share what is left, and summaries take at most this part of it. */
+const summaryRoomShare=.4,leastSummarySpace=2000
+
+/** The tokens summaries may take, where `room` is what the preset, character and other instructions leave of the prompt. */
+export const summarySpace=(limit:number,room:number)=>Math.min(limit*summaryShare,Math.max(room*summaryRoomShare,leastSummarySpace))
 
 /** Exact passages of old messages take little: they add a detail to the summaries, never a second history. */
 const passageShare=.05,passageCount=3
 
 /** Facts are single sentences. This is room for dozens of them, and a longer list gives way in the order of `factsForReply`. */
-const factShare=.08,sceneMessages=4
+const factShare=.08,factRoomShare=.1,sceneMessages=4
+/** Joining messages can cost a few tokens more than each of them alone. */
+const detailMargin=16
 
 /** What still matters from the whole story, also from summaries that no longer fit. */
-function withFacts(context:Context,summary:AutomaticMemoryInput,limit:number,estimator:TokenEstimator):AutomaticMemoryInput{
+function withFacts(context:Context,summary:AutomaticMemoryInput,space:number,estimator:TokenEstimator):AutomaticMemoryInput{
   if(summary.reason!=='included'||!context.facts?.length)return summary
   const places=new Map(context.history.map((row,index)=>[row.id,index+1])),place=(source:string)=>places.get(source)??0
   const ranked=factsForReply(context.facts,context.history.slice(-sceneMessages).map(row=>row.text).join('\n'),place)
@@ -29,14 +36,14 @@ function withFacts(context:Context,summary:AutomaticMemoryInput,limit:number,est
   let least=0
   for(let most=ranked.length;least<most;){
     const count=Math.ceil((least+most)/2),facts=message(count)
-    if(facts.content.length<=requestMessageUnits&&estimator.message(facts)<=limit*factShare)least=count
+    if(facts.content.length<=requestMessageUnits&&estimator.message(facts)<=space)least=count
     else most=count-1
   }
   return least?{...summary,facts:message(least)}:summary
 }
 
 /** Passages of the messages that summaries stand for, found by the words of the newest message. The owner's `never` holds for them too. */
-function withPassages(context:Context,summary:AutomaticMemoryInput,limit:number,estimator:TokenEstimator):AutomaticMemoryInput{
+function withPassages(context:Context,summary:AutomaticMemoryInput,space:number,estimator:TokenEstimator):AutomaticMemoryInput{
   if(summary.reason!=='included')return summary
   const newest=context.history.findLast(row=>row.role==='user')
   let at=0
@@ -51,22 +58,34 @@ function withPassages(context:Context,summary:AutomaticMemoryInput,limit:number,
       const {message,number}=old[index]!
       return '[message '+number+', '+(message.role==='user'?'from the user':'from the story')+'] '+text
     }))
-    if(passages.content.length<=requestMessageUnits&&estimator.message(passages)<=limit*passageShare)return {...summary,passages}
+    if(passages.content.length<=requestMessageUnits&&estimator.message(passages)<=space)return {...summary,passages}
   }
   return summary
 }
 
-/** The summaries that fit their share: first those the owner always sends, then the newest. The messages of those left out stay out too: they are the oldest. */
-function summaryBlock(context:Context,limit:number,estimator:TokenEstimator,leading:boolean):AutomaticMemoryInput{
+/** The summaries that fit their space: first those the owner always sends, then the newest. The messages of those left out stay out too: they are the oldest. */
+function summaryBlock(context:Context,space:number,estimator:TokenEstimator,leading:boolean):AutomaticMemoryInput{
   const sent=(context.automaticMemory??[]).filter(row=>row.use!=='never')
   if(!sent.length)return {reason:'off'}
   const dropped=new Set<typeof sent[number]>()
   for(const next of [...sent.filter(row=>!row.use),...sent.filter(row=>row.use)]){
     const message=automaticMemoryMessage(sent.filter(row=>!dropped.has(row)).map(row=>row.text))
     dropped.add(next)
-    if(message.content.length<=requestMessageUnits&&estimator.message(message)<=limit*summaryShare)return {reason:'included',message,leading}
+    if(message.content.length<=requestMessageUnits&&estimator.message(message)<=space)return {reason:'included',message,leading}
   }
   return {reason:'budget'}
+}
+
+/** What a prompt says about its space: the messages cost `history`, and `cut` of them were left out. */
+export function promptSpace(plan:PromptPlan){
+  const ledger='ledger' in plan?plan.ledger:undefined,turns=plan.trace.filter(row=>row.id.startsWith('turn/'))
+  const limit=ledger?ledger.inputLimit:'budgetAssessment' in plan?
+    Math.min(plan.budgetAssessment.contextInputLimit,plan.budgetAssessment.configuredInputCeiling??Infinity):
+    plan.budget.contextLimit-plan.budget.output-plan.budget.margin
+  const removed=ledger?ledger.removed.filter(row=>row.category==='history'):turns.filter(row=>row.reason==='budget')
+  return {limit,input:plan.budget.input,cut:removed.length,
+    removed:removed.reduce((sum,row)=>sum+row.cost,0),
+    history:ledger?ledger.costs.history:turns.reduce((sum,row)=>sum+(row.position===null?0:row.cost),0)}
 }
 
 export function plan(context:Context, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings) {
@@ -75,15 +94,22 @@ export function plan(context:Context, contextLimit=8192,output=512,estimator=fal
   const config=settings?.budgetConfig
   const limit=Math.min((settings?.contextLimit??contextLimit)-(settings?.output??output)-(settings?.margin??128)-(config?.reasoning??0),
     settings?.inputCeiling??Infinity)
-  const summary=summaryBlock(context,limit,settings?.estimator??estimator,config?.projection.system==='leading-only')
-  const facts=withFacts(context,summary,limit,settings?.estimator??estimator)
-  const passages=withPassages(context,facts,limit,settings?.estimator??estimator)
-  // Details give way first, passages before facts.
-  for(const detailed of new Set([passages,facts]))if(detailed!==summary){
-    const result=planWith(context,contextLimit,output,estimator,settings,detailed)
-    if(result.dispatchEligible)return result
-  }
+  const counter=settings?.estimator??estimator
+  // The same prompt without any memory shows what the instructions take.
+  const bare=promptSpace(planWith(context,contextLimit,output,estimator,settings,{reason:'off'}))
+  const room=limit-(bare.input-bare.history)
+  const summary=summaryBlock(context,summarySpace(limit,room),counter,config?.projection.system==='leading-only')
   const result=planWith(context,contextLimit,output,estimator,settings,summary)
+  // Details take only what the messages leave free, facts before passages: no summary has the recent messages.
+  // Where messages are left out anyway, because summaries are far behind, facts keep a small part.
+  const {input,cut}=promptSpace(result),free=limit-input-detailMargin
+  const facts=withFacts(context,summary,Math.min(limit*factShare,cut?Math.max(free,room*factRoomShare):free),counter)
+  const left=free-(facts.reason==='included'&&facts.facts?counter.message(facts.facts):0)
+  const passages=withPassages(context,facts,Math.min(limit*passageShare,left),counter)
+  for(const detailed of new Set([passages,facts]))if(detailed!==summary){
+    const richer=planWith(context,contextLimit,output,estimator,settings,detailed)
+    if(richer.dispatchEligible&&(cut||!promptSpace(richer).cut))return richer
+  }
   if(summary.reason==='budget'||result.dispatchEligible)return result
   // Memory never costs the owner a reply that would go out without it.
   const original=planWith(context,contextLimit,output,estimator,settings,{reason:'budget'})

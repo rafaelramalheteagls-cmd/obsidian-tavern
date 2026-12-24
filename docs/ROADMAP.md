@@ -81,9 +81,8 @@ Performance limit: canonical scanning yields between pages, but SQLite publicati
 ## Automatic memory follow-ups
 
 Found in a [long story on the phone](evidence/phone-long-story/2026-12-24.md) with a large preset and 32,000 tokens of context:
-- **M01** — Recent messages that no summary covers can be left out of the prompt. Memory should give way first, and its shares should come from the space left after the preset.
-- **M02** — In the same conditions memory writes after almost every reply instead of in batches, with about two extra requests each time.
-- **M03** — Facts leave the prompt all at once when space is short, and some facts are rewritten about something else under their old title.
+- **M01, M02** — Fixed in the code and repeated in a synthetic test, not yet played on the phone: recent messages were left out of the prompt, and memory wrote after almost every reply.
+- **M03** — Some facts are rewritten about something else under their old title.
 - **M04** — **New chat** does not offer a persona.
 
 ## Shadow pilot follow-ups

@@ -277,10 +277,10 @@ test('a summary that arrives after new messages is saved, and the newest version
 test('recent turns stay word for word, also after going back in the story',()=>{
   const {app,branch,ids,add,text}=setup()
   add(0,8,'Eight messages.')
-  add(8,18,'Too recent.')
+  add(8,20,'Too recent.')
   expect(text()).toContain('Eight messages.')
   expect(text()).not.toContain('Too recent.')
-  const back=app.execute(owner,{op:'fork',key:'back',guard:app.view(branch).guard,target:ids[9]!})
+  const back=app.execute(owner,{op:'fork',key:'back',guard:app.view(branch).guard,target:ids[7]!})
   expect(text(back)).not.toContain('Eight messages.')
   expect(text(back)).toContain('Letter 0.')
 })
