@@ -5,8 +5,8 @@ export type SaveNative={
   saveClose(args:{complete:boolean}):Promise<void>
 }
 // The bridge carries text. A multiple of 3 bytes keeps every piece a whole Base64 text.
-const piece=768*1024
-const base64=(bytes:Uint8Array)=>{
+export const piece=768*1024
+export const base64=(bytes:Uint8Array)=>{
   let text=''
   for(let at=0;at<bytes.length;at+=0x6000)text+=btoa(String.fromCharCode(...bytes.subarray(at,at+0x6000)))
   return text

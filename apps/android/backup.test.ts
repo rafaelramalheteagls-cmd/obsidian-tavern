@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import {SqliteRepository} from '@tavern/database'
 import {SqlRepository} from '@tavern/database/portable'
 import {nodeTransport} from '@tavern/provider-gateway/node'
-import {ZipReader,ZipWriter,modelDefaults,workspaceDefaults,type BackupManifest,type BackupStart,type RestoreStart} from '@tavern/contracts'
+import {ZipReader,ZipWriter,modelDefaults,workspaceDefaults,type AutomaticBackupStatus,type BackupManifest,type BackupStart,type RestoreStart} from '@tavern/contracts'
 import {emptyLibrary,emptyLorebooks,emptyPersonas,emptyPresets,type BackupRecord,type Repository} from '@tavern/core'
 import {Narrative} from '../server/src/index.ts'
 import {CharacterLibraryService} from '../server/src/characters.ts'
@@ -25,6 +25,9 @@ import {starterFields,starters} from '../web/src/starters.ts'
 import {wasmDatabase,type WasmDb} from './src/worker/wasm-sql.ts'
 import {SqlAssets,SqlDocuments,prepareFiles} from './src/worker/files.ts'
 import {saver} from './src/save-file.ts'
+import {NativeBackupFolder} from './src/worker/backup-folder.ts'
+import type {Native} from './src/worker/native-client.ts'
+import type {BackupFolder} from '../server/src/platform.ts'
 
 const sharp=createRequire(new URL('../server/package.json',import.meta.url))('sharp') as typeof import('../server/node_modules/sharp/lib/index.js')
 const sqlite3=await sqlite3InitModule()
@@ -36,7 +39,7 @@ const open:Device[]=[]
 afterEach(async()=>{vi.unstubAllGlobals();for(const device of open.splice(0))await device.host.close()})
 
 /** The real host over each platform's own storage; `use` points the UI's requests at it. */
-function device(kind:'windows'|'android'):Device{
+function device(kind:'windows'|'android',backups?:BackupFolder):Device{
   let repo:Repository,documents:DocumentStore,assets:CharacterAssets
   if(kind==='windows'){
     const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'device-'))
@@ -48,7 +51,7 @@ function device(kind:'windows'|'android'):Device{
     repo=new SqlRepository(memory())
     documents=new SqlDocuments(files);assets=new CharacterAssets(new SqlAssets(files),sharpCodec)
   }
-  const host=createHost(repo,{root:kind,documents,assets,transport:nodeTransport,regex:{run:async payload=>({text:payload})}})
+  const host=createHost(repo,{root:kind,documents,assets,backups,transport:nodeTransport,regex:{run:async payload=>({text:payload})}})
   const session=host.pair('owner-'+kind)
   const call=(method:'GET'|'POST',path:string,body?:unknown)=>host.dispatch({method,path,session:()=>session,body})
   const use=()=>vi.stubGlobal('fetch',async(url:string,init?:RequestInit)=>{
@@ -281,4 +284,76 @@ test('a file saved with schema 6 keeps restoring',async()=>{
   expect(await target.call('GET','/lorebooks')).toMatchObject({books:[{name:'Almanac'}]})
   const branch=records.find(([table])=>table==='branches')![1]
   expect(JSON.stringify(await target.call('GET','/chats/'+branch))).toContain('The landing is clear.')
+})
+
+/** The native side as CopyFolder.java behaves: one folder inside the app, others only while permitted. */
+function nativeCopies(){
+  const folders=new Map<string,Map<string,Buffer>>([['',new Map()]]),calls:string[]=[]
+  let writing:{folder:string;name:string;pieces:Buffer[]}|undefined
+  const at=(folder:unknown)=>{const files=folders.get(String(folder));if(!files)throw Error('copies');return files}
+  const native:Native={listen:()=>()=>{},call:async(method,args)=>{
+    calls.push(method)
+    const {folder,name}=args as {folder:string;name:string}
+    switch(method){
+      case 'copiesCheck':at(folder);return {}
+      case 'copiesKeep':for(const other of [...folders.keys()])if(other&&other!==folder)folders.delete(other);return {}
+      case 'copiesList':return {files:[...at(folder)].map(([name,data])=>({name,bytes:data.length}))}
+      case 'copiesBegin':if(at(folder).has(name))throw Error('copies');writing={folder,name,pieces:[]};return {}
+      case 'copiesWrite':writing!.pieces.push(Buffer.from(String(args.data),'base64'));return {}
+      case 'copiesEnd':{
+        const {folder,name,pieces}=writing!,files=at(folder)
+        if(args.step==='written')files.set(name+'.partial',Buffer.concat(pieces))
+        else{
+          if(args.step==='keep')files.set(name,files.get(name+'.partial')!)
+          files.delete(name+'.partial')
+          writing=undefined
+        }
+        return {}
+      }
+      case 'copiesRead':return {data:at(folder).get(name)!.subarray(Number(args.at),Number(args.at)+Number(args.length)).toString('base64')}
+      case 'copiesRemove':at(folder).delete(name);return {}
+      default:throw Error('unsupported')
+    }
+  }}
+  return {native,folders,calls}
+}
+
+test('the phone keeps copies inside the app, moves them to a picked folder and restores from there',async()=>{
+  const phone=nativeCopies(),{repo,call,...rest}=device('android',new NativeBackupFolder(phone.native))
+  const {avatar}=await fill({repo,call,...rest},'Mira')
+  const saved=contents(repo)
+  expect(await call<AutomaticBackupStatus>('POST','/backup/automatic/run',{})).toMatchObject({picked:{name:null},problem:null,copies:[{kind:'auto'}]})
+  const tree='content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FMinhas%20c%C3%B3pias'
+  // Without the owner's permission for the folder nothing changes.
+  await expect(call('POST','/backup/automatic',{enabled:true,folder:tree})).rejects.toThrow('backup-folder')
+  phone.folders.set(tree,new Map())
+  const moved=await call<AutomaticBackupStatus>('POST','/backup/automatic',{enabled:true,folder:tree})
+  expect(moved).toMatchObject({picked:{name:'Documents/Minhas cópias'},copies:[{kind:'auto',manifest:{counts:{characters:1}}}]})
+  expect(phone.folders.get('')!.size).toBe(0)
+  await call('POST','/characters',{fields:{...starterFields(starters[0]!,'en').fields,name:'Later'},tags:[],collections:[]})
+  await call('POST','/backup/automatic/restore',{name:moved.copies[0]!.name})
+  expect(contents(repo)).toEqual(saved)
+  expect(rest.assets.has(avatar)).toBe(true)
+  const {copies}=await call<AutomaticBackupStatus>('GET','/backup/automatic')
+  expect(copies.map(copy=>copy.kind).toSorted()).toEqual(['auto','before-restore'])
+  // Listing reads the end of each file and its first entry, never the whole file again.
+  phone.calls.length=0
+  await call('GET','/backup/automatic')
+  expect(phone.calls.filter(method=>method==='copiesRead')).toEqual([])
+  // Permission taken away in the Android settings: shown, and nothing is replaced.
+  phone.folders.delete(tree)
+  await expect(call('POST','/backup/automatic/restore',{name:copies[0]!.name})).rejects.toThrow('backup-folder')
+  expect((await call<AutomaticBackupStatus>('GET','/backup/automatic')).problem).toMatchObject({code:'folder'})
+  expect(await call<AutomaticBackupStatus>('POST','/backup/automatic',{enabled:true,folder:null})).toMatchObject({picked:{name:null},copies:[]})
+})
+
+test('a copy that reads back differently on the phone is dropped',async()=>{
+  const phone=nativeCopies(),native:Native={...phone.native,call:async(method,args)=>{
+    const reply=await phone.native.call(method,args)
+    return method==='copiesRead'?{data:Buffer.from((reply as {data:string}).data,'base64').fill(0,40,80).toString('base64')}:reply
+  }}
+  const made=device('android',new NativeBackupFolder(native))
+  await fill(made,'Mira')
+  await expect(made.call('POST','/backup/automatic/run',{})).rejects.toThrow('backup-copy')
+  expect(phone.folders.get('')!.size).toBe(0)
 })

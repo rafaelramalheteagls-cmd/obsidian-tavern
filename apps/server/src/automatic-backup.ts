@@ -1,5 +1,5 @@
 import {automaticBackupSettings,automaticCopyName,automaticCopyRestore,backupEntry,backupImage,openBackup,packBackup,
-  type AutomaticBackupStatus,type AutomaticCopy,type BackupManifest} from '@tavern/contracts'
+  type AutomaticBackupStatus,type AutomaticCopy,type BackupManifest,type FileSource} from '@tavern/contracts'
 import {ensure,sha256Hex} from '@tavern/core'
 import type {LibraryBackup} from './backup.ts'
 import type {BackupFolder,DocumentStore} from './platform.ts'
@@ -76,12 +76,12 @@ export class AutomaticBackups{
       if(this.closed||!enabled||this.busy()||now<this.quietUntil)return
       const age=last?now-last.time:Infinity
       // A clock that went back must not stop the copies.
-      if(age>=0&&age<interval&&this.present(last!.name))return
+      if(age>=0&&age<interval&&await this.present(last!.name))return
       await this.copy('auto')
     }).catch(()=>{/* Recorded by copy(). */})
   }
-  private present(name:string){
-    try{return this.folder.list(this.place).some(file=>file.name===name)}catch{return false}
+  private async present(name:string){
+    try{return (await this.folder.list(this.place)).some(file=>file.name===name)}catch{return false}
   }
   private alone<T>(work:()=>Promise<T>):Promise<T>{
     const next=this.running.then(work,work)
@@ -94,27 +94,23 @@ export class AutomaticBackups{
     const library=fingerprint(manifest,parts)
     if(!Object.values(manifest.counts).some(Boolean))return library
     const {last}=this.state
-    if(kind==='auto'&&last?.library===library&&this.present(last.name)){
+    if(kind==='auto'&&last?.library===library&&await this.present(last.name)){
       this.quietUntil=this.now()+60*minute
       if(this.state.problem)this.save({problem:null})
       return library
     }
     let step:'folder'|'write'='folder'
     try{
-      const place=this.folder.check(this.place)
+      const place=await this.folder.check(this.place)
       step='write'
       const file=await packBackup(manifest,index=>{this.open();return parts[index]!},id=>{this.open();return this.image(id).slice()})
-      const taken=new Set(this.folder.list(place).map(file=>file.name))
+      const taken=new Set((await this.folder.list(place)).map(file=>file.name))
       const named=(time:number)=>'obsidian-tavern-'+kind+'-'+stamp(time)+'-'+this.state.id+'.zip'
       // Two copies in the same second take the next free one.
       let time=manifest.created
       while(taken.has(named(time)))time+=1000
       const name=named(time)
-      await this.folder.write(place,name,file,async written=>{
-        const backup=await openBackup(written)
-        for(const entry of [...manifest.parts,...manifest.images.map(backupImage)]){this.open();await backupEntry(backup,entry)}
-        ensure(backup.manifest.records===manifest.records,'backup-damaged')
-      })
+      await this.folder.write(place,name,file,written=>this.verify(written,manifest.records))
       this.save({problem:null,...kind==='auto'?{last:{time:manifest.created,name,library}}:{}})
     }catch(error){
       if(!this.closed)this.save({problem:{code:step,since:this.state.problem?.since??this.now()}})
@@ -124,19 +120,24 @@ export class AutomaticBackups{
     try{await this.tidy()}catch{/* Tried again after the next copy. */}
     return library
   }
+  private async verify(written:Blob|FileSource,records:number){
+    const backup=await openBackup(written),{manifest}=backup
+    for(const entry of [...manifest.parts,...manifest.images.map(backupImage)]){this.open();await backupEntry(backup,entry)}
+    ensure(manifest.records===records,'backup-damaged')
+  }
   private open(){if(this.closed)throw Error('closed')}
   private async tidy(){
     // Left behind when the app was stopped in the middle of a copy.
-    for(const {name} of this.folder.list(this.place))
-      if(name.endsWith('.partial')&&automaticCopyName.exec(name.slice(0,-'.partial'.length))?.[4]===this.state.id)this.folder.remove(this.place,name)
+    for(const {name} of await this.folder.list(this.place))
+      if(name.endsWith('.partial')&&automaticCopyName.exec(name.slice(0,-'.partial'.length))?.[4]===this.state.id)await this.folder.remove(this.place,name)
     const own=[]
     for(const {copy,manifest} of await this.read())
       if(copy.id===this.state.id&&manifest)own.push({...copy,records:manifest.records})
-    for(const name of outdated(own)){this.folder.remove(this.place,name);this.manifests.delete(name)}
+    for(const name of outdated(own)){await this.folder.remove(this.place,name);this.manifests.delete(name)}
   }
   private async read(){
     const found=[]
-    for(const {name,bytes} of this.folder.list(this.place)){
+    for(const {name,bytes} of await this.folder.list(this.place)){
       const [,kind,date,time,id]=automaticCopyName.exec(name)??[]
       if(!id)continue
       const key=name+' '+bytes
@@ -153,14 +154,27 @@ export class AutomaticBackups{
     return found.toSorted((a,b)=>a.copy.stamp<b.copy.stamp?1:-1)
   }
 
+  /** Copies kept inside the app would be out of the owner's reach after a folder is picked. A copy that cannot move stays. */
+  private async moveOut(place:string){
+    const {usual}=this.folder
+    for(const {name} of await this.folder.list(usual))if(automaticCopyName.test(name))try{
+      const from=await this.folder.open(usual,name)
+      const whole=from instanceof Blob?from:new Blob([await from.read(0,from.size)])
+      const {records}=(await openBackup(whole)).manifest
+      await this.folder.write(place,name,whole,written=>this.verify(written,records))
+      await this.folder.remove(usual,name)
+    }catch{/* Still listed when the owner goes back to the usual place. */}
+  }
+
   async status():Promise<AutomaticBackupStatus>{
     let copies:AutomaticCopy[]=[],missing=false
     try{copies=(await this.read()).map(({copy:{name,kind},bytes,manifest})=>
       ({name,kind,bytes,manifest:manifest&&{created:manifest.created,counts:manifest.counts}}))}catch{missing=true}
     const {enabled,problem,last}=this.state
-    // Before the first copy the folder does not exist yet, which is not a problem.
-    const shown=problem??(missing&&last?{code:'folder' as const,since:this.now()}:null)
+    // Before the first copy the usual folder does not exist yet, which is not a problem.
+    const shown=problem??(missing&&(last||this.state.folder!==null)?{code:'folder' as const,since:this.now()}:null)
     return {enabled,folder:this.place,usualFolder:this.folder.usual,copies,
+      ...this.folder.name?{picked:{name:this.state.folder===null?null:this.folder.name(this.state.folder)}}:{},
       problem:enabled&&shown?{code:shown.code,long:this.now()-(last?.time??shown.since)>=7*day}:null}
   }
   async configure(input:unknown){
@@ -169,9 +183,14 @@ export class AutomaticBackups{
       let chosen=folder
       // Turning copies off must work even when the folder is gone.
       if(folder!==null&&(enabled||folder!==this.state.folder))
-        try{chosen=this.folder.check(folder)}catch{throw Error('backup-folder')}
+        try{chosen=await this.folder.check(folder)}catch{throw Error('backup-folder')}
       const moved=chosen!==this.state.folder
       this.save({enabled,folder:chosen,...moved?{last:null}:{},...moved||!enabled?{problem:null}:{}})
+      if(moved){
+        // The folder is already saved, so neither of these can undo the choice.
+        if(this.folder.inside&&chosen!==null)await this.moveOut(chosen).catch(()=>{})
+        await Promise.resolve(this.folder.settled?.(this.place)).catch(()=>{})
+      }
       this.quietUntil=0
       this.start(1000)
     }).then(()=>this.status())

@@ -1,4 +1,4 @@
-import type {Connection} from '@tavern/contracts'
+import type {Connection,FileSource} from '@tavern/contracts'
 import type {SqlDatabase} from '@tavern/database'
 
 // Platform services the host needs from the operating system. The desktop host implements them with
@@ -90,15 +90,22 @@ export interface AssetFiles{
   remove(id:string):void
 }
 
-/** A folder outside the app's own data where it keeps copies of the library. Failures throw; nothing is overwritten. */
+/** A folder where the app keeps copies of the library. Failures throw; nothing is overwritten. */
 export interface BackupFolder{
   /** Where copies go until the owner picks another place. */
   readonly usual:string
+  /** Set when the usual place is inside the app: copies move from there to the folder the owner picks. */
+  readonly inside?:boolean
+  /** What the owner calls a picked folder. Only where the system has a screen to pick one. */
+  name?(folder:string):string
   /** Creates the folder when absent and proves it can be written. Returns its normal form. */
-  check(folder:string):string
-  list(folder:string):{name:string;bytes:number}[]
+  check(folder:string):string|Promise<string>
+  /** The owner now uses this folder; access to others can be given back. */
+  settled?(folder:string):void|Promise<void>
+  list(folder:string):BackupFile[]|Promise<BackupFile[]>
   /** Writes under a temporary name and gives the file its name only after `check` accepted what was written. */
-  write(folder:string,name:string,file:Blob,check:(written:Blob)=>Promise<void>):Promise<void>
-  open(folder:string,name:string):Promise<Blob>
-  remove(folder:string,name:string):void
+  write(folder:string,name:string,file:Blob,check:(written:Blob|FileSource)=>Promise<void>):Promise<void>
+  open(folder:string,name:string):Promise<Blob|FileSource>
+  remove(folder:string,name:string):void|Promise<void>
 }
+export type BackupFile={name:string;bytes:number}

@@ -122,7 +122,7 @@ The debug APK is `apps/android/android/app/build/outputs/apk/debug/app-debug.apk
 
 - SillyTavern migration: pick a `.zip` of the `data/default-user` folder instead of a folder (planned; not implemented yet).
 - Local model backends (Ollama, KoboldCpp, LM Studio, llama.cpp) on the phone are out of scope; they can still be reached on the local network later if wanted.
-- Phone and PC keep separate libraries until a sync feature exists; the backup file in Settings moves everything from one to the other (it replaces, it does not merge). The WebView has no downloads, so every export goes through the system "Save as" screen (`saveOpen`/`saveWrite`/`saveClose`, page only).
+- Phone and PC keep separate libraries until a sync feature exists; the backup file in Settings moves everything from one to the other (it replaces, it does not merge). The WebView has no downloads, so every export goes through the system "Save as" screen (`saveOpen`/`saveWrite`/`saveClose`, page only). Automatic copies are written by `CopyFolder.java`: the worker reads, writes and removes copy files there, and only the page can open the screen that picks the folder (`copiesPick`).
 
 ## Stage 2 dependencies
 

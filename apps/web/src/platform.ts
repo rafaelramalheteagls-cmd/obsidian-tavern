@@ -13,6 +13,8 @@ export const noConnection=(t:(en:string,pt:string)=>string)=>scriptedReplies()?t
 declare global{
   /** Set by the Android app, whose WebView has no downloads: asks where to save and writes the file. False when the owner cancels. */
   var tavernSaveFile:((file:Blob,name:string)=>Promise<boolean>)|undefined
+  /** Set by the Android app: opens the system screen to pick a folder for automatic copies. Null when the owner cancels. */
+  var tavernPickFolder:(()=>Promise<string|null>)|undefined
   /** Set by the Android app for the system Back button: closes the open dialog or drawer, false when there is none. */
   var tavernBack:(()=>boolean)|undefined
 }

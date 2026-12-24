@@ -3,14 +3,18 @@ import {saver,type SaveNative} from './save-file.ts'
 import type {HostAnswer,HostCall,NativeHttpEvent,NativeMethod} from './protocol.ts'
 
 // Page side of the native relay: the worker cannot reach Capacitor plugins, so the page calls them
-// and forwards results and streamed HTTP events. Only these five methods are reachable from the worker.
+// and forwards results and streamed HTTP events. Only the methods listed here are reachable from the worker.
 type TavernNative={[method in NativeMethod]:(args:Record<string,unknown>)=>Promise<unknown>}&{
   addListener(event:'http',listener:(event:NativeHttpEvent)=>void):Promise<{remove:()=>Promise<void>}>
 }
-const plugin=registerPlugin<TavernNative&SaveNative>('TavernNative')
+type PickNative={copiesPick():Promise<{folder?:string}>}
+const plugin=registerPlugin<TavernNative&SaveNative&PickNative>('TavernNative')
 /** "Save as" for the page only; the worker cannot call it. */
 export const saveFile=saver(plugin)
-const methods=new Set<NativeMethod>(['seal','open','resolve','request','cancel'])
+/** Only the owner can pick a folder, so this too stays out of the worker's reach. */
+export const pickFolder=async()=>(await plugin.copiesPick()).folder??null
+const methods=new Set<NativeMethod>(['seal','open','resolve','request','cancel',
+  'copiesCheck','copiesKeep','copiesList','copiesBegin','copiesWrite','copiesEnd','copiesRead','copiesRemove'])
 
 export function bridgeNative(worker:Worker){
   void plugin.addListener('http',event=>worker.postMessage({kind:'native-event',event} satisfies HostCall))

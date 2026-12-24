@@ -1,5 +1,5 @@
 import {backupImage,backupManifest,backupPartLimit,type BackupManifest} from './backup.ts'
-import {ZipReader,ZipWriter} from './zip.ts'
+import {ZipReader,ZipWriter,type FileSource} from './zip.ts'
 
 type Bytes=Uint8Array<ArrayBuffer>
 export type BackupProgress=(done:number,total:number)=>void
@@ -23,7 +23,7 @@ export async function packBackup(manifest:BackupManifest,part:(index:number)=>By
 }
 
 /** Reads what a backup file holds. Nothing is sent or changed. */
-export async function openBackup(file:Blob):Promise<OpenBackup>{
+export async function openBackup(file:Blob|FileSource):Promise<OpenBackup>{
   let zip:ZipReader,value:unknown
   try{
     zip=await ZipReader.open(file)

@@ -18,6 +18,7 @@ import {sessionGrants} from './session-grants.ts'
 import {nativeRelay} from './native-client.ts'
 import {KeystoreVault} from './keystore-vault.ts'
 import {nativeTransport} from './native-transport.ts'
+import {NativeBackupFolder} from './backup-folder.ts'
 
 // The whole host runs here: SQLite on OPFS needs a dedicated worker for its synchronous access handles.
 // The project types use the DOM library; in a dedicated worker postMessage takes a transfer list.
@@ -46,7 +47,8 @@ async function start(){
   const host=createHost(new SqlRepository(open('/tavern.sqlite3')),{
     root:'android',documents,transport:nativeTransport(relay.native),vault:new KeystoreVault(files,relay.native),grants:sessionGrants(),
     regex:workerSandbox(()=>new Worker(new URL('./regex-worker.ts',import.meta.url),{type:'module'})),
-    assets:new CharacterAssets(new SqlAssets(files),canvasCodec),inflateAsync:streamInflate
+    assets:new CharacterAssets(new SqlAssets(files),canvasCodec),inflateAsync:streamInflate,
+    backups:new NativeBackupFolder(relay.native)
   },{gateway:new UnconnectedGateway(),welcome:true,bundledPreset:preset})
   if(!documents.exists('owner'))documents.create('owner',crypto.randomUUID())
   let session=host.pair(documents.read('owner')!)
