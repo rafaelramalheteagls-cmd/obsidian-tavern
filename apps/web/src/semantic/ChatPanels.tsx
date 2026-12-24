@@ -61,7 +61,8 @@ function PresetLook({look,handle,message,depth,row,translated,children}:{look:Lo
     // The chat records its position from this event, and restores the recorded one as soon as the height changes.
     feed.dispatchEvent(new Event('scroll'))
   },[drawnAt])
-  return <div ref={ref}>{held?.projection&&!row.original?<Panels view={held.projection} backend="shadow" externalOriginal/>:children}
+  // Its height counts the margins inside, or the place kept above would be off by the last one.
+  return <div ref={ref} className="replyLook">{held?.projection&&!row.original?<Panels view={held.projection} backend="shadow" externalOriginal/>:children}
     {held?.projection&&row.footer}</div>
 }
 

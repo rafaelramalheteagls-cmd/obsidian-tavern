@@ -4,6 +4,7 @@
 .semanticPanel header { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
 .semanticStory button { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; padding: .4rem; border-radius: .4rem; }
 .semanticStory :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.replyLook { display: flow-root; }
 /* Regex output brings its own cards, so it gets no second frame. */
 .presetLook .semanticPanel { margin-block: .5rem; padding: 0; border: 0; border-radius: 0; }
 /* The containing box is outside the shadow host. Author rules stay inside the shadow tree. */

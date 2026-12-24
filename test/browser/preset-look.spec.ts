@@ -11,6 +11,7 @@ import {gatewaySettings} from '../../apps/server/src/bound-planner.ts'
 import {prepareGeneration} from '../../apps/server/src/prepare-generation.ts'
 import {closing,fixtureRecord,fullNexus,ompPreset,opening,prose} from '../fixtures/omp.ts'
 import {restrictNetwork} from '../network.ts'
+import {revokeDisplay,showOriginal} from './navigation.ts'
 
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:411,height:860},isMobile:true,hasTouch:true,deviceScaleFactor:1})
@@ -89,7 +90,6 @@ test('tracker replies take the look of an allowed preset, keep it while the chat
     await click('Send')
     await expect(page.getByRole('button',{name:'Stop',exact:true})).toBeVisible()
     await expect(last.locator('.presetLook')).toBeVisible()
-    await expect(last.locator('.localRegex button')).toBeDisabled()
     finish()
     await expect(replies.nth(7).locator('.presetLook .island')).toHaveCount(3)
     await expect(world).toHaveAttribute('open','')
@@ -115,13 +115,27 @@ test('tracker replies take the look of an allowed preset, keep it while the chat
 
     await replies.nth(4).scrollIntoViewIfNeeded()
     const toggle=replies.nth(4).locator('.localRegex').getByRole('button')
-    await toggle.click()
+    await showOriginal(replies.nth(4))
     await expect(replies.nth(4).locator('.ompFields').first()).toBeVisible()
     await expect(toggle).toHaveText('Show transformed')
     await toggle.click()
     await expect(replies.nth(4).locator('.presetLook')).toBeVisible()
 
-    await click('Display always allowed · Revoke')
+    // On a phone everything under a reply is one line, and the message box is another that grows with its text.
+    const actions=page.locator('.replyActions'),box=page.locator('.composer'),height=async(target:typeof box)=>(await target.boundingBox())!.height
+    expect(await height(actions)).toBeLessThan(56)
+    const empty=await height(box)
+    expect(empty).toBeLessThan(60)
+    expect(await height(page.locator('main>footer'))).toBeLessThan(110)
+    await actions.scrollIntoViewIfNeeded()
+    await page.screenshot({path:'test-results/compact-chat-phone.png',animations:'disabled'})
+    for(const name of ['Regenerate','New alternative','Continue'])await expect(actions.getByRole('button',{name,exact:true})).toBeVisible()
+    await box.locator('textarea').fill('One line.\nAnother line.\nAnd a third one.')
+    expect(await height(box)).toBeGreaterThan(empty+30)
+    await page.screenshot({path:'test-results/compact-chat-phone-text.png',animations:'disabled'})
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+    await box.locator('textarea').fill('')
+    await revokeDisplay(page,'Display always allowed · Revoke')
     await expect(page.locator('.presetLook')).toHaveCount(0)
     await expect(last.locator('.ompFields').first()).toBeAttached()
     expect(app.view(branch).history.at(-1)?.text).toBe(reply)

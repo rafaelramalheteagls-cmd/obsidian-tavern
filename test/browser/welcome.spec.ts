@@ -102,7 +102,8 @@ test('a fresh install starts Simple; Advanced in Settings brings every tool back
   const tools=page.getByRole('navigation',{name:'Tavern tools'})
   await expect(tools.getByRole('button',{name:'Characters'})).toBeVisible()
   await expect(tools.getByRole('button',{name:'Settings'})).toBeVisible()
-  for(const name of [/Quick presets and modules/,'Preset editor'])await expect(tools.getByRole('button',{name})).toHaveCount(0)
+  await expect(tools.getByRole('button',{name:'Preset editor'})).toBeVisible()
+  await expect(tools.getByRole('button',{name:/Quick presets and modules/})).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Quick Inspector'})).toHaveCount(0)
   await expect(page.locator('.promptBtn')).toHaveCount(0)
   expect(saved()).toMatchObject({interfaceMode:'simple'})
@@ -122,7 +123,7 @@ test('a fresh install starts Simple; Advanced in Settings brings every tool back
   await expect.poll(()=>saved()).toMatchObject({interfaceMode:'advanced'})
   await expect(page.getByRole('navigation',{name:'Workspace navigation'}).getByRole('link',{name:'Preset editor'})).toBeVisible()
   await page.getByRole('button',{name:'Back to chat'}).click()
-  await expect(tools.getByRole('button',{name:'Preset editor'})).toBeVisible()
+  await expect(tools.getByRole('button',{name:/Quick presets and modules/})).toBeVisible()
   await expect(page.getByRole('button',{name:'Quick Inspector'})).toBeVisible()
   // A root saved before the modes existed has no choice recorded and keeps every tool.
   // Leave the page first so no open request keeps the first server from closing.

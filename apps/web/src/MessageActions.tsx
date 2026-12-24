@@ -3,14 +3,14 @@ import {Icon} from './icons.tsx'
 import type {TranslateState} from './translation.tsx'
 
 type MessageControls={
-  copy?:()=>void;translate?:{state:TranslateState;disabled:boolean;run:()=>void};raw?:(returnTo:HTMLButtonElement|null)=>void;edit:()=>void;fork:()=>void;rollback?:()=>void
+  copy?:()=>void;translate?:{state:TranslateState;disabled:boolean;run:()=>void};raw?:(returnTo:HTMLButtonElement|null)=>void;original?:{shown:boolean;run:()=>void};edit:()=>void;fork:()=>void;rollback?:()=>void
 }
 export function TranslateButton({state,disabled,run,label}:{state:TranslateState;disabled:boolean;run:()=>void;label:string}){
   return <button type="button" className="messageTranslate" data-state={state} disabled={disabled} title={label} aria-label={label} onClick={run}>
     <Icon name={state==='working'?'stop':'translate'}/></button>
 }
 export function MessageActions({speaker,labels,actions,disabled,rawDisabled,reason,expanded,toggle}:{
-  speaker:string;labels:Record<'group'|'more'|'copy'|'translate'|'raw'|'edit'|'fork'|'rollback',string>;actions:MessageControls
+  speaker:string;labels:Record<'group'|'more'|'copy'|'translate'|'raw'|'original'|'transformed'|'edit'|'fork'|'rollback',string>;actions:MessageControls
   disabled:boolean;rawDisabled:boolean;reason:string|undefined;expanded:boolean;toggle:(value:boolean)=>void
 }){
   const id=useId()
@@ -39,6 +39,8 @@ export function MessageActions({speaker,labels,actions,disabled,rawDisabled,reas
       {actions.raw&&<button type="button" className="outline" disabled={rawDisabled} onClick={()=>{
         close();actions.raw?.(trigger.current)
       }}><Icon name="prompt"/>{labels.raw}</button>}
+      {actions.original&&<button type="button" className="outline" onClick={()=>{close(true);actions.original?.run()}}>
+        <Icon name="swap"/>{actions.original.shown?labels.transformed:labels.original}</button>}
       <button type="button" className="outline" disabled={disabled}
         onClick={()=>{close(true);actions.fork()}}><Icon name="branch"/>{labels.fork}</button>
       {actions.rollback&&<button type="button" className="outline" disabled={disabled}

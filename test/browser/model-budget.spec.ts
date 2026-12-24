@@ -106,7 +106,7 @@ test('configures pinned model revisions and inspects strict, history and unsuppo
     await button('Apply to current session').click()
     await expect(page.getByText('Session configuration saved.')).toBeVisible()
     await button('Back to chat').click()
-    await expect(page.getByRole('button',{name:/Context estimate/})).toBeVisible()
+    await expect(page.getByRole('button',{name:/^Quick Inspector · Context estimate/})).toBeVisible()
     await openPrompt()
     await expect(dialog.getByText('Complete compilation',{exact:true})).toBeVisible()
     await dialog.getByText('Effective model configuration',{exact:true}).click()

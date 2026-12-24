@@ -830,7 +830,7 @@ function App(){
   const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
   const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
   const displayReady=route==='chat'&&viewStatus==='ready'&&!generationLocked&&!blocked
-  const {display,row:displayRow,controls,...permission}=useLocalDisplay(view,displayReady,feed,tr)
+  const {display,row:displayRow,controls,granted,...permission}=useLocalDisplay(view,displayReady,feed,tr)
   const {project,present,settings,active}=useChatPanels(view,displayReady&&!changingRevision&&dialog!=='edit',feed,language,
     JSON.stringify(applied(prefs)),JSON.stringify([prefs.narrative,prefs.narrativeFont,prefs.narrativeSize,prefs.narrativeSpacing]),permission,tr)
   useLayoutEffect(()=>{
@@ -855,7 +855,7 @@ function App(){
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined} data-display-steady={m.omp?true:undefined}><MessageActions
         speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
         labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
-          translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),edit:t.edit,fork:t.fork,rollback:t.undo}}
+          translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),original:tr('Show original','Mostrar original'),transformed:tr('Show transformed','Mostrar transformado'),edit:t.edit,fork:t.fork,rollback:t.undo}}
         actions={{
           ...(m.role==='assistant'?{
             copy:()=>{void navigator.clipboard.writeText(m.text).then(()=>setMessage(tr('Copied','Copiado'))).catch(reportMessageAction)},
@@ -865,6 +865,7 @@ function App(){
             disabled:translations.state(m.id)==='idle'&&(!canTranslate||translations.busy)}}:{}),
           edit:()=>{setEdit({target:m.id,text:m.text});setDialog('edit')},
           fork:()=>{void messageOperations.current.action('fork',m.id)},
+          ...(look.toggle?{original:{shown:look.original,run:look.toggle}}:{}),
           ...(m!==tail?{rollback:()=>{void messageOperations.current.action('rollback',m.id)}}:{})
         }} disabled={generationLocked} rawDisabled={locked} reason={messageActionReason}
         expanded={messageMenu===m.id} toggle={open=>setMessageMenu(open?m.id:undefined)}/>
@@ -881,16 +882,16 @@ function App(){
       {m.repair&&<div className="alternatives"><small>{m.repair.automatic?tr('Tracker formatting repaired automatically','Formatação dos rastreadores reparada automaticamente'):
         tr('Tracker formatting repaired locally','Formatação dos rastreadores reparada no dispositivo')}</small>
         <button disabled={locked} onClick={()=>{setRaw(m.repair!.originalText);setDialog('raw')}}>{tr('View original response','Ver resposta original')}</button></div>}
-      {m===tail && m.role==='assistant' && <div className="alternatives">
+      {m===tail && m.role==='assistant' && <div className="alternatives replyActions">
         {choices.length>0&&<div className="pager">
           <button aria-label={t.prev} disabled={generationLocked||index<=0} onClick={()=>void messageOperations.current.action('select',choices[index-1]!)}><Icon name="left"/></button>
           <span>{index+1} / {choices.length}</span>
           <button aria-label={t.next} disabled={generationLocked||index===choices.length-1} onClick={()=>void messageOperations.current.action('select',choices[index+1]!)}><Icon name="right"/></button>
         </div>}
-        <button title={messageActionReason??regenerateDenied??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!canRegenerate} onClick={()=>void messageOperations.current.send('regenerate')}><Icon name="refresh"/>{tr('Regenerate','Regenerar')}</button>
-        <button title={messageActionReason??alternativeDenied??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!canAlternate} onClick={()=>void messageOperations.current.send('alternative')}><Icon name="swap"/>{t.alt}</button>
+        <button title={messageActionReason??regenerateDenied??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!canRegenerate} onClick={()=>void messageOperations.current.send('regenerate')}><Icon name="refresh"/><span className="actionLabel">{tr('Regenerate','Regenerar')}</span></button>
+        <button title={messageActionReason??alternativeDenied??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!canAlternate} onClick={()=>void messageOperations.current.send('alternative')}><Icon name="swap"/><span className="actionLabel">{t.alt}</span></button>
         <button title={messageActionReason??continueDenied??continuationStatus} disabled={generationLocked||!canContinue||continuationBlocked}
-          aria-describedby={continuationStatus?'omp-continue-note':undefined} onClick={()=>void messageOperations.current.send('continue')}><Icon name="arrow"/>{t.more}</button>
+          aria-describedby={continuationStatus?'omp-continue-note':undefined} onClick={()=>void messageOperations.current.send('continue')}><Icon name="arrow"/><span className="actionLabel">{t.more}</span></button>
         {view.repairNexus==='continuity-wrappers'&&<button disabled={generationLocked}
           title={tr('Separate the existing Continuity records into valid wrappers. Keeps the original swipe and uses no inference.','Separa os registros de Continuidade existentes em blocos válidos. Preserva a versão anterior e não usa inferência.')}
           onClick={()=>void messageOperations.current.action('repair-nexus',m.id)}>{tr('Repair Nexus','Reparar Nexus')}</button>}
@@ -917,6 +918,9 @@ function App(){
   const persona=view?.persona
   const userName=persona?.name??t.me
   const userAvatar=persona?.avatar?<img className="avatarImage" src={assetUrl(persona.avatar)} alt=""/>:(persona?[...persona.name][0]:persona===null?'•':'R')
+  const budgetUse=budgetSummary?budgetSummary.input.toLocaleString(language)+' / '+budgetSummary.contextLimit.toLocaleString(language):''
+  const budgetLabel=budgetSummary?tr('Context estimate','Estimativa de contexto')+' · '+budgetUse+' · '+
+    budgetSummary.output.toLocaleString(language)+' '+tr('output reserved','reservados para saída'):''
   const draftLabel=persona?tr('Draft as ','Rascunho como ')+persona.name:persona===null?tr('Draft a message','Rascunhar mensagem'):t.draft
   const character=view?.character
   const speaker=character?.name??'Mira'
@@ -1332,9 +1336,9 @@ function App(){
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('personas')}>
           <Icon name="persona"/><span>{tr('Personas','Personas')}</span>
         </button>
-        {advanced&&<button type="button" className="toolButton" disabled={reviewing} aria-label={tr('Preset editor','Editor de presets')} onClick={()=>navigate('engine')}>
+        <button type="button" className="toolButton" disabled={reviewing} aria-label={tr('Preset editor','Editor de presets')} onClick={()=>navigate('engine')}>
           <Icon name="spark"/><span>{t.engineShort}</span>
-        </button>}
+        </button>
         <button type="button" className="toolButton" disabled={reviewing} onClick={()=>navigate('settings')}>
           <Icon name="gear"/><span>{tr('Settings','Configurações')}</span>
         </button>
@@ -1377,12 +1381,8 @@ function App(){
         <div className="quickInspectorBar">
         {controls}
         {advanced&&<button className="outline budgetSummary" type="button" aria-expanded={quick} aria-controls="quick-inspector"
-          onClick={()=>void toggleQuick()}>{tr('Quick Inspector','Inspetor rápido')}</button>}
-        {advanced&&budgetSummary&&<button className="budgetSummary outline" disabled={locked} onClick={()=>void toggleQuick()}>
-          {tr('Context estimate','Estimativa de contexto')} · {budgetSummary.input.toLocaleString(language)} / {budgetSummary.contextLimit.toLocaleString(language)}
-          {' · '}{budgetSummary.output.toLocaleString(language)} {tr('output reserved','reservados para saída')}</button>}
-        {completedAttempt&&!run&&<button className="outline budgetSummary" type="button" onClick={()=>void inspectAttempt(completedAttempt)}>
-          {tr('Inspect last attempt','Inspecionar última tentativa')}</button>}
+          title={budgetSummary?budgetLabel:undefined} aria-label={budgetSummary?tr('Quick Inspector','Inspetor rápido')+' · '+budgetLabel:undefined}
+          onClick={()=>void toggleQuick()}>{budgetSummary?<><Icon name="layers"/>{budgetUse}</>:tr('Quick Inspector','Inspetor rápido')}</button>}
         </div>
         {advanced&&quick&&<section id="quick-inspector" className="quickInspector" aria-label={tr('Quick Inspector','Inspetor rápido')}>
           {quickData?<><p><strong>{quickData.status==='blocked'?tr('Compilation blocked','Compilação bloqueada'):
@@ -1395,6 +1395,8 @@ function App(){
             <p role="status">{tr('Reading local artifact…','Lendo artefato local…')}</p>}
           <button className="outline" type="button" disabled={locked} onClick={()=>void inspect()}>
             {tr('Open Prompt Inspector Pro','Abrir Prompt Inspector Pro')}</button>
+          {completedAttempt&&!run&&<button className="outline" type="button" onClick={()=>void inspectAttempt(completedAttempt)}>
+            {tr('Inspect last attempt','Inspecionar última tentativa')}</button>}
         </section>}
         {profile&&run&&<div className="liveBar">
           <div><strong>{profile.name}</strong><span>{profile.model}</span></div>
@@ -1442,9 +1444,9 @@ function App(){
             sendBlocked}
           onContinue={()=>void send('normal','',undefined,undefined,undefined,undefined,{speaker:view.group!.waiting[0]!})}
           onAsk={speaker=>void send('normal','',undefined,undefined,undefined,undefined,{speaker,alone:true})}/>}
-        <div className="composer">
+        <div className="composer" data-filled={text?true:undefined}>
           <textarea ref={input} aria-label={t.input} aria-describedby="composer-shortcuts" dir="auto" placeholder={t.input}
-            rows={2} maxLength={8000} spellCheck={false} disabled={generationLocked} value={text} onChange={e=>{
+            rows={1} maxLength={8000} spellCheck={false} disabled={generationLocked} value={text} onChange={e=>{
               // An input event can precede the scroll event in the same frame.
               if(feed.current)rememberChatScroll(feed.current)
               setText(e.target.value)
@@ -1454,7 +1456,7 @@ function App(){
               if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
             }}/>
           <div className="composerRow">
-            <button title={denied('impersonate')} disabled={generationLocked||!allowed('impersonate')||!!text} className="draft" onClick={()=>void send('impersonate')}><Icon name="spark"/>{draftLabel}</button>
+            <button title={denied('impersonate')??draftLabel} disabled={generationLocked||!allowed('impersonate')||!!text} className="draft" onClick={()=>void send('impersonate')}><Icon name="spark"/><span className="actionLabel">{draftLabel}</span></button>
             <WritingControl key={JSON.stringify([view.guard.branch,view.guard.epoch,view.guard.head,view.session?.id,configuration])}
               text={text} input={input} composing={composing} t={tr} catalog={catalog}
               savedDictionary={prefs.writingDictionary} saveDictionary={saveDictionary}
@@ -1465,9 +1467,9 @@ function App(){
               const current=controller.current
               stopRound.current=true
               void api('cancel',{attempt:run}).catch(()=>current?.abort())
-            }}><Icon name="stop"/>{t.stop}</button>:
+            }}><Icon name="stop"/><span className="actionLabel">{t.stop}</span></button>:
               <button className="primary" disabled={generationLocked||missingModel||view.presetStatus?.available===false||!text.trim()||
-                sendBlocked&&!unconnected} onClick={()=>void send()}>{!live&&supervised?tr('Review prompt','Revisar prompt'):t.send}<Icon name="send"/></button>}
+                sendBlocked&&!unconnected} onClick={()=>void send()}>{!live&&supervised?tr('Review prompt','Revisar prompt'):<span className="actionLabel">{t.send}</span>}<Icon name="send"/></button>}
           </div>
         </div>
         <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:offlineName}</span><span id="composer-shortcuts">{!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
@@ -1480,6 +1482,7 @@ function App(){
         <button ref={detailsClose} type="button" className={(mode==='tavern'?'drawerClose ':'mobile ')+'icon'} aria-label={route==='engine'?tr('Close engine details','Fechar detalhes do motor'):tr('Close session details','Fechar detalhes da sessão')} onClick={closeDrawer}><Icon name="close"/></button>
       </div>
       {route==='chat'&&settings}
+      {route==='chat'&&granted}
       {route==='engine'&&<EngineDetails context={engineContext} tr={tr}/>}
       {view&&<>
       {route==='chat'&&view.session&&detailsDrawer&&

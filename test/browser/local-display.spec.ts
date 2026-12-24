@@ -6,7 +6,7 @@ import {SqliteRepository} from '../../packages/database/src/index.ts'
 import {EngineManager} from '../../apps/server/src/engine.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {restrictNetwork} from '../network.ts'
-import {openWorkspaceNavigation} from './navigation.ts'
+import {closeDetails,openDetails,openWorkspaceNavigation,revokeDisplay,showOriginal} from './navigation.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
 import {nodeRegexSandbox} from '../../apps/server/src/regex-sandbox.ts'
@@ -73,12 +73,12 @@ for(const locale of ['en','pt-BR'])for(const mobile of [false,true])test.describ
       await expect(literal.locator('strong')).toHaveText('Light')
       await expect(literal.locator('img,script,a')).toHaveCount(0)
       await capture('result')
-      await row.getByRole('button',{name:t('Show original','Mostrar original')}).click()
+      await showOriginal(row,locale==='pt-BR')
       await expect(row).toContainText('lamp')
       await show.click()
       await expect(literal).toContainText('Light')
       expect(calls).toBe(2)
-      await button('Automatic Regex · Revoke consent','Regex automática · Revogar consentimento').click()
+      await revokeDisplay(page,t('Automatic Regex · Revoke consent','Regex automática · Revogar consentimento'),locale==='pt-BR')
       await expect(off).toBeVisible()
       await expect(literal).toHaveCount(0)
       await expect(row).toContainText('lamp')
@@ -103,7 +103,9 @@ test('one grant covers new completed turns, limits visible work and fences a lat
     const revoke=page.getByRole('button',{name:'Automatic Regex · Revoke consent'})
     await off.click()
     await page.getByRole('button',{name:'Only regex, in this chat'}).click()
+    await openDetails(page)
     await expect(revoke).toBeVisible()
+    await closeDetails(page)
     await expect(page.locator('[data-display-id]')).toHaveCount(0)
     for(let i=0;i<16;i++){
       const attempt=app.execute('owner',{op:'begin',key:'turn-'+i,mode:'normal',guard:app.view(branch).guard,text:'Look'})
@@ -149,7 +151,9 @@ test('one grant covers new completed turns, limits visible work and fences a lat
     })
     await other.goto(host.origin)
     await held
+    await openDetails(page)
     await revoke.click()
+    await closeDetails(page)
     await expect(off).toBeVisible()
     await expect(other.getByRole('button',{name:'Automatic Regex · Off'})).toBeVisible()
     release()
@@ -200,7 +204,9 @@ test('delayed grant and revoke replies cannot replace newer decisions or extend 
     await expect.poll(()=>granted).toBe(true)
     await other.goto(host.origin)
     await expect(other.locator('.regexResult')).toBeVisible()
+    await openDetails(other)
     await revoke.click()
+    await closeDetails(other)
     await expect.poll(()=>revoked).toBe(true)
     await expect(other.locator('.regexResult')).toHaveCount(0)
     releaseGrant()
@@ -245,11 +251,11 @@ test('chat panel approval never substitutes for Regex or combined consent',async
     await page.getByLabel('Also render this Regex output').check()
     await click('Close session details')
     await expect(island.locator('div')).toHaveText('Beacon')
-    await page.locator('.localRegex').getByRole('button',{name:'Show original'}).click()
+    await showOriginal(page.locator('.messageBody').last())
     await expect(island).toHaveCount(0)
     await click('Show transformed')
     await expect(island.locator('div')).toHaveText('Beacon')
-    await click('Automatic Regex · Revoke consent')
+    await revokeDisplay(page,'Automatic Regex · Revoke consent')
     await expect(island).toHaveCount(0)
     await click('Automatic Regex · Off')
     await click('Only regex, in this chat')
@@ -321,7 +327,7 @@ test('a character with its own regex rules asks for them, in English and Portugu
     await click('This character has rules too')
     await click('Always allow for this preset and character')
     await expect(result).toHaveText('Lighthouse')
-    await click('Display always allowed · Revoke')
+    await revokeDisplay(page,'Display always allowed · Revoke')
     await expect(result).toHaveCount(0)
     await openWorkspaceNavigation(page)
     await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('pt-BR')
@@ -329,6 +335,7 @@ test('a character with its own regex rules asks for them, in English and Portugu
     await click('Regex automática · Desativada')
     await click('Permitir sempre para este preset e personagem')
     await expect(result).toHaveText('Lighthouse')
+    await openDetails(page,true)
     await expect(page.getByRole('button',{name:'Visual sempre permitido · Revogar'})).toBeVisible()
   }finally{
     await host.close()
