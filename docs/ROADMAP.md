@@ -78,7 +78,17 @@ R&D-015 adds a separate, opt-in persistent catalog of canonical revision referen
 
 Performance limit: canonical scanning yields between pages, but SQLite publication during a full build or rebuild is synchronous and can delay concurrent requests. The first background enqueue without a verified prefix may also require a full scan. An exploratory Windows run recorded an approximately 8.7 s publication stall; follow-up runs did not reproduce it, and the cause is undetermined.
 
-Non-blocking follow-ups
+## Automatic memory follow-ups
+
+Found in a [long story on the phone](evidence/phone-long-story/2026-12-24.md) with a large preset and 32,000 tokens of context:
+- **M01** — Recent messages that no summary covers can be left out of the prompt. Memory should give way first, and its shares should come from the space left after the preset.
+- **M02** — In the same conditions memory writes after almost every reply instead of in batches, with about two extra requests each time.
+- **M03** — Facts leave the prompt all at once when space is short, and some facts are rewritten about something else under their old title.
+- **M04** — **New chat** does not offer a persona.
+
+## Shadow pilot follow-ups
+
+Non-blocking:
 - **N01** — Discard delayed Inspector context checks after history changes and cancel pending checks when a report is replaced. A stale result can appear until the next check.
 - **N02** — Remove orphaned revision references when rebuilding the derived SQLite index after logical corruption. Canonical history remains the source of evidence.
 
