@@ -1,13 +1,17 @@
 import {afterEach,expect,test,vi} from 'vitest'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import {createRequire} from 'node:module'
-import {mkdtempSync} from 'node:fs'
+import {copyFileSync,mkdtempSync,readFileSync} from 'node:fs'
+import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
 import {SqliteRepository} from '@tavern/database'
 import {SqlRepository} from '@tavern/database/portable'
 import {nodeTransport} from '@tavern/provider-gateway/node'
 import {modelDefaults,workspaceDefaults,type BackupManifest,type BackupStart,type RestoreStart} from '@tavern/contracts'
-import type {Repository} from '@tavern/core'
+import {emptyLibrary,emptyLorebooks,emptyPersonas,emptyPresets,type BackupRecord,type Repository} from '@tavern/core'
+import {Narrative} from '../server/src/index.ts'
+import {CharacterLibraryService} from '../server/src/characters.ts'
+import {PersonaService} from '../server/src/personas.ts'
 import {createHost} from '../server/src/host.ts'
 import {CharacterAssets} from '../server/src/character-assets.ts'
 import {desktopAssets} from '../server/src/desktop-asset-files.ts'
@@ -207,4 +211,75 @@ test('the phone writes a saved file in order, and deletes it when writing fails'
   await expect(saver({...native,saveWrite:async()=>{throw Error('save')}})(new Blob([bytes]),'a.zip')).rejects.toThrow('save')
   expect(closed).toEqual([true,false])
   expect(await saver({...native,saveOpen:async()=>({open:false})})(new Blob([bytes]),'a.zip')).toBe(false)
+})
+
+/** A backup file as an app with `schema` wrote it. */
+async function backupFile(schema:number,records:readonly BackupRecord[]){
+  const zip=new ZipWriter(),text=(value:string)=>new TextEncoder().encode(value)
+  const manifest:BackupManifest={format:'obsidian-tavern-backup',version:1,schema,created:0,records:records.length,
+    counts:{chats:1,characters:0,personas:0,lorebooks:0,presets:0},parts:['data/records-0001.json','data/settings.json'],images:[],missing:0}
+  await zip.add('manifest.json',text(JSON.stringify(manifest)),true)
+  await zip.add('data/records-0001.json',text('{"records":['+records.map(({table,id,data})=>'['+JSON.stringify(table)+','+JSON.stringify(id)+','+data+']').join()+']}'),true)
+  await zip.add('data/settings.json',text('{"settings":{"models":[],"workspace":null}}'),true)
+  return zip.finish()
+}
+// The tables each schema added, so that dropping them gives a database of the schema before it.
+const added:[number,string[]][]=[[2,Object.keys(emptyLibrary())],[3,Object.keys(emptyPersonas())],[4,['campaigns','sessions','sessionConfigurations']],
+  [5,Object.keys(emptyPresets())],[6,Object.keys(emptyLorebooks())]]
+
+test.each([1,2,3,4,5])('a backup with the records of schema %i restores as that database opens today',async schema=>{
+  const file=join(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'schema-')),'old.sqlite')
+  let repo=new SqliteRepository(file)
+  const persona=schema>=3?new PersonaService(repo,()=>true).save({fields:{name:'Ana',avatar:null,description:'',background:'',appearance:'',personality:'',privateNotes:''},tags:[]}):undefined
+  const character=schema>=2?new CharacterLibraryService(repo,()=>true).save({fields:{...starterFields(starters[0]!,'en').fields,lorebook:null},tags:[],collections:[]}):undefined
+  if(persona)new PersonaService(repo,()=>true).setDefault({id:persona.persona.id})
+  const app=new Narrative(repo,()=>42)
+  const branch=app.execute('owner',{op:'create',key:'story',title:'Ação · 灯',...character?{characterRevision:character.revision.id}:{}})
+  const attempt=app.execute('owner',{op:'begin',mode:'normal',key:'move',guard:app.view(branch).guard,text:'Check the landing.'})
+  app.finish('owner',attempt,'The landing is clear.','stop')
+  app.execute('owner',{op:'accept',attempt,key:'accept'})
+  repo.close()
+  const raw=new DatabaseSync(file)
+  raw.exec('PRAGMA foreign_keys=OFF')
+  for(const [since,tables] of added)if(since>schema)for(const table of tables)raw.exec('DROP TABLE '+table)
+  // Attempts named their session configuration only once sessions existed.
+  if(schema<4)raw.exec("UPDATE attempts SET data=json_remove(data,'$.configuration')")
+  raw.exec('PRAGMA user_version='+schema)
+  const tables=raw.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row=>String(row.name))
+  const records=tables.flatMap(table=>raw.prepare('SELECT id,data FROM '+table).all().map(row=>({table,id:String(row.id),data:String(row.data)})))
+  raw.close()
+  const opened=file+'.opened'
+  copyFileSync(file,opened)
+  repo=new SqliteRepository(opened)
+  const expected=contents(repo)
+  repo.close()
+  expect(expected.some(row=>row.startsWith('sessionConfigurations '))).toBe(true)
+  const zip=await backupFile(schema,records)
+  for(const kind of ['windows','android'] as const){
+    const target=device(kind)
+    await fill(target,'Local only','#48c')
+    target.use()
+    await restoreBackup(await openBackup(zip),progress)
+    expect(contents(target.repo)).toEqual(expected)
+    expect(await target.call('GET','/chats/'+branch)).toMatchObject({guard:{branch}})
+    // Records that schema did not have are not from it, and an invalid file still changes nothing.
+    const later=added.find(([since])=>since>schema)![1][0]!
+    const first=records[0]!
+    for(const wrong of [[...records,{...first,table:later}],records.filter(record=>record.table!=='snapshots')])
+      await expect(restoreBackup(await openBackup(await backupFile(schema,wrong)),progress)).rejects.toThrow('backup-damaged')
+    expect(contents(target.repo)).toEqual(expected)
+  }
+})
+
+test('a file saved with schema 6 keeps restoring',async()=>{
+  // Never regenerate this sample. When the schema changes, add one of the format being left.
+  const {records}=JSON.parse(readFileSync(new URL('../../test/fixtures/backup-schema-6.json',import.meta.url),'utf8')) as {records:[string,string,unknown][]}
+  const target=device('android')
+  target.use()
+  await restoreBackup(await openBackup(await backupFile(6,records.map(([table,id,data])=>({table,id,data:JSON.stringify(data)})))),progress)
+  expect(await target.call('GET','/characters')).toMatchObject({characters:[{name:'Mira'}]})
+  expect(await target.call('GET','/personas')).toMatchObject({personas:[{name:'Ana'}]})
+  expect(await target.call('GET','/lorebooks')).toMatchObject({books:[{name:'Almanac'}]})
+  const branch=records.find(([table])=>table==='branches')![1]
+  expect(JSON.stringify(await target.call('GET','/chats/'+branch))).toContain('The landing is clear.')
 })

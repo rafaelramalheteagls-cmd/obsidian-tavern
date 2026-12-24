@@ -13,7 +13,7 @@ export function BackupPanel({t,language,hidden}:{t:Translator;language:string;hi
     const code=cause instanceof Error?cause.message:''
     return ({
       'backup-format':t('This file is not an Obsidian Tavern backup.','Este arquivo não é um backup do Obsidian Tavern.'),
-      'backup-version':t('This backup comes from another version of the app. Update the app and try again.','Este backup é de outra versão do app. Atualize o app e tente de novo.'),
+      'backup-version':t('This backup comes from a newer version of the app. Update the app and try again.','Este backup é de uma versão mais nova do app. Atualize o app e tente de novo.'),
       'backup-damaged':t('This backup is incomplete or damaged. Nothing was changed.','Este backup está incompleto ou danificado. Nada foi alterado.'),
       'session-busy':t('Wait for the current reply to finish and try again. Nothing was changed.','Espere a resposta atual terminar e tente de novo. Nada foi alterado.'),
       'zip-size':t('The library is too large for one backup file.','A biblioteca é grande demais para um arquivo de backup.')

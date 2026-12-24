@@ -78,8 +78,8 @@ export interface BackupRepository {
   readonly recordSchema:number
   /** Every row of every table, read in one transaction. */
   exportRecords():{schema:number;records:BackupRecord[]}
-  /** Replaces every row in one transaction; invalid records leave the database untouched. */
-  replaceRecords(records:readonly BackupRecord[]):void
+  /** Replaces every row in one transaction, converting records of an older `schema`. Invalid records leave the database untouched. */
+  replaceRecords(records:readonly BackupRecord[],schema?:number):void
 }
 export type LibraryKind='characters'|'personas'|'presets'|'lorebooks'
 /** `kept` counts the removed items whose revisions stay stored, hidden, because a chat uses them. */
