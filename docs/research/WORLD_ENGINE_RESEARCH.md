@@ -126,6 +126,6 @@ Initial targets, to be adjusted after the first baseline:
 
 ## 9. Questions for the owner
 
-1. **First systems:** entities, presence and relationships, since the default preset already gives their data? *Recommended: yes. Inventory comes next, with its tracker or with extraction.*
-2. **Merges:** always confirmed by you, except for identical names? *Recommended: yes.*
+1. **First systems:** entities, presence and relationships, since the default preset already gives their data? **Approved 2026-12-24.** *Inventory comes next, with its tracker or with extraction.*
+2. **Merges:** always confirmed by you, except for identical names? **Approved 2026-12-24.**
 3. **Numbers for relationships:** show T03 affinity and trust as the model wrote them, with no formula of our own? *Recommended: yes.*

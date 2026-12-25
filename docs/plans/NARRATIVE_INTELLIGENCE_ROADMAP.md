@@ -1,6 +1,6 @@
 # Narrative intelligence roadmap
 
-**Status: proposal for owner review (2026-12-24).** No phase is approved. Phase 1 starts only after an independent review and the owner's decision. The main [product roadmap](../ROADMAP.md) is unchanged.
+**Status: proposal (2026-12-24).** The owner approved decisions 1 to 3 below on 2026-12-24. Phase 1 has not started: it waits for the independent review. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged.
 
 Background: [architecture and audit](../architecture/NARRATIVE_INTELLIGENCE.md), [World Engine](../research/WORLD_ENGINE_RESEARCH.md), [Epistemic Engine](../research/EPISTEMIC_ENGINE_RESEARCH.md).
 
@@ -141,9 +141,9 @@ Targets are starting points, not measurements. Phase 1 replaces them with a base
 
 | | Decision | Recommendation | Needed before |
 | --- | --- | --- | --- |
-| 1 | Extend path-scoped records, no separate event store | Yes | Phase 1 |
-| 2 | Start with entities, presence and relationships | Yes | Phase 1 |
-| 3 | Merges of names always confirmed by you, except identical ones | Yes | Phase 1 |
+| 1 | Extend path-scoped records, no separate event store | **Approved 2026-12-24** | Phase 1 |
+| 2 | Start with entities, presence and relationships | **Approved 2026-12-24** | Phase 1 |
+| 3 | Merges of names always confirmed by the owner, except identical ones | **Approved 2026-12-24** | Phase 1 |
 | 4 | Retire the old Shadow pilot and catalog once covered | Yes, separately | After phase 1 |
 | 5 | Empty "who knows it" means *not stated* | Yes, as a small separate change | Phase 2 |
 | 6 | Version 4 records in schema 6 | Yes | Phase 3 |

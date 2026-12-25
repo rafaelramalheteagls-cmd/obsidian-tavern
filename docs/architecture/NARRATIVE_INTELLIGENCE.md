@@ -238,7 +238,7 @@ No new package, service or database. Internal order: projections before any prom
 
 ## 10. Questions for the owner
 
-1. **Direction:** extend path-scoped records, with no separate event store? *Recommended: yes.*
+1. **Direction:** extend path-scoped records, with no separate event store? **Approved 2026-12-24.**
 2. **Record version 4 in schema 6**, so that installed apps still open the data? *Recommended: yes, when storage is first needed.*
 3. **Old Shadow pilot and catalog:** keep, or retire once the new Shadow Mode covers them? *Recommended: retire then, in a separate change.*
 
