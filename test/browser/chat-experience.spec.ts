@@ -344,6 +344,8 @@ test('styles attested OMP prose and preserves structured values, raw mode and lo
   await page.keyboard.press('Enter')
   await expect(menu(page)).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(button(page,'Ouvir')).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(button(page,'Resposta bruta')).toBeFocused()
   expect((await button(page,'Resposta bruta').boundingBox())?.height).toBeGreaterThanOrEqual(44)
   await shot(page,'09-actions-mobile-pt')

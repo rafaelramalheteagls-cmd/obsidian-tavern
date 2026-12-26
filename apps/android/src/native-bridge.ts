@@ -6,11 +6,14 @@ import type {HostAnswer,HostCall,NativeHttpEvent,NativeMethod} from './protocol.
 // and forwards results and streamed HTTP events. Only the methods listed here are reachable from the worker.
 type TavernNative={[method in NativeMethod]:(args:Record<string,unknown>)=>Promise<unknown>}&{
   addListener(event:'http',listener:(event:NativeHttpEvent)=>void):Promise<{remove:()=>Promise<void>}>
+  addListener(event:'speech',listener:(event:{id:string;outcome:'done'|'failed'})=>void):Promise<{remove:()=>Promise<void>}>
   addListener(event:'alert',listener:()=>void):Promise<{remove:()=>Promise<void>}>
 }
 type PickNative={copiesPick():Promise<{folder?:string}>}
+type VoiceNative={speechVoices():Promise<{voices:{id:string;name:string;language:string}[]}>
+  speechStart(args:{id:string;texts:string[];voice:string;rate:number}):Promise<void>;speechStop():Promise<void>}
 type AlertNative={alertArm(args:{ready:string;failed:string}):Promise<void>;alertEnd(args:{text?:string}):Promise<void>}
-const plugin=registerPlugin<TavernNative&SaveNative&PickNative&AlertNative>('TavernNative')
+const plugin=registerPlugin<TavernNative&SaveNative&PickNative&AlertNative&VoiceNative>('TavernNative')
 /** "Save as" for the page only; the worker cannot call it. */
 export const saveFile=saver(plugin)
 /** Only the owner can pick a folder, so this too stays out of the worker's reach. */
@@ -21,6 +24,25 @@ const methods=new Set<NativeMethod>(['seal','open','resolve','request','cancel',
 /** System notifications with fixed texts, for the page only. */
 export const replyAlerts={arm:(ready:string,failed:string)=>plugin.alertArm({ready,failed}),end:(text?:string)=>plugin.alertEnd(text?{text}:{})}
 export const onAlertPressed=(listener:()=>void)=>void plugin.addListener('alert',listener)
+
+let reading:{id:string;ended:(outcome:'done'|'failed')=>void}|undefined
+/** The voices of the phone, for the page only. The app tells how a reading ended by its id. */
+export const voice:NonNullable<typeof globalThis.tavernVoice>={
+  voices:async()=>(await plugin.speechVoices()).voices,
+  speak(args,ended){
+    const id=crypto.randomUUID()
+    reading={id,ended}
+    plugin.speechStart({id,...args}).catch(()=>settle(id,'failed'))
+  },
+  stop(){reading=undefined;void plugin.speechStop().catch(()=>undefined)}
+}
+function settle(id:string,outcome:'done'|'failed'){
+  if(reading?.id!==id)return
+  const {ended}=reading
+  reading=undefined
+  ended(outcome)
+}
+export const listenToVoice=()=>void plugin.addListener('speech',({id,outcome})=>settle(id,outcome))
 
 export function bridgeNative(worker:Worker){
   void plugin.addListener('http',event=>worker.postMessage({kind:'native-event',event} satisfies HostCall))

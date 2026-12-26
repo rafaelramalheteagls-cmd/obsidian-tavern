@@ -23,7 +23,7 @@ import {sameBinding} from './preset-settings.ts'
 import {useLocalDisplay} from './LocalDisplay.tsx'
 import {useChatPanels} from './semantic/ChatPanels.tsx'
 import {NarrativeText} from './NarrativeText.tsx'
-import {MessageActions,TranslateButton} from './MessageActions.tsx'
+import {MessageActions,ListenButton,TranslateButton} from './MessageActions.tsx'
 import {TranslationNote,translateLabel,useMessageTranslations} from './translation.tsx'
 import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
@@ -38,6 +38,7 @@ import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
 import {CharacterSheet,type ChatCharacter} from './CharacterSheet.tsx'
 import {createExample} from './example.ts'
 import {alertsOn,endReply,expectReply} from './reply-alert.ts'
+import {listenLabel,useReadAloud} from './read-aloud.tsx'
 import {markScriptedReplies,noConnection,scriptedReplies} from './platform.ts'
 import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
@@ -956,6 +957,8 @@ function App(){
   },[active,view])
   const translations=useMessageTranslations(view?.guard.branch,!prefs.translateTo||prefs.translateTo==='interface'?language:prefs.translateTo,view?.session?.openingText??view?.character?.firstMessage,tr)
   const canTranslate=remote&&!generationLocked
+  const aloud=useReadAloud(view?.guard.branch,route==='chat',prefs.speech,language==='pt-BR'?'pt':'en',tr)
+  const translatedTo=translations.language==='pt-BR'?'pt' as const:'en' as const
   /** The card behind a reply: in a group, the member with that name. */
   const cardOf=(name?:string):ChatCharacter|undefined=>{
     if(view?.group)return view.group.members.flatMap(({character:id,revision,name:own})=>own===name?[{id,revision,name:own}]:[])[0]
@@ -976,7 +979,7 @@ function App(){
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined} data-display-steady={m.omp?true:undefined}><MessageActions
         speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
         time={prefs.messageTimes&&m.at!==undefined?{at:m.at,text:messageTime(m.at,language)}:undefined}
-        labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
+        labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),listen:listenLabel(aloud.reading(m.id),tr),
           translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),original:tr('Show original','Mostrar original'),transformed:tr('Show transformed','Mostrar transformado'),edit:t.edit,fork:t.fork,rollback:t.undo,
           hide:m.hidden?tr('Show to the AI','Mostrar para a IA'):tr('Hide from the AI','Esconder da IA'),remove:tr('Delete message','Apagar mensagem')}}
         actions={{
@@ -986,6 +989,7 @@ function App(){
           }:{}),
           ...(remote?{translate:{state:translations.state(m.id),run:()=>translations.toggle(m.id),
             disabled:translations.state(m.id)==='idle'&&(!canTranslate||translations.busy)}}:{}),
+          listen:{reading:aloud.reading(m.id),run:()=>aloud.toggle(m.id,translated??translatableParts(m.text,m.omp),translated?translatedTo:undefined)},
           edit:()=>{setEdit({target:m.id,text:m.text});setDialog('edit')},
           fork:()=>{void messageOperations.current.action('fork',m.id)},
           hide:{hidden:!!m.hidden,run:()=>{void messageOperations.current.action(m.hidden?'unhide':'hide',m.id)}},
@@ -1006,6 +1010,7 @@ function App(){
           <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>,
           (fallback,text)=>project(m,view.history.length-i-1,fallback,text))}
       <TranslationNote translations={translations} message={m.id} t={tr}/>
+      {aloud.error(m.id)&&<p className="translationNote" role="alert">{aloud.error(m.id)}</p>}
       {m.repair&&<div className="alternatives"><small>{m.repair.automatic?tr('Tracker formatting repaired automatically','Formatação dos rastreadores reparada automaticamente'):
         tr('Tracker formatting repaired locally','Formatação dos rastreadores reparada no dispositivo')}</small>
         <button disabled={locked} onClick={()=>{setRaw(m.repair!.originalText);setDialog('raw')}}>{tr('View original response','Ver resposta original')}</button></div>}
@@ -1033,7 +1038,7 @@ function App(){
         hidden={view.ompContinue==='structurally-complete'&&!view.repairCategory}>{view.repairCategory?
         tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
       </div></article>})
-  },[translations,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,language,index,
+  },[translations,aloud,translatedTo,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,language,index,
     canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,continuationBlocked,reportMessageAction])
   function branchName(item:ChatItem){
     return item.branch===item.session?undefined:({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]??item.branchName
@@ -1524,8 +1529,11 @@ function App(){
             'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}
           {greeting&&!view.openingIssue&&<article className="row" data-message="opening">{face('',openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:view.group&&openingSpeaker?[...openingSpeaker.name][0]:managedOpening?<Icon name="anchor"/>:portrait,cardOf(openingSpeaker?.name))}<div>
             <div className="messageHeader"><h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3>
-              {remote&&greeting!==t.greet&&<div className="tools"><TranslateButton state={translations.state(null)} run={()=>translations.toggle(null)}
-                disabled={translations.state(null)==='idle'&&(!canTranslate||translations.busy)} label={translateLabel(translations.state(null),tr)}/></div>}</div>
+              {greeting!==t.greet&&<div className="tools"><ListenButton reading={aloud.reading('opening')} label={listenLabel(aloud.reading('opening'),tr)}
+                run={()=>{const translated=translations.texts(null);aloud.toggle('opening',translated??[greeting],translated?translatedTo:undefined)}}/>
+              {remote&&<TranslateButton state={translations.state(null)} run={()=>translations.toggle(null)}
+                disabled={translations.state(null)==='idle'&&(!canTranslate||translations.busy)} label={translateLabel(translations.state(null),tr)}/>}</div>}</div>
+            {aloud.error('opening')&&<p className="translationNote" role="alert">{aloud.error('opening')}</p>}
             <NarrativeText text={translations.texts(null)?.join('\n\n')??greeting}/><TranslationNote translations={translations} message={null} t={tr}/>
             {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
               <button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}

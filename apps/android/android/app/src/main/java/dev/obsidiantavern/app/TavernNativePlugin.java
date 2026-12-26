@@ -20,6 +20,13 @@ import androidx.activity.result.ActivityResult;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -34,9 +41,11 @@ import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -58,6 +67,7 @@ import javax.net.ssl.SSLSocketFactory;
  * - copies*: automatic copies of the library, in the app's own files or in a folder the owner picked (CopyFolder).
  * - alert*: a notification that a reply ended, shown only while the app is out of sight. Android pauses the page about a minute
  *   after that, so the page leaves the two sentences here first (alertArm) and this side speaks when the page does not.
+ * - speech*: reads a message aloud with a voice of the phone that needs no internet.
  * - A foreground service runs while any request is open, so Samsung's app freezer does not stop a reply.
  */
 @CapacitorPlugin(name = "TavernNative")
@@ -445,6 +455,119 @@ public class TavernNativePlugin extends Plugin {
         super.handleOnResume();
         shown = true;
         getContext().getSystemService(NotificationManager.class).cancel(REPLY);
+    }
+
+    // ---------- Reading aloud ----------
+
+    private interface Speaking { void with(TextToSpeech speech); }
+
+    private TextToSpeech speech = null;
+    private boolean speechReady = false;
+    private final List<Speaking> speechWaiting = new ArrayList<>();
+    private volatile String reading = null;
+
+    /** Starts the speech engine of the phone at the first use. `task` gets null when there is none. Main thread only. */
+    private void speech(Speaking task) {
+        if (speechReady) { task.with(speech); return; }
+        speechWaiting.add(task);
+        if (speech != null) return;
+        // Posted, because a phone without an engine answers inside the constructor, before `speech` is set.
+        speech = new TextToSpeech(getContext(), status -> new Handler(Looper.getMainLooper()).post(() -> {
+            TextToSpeech engine = status == TextToSpeech.SUCCESS ? speech : null;
+            speechReady = engine != null;
+            if (engine == null) speech = null;
+            else engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) {}
+                @Override public void onDone(String id) { if (id.endsWith(".last")) ended(id, "done"); }
+                @Override public void onError(String id) { ended(id, "failed"); }
+                @Override public void onError(String id, int code) { ended(id, "failed"); }
+            });
+            List<Speaking> tasks = new ArrayList<>(speechWaiting);
+            speechWaiting.clear();
+            for (Speaking each : tasks) each.with(engine);
+        }));
+    }
+
+    /** `utterance` is the reading's id and a part. A reading that was stopped or replaced has nothing more to tell. */
+    private void ended(String utterance, String outcome) {
+        String id = utterance.substring(0, utterance.lastIndexOf('.'));
+        if (!id.equals(reading)) return;
+        reading = null;
+        JSObject data = new JSObject();
+        data.put("id", id);
+        data.put("outcome", outcome);
+        notifyListeners("speech", data);
+    }
+
+    /** Only voices that are installed and work on the phone: a network voice would send the story away. */
+    private static List<Voice> localVoices(TextToSpeech engine) {
+        List<Voice> local = new ArrayList<>();
+        if (engine == null || engine.getVoices() == null) return local;
+        for (Voice voice : engine.getVoices())
+            if (!voice.isNetworkConnectionRequired() && !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) local.add(voice);
+        local.sort((a, b) -> a.getName().compareTo(b.getName()));
+        return local;
+    }
+
+    @PluginMethod
+    public void speechVoices(PluginCall call) {
+        getActivity().runOnUiThread(() -> speech(engine -> {
+            JSArray voices = new JSArray();
+            for (Voice voice : localVoices(engine)) {
+                JSObject item = new JSObject();
+                item.put("id", voice.getName());
+                item.put("name", voice.getName());
+                item.put("language", voice.getLocale().toLanguageTag());
+                voices.put(item);
+            }
+            JSObject reply = new JSObject();
+            reply.put("voices", voices);
+            call.resolve(reply);
+        }));
+    }
+
+    @PluginMethod
+    public void speechStart(PluginCall call) {
+        String id = call.getString("id", ""), name = call.getString("voice", "");
+        JSArray texts = call.getArray("texts", new JSArray());
+        float rate = Math.max(0.5f, Math.min(2f, call.getFloat("rate", 1f)));
+        getActivity().runOnUiThread(() -> speech(engine -> {
+            Voice chosen = null;
+            for (Voice voice : localVoices(engine)) if (voice.getName().equals(name)) chosen = voice;
+            if (chosen == null || texts.length() == 0) { call.reject("voice"); return; }
+            reading = null;
+            engine.stop();
+            engine.setVoice(chosen);
+            engine.setSpeechRate(rate);
+            reading = id;
+            // All of it goes to the engine at once, which goes on while Android pauses this app.
+            for (int i = 0; i < texts.length(); i++) {
+                String part = id + "." + (i == texts.length() - 1 ? "last" : i);
+                if (engine.speak(texts.optString(i), TextToSpeech.QUEUE_ADD, new Bundle(), part) != TextToSpeech.SUCCESS) {
+                    reading = null;
+                    engine.stop();
+                    call.reject("voice");
+                    return;
+                }
+            }
+            call.resolve();
+        }));
+    }
+
+    @PluginMethod
+    public void speechStop(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            reading = null;
+            if (speech != null && speechReady) speech.stop();
+            call.resolve();
+        });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        reading = null;
+        if (speech != null) speech.shutdown();
+        super.handleOnDestroy();
     }
 
     // ---------- Foreground service while requests are open ----------

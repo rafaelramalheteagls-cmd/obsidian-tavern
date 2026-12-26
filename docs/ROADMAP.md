@@ -62,6 +62,7 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 - **Reliability:** replies that were pending when the app closed (#96), long replies with lore and unsent drafts (#95), story panels on slow starts (#115).
 - **Writing with less effort:** quick replies and marks above the message field, a new version of a reply that follows a request, a persona per character, and a scenario for one chat only.
 - **Notice of a reply:** a notification on the phone and an optional sound on the computer, when a reply ends and the app is not in front.
+- **Listening:** a message read aloud with a voice of the device, without internet or AI, with the voice and speed in Settings.
 - **Look of the chat:** a background image for all chats or for one, and messages as lines, bubbles or a document. A character keeps a gallery of pictures, and any of them can become its photo.
 - **Everyday friction (#169):** unsent text stays with each chat after the app closes; a card that cannot be imported names the part that does not fit; copies that could not leave the app are shown with a retry.
 - Migration validated against a real SillyTavern 1.19.1 folder (431 files, no failures, idempotent re-import). Chats in numbered folders now link by speaker name (PR #63).
