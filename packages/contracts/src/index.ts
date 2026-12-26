@@ -281,7 +281,7 @@ export const workspacePreferences=z.strictObject({
   // Reading messages aloud: the voice of each language, by the device's own name for it, and the speed.
   speech:z.strictObject({rate:z.number().min(.5).max(2).optional(),
     voices:z.strictObject({pt:z.string().min(1).max(300).optional(),en:z.string().min(1).max(300).optional()}).optional()}).optional(),
-  exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),
+  exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),worldShadow:z.boolean().optional(),
   narrativeFont:z.enum(narrativeFonts).default('serif'),narrativeSize:z.enum(narrativeSizes).default('default'),
   narrativeSpacing:z.enum(narrativeSpacing).default('default'),showAvatars:z.boolean().default(true),showCampaignCovers:z.boolean().default(true),
   ompRendering:z.boolean().default(true),ompRaw:z.boolean().default(false),ompNexusOpen:z.boolean().default(false),
@@ -314,6 +314,30 @@ export type MemoryShadowReport={
     span:{start:number;end:number}}[];
   context:MemoryShadowContext|null;indexGeneration:number;
   tokens:number;elapsedMs:number;window:number
+}
+
+const worldPoint={branch:id,at:z.number().int().min(0).max(1_000_000).optional()}
+/** The world of a branch after message `at`, or after its last one, and what changed since another point of the same chat. */
+export const worldShadowRequest=z.strictObject({...worldPoint,against:z.strictObject(worldPoint).optional()})
+export type WorldSource<T>={value:T;message:string;place:number;edited?:true}
+export type WorldRelationValue={affinity?:number;trust?:number;bond?:string;dynamic?:string;reason?:string}
+export type WorldChangeView=
+  | {kind:'date'|'time'|'location';before?:string;after?:string}
+  | {kind:'arrived'|'left'|'met'|'unmet';person:string}
+  | {kind:'relation';from:string;to:string;before?:WorldRelationValue;after?:WorldRelationValue}
+export type WorldShadowReport={status:'disabled'|'stale'}|{
+  status:'ready';guard:{branch:string;head:string;epoch:number};length:number;at:number;elapsedMs:number;branches:{id:string;name:string}[]
+  /** Replies by what could be read from them. */
+  replies:{read:number;partial:number;unreadable:number;none:number;omitted:number}
+  world:{
+    scene:{date?:WorldSource<string>;time?:WorldSource<string>;location?:WorldSource<string>;present?:WorldSource<{person:string;note?:string}[]>}
+    people:{id:string;name:string;names:string[];known:('character'|'persona')[];shared?:true;first?:WorldSource<string>;last?:WorldSource<string>
+      seen?:WorldSource<{location?:string;note?:string}>;similar:string[]}[]
+    relations:{id:string;from:string;to:string;now:WorldSource<WorldRelationValue>;history:WorldSource<WorldRelationValue>[]
+      conflicts:{kind:'values'|'change';message:string;place:number;values:WorldRelationValue[]}[]}[]
+    limited?:true
+  }
+  against?:{branch:string;at:number;length:number};changes?:WorldChangeView[]
 }
 
 export const characterKind=z.enum(['character','world','ensemble','narrator'])

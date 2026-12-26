@@ -237,6 +237,12 @@ An empty root initializes schema version 6. Older versions are migrated in one t
 
 ## Test environment notes
 
+### Story world in the Inspector (experimental)
+
+Off by default. In Advanced mode, turn it on in **Settings → Workspace**; it then appears in the Inspector's overview, on Windows and Android. It shows the place, the people and the relationships that the World and Relationship trackers of a chat describe, with the message each came from, at any message, and what changed since another message or branch.
+
+It reads the replies again each time it is opened. It changes no prompt, makes no request and saves nothing. A chat whose preset has no such trackers shows only the names of its cards and personas. Messages you hid or removed do not count. Names that look alike are pointed out, never joined. Trackers can be wrong, and being listed in a scene does not prove that somebody is there.
+
 ### Shadow memory catalog (experimental)
 
 The opt-in catalog keeps references only, not transcripts. It keeps up to 32 branches, removing stale checkpoints first and then retaining the most recently verified branches (ties use ascending branch ID). When an inspection detects that a branch has lost its eligible character binding or no longer exists, it removes the old record from an existing catalog. Changing the selected configuration rechecks the scope; archiving a campaign does not delete its canonical history. Deleting a chat discards the whole derived catalog, which is built again when next used. A single branch cannot be deleted.

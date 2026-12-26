@@ -1,4 +1,5 @@
 import {MemoryShadow} from './MemoryShadow.tsx'
+import {WorldView} from './WorldView.tsx'
 import {useEffect,useState} from 'react'
 import type {AttemptInspection,Inspection,Review,Start,View} from '@tavern/contracts'
 import {BudgetDetails} from './BudgetDetails.tsx'
@@ -18,10 +19,10 @@ function requestPath(p:{protocol?:string|undefined;model:string;streaming:boolea
   return '/chat/completions'
 }
 
-export default function InspectorPro({inspection,review,view,text,t,last,close,compile,activate,authorize,busy,locked,problem,initialAttempt,memoryShadow,memoryCatalog}:{
+export default function InspectorPro({inspection,review,view,text,t,last,close,compile,activate,authorize,busy,locked,problem,initialAttempt,memoryShadow,memoryCatalog,worldShadow}:{
   inspection:Inspection;review:Review|undefined;view:View;text:string;t:Translator;last:boolean;close:()=>void;
   compile:(mode:Start['mode'])=>void;activate:(mode:Start['mode'])=>void;authorize:()=>void;busy:boolean;locked:boolean;problem:string;
-  initialAttempt?:AttemptInspection|undefined;memoryShadow?:boolean;memoryCatalog?:boolean
+  initialAttempt?:AttemptInspection|undefined;memoryShadow?:boolean;memoryCatalog?:boolean;worldShadow?:boolean
 }){
   const [full,setFull]=useState(false),[search,setSearch]=useState(''),[status,setStatus]=useState('')
   const [section,setSection]=useState(initialAttempt?'history':'overview')
@@ -144,6 +145,7 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
           <dl className="inspectFacts">{stats.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           {current.runtimeLore&&<RuntimeReport runtime={current.runtimeLore} t={t}/>}
           {current.manualMemory&&<MemoryProvenance memory={current.manualMemory} t={t}/>}
+          {worldShadow&&!review&&!retained&&<WorldView key={'world'+JSON.stringify(view.guard)} view={view} t={t}/>}
           {memoryShadow&&!review&&!retained&&<MemoryShadow key={JSON.stringify([view.guard,view.session?.configuration.id])} view={view} t={t} catalog={memoryCatalog===true}/>}
           <Fingerprint label="SHA-256" value={current.digest} t={t} copy={copy}/>
           {historical?<p>{t('This is retained application evidence. Check attempt history for recorded transport or usage.',

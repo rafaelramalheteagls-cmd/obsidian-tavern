@@ -1,4 +1,6 @@
 import { ensure, snapshot, type Snapshot } from '@tavern/core'
+export * from './claims.ts'
+export * from './world.ts'
 
 // The native fixture recognizes a single, explicit action notation. No prose inference.
 export function reduceTurn(base: Snapshot, revision: string, role: string, text: string, recognizeFixtureAction=true) {

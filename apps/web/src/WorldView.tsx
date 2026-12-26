@@ -1,0 +1,86 @@
+import {useEffect,useRef,useState} from 'react'
+import type {View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
+import {api} from './api.ts'
+import type {Translator} from './workspace.tsx'
+
+type Ready=Extract<WorldShadowReport,{status:'ready'}>
+/** The world as the trackers of this chat tell it, at any message, with the message each value came from. */
+export function WorldView({view,t}:{view:View;t:Translator}){
+  const [report,setReport]=useState<Ready>(),[problem,setProblem]=useState<'stale'|'failed'>(),[busy,setBusy]=useState(false)
+  const [at,setAt]=useState(''),[compare,setCompare]=useState(false),[otherBranch,setOtherBranch]=useState(view.guard.branch),[otherAt,setOtherAt]=useState('')
+  const pending=useRef<AbortController>(null)
+  useEffect(()=>()=>pending.current?.abort(),[])
+  async function load(){
+    pending.current?.abort()
+    const request=new AbortController()
+    pending.current=request
+    setBusy(true);setProblem(undefined)
+    const place=(value:string)=>value.trim()===''?{}:{at:Math.max(0,Math.floor(Number(value))||0)}
+    try{
+      const result=await api<WorldShadowReport>('inspect/world',{branch:view.guard.branch,...place(at),
+        ...(compare?{against:{branch:otherBranch,...place(otherAt)}}:{})},request.signal)
+      if(request.signal.aborted)return
+      // The screen may be older than the chat.
+      const current=result.status==='ready'&&result.guard.head===view.guard.head&&result.guard.epoch===view.guard.epoch
+      setReport(current?result:undefined)
+      if(!current)setProblem('stale')
+    }catch{if(!request.signal.aborted){setReport(undefined);setProblem('failed')}}
+    finally{if(!request.signal.aborted)setBusy(false)}
+  }
+  return <details className="budgetDetails worldView" onToggle={event=>{if(event.target===event.currentTarget&&event.currentTarget.open&&!report&&!busy)void load()}}>
+    <summary>{t('Story world (experimental)','Mundo da história (experimental)')}</summary>
+    <p>{t('What the trackers in the replies say. They can be wrong. Nothing here goes into a prompt or is saved.',
+      'O que os trackers das respostas dizem. Eles podem errar. Nada daqui vai para o prompt nem é salvo.')}</p>
+    <form className="compileOperation" onSubmit={event=>{event.preventDefault();void load()}}>
+      <label>{t('After message (empty: the last)','Depois da mensagem (vazio: a última)')} <input type="number" inputMode="numeric" min={0} max={report?.length} value={at} onChange={e=>setAt(e.currentTarget.value)}/></label>
+      <label className="fieldToggle"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.currentTarget.checked)}/>{t('Compare with an earlier point or another branch','Comparar com um ponto anterior ou outra ramificação')}</label>
+      {compare&&<>
+        <label>{t('Branch','Ramificação')} <select value={otherBranch} onChange={e=>setOtherBranch(e.currentTarget.value)}>
+          {(report?.branches??[{id:view.guard.branch,name:t('This branch','Esta ramificação')}]).map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+        <label>{t('After its message (empty: the last)','Depois da mensagem dela (vazio: a última)')} <input type="number" inputMode="numeric" min={0} value={otherAt} onChange={e=>setOtherAt(e.currentTarget.value)}/></label>
+      </>}
+      <button className="outline" type="submit" disabled={busy}>{busy?t('Reading…','Lendo…'):t('Show','Mostrar')}</button>
+    </form>
+    {problem&&<p role="alert">{problem==='stale'?t('The chat changed. Close the Inspector and open it again.','A conversa mudou. Feche o Inspector e abra de novo.'):
+      t('The world could not be read.','Não foi possível ler o mundo.')}</p>}
+    {report&&<World report={report} t={t}/>}
+  </details>
+}
+
+function World({report,t}:{report:Ready;t:Translator}){
+  const {world,replies,changes,against}=report,{scene}=world
+  const names=new Map(world.people.map(person=>[person.id,person.name])),name=(id:string)=>names.get(id)??id
+  const from=(source:WorldSource<unknown>)=><small> · {t('message','mensagem')} {source.place}{source.edited?' · '+t('edited by you','editada por você'):''}</small>
+  const score=({affinity,trust,bond}:WorldRelationValue)=>[affinity===undefined?'':t('affinity','afinidade')+' '+affinity,trust===undefined?'':t('trust','confiança')+' '+trust,bond??''].filter(Boolean).join(' · ')||t('not stated','não informado')
+  const readable=replies.read+replies.partial,total=readable+replies.none+replies.unreadable
+  const labels={date:t('Date','Data'),time:t('Time','Hora'),location:t('Place','Lugar')}
+  const change=(row:WorldChangeView)=>row.kind==='relation'?`${row.from} → ${row.to}: ${row.before?score(row.before):t('none','nenhum')} → ${row.after?score(row.after):t('none','nenhum')}`:
+    'person' in row?{arrived:t('Now listed in the scene: ','Agora na cena: '),left:t('No longer listed in the scene: ','Não está mais na cena: '),
+      met:t('First mentioned since: ','Citado pela primeira vez: '),unmet:t('Not mentioned here: ','Não citado aqui: ')}[row.kind]+row.person:
+    `${labels[row.kind]}: ${row.before??t('not stated','não informado')} → ${row.after??t('not stated','não informado')}`
+  const conflicts=world.relations.flatMap(row=>row.conflicts.map(item=>({...item,pair:name(row.from)+' → '+name(row.to)})))
+  return <div aria-live="polite">
+    <p role="status">{t(`After message ${report.at} of ${report.length}. Trackers read in ${readable} of ${total} replies.`,`Depois da mensagem ${report.at} de ${report.length}. Trackers lidos em ${readable} de ${total} respostas.`)}
+      {replies.partial+replies.unreadable>0&&' '+t(`${replies.partial+replies.unreadable} had damaged blocks, which were left out.`,`${replies.partial+replies.unreadable} ${replies.partial+replies.unreadable===1?'tinha':'tinham'} blocos danificados, que ficaram de fora.`)}
+      {replies.omitted>0&&' '+t(`${replies.omitted} hidden or removed by you do not count.`,`${replies.omitted} ocultadas ou removidas por você não contam.`)}</p>
+    {!readable&&<p>{t('No reply up to here has the World or Relationship trackers. They come from the preset of the chat.','Nenhuma resposta até aqui tem os trackers de Mundo ou Relacionamentos. Eles vêm do preset da conversa.')}</p>}
+    {changes&&against&&<section><h4>{against.branch===report.guard.branch?t(`Changes since message ${against.at}`,`Mudanças desde a mensagem ${against.at}`):
+        t(`Differences from the other branch after its message ${against.at}`,`Diferenças da outra ramificação depois da mensagem ${against.at}`)}</h4>
+      {changes.length?<ul>{changes.map((row,index)=><li key={index}>{change(row)}</li>)}</ul>:<p>{t('Nothing changed.','Nada mudou.')}</p>}</section>}
+    {(scene.location||scene.time||scene.date||scene.present)&&<section><h4>{t('Scene','Cena')}</h4><ul>
+      {(['location','date','time'] as const).map(kind=>scene[kind]&&<li key={kind}>{labels[kind]}: <strong>{scene[kind].value}</strong>{from(scene[kind])}</li>)}
+      {scene.present&&<li>{t('Listed as present','Listados como presentes')}: <strong>{scene.present.value.map(row=>name(row.person)+(row.note?` (${row.note})`:'')).join('; ')||t('nobody','ninguém')}</strong>{from(scene.present)}</li>}
+    </ul></section>}
+    {!!conflicts.length&&<section><h4>{t('Does not add up','Não bate')}</h4><ul>{conflicts.slice(-20).map((row,index)=><li key={index}><strong>{row.pair}</strong>: {row.kind==='values'?
+      t('one reply gave two values','uma resposta deu dois valores'):t('the change it wrote does not lead to its number','a mudança escrita não leva ao número')} ({row.values.map(score).join(' / ')}) · {t('message','mensagem')} {row.place}</li>)}</ul></section>}
+    {!!world.relations.length&&<section><h4>{t('Relationships','Relacionamentos')}</h4><ul>{world.relations.map(row=><li key={row.id}><strong>{name(row.from)} → {name(row.to)}</strong>: {score(row.now.value)}{from(row.now)}
+      {row.history.length>1&&<details><summary>{t(`${row.history.length} values`,`${row.history.length} valores`)}</summary><ul>{row.history.slice(-50).map((item,index)=><li key={index}>{score(item.value)}{item.value.reason?' · '+item.value.reason:''}{from(item)}</li>)}</ul></details>}</li>)}</ul></section>}
+    {!!world.people.length&&<section><h4>{t('People','Pessoas')}</h4><ul>{world.people.map(person=><li key={person.id}><strong>{person.names.join(' / ')}</strong>
+      {person.known.map(kind=>' · '+(kind==='persona'?t('persona','persona'):t('character card','ficha de personagem')))}
+      {person.shared&&' · '+t('more than one card or persona has this name','mais de uma ficha ou persona tem este nome')}
+      {person.seen&&<> · {t('last scene:','última cena:')} {person.seen.value.location??t('a place not stated','lugar não informado')}{person.seen.value.note?` (${person.seen.value.note})`:''}{from(person.seen)}</>}
+      {!person.first&&' · '+t('not in any tracker yet','ainda em nenhum tracker')}
+      {!!person.similar.length&&<> · {t('may be the same as','pode ser a mesma pessoa que')} {person.similar.map(name).join(', ')}</>}</li>)}</ul></section>}
+    {world.limited&&<p>{t('This chat names more people or pairs than this list can hold. The rest is not shown.','Esta conversa cita mais pessoas ou pares do que cabem nesta lista. O restante não aparece.')}</p>}
+  </div>
+}
