@@ -1,4 +1,4 @@
-import {characterAssetId,id,playCharacter,playGroup} from '@tavern/contracts'
+import {characterAssetId,characterGallery,id,playCharacter,playGroup} from '@tavern/contracts'
 import {ensure} from '@tavern/core'
 import {BinaryReply,Routes,bytes,type Session} from './host-routes.ts'
 import type {CardTransfer} from './card-transfer.ts'
@@ -23,6 +23,11 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
     .get('/characters/:id',req=>library.editor(id.parse(req.params.id),revision(req.query)))
     .post('/characters',{bodyLimit:3*1024*1024},req=>library.save(req.body))
     .post('/characters/selection',req=>library.select(req.body))
+    .post('/characters/gallery',req=>{
+      const {image,operation}=characterGallery.parse(req.body),result=library.gallery(req.body)
+      if(operation==='remove'&&assets.has(image))try{assets.remove(image,usedAsset)}catch{/* Still used, or left on disk. */}
+      return result
+    })
     .post('/characters/collections',req=>library.collection(req.body))
     .post('/characters/play-group',req=>{
       const command=playGroup.parse(req.body)

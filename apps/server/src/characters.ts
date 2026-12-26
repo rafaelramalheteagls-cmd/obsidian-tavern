@@ -1,5 +1,5 @@
 import {randomUUID,byteLength} from './web.ts'
-import {characterRecordLimit,characterSelection,saveCharacter,saveCollection,type CharacterCard,type CharacterEditor,type CharacterLibrary} from '@tavern/contracts'
+import {characterGallery,characterRecordLimit,characterSelection,galleryLimit,saveCharacter,saveCollection,type CharacterCard,type CharacterEditor,type CharacterLibrary} from '@tavern/contracts'
 import {ensure,type CardSource,type Character,type CharacterFields,type CharacterRepository,type CharacterRevision,type LibraryState,
   type LorebookRepository,type LorebookState,type Repository} from '@tavern/core'
 
@@ -76,6 +76,26 @@ export class CharacterLibraryService {
       created:this.now(),fields,...(metadata?{source:metadata}:{}),
       ...(prior?.lorebooks===undefined?{}:{lorebooks:prior.lorebooks})}
     character.revision=id
+    // A picture of the gallery that becomes the photo trades places with the one before.
+    const old=prior?.fields.avatar
+    if(fields.avatar&&fields.avatar!==old&&character.gallery?.includes(fields.avatar))
+      character.gallery=[...new Set(character.gallery.map(image=>image===fields.avatar?old:image).filter(image=>!!image))] as string[]
+  }
+  /** Pictures change nothing in the text, so only a new photo makes a revision. */
+  gallery(input:unknown){
+    const {id,operation,image}=characterGallery.parse(input)
+    this.repo.writeLibrary(state=>{
+      const character=this.require(state,id),images=character.gallery??[],fields=state.characterRevisions[character.revision]!.fields
+      if(operation==='remove'){character.gallery=images.filter(other=>other!==image);return}
+      ensure(this.assetExists(image),'unknown-asset')
+      if(fields.avatar===image)return
+      if(!images.includes(image)){
+        ensure(images.length<galleryLimit,'gallery-full')
+        character.gallery=[...images,image]
+      }
+      if(operation==='photo')this.revise(state,character,{...fields,avatar:image})
+    })
+    return this.editor(id)
   }
   // link runs in the same commit as the new revision, so a failed lorebook write leaves no character change.
   save(input:unknown,source?:CardSource,link?:(lorebooks:LorebookState,revision:CharacterRevision)=>void){
@@ -160,6 +180,8 @@ export class CharacterLibraryService {
     return state.characterRevisions[character.revision]!
   }
   usesAsset(id:string){
-    return Object.values(this.repo.readLibrary().characterRevisions).some(({fields})=>fields.avatar===id||fields.cover===id)
+    const state=this.repo.readLibrary()
+    return Object.values(state.characterRevisions).some(({fields})=>fields.avatar===id||fields.cover===id)||
+      Object.values(state.characters).some(character=>!character.deleted&&character.gallery?.includes(id))
   }
 }

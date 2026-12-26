@@ -24,7 +24,10 @@ type Look=Pick<WorkspacePreferences,'backdrop'>|null|undefined
 export function referencedAssets(repo:Repository,look?:Look){
   const ids=new Set<string>()
   const add=(id:unknown)=>{if(typeof id==='string'&&/^[a-f0-9]{64}$/.test(id))ids.add(id)}
-  for(const {fields} of Object.values(repo.readLibrary?.().characterRevisions??{})){add(fields.avatar);add(fields.cover)}
+  const library=repo.readLibrary?.()
+  for(const {fields} of Object.values(library?.characterRevisions??{})){add(fields.avatar);add(fields.cover)}
+  // A deleted character may stay for its chats, but nothing can open its gallery.
+  for(const character of Object.values(library?.characters??{}))if(!character.deleted)character.gallery?.forEach(add)
   for(const {fields} of Object.values(repo.readPersonas?.().personaRevisions??{}))add(fields.avatar)
   const state=repo.read()
   for(const campaign of Object.values(state.campaigns))add(campaign.cover)

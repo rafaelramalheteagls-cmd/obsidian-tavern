@@ -49,7 +49,7 @@ O item 9 não existe como botão próprio no SillyTavern básico; foi sugerido a
 
 ### Grupo 3 — Ambiente
 
-**Situação: os itens 13 e 14 foram feitos.** Faltam 15, 16 e 17.
+**Situação: os itens 13, 14 e 17 foram feitos.** Faltam 15 e 16.
 
 | # | Facilidade | Como ficaria | Tamanho |
 | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ Legenda: ✅ temos · 🟡 em parte · ❌ falta
 | Total de tokens da ficha | 🟡 por campo, no editor | Sim, pequeno: total e aviso de ficha muito grande |
 | Baixar por link | ❌ | Item 22 |
 | Abrir a origem da ficha no site | ❌ | Não |
-| Galeria de imagens | ❌ | Item 17 |
+| Galeria de imagens | ✅ | Item 17, feito |
 | Modo sem spoilers | ❌ | Sim, pequeno: esconder a ficha até a pessoa pedir |
 | Cenário próprio da conversa | ✅ | Item 11, feito |
 | Fichas CHARX | ❌ | Já está no roadmap |
@@ -215,7 +215,7 @@ Legenda: ✅ temos · 🟡 em parte · ❌ falta
 | Geração de imagem | ❌ | Item 20 |
 | Descrição de imagem | ❌ | Item 19 |
 | Expressões | ❌ | Item 21 |
-| Galeria | ❌ | Item 17 |
+| Galeria | ✅ | Item 17, feito |
 | Banco de documentos e busca por sentido | ❌ | Item 23 |
 | Extensões de terceiros | ❌ | Só isoladas e com permissão |
 
