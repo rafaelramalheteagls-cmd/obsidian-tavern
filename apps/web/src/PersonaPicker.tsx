@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import type {PersonaCard,PersonaLibrary,PersonaSpeaker} from '@tavern/contracts'
+import {personaTitle,type PersonaCard,type PersonaLibrary,type PersonaSpeaker} from '@tavern/contracts'
 import {api} from './api.ts'
 import {assetUrl} from './CharacterEditor.tsx'
 import {Icon} from './icons.tsx'
@@ -53,8 +53,8 @@ export function PersonaPicker({session,configuration,current,t,language,blocked,
     }finally{saving(false)}
   }
   const plain=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
-  const personas=library?.personas.filter(item=>!item.archived).sort((a,b)=>a.name.localeCompare(b.name,language))??[]
-  const shown=personas.filter(item=>plain(item.name).includes(plain(search.trim())))
+  const personas=library?.personas.filter(item=>!item.archived).sort((a,b)=>personaTitle(a).localeCompare(personaTitle(b),language))??[]
+  const shown=personas.filter(item=>plain(personaTitle(item)).includes(plain(search.trim())))
   return <Modal title={t('Who are you in this chat?','Quem é você nesta conversa?')} close={close} busy={busy} className="newChat">
     <p>{library&&!personas.length?t('You have no personas yet. A persona is your name and a short description the AI reads.',
       'Você ainda não tem personas. Uma persona é o seu nome e uma descrição curta que a IA lê.'):
@@ -65,8 +65,8 @@ export function PersonaPicker({session,configuration,current,t,language,blocked,
     {!library&&!error&&<p role="status">{t('Loading personas…','Carregando personas…')}</p>}
     {!!personas.length&&<ul className="newChatList personaChoices" aria-label={t('Personas','Personas')}>
       {shown.map(item=>{const using=item.id===current?.id;return <li key={item.id}>
-        <button type="button" aria-pressed={using} aria-label={item.name} disabled={busy||blocked} onClick={()=>using&&!newer(item)?close():void choose(item.id)}>
-          <PersonaFace persona={item}/><strong>{item.name}</strong>
+        <button type="button" aria-pressed={using} aria-label={personaTitle(item)} disabled={busy||blocked} onClick={()=>using&&!newer(item)?close():void choose(item.id)}>
+          <PersonaFace persona={item}/><strong>{item.name}{item.label&&<span className="personaLabel">{item.label}</span>}</strong>
           <small>{pending===item.id?t('Changing…','Trocando…'):newer(item)?t('In use, but edited since. Press to use the new version.','Em uso, mas editada depois. Toque para usar a versão nova.'):
             using?t('In use','Em uso'):item.description}</small>
         </button></li>})}

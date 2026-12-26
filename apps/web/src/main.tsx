@@ -1,7 +1,7 @@
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
-import {messageTextLimit} from '@tavern/contracts'
+import {messageTextLimit,personaTitle} from '@tavern/contracts'
 import {OmpStream,placeTranslation,translatableParts,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
@@ -940,7 +940,7 @@ function App(){
   const budgetLabel=budgetSummary?tr('Context estimate','Estimativa de contexto')+' · '+budgetUse+' · '+
     budgetSummary.output.toLocaleString(language)+' '+tr('output reserved','reservados para saída'):''
   const draftLabel=persona?tr('Draft as ','Rascunho como ')+persona.name:persona===null?tr('Draft a message','Rascunhar mensagem'):t.draft
-  const personaLabel=tr('Your persona','Sua persona')+': '+(persona?.name??tr('No persona','Sem persona'))
+  const personaLabel=tr('Your persona','Sua persona')+': '+(persona?personaTitle(persona):tr('No persona','Sem persona'))
   const personaBlocked=archived||generationLocked||viewStatus!=='ready'||!!review||!!view?.candidate
   const character=view?.character
   const speaker=character?.name??'Mira'

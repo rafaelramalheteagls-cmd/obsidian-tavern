@@ -228,6 +228,8 @@ Upload local PNG, JPEG or WebP still images up to 20 MiB and 8192 × 8192. The h
 
 ## Persona defaults and backup
 
+With several versions of the same persona, give each a **Second name** in its editor. It shows next to the name in every list, never reaches the AI and does not create a revision. Personas imported from SillyTavern start with the title they had there.
+
 Choose a global persona in **Personas**. The current revision is bound when you create a chat. Editing or clearing the default affects future chats. Archiving a persona clears its global assignment and preserves already bound chats. Restore brings the persona back to the library without selecting it again. Persona records and default selection are part of SQLite backups. Keep the shared local image folder with the database backup to restore avatars.
 
 

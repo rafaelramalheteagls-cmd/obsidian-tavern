@@ -6,7 +6,7 @@ import {decodeSillyTavernChat} from '@tavern/compatibility'
 import {ensureUnfiled,guardOf,unfiledCampaign} from '@tavern/core'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
 import {ompSource} from './omp-history.ts'
-import {manualMemoryAt,matches,nextConfiguration,pathTo,validAuthorNote,validManualMemoryText,type Branch} from '@tavern/core'
+import {manualMemoryAt,matches,nextConfiguration,pathTo,personaLabel,validAuthorNote,validManualMemoryText,type Branch} from '@tavern/core'
 
 export function manualMemoryView(state:State,config:SessionConfiguration|undefined,branch:Branch):ManualMemoryView|undefined{
   const entry=manualMemoryAt(state,config,branch.branch)
@@ -80,7 +80,8 @@ export class ChronicleService {
       personas:Object.values(people?.personas??{}).map(persona=>{
         const revisions=Object.values(people?.personaRevisions??{}).filter(revision=>revision.persona===persona.id)
           .sort((a,b)=>b.number-a.number).map(({id,number,fields})=>({id,number,name:fields.name}))
-        return {id:persona.id,name:revisions[0]!.name,archived:persona.archived,revisions}
+        const label=personaLabel(people!,persona)
+        return {id:persona.id,name:revisions[0]!.name,...(label?{label}:{}),archived:persona.archived,revisions}
       })
     }
   }

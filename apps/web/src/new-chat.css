@@ -20,3 +20,5 @@ dialog.newChat{width:min(560px,94vw)}
 .composerRow .personaButton{flex:none;min-width:44px;padding:4px;display:grid;place-items:center}
 .personaButton .newChatFace{width:30px;height:30px;font-size:14px}
 .personaButton .newChatFace svg{width:17px;height:17px}
+.personaLabel{color:var(--gold);font-size:13px;overflow-wrap:anywhere}
+strong>.personaLabel{display:block;font-weight:400}

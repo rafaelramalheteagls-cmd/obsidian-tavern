@@ -1,4 +1,4 @@
-import type {Catalog,View} from '@tavern/contracts'
+import {personaTitle,type Catalog,type View} from '@tavern/contracts'
 import type {EngineContext} from './EngineWorkspace.tsx'
 import type {Translator} from './workspace.tsx'
 import {campaignTitle} from './campaign-title.ts'
@@ -45,7 +45,7 @@ export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,in
       <div><dt>{tr('Preferred provider','Provedor preferido')}</dt><dd>{preferred?.name??(view.session.provider?tr('Unavailable','Indisponível'):tr('No preference','Sem preferência'))}
         {preferred&&preferred.id!==selectedProfile&&!archived&&<button className="outline usePreferred" disabled={preferredBlocked} onClick={()=>usePreferred(preferred.id)}>{tr('Use preferred profile','Usar perfil preferido')}</button>}</dd></div>
     </>}
-    {view.persona!==undefined&&<div><dt>{tr('Persona','Persona')}</dt><dd>{view.persona?.name??tr('No persona','Sem persona')}
+    {view.persona!==undefined&&<div><dt>{tr('Persona','Persona')}</dt><dd>{view.persona?personaTitle(view.persona):tr('No persona','Sem persona')}
       {view.persona&&<small>{tr('Pinned revision','Revisão fixada')} {view.persona.revision}</small>}
       {changePersona&&<button className="outline usePreferred" disabled={changePersona.blocked} onClick={changePersona.open}>{tr('Change persona','Trocar persona')}</button>}</dd></div>}
     {profile&&<div><dt>{tr('Provider profile','Perfil do provedor')}</dt><dd>{profile.name}<small>{profile.model}</small></dd></div>}
