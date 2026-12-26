@@ -116,13 +116,20 @@ export function plan(context:Context, contextLimit=8192,output=512,estimator=fal
   return original.dispatchEligible?original:result
 }
 
+/** Plans a prompt. The app's own trimming keeps the two latest exchanges, or only the last one when both do not fit. */
 function planWith(context:Context,contextLimit:number,output:number,estimator:TokenEstimator,settings?:PlanSettings,summary?:AutomaticMemoryInput) {
+  const result=planKeeping(context,contextLimit,output,estimator,settings,summary)
+  const trim=context.configuration?.model?.longCampaign,ledger='ledger' in result?result.ledger:undefined
+  if(!trim?.auto||trim.protect<2||!ledger?.historyTurns||!['context-overflow','input-ceiling-overflow'].includes(ledger.assessment?.blocker??''))return result
+  return planKeeping(context,contextLimit,output,estimator,settings,summary,1)
+}
+function planKeeping(context:Context,contextLimit:number,output:number,estimator:TokenEstimator,settings?:PlanSettings,summary?:AutomaticMemoryInput,protect?:number) {
   const longCampaign=context.configuration?.model?.longCampaign
   // The app's own default gives way to any policy that already says what to leave out.
   const ownPolicy=longCampaign?.auto&&settings?.budgetConfig&&settings.budgetConfig.policy.kind!=='strict'&&settings.effective?.sources.budget!=='session'
   if(longCampaign&&!ownPolicy&&!settings?.previewBudgetOverride){
     const base=settings??{contextLimit,output,estimator,generation:{}}
-    settings={...base,budgetConfig:{...(base.budgetConfig??strictBudget),policy:{kind:'history-priority',protect:longCampaign.protect,priorities:[]},longCampaign:true}}
+    settings={...base,budgetConfig:{...(base.budgetConfig??strictBudget),policy:{kind:'history-priority',protect:protect??longCampaign.protect,priorities:[]},longCampaign:true}}
   }
   if(context.configuration?.preset)return boundPlan(context,settings??{contextLimit,output,estimator,generation:{}},summary)
   const history=uncovered(context,context.history,summary)
