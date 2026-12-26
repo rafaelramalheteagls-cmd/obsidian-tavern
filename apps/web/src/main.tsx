@@ -1,4 +1,4 @@
-import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps } from 'react'
+import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
 import {messageTextLimit,personaTitle} from '@tavern/contracts'
@@ -28,6 +28,7 @@ import {TranslationNote,translateLabel,useMessageTranslations} from './translati
 import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
 import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
+import {CharacterSheet,type ChatCharacter} from './CharacterSheet.tsx'
 import {createExample} from './example.ts'
 import {markScriptedReplies,noConnection,scriptedReplies} from './platform.ts'
 import type {SearchDestination} from './LibrarySearch.tsx'
@@ -273,7 +274,8 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|null>(null)
+  const [sheet,setSheet]=useState<ChatCharacter>()
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
   const generationTitle=tr('Generation parameters','Parâmetros de geração')
   const selectingProfile=connectionSync==='selecting'
@@ -886,14 +888,23 @@ function App(){
   },[active,view])
   const translations=useMessageTranslations(view?.guard.branch,!prefs.translateTo||prefs.translateTo==='interface'?language:prefs.translateTo,view?.session?.openingText??view?.character?.firstMessage,tr)
   const canTranslate=remote&&!generationLocked
+  /** The card behind a reply: in a group, the member with that name. */
+  const cardOf=(name?:string):ChatCharacter|undefined=>{
+    if(view?.group)return view.group.members.flatMap(({character:id,revision,name:own})=>own===name?[{id,revision,name:own}]:[])[0]
+    const revision=view?.session?.configuration.characterRevision
+    return view?.character&&revision?{id:view.character.id,revision,name:view.character.name}:undefined
+  }
+  const face=(kind:string,content:ReactNode,card:ChatCharacter|undefined)=>card?
+    <button type="button" className={'avatar '+kind} title={tr('See card','Ver ficha')} aria-label={tr('Card of ','Ficha de ')+card.name}
+      onClick={()=>{setSheet(card);setDialog('character')}}>{content}</button>:<span className={'avatar '+kind}>{content}</span>
   const historyRows=useMemo(()=>{
     if(!view||route!=='chat')return null
     const choices=view.alternatives
     return view.history.map((m,i)=>{const translated=m.id===continuing&&run?undefined:translations.texts(m.id)
       const place=translated&&((text:string)=>placeTranslation(text,translatableParts(m.text,m.omp),translated))
       const look=displayRow(m.id);return <article className="row" key={m.id} data-message={m.id}>
-      <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
-        m.role==='user'||view.group&&m.speaker?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
+      {face(m.role,m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
+        m.role==='user'||view.group&&m.speaker?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>,m.role==='assistant'?cardOf(m.speaker?.name):undefined)}
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined} data-display-steady={m.omp?true:undefined}><MessageActions
         speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
         labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
@@ -1431,10 +1442,10 @@ function App(){
           <section className={'scene'+(showIntro?'':' compact')+(character?.cover?' covered':'')}>
             {character?.cover&&<img className="sceneCover" src={assetUrl(character.cover)} alt=""/>}
             <div>{!character&&!managedOpening&&<div className="eyebrow">{t.scene}</div>}
-            <h2>{view.group?view.group.members.map(member=>member.name).join(', '):managedOpening?(character?.name??(view.session&&campaignTitle(view.session.campaign,view.session.campaignTitle,tr))??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
+            <h2>{!view.group&&cardOf()?<button type="button" className="sceneName" title={tr('See card','Ver ficha')} onClick={()=>{setSheet(cardOf());setDialog('character')}}>{character?.name}</button>:view.group?view.group.members.map(member=>member.name).join(', '):managedOpening?(character?.name??(view.session&&campaignTitle(view.session.campaign,view.session.campaignTitle,tr))??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
           {view.openingIssue&&<p role="status">{tr('The projected opening exceeds 32,000 UTF-16 units. Its original text was kept.',
             'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}
-          {greeting&&!view.openingIssue&&<article className="row" data-message="opening"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:view.group&&openingSpeaker?[...openingSpeaker.name][0]:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
+          {greeting&&!view.openingIssue&&<article className="row" data-message="opening">{face('',openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:view.group&&openingSpeaker?[...openingSpeaker.name][0]:managedOpening?<Icon name="anchor"/>:portrait,cardOf(openingSpeaker?.name))}<div>
             <div className="messageHeader"><h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3>
               {remote&&greeting!==t.greet&&<div className="tools"><TranslateButton state={translations.state(null)} run={()=>translations.toggle(null)}
                 disabled={translations.state(null)==='idle'&&(!canTranslate||translations.busy)} label={translateLabel(translations.state(null),tr)}/></div>}</div>
@@ -1620,7 +1631,8 @@ function App(){
           defaultName={roleplayDefault?.name} clearDefault={()=>void saveRoleplayDefault(null)}
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
           usePreferred={id=>void selectConnection(id)} profile={profile}
-          changePersona={route==='chat'&&view.session?{blocked:personaBlocked,open:()=>setDialog('persona')}:undefined}/>}
+          changePersona={route==='chat'&&view.session?{blocked:personaBlocked,open:()=>setDialog('persona')}:undefined}
+          openCharacter={route==='chat'&&!view.group&&cardOf()?()=>{setSheet(cardOf());setDialog('character')}:undefined}/>}
       {route==='chat'&&<ChatExport key={view.guard.branch} t={tr} branch={view.guard.branch} title={current?.title??''} empty={!messages.length&&!view.character}/>}
       </>}
     </aside>
@@ -1642,6 +1654,10 @@ function App(){
       }}/>}
     {dialog==='persona'&&route==='chat'&&view?.session&&<PersonaPicker session={view.session.id} configuration={view.session.configuration.id} current={view.persona}
       t={tr} language={language} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close} manage={()=>{close();navigate('personas')}}
+      reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
+    {dialog==='character'&&sheet&&route==='chat'&&view?.session&&<CharacterSheet character={sheet} user={userName} session={view.session.id}
+      configuration={view.session.configuration.id} members={view.group?.members??[{revision:sheet.revision}]} t={tr} blocked={personaBlocked&&!memorySaving}
+      saving={markMemorySaving} close={close} edit={editor=>{close();if(navigate('characters'))setSearchTarget({route:'characters',editor})}}
       reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
     {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
       {edit.target!==tail?.id&&<p className="editNote">{tr('The chat goes on from this message in a new branch. The messages after it stay in the current one.',
