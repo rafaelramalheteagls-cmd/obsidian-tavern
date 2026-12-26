@@ -14,7 +14,8 @@ export class RegexConsent {
   private readonly decisions=new Map<string,Decision>()
   constructor(private readonly repo:Repository){}
 
-  resolve(id:string,state=this.repo.read()):RegexDisplayScope|null{
+  /** `kept` also accepts a revision the chat still uses after its preset was edited or put away. */
+  resolve(id:string,state=this.repo.read(),kept=false):RegexDisplayScope|null{
     const branch=Object.hasOwn(state.branches,id)&&state.branches[id]
     ensure(branch&&branch.branch===id,'unknown-branch')
     const session=state.sessions[branch.story]
@@ -24,7 +25,7 @@ export class RegexConsent {
     if(!pin||config.id!==session.configuration||config.session!==session.id)return null
     const library=this.repo.readPresets?.()
     const head=library?.presets[pin.preset]
-    if(!head||head.id!==pin.preset||head.archived||head.revision!==pin.revision||
+    if(!head||head.id!==pin.preset||!kept&&(head.archived||head.revision!==pin.revision)||
       !bindingMatches(pin,library?.presetRevisions[pin.revision]))return null
     return {session:session.id,configuration:config.id,guard:guardOf(branch),
       preset:pin.preset,revision:pin.revision,profile:'regex-display-v1'}

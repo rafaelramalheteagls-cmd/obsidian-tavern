@@ -189,7 +189,8 @@ test('automatic v3 binds canonical complete history, retains consent on append a
   const fresh=await localChange(await localInspect())
   engine.saveRegex({base,rows:[],remove:engine.inspectRegex(base).rules.map(rule=>rule.id)})
   await expect(run(fresh)).rejects.toThrow('stale')
-  expect((await localInspect()).scope).toBeNull()
+  // The chat keeps its revision; the decision for it does not survive the edit.
+  expect(await localInspect()).toMatchObject({granted:false,scope:{revision:base.revision}})
 })
 
 test('manual grants, delayed writes and pre-append grant requests cannot authorize automatic work',async()=>{
@@ -297,8 +298,11 @@ test('a preset allowed always covers its other chats, later revisions and a new 
   expect((await inspect(first)).version).toBe(on.version)
 
   const next=engine.saveRegex({base,remove:[],rows:engine.inspectRegex(base).rules.map(rule=>({id:rule.id}))})
-  // A chat keeps its pinned revision until the preset is chosen again there.
-  expect((await inspect(first)).scope).toBeNull()
+  // A chat keeps its pinned revision until the preset is chosen again there, and its look with it.
+  const kept=await inspect(first)
+  expect(kept).toMatchObject({granted:true,lasting:true,scope:{revision:base.revision}})
+  const at=app.view(branch).guard
+  expect(await first({action:'display',scope:kept.scope,expected:kept.version,guard:at,message:at.head})).toEqual({status:'ok',text:'star'})
   bind(branch,next.base)
   bind(other,next.base)
   expect(await inspect(start(),other)).toMatchObject({granted:true,lasting:true,scope:{revision:next.base.revision}})

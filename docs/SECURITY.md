@@ -55,7 +55,7 @@ Rules inside a character card are different, because choosing a character is not
 
 "Always allow" stores a decision in `display-permissions.json` in the data folder: the preset's ID, and for a card a hash of its prepared rules. The file holds nothing else. It is not in backups, exports, presets or cards, an unreadable file allows nothing, and restoring a backup clears it.
 
-- A preset permission covers its display rules, passive HTML and filtered CSS in every chat and revision of that preset, including later edits by the owner. An import creates a new preset ID, so it is never covered.
+- A preset permission covers its display rules, passive HTML and filtered CSS in every chat and revision of that preset, including later edits by the owner and the older revision a chat still uses after them. A decision for one chat ends when the preset is edited. An import creates a new preset ID, so it is never covered.
 - A card permission covers its rules for display and prompt, and HTML and CSS in those chats. A card whose rules differ, even as a new revision of the same character, asks again.
 - Execution keeps every check of the local protocol below: guard, version, pinned revision, eligibility, limits and the restricted worker. Only the source of the grant changes. A rollback, fork or restart takes a new version that starts allowed.
 - Tracker replies use the preset's own cards only when the whole reply can be drawn: an unknown block, unsafe markup or an exceeded limit leaves the native panels in place. The drawn cards stay in memory while the permission lasts, up to 64 replies, and are never stored.
