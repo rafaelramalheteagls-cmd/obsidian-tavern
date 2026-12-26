@@ -50,6 +50,13 @@ for(const [language,mobile,theme] of [['en',false,'classic'],['pt-BR',true,'midn
       await expect(image).toHaveCount(0)
 
       await look()
+      // Opening the picker and leaving it keeps the window; Escape closes it.
+      await dialog.locator('input[type=file]').dispatchEvent('cancel',{bubbles:true})
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await closeDetails(page,pt)
+      await look()
       await put('#ffffff','#e0402a')
       await expect(dialog.locator('.lookPreview img')).toBeVisible()
       await shot('window')
