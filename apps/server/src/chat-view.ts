@@ -31,7 +31,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
   const group=members?{members,waiting:waitingMembers(state,v.guard.head,v.configuration!.group!,app.characterOf())}:undefined
   const names=identityNames(v,project('guide'))
   const opening=projectOpening(v,names)
-  const character=version?{name:version.fields.name,firstMessage:opening??'',
+  const character=version?{id:version.character,name:version.fields.name,firstMessage:opening??'',
     avatar:version.fields.avatar,cover:version.fields.cover,revision:version.number}:undefined
   const people=v.persona?repo.readPersonas?.():undefined,played=v.persona&&people?.personas[v.persona.revision.persona]
   const label=played&&personaLabel(people!,played)

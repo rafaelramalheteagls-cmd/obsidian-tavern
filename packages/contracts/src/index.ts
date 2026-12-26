@@ -328,7 +328,7 @@ export type CharacterCard={
 }
 export type CharacterLibrary={characters:CharacterCard[];collections:{id:string;name:string}[]}
 export type CharacterEditor={character:CharacterCard;revision:CharacterRevision;history:{id:string;number:number;created:number}[]}
-export type CharacterSpeaker={name:string;firstMessage:string;revision:number;avatar:string|null;cover:string|null}
+export type CharacterSpeaker={id:string;name:string;firstMessage:string;revision:number;avatar:string|null;cover:string|null}
 
 
 export const personaDescriptionLimit=32_768

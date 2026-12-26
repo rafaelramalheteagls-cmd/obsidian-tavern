@@ -17,11 +17,11 @@ export function EngineDetails({context,tr}:{context:EngineContext|undefined;tr:T
 type Profile=Catalog['profiles'][number]
 
 export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,index,generationLabel,archived,locked,
-  useForNewChats,defaultName,clearDefault,preferred,selectedProfile,preferredBlocked,usePreferred,profile,changePersona}:{
+  useForNewChats,defaultName,clearDefault,preferred,selectedProfile,preferredBlocked,usePreferred,profile,changePersona,openCharacter}:{
   tr:Translator;view:View;chronicle:string|undefined;branch:string|undefined;messageCount:number;choices:readonly string[];index:number
   generationLabel:string;archived:boolean;locked:boolean;useForNewChats:()=>void;defaultName:string|undefined;clearDefault:()=>void
   preferred:Profile|undefined;selectedProfile:string;preferredBlocked:boolean;usePreferred:(id:string)=>void;profile:Profile|undefined
-  changePersona:{blocked:boolean;open:()=>void}|undefined
+  changePersona:{blocked:boolean;open:()=>void}|undefined;openCharacter:(()=>void)|undefined
 }){
   return <dl>
     <div><dt>{tr('Chat','Conversa')}</dt><dd>{chronicle}</dd></div>
@@ -45,6 +45,8 @@ export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,in
       <div><dt>{tr('Preferred provider','Provedor preferido')}</dt><dd>{preferred?.name??(view.session.provider?tr('Unavailable','Indisponível'):tr('No preference','Sem preferência'))}
         {preferred&&preferred.id!==selectedProfile&&!archived&&<button className="outline usePreferred" disabled={preferredBlocked} onClick={()=>usePreferred(preferred.id)}>{tr('Use preferred profile','Usar perfil preferido')}</button>}</dd></div>
     </>}
+    {view.character&&openCharacter&&<div><dt>{tr('Character','Personagem')}</dt><dd>{view.character.name}
+      <button className="outline usePreferred" onClick={openCharacter}>{tr('See card','Ver ficha')}</button></dd></div>}
     {view.persona!==undefined&&<div><dt>{tr('Persona','Persona')}</dt><dd>{view.persona?personaTitle(view.persona):tr('No persona','Sem persona')}
       {view.persona&&<small>{tr('Pinned revision','Revisão fixada')} {view.persona.revision}</small>}
       {changePersona&&<button className="outline usePreferred" disabled={changePersona.blocked} onClick={changePersona.open}>{tr('Change persona','Trocar persona')}</button>}</dd></div>}
