@@ -1624,7 +1624,8 @@ function App(){
             }}
             onCompositionStart={()=>composition(true)} onCompositionEnd={()=>composition(false)}
             onBlur={()=>composition(false)} onKeyDown={e=>{
-              if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
+              // The keyboard of a phone has no Shift+Enter, so its Enter adds a line and the button sends.
+              if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing&&(e.ctrlKey||e.metaKey||!matchMedia('(pointer: coarse)').matches)){e.preventDefault();void send()}
             }}/>
           <div className="composerRow">
             {view.session&&<button type="button" className="personaButton" disabled={personaBlocked} title={personaLabel} aria-label={personaLabel} aria-haspopup="dialog"
@@ -1645,7 +1646,7 @@ function App(){
                 sendBlocked&&!unconnected} onClick={()=>void send()}>{!live&&supervised?tr('Review prompt','Revisar prompt'):<span className="actionLabel">{t.send}</span>}<Icon name="send"/></button>}
           </div>
         </div>
-        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:offlineName}</span><span id="composer-shortcuts">{!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
+        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:offlineName}</span><span id="composer-shortcuts">{matchMedia('(pointer: coarse)').matches?tr('Enter for a new line · the arrow sends','Enter para nova linha · a seta envia'):!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
       </footer>
     </main>}
     </div>
