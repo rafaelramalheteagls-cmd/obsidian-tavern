@@ -1,6 +1,6 @@
 import {randomUUID} from './web.ts'
 import {experimentalDisplay,type ExperimentalDecision,type ExperimentalResult} from '@tavern/contracts'
-import {ensure,matches,pathTo,type Guard,type State,type Revision,type Repository} from '@tavern/core'
+import {ensure,matches,pathTo,storyState,type Guard,type State,type Revision,type Repository} from '@tavern/core'
 import {RegexConsent} from './regex-consent.ts'
 import {cardRegex,withCardRegex} from './card-regex.ts'
 import {DisplayPermissions} from './display-permissions.ts'
@@ -56,7 +56,7 @@ export class LocalDisplay {
   }
   private resolve(branch:string){
     const prior=this.decisions.get(branch)
-    const state=this.repo.read()
+    const state=storyState(this.repo,branch)
     const pin=this.pins.resolve(branch,state,true)
     // A decision for one chat ends when its preset is edited; a lasting one covers every revision.
     const latest=!!this.pins.resolve(branch,state)
@@ -103,7 +103,7 @@ export class LocalDisplay {
       if(command.action==='display'){
         const {guard,message}=command
         ensure(decision.granted&&matches(guard,decision.guard),'stale')
-        const state=this.repo.read()
+        const state=storyState(this.repo,branch)
         const path=pathTo(state,guard.head)
         const index=path.findIndex(r=>r.id===message)
         const source=path[index]

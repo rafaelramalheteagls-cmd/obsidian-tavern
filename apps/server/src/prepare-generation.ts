@@ -25,7 +25,7 @@ export async function primeGeneration(sandbox:RegexSandbox,app:Narrative,...inpu
 export function prepareGeneration(app:Narrative,owner:string,command:Start,settings:PlanSettings,
   profile?:string,resume?:string){
   const repo=app.repo
-  const snapshot=repo.read()
+  const snapshot=app.story(command.guard.branch,['op-'+command.key])
   ensure(!Object.hasOwn(snapshot.receipts,'op-'+command.key),'stale')
   const draft=new Narrative({
     read:()=>snapshot,write:mutate=>mutate(snapshot),
