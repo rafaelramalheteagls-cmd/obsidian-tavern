@@ -3,9 +3,9 @@ import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,t
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
 import {factsForReply,findPassages} from '@tavern/memory-engine'
-import { automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import { automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,guidanceId,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,uncovered,modelArtifact,type PlanSettings} from './bound-planner.ts'
-import {projectNote} from './author-note.ts'
+import {projectGuidance,projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
@@ -213,6 +213,8 @@ function planKeeping(context:Context,contextLimit:number,output:number,estimator
   const note=projectNote(context,names)
   if(note)modules.push({id:authorNoteId,template:'',narrative:note.message.content,role:note.message.role,
     place:'depth',depth:note.depth,required:true,component:'note'})
+  const guidance=projectGuidance(context,names)
+  if(guidance)modules.push({id:guidanceId,template:'',narrative:guidance.content,role:guidance.role,place:'depth',depth:0,required:true,component:'guidance'})
   for (const entry of lore) {
     values.lore = entry.text
     modules.push({id:'lore/'+entry.id,template:'{{lore}}',role:'system',place:'before',priority:40,enabled:entry.reason==='included'})
@@ -251,7 +253,7 @@ function planKeeping(context:Context,contextLimit:number,output:number,estimator
     const units:BudgetUnit[]=result.trace.filter(row=>row.position!==null).sort((a,b)=>a.position!-b.position!).map(row=>{
       const id=row.id
       if(id==='locked-prefix')return {id,category:'history',locked:true}
-      if(id===authorNoteId)return {id,category:'modules'}
+      if(id===authorNoteId||id===guidanceId)return {id,category:'modules'}
       if(id==='identity')return {id,category:'character'}
       if(id==='world'||id===manualMemoryId||id===automaticMemoryId||id===factsId||id===passagesId||id.startsWith('memory/'))return {id,category:'state'}
       if(id.startsWith('lore/'))return {id,category:'lorebook',optional:'lorebook'}

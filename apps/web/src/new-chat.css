@@ -55,3 +55,27 @@ dialog.characterSheet{padding:0;overflow:hidden}
 .greetingList li{padding:12px;border:1px solid var(--edge);border-radius:12px;background:#191a20}
 .greetingList p{margin:0 0 10px;max-height:9.6em;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;scrollbar-width:thin}
 .greetingList button{display:block;min-height:44px;text-align:center;color:var(--gold)}
+.personaLink{display:grid;gap:4px;margin:4px 0 12px}
+.personaLink .fieldToggle{min-height:44px;overflow-wrap:anywhere}
+.personaLink small{color:var(--muted)}
+/* Marks and saved texts above the message field. */
+.writingBar{display:flex;gap:6px;margin-bottom:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.writingBar button{flex:none;display:flex;align-items:center;gap:6px;max-width:230px;min-height:34px;padding:5px 11px;border:1px solid var(--edge);border-radius:17px;background:#191a20;color:var(--muted);font-size:13px;white-space:nowrap}
+.writingBar button:hover:not(:disabled),.writingBar button:focus-visible{border-color:var(--gold);color:#f3e6da}
+.writingBar .quickReply{color:#ded6de}
+.writingBar svg{width:14px;height:14px;flex:none}
+.guideText{width:100%;min-height:92px;padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:#191a20;resize:vertical}
+.guideIdeas{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.guideIdeas button{min-height:36px;padding:6px 12px;border:1px solid var(--edge);border-radius:18px;background:#191a20;font-size:13px;text-align:left}
+.quickReplyList{list-style:none;margin:12px 0;padding:2px;display:grid;gap:12px;max-height:min(52vh,480px);overflow-y:auto;scrollbar-width:thin}
+.quickReplyList li{display:grid;gap:8px;padding:12px;border:1px solid var(--edge);border-radius:12px;background:#191a20}
+.quickReplyList label:not(.fieldToggle){display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.quickReplyList :is(input:not([type=checkbox]),textarea){width:100%;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--edge);border-radius:9px;background:#14151a;color:#e9e5e1;resize:vertical}
+.quickReplyActions{display:flex;flex-wrap:wrap;gap:8px}
+.quickReplyActions button{min-height:40px;padding:8px 13px;font-size:13px}
+@media(max-width:760px){
+  .writingBar button,.guideIdeas button,.quickReplyActions button{min-height:44px}
+  .writingBar{margin-bottom:4px}
+  /* Without saved texts, the marks only take space while something is being written. */
+  .writingBar[data-idle]:not(:focus-within){display:none}
+}

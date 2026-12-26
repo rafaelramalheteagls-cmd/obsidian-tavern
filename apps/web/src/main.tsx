@@ -1,7 +1,7 @@
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
-import {messageTextLimit,personaTitle} from '@tavern/contracts'
+import {messageTextLimit,personaTitle,projectNames} from '@tavern/contracts'
 import {OmpStream,placeTranslation,translatableParts,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
@@ -29,6 +29,8 @@ import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
 import {ChatList,RenameChat,messageTime} from './ChatList.tsx'
 import {flushDrafts,readDraft,saveDraft} from './drafts.ts'
+import {GuideReply} from './GuideReply.tsx'
+import {QuickReplies,WritingBar} from './WritingBar.tsx'
 import {useSwipes} from './swipes.ts'
 import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
 import {CharacterSheet,type ChatCharacter} from './CharacterSheet.tsx'
@@ -277,7 +279,7 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|'guide'|'quickReplies'|null>(null)
   const [renaming,setRenaming]=useState<ChatItem>()
   const [sheet,setSheet]=useState<ChatCharacter>()
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
@@ -716,7 +718,7 @@ function App(){
       await refresh(view.guard.branch)
     }catch(e){report(e)}finally{setReviewing(false)}
   }
-  async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true,turn?:GroupTurn){
+  async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true,turn?:GroupTurn,guidance?:string){
     if(!view||missingModel||view.presetStatus?.available===false||generationLocked||sync.current!=='ready'||presetWorkNow.current!=='idle'||controller.current||
       (mode==='normal'&&!body.trim()&&!retryTurn&&!approved&&!turn))return
     // The text stays in the box; the button above it is the next step.
@@ -749,7 +751,7 @@ function App(){
     let draft=''
     let structured:{parser:OmpStream;contract:OmpContract;prefix:string}|undefined
     try {
-      const command={key:token,guard:view.guard,mode,text:sent,configuration,...(retryTurn?{retryTurn}:{}),...(turn?{speaker:turn.speaker}:{}),
+      const command={key:token,guard:view.guard,mode,text:sent,configuration,...(retryTurn?{retryTurn}:{}),...(turn?{speaker:turn.speaker}:{}),...(guidance?{guidance}:{}),
         ...(checked?{inspectionDigest:checked.digest}:{}),...(completeTrackers?{completeTrackers}:{})}
       await stream(approved?{key:token,revision:approved.revision}:live?{version:live.version,profileId:live.profileId,command,resume,exposedReasoning}:command,item=>{
         if(item.type==='exposed'){if(exposedReasoning)setExposed(prev=>prev+item.text);return}
@@ -916,6 +918,9 @@ function App(){
     if(next)void action('select',next)
     else if(step>0)setMessage(tr('This is the newest version. Alternative or Regenerate asks for another one.','Esta é a versão mais nova. Alternativa ou Regenerar pede outra.'))
   })
+  /** The last request, offered again while the same turn is being rewritten. */
+  const asked=useRef<{turn:string;text:string}>(undefined)
+  const guideTurn=(view?.guard.branch??'')+' '+(view?.history.at(-2)?.id??'')
   const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
   const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
   const displayReady=route==='chat'&&viewStatus==='ready'&&!generationLocked&&!blocked
@@ -993,6 +998,8 @@ function App(){
           <button aria-label={t.next} disabled={generationLocked||index===choices.length-1} onClick={()=>void messageOperations.current.action('select',choices[index+1]!)}><Icon name="right"/></button>
         </div>}
         <button title={messageActionReason??regenerateDenied??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!canRegenerate} onClick={()=>void messageOperations.current.send('regenerate')}><Icon name="refresh"/><span className="actionLabel">{tr('Regenerate','Regenerar')}</span></button>
+        <button title={messageActionReason??regenerateDenied??tr('Regenerate with a request','Regenerar com um pedido')} aria-label={tr('Regenerate with a request','Regenerar com um pedido')} aria-haspopup="dialog"
+          disabled={generationLocked||!canRegenerate} onClick={()=>setDialog('guide')}><Icon name="chat"/><span className="actionLabel">{tr('With a request','Com um pedido')}</span></button>
         <button title={messageActionReason??alternativeDenied??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!canAlternate} onClick={()=>void messageOperations.current.send('alternative')}><Icon name="swap"/><span className="actionLabel">{t.alt}</span></button>
         <button title={messageActionReason??continueDenied??continuationStatus} disabled={generationLocked||!canContinue||continuationBlocked}
           aria-describedby={continuationStatus?'omp-continue-note':undefined} onClick={()=>void messageOperations.current.send('continue')}><Icon name="arrow"/><span className="actionLabel">{t.more}</span></button>
@@ -1604,6 +1611,9 @@ function App(){
             sendBlocked}
           onContinue={()=>void send('normal','',undefined,undefined,undefined,undefined,{speaker:view.group!.waiting[0]!})}
           onAsk={speaker=>void send('normal','',undefined,undefined,undefined,undefined,{speaker,alone:true})}/>}
+        {prefs.writingBar!==false&&!archived&&<WritingBar input={input} composing={composing} replies={prefs.quickReplies??[]} disabled={generationLocked} t={tr}
+          change={setText} send={body=>void send('normal',body)} edit={()=>setDialog('quickReplies')}
+          project={value=>projectNames(value,{user:persona?.name??'User',char:character?.name??''})??value}/>}
         <div className="composer" data-filled={text?true:undefined}>
           <textarea ref={input} aria-label={t.input} aria-describedby="composer-shortcuts" dir="auto" placeholder={t.input}
             rows={1} maxLength={8000} spellCheck={false} disabled={generationLocked} value={text} onChange={e=>{
@@ -1707,7 +1717,13 @@ function App(){
       }}/>}
     {dialog==='rename'&&renaming&&<RenameChat item={renaming} branch={branchName(renaming)} t={tr} close={close}
       save={async title=>{await labelChat(renaming,{title});close()}}/>}
-    {dialog==='persona'&&route==='chat'&&view?.session&&<PersonaPicker session={view.session.id} configuration={view.session.configuration.id} current={view.persona}
+    {dialog==='guide'&&route==='chat'&&view&&tail?.role==='assistant'&&<GuideReply initial={asked.current?.turn===guideTurn?asked.current.text:''} t={tr} close={close} run={guidance=>{
+      asked.current={turn:guideTurn,text:guidance}
+      close()
+      void send('regenerate','',undefined,undefined,undefined,undefined,undefined,guidance)
+    }}/>}
+    {dialog==='quickReplies'&&<QuickReplies replies={prefs.quickReplies??[]} t={tr} close={close} save={replies=>{update('quickReplies',replies);close()}}/>}
+    {dialog==='persona'&&route==='chat'&&view?.session&&<PersonaPicker character={view.group?undefined:character} session={view.session.id} configuration={view.session.configuration.id} current={view.persona}
       t={tr} language={language} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close} manage={()=>{close();navigate('personas')}}
       reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
     {dialog==='character'&&sheet&&route==='chat'&&view?.session&&<CharacterSheet character={sheet} user={userName} session={view.session.id}

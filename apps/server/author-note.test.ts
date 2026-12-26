@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
 import {MemoryRepository,SqliteRepository} from '@tavern/database'
 import {type Mode,type Repository} from '@tavern/core'
-import type {AuthorNote} from '@tavern/contracts'
+import {start,type AuthorNote} from '@tavern/contracts'
 import {Narrative} from './src/index.ts'
 import {ChronicleService} from './src/chronicles.ts'
 import {PresetLibrary} from './src/presets.ts'
@@ -149,4 +149,39 @@ test('SillyTavern chats bring their note, and exports take it back',()=>{
   h.service.saveNote({session:branch,expectedConfiguration:h.app.view(branch).configuration!.id,note:null})
   expect(h.service.importSillyTavern(owner,request).repeated).toBe(true)
   expect(chatView(h.app,h.repo,branch,owner).authorNote).toBeUndefined()
+})
+
+for(const preset of [false,true])test('a request goes with one new version of the reply only, '+(preset?'with':'without')+' a preset',async()=>{
+  const h=setup()
+  if(preset)h.bind()
+  h.save({text:'Stay tense.',depth:0,role:'system',enabled:true})
+  const plain=h.command('regenerate'),asked={...plain,key:randomUUID(),guidance:'Shorter, {{char}}. Do not speak for {{user}}.'}
+  const sent=(command:typeof plain)=>prepareGeneration(h.app,owner,command,gatewaySettings(h.gateway)).inspection.messages
+  const before=sent(plain),withRequest=sent(asked)
+  const added=withRequest.filter(item=>!before.some(other=>other.content===item.content))
+  expect(added).toHaveLength(1)
+  expect(added[0]).toMatchObject({role:'system'})
+  expect(added[0]!.content).toMatch(/for this reply only[^]*\nShorter, .+\. Do not speak for User\.$/)
+  expect(added[0]!.content).not.toContain('{{')
+  // It comes after the last message and the note.
+  const at=(text:string)=>withRequest.findIndex(item=>item.content.includes(text))
+  expect(at('for this reply only')).toBeGreaterThan(at('Stay tense.'))
+  expect(at('for this reply only')).toBeGreaterThan(at('Three'))
+  // A cut reply that is taken up again keeps the request; the next one does not have it, and the chat never shows it.
+  const attempt=h.app.execute(owner,{op:'begin',key:asked.key,guard:asked.guard,mode:'regenerate',text:'',guidance:asked.guidance})
+  h.app.finish(owner,attempt,'A cut rep','length')
+  const next=h.app.execute(owner,{op:'resume',key:randomUUID(),attempt})
+  expect(h.app.context(owner,next)).toMatchObject({guidance:asked.guidance})
+  h.app.finish(owner,next,'ly.','stop')
+  h.app.execute(owner,{op:'accept',key:randomUUID(),attempt:next})
+  expect(JSON.stringify(sent(h.command('regenerate')))).not.toContain('for this reply only')
+  expect(JSON.stringify(chatView(h.app,h.repo,h.branch,owner))).not.toContain('Do not speak')
+})
+
+test('a request is only for a new version, and is bounded',()=>{
+  const {app,branch}=setup(),command={key:randomUUID(),guard:app.view(branch).guard,mode:'regenerate',text:''}
+  expect(start.safeParse({...command,guidance:'x'.repeat(1000)}).success).toBe(true)
+  for(const bad of [{guidance:'x'.repeat(1001)},{guidance:'  '},{guidance:'x',mode:'normal',text:'Hi'},{guidance:'x',mode:'continue'},{guidance:'x',mode:'alternative'}])
+    expect(start.safeParse({...command,...bad}).success).toBe(false)
+  expect(()=>app.execute(owner,{op:'begin',key:randomUUID(),guard:command.guard,mode:'continue',text:'',guidance:'x'})).toThrow('invalid-request')
 })

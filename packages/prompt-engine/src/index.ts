@@ -1,11 +1,11 @@
-import {compareDepth,loreRank,noteRank,type DepthRank} from './depth-order.ts'
+import {compareDepth,guidanceRank,loreRank,noteRank,type DepthRank} from './depth-order.ts'
 import { ensure, fallback, type TokenEstimator, type Mode, type Message, type Revision } from '@tavern/core'
 import {assessBudget,exceedsMessageLimit,requestMessageUnits} from './budget.ts'
 import {automaticMemoryId,recalled,manualMemoryId,manualMemoryMessage,type AutomaticMemoryInput,type ManualMemoryInput} from './manual-memory.ts'
 
 export type Block = {
   id:string; template:string; role:Message['role']; place:'before'|'depth'|'tail'
-  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'|'note'; longPersona?:boolean
+  required?:boolean; priority?:number; order?:number; depth?:number; modes?:Mode[]; enabled?:boolean; component?:'persona'|'note'|'guidance'; longPersona?:boolean
   /** Preprojected narrative data; null means it exceeded the message limit. */
   narrative?:string|null
 }
@@ -106,7 +106,7 @@ function compileLegacy(r:Request) {
     }
     add({id,role:m.role,content:m.narrative??expand(m.template,r.values,m.longPersona),index,place:m.place,
       required:m.required ?? false,priority:m.priority ?? 0,order:m.order ?? 100,depth:m.depth ?? 0,
-      componentRank:m.component==='persona'?2:m.component==='note'?noteRank:0})
+      componentRank:m.component==='persona'?2:m.component==='note'?noteRank:m.component==='guidance'?guidanceRank:0})
     if(examples&&id==='card/exampleDialogue')inject('examples-end')
   })
   if(lastCard===r.order.length-1)afterCharacter()
@@ -185,4 +185,5 @@ export {compileBound,contextSlots} from './bound.ts'
 export {exampleDialogues,withOriginal} from './examples.ts'
 export {manualMemoryId} from './manual-memory.ts'
 export const authorNoteId='context/author-note'
+export const guidanceId='context/guidance'
 export type {BoundResult,BoundTrace,BoundDiagnostic,ContextProjection,ContextSlot} from './bound.ts'

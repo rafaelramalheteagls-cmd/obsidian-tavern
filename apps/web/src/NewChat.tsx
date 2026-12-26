@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {personaTitle,projectNames,type CharacterCard,type CharacterEditor,type CharacterLibrary,type PersonaLibrary} from '@tavern/contracts'
+import {personaOf,personaTitle,projectNames,type CharacterCard,type CharacterEditor,type CharacterLibrary,type PersonaLibrary} from '@tavern/contracts'
 import {api} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
 import {Modal} from './Modal.tsx'
@@ -62,16 +62,19 @@ export function NewChat({t,language,preset,close,start,library}:{
   const shown=characters?.filter(item=>!term||[item.name,...item.tags].some(value=>value.toLocaleLowerCase(locale).includes(term)))
   const personas=people?.personas.filter(item=>!item.archived).sort((a,b)=>personaTitle(a).localeCompare(personaTitle(b),locale))??[]
   const usual=personas.find(item=>item.id===people?.defaultId)
-  const row=(id:string,name:string,note:string,face:string|null,pick:()=>string|Promise<string>,books:string[]=[],more=0)=>
-    <li key={id}><button type="button" disabled={busy} aria-label={t('Chat with','Conversar com')+' '+name} onClick={()=>void play(pick)}>
+  const row=(id:string,name:string,note:string,face:string|null,pick:()=>string|Promise<string>,books:string[]=[],more=0)=>{
+    const own=persona?undefined:personaOf(personas,id)
+    return <li key={id}><button type="button" disabled={busy} aria-label={t('Chat with','Conversar com')+' '+name} onClick={()=>void play(pick)}>
       <span className="newChatFace">{face?<img src={face} alt="" loading="lazy"/>:<span aria-hidden="true">{[...name][0]?.toLocaleUpperCase(locale)}</span>}</span>
       <strong>{name}</strong><small>{note}</small>
+      {own&&<small className="newChatBooks">{t('You are','Você é')} {personaTitle(own)}</small>}
       {!!books.length&&lorebooks&&<small className="newChatBooks">{t('Lorebooks','Lorebooks')} · {books.map(book=>book||t('Untitled lorebook','Livro sem título')).join(', ')}</small>}
     </button>{more>0&&<button type="button" className="newChatGreetings" disabled={busy} aria-label={t('Choose the first message of','Escolher a primeira mensagem de')+' '+name}
       onClick={()=>void greetings(id)}>{t('Choose the first message','Escolher a primeira mensagem')} · {more+1}</button>}</li>
+  }
   if(opening){
     const {character,revision}=opening,{name,firstMessage,alternateGreetings}=revision.fields
-    const mine=persona==='none'?undefined:personas.find(item=>item.id===persona)??usual
+    const mine=persona==='none'?undefined:personas.find(item=>item.id===persona)??personaOf(personas,character.id)??usual
     const shownText=(text:string)=>projectNames(text,{char:name,user:mine?.name??'User'})??text
     const choices=[...(firstMessage.trim()?[{text:firstMessage,index:-1}]:[]),...alternateGreetings.flatMap((text,index)=>text.trim()?[{text,index}]:[])]
     return <Modal title={t('How does the story start?','Como a história começa?')} busy={busy} close={close} className="newChat">

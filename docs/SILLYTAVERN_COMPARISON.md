@@ -35,6 +35,8 @@ Os itens 4 e 5 mexem no histórico, nos resumos e nos fatos da memória. Precisa
 
 ### Grupo 2 — Escrever com menos esforço
 
+**Situação: os itens 8, 9, 10 e 12 foram feitos.** Falta o item 11, o cenário só de uma conversa.
+
 | # | Facilidade | Como ficaria | Tamanho |
 | --- | --- | --- | --- |
 | 8 | Respostas rápidas | Botões acima do campo de texto, com frases salvas: "pule para o dia seguinte", "descreva o lugar". Só texto, sem comandos | M |
@@ -138,7 +140,7 @@ Legenda: ✅ temos · 🟡 em parte · ❌ falta
 | Criar, duplicar, buscar, persona padrão | ✅ | — |
 | Trocar dentro do chat | ✅ | — |
 | Segundo nome para diferenciar versões | ✅ | — |
-| Prender a persona a um personagem | 🟡 só pela campanha | Sim, item 10 |
+| Prender a persona a um personagem | ✅ | — |
 | Lorebook da persona | 🟡 guardado na importação, sem uso | Sim, junto do item 10 |
 
 ### 6. Lorebooks
@@ -206,7 +208,7 @@ Legenda: ✅ temos · 🟡 em parte · ❌ falta
 | Regex | ✅ | — |
 | Perfis de conexão | ✅ | — |
 | Contador de tokens | 🟡 nas estimativas | Não |
-| Respostas rápidas | ❌ | Item 8 |
+| Respostas rápidas | ✅ só texto, sem comandos | — |
 | Voz | ❌ | Item 16 |
 | Geração de imagem | ❌ | Item 20 |
 | Descrição de imagem | ❌ | Item 19 |

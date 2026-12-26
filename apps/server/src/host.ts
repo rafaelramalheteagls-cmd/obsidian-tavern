@@ -169,6 +169,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(next.memoryShadow===undefined&&workspace?.memoryShadow!==undefined)next.memoryShadow=workspace.memoryShadow
       if(next.memoryCatalog===undefined&&workspace?.memoryCatalog!==undefined)next.memoryCatalog=workspace.memoryCatalog
       if(next.translateTo===undefined&&workspace?.translateTo!==undefined)next.translateTo=workspace.translateTo
+      if(next.quickReplies===undefined&&workspace?.quickReplies)next.quickReplies=workspace.quickReplies
+      if(next.writingBar===undefined&&workspace?.writingBar!==undefined)next.writingBar=workspace.writingBar
       if(next.welcome===undefined&&workspace?.welcome!==undefined)next.welcome=workspace.welcome
       const saved=saveWorkspace(workspacePath,next)
       if(saved.memoryShadow!==true)shadow?.close()

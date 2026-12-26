@@ -1,7 +1,7 @@
 import {randomUUID} from './web.ts'
 import {decodePersona,sourceFingerprint} from './st-persona.ts'
 import type {PersonaImportReceipt} from '@tavern/contracts'
-import {personaAction,personaDescriptionLimit,savePersona,setPersonaDefault,type PersonaCard,type PersonaEditor,type PersonaLibrary} from '@tavern/contracts'
+import {connectPersona,personaAction,personaDescriptionLimit,savePersona,setPersonaDefault,type PersonaCard,type PersonaEditor,type PersonaLibrary} from '@tavern/contracts'
 import {ensure,personaLabel,type Persona,type PersonaFields,type PersonaRepository,type PersonaState,type Repository} from '@tavern/core'
 
 export class PersonaService {
@@ -132,6 +132,20 @@ export class PersonaService {
         state.personaDefaults.global={id:'global',persona:null}
       return {id}
     })
+  }
+  /** New chats with the character start with this persona. Only one persona has a character at a time. */
+  connect(input:unknown){
+    const {character,persona}=connectPersona.parse(input),card=this.repo.readLibrary?.().characters[character]
+    ensure(card&&!card.deleted,'unknown-character')
+    this.repo.writePersonas(state=>{
+      if(persona)ensure(!this.require(state,persona).archived,'archived-persona')
+      for(const item of Object.values(state.personas)){
+        const others=(item.connectedCharacters??[]).filter(id=>id!==character)
+        if(item.id===persona)item.connectedCharacters=[...others,character]
+        else if(others.length!==(item.connectedCharacters?.length??0))item.connectedCharacters=others
+      }
+    })
+    return this.list()
   }
   setDefault(input:unknown){
     const {id}=setPersonaDefault.parse(input)

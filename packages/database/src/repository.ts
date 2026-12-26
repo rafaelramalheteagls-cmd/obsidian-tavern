@@ -96,6 +96,8 @@ function validate(old: State, s: State, importing=false) {
     ensure(id === a.id && b && s.revisions[a.base]?.story === b.story && s.revisions[a.head]?.story === b.story, 'invalid-attempt')
     if(a.configuration)ensure(s.sessionConfigurations[a.configuration]?.session===b.story,'invalid-attempt-configuration')
     const prior = old.attempts[id]
+    if(a.guidance!==undefined)ensure(typeof a.guidance==='string'&&!!a.guidance&&a.guidance.length<=1000&&a.mode==='regenerate'&&
+      (!prior||prior.guidance===a.guidance),'invalid-attempt')
     if(a.speaker!==undefined)ensure(typeof a.speaker==='string'&&(!prior||prior.speaker===a.speaker)&&
       s.sessionConfigurations[a.configuration??'']?.group,'invalid-attempt-configuration')
     if(a.modelPlan)ensure(a.configuration===a.modelPlan.configuration&&/^[a-f0-9]{64}$/.test(a.modelPlan.digest)&&

@@ -51,6 +51,7 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
     .post('/personas',{bodyLimit:256*1024},req=>personas.save(req.body))
     .post('/personas/import/sillytavern',{bodyLimit:256*1024},req=>personas.importSillyTavern(req.body))
     .post('/personas/action',req=>personas.act(req.body))
+    .post('/personas/connect',req=>personas.connect(req.body))
     .post('/personas/default',req=>personas.setDefault(req.body))
   if(assets&&(library||personas))routes
     .post('/character-assets',{bodyLimit:assetLimit,binary:true},req=>assets.upload(buffer(req.body)))
