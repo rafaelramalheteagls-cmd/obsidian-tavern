@@ -19,6 +19,8 @@ Pesquisa de 26/12/2026. Compara o SillyTavern 1.19.1 com o Obsidian Tavern 0.1.1
 
 São as faltas mais sentidas por quem vem do SillyTavern. Nenhuma pede serviço externo.
 
+**Situação: os sete itens foram feitos depois da versão 0.1.15.** Veja [como usar](OPERATIONS.md#everyday-chat).
+
 | # | Facilidade | Como ficaria | Tamanho |
 | --- | --- | --- | --- |
 | 1 | Renomear a conversa | Um botão na lista e no topo do chat. Hoje só dá pelo formulário da sessão, dentro de Campanhas | P |

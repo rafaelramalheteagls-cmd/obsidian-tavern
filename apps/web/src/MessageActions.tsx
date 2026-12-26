@@ -4,13 +4,14 @@ import type {TranslateState} from './translation.tsx'
 
 type MessageControls={
   copy?:()=>void;translate?:{state:TranslateState;disabled:boolean;run:()=>void};raw?:(returnTo:HTMLButtonElement|null)=>void;original?:{shown:boolean;run:()=>void};edit:()=>void;fork:()=>void;rollback?:()=>void
+  hide:{hidden:boolean;run:()=>void};remove:()=>void
 }
 export function TranslateButton({state,disabled,run,label}:{state:TranslateState;disabled:boolean;run:()=>void;label:string}){
   return <button type="button" className="messageTranslate" data-state={state} disabled={disabled} title={label} aria-label={label} onClick={run}>
     <Icon name={state==='working'?'stop':'translate'}/></button>
 }
-export function MessageActions({speaker,labels,actions,disabled,rawDisabled,reason,expanded,toggle}:{
-  speaker:string;labels:Record<'group'|'more'|'copy'|'translate'|'raw'|'original'|'transformed'|'edit'|'fork'|'rollback',string>;actions:MessageControls
+export function MessageActions({speaker,time,labels,actions,disabled,rawDisabled,reason,expanded,toggle}:{
+  speaker:string;time:{at:number;text:string}|undefined;labels:Record<'group'|'more'|'copy'|'translate'|'raw'|'original'|'transformed'|'edit'|'fork'|'rollback'|'hide'|'remove',string>;actions:MessageControls
   disabled:boolean;rawDisabled:boolean;reason:string|undefined;expanded:boolean;toggle:(value:boolean)=>void
 }){
   const id=useId()
@@ -26,6 +27,7 @@ export function MessageActions({speaker,labels,actions,disabled,rawDisabled,reas
     }}>
     <div className="messageHeader">
       <h3 dir="auto">{speaker}</h3>
+      {time&&<time className="messageTime" dateTime={new Date(time.at).toISOString()}>{time.text}</time>}
       <div className="tools">
         {actions.copy&&<button type="button" title={labels.copy} aria-label={labels.copy} onClick={actions.copy}><Icon name="copy"/></button>}
         {actions.translate&&<TranslateButton {...actions.translate} label={labels.translate}/>}
@@ -45,6 +47,10 @@ export function MessageActions({speaker,labels,actions,disabled,rawDisabled,reas
         onClick={()=>{close(true);actions.fork()}}><Icon name="branch"/>{labels.fork}</button>
       {actions.rollback&&<button type="button" className="outline" disabled={disabled}
         onClick={()=>{close(true);actions.rollback?.()}}><Icon name="undo"/>{labels.rollback}</button>}
+      <button type="button" className="outline" disabled={disabled}
+        onClick={()=>{close(true);actions.hide.run()}}><Icon name={actions.hide.hidden?'eye':'eyeOff'}/>{labels.hide}</button>
+      <button type="button" className="outline" disabled={disabled}
+        onClick={()=>{close(true);actions.remove()}}><Icon name="trash"/>{labels.remove}</button>
       {reason&&<small>{reason}</small>}
     </div>
   </div>

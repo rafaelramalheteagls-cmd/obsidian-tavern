@@ -63,7 +63,7 @@ export class ChronicleService {
       configuration:sessionVersion(state.sessionConfigurations[session.configuration]!),
       configurations:Object.values(state.sessionConfigurations).filter(config=>config.session===session.id)
         .sort((a,b)=>b.number-a.number).map(sessionVersion),
-      branches:Object.values(state.branches).filter(branch=>branch.story===session.id).map(branch=>({id:branch.branch,name:branch.name}))
+      branches:Object.values(state.branches).filter(branch=>branch.story===session.id).map(branch=>({id:branch.branch,name:branch.label??branch.name}))
     }))
     return {
       campaigns:Object.values(state.campaigns).map(campaign=>{

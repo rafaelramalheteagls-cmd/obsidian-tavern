@@ -124,6 +124,7 @@ test('without an AI: example story, empty page and a clear way to connect · '+l
 
     // Deleting the only chat brings the empty page back, also after a reload.
     await openWorkspaceNavigation(page)
+    await page.getByRole('button',{name:t('Options of','Opções de')}).first().click()
     await page.getByRole('button',{name:t('Delete chat','Excluir conversa')}).click()
     await expect(page.getByRole('heading',{name:t('No chats yet','Nenhuma conversa ainda')})).toBeVisible()
     await page.reload()

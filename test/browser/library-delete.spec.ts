@@ -36,7 +36,7 @@ test('characters, personas, lorebooks and presets are deleted after a confirmati
   const go=(route:string)=>page.evaluate(hash=>{location.hash=hash},'#'+route)
   await go('characters')
   await page.getByRole('button',{name:/^Add and chat with/}).first().click()
-  await expect(page.getByText('Wind snaps the sails')).toBeVisible()
+  await expect(page.locator('.feed').getByText('Wind snaps the sails')).toBeVisible()
   const chat=page.url()
 
   await go('characters')
@@ -72,6 +72,6 @@ test('characters, personas, lorebooks and presets are deleted after a confirmati
 
   await page.goto(chat)
   await page.reload()
-  await expect(page.getByText('Wind snaps the sails')).toBeVisible()
+  await expect(page.locator('.feed').getByText('Wind snaps the sails')).toBeVisible()
   expect(errors).toEqual([])
 })

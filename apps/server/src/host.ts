@@ -1,3 +1,4 @@
+import {labelChat,listChats,startAgain} from './chat-list.ts'
 import {LocalDisplay} from './local-display.ts'
 import {installBundledPreset} from './bundled-preset.ts'
 import {DisplayPermissions} from './display-permissions.ts'
@@ -10,7 +11,7 @@ import {Translations} from './translate.ts'
 import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
 import { automaticMemorySave,memoryFactSave,memoryFactSearch,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
-  type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
+  type AttemptInspection,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
 import { FakeGateway, ProductionGateway, UnconnectedGateway, type HttpTransport } from '@tavern/provider-gateway'
@@ -406,12 +407,13 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   })
   // Tells the page whether scripted replies stand in for an AI.
   routes.get('/replies',async()=>({scripted:!(gateway instanceof UnconnectedGateway)}))
-  routes.get('/chats',async()=>{
-    const s=repo.read()
-    return Object.values(s.branches).map((b):ChatItem=>({
-      branch:b.branch, session:b.story, title:s.sessions[b.story]?.title??s.stories[b.story]!.title, branchName:b.name,created:s.stories[b.story]!.created
-    })).reverse().sort((a,b)=>b.created-a.created)
+  routes.get('/chats',async()=>listChats(repo))
+  routes.post('/chats/label',async req=>{
+    // A new branch name moves its epoch, which a reply in progress depends on.
+    ensure(!active.size,'session-busy')
+    return labelChat(repo,req.body)
   })
+  routes.post('/chats/again',async req=>startAgain(app,req.session().owner,req.body,(session,pins)=>lorebooks?.carry(session,pins)))
   routes.post('/chats',async req=>({branch:app.createSession(req.session().owner,createChat.parse(req.body))}))
   routes.get('/roleplay/default',async()=>{
     const binding=repo.read().campaigns[unfiledCampaign]?.defaultPreset
@@ -457,10 +459,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const state=repo.read()
     const memory=resolveManualMemory(state,v.configuration,b,v.guard.head,'normal')
     const scene=app.nextScene(v)
-    const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
+    const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
       preset:v.preset,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
       ...(memory?{manualMemory:memory}:{}),
-      ...app.summaries(state,v.configuration,v.history),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
+      ...app.summaries(state,v.configuration,v.sent),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
     const resolved=settings.resolve?.(context)??settings
     const result=plan(context,resolved.contextLimit,resolved.output,resolved.estimator,resolved)
     return {...inspectArtifact(result,context,resolved,target,'preview'),last:false}
@@ -537,9 +539,9 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration)&&!v.configuration?.group)return null
     const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
     const scene=app.nextScene(v)
-    return (await primed(v.guard.branch,()=>plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
+    return (await primed(v.guard.branch,()=>plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
       preset:v.preset,operation:'normal',mode:'normal',compilation:undefined,
-      ...(manualMemory?{manualMemory}:{}),...app.summaries(state,v.configuration,v.history),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
+      ...(manualMemory?{manualMemory}:{}),...app.summaries(state,v.configuration,v.sent),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
       settings.contextLimit,settings.output,settings.estimator,settings))).budget
   })
   routes.post('/candidate',async req=>{
@@ -559,6 +561,11 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(cmd.op==='repair-nexus')ensure(!active.size&&!cmd.text,'invalid-request')
     const result=app.execute(req.session().owner,cmd.op==='edit'?{...cmd,op:'edit'}:{...cmd,op:cmd.op})
     const branch=cmd.op==='edit'||cmd.op==='fork'||cmd.op==='repair-nexus'?result:cmd.guard.branch
+    if(cmd.op==='hide'||cmd.op==='unhide'||cmd.op==='remove'||cmd.op==='restore'){
+      // A summary being written may have read the message.
+      memoryWriter?.cancel(branch)
+      memoryWriter?.start()
+    }
     if(cmd.op==='rollback')shadow?.warm(result)
     shadow?.warm(branch)
     if(catalogMemoryEnabled()){

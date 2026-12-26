@@ -12,7 +12,7 @@ export function exportChat(repo:Repository,branchId:string,format:string){
   const session=branch&&state.sessions[branch.story]
   ensure(branch&&session,'unknown-branch')
   const {names,text:opening}=openings(repo,state)(session.id),created=state.stories[branch.story]!.created
-  const path=pathTo(state,branch.head).slice(1),speakers=historicalSpeakers(repo,state,path)
+  const path=pathTo(state,branch.head).slice(1).filter(row=>branch.omitted?.[row.id]!=='removed'),speakers=historicalSpeakers(repo,state,path)
   const rows=path.map((revision,index)=>{
     const row=speakers[index]!,user=revision.role==='user'
     return {revision,user,text:revision.text,at:revision.at,
@@ -33,7 +33,8 @@ export function exportChat(repo:Repository,branchId:string,format:string){
   if(opening)lines.push({name:names.char,is_user:false,is_system:false,send_date:date(created),mes:opening,extra:{}})
   for(const {revision,user,name,text,at} of rows){
     const options=user?[]:swipes.get(place(revision.slot,revision.parent))!
-    lines.push({name,is_user:user,is_system:false,send_date:date(at),mes:text,extra:{},...(options.length>1?{
+    // `/hide` in SillyTavern sets the same mark.
+    lines.push({name,is_user:user,is_system:branch.omitted?.[revision.id]==='hidden',send_date:date(at),mes:text,extra:{},...(options.length>1?{
       swipe_id:options.indexOf(revision.id),swipes:options.map(option=>state.revisions[option]!.text),
       swipe_info:options.map(option=>({send_date:date(state.revisions[option]!.at),extra:{}}))}:{})})
   }

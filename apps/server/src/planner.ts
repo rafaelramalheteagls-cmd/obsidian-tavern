@@ -45,7 +45,7 @@ function withFacts(context:Context,summary:AutomaticMemoryInput,space:number,est
 /** Passages of the messages that summaries stand for, found by the words of the newest message. The owner's `never` holds for them too. */
 function withPassages(context:Context,summary:AutomaticMemoryInput,space:number,estimator:TokenEstimator):AutomaticMemoryInput{
   if(summary.reason!=='included')return summary
-  const newest=context.history.findLast(row=>row.role==='user')
+  const newest=context.history.findLast(row=>row.role==='user'&&!row.omitted)
   let at=0
   const old=context.automaticMemory!.flatMap(row=>{
     const start=at
@@ -246,7 +246,7 @@ function planKeeping(context:Context,contextLimit:number,output:number,estimator
     ...(settings?.maxOutput===undefined?{}:{maxOutput:settings.maxOutput})})
   if(actual){
     const historyUnits=historyBudgetUnits(history.map(row=>({role:row.role,content:row.text})),history.map(row=>'turn/'+row.id),
-      actual.budgetConfig?.longCampaign,!!context.group)
+      actual.budgetConfig?.longCampaign,!!context.group,context.history.some(row=>row.omitted))
     const rows=new Map(historyUnits.map(row=>[row.id,row]))
     const units:BudgetUnit[]=result.trace.filter(row=>row.position!==null).sort((a,b)=>a.position!-b.position!).map(row=>{
       const id=row.id

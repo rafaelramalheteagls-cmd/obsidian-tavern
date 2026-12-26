@@ -27,6 +27,8 @@ import {MessageActions,TranslateButton} from './MessageActions.tsx'
 import {TranslationNote,translateLabel,useMessageTranslations} from './translation.tsx'
 import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
+import {ChatList,RenameChat,messageTime} from './ChatList.tsx'
+import {useSwipes} from './swipes.ts'
 import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
 import {CharacterSheet,type ChatCharacter} from './CharacterSheet.tsx'
 import {createExample} from './example.ts'
@@ -274,7 +276,8 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|null>(null)
+  const [renaming,setRenaming]=useState<ChatItem>()
   const [sheet,setSheet]=useState<ChatCharacter>()
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
   const generationTitle=tr('Generation parameters','Parâmetros de geração')
@@ -468,6 +471,28 @@ function App(){
       setMessage('chat-deleted')
     }catch(e){report(e)}
   }
+  async function labelChat(item:ChatItem,change:{title?:string;pinned?:boolean}){
+    try{
+      await api('chats/label',{branch:item.branch,...change})
+      // A new branch name moves the branch on; everything else only shows in the list.
+      if(change.title&&item.branch!==item.session&&item.branch===view?.guard.branch)await refresh(item.branch)
+      else setChats(await api<ChatItem[]>('chats'))
+    }catch(e){report(e)}
+  }
+  /** A new chat with the same people, persona, preset and lorebooks. */
+  async function startAgain(session:string){
+    if(text&&!window.confirm(tr('Discard the unsent draft and start a new chat?','Descartar o rascunho não enviado e começar outra conversa?')))return
+    try{
+      const {branch}=await api<{branch:string}>('chats/again',{session,key:key()})
+      if(navigate('chat'))await change(branch,false,false,false)
+    }catch(e){report(e)}
+  }
+  function removeMessage(id:string,last:boolean,summarized:boolean){
+    const question=last?tr('Delete this message? The current version stays in Conversations as “Recovery”.','Apagar esta mensagem? A versão atual fica guardada em Conversas como “Recuperação”.'):
+      tr('Delete this message? Only it leaves the chat. You can bring it back in Session details.','Apagar esta mensagem? Só ela sai da conversa. Dá para trazer de volta em Detalhes da sessão.')
+    if(window.confirm(question+(summarized?'\n\n'+tr('A memory summary still tells what it says. To take that out, edit the summary.','Um resumo da memória ainda conta o que ela diz. Para tirar isso, edite o resumo.'):'')))
+      void action('remove',id)
+  }
   /** The scripted chat that tests and the practice commands open on. */
   async function createSample(){
     const {branch}=await api<{branch:string}>('chats',{key:key(),title:t.title,sample:true})
@@ -625,7 +650,7 @@ function App(){
     return()=>{window.removeEventListener('beforeunload',unload);window.removeEventListener('popstate',pop);window.removeEventListener('hashchange',pop)}
   },[route,reviewing,language,view?.guard.branch,dialog])
   const [changingRevision,setChangingRevision]=useState(false)
-  async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content='',reply=false){
+  async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus'|'hide'|'unhide'|'remove'|'restore',target:string,content='',reply=false){
     if(!view||generationLocked)return
     if((op==='edit'||op==='fork')&&!canLeaveMemory())return
     const sequence=refreshSequence.current
@@ -633,7 +658,7 @@ function App(){
       setChangingRevision(true)
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
       if(sequence!==refreshSequence.current)return
-      await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'),true,false);close()
+      await change(branch,branch===view.guard.branch&&!['edit','fork','rollback'].includes(op),true,false);close()
       if(reply)setResend(branch)
     }catch(e){
       if(sequence!==refreshSequence.current)return
@@ -868,9 +893,14 @@ function App(){
   }
   // Reuse the accepted rows during composer and drawer updates. Event handlers
   // still dispatch through the latest committed render and its branch guards.
-  const messageOperations=useRef({action,send,report})
-  useLayoutEffect(()=>{messageOperations.current={action,send,report}})
+  const messageOperations=useRef({action,send,report,removeMessage})
+  useLayoutEffect(()=>{messageOperations.current={action,send,report,removeMessage}})
   const reportMessageAction=useCallback((error:unknown)=>messageOperations.current.report(error),[])
+  useSwipes(feed,tail?.role==='assistant'&&choices.length>1?tail.id:undefined,route==='chat'&&!generationLocked&&!view?.candidate&&!review,step=>{
+    const next=choices[index+step]
+    if(next)void action('select',next)
+    else if(step>0)setMessage(tr('This is the newest version. Alternative or Regenerate asks for another one.','Esta é a versão mais nova. Alternativa ou Regenerar pede outra.'))
+  })
   const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
   const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
   const displayReady=route==='chat'&&viewStatus==='ready'&&!generationLocked&&!blocked
@@ -902,13 +932,15 @@ function App(){
     const choices=view.alternatives
     return view.history.map((m,i)=>{const translated=m.id===continuing&&run?undefined:translations.texts(m.id)
       const place=translated&&((text:string)=>placeTranslation(text,translatableParts(m.text,m.omp),translated))
-      const look=displayRow(m.id);return <article className="row" key={m.id} data-message={m.id}>
+      const look=displayRow(m.id);return <article className="row" key={m.id} data-message={m.id} data-hidden={m.hidden}>
       {face(m.role,m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
         m.role==='user'||view.group&&m.speaker?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>,m.role==='assistant'?cardOf(m.speaker?.name):undefined)}
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined} data-display-steady={m.omp?true:undefined}><MessageActions
         speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
+        time={prefs.messageTimes&&m.at!==undefined?{at:m.at,text:messageTime(m.at,language)}:undefined}
         labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
-          translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),original:tr('Show original','Mostrar original'),transformed:tr('Show transformed','Mostrar transformado'),edit:t.edit,fork:t.fork,rollback:t.undo}}
+          translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),original:tr('Show original','Mostrar original'),transformed:tr('Show transformed','Mostrar transformado'),edit:t.edit,fork:t.fork,rollback:t.undo,
+          hide:m.hidden?tr('Show to the AI','Mostrar para a IA'):tr('Hide from the AI','Esconder da IA'),remove:tr('Delete message','Apagar mensagem')}}
         actions={{
           ...(m.role==='assistant'?{
             copy:()=>{void navigator.clipboard.writeText(m.text).then(()=>setMessage(tr('Copied','Copiado'))).catch(reportMessageAction)},
@@ -918,10 +950,14 @@ function App(){
             disabled:translations.state(m.id)==='idle'&&(!canTranslate||translations.busy)}}:{}),
           edit:()=>{setEdit({target:m.id,text:m.text});setDialog('edit')},
           fork:()=>{void messageOperations.current.action('fork',m.id)},
+          hide:{hidden:!!m.hidden,run:()=>{void messageOperations.current.action(m.hidden?'unhide':'hide',m.id)}},
+          remove:()=>messageOperations.current.removeMessage(m.id,m===tail,!!m.summarized),
           ...(look.toggle?{original:{shown:look.original,run:look.toggle}}:{}),
           ...(m!==tail?{rollback:()=>{void messageOperations.current.action('rollback',m.id)}}:{})
         }} disabled={generationLocked} rawDisabled={locked} reason={messageActionReason}
         expanded={messageMenu===m.id} toggle={open=>setMessageMenu(open?m.id:undefined)}/>
+      {m.hidden&&<div className="hiddenNote"><span>{tr('Hidden from the AI','Escondida da IA')}{m.summarized&&' · '+tr('a memory summary still tells what it says','um resumo da memória ainda conta o que ela diz')}</span>
+        <button type="button" className="outline" disabled={generationLocked} onClick={()=>void messageOperations.current.action('unhide',m.id)}>{tr('Show to the AI','Mostrar para a IA')}</button></div>}
       {m.id===continuing&&run&&ompPreview?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
         <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
         m.omp?present(m,view.history.length-i-1,<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr} translation={translated}/>,
@@ -957,10 +993,10 @@ function App(){
         hidden={view.ompContinue==='structurally-complete'&&!view.repairCategory}>{view.repairCategory?
         tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
       </div></article>})
-  },[translations,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
+  },[translations,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,language,index,
     canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,continuationBlocked,reportMessageAction])
   function branchName(item:ChatItem){
-    return ({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]
+    return item.branch===item.session?undefined:({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]??item.branchName
   }
   const automaticMemory=useAutomaticMemory({branch:view?.guard.branch,session:view?.session?.id,configuration:view?.session?.configuration.id,t:tr,
     version:[view?.guard.epoch,view?.session?.configuration.id,catalog.selected,!!run].join(),
@@ -1322,10 +1358,10 @@ function App(){
       <div className="chronicleNav">
       <button disabled={locked} className="new" onClick={()=>{if(navigate('chat'))openNew()}}><Icon name="plus"/>{t.newChat}</button>
       <div className="eyebrow">{t.chats}</div>
-      <nav>{chats.map(c=><div className="chatRow" key={c.branch}><button disabled={locked} aria-current={current===c?'page':undefined} onClick={()=>{if(navigate('chat'))void change(c.branch)}}>
-        <Icon name={branchName(c)?'branch':'chat'}/><span className="truncate">{c.title}{branchName(c)&&' · '+branchName(c)}</span>
-      </button>{!branchName(c)&&<button type="button" className="chatDelete" disabled={locked||viewStatus==='loading'||presetWork!=='idle'||memorySaving} title={tr('Delete chat','Excluir conversa')}
-        aria-label={tr('Delete chat','Excluir conversa')+' '+c.title} onClick={()=>void deleteChat(c)}><Icon name="trash"/></button>}</div>)}</nav>
+      <ChatList chats={chats} current={current} branchName={branchName} t={tr} language={language} disabled={locked}
+        blocked={locked||viewStatus==='loading'||presetWork!=='idle'||memorySaving} open={item=>{if(navigate('chat'))void change(item.branch)}}
+        pin={item=>void labelChat(item,{pinned:!item.pinned})} rename={item=>{setRenaming(item);setDialog('rename')}}
+        again={item=>void startAgain(item.session)} remove={item=>void deleteChat(item)}/>
       <div className="sidebarFoot"><button className="connectionsButton" disabled={reviewing} onClick={()=>{setMenu(false);showConnections()}}><Icon name="globe"/>{connectionTitle}</button>{route!=='settings'&&<label><Icon name="globe"/>{t.language}
         <select value={language} aria-label={t.language} onChange={e=>setLanguage(e.target.value)}>
           <option value="en">English</option><option value="pt-BR">Português (BR)</option>
@@ -1380,7 +1416,9 @@ function App(){
       onCharacter={openNew} onExample={()=>void openExample()} onConnect={connectAI}/>:
     <main className="workspace">
       <header className="tavernHeader">{navigationControls}
-        <h1 className="truncate">{current?.title}</h1>
+        <div className="chatHeading"><h1 className="truncate">{current?.title}</h1>
+          {current&&<button type="button" className="chatRename" disabled={locked} aria-label={tr('Rename chat','Renomear conversa')} title={tr('Rename chat','Renomear conversa')}
+            onClick={()=>{setRenaming(chats.find(item=>item.branch===current.session)??current);setDialog('rename')}}/>}</div>
         <span className="count">{messages.length} {messages.length===1?t.one:t.many}</span>
         {advanced&&<button type="button" className="outline promptBtn" disabled={locked||connectionSync!=='ready'||presetWork!=='idle'} aria-label={t.inspect} onClick={()=>void inspect()}><Icon name="prompt"/>{t.prompt}</button>}
         {viewControls}
@@ -1632,6 +1670,8 @@ function App(){
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
           usePreferred={id=>void selectConnection(id)} profile={profile}
           changePersona={route==='chat'&&view.session?{blocked:personaBlocked,open:()=>setDialog('persona')}:undefined}
+          newChat={route==='chat'&&view.session&&current?.again?()=>void startAgain(view.session!.id):undefined}
+          restore={route==='chat'&&!archived?()=>void action('restore',view.guard.head):undefined} restoreBlocked={generationLocked||!!view.candidate}
           openCharacter={route==='chat'&&!view.group&&cardOf()?()=>{setSheet(cardOf());setDialog('character')}:undefined}/>}
       {route==='chat'&&<ChatExport key={view.guard.branch} t={tr} branch={view.guard.branch} title={current?.title??''} empty={!messages.length&&!view.character}/>}
       </>}
@@ -1652,6 +1692,8 @@ function App(){
         if(navigate('chat'))await change(branch)
         requestAnimationFrame(()=>input.current?.focus())
       }}/>}
+    {dialog==='rename'&&renaming&&<RenameChat item={renaming} branch={branchName(renaming)} t={tr} close={close}
+      save={async title=>{await labelChat(renaming,{title});close()}}/>}
     {dialog==='persona'&&route==='chat'&&view?.session&&<PersonaPicker session={view.session.id} configuration={view.session.configuration.id} current={view.persona}
       t={tr} language={language} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close} manage={()=>{close();navigate('personas')}}
       reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}

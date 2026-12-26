@@ -246,6 +246,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       <div className="toggles">
         <label><input type="checkbox" checked={prefs.showAvatars} onChange={event=>update('showAvatars',event.target.checked)}/>{t('Show narrative and library avatars','Mostrar avatares na narrativa e nas bibliotecas')}</label>
         <label><input type="checkbox" checked={prefs.showCampaignCovers} onChange={event=>update('showCampaignCovers',event.target.checked)}/>{t('Show campaign covers','Mostrar capas de campanhas')}</label>
+        <label><input type="checkbox" checked={!!prefs.messageTimes} onChange={event=>update('messageTimes',event.target.checked)}/>{t('Show the time of each message','Mostrar a hora de cada mensagem')}</label>
       </div>
       <section className="appearancePreview" aria-labelledby="appearance-preview-title">
         <h4 id="appearance-preview-title">{t('Live preview','Prévia em tempo real')}</h4>

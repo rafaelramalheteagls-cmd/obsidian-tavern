@@ -36,13 +36,21 @@ export function matches(a: Guard, b: Guard) {
 }
 
 export type Story = { id: string; title: string; root: string; created: number; version: 1; characterRevision?: string; persona?: PersonaBinding|null }
-export type Branch = Guard & { story: string; name: string; fork: string; source: string | null }
+/** `hidden`: still in the chat, but never sent to the AI. `removed`: not shown either. The message itself stays stored. */
+export type Omission='hidden'|'removed'
+export type Branch = Guard & { story: string; name: string; fork: string; source: string | null
+  /** The owner's own name for a branch. */
+  label?:string
+  /** Messages of this branch that the AI does not get, by revision. */
+  omitted?:Record<string,Omission> }
 export type Revision = Readonly<{
   id: string; story: string; parent: string | null; derived: string | null; slot: string
   role: 'system' | 'user' | 'assistant'; actor: string; text: string
   kind: Mode | 'root' | 'edit' | 'send' | 'repair-nexus'; at: number; attempt: string | null
   automaticRepair?:true
 }>
+/** A message as requests see it: one the owner left out keeps its place, so that positions hold, without its text. */
+export type Line=Revision&{omitted?:true}
 export type Snapshot = Readonly<{ revision: string; coins: number; reducer: 1; digest: string }>
 export type ManualMemoryPlan=Readonly<{digest:string;payload:string}>
 export type Attempt = Guard & {
@@ -114,6 +122,9 @@ export function pathTo(state: State, tip: string) {
   }
   return steps.reverse()
 }
+export const withoutOmitted=(history:readonly Revision[],omitted:Branch['omitted']):Line[]=>
+  history.map(row=>omitted&&Object.hasOwn(omitted,row.id)?{...row,text:'',omitted:true}:row)
+export const omittedIds=(history:readonly Pick<Line,'id'|'omitted'>[])=>history.flatMap(row=>row.omitted?[row.id]:[])
 export function guardOf(b: Guard): Guard {
   return { branch: b.branch, head: b.head, epoch: b.epoch }
 }

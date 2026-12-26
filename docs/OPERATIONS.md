@@ -98,6 +98,16 @@ Keep secrets out of names, model IDs and paths. These are visible metadata. Back
 
 The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images/<id>.webp`. The records carry the database schema; older records are converted while restoring, in the same transaction and by the same code that updates a database, and a backup from a newer app is refused with `backup-version`. When the schema changes, add the conversion to `convertRecords` and a sample of the previous format beside `test/fixtures/backup-schema-6.json`.
 
+## Everyday chat
+
+- **Conversation list.** Each chat shows its character, the beginning of the last message and when it was. The chat with the newest message comes first, and its branches stay under it. The options (⋯) pin a chat to the top, rename it, start another like it or delete it. A branch can have a name of its own. Selecting the title above a chat also renames it.
+- **New chat like this** (list or Details) starts over with the latest card of the character, and the same persona, preset, model, lorebooks and automatic memory setting. The story, its summaries, manual memory and author's note stay in the old chat.
+- **Versions of the last reply.** Drag a finger sideways over it, or press the left and right arrow keys while the message field is empty. This never asks the AI for a new version.
+- **Hide from the AI** (menu of a message) keeps a message on the screen, dimmed, and leaves it out of requests, lore matching and new summaries. **Show to the AI** undoes it.
+- **Delete message** takes out only that message. **Details → Bring back** returns the deleted messages of the branch. Deleting the newest message moves the chat back, and the old end stays in the list as “Recovery”. The text stays in the database until the chat is deleted.
+- Facts recorded from a hidden or deleted message leave the prompt too. A summary that already tells what it says does not change; the app warns about it, and the summary can be edited in Memory.
+- **Show the time of each message**, with the reading options in Settings, is off by default.
+
 ## Search messages and export a chat
 
 **Search library → Message text** finds words in the messages of all chats, of the open chat, or of archived campaigns. All words must be in the message; case and Latin accents do not count. It reads the visible path of each branch, so replaced replies are not found, and shows the newest 50 results. Choosing one opens the chat at that message.
@@ -170,7 +180,7 @@ Characters, personas, lorebooks and presets have **Delete** next to **Archive** 
 
 ## Delete chats
 
-The bin beside a chat in the conversation list, or **Delete session** in its campaign, erases the chat after a confirmation: all its branches, messages, alternatives, author's note, memory and settings. It cannot be undone. Library items stay, except those already deleted that only this chat still used. A chat with a reply in progress has to wait for it. If the open chat is deleted, the next one opens; after the last one, the chat page is empty. A backup made earlier still has the chat, and restoring it brings the chat back.
+**Delete** in the options (⋯) of a chat in the conversation list, or **Delete session** in its campaign, erases the chat after a confirmation: all its branches, messages, alternatives, author's note, memory and settings. It cannot be undone. Library items stay, except those already deleted that only this chat still used. A chat with a reply in progress has to wait for it. If the open chat is deleted, the next one opens; after the last one, the chat page is empty. A backup made earlier still has the chat, and restoring it brings the chat back.
 
 ## Database, backup and recovery
 

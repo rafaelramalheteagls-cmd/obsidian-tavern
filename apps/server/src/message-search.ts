@@ -40,7 +40,7 @@ export function searchMessages(repo:Repository,input:unknown):MessageHits{
     for(let id:string|null=item.head;id!==null&&!seen.has(id);){
       const revision:Revision=state.revisions[id]!
       seen.add(id)
-      if(revision.kind!=='root'&&matches(revision.text))
+      if(revision.kind!=='root'&&item.omitted?.[id]!=='removed'&&matches(revision.text))
         found.push({branch:item.branch,session:session.id,at:revision.at,depth:depth--,text:revision.text,revision})
       else depth--
       id=revision.parent
@@ -56,7 +56,7 @@ export function searchMessages(repo:Repository,input:unknown):MessageHits{
   const speakers=new Map(historicalSpeakers(repo,state,page.flatMap(item=>item.revision??[])).map(row=>[row.id,row]))
   return {total:found.length,results:page.map((item):MessageHit=>{
     const speaker=item.revision&&speakers.get(item.revision.id)
-    return {session:item.session,branch:item.branch,title:state.sessions[item.session]!.title,branchName:state.branches[item.branch]!.name,
+    return {session:item.session,branch:item.branch,title:state.sessions[item.session]!.title,branchName:state.branches[item.branch]!.label??state.branches[item.branch]!.name,
       revision:item.revision?.id??null,role:item.revision?.role==='user'?'user':'assistant',at:item.at,
       speaker:item.revision?(speaker&&'speaker' in speaker&&speaker.speaker?speaker.speaker.name:null):openingOf(item.session).names.char,
       excerpt:textExcerpt(item.text,words)}
