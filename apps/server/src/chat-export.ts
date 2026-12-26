@@ -29,7 +29,7 @@ export function exportChat(repo:Repository,branchId:string,format:string){
     swipes.set(at,[...swipes.get(at)??[],revision.id])
   }
   const date=(at:number)=>new Date(at).toISOString()
-  const lines:unknown[]=[{user_name:names.user,character_name:names.char,create_date:date(created),chat_metadata:noteMetadata(state.sessionConfigurations[session.configuration]!.authorNote)}]
+  const lines:unknown[]=[{user_name:names.user,character_name:names.char,create_date:date(created),chat_metadata:noteMetadata(state.sessionConfigurations[session.configuration]!)}]
   if(opening)lines.push({name:names.char,is_user:false,is_system:false,send_date:date(created),mes:opening,extra:{}})
   for(const {revision,user,name,text,at} of rows){
     const options=user?[]:swipes.get(place(revision.slot,revision.parent))!

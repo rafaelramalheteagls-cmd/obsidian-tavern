@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
-import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact} from '@tavern/core'
+import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact} from '@tavern/core'
 import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
 type Table = keyof State
@@ -54,6 +54,7 @@ function validate(old: State, s: State, importing=false) {
     if(!old.sessionConfigurations[id]&&config.loreSettings!==undefined)
       ensure(validLoreSettings(config.loreSettings),'invalid-lorebook-binding')
     if(!old.sessionConfigurations[id]&&config.authorNote!==undefined)ensure(validAuthorNote(config.authorNote),'invalid-author-note')
+    if(!old.sessionConfigurations[id]&&config.scenario!==undefined)ensure(validChatScenario(config.scenario),'invalid-text')
     if(!old.sessionConfigurations[id]&&config.automaticMemory!==undefined)ensure(typeof config.automaticMemory==='boolean','invalid-automatic-memory')
     if(!old.sessionConfigurations[id]&&config.group!==undefined)ensure(config.characterRevision&&validGroup(config.group),'invalid-group')
     if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){

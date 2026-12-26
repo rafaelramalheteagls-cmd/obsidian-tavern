@@ -105,7 +105,7 @@ The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images
 ## Everyday chat
 
 - **Conversation list.** Each chat shows its character, the beginning of the last message and when it was. The chat with the newest message comes first, and its branches stay under it. The options (⋯) pin a chat to the top, rename it, start another like it or delete it. A branch can have a name of its own. Selecting the title above a chat also renames it.
-- **New chat like this** (list or Details) starts over with the latest card of the character, and the same persona, preset, model, lorebooks and automatic memory setting. The story, its summaries, manual memory and author's note stay in the old chat.
+- **New chat like this** (list or Details) starts over with the latest card of the character, and the same persona, scenario of the chat, preset, model, lorebooks and automatic memory setting. The story, its summaries, manual memory and author's note stay in the old chat.
 - **Versions of the last reply.** Drag a finger sideways over it, or press the left and right arrow keys while the message field is empty. This never asks the AI for a new version.
 - **Hide from the AI** (menu of a message) keeps a message on the screen, dimmed, and leaves it out of requests, lore matching and new summaries. **Show to the AI** undoes it.
 - **Delete message** takes out only that message. **Details → Bring back** returns the deleted messages of the branch. Deleting the newest message moves the chat back, and the old end stays in the list as “Recovery”. The text stays in the database until the chat is deleted.
@@ -116,7 +116,7 @@ The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images
 
 **Search library → Message text** finds words in the messages of all chats, of the open chat, or of archived campaigns. All words must be in the message; case and Latin accents do not count. It reads the visible path of each branch, so replaced replies are not found, and shows the newest 50 results. Choosing one opens the chat at that message.
 
-**Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies as swipes. The SillyTavern file also has the author's note. Neither file has other prompts, settings or connections. To keep everything, use the backup.
+**Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies as swipes. The SillyTavern file also has the author's note and the scenario of the chat. Neither file has other prompts, settings or connections. To keep everything, use the backup.
 
 ## Group chats
 
@@ -155,6 +155,10 @@ With every reply, the app also looks in the summarized messages for uncommon wor
 A refused, cut or failed summary is not saved. The app shows a notice and tries again after the next reply or with **Try again**. Turning memory off or changing the connection stops the current summary; a provider may still charge for a request already sent. Summaries are not written while a limit of requests or tokens is set for the connection.
 
 **See memory** opens the memory of the chat. **Summaries** shows what each summary says, which messages it covers and a way to open them. A chapter also shows the summaries it joins. In Advanced mode you can also correct it. **Edit** changes the text, and automatic summaries never replace your version. **Redo with AI** makes one request, also under a request limit, and shows the new text beside the saved one; nothing changes until you save it. **Send to the AI** keeps a summary first when space is short (pinned), or turns it off, which leaves out its messages too. Changes apply to every branch that has the same messages, and need memory to be on.
+
+## Scenario of one chat
+
+**Details → Change scenario**, or the card of the character in the chat, gives one chat its own scenario (up to 16,000 characters) in place of the one of the card, in all its branches. It counts from the next reply on; the greeting and other messages already in the chat stay. The card and other chats with the character do not change. In a group it takes the place of the scenario of every member. `{{user}}` and `{{char}}` become the names, and lorebook entries that look at the scenario see this text. **Use the scenario of the card again** removes it. **New chat like this** keeps it. SillyTavern chats bring theirs when imported, and an exported SillyTavern file carries it.
 
 ## Author's note
 

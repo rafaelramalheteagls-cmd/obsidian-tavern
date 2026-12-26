@@ -89,3 +89,8 @@ dialog.characterSheet{padding:0;overflow:hidden}
   .guideReply .guideIdeas button{flex:none}
   .guideReply .end{margin-top:8px}
 }
+.scenarioText{min-height:150px;max-height:38dvh}
+.scenarioBack,.scenarioChange{min-height:44px;padding:10px 14px}
+.scenarioBack{margin-top:10px}
+.scenarioChange{margin:0 0 12px}
+@media(max-height:560px){.guideReply .scenarioText{height:104px;min-height:104px}}

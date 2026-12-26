@@ -388,6 +388,11 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     lastPlans.clear()
     return result
   })
+  routes.post('/sessions/scenario',{bodyLimit:128*1024},async req=>{
+    const result=chronicles.saveScenario(req.body)
+    lastPlans.clear()
+    return result
+  })
   routes.post('/sessions/group',async req=>{
     const result=chronicles.saveGroup(req.body)
     lastPlans.clear()

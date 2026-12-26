@@ -1,12 +1,12 @@
 import {randomUUID} from './web.ts'
-import {automaticMemorySave,type AutomaticMemoryReceipt,sessionPersona,groupSave,authorNoteSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
+import {automaticMemorySave,type AutomaticMemoryReceipt,sessionPersona,groupSave,authorNoteSave,chatScenarioSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
 import {ensureUnfiled,guardOf,unfiledCampaign} from '@tavern/core'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
 import {ompSource} from './omp-history.ts'
-import {manualMemoryAt,matches,nextConfiguration,pathTo,personaLabel,validAuthorNote,validManualMemoryText,type Branch} from '@tavern/core'
+import {manualMemoryAt,matches,nextConfiguration,pathTo,personaLabel,validAuthorNote,validChatScenario,validManualMemoryText,type Branch} from '@tavern/core'
 
 export function manualMemoryView(state:State,config:SessionConfiguration|undefined,branch:Branch):ManualMemoryView|undefined{
   const entry=manualMemoryAt(state,config,branch.branch)
@@ -183,6 +183,7 @@ export class ChronicleService {
     const repeated=Boolean(state.receipts['op-'+key])
     if(!repeated)this.app.execute(owner,{op:'import',key,guard:guardOf(current),turns})
     if(!repeated&&chat.note)this.saveNote({session:current.story,expectedConfiguration:state.sessions[current.story]!.configuration,note:chat.note})
+    if(!repeated&&chat.scenario)this.saveScenario({session:current.story,expectedConfiguration:this.repo.read().sessions[current.story]!.configuration,scenario:chat.scenario})
     // Fill missing links only. A later configuration can represent an explicit choice of no persona.
     const linking=this.repo.read(),session=linking.sessions[current.story]!,configuration=linking.sessionConfigurations[session.configuration]
     let linked=Boolean(configuration?.characterRevision),relinked=false
@@ -290,6 +291,23 @@ export class ChronicleService {
       state.sessionConfigurations[id]=config
       session.configuration=id
       return {configuration:sessionVersion(config),note}
+    })
+  }
+  /** Gives the chat a scenario of its own, or goes back to the one of the cards. */
+  saveScenario(input:unknown){
+    const {session:key,expectedConfiguration,scenario}=chatScenarioSave.parse(input)
+    ensure(scenario===null||validChatScenario(scenario),'invalid-text')
+    return this.repo.write(state=>{
+      const session=state.sessions[key]
+      ensure(session?.configuration===expectedConfiguration,'stale')
+      ensure(!state.campaigns[session.campaign]!.archived,'campaign-archived')
+      this.requireIdle(state,session.id)
+      const id=this.nextId()
+      const {scenario:_scenario,...next}=nextConfiguration(state.sessionConfigurations[session.configuration]!,id,this.now())
+      const config=scenario===null?next:{...next,scenario}
+      state.sessionConfigurations[id]=config
+      session.configuration=id
+      return {configuration:sessionVersion(config),scenario}
     })
   }
   /** Answers the offer of automatic memory, or changes it later. Saved summaries stay when it is turned off. */

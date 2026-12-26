@@ -1,7 +1,7 @@
 import type {Campaign,Session,SessionConfiguration} from './chronicles.ts'
 export {sha256Hex} from './sha256.ts'
 export {withHistoryTrim,adoptChronicle,ensureUnfiled,unfiledCampaign} from './chronicles.ts'
-export {authorNoteDepthLimit,authorNoteLimit,validAuthorNote,validGroup,manualMemoryAt,manualMemoryMetadata,resolveManualMemory,validManualMemoryText,manualMemoryLimit,nextConfiguration} from './chronicles.ts'
+export {authorNoteDepthLimit,authorNoteLimit,validAuthorNote,chatScenarioLimit,validChatScenario,validGroup,manualMemoryAt,manualMemoryMetadata,resolveManualMemory,validManualMemoryText,manualMemoryLimit,nextConfiguration} from './chronicles.ts'
 export type {AuthorNote,GroupMember,Campaign,Session,SessionConfiguration,Opening} from './chronicles.ts'
 import type {LorebookRepository} from './lorebooks.ts'
 export * from './lorebooks.ts'
