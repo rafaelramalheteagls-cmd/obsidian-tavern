@@ -1782,7 +1782,7 @@ function App(){
     </Modal>}
     {dialog==='prompt'&&inspection&&view&&<Modal title={t.inspect} close={close} workspace>
       <Suspense fallback={<p role="status">{tr('Loading Prompt Inspector…','Carregando o inspetor de prompt…')}</p>}>
-        <InspectorPro memoryCatalog={prefs.memoryCatalog===true} memoryShadow={prefs.memoryShadow===true} inspection={inspection} review={review} view={view} text={text} t={tr} last={lastPlan}
+        <InspectorPro worldShadow={prefs.worldShadow===true} memoryCatalog={prefs.memoryCatalog===true} memoryShadow={prefs.memoryShadow===true} inspection={inspection} review={review} view={view} text={text} t={tr} last={lastPlan}
           close={close} compile={mode=>void inspectOperation(mode)} activate={mode=>void inspectOperation(mode,true)}
           authorize={()=>{if(review)void send('normal',reviewTurn.current?'':text,review,undefined,undefined,undefined,reviewTurn.current)}} busy={reviewing} locked={locked} problem={inspectorProblem} initialAttempt={initialAttempt}/>
       </Suspense>

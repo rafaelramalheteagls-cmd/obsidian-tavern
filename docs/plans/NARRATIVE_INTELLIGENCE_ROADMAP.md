@@ -50,6 +50,23 @@ Each phase is useful by itself, ships off by default and can be the last one.
 - **Done when:** the Shadow guarantees below pass on Windows and in the Android host tests, times are measured on the phone, and the state matches the answer key of the test stories.
 - **Stop if:** trackers in real chats are too irregular to give a useful state. Then go to phase 2 and rely on facts.
 
+#### Result of phase 1 (2026-12-26)
+
+Implemented in `world-engine` (`claims.ts`, `world.ts`), `apps/server/src/world-shadow.ts` and the Inspector. The setting is **Story world in the Inspector**, off by default.
+
+| Measure | Result |
+| --- | --- |
+| Same requests with it on and off, in all five modes and in a group | Yes, on the Windows database and on the Android database in Node |
+| Writes or provider requests while reading | None, on both databases |
+| Values from other branches, or from hidden and removed messages | None in the tests, which include random paths |
+| Story with an answer key (Two Marias, English and Portuguese) | All expected values |
+| Real replies whose scene can be read | 41 of 45 |
+| Reading 5,000 messages from zero, replies of about 4,800 characters | 0.4 s on a desktop, in slices of about 8 ms except the last step (0.07 s) |
+
+- **Not measured:** time and memory on a phone. Phase 1 is not done until the time is.
+- **Not known:** whether the values are true in real chats, and whether models keep names steady in long ones. The owner can judge both by using it.
+- **Found while testing:** a relationship also shows when the change a reply states does not lead to its number.
+
 ### Phase 2: Knowledge shadow
 
 - **Scope:** replay of `knows`, first message at which each name appears, outdated knowledge, possible witnesses from presence, and a view by character.
