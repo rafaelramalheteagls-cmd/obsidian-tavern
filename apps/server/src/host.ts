@@ -573,7 +573,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   })
   routes.post('/candidate',async req=>{
     const {key,attempt,decision}=resolveCandidate.parse(req.body)
-    const item=repo.read().attempts[attempt]
+    const item=app.attemptStory(attempt).attempts[attempt]
     ensure(item && item.mode!=='impersonate' && !active.size,'invalid-request')
     const op=decision==='discard'?'discard':item.status==='partial'?'acceptPartial':'accept'
     app.execute(req.session().owner,{op,key,attempt})
@@ -649,7 +649,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     })()
     const command=approved?.chat?.command??start.parse(req.body)
     const attempt='op-'+command.key
-    const state=repo.read()
+    const state=app.story(command.guard.branch,[attempt])
     const prior=state.receipts[attempt]
     const resume=approved?.chat?.resume
     const story=state.branches[command.guard.branch]?.story
@@ -696,8 +696,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       const artifact=observed?.pro.request
       const contract=observed?.pro.omp
       const visible=outcome?.visible
-      const raw=command.completeTrackers?repo.read().candidates[attempt]?.text:visible!==undefined&&contract?.mode==='continue'?
-        (repo.read().attempts[attempt]?.prefix??'')+visible:visible
+      const raw=command.completeTrackers?app.attemptStory(attempt).candidates[attempt]?.text:visible!==undefined&&contract?.mode==='continue'?
+        (app.attemptStory(attempt).attempts[attempt]?.prefix??'')+visible:visible
       const parsed=contract&&visible?.trim()&&raw!==undefined?parseOmp(raw,contract):undefined
       if(parsed)structure={structure:parsed.structure,diagnostics:parsed.diagnostics.slice(0,64),uncertainty:parsed.uncertainty}
       return {gateway:!!observed,elapsedMs:Math.round(performance.now()-started),status:terminal,
@@ -728,7 +728,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(approved) await send({type:'phase',phase:'connecting'})
       const inspection=prepared?.inspection
       if(!command.completeTrackers&&inspection&&'omp' in inspection&&inspection.omp)
-        await send({type:'omp',contract:inspection.omp,prefix:repo.read().attempts[attempt]!.prefix})
+        await send({type:'omp',contract:inspection.omp,prefix:app.attemptStory(attempt).attempts[attempt]!.prefix})
       const retain=direct && command.mode!=='impersonate'
       const result=outcome=await generate(retain?new Narrative(repo,Date.now,true,autoRepair,permissions):app,attemptGateway,owner,attempt,controller.signal,
         text=>send({type:'text',text}),!(direct && command.mode==='alternative'),

@@ -62,7 +62,7 @@ describe('WASM SQLite adapter',()=>{
   })
 })
 
-test('opening a chat never reads the whole library from the WASM database',async()=>{
+test('opening a chat and sending a message never read the whole library from the WASM database',async()=>{
   const {database,reads}=countedDatabase(memory()),repo=new SqlRepository(database)
   fillLibrary(repo,6,8)
   const host=createHost(repo,{} as Parameters<typeof createHost>[1]),session=host.pair('owner')
@@ -75,7 +75,11 @@ test('opening a chat never reads the whole library from the WASM database',async
   await call('GET','/budget/chat-3')
   expect(reads.full).toBe(0)
   await call('POST','/sessions/resume',{id:'chat-3',branch:'chat-3'})
-  expect(reads.full).toBe(1)
+  const {guard}=await call('GET','/chats/chat-3') as View
+  await host.dispatch({method:'POST',path:'/generate',session:()=>session,body:{key:crypto.randomUUID(),guard,mode:'normal',text:'And then?'},
+    open:()=>({closed:false,write:async()=>{},end(){}})})
+  expect((await call('GET','/chats/chat-3') as View).history).toHaveLength(10)
+  expect(reads.full).toBe(0)
   await host.close()
 })
 

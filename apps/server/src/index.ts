@@ -10,7 +10,7 @@ import { chooseFact, coveringSummaries, factRows, hiddenSources, publishEvidence
 import {cardInChat} from './author-note.ts'
 import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
-import {resolveManualMemory,storyState} from '@tavern/core'
+import {resolveManualMemory,storyState,writeStoryState} from '@tavern/core'
 
 /** One line of a scene. In a group, `text` starts with the speaker's name and `said` keeps the two apart. */
 export type SceneLine=Line & {said?:{name:string;text:string}}
@@ -33,7 +33,10 @@ export class Narrative {
     readonly cardPermissions:{hasCard(key:string):boolean}={hasCard:()=>false}) {}
   now(){return this.clock()}
   /** The records of the story of this branch. */
-  story(branch:string){return storyState(this.repo,branch)}
+  story(branch:string,receipts?:readonly string[]){return storyState(this.repo,branch,receipts)}
+  /** The same for the branch of an attempt. An unknown attempt has no story. */
+  attemptStory(attempt:string){return this.story(this.branchOf(attempt))}
+  private branchOf(attempt:string){return this.repo.readAttemptBranch?.(attempt)??''}
   createSession(owner:string,request:{key:string;title:string;characterRevision?:string;opening?:Opening;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
@@ -53,7 +56,7 @@ export class Narrative {
     const id = 'op-'+c.key
     const digest = c.op==='create'&&c.workspace?hash([owner,'managed-session',c.workspace.intent]):hash([owner,c])
     const at = this.clock()
-    return this.repo.write(s => {
+    const change=(s:State)=>{
       const receipt = s.receipts[id]
       if (receipt) {
         ensure(receipt.digest === digest,'key-conflict')
@@ -62,7 +65,9 @@ export class Narrative {
       const result = this.apply(s,owner,c,id,at)
       s.receipts[id] = {digest,result}
       return result
-    })
+    }
+    return c.op==='create'?this.repo.write(change):
+      writeStoryState(this.repo,'attempt' in c?this.branchOf(c.attempt):c.guard.branch,change,[id])
   }
   private writable(s:State,branch:string){
     const story=s.branches[branch]?.story
@@ -197,7 +202,7 @@ export class Narrative {
     return presentation?(base,id,role,text)=>reduceTurn(base,id,role,text,false):reduceTurn
   }
   finish(owner:string,id:string,text:string,end:chat.End) {
-    return this.repo.write(s=>{
+    return writeStoryState(this.repo,this.branchOf(id),s=>{
       const attempt=chat.owned(s,id,owner)
       if(!attempt.completeTrackers)return chat.finish(s,id,owner,this.spoken(s,attempt,text),end,this.retainPartials)
       const source=attempt.target?ompSource(s,s.revisions[attempt.target]):undefined
@@ -209,10 +214,10 @@ export class Narrative {
     })
   }
   cancel(owner:string,id:string) {
-    return this.repo.write(s=>chat.cancel(s,id,owner))
+    return writeStoryState(this.repo,this.branchOf(id),s=>chat.cancel(s,id,owner))
   }
   context(owner:string,id:string) {
-    const s = this.repo.read()
+    const s = this.attemptStory(id)
     const attempt = chat.owned(s,id,owner)
     const input = chat.inputs(s,attempt)
     const story=s.stories[s.branches[attempt.branch]!.story]!
@@ -235,7 +240,7 @@ export class Narrative {
   }
   /** Saves a summary of accepted messages unless the branch dropped any of them, or the owner turned summaries off. */
   summarize(branch:string,summary:Parameters<typeof publishSummary>[2],facts?:Omit<Parameters<typeof publishFacts>[2],'sources'>){
-    return this.repo.write(s=>{
+    return writeStoryState(this.repo,branch,s=>{
       this.writable(s,branch)
       const status=publishSummary(s,branch,summary,this.clock())
       if(facts&&status==='published')publishFacts(s,branch,{...facts,sources:summary.sources},this.clock())
@@ -244,21 +249,21 @@ export class Narrative {
   }
   /** Saves the facts of messages that were summarized without them. */
   addFacts(branch:string,facts:Parameters<typeof publishFacts>[2]){
-    return this.repo.write(s=>{
+    return writeStoryState(this.repo,branch,s=>{
       this.writable(s,branch)
       return publishFacts(s,branch,facts,this.clock())
     })
   }
   /** Replaces the facts that came with a summary by the reviewed ones, while they still apply. */
   correctFacts(branch:string,replaces:string,facts:Parameters<typeof reviewFacts>[3]){
-    return this.repo.write(s=>{
+    return writeStoryState(this.repo,branch,s=>{
       this.writable(s,branch)
       return reviewFacts(s,branch,replaces,facts,this.clock())
     })
   }
   /** Saves the owner's version of a summary in use. */
   reviseSummary(branch:string,change:Omit<Parameters<typeof reviseSummary>[2],'id'>){
-    return this.repo.write(s=>{
+    return writeStoryState(this.repo,branch,s=>{
       this.writable(s,branch)
       return reviseSummary(s,branch,{...change,id:crypto.randomUUID()},this.clock())
     })
@@ -272,7 +277,7 @@ export class Narrative {
   }
   /** Saves the owner's decision about a fact. */
   chooseFact(branch:string,choice:Omit<Parameters<typeof chooseFact>[2],'id'>){
-    return this.repo.write(s=>{
+    return writeStoryState(this.repo,branch,s=>{
       this.writable(s,branch)
       return chooseFact(s,branch,{...choice,id:crypto.randomUUID()},this.clock())
     })

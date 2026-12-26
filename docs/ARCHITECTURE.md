@@ -39,15 +39,17 @@ For a test, construct the service with a deterministic clock, token counter, see
 
 ## Reading large libraries
 
-`read()` parses every record of every chat. A request about one chat uses `storyState` (`readStory`), once, and passes the result on; a list of chats uses `overviewState` (`readOverview`), which has only the newest message of each branch. Neither has receipts, so code that looks for a repeated operation still needs `read()`. `write()` loads and validates the whole library, but keeps a second copy only of the rows that changed. `apps/server/library-reads.test.ts` and `apps/android/android-host.test.ts` lock the number of full reads.
+`read()` parses every record of every chat and `write()` also validates all of them. A request about one chat uses `storyState` (`readStory`), once, and passes the result on; it changes the chat with `writeStoryState` (`writeStory`). A list of chats uses `overviewState` (`readOverview`), which has only the newest message of each branch.
+
+A story write runs the same transaction and the same validation over every record of its story. It cannot change another story: only loaded rows are updated, and a new row whose id is taken elsewhere fails the insert and undoes everything. Receipts belong to no story, so a change that looks for a repeated operation names the receipts it needs. Creating chats, campaigns, imports, backup and opening the database still read and validate the whole library. `apps/server/library-reads.test.ts` and `apps/android/android-host.test.ts` lock the number of full reads and compare story writes with whole-library writes.
 
 Measured on the desktop on 2026-12-26 with 20 synthetic chats, 6,000 messages and about 29 MB of text (`node --expose-gc --import tsx scripts/benchmark-library.mts node`, or `wasm` for the Android adapter). Median of three runs; the heap is the peak above the resting level. Not yet measured on a phone.
 
 | Request | Full reads | Node: time, heap | WASM: time, heap |
 |---|---|---|---|
-| Open a chat (list, chat, budget) | 5 -> 0 | 527 -> 24 ms, 193 -> 10 MB | 720 -> 26 ms, 225 -> 19 MB |
-| Open it from Campaigns, the extra write | 1 -> 1 | 412 -> 245 ms, 133 -> 120 MB | 389 -> 301 ms, 131 -> 128 MB |
-| Send a message (scripted reply) | 7 -> 5 | 2637 -> 1910 ms, 260 -> 271 MB | 2784 -> 2163 ms, 299 -> 292 MB |
+| Open a chat (list, chat, budget) | 5 -> 0 | 527 -> 26 ms, 193 -> 10 MB | 720 -> 26 ms, 225 -> 19 MB |
+| Open it from Campaigns, the extra write | 1 -> 0 | 412 -> 21 ms, 133 -> 9 MB | 389 -> 19 ms, 131 -> 13 MB |
+| Send a message (about 895 ms are the scripted reply) | 7 -> 0 | 2637 -> 1061 ms, 260 -> 46 MB | 2784 -> 1006 ms, 299 -> 65 MB |
 
 ## Deployment, interfaces and failure boundaries
 
