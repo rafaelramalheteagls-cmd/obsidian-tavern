@@ -1,6 +1,6 @@
 # Epistemic Engine research
 
-**Status: proposal for owner review (2026-12-24).** Not implemented. The audit, measurements and storage rules are in the [architecture document](../architecture/NARRATIVE_INTELLIGENCE.md).
+**Status: reviewed on 2026-12-26.** Proposal, not implemented. The audit, measurements and storage rules are in the [architecture document](../architecture/NARRATIVE_INTELLIGENCE.md).
 
 **Goal:** track what each character knows, believes or suspects, and how they came to it, so that a secret stays secret until the story reveals it.
 
@@ -61,7 +61,7 @@ Several requested states then need no storage, because they can be worked out:
 
 ### How knowledge is gained
 
-- **Witnessed:** the character perceived it. Being listed in T01 `Present` only makes this *possible*; it is not proof. A closed door or a whisper is enough to break it.
+- **Witnessed:** the character perceived it. Being listed in T01 `Present` only makes this *possible*; it is not proof. A closed door or a whisper is enough to break it, and real replies list people who are only seen from afar.
 - **Told:** creates a relation for the listener with what was *said*. If the speaker lied, `holds` keeps the lie, and the speaker's own knowledge does not change.
 - **Inferred:** at most `suspects`, unless the story confirms it.
 - **Background:** comes from a card or from the owner. A lorebook entry gives nobody knowledge by itself.
@@ -70,6 +70,8 @@ Nobody learns something just because the narrator said it. Forgetting is recorde
 
 ### Player and narrator
 
+- A chat can change persona. Knowledge belongs to each persona, never to "the user".
+- A message the owner hid or removed teaches nobody anything, as if it had not been told.
 - The persona's knowledge is recorded like anyone else's. **The player may know more than the persona**, and the app never corrects what the player writes.
 - The narrator is not a character. Facts known only to the narrator have no holder, a state that `knows` cannot express today.
 

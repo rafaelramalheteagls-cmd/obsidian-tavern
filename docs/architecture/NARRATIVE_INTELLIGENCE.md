@@ -1,6 +1,6 @@
 # Narrative intelligence: audit and target architecture
 
-**Status: proposal for owner review (2026-12-24).** Research only, against `main` at `eb258ef` (version 0.1.12). Nothing here is implemented or approved. No provider was called and no private chat was read.
+**Status: reviewed on 2026-12-26, see the [review](../plans/NARRATIVE_INTELLIGENCE_ROADMAP.md#review-of-2026-12-26).** The audit was made on 2026-12-24 against `main` at `eb258ef` (version 0.1.12) and compared with `2176bcb` in the review. The owner approved phase 1; the rest is a proposal. No provider was called and no private chat was read.
 
 Companions: [World Engine](../research/WORLD_ENGINE_RESEARCH.md), [Epistemic Engine](../research/EPISTEMIC_ENGINE_RESEARCH.md), [roadmap](../plans/NARRATIVE_INTELLIGENCE_ROADMAP.md).
 
@@ -32,6 +32,8 @@ Labels: **Exists** is in the code today. **Hypothesis** needs a measurement. **P
 ### Provenance, revisions and branches (`packages/core`, `chat-engine`, `database`)
 
 Revisions are immutable with one parent each. A branch is a head and an epoch. An edit, swipe or regeneration adds a sibling. Attempts pin the configuration, preset and plan digest. **The path is the only authority on what happened**, and this proposal keeps that rule.
+
+Since the audit, a branch can also list messages that the owner **hides** or **removes** (`Branch.omitted`). They stay on the path, but the AI does not get them. This list belongs to the branch and can change without a new message. Facts from those messages already stop counting.
 
 ### World Engine (`packages/world-engine`)
 
@@ -146,11 +148,11 @@ Engines still import only `core`. Shared types go there.
 
 ### Rules
 
-1. **State is a function of the path** and of the records that apply to it. No table holds a "current state" that must be kept in step.
+1. **State is a function of the path, of the messages the owner left out of it on this branch, and of the records that apply.** A hidden or removed message gives no claim, and no knowledge. No table holds a "current state" that must be kept in step.
 2. **The model proposes, code decides.** A claim needs a source message on the path, a known entity or a new one, and allowed values. Rejected claims stay visible as diagnostics.
 3. **Missing is not deleted.** A tracker that omits an item says nothing about it. An item leaves only through an explicit change.
 4. **Order of trust:** owner decision, then AI extraction that cites a message, then tracker. A conflict is shown, not settled silently.
-5. **Caches are disposable.** A cached state is keyed by revision, extractor version and a counter of memory changes. The revision alone is not enough, because facts can be added later for old messages.
+5. **Caches are disposable.** A cached state is keyed by revision, omitted messages, extractor version and a counter of memory changes. The revision alone is not enough: facts can be added later for old messages, and the owner can hide one at any time. What one reply says can be cached by revision alone.
 
 ### Storage
 
@@ -168,7 +170,8 @@ Engines still import only `core`. Shared types go there.
 | Operation | Result |
 | --- | --- |
 | Regenerate, swipe | The new reply has another ID. Claims and records of the old one stop applying. |
-| Edit | As today: a new sibling. AI records that covered the old text stop applying, and trackers in edited text are not trusted. |
+| Edit | As today: a new sibling. AI records that covered the old text stop applying. Trackers in edited text are read and marked as edited: the owner's text is the story now, but the prose and the tracker may no longer agree. |
+| Hide, remove or bring back a message | Its claims stop or start applying on that branch only. |
 | Branch, rollback | The shared part of the path keeps its state. Nothing is copied. |
 | Late AI answer | Saved only if the branch still contains its messages, as in `publishFacts`. |
 | Delete chat | Version 4 records name source messages, so the existing deletion removes them. |
@@ -221,7 +224,7 @@ A single Advanced setting, off by default. When on, the Inspector shows for any 
 | Extraction worsens summaries, since the request asks for more | Compare with and without it. Keep them apart if quality drops |
 | Slow writes on a phone with many chats | One record per batch, never per reply. Measure on the phone first |
 | The app turns into a rigid RPG | Each system is optional. Unknown is a valid value. Nothing blocks a reply |
-| Trackers differ between models and presets | Work with no trackers at all, and show where a value came from |
+| Trackers differ between models and presets | Read each block by itself, work with no trackers at all, and show where a value came from |
 | Two overlapping shadow features | Decide the future of the pilot and catalog (question 3) |
 
 ## 8. Dependencies
@@ -231,7 +234,7 @@ No new package, service or database. Internal order: projections before any prom
 ## 9. Acceptance criteria for this architecture
 
 - One accepted path always gives the same state, on Windows and Android.
-- A value from another branch never appears in a state or a prompt.
+- A value from another branch, or from a message the owner hid or removed, never appears in a state or a prompt.
 - A backup with version 4 records restores in the new app and opens in 0.1.12 without losing chats.
 - With all new features off, prompts are byte-identical to the previous release.
 - Every value shown can be traced to a message or an owner decision.

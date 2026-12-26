@@ -1,6 +1,6 @@
 # World Engine research
 
-**Status: proposal for owner review (2026-12-24).** Not implemented. The audit, measurements and storage rules are in the [architecture document](../architecture/NARRATIVE_INTELLIGENCE.md).
+**Status: reviewed on 2026-12-26.** The owner approved entities, presence and relationships for phase 1. The rest is a proposal. The audit, measurements and storage rules are in the [architecture document](../architecture/NARRATIVE_INTELLIGENCE.md).
 
 **Goal:** the app can say who exists, where they are, what they carry and what is pending, with a source message for each answer. It is a notebook with evidence, not a rule system. It never rolls dice, forbids an action or blocks a reply.
 
@@ -17,6 +17,22 @@
 
 The [phone test](../evidence/phone-long-story/2026-12-24.md) shows where this falls short: a boat named both "Andorinha" and "Andorinho", days until a deadline counted wrongly, and a character who no longer remembered somebody he had recognized earlier.
 
+### What real replies look like
+
+The repository keeps 45 distinct replies from real models, written for synthetic test stories with trackers ([first set](../evidence/multi-model-live-validation/results.json), [second set](../evidence/phase-3.9/experiments.json)). Read on 2026-12-26 with the trackers the default preset leaves on:
+
+| Reading | Replies |
+| --- | ---: |
+| The whole reply passes the strict parser | 20 of 45 |
+| The scene can be read, block by block | 41 of 45 |
+| A relationship can be read, block by block | 39 of 45 |
+
+- **Read block by block.** Demanding a perfect reply would lose half of the scenes.
+- **`Present` is a sentence, not a list of names.** It held "Hent at the east landing", "ferryman approaching (unseen)" and "Hent visible across the river", who is not there. The words around a name must be kept and shown.
+- **Places are described anew each time.** One inn had 15 spellings in the 34 replies of the first set. Exact matching cannot turn them into place entities, so phase 1 shows the place as written.
+
+All replies come from one short story, so this says little about names in long chats, and nothing about whether the values are true.
+
 ## 2. Model (proposal)
 
 One generic shape instead of nine table designs:
@@ -30,7 +46,7 @@ Each system below is a small set of attributes over this shape, plus a view.
 | System | Attributes | Source with no AI request | First version | Trap to avoid |
 | --- | --- | --- | --- | --- |
 | Entity Registry | name, alias, kind | Cards, persona, names in T01, T03 and facts | List with sources and merge suggestions | Merging two people with similar names |
-| Location and Presence | `at`, `present` | T01 `Location` and `Present`; T12, T15 if on | Current scene and last known place | Present does not mean aware |
+| Location and Presence | `at`, `present` | T01 `Location` and `Present`; T12, T15 if on | Current scene and last known place, as written | Listed does not mean there, and there does not mean aware |
 | Timeline | order, story date as written | Message order, T01 `Date` and `Time`; T11, T16 if on | Events in story order | Inventing a calendar from vague text |
 | Inventory | `owned by`, `held by`, quantity | T05 if on; `object` facts | Items with owner and holder kept apart | A missing item read as lost |
 | Relationships | directed pair, affinity, trust, bond | T03 | Current values and their history | Treating the reverse direction as equal |
@@ -50,6 +66,10 @@ Each system below is a small set of attributes over this shape, plus a view.
 
 The owner confirms a merge or an alias. The decision is a record tied to a message, so it holds on every branch that contains that message, and it can be undone. Cards and personas keep their own IDs, so a renamed card stays the same person.
 
+The persona can change in the middle of a chat, so "the user" can be several people. An owner may also keep two personas with the same name, and a tracker cannot tell them apart: the entity is then marked as shared.
+
+**In phase 1 nothing is stored**, so a merge is only suggested. Confirming one comes with version 4 records.
+
 ### Three kinds of time
 
 | Time | Meaning | Use |
@@ -65,7 +85,8 @@ A flashback is told late and happened early, so the latest message is not always
 1. The source message is on the path.
 2. The entity is known, or is recorded as new.
 3. The value has the right type and range.
-4. The name or number appears in the source, the same test facts use for `unsure`.
+4. The name or number appears in the source, the same test facts use for `unsure`. This is for AI extraction; a tracker is its own source.
+   For relationships, the change a tracker states must lead from the previous number to the new one. If not, the mismatch is shown.
 5. A change of owner or holder names both sides, or is marked incomplete.
 6. A conflict with an owner decision becomes a suggestion, not a change.
 

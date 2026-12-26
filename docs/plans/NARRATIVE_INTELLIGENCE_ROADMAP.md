@@ -1,8 +1,26 @@
 # Narrative intelligence roadmap
 
-**Status: proposal (2026-12-24).** The owner approved decisions 1 to 3 below on 2026-12-24. Phase 1 has not started: it waits for the independent review. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged.
+**Status: phase 1 approved (2026-12-26).** The owner approved decisions 1 to 3 on 2026-12-24. On 2026-12-26 they waived the independent review and asked for the review below instead. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged.
 
 Background: [architecture and audit](../architecture/NARRATIVE_INTELLIGENCE.md), [World Engine](../research/WORLD_ENGINE_RESEARCH.md), [Epistemic Engine](../research/EPISTEMIC_ENGINE_RESEARCH.md).
+
+## Review of 2026-12-26
+
+Made by the same assistant that wrote the documents, so it is **not independent**. It compared them with `main` at `2176bcb` and with replies from real models kept in the repository.
+
+| Finding | Change |
+| --- | --- |
+| The owner can now hide or remove messages on a branch. State computed from the path alone would bring them back | They give no claim and no knowledge, with a test |
+| Only 20 of 45 real replies pass the strict parser as a whole | Read each tracker block by itself |
+| `Present` lists people who are not there, with words around the name | Keep those words. Do not cut names by guessing |
+| Place names vary in every reply | Show the place as written. No place entities in phase 1 |
+| The persona can change in a chat, and two can share a name | People come from every card and persona on the path |
+| Trackers in edited replies were to be ignored, which loses the scene after a typo is fixed | Read and marked as edited |
+| Confirming a merge needs storage, which phase 1 does not have | Phase 1 only suggests |
+| Synthetic stories with an answer key test our code, not the model | The 95% targets need real replies. Phase 1 reports how many can be read, not whether they are true |
+| All six stories were due in phase 1, though most test later systems | Each story is written in the phase that first needs it |
+
+Still true in the current code: schema 6, an empty "who knows it" becomes *everybody*, and facts are chosen without regard to the speaker.
 
 ## Starting point
 
@@ -27,8 +45,8 @@ Each phase is useful by itself, ships off by default and can be the last one.
 ### Phase 1: World shadow
 
 - **Scope:** entity list, claims from trackers, fold along the path, an Inspector view with sources and conflicts, and a comparison of two messages or branches.
-- **Also:** the test stories and the baseline numbers that later phases are judged by.
-- **Not included:** storage, prompts, Simple mode, changes to the old pilot.
+- **Also:** the stories that test it (Two Marias, Forked road, Long road) and baseline numbers for later phases.
+- **Not included:** storage, confirmed merges, place entities, prompts, Simple mode, changes to the old pilot.
 - **Done when:** the Shadow guarantees below pass on Windows and in the Android host tests, times are measured on the phone, and the state matches the answer key of the test stories.
 - **Stop if:** trackers in real chats are too irregular to give a useful state. Then go to phase 2 and rely on facts.
 
@@ -84,7 +102,7 @@ Synthetic, written for this purpose, with an answer key per message. Never priva
 | Forked road | Swipe, edit, branch, rollback, late answers |
 | Long road | 1,000 and 5,000 messages, for speed and drift |
 
-The first five exist in English and Brazilian Portuguese, with trackers and without them.
+Each is written in the phase that first needs it. The first five exist in English and Brazilian Portuguese, with trackers and without them.
 
 ### Layers
 
@@ -105,7 +123,7 @@ Real runs state the model, the number of attempts and the failures. One run show
 | Epistemic integrity | Relations supported by their source; leak rate against the twin story | 95% supported; fewer leaks than today |
 | Temporal consistency | Order and deadlines against the answer key | No wrong order shown as confirmed |
 | Inventory integrity | Two holders, items back after loss, items lost by omission | 0 without a conflict shown |
-| Branch isolation | Markers from other branches in the state or the prompt | 0, always |
+| Branch isolation | Markers from other branches, or from hidden and removed messages, in the state or the prompt | 0, always |
 | Total tokens | Input and output per reply, memory included | No increase in phases 1 and 2; in phase 4, within the current facts share |
 | Auxiliary requests | Per 100 replies, compared with today | No increase |
 | Latency | Time added between sending and the request | 5 ms desktop, 50 ms phone |
