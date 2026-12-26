@@ -87,7 +87,7 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
     const people=new PersonaService(repo,()=>false)
     for(const description of ['A pilot.','A pilot who drinks blood.'])
       people.save({fields:{name:'Ana Prado',avatar:null,description,background:'',appearance:'',personality:'',privateNotes:''},tags:[]})
-    writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language,interfaceMode:'simple'}))
+    writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language,interfaceMode:'simple',appearance:{active:'midnight',profiles:[]}}))
     const host=await openLocal(repo,undefined,true,root),errors:string[]=[]
     page.on('pageerror',error=>errors.push(error.message))
     const card=page.locator('.personaCard').filter({hasText:'drinks blood'}),label=t('Vampire','Vampira')
@@ -115,6 +115,11 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await page.screenshot({path:'test-results/chat-persona/label-list-'+layout+'-'+language+'.png',animations:'disabled'})
       await dialog.getByRole('button',{name:'Ana Prado · '+label,exact:true}).click()
       await expect(button).toHaveAccessibleName(t('Your persona','Sua persona')+': Ana Prado · '+label)
+      // A color theme repaints the page, but the persona stays a round badge and the message field has no box of its own.
+      const clear='rgba(0, 0, 0, 0)'
+      expect(await button.locator('.newChatFace').evaluate(node=>getComputedStyle(node).backgroundColor)).not.toBe(clear)
+      expect(await page.locator('.composer textarea').evaluate(node=>getComputedStyle(node).backgroundColor)).toBe(clear)
+      await page.screenshot({path:'test-results/chat-persona/theme-'+layout+'-'+language+'.png',animations:'disabled'})
       expect(new Narrative(repo,Date.now).view(branch).persona?.revision.fields.description).toBe('A pilot who drinks blood.')
       expect(errors).toEqual([])
     }finally{await host.close();rmSync(root,{recursive:true,force:true})}
