@@ -1,5 +1,5 @@
 import {useEffect,useState,type ReactNode} from 'react'
-import {personaDescriptionLimit,personaFields,type PersonaCard,type PersonaEditor,type PersonaFields,type PersonaLibrary} from '@tavern/contracts'
+import {personaDescriptionLimit,personaFields,personaLabelLimit,personaTitle,type PersonaCard,type PersonaEditor,type PersonaFields,type PersonaLibrary} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
 import {PersonaImport} from './PersonaImport.tsx'
@@ -18,6 +18,7 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
   const placement=record?.revision.placement
   const [fields,setFields]=useState(initial?.revision.fields??blank)
   const [tags,setTags]=useState(initial?.persona.tags.join(', ')??'')
+  const [label,setLabel]=useState(initial?.persona.label??'')
   const [history,setHistory]=useState<PersonaEditor['revision']>()
   const [dirty,setDirty]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -49,9 +50,9 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
     void run(async()=>{
       const next=await api<PersonaEditor>('personas',{
         ...(record?{id:record.persona.id,expectedRevision:record.persona.revision}:{}),
-        fields:parsed.data,tags:tags.split(',').map(tag=>tag.trim()).filter(Boolean)
+        fields:parsed.data,tags:tags.split(',').map(tag=>tag.trim()).filter(Boolean),label
       })
-      setRecord(next);setFields(next.revision.fields);setTags(next.persona.tags.join(', '))
+      setRecord(next);setFields(next.revision.fields);setTags(next.persona.tags.join(', '));setLabel(next.persona.label??'')
       setDirty(false);setSaved(true);setHistory(undefined);setUploads([]);onSaved(next)
     })
   }
@@ -78,6 +79,10 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
         <section className="panel editorFields">
           <h3>{t('Identity','Identidade')}</h3>
           <label className="editorField">{t('Name','Nome')}<input maxLength={100} value={fields.name} onChange={e=>change('name',e.target.value)}/></label>
+          <label className="editorField"><span>{t('Second name · only you see it','Segundo nome · só você vê')}</span>
+            <input maxLength={personaLabelLimit} value={label} placeholder={t('Example: vampire version','Exemplo: versão vampira')}
+              onChange={e=>{setLabel(e.target.value);setDirty(true);setSaved(false)}}/>
+            <small>{t('Tells apart personas with the same name in your lists. The AI never gets it.','Diferencia nas suas listas personas com o mesmo nome. A IA nunca recebe.')}</small></label>
           <div className="personaAvatarEditor">
             {fields.avatar&&<img className="assetPreview avatar" src={assetUrl(fields.avatar)} alt=""/>}
             <label className="editorField">{t('Avatar','Avatar')}
@@ -167,16 +172,16 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
   }
   function remove(card:PersonaCard){
     void run(async()=>{
-      const message=await removeItems('personas',[card],t)
+      const message=await removeItems('personas',[{id:card.id,name:personaTitle(card)}],t)
       if(message){await refresh();setNotice(message)}
     })
   }
   const lower=(value:string)=>value.toLocaleLowerCase(language)
   const tags=[...new Set(library.personas.flatMap(item=>item.tags))].sort((a,b)=>a.localeCompare(b,language))
   const rows=library.personas.filter(card=>card.archived===archived&&(!tag||card.tags.includes(tag))&&
-    [card.name,card.description,...card.tags].some(value=>lower(value).includes(lower(query.trim()))))
-    .sort((a,b)=>a.name.localeCompare(b.name,language)||a.id.localeCompare(b.id))
-  const active=library.personas.filter(card=>!card.archived).sort((a,b)=>a.name.localeCompare(b.name,language))
+    [card.name,card.label??'',card.description,...card.tags].some(value=>lower(value).includes(lower(query.trim()))))
+    .sort((a,b)=>personaTitle(a).localeCompare(personaTitle(b),language)||a.id.localeCompare(b.id))
+  const active=library.personas.filter(card=>!card.archived).sort((a,b)=>personaTitle(a).localeCompare(personaTitle(b),language))
 
   return <main className="workspace characterWorkspace">
     <header>{toolbar}<h1>{t('Personas','Personas')}</h1></header>
@@ -197,7 +202,7 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
                 void run(async()=>setLibrary(await api<PersonaLibrary>('personas/default',{id})))
               }}>
               <option value="">{t('No persona','Sem persona')}</option>
-              {active.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
+              {active.map(item=><option value={item.id} key={item.id}>{personaTitle(item)}</option>)}
             </select>
           </label>
           <p>{t('New chats use the current revision of this persona. Existing chats keep their saved revision.','Novas conversas usam a revisão atual desta persona. As existentes mantêm a revisão salva.')}</p>
@@ -224,6 +229,7 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
             <div className="characterCardBody">
               <div className="characterCardTitle"><h2>{card.name}</h2>
                 {library.defaultId===card.id&&<span>{t('Global default','Padrão global')}</span>}</div>
+              {card.label&&<p className="personaLabel">{card.label}</p>}
               {card.description&&<p className="cardDescription">{card.description}</p>}
               {!!card.tags.length&&<ul className="characterTags" aria-label={t('Tags','Etiquetas')}>
                 {card.tags.map(value=><li key={value}>{value}</li>)}</ul>}
@@ -233,7 +239,7 @@ export function PersonaWorkspace({t,language,toolbar,canLeave,dirtyChanged,initi
                 <button className="outline" disabled={busy} onClick={()=>act(card,'duplicate')}>{t('Duplicate','Duplicar')}</button>
                 <button className="outline" disabled={busy} onClick={()=>act(card,card.archived?'restore':'archive')}>
                   {card.archived?t('Restore','Restaurar'):t('Archive','Arquivar')}</button>
-                <button className="outline danger" aria-label={t('Delete','Excluir')+' '+card.name} disabled={busy} onClick={()=>remove(card)}>{t('Delete','Excluir')}</button>
+                <button className="outline danger" aria-label={t('Delete','Excluir')+' '+personaTitle(card)} disabled={busy} onClick={()=>remove(card)}>{t('Delete','Excluir')}</button>
               </div>
             </div>
           </article>)}</div>:

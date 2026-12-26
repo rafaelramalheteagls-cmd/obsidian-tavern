@@ -53,7 +53,9 @@ A new install has no chats. The welcome guide can open an example story, connect
 
 Type a message and press Enter to send; Shift+Enter adds a line. While no AI is connected nothing answers: the message stays in the box and the page offers **Connect an AI**. Reading, editing, choosing versions and branching work without a connection. Prompt shows the last accepted request when still available for this selection, otherwise a next-turn preview. Counts are estimates.
 
-Use Stop to cancel a reply. A sent user turn remains saved. Inspect and accept or discard the private candidate first. The arrows switch without generation. Continue extends the selected answer. **Draft as** your persona puts text in the composer. Only sending it creates a user turn. Edit an earlier message to create a separate branch. Rollback preserves a recovery branch.
+The round button by the message box shows your persona. Press it to choose another, or nobody; **Change persona** in Session details does the same. The change starts with your next message, and sent messages keep the persona they had. If you edited the persona in use, press it in the list to bring its new version to the chat.
+
+Use Stop to cancel a reply. A sent user turn remains saved. Inspect and accept or discard the private candidate first. The arrows switch without generation. Continue extends the selected answer. **Draft as** your persona puts text in the composer. Only sending it creates a user turn. To fix a message you sent, press **Edit**, correct it and choose **Save and send**: the AI replies to the new text. Editing an earlier message continues in a separate branch and keeps the messages after it in the current one. Whenever a chat ends with your message, **Get the reply to the last message** asks for the answer. Rollback preserves a recovery branch.
 
 ## API Connections
 
@@ -225,6 +227,8 @@ Upload local PNG, JPEG or WebP still images up to 20 MiB and 8192 × 8192. The h
 
 
 ## Persona defaults and backup
+
+With several versions of the same persona, give each a **Second name** in its editor. It shows next to the name in every list, never reaches the AI and does not create a revision. Personas imported from SillyTavern start with the title they had there.
 
 Choose a global persona in **Personas**. The current revision is bound when you create a chat. Editing or clearing the default affects future chats. Archiving a persona clears its global assignment and preserves already bound chats. Restore brings the persona back to the library without selecting it again. Persona records and default selection are part of SQLite backups. Keep the shared local image folder with the database backup to restore avatars.
 

@@ -1,7 +1,7 @@
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
-import {messageTextLimit} from '@tavern/contracts'
+import {messageTextLimit,personaTitle} from '@tavern/contracts'
 import {OmpStream,placeTranslation,translatableParts,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
@@ -27,6 +27,7 @@ import {MessageActions,TranslateButton} from './MessageActions.tsx'
 import {TranslationNote,translateLabel,useMessageTranslations} from './translation.tsx'
 import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
+import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
 import {createExample} from './example.ts'
 import {markScriptedReplies,noConnection,scriptedReplies} from './platform.ts'
 import type {SearchDestination} from './LibrarySearch.tsx'
@@ -271,7 +272,7 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|null>(null)
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
   const generationTitle=tr('Generation parameters','Parâmetros de geração')
   const selectingProfile=connectionSync==='selecting'
@@ -290,6 +291,8 @@ function App(){
   // Group chats. `voice` writes now and `next` follows; `chain` is the chat whose round goes on after an accepted reply.
   const [round,setRound]=useState<{voice?:{name:string;avatar:string|null}|undefined;next:string[]}>()
   const [chain,setChain]=useState<string>()
+  // The branch whose edited message waits for its reply.
+  const [resend,setResend]=useState<string>()
   const stopRound=useRef(false)
   const reviewTurn=useRef<GroupTurn>(undefined)
   const [message,setMessage]=useState('')
@@ -617,7 +620,7 @@ function App(){
     return()=>{window.removeEventListener('beforeunload',unload);window.removeEventListener('popstate',pop);window.removeEventListener('hashchange',pop)}
   },[route,reviewing,language,view?.guard.branch,dialog])
   const [changingRevision,setChangingRevision]=useState(false)
-  async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content=''){
+  async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content='',reply=false){
     if(!view||generationLocked)return
     if((op==='edit'||op==='fork')&&!canLeaveMemory())return
     const sequence=refreshSequence.current
@@ -626,6 +629,7 @@ function App(){
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
       if(sequence!==refreshSequence.current)return
       await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'),true,false);close()
+      if(reply)setResend(branch)
     }catch(e){
       if(sequence!==refreshSequence.current)return
       report(e)
@@ -763,6 +767,16 @@ function App(){
     setChain(undefined)
     void send('normal','',undefined,undefined,undefined,undefined,{speaker})
   })
+  // An edited message goes out once the chat shows it.
+  useEffect(()=>{
+    if(!resend||run||reviewing)return
+    const turn=view?.guard.branch===resend?view.retryTurn:undefined
+    if(!turn){setResend(undefined);return}
+    if(generationLocked)return
+    setResend(undefined)
+    void send('normal','',undefined,undefined,turn)
+  })
+  const canResend=view?.history.find(item=>item.id===edit.target)?.role==='user'&&!sendBlocked&&!missingModel&&view.presetStatus?.available!==false
   function needsFreshPreset(current:View){
     const produced=current.session?.generationConfiguration
     return freshPresetBranches.current.has(current.guard.branch)||!!produced&&!sameBinding(produced.preset,current.session?.configuration.preset)
@@ -939,6 +953,8 @@ function App(){
   const budgetLabel=budgetSummary?tr('Context estimate','Estimativa de contexto')+' · '+budgetUse+' · '+
     budgetSummary.output.toLocaleString(language)+' '+tr('output reserved','reservados para saída'):''
   const draftLabel=persona?tr('Draft as ','Rascunho como ')+persona.name:persona===null?tr('Draft a message','Rascunhar mensagem'):t.draft
+  const personaLabel=tr('Your persona','Sua persona')+': '+(persona?personaTitle(persona):tr('No persona','Sem persona'))
+  const personaBlocked=archived||generationLocked||viewStatus!=='ready'||!!review||!!view?.candidate
   const character=view?.character
   const speaker=character?.name??'Mira'
   const managedOpening=view?.session?.configuration.opening!=='original'&&!!view?.session
@@ -1470,7 +1486,7 @@ function App(){
         {!run&&view.retryTurn&&<button className="outline" type="button" disabled={generationLocked||!!text.trim()||
           view.presetStatus?.available===false||sendBlocked}
           onClick={()=>void send('normal','',undefined,undefined,view.retryTurn)}>
-          {tr('Retry response to last message','Tentar responder à última mensagem novamente')}</button>}
+          {tr('Get the reply to the last message','Pedir a resposta da última mensagem')}</button>}
         {view.presetStatus?.available===false&&<p role="alert" className="notice">{tr('The pinned preset is unavailable. Select a valid session preset before generating.','O preset fixado está indisponível. Selecione um preset válido para a sessão antes de gerar.')}</p>}
         {archived&&<p className="notice">{tr('Archived campaign · Conversation is read-only.','Campanha arquivada · Conversa somente para leitura.')}</p>}
         {dialog!=='picker'&&dialog!=='generation'&&connectionNotice}
@@ -1500,6 +1516,8 @@ function App(){
               if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
             }}/>
           <div className="composerRow">
+            {view.session&&<button type="button" className="personaButton" disabled={personaBlocked} title={personaLabel} aria-label={personaLabel} aria-haspopup="dialog"
+              onClick={()=>setDialog('persona')}><PersonaFace persona={persona}/></button>}
             <button title={denied('impersonate')??draftLabel} disabled={generationLocked||!allowed('impersonate')||!!text} className="draft" onClick={()=>void send('impersonate')}><Icon name="spark"/><span className="actionLabel">{draftLabel}</span></button>
             <WritingControl key={JSON.stringify([view.guard.branch,view.guard.epoch,view.guard.head,view.session?.id,configuration])}
               text={text} input={input} composing={composing} t={tr} catalog={catalog}
@@ -1563,7 +1581,8 @@ function App(){
           archived={archived} locked={locked} useForNewChats={()=>void saveRoleplayDefault(view.guard.branch)}
           defaultName={roleplayDefault?.name} clearDefault={()=>void saveRoleplayDefault(null)}
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
-          usePreferred={id=>void selectConnection(id)} profile={profile}/>}
+          usePreferred={id=>void selectConnection(id)} profile={profile}
+          changePersona={route==='chat'&&view.session?{blocked:personaBlocked,open:()=>setDialog('persona')}:undefined}/>}
       {route==='chat'&&<ChatExport key={view.guard.branch} t={tr} branch={view.guard.branch} title={current?.title??''} empty={!messages.length&&!view.character}/>}
       </>}
     </aside>
@@ -1583,8 +1602,16 @@ function App(){
         if(navigate('chat'))await change(branch)
         requestAnimationFrame(()=>input.current?.focus())
       }}/>}
+    {dialog==='persona'&&route==='chat'&&view?.session&&<PersonaPicker session={view.session.id} configuration={view.session.configuration.id} current={view.persona}
+      t={tr} language={language} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close} manage={()=>{close();navigate('personas')}}
+      reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
     {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
-      <div className="end"><button onClick={close}>{t.cancel}</button><button className="primary" disabled={!edit.text.trim()} onClick={()=>void action('edit',edit.target,edit.text)}>{t.save}</button></div>
+      {edit.target!==tail?.id&&<p className="editNote">{tr('The chat goes on from this message in a new branch. The messages after it stay in the current one.',
+        'A conversa segue desta mensagem em uma ramificação nova. As mensagens depois dela ficam guardadas na atual.')}</p>}
+      <div className="end"><button onClick={close}>{t.cancel}</button>
+        <button className={canResend?undefined:'primary'} disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('edit',edit.target,edit.text)}>{t.save}</button>
+        {canResend&&<button className="primary" disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('edit',edit.target,edit.text,true)}>
+          {tr('Save and send','Salvar e enviar')}</button>}</div>
     </Modal>}
     {dialog==='raw'&&<Modal title={tr('Raw Response','Resposta bruta')} close={close}>
       <pre className="rawReply" dir="auto">{raw}</pre>

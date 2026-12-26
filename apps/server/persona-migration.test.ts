@@ -8,6 +8,7 @@ import {PersonaService} from './src/personas.ts'
 import {Narrative} from './src/index.ts'
 import {plan} from './src/planner.ts'
 import {ChronicleService} from './src/chronicles.ts'
+import {chatView} from './src/chat-view.ts'
 import {literalPreset} from '../../test/fixtures/compilation.ts'
 
 const data={description:'Keeper of the keys',position:4,role:1,depth:1,title:'Local title',lorebook:'Forest',
@@ -241,4 +242,36 @@ test('long persona import preserves exact Unicode, line endings and older revisi
   expect(()=>plan(long,80_000,128)).toThrow('message-limit')
   const oversized=plan({...long,preset,configuration:{...context.configuration!,preset:binding}},80_000,128)
   expect(oversized.diagnostics).toContainEqual({code:'message-limit',severity:'blocked'})
+})
+
+test('a second name tells personas apart, comes from SillyTavern and stays out of prompts and revisions',()=>{
+  const {service,repo,app,chronicles}=setup()
+  const {revision}=service.importSillyTavern(input),id=repo.readPersonas().personaRevisions[revision!]!.persona
+  const card=(key=id)=>service.list().personas.find(item=>item.id===key)!
+  const save=(label?:string)=>{
+    const {persona,revision}=service.editor(id)
+    return service.save({id,expectedRevision:persona.revision,fields:revision.fields,tags:[],...(label===undefined?{}:{label})})
+  }
+  expect(card().label).toBe('Local title')
+  save()
+  expect(card().label).toBe('Local title')
+  expect(save('  Vampire version ').revision.number).toBe(1)
+  expect(card()).toMatchObject({name:'Fern',label:'Vampire version',number:1})
+  expect(chronicles.list().personas).toMatchObject([{name:'Fern',label:'Vampire version'}])
+  const copy=service.act({id,action:'duplicate'}).id
+  expect(card(copy).label).toBe('Vampire version')
+  // Clearing an imported title is a choice, so importing the same file again does not bring it back.
+  save('')
+  service.importSillyTavern(input)
+  expect(card().label).toBeUndefined()
+  expect(()=>save('x'.repeat(101))).toThrow()
+
+  save('Vampire version')
+  const branch=app.createSession('owner',{key:'fern',title:'Fern'}),view=app.view(branch)
+  expect(view.persona?.revision.persona).toBe(id)
+  expect(chatView(app,repo,branch,'owner').persona).toMatchObject({name:'Fern',label:'Vampire version'})
+  const attempt=app.execute('owner',{key:'say',op:'begin',mode:'normal',guard:view.guard,text:'Hello.'})
+  const prompt=plan({...app.context('owner',attempt),mode:'normal',prefix:''}).messages
+  expect(JSON.stringify(prompt)).toContain('Keeper of the keys')
+  expect(JSON.stringify(prompt)).not.toContain('Vampire')
 })

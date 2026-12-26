@@ -6,7 +6,7 @@ import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type St
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
 import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,lorebookUse,
   type LorebookChoices,type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
-import {defaultLoreSettings,emptyLorebooks,ensure,loreFilter,loreFilterField,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
+import {defaultLoreSettings,emptyLorebooks,ensure,loreFilter,loreFilterField,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,personaLabel,type Json,type LibraryState,type Lorebook,
   type LorebookDiagnostic,type LorebookPin,type LorebookRepository,type LorebookRevision,type LorebookState,type Repository,type State} from '@tavern/core'
 
 const standalone='sillytavern-1.19.1'
@@ -174,7 +174,9 @@ export class LorebookStudio {
     return {character:options(names.map(name=>[name,name])),tag:options(cards.flatMap(card=>card.tags.map(tag=>[tag,tag] as [string,string]))),
       persona:options(Object.values(personas?.personas??{}).filter(item=>!item.archived).map(item=>{
         const name=personas!.personaRevisions[item.revision]!.fields.name
-        return [avatars.get(item.id)??name,name]
+        const avatar=avatars.get(item.id),label=personaLabel(personas!,item)
+        // By name the entry fits every persona with it, so a second name would promise too much.
+        return [avatar??name,avatar&&label?name+' · '+label:name]
       }))}
   }
   simulate(input:unknown):SimulationResult{

@@ -332,6 +332,7 @@ export type CharacterSpeaker={name:string;firstMessage:string;revision:number;av
 
 
 export const personaDescriptionLimit=32_768
+export const personaLabelLimit=100
 export const personaFields=z.strictObject({
   name:z.string().trim().min(1).max(100).refine(s=>!s.includes('\0')),
   avatar:characterAssetId.nullable(),
@@ -339,7 +340,9 @@ export const personaFields=z.strictObject({
   personality:characterText,privateNotes:characterText
 })
 export const savePersona=z.strictObject({
-  id:z.uuid().optional(),expectedRevision:z.uuid().optional(),fields:personaFields,tags:characterTags
+  id:z.uuid().optional(),expectedRevision:z.uuid().optional(),fields:personaFields,tags:characterTags,
+  /** Without it the persona keeps the one it has. */
+  label:z.string().trim().max(personaLabelLimit).refine(s=>!s.includes('\0')).optional()
 })
 export const personaAction=z.strictObject({id:z.uuid(),action:z.enum(['duplicate','archive','restore'])})
 export const setPersonaDefault=z.strictObject({id:z.uuid().nullable()})
@@ -352,10 +355,16 @@ export type PersonaRevision={
 export type PersonaCard={
   id:string;revision:string;number:number;name:string;description:string;avatar:string|null
   created:number;updated:number;archived:boolean;tags:string[]
+  /** A second name that tells personas apart in lists. */
+  label?:string
 }
+/** The name of a persona in a list, with the second one that tells it apart. */
+export const personaTitle=({name,label}:{name:string;label?:string|undefined})=>label?name+' · '+label:name
 export type PersonaLibrary={personas:PersonaCard[];defaultId:string|null}
 export type PersonaEditor={persona:PersonaCard;revision:PersonaRevision;history:{id:string;number:number;created:number}[]}
-export type PersonaSpeaker={name:string;avatar:string|null;revision:number;source:'session'|'campaign'|'global'}
+export type PersonaSpeaker={id:string;name:string;label?:string;avatar:string|null;revision:number;source:'session'|'campaign'|'global'}
+/** Who the owner plays in a chat from its next message on: the latest revision of a persona, or nobody. */
+export const sessionPersona=z.strictObject({session:id,expectedConfiguration:id,persona:z.uuid().nullable()})
 
 
 export const campaignSave=z.strictObject({
@@ -468,7 +477,7 @@ export type SessionCard={
 export type Chronicles={
   campaigns:CampaignCard[];sessions:SessionCard[]
   characters:{id:string;name:string;archived:boolean;revisions:{id:string;number:number;name:string;firstMessage:string;alternateGreetings:string[]}[]}[]
-  personas:{id:string;name:string;archived:boolean;revisions:{id:string;number:number;name:string}[]}[]
+  personas:{id:string;name:string;label?:string;archived:boolean;revisions:{id:string;number:number;name:string}[]}[]
 }
 export type SessionSummary={
   id:string;campaign:string;campaignTitle:string;archived:boolean;provider:string|null

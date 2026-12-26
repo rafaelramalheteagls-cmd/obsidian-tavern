@@ -1,5 +1,5 @@
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react'
-import type {AutomaticBackupStatus,CampaignCard,Catalog,Chronicles,SessionCard,SessionVersion} from '@tavern/contracts'
+import {personaTitle,type AutomaticBackupStatus,type CampaignCard,type Catalog,type Chronicles,type SessionCard,type SessionVersion} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
 import {assetUrl,characterError} from './CharacterEditor.tsx'
 import {campaignTitle} from './campaign-title.ts'
@@ -50,7 +50,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
   const recent=[...active].sort((a,b)=>b.recent-a.recent).slice(0,4)
   const members=data.sessions.filter(s=>s.campaign===campaignId).sort((a,b)=>b.lastOpened-a.lastOpened)
   const characterOptions=data.characters.flatMap(c=>c.revisions.map(r=>({...r,archived:c.archived})))
-  const personaOptions=data.personas.flatMap(c=>c.revisions.map(r=>({...r,archived:c.archived})))
+  const personaOptions=data.personas.flatMap(c=>c.revisions.map(r=>({...r,name:personaTitle({name:r.name,label:c.label}),archived:c.archived})))
   const version=(name:string,number:number)=>name+' · '+t('revision','revisão')+' '+number
   const branchName=(name:string)=>({Branch:t('Branch','Ramificação'),Recovery:t('Recovery','Recuperação'),
     Edit:t('Edit','Edição')} as Record<string,string>)[name]??name

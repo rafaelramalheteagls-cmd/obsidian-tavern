@@ -2,7 +2,7 @@ import {randomUUID} from './web.ts'
 import {decodePersona,sourceFingerprint} from './st-persona.ts'
 import type {PersonaImportReceipt} from '@tavern/contracts'
 import {personaAction,personaDescriptionLimit,savePersona,setPersonaDefault,type PersonaCard,type PersonaEditor,type PersonaLibrary} from '@tavern/contracts'
-import {ensure,type Persona,type PersonaFields,type PersonaRepository,type PersonaState,type Repository} from '@tavern/core'
+import {ensure,personaLabel,type Persona,type PersonaFields,type PersonaRepository,type PersonaState,type Repository} from '@tavern/core'
 
 export class PersonaService {
   constructor(private repo:PersonaRepository & Pick<Repository,'readLibrary'>,private assetExists:(id:string)=>boolean,
@@ -19,8 +19,8 @@ export class PersonaService {
   }
   private card(state:PersonaState,persona:Persona):PersonaCard {
     const revision=state.personaRevisions[persona.revision]!
-    const {name,description,avatar}=revision.fields
-    return {...persona,name,avatar,description:description.slice(0,360),number:revision.number,updated:revision.created}
+    const {name,description,avatar}=revision.fields,{label:_label,...rest}=persona,label=personaLabel(state,persona)
+    return {...rest,...(label?{label}:{}),name,avatar,description:description.slice(0,360),number:revision.number,updated:revision.created}
   }
   list():PersonaLibrary {
     const state=this.repo.readPersonas()
@@ -94,7 +94,7 @@ export class PersonaService {
   save(input:unknown){
     const description=(input as {fields?:{description?:unknown}}|null)?.fields?.description
     ensure(typeof description!=='string'||description.length<=personaDescriptionLimit,'persona-description-limit')
-    const {id,expectedRevision,fields,tags}=savePersona.parse(input)
+    const {id,expectedRevision,fields,tags,label}=savePersona.parse(input)
     ensure(!!id===!!expectedRevision,'stale')
     if(fields.avatar)ensure(this.assetExists(fields.avatar),'unknown-asset')
     const key=this.repo.writePersonas(state=>{
@@ -103,6 +103,7 @@ export class PersonaService {
       if(id)ensure(persona.revision===expectedRevision,'stale')
       const current=state.personaRevisions[persona.revision]
       persona.tags=[...new Map(tags.map(tag=>[tag.toLowerCase(),tag])).values()]
+      if(label!==undefined&&(id||label))persona.label=label
       if(!current||JSON.stringify(fields)!==JSON.stringify(current.fields))this.revise(state,persona,fields)
       state.personas[persona.id]=persona
       return persona.id
@@ -117,6 +118,9 @@ export class PersonaService {
         const fields=state.personaRevisions[persona.revision]!.fields
         const duplicate={...persona,id:this.nextId(),revision:'',created:this.now(),archived:false}
         delete duplicate.connectedCharacters
+        // The copy has no import of its own to read the second name from.
+        const label=personaLabel(state,persona)
+        if(label)duplicate.label=label
         this.revise(state,duplicate,{...fields,name:fields.name.slice(0,93)+' (copy)'})
         const placement=state.personaRevisions[persona.revision]!.placement
         if(placement)state.personaRevisions[duplicate.revision]!.placement=placement
