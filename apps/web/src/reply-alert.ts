@@ -23,9 +23,17 @@ export function chime(failed=false){
     }
   }catch{/* No sound device: the reply is in the chat all the same. */}
 }
-/** Tells an owner who is away that a reply ended. It never carries a word of the story, which a locked screen would show. */
-export function alertReply(failed:boolean,t:(en:string,pt:string)=>string){
-  if(!away())return
-  if(globalThis.tavernAlert)void globalThis.tavernAlert(failed?t('The reply failed','A resposta falhou'):t('Reply ready','Resposta pronta')).catch(()=>undefined)
-  else chime(failed)
+type Translate=(en:string,pt:string)=>string
+// They never carry a word of the story, which a locked screen would show.
+const texts=(t:Translate)=>({ready:t('Reply ready','Resposta pronta'),failed:t('The reply failed','A resposta falhou')})
+/** Before a reply is asked for. */
+export function expectReply(t:Translate){
+  const {ready,failed}=texts(t)
+  void globalThis.tavernAlerts?.arm(ready,failed).catch(()=>undefined)
+}
+/** Tells an owner who is away that the reply ended. Null when there is nothing to tell. */
+export function endReply(result:'ready'|'failed'|null,t:Translate){
+  const told=away()?result:null
+  if(globalThis.tavernAlerts)void globalThis.tavernAlerts.end(told?texts(t)[told]:undefined).catch(()=>undefined)
+  else if(told)chime(told==='failed')
 }

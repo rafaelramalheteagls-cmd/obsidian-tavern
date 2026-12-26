@@ -12,7 +12,7 @@ import {openSettingsPart} from './navigation.ts'
 
 const blank={kind:'character' as const,description:'',personality:'',scenario:'',firstMessage:'',alternateGreetings:[],exampleDialogue:'',
   systemPrompt:'',postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',lorebook:null,extensions:{},avatar:null,cover:null}
-type Probe=Window&{alerts:string[];elsewhere:boolean}
+type Probe=Window&{alerts:string[];elsewhere:boolean;armed:string}
 
 test.beforeAll(()=>restrictNetwork())
 for(const phone of [false,true])test.describe(phone?'phone':'computer',()=>{
@@ -43,7 +43,7 @@ for(const phone of [false,true])test.describe(phone?'phone':'computer',()=>{
         if(phone){
           const mark=()=>{const root=document.documentElement;if(root)root.dataset.platform='android';return !!root}
           if(!mark())new MutationObserver((_,seen)=>{if(mark())seen.disconnect()}).observe(document,{childList:true})
-          globalThis.tavernAlert=async text=>{probe.alerts.push(text)}
+          globalThis.tavernAlerts={arm:async(ready,failed)=>{probe.armed=ready+' / '+failed},end:async text=>{probe.armed='';if(text)probe.alerts.push(text)}}
           Object.defineProperty(document,'hidden',{get:()=>probe.elsewhere})
         }else{
           document.hasFocus=()=>!probe.elsewhere
@@ -78,10 +78,16 @@ for(const phone of [false,true])test.describe(phone?'phone':'computer',()=>{
       await expect.poll(alerts).toEqual([ready])
       await expect(input).toBeEnabled()
 
-      await page.route('**/api/generate',route=>route.abort())
+      // The app holds the texts while a reply is on its way, in case Android pauses the page.
+      let armed=''
+      await page.route('**/api/generate',async route=>{armed=await page.evaluate(()=>(window as unknown as Probe).armed);await route.abort()})
       await elsewhere(true);await say()
       await expect.poll(alerts).toEqual([failed])
       await page.unroute('**/api/generate')
+      if(phone){
+        expect(armed).toBe('Resposta pronta / A resposta falhou')
+        expect(await page.evaluate(()=>(window as unknown as Probe).armed)).toBe('')
+      }
 
       // A round of a group tells once, after the last member.
       await page.evaluate(id=>localStorage.setItem('branch',id),group)

@@ -37,7 +37,7 @@ import {useSwipes} from './swipes.ts'
 import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
 import {CharacterSheet,type ChatCharacter} from './CharacterSheet.tsx'
 import {createExample} from './example.ts'
-import {alertReply,alertsOn} from './reply-alert.ts'
+import {alertsOn,endReply,expectReply} from './reply-alert.ts'
 import {markScriptedReplies,noConnection,scriptedReplies} from './platform.ts'
 import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
@@ -759,6 +759,7 @@ function App(){
     }
     stopRound.current=false
     let accepted=false,more=false
+    if(alerts.current)expectReply(tr)
     let ended='failed' as 'ready'|'failed'|'stopped'
     let draft=''
     let structured:{parser:OmpStream;contract:OmpContract;prefix:string}|undefined
@@ -826,7 +827,7 @@ function App(){
       const goesOn=group&&accepted&&mode==='normal'&&!turn?.alone&&!stopRound.current
       if(goesOn)setChain(view.guard.branch)
       // A round of a group tells once, when its last member replied.
-      if(alerts.current&&!control.signal.aborted&&ended!=='stopped'&&!(goesOn&&more))alertReply(ended==='failed',tr)
+      endReply(alerts.current&&!control.signal.aborted&&ended!=='stopped'&&!(goesOn&&more)?ended:null,tr)
       requestAnimationFrame(()=>input.current?.focus())
     }
   }

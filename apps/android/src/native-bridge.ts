@@ -9,7 +9,7 @@ type TavernNative={[method in NativeMethod]:(args:Record<string,unknown>)=>Promi
   addListener(event:'alert',listener:()=>void):Promise<{remove:()=>Promise<void>}>
 }
 type PickNative={copiesPick():Promise<{folder?:string}>}
-type AlertNative={alert(args:{text:string}):Promise<void>}
+type AlertNative={alertArm(args:{ready:string;failed:string}):Promise<void>;alertEnd(args:{text?:string}):Promise<void>}
 const plugin=registerPlugin<TavernNative&SaveNative&PickNative&AlertNative>('TavernNative')
 /** "Save as" for the page only; the worker cannot call it. */
 export const saveFile=saver(plugin)
@@ -18,8 +18,8 @@ export const pickFolder=async()=>(await plugin.copiesPick()).folder??null
 const methods=new Set<NativeMethod>(['seal','open','resolve','request','cancel',
   'copiesCheck','copiesKeep','copiesList','copiesBegin','copiesWrite','copiesEnd','copiesRead','copiesRemove'])
 
-/** A system notification with a fixed text, for the page only. */
-export const showAlert=(text:string)=>plugin.alert({text})
+/** System notifications with fixed texts, for the page only. */
+export const replyAlerts={arm:(ready:string,failed:string)=>plugin.alertArm({ready,failed}),end:(text?:string)=>plugin.alertEnd(text?{text}:{})}
 export const onAlertPressed=(listener:()=>void)=>void plugin.addListener('alert',listener)
 
 export function bridgeNative(worker:Worker){
