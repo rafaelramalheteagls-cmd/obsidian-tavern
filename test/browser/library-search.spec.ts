@@ -98,6 +98,8 @@ const trigger=(page:Page)=>page.getByRole('button',{name:/^(Search library|Busca
 const composer=(page:Page)=>page.locator('.composer textarea')
 async function open(page:Page){
   if(!await trigger(page).isVisible())await openWorkspaceNavigation(page)
+  // Choosing a result moves the focus to the title in the next frame. A key pressed before that would go to the title.
+  await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
   await trigger(page).press('Enter')
   await expect(input(page)).toBeFocused()
 }
