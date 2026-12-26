@@ -58,7 +58,7 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 - **SillyTavern migration:** chat presets with their regex rules and the global ones (#124). Regex rules that change the prompt now run (#127). One lasting permission (#128) covers a preset's display rules, HTML and CSS. Card instructions replace the preset's Main Prompt and Post-History Instructions where allowed, example dialogue is sent in blocks, and regex rules inside a card run once allowed.
 - **First use:** Simple and Advanced modes (#99, #100), connection wizard (#101), starter characters (#102, #107), character from a description (#103), plainer names (#104).
 - **Default preset:** the Obsidian preset comes with the app as the preset of new chats (#130), and its replies show the preset's own cards, as in SillyTavern, once its display is allowed (#133). Chats with a preset drop their oldest turns from the prompt when the context is full, and new connections start with 32,000 tokens of context and 8,192 for the reply.
-- **Platforms:** Android app (#85, #86, #93) with a phone layout (#92); Windows installer (#105). Current version: 0.1.12.
+- **Platforms:** Android app (#85, #86, #93) with a phone layout (#92); Windows installer (#105). Current version: 0.1.13.
 - **Reliability:** replies that were pending when the app closed (#96), long replies with lore and unsent drafts (#95), story panels on slow starts (#115).
 - Migration validated against a real SillyTavern 1.19.1 folder (431 files, no failures, idempotent re-import). Chats in numbered folders now link by speaker name (PR #63).
 - GitHub Actions CI on Windows: type check, unit tests and build (PR #61), plus the browser tests and the Android connection tests (#126).
