@@ -25,7 +25,7 @@ for(const phone of [false,true])test.describe(phone?'phone':'computer',()=>{
       app.finish('mock',id,reply!,'stop');app.execute('mock',{op:'accept',attempt:id,key:crypto.randomUUID()})
     }
     const preferences=join(root,'workspace-preferences.json')
-    writeFileSync(preferences,JSON.stringify({...workspaceDefaults,language,interfaceMode:'simple'}))
+    writeFileSync(preferences,JSON.stringify({...workspaceDefaults,language,interfaceMode:'simple',...(phone?{appearance:{active:'midnight',profiles:[]}}:{})}))
     const host=await openLocal(repo,undefined,true,root),errors:string[]=[]
     page.on('pageerror',error=>errors.push(error.message))
     const rows=page.locator('.feed .messageBody'),stop=(row:number)=>rows.nth(row).locator('.messageHeader').getByRole('button',{name:t('Stop reading','Parar de ler')})
@@ -108,6 +108,8 @@ for(const phone of [false,true])test.describe(phone?'phone':'computer',()=>{
       await page.getByRole('button',{name:t('Try it: Portuguese voice','Testar: Voz em português')}).click()
       await expect.poll(async()=>(await probe()).said[0]?.voice).toBe('pt-2')
       await choice.scrollIntoViewIfNeeded()
+      // The bar stays above the text that scrolls under it, so a theme must paint it.
+      if(phone)expect(await page.locator('.settingsList').evaluate(bar=>getComputedStyle(bar).backgroundColor)).toBe('rgb(19, 31, 51)')
       await page.screenshot({path:'test-results/read-aloud/settings-'+language+'.png',animations:'disabled'})
       await page.evaluate(()=>{location.hash='chat'})
       await expect(rows).toHaveCount(4)

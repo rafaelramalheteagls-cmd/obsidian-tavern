@@ -9,7 +9,7 @@
   color:inherit!important;background-color:transparent!important;border-color:var(--edge)!important;
   scrollbar-color:var(--edge) transparent
 }
-.shell[data-toned=true] :is(aside,main>header,.panel,dialog:not(.inkStudio),.settingsSections,.tavernToolStrip,.composer,.composerRow,
+.shell[data-toned=true] :is(aside,main>header,.panel,dialog:not(.inkStudio),.settingsSections,.settingsList,.tavernToolStrip,.composer,.composerRow,
   .characterCard,.campaignCard,.personaCard,.modelPanel,.presetCard,.ompWorld,.ompNexus,.ompObject,.ompUnparsed,.ompDiagnostics,
   .messageActionPanel,.candidate,.quickPanel,.inspectorTabs,.modalBody,.finderBody,.inspectSearch,.editor>[role=status],.modePill,.studioPanel){
   background:var(--surface)!important;color:var(--ink-foreground)!important
