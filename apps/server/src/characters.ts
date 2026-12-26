@@ -41,8 +41,9 @@ export class CharacterLibraryService {
       const item=books?.lorebooks[book]
       return item&&!item.deleted&&!item.archived?[books!.lorebookRevisions[item.revision]?.details.name??'']:[]
     })??[]
+    const greetings=revision.fields.alternateGreetings.filter(text=>text.trim()).length
     return {...character,lastPlayed,name,kind,description:description.slice(0,360),avatar,cover,
-      number:revision.number,updated:revision.created,...(lorebooks.length?{lorebooks}:{})}
+      number:revision.number,updated:revision.created,...(lorebooks.length?{lorebooks}:{}),...(greetings?{greetings}:{})}
   }
   list():CharacterLibrary {
     const state=this.repo.readLibrary()

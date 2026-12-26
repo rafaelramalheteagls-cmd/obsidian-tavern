@@ -154,27 +154,42 @@ export class AutomaticBackups{
     return found.toSorted((a,b)=>a.copy.stamp<b.copy.stamp?1:-1)
   }
 
-  /** Copies kept inside the app would be out of the owner's reach after a folder is picked. A copy that cannot move stays. */
+  /** Copies kept inside the app would be out of the owner's reach after a folder is picked. A copy that cannot move stays, and the owner can try again. */
   private async moveOut(place:string){
     const {usual}=this.folder
     for(const {name} of await this.folder.list(usual))if(automaticCopyName.test(name))try{
+      this.open()
       const from=await this.folder.open(usual,name)
       const whole=from instanceof Blob?from:new Blob([await from.read(0,from.size)])
       const {records}=(await openBackup(whole)).manifest
-      await this.folder.write(place,name,whole,written=>this.verify(written,records))
+      // One that was written before and could not be removed here is there already.
+      if((await this.folder.list(place)).some(file=>file.name===name))await this.verify(await this.folder.open(place,name),records)
+      else await this.folder.write(place,name,whole,written=>this.verify(written,records))
       await this.folder.remove(usual,name)
     }catch{/* Still listed when the owner goes back to the usual place. */}
+  }
+
+  /** How many copies are still inside the app although the owner picked a folder. */
+  private async left(){
+    if(!this.folder.inside||this.state.folder===null)return 0
+    try{return (await this.folder.list(this.folder.usual)).filter(({name})=>automaticCopyName.test(name)).length}catch{return 0}
+  }
+  /** Tries again to take the copies out of the app. */
+  async move(){
+    const {folder}=this.state
+    if(folder!==null&&this.folder.inside)await this.alone(()=>this.moveOut(folder)).catch(()=>{})
+    return this.status()
   }
 
   async status():Promise<AutomaticBackupStatus>{
     let copies:AutomaticCopy[]=[],missing=false
     try{copies=(await this.read()).map(({copy:{name,kind},bytes,manifest})=>
       ({name,kind,bytes,manifest:manifest&&{created:manifest.created,counts:manifest.counts}}))}catch{missing=true}
-    const {enabled,problem,last}=this.state
+    const {enabled,problem,last}=this.state,left=await this.left()
     // Before the first copy the usual folder does not exist yet, which is not a problem.
     const shown=problem??(missing&&(last||this.state.folder!==null)?{code:'folder' as const,since:this.now()}:null)
     return {enabled,folder:this.place,usualFolder:this.folder.usual,copies,
-      ...this.folder.name?{picked:{name:this.state.folder===null?null:this.folder.name(this.state.folder)}}:{},
+      ...this.folder.name?{picked:{name:this.state.folder===null?null:this.folder.name(this.state.folder)}}:{},...left?{left}:{},
       problem:enabled&&shown?{code:shown.code,long:this.now()-(last?.time??shown.since)>=7*day}:null}
   }
   async configure(input:unknown){

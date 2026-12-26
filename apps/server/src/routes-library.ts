@@ -1,4 +1,5 @@
 import {characterAssetId,id,playCharacter,playGroup} from '@tavern/contracts'
+import {ensure} from '@tavern/core'
 import {BinaryReply,Routes,bytes,type Session} from './host-routes.ts'
 import type {CardTransfer} from './card-transfer.ts'
 import {type CharacterAssets,assetLimit} from './character-assets.ts'
@@ -33,9 +34,13 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
     })
     .post('/characters/play',req=>{
       const command=playCharacter.parse(req.body)
-      const character=library.forPlay(command.id)
+      const character=library.forPlay(command.id),{greeting}=command
+      if(greeting)ensure(character.id===greeting.revision,'stale')
+      const text=greeting&&character.fields.alternateGreetings[greeting.index]
+      ensure(!greeting||text?.trim(),'invalid-opening')
       const branch=app.createSession(req.session().owner,{key:command.key,
-        title:command.title??character.fields.name,characterRevision:character.id,...(command.presetFree?{presetFree:true}:{})},
+        title:command.title??character.fields.name,characterRevision:character.id,...(command.presetFree?{presetFree:true}:{}),
+        ...(greeting&&text?{opening:{kind:'alternate',index:greeting.index,text}}:{})},
         command.persona===null?null:{sessionOverride:command.persona??null})
       if(command.lorebooks!==false)lorebooks?.begin(branch,[character.id])
       return {branch}

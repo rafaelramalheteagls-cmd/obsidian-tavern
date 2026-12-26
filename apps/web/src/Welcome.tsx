@@ -22,6 +22,8 @@ export function Welcome({t,language,setLanguage,choose,connect,skip,providersOnl
     {id:'connect',icon:'⚡',title:t('Connect an AI','Conectar uma IA'),
       text:phoneApp()?t('Use an online service with an API key.','Use um serviço online com chave de API.'):
         t('Use an online service with an API key, or a model running on this device.','Use um serviço online com chave de API, ou um modelo rodando neste aparelho.')},
+    phoneApp()?{id:'import',icon:'⇪',title:t('Bring a character','Trazer um personagem'),
+      text:t('Import a card file in PNG or JSON, as SillyTavern saves them.','Importe um arquivo de ficha em PNG ou JSON, como o SillyTavern salva.')}:
     {id:'import',icon:'⇪',title:t('Bring my SillyTavern data','Trazer meus dados do SillyTavern'),
       text:t('Import characters, lorebooks, personas and chats. SillyTavern is not changed.','Importe personagens, lorebooks, personas e chats. O SillyTavern não é alterado.')},
   ]

@@ -59,7 +59,7 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 - **First use:** Simple and Advanced modes (#99, #100), connection wizard (#101), starter characters (#102, #107), character from a description (#103), plainer names (#104).
 - **Default preset:** the Obsidian preset comes with the app as the preset of new chats (#130), and its replies show the preset's own cards, as in SillyTavern, once its display is allowed (#133). Chats with a preset drop their oldest turns from the prompt when the context is full, and new connections start with 32,000 tokens of context and 8,192 for the reply.
 - **Platforms:** Android app (#85, #86, #93) with a phone layout (#92); Windows installer (#105). Current version: 0.1.15.
-- **Reliability:** replies that were pending when the app closed (#96), long replies with lore and unsent drafts (#95), story panels on slow starts (#115).
+- **Reliability:** replies that were pending when the app closed (#96), long replies with lore and unsent drafts (#95), story panels on slow starts (#115). Unsent text stays with each chat after the app closes; a card that cannot be imported names the part that does not fit; copies that could not leave the app are shown with a retry.
 - Migration validated against a real SillyTavern 1.19.1 folder (431 files, no failures, idempotent re-import). Chats in numbered folders now link by speaker name (PR #63).
 - GitHub Actions CI on Windows: type check, unit tests and build (PR #61), plus the browser tests and the Android connection tests (#126).
 - First split of `http.ts` and `main.tsx` into route and panel modules (PR #62). Localized built-in campaign title and refreshed README (PR #60).

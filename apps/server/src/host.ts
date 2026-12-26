@@ -1,3 +1,4 @@
+import {Drafts} from './drafts.ts'
 import {labelChat,listChats,startAgain} from './chat-list.ts'
 import {LocalDisplay} from './local-display.ts'
 import {installBundledPreset} from './bundled-preset.ts'
@@ -308,6 +309,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(automatic){
       const copies=automatic
       routes.post('/backup/automatic',async req=>copies.configure(req.body))
+      routes.post('/backup/automatic/move',async()=>copies.move())
       routes.post('/backup/automatic/run',async()=>copies.copyNow())
       routes.post('/backup/automatic/restore',async req=>{
         ensure(!working(),'session-busy')
@@ -408,6 +410,12 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   // Tells the page whether scripted replies stand in for an AI.
   routes.get('/replies',async()=>({scripted:!(gateway instanceof UnconnectedGateway)}))
   routes.get('/chats',async()=>listChats(repo))
+  const unsent=new Drafts(repo,documents)
+  routes.get('/drafts/:branch',async req=>{
+    const branch=req.params.branch!
+    return unsent.read(branch,()=>app.view(branch).history)
+  })
+  routes.post('/drafts',async req=>unsent.save(req.body))
   routes.post('/chats/label',async req=>{
     // A new branch name moves its epoch, which a reply in progress depends on.
     ensure(!active.size,'session-busy')

@@ -28,6 +28,7 @@ import {TranslationNote,translateLabel,useMessageTranslations} from './translati
 import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
 import {ChatList,RenameChat,messageTime} from './ChatList.tsx'
+import {flushDrafts,readDraft,saveDraft} from './drafts.ts'
 import {useSwipes} from './swipes.ts'
 import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
 import {CharacterSheet,type ChatCharacter} from './CharacterSheet.tsx'
@@ -289,7 +290,13 @@ function App(){
   const toolbarDialog=useRef<'picker'|'generation'|'presets'|null>(null)
   const [roleplayDefault,setRoleplayDefault]=useState<{name:string;binding:NonNullable<Inspection['binding']>}|null>(null)
   const [edit,setEdit]=useState({target:'',text:''})
-  const [text,setText]=useState('')
+  const [text,setBox]=useState('')
+  /** The branch whose text is in the message field. */
+  const written=useRef<string>(undefined)
+  function setText(value:string){
+    setBox(value)
+    if(written.current)saveDraft(written.current,value)
+  }
   const [preview,setPreview]=useState('')
   const [ompPreview,setOmpPreview]=useState<StreamedOmp>()
   const [pending,setPending]=useState('')
@@ -406,13 +413,25 @@ function App(){
     if(code==='unauthorized')setBlocked(true)
     setMessage(labels[code]??(remote?tr('Request refused. Check the profile and review again.','Solicitação recusada. Confira o perfil e revise novamente.'):t.fail))
   }
+  useEffect(()=>{
+    const leaving=()=>{if(document.visibilityState==='hidden')void flushDrafts()}
+    const closing=()=>void flushDrafts()
+    document.addEventListener('visibilitychange',leaving)
+    window.addEventListener('pagehide',closing)
+    return()=>{document.removeEventListener('visibilitychange',leaving);window.removeEventListener('pagehide',closing)}
+  },[])
   async function refresh(branch:string){
     const sequence=++refreshSequence.current
     setViewStatus('loading')
     try{
-      const [items,v]=await Promise.all([api<ChatItem[]>('chats'),api<View>('chats/'+branch)])
+      const other=written.current!==branch
+      const [items,v,draft]=await Promise.all([api<ChatItem[]>('chats'),api<View>('chats/'+branch),other?readDraft(branch):''])
       if(sequence!==refreshSequence.current)return
       setChats(items);setView(v)
+      if(other){
+        written.current=branch
+        setBox(draft)
+      }
       localStorage.setItem('branch',branch)
       setViewStatus('ready')
       return v
@@ -422,27 +441,21 @@ function App(){
       throw error
     }
   }
-  function clearChat(preserveDraft:boolean){
+  function clearChat(){
     setMenu(false);setMessageMenu(undefined);setMessage('');setFailed(undefined);setCompletedAttempt(undefined);setInspection(undefined);setLastPlan(false);setQuick(false)
-    if(!preserveDraft)setText('')
   }
-  async function change(branch:string,preserveDraft=false,memoryChecked=false,ask=true) {
+  /** Opens a branch. What was being written stays with the one it leaves. */
+  async function change(branch:string,memoryChecked=false) {
     if(presetWorkNow.current!=='idle')return
-    const switching=branch!==view?.guard.branch
-    if(switching&&!memoryChecked&&!canLeaveMemory())return
-    // Opening the conversation already on screen keeps the draft. Moving to another one asks first, like
-    // search does; branch actions on a message (fork, roll back) are deliberate and do not ask.
-    // The draft is cleared only once the new view has loaded.
-    const keep=preserveDraft||!switching
-    if(!keep&&ask&&text&&!window.confirm(tr('Discard the unsent draft and switch conversations?',
-      'Descartar o rascunho não enviado e mudar de conversa?')))return
-    clearChat(true)
-    try {if(await refresh(branch)&&!keep)setText('')}catch(e){report(e)}
+    if(branch!==view?.guard.branch&&!memoryChecked&&!canLeaveMemory())return
+    clearChat()
+    try {await refresh(branch)}catch(e){report(e)}
   }
   /** Leaves the chat page empty, with a way to start. */
   function showEmpty(){
     refreshSequence.current++
     setChats([]);setView(undefined);setViewStatus('ready')
+    written.current=undefined;setBox('')
     localStorage.removeItem('branch')
   }
   const [preparing,setPreparing]=useState(false)
@@ -451,7 +464,7 @@ function App(){
     setPreparing(true);setMessage('')
     try{
       navigate('chat')
-      await change(await createExample(language),false,false,false)
+      await change(await createExample(language))
       setMessage('example')
     }catch(e){report(e)}finally{setPreparing(false)}
   }
@@ -460,7 +473,7 @@ function App(){
     const items=await api<ChatItem[]>('chats')
     if(view?.session?.id!==session){setChats(items);return}
     memoryDirty.current=false;noteDirty.current=false
-    clearChat(false)
+    clearChat()
     if(items[0])await refresh(items[0].branch)
     else showEmpty()
   }
@@ -481,10 +494,9 @@ function App(){
   }
   /** A new chat with the same people, persona, preset and lorebooks. */
   async function startAgain(session:string){
-    if(text&&!window.confirm(tr('Discard the unsent draft and start a new chat?','Descartar o rascunho não enviado e começar outra conversa?')))return
     try{
       const {branch}=await api<{branch:string}>('chats/again',{session,key:key()})
-      if(navigate('chat'))await change(branch,false,false,false)
+      if(navigate('chat'))await change(branch)
     }catch(e){report(e)}
   }
   function removeMessage(id:string,last:boolean,summarized:boolean){
@@ -496,7 +508,7 @@ function App(){
   /** The scripted chat that tests and the practice commands open on. */
   async function createSample(){
     const {branch}=await api<{branch:string}>('chats',{key:key(),title:t.title,sample:true})
-    await change(branch,false,true,false)
+    await change(branch,true)
     navigate('chat')
     close()
     requestAnimationFrame(()=>input.current?.focus())
@@ -658,7 +670,7 @@ function App(){
       setChangingRevision(true)
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
       if(sequence!==refreshSequence.current)return
-      await change(branch,branch===view.guard.branch&&!['edit','fork','rollback'].includes(op),true,false);close()
+      await change(branch,true);close()
       if(reply)setResend(branch)
     }catch(e){
       if(sequence!==refreshSequence.current)return
@@ -724,7 +736,8 @@ function App(){
     setDialog(null);setReview(undefined);setTight(undefined);setSeconds(0);setPhase('connecting')
     setContinuing(mode==='continue'&&!resume&&!completeTrackers&&tail?.role==='assistant'?tail.id:undefined)
     setRun('op-'+token);setMessage('');setPreview('');setOmpPreview(undefined);setPending(sent)
-    if(sent)setText('')
+    // Kept until the chat has the message, also when the app closes meanwhile.
+    if(sent){setBox('');saveDraft(view.guard.branch,sent,'u-op-'+token)}
     const {group}=view
     if(group){
       const order=mode!=='normal'?[]:turn?[turn.speaker,...(turn.alone?[]:group.waiting.filter(item=>item!==turn.speaker))]:
@@ -734,7 +747,6 @@ function App(){
     stopRound.current=false
     let accepted=false
     let draft=''
-    let recoverDraft=false
     let structured:{parser:OmpStream;contract:OmpContract;prefix:string}|undefined
     try {
       const command={key:token,guard:view.guard,mode,text:sent,configuration,...(retryTurn?{retryTurn}:{}),...(turn?{speaker:turn.speaker}:{}),
@@ -778,7 +790,6 @@ function App(){
         }
       },control.signal)
     }catch(e){
-      recoverDraft=!!sent
       if(control.signal.aborted)setMessage(approved?labels.cancelled!:t.stopped)
       else {report(e);showBlocked(e)
         if(remote&&e instanceof Error&&['credential-unavailable','network','tls','dns','permission'].includes(e.message))
@@ -788,7 +799,11 @@ function App(){
       setExposed('');setDrafting(false)
       try{
         const saved=await refresh(view.guard.branch)
-        if(recoverDraft&&saved&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
+        if(sent&&saved){
+          // A partial reply waiting for a decision keeps its message.
+          if(!saved.candidate&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
+          else setText('')
+        }
         if(remote){applyCatalog(await api<Catalog>('connections'));await refreshAccess()}
       }catch(e){report(e)}
       controller.current=null;setContinuing(undefined);setPending('');setPreview('');setOmpPreview(undefined);setRun('');setRound(undefined)
@@ -1315,14 +1330,12 @@ function App(){
       'Sair das configurações? Alterações não salvas serão perdidas.')))return
     if(target.route==='chat'){
       const switching=target.branch!==view?.guard.branch
-      if(switching&&text&&!window.confirm(tr('Discard the unsent draft and switch conversations?',
-        'Descartar o rascunho não enviado e mudar de conversa?')))return
       resumingSearch.current=true
       try{
         const result=await api<{branch:string}>('sessions/resume',{id:target.session,branch:target.branch})
         jumpTo.current=target.message
         if(result.branch!==target.branch||!await refresh(result.branch))throw Error('stale')
-        if(switching)clearChat(false)
+        if(switching)clearChat()
       }catch(error){
         jumpTo.current=undefined
         throw error

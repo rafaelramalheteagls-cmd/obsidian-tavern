@@ -15,6 +15,7 @@ import {CharacterLibraryService} from './src/characters.ts'
 import {Narrative} from './src/index.ts'
 import {plan} from './src/planner.ts'
 import {openLocal} from './src/http.ts'
+import {errorReply} from './src/http-errors.ts'
 import type {CardSource} from '@tavern/core'
 
 const bytes=(value:unknown)=>Buffer.from(JSON.stringify(value),'utf8')
@@ -304,4 +305,26 @@ test('a failed library write leaves no card, extracted book or newly stored avat
   expect(Object.keys(repo.readLibrary().characterRevisions)).toHaveLength(0)
   expect(Object.keys(repo.readLorebooks().lorebooks)).toHaveLength(0)
   expect(readdirSync(join(dir,'character-assets'))).toEqual([])
+})
+
+test('long version and creator lines import whole, and a field that does not fit is named with its size',async()=>{
+  const files=root(),repo=new MemoryRepository(),assets=desktopAssets(files)
+  const library=new CharacterLibraryService(repo,id=>assets.has(id)),transfer=new CardTransfer(library,assets,()=>false)
+  const card=(data:object)=>bytes({...v2Fixture(),data:{...v2Fixture().data,...data}})
+  for(const length of [79,80,81,100,500]){
+    const version='v'.repeat(length),preview=await transfer.preview('owner',card({character_version:version,creator:version}))
+    const saved=transfer.confirm('owner',{ticket:preview.ticket,mode:'new'}) as {id:string}
+    expect(library.editor(saved.id).revision.fields).toMatchObject({characterVersion:version,creator:version})
+  }
+  const problem=async(data:object)=>{
+    const reply=errorReply(await transfer.preview('owner',card(data)).then(()=>undefined,(error:unknown)=>error))
+    expect(reply.body.code).toBe('card-field')
+    return (reply.body as {field?:unknown}).field
+  }
+  expect(await problem({character_version:'v'.repeat(501)})).toEqual({name:'characterVersion',length:501,limit:500})
+  expect(await problem({name:'n'.repeat(101)})).toEqual({name:'name',length:101,limit:100})
+  expect(await problem({tags:['ok','t'.repeat(60)]})).toEqual({name:'tags',length:60,limit:48})
+  expect(await problem({alternate_greetings:Array.from({length:129},()=>'Hi')})).toEqual({name:'alternateGreetings',length:129,limit:128})
+  // The reply never carries the text itself.
+  expect(JSON.stringify(await problem({description:'secret'.repeat(30_000)}))).toBe('{"name":"description","length":180000,"limit":131072}')
 })

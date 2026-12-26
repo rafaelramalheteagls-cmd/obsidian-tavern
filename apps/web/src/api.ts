@@ -1,14 +1,14 @@
-import type { Start,StreamItem,Approval,Direct,Inspection } from '@tavern/contracts'
+import type { Start,StreamItem,Approval,CardFieldProblem,Direct,Inspection } from '@tavern/contracts'
 
 let csrf=''
 const headers=()=>({'Content-Type':'application/json','X-CSRF':csrf})
 export class RequestError extends Error {
-  constructor(code:string,readonly inspection?:Inspection){super(code)}
+  constructor(code:string,readonly inspection?:Inspection,readonly field?:CardFieldProblem){super(code)}
 }
 async function checked(r:Response) {
   if(!r.ok) {
     const e=await r.json().catch(()=>null)
-    throw new RequestError(e?.code??'failed',e?.inspection)
+    throw new RequestError(e?.code??'failed',e?.inspection,e?.field)
   }
   return r
 }
@@ -16,6 +16,10 @@ export async function api<T>(path:string,body?:unknown,signal?:AbortSignal):Prom
   const response = await checked(await fetch('/api/'+path,body===undefined?{}:
     {method:'POST',headers:headers(),body:JSON.stringify(body),...(signal?{signal}:{})}))
   return response.json()
+}
+/** Goes through even when the page is closing. */
+export async function keepDraft(draft:{branch:string;text:string;sent?:string}){
+  await checked(await fetch('/api/drafts',{method:'POST',headers:headers(),body:JSON.stringify(draft),keepalive:true}))
 }
 export async function pair() {
   const code=new URLSearchParams(location.hash.slice(1)).get('pair')

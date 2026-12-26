@@ -1,4 +1,5 @@
 import type {Narrative} from './index.ts'
+import {projectNames} from '@tavern/contracts'
 import {namedLine} from '@tavern/chat-engine'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 
@@ -16,25 +17,7 @@ export function identityNames({character,persona}:Inputs,legacy:Names):Names {
 
 /** Flat identity tokens in imported prose; never invoke the preset macro runtime. */
 export function projectIdentity(text:string,names:Names,limit=requestMessageUnits):string|null {
-  const braces=/\{\{|\}\}/g
-  let depth=0,start=0,copied=0,units=0
-  const parts:string[]=[]
-  for(let match=braces.exec(text);match;match=braces.exec(text)){
-    if(match[0]==='{{'){
-      if(depth++===0)start=match.index
-      continue
-    }
-    if(depth===0||--depth!==0)continue
-    if(text[start-1]==='\\')continue
-    const key=/^\s*(user|char)\s*$/i.exec(text.slice(start+2,match.index))?.[1]?.toLowerCase()
-    if(key!=='user'&&key!=='char')continue
-    units+=start-copied+names[key].length
-    if(units>limit)return null
-    parts.push(text.slice(copied,start),names[key])
-    copied=braces.lastIndex
-  }
-  if(units+text.length-copied>limit)return null
-  return parts.length?parts.join('')+text.slice(copied):text
+  return projectNames(text,names,limit)
 }
 
 /** In a group the opening belongs to the character the chat started with, whoever speaks now. */

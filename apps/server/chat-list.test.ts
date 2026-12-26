@@ -83,3 +83,24 @@ test('starting again keeps the character, persona, preset and lorebooks, and not
   expect(repo.read().sessions[again.branch]!.title).toBe('Mira')
   await expect(call('POST','/chats/again',{session:'missing',key})).rejects.toThrow('campaign-unavailable')
 })
+
+test('a chat can start with another greeting of the card',async()=>{
+  const {call,repo,story}=launch()
+  const fields={...starterFields(starters[0]!,'en').fields,firstMessage:'First.',alternateGreetings:['',' ',...Array.from({length:18},(_,index)=>'Greeting '+index+' for {{user}}.')]}
+  const {character,revision}=await call<{character:{id:string};revision:{id:string}}>('POST','/characters',{fields,tags:[],collections:[]})
+  const {characters}=await call<{characters:{id:string;greetings?:number}[]}>('GET','/characters')
+  expect(characters.find(item=>item.id===character.id)!.greetings).toBe(18)
+  const key=crypto.randomUUID(),play=(greeting:object|undefined,key:string=crypto.randomUUID())=>call<{branch:string}>('POST','/characters/play',{id:character.id,key,...(greeting?{greeting}:{})})
+  const opening=async(branch:string)=>(await call<View>('GET','/chats/'+branch)).session?.openingText
+  const {branch}=await play({revision:revision.id,index:19},key)
+  expect(await opening(branch)).toBe('Greeting 17 for User.')
+  expect(await play({revision:revision.id,index:19},key)).toEqual({branch})
+  expect(await opening((await play(undefined)).branch)).toBe('First.')
+  await expect(play({revision:revision.id,index:0})).rejects.toThrow('invalid-opening')
+  await expect(play({revision:crypto.randomUUID(),index:2})).rejects.toThrow('stale')
+  // Editing the card later does not change how this chat began.
+  await call('POST','/characters',{id:character.id,expectedRevision:revision.id,fields:{...fields,alternateGreetings:[]},tags:[],collections:[]})
+  expect(await opening(branch)).toBe('Greeting 17 for User.')
+  expect(story.view(branch).history).toEqual([])
+  expect(Object.keys(repo.read().sessions)).toHaveLength(2)
+})
