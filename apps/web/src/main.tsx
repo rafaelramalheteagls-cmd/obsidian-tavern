@@ -66,7 +66,7 @@ function OmpResponse(props:ComponentProps<typeof StructuredResponse>){
 /** Asks one member of a group to reply. `alone` does not go on to the others. */
 type GroupTurn={speaker:string;alone?:true}
 type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
-type ParameterSave={from:'generation'|'picker';base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
+type ParameterSave={from:'generation'|'picker'|'limit';base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
 type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:string;kind:'error'|'status'}}
 type StreamedOmp={contract:OmpContract;text:string;parsed:ParsedOmpResponse}
 function App(){
@@ -151,7 +151,8 @@ function App(){
   const inactiveReason=missingCredential?tr('Save the required API key in API Connections.','Salve a chave de API obrigatória em Conexões de API.'):inactiveReasons[accessReason??'not-enabled']
   const parameterProblem=parameterSave.current
     ?parameterSave.current.outcome==='committed'
-      ?parameterSave.current.from==='picker'?tr('Model saved. Connection status could not be verified.','Modelo salvo. Não foi possível verificar o estado da conexão.'):
+      ?parameterSave.current.from==='limit'?tr('Limit saved. Connection status could not be verified.','Limite salvo. Não foi possível verificar o estado da conexão.'):
+        parameterSave.current.from==='picker'?tr('Model saved. Connection status could not be verified.','Modelo salvo. Não foi possível verificar o estado da conexão.'):
         tr('Parameters saved. Connection status could not be verified.','Parâmetros salvos. Não foi possível verificar o estado da conexão.')
       :parameterSave.current.outcome==='rejected'
         ?tr('Save refused. Connection status could not be verified.','Gravação recusada. Não foi possível verificar o estado da conexão.')
@@ -293,6 +294,8 @@ function App(){
   const [chain,setChain]=useState<string>()
   // The branch whose edited message waits for its reply.
   const [resend,setResend]=useState<string>()
+  // Why the last message could not go out, for the connection it was meant for.
+  const [tight,setTight]=useState<{code:string;branch:string;profile:string|undefined;limit:number;prompt:number;reply:number;larger:number|undefined}>()
   const stopRound=useRef(false)
   const reviewTurn=useRef<GroupTurn>(undefined)
   const [message,setMessage]=useState('')
@@ -638,10 +641,18 @@ function App(){
   }
   function showBlocked(error:unknown){
     if(error instanceof RequestError&&error.inspection?.status==='blocked'){
-      setReview(undefined);setInspection(error.inspection);setLastPlan(false);setDialog('prompt')
+      setReview(undefined);setInspection(error.inspection);setLastPlan(false)
       const budgetCode=error.inspection.diagnostics?.find(item=>['manual-memory-overflow','input-ceiling-overflow',
         'output-reservation-overflow','context-overflow'].includes(item.code))?.code
-      if(budgetCode&&labels[budgetCode])setMessage(labels[budgetCode]!)
+      if(!budgetCode||!view){setDialog('prompt');return}
+      // Running out of space is ordinary in a long story, so the chat explains it and offers the way out.
+      const {budget,ledger,budgetAssessment}=error.inspection
+      const prompt=(ledger?.assessment??budgetAssessment)?.requiredInput??budget.input,reply=budget.output+budget.margin+(ledger?.reasoning??0)
+      const custom=profile?.modelProfile||view.model?.profile
+      setMessage('')
+      setTight({code:budgetCode,branch:view.guard.branch,profile:profile?.id,limit:budget.contextLimit,prompt,reply,
+        larger:budgetCode==='context-overflow'&&profile&&!custom&&budget.contextLimit===profile.contextLimit?
+          [64000,128000,200000,1000000].find(size=>size>profile.contextLimit&&size>=(prompt+reply)*1.2):undefined})
     }
   }
   async function prepare(retryTurn?:string,turn?:GroupTurn){
@@ -683,7 +694,7 @@ function App(){
     const control=new AbortController()
     controller.current=control
     setExposed('');setConnectionError('');setFailed(undefined);setCompletedAttempt(undefined);setDrafting(mode==='impersonate')
-    setDialog(null);setReview(undefined);setSeconds(0);setPhase('connecting')
+    setDialog(null);setReview(undefined);setTight(undefined);setSeconds(0);setPhase('connecting')
     setContinuing(mode==='continue'&&!resume&&!completeTrackers&&tail?.role==='assistant'?tail.id:undefined)
     setRun('op-'+token);setMessage('');setPreview('');setOmpPreview(undefined);setPending(sent)
     if(sent)setText('')
@@ -1086,6 +1097,10 @@ function App(){
     const saved=data.profiles.find(item=>item.id===data.selected)
     const matching=!!saved&&saved.id===transaction.base.id&&sameConnectionSettings(connectionSettings(saved),transaction.settings)
     if(matching&&(transaction.outcome==='committed'||transaction.outcome==='unverified')){
+      if(transaction.from==='limit'){
+        setMessage(tr('Limit raised. Send your message again.','Limite aumentado. Envie a mensagem de novo.'))
+        return
+      }
       if(transaction.from==='picker'){
         setMessage(tr('Model changed to ','Modelo trocado para ')+transaction.settings.model)
         if(dialog==='picker')close()
@@ -1099,6 +1114,10 @@ function App(){
       return
     }
     const stale=!matchesParameterBase(data,transaction.base)
+    if(transaction.from==='limit'){
+      setPickerError(tr('The limit was not changed. Try again.','O limite não foi alterado. Tente de novo.'))
+      return
+    }
     if(transaction.from==='picker'){
       setPickerError(stale||transaction.outcome==='stale'?
         tr('The saved connection changed. Choose the model again.','A conexão salva mudou. Escolha o modelo de novo.'):
@@ -1129,6 +1148,10 @@ function App(){
     // A model profile describes one model, so it does not follow the connection to another.
     const {modelProfile:_previous,...settings}=connectionSettings(profile)
     await saveProfile('picker',profile,{...settings,model})
+  }
+  async function raiseLimit(contextLimit:number){
+    if(!profile)return
+    await saveProfile('limit',profile,{...connectionSettings(profile),contextLimit})
   }
   async function saveProfile(from:ParameterSave['from'],base:SavedConnection,settings:Connection){
     if(profileSwitchBlocked||sync.current!=='ready'||controller.current||selectedProfile.current!==base.id||settings.id!==base.id||
@@ -1473,6 +1496,21 @@ function App(){
             <span>{tr('Authorized','Autorizado')} · {live.operations.map(op=>operationNames[op]).join(', ')}</span>
             {insufficientAllowance?<span>{denied('normal')}</span>:live.operations.length<6&&<span>{tr('Unavailable operations','Operações indisponíveis')} · {(Object.keys(operationNames) as Access['operations']).filter(op=>!allowed(op)).map(op=>operationNames[op]).join(', ')}</span>}
         </section></details>}
+        {tight&&!run&&tight.branch===view.guard.branch&&tight.profile===profile?.id&&(!profile||tight.limit===profile.contextLimit||tight.code!=='context-overflow'||!tight.larger)&&
+          <div role="alert" className="notice spaceNotice"><div>
+            <strong>{tr('Your message was not sent: the story does not fit','Sua mensagem não foi enviada: a história não coube')}</strong>
+            <p>{tight.code==='context-overflow'?
+              tr('The instructions, the characters and the latest messages need ','As instruções, os personagens e as últimas mensagens precisam de ')+tight.prompt.toLocaleString(language)+
+              tr(' tokens, plus ',' tokens, mais ')+tight.reply.toLocaleString(language)+tr(' for the reply. This connection allows ',' para a resposta. Esta conexão permite ')+tight.limit.toLocaleString(language)+'.':
+              labels[tight.code]}</p>
+            {tight.larger&&<p>{tr('Most current models take more. If yours does not, the provider refuses the message. Longer prompts can cost more.',
+              'A maioria dos modelos atuais aceita mais. Se o seu não aceitar, o provedor recusa a mensagem. Prompts maiores podem custar mais.')}</p>}
+            <div className="libraryActions">
+              {tight.larger&&<button type="button" className="primary" disabled={profileSwitchBlocked} onClick={()=>void raiseLimit(tight.larger!)}>
+                {tr('Raise the limit to ','Aumentar o limite para ')+tight.larger.toLocaleString(language)}</button>}
+              {advanced&&inspection&&<button type="button" className="outline" disabled={locked} onClick={()=>setDialog('prompt')}>{tr('See details','Ver detalhes')}</button>}
+            </div></div>
+            <button type="button" aria-label={t.discard} onClick={()=>setTight(undefined)}><Icon name="close"/></button></div>}
         {message&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard}
           onClick={()=>{setMessage('');setFailed(undefined)}}><Icon name="close"/></button></div>}
         {failed&&!run&&<details className="providerFailure" open={!!failed.transport.responseLimit}>

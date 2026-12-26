@@ -76,3 +76,22 @@ test('a budget the owner saved with the default model is left alone',()=>{
   repo.write(state=>{ensureUnfiled(state,1).defaultModel=saved})
   expect(config(app.createSession(owner,{key:'a',title:'Harbor'})).model).toEqual(saved)
 })
+
+test('two long exchanges that do not fit leave only the last one, and a chosen number of turns stays exact',()=>{
+  const {app,config}=setup(),branch=app.createSession(owner,{key:'a',title:'Harbor'})
+  app.execute(owner,{op:'import',key:'history',guard:app.view(branch).guard,turns:Array.from({length:6},(_,index)=>
+    ({role:index%2?'assistant' as const:'user' as const,texts:['Letter '+index+' '+(index%2?'Long text. '.repeat(320):'')],selected:0,at:index}))})
+  const settings=(limit:number)=>gatewaySettings(captureGateway([],limit))
+  const plan=preview(app,branch,settings(2400)),text=plan.messages.map(message=>message.content).join('\n')
+  expect(plan.dispatchEligible).toBe(true)
+  expect(text).not.toContain('Letter 3 ')
+  expect(text).toContain('Letter 5 ')
+  expect(text).toContain('New question.')
+  // With room for both, both go.
+  expect(preview(app,branch,settings(4000)).messages.map(message=>message.content).join('\n')).toContain('Letter 3 ')
+  // The reply before the new message is never dropped in silence.
+  expect(preview(app,branch,settings(1200)).dispatchEligible).toBe(false)
+  new ModelLibrary(new DesktopDocuments(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'trim-'))),app)
+    .bind({branch,configuration:config(branch).id,model:{longCampaign:{protect:2}}})
+  expect(preview(app,branch,settings(2400)).dispatchEligible).toBe(false)
+})

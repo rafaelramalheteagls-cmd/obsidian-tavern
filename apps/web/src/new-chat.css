@@ -23,3 +23,9 @@ dialog.newChat{width:min(560px,94vw)}
 .personaLabel{color:var(--gold);font-size:13px;overflow-wrap:anywhere}
 strong>.personaLabel{display:block;font-weight:400}
 .modalBody .editNote{margin:14px 0 18px}
+.spaceNotice{align-items:flex-start}
+.spaceNotice>div{display:grid;gap:8px;min-width:0}
+.spaceNotice p{margin:0}
+.notice.spaceNotice .primary{color:#17151a;padding:11px 14px;min-height:44px}
+.notice.spaceNotice .outline{color:inherit;padding:11px 14px;min-height:44px}
+.spaceNotice .libraryActions{justify-content:flex-start;margin:0}

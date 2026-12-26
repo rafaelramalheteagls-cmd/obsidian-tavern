@@ -9,7 +9,7 @@ import {runDisplay} from './regex-service.ts'
 import type {RegexSandbox} from './platform.ts'
 
 type Scope=NonNullable<ExperimentalDecision['scope']>
-type Decision={scope:Scope;version:string;granted:boolean;lasting:boolean;preset:boolean;card:string|undefined;cardAllowed:boolean;guard:Guard;controller:AbortController}
+type Decision={scope:Scope;latest:boolean;version:string;granted:boolean;lasting:boolean;preset:boolean;card:string|undefined;cardAllowed:boolean;guard:Guard;controller:AbortController}
 function same(a:Scope,b:Scope){
   return a.campaign===b.campaign&&a.branch===b.branch&&a.session===b.session&&a.configuration===b.configuration&&
     a.preset===b.preset&&a.revision===b.revision&&a.profile===b.profile
@@ -57,7 +57,9 @@ export class LocalDisplay {
   private resolve(branch:string){
     const prior=this.decisions.get(branch)
     const state=this.repo.read()
-    const pin=this.pins.resolve(branch,state)
+    const pin=this.pins.resolve(branch,state,true)
+    // A decision for one chat ends when its preset is edited; a lasting one covers every revision.
+    const latest=!!this.pins.resolve(branch,state)
     const session=pin&&state.sessions[pin.session]
     if(!pin||!session||state.campaigns[session.campaign]?.archived!==false){
       prior?.controller.abort()
@@ -70,7 +72,7 @@ export class LocalDisplay {
     const lasting=this.permissions.has(scope.preset)
     const card=cardRegex(this.repo,state.sessionConfigurations[scope.configuration])?.key
     const cardAllowed=!!card&&this.permissions.hasCard(card)
-    if(prior&&prior.lasting===lasting&&prior.card===card&&prior.cardAllowed===cardAllowed&&same(scope,prior.scope)){
+    if(prior&&prior.latest===latest&&prior.lasting===lasting&&prior.card===card&&prior.cardAllowed===cardAllowed&&same(scope,prior.scope)){
       if(matches(guard,prior.guard))return prior
       // Each append moves the epoch exactly once. Reject rollback, replacement
       // and even a round trip to the same selected alternative.
@@ -84,7 +86,7 @@ export class LocalDisplay {
       }
     }
     prior?.controller.abort()
-    const next={scope,guard,granted:lasting||cardAllowed,lasting,preset:lasting,card,cardAllowed,version:randomUUID(),controller:new AbortController()}
+    const next={scope,latest,guard,granted:lasting||cardAllowed,lasting,preset:lasting,card,cardAllowed,version:randomUUID(),controller:new AbortController()}
     this.decisions.set(branch,next)
     return next
   }

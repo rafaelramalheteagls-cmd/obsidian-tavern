@@ -55,7 +55,9 @@ Type a message and press Enter to send; Shift+Enter adds a line. While no AI is 
 
 The round button by the message box shows your persona. Press it to choose another, or nobody; **Change persona** in Session details does the same. The change starts with your next message, and sent messages keep the persona they had. If you edited the persona in use, press it in the list to bring its new version to the chat.
 
-Use Stop to cancel a reply. A sent user turn remains saved. Inspect and accept or discard the private candidate first. The arrows switch without generation. Continue extends the selected answer. **Draft as** your persona puts text in the composer. Only sending it creates a user turn. To fix a message you sent, press **Edit**, correct it and choose **Save and send**: the AI replies to the new text. Editing an earlier message continues in a separate branch and keeps the messages after it in the current one. Whenever a chat ends with your message, **Get the reply to the last message** asks for the answer. Rollback preserves a recovery branch.
+Use Stop to cancel a reply. A sent user turn remains saved. Inspect and accept or discard the private candidate first. The arrows switch without generation. Continue extends the selected answer. **Draft as** your persona puts text in the composer. Only sending it creates a user turn. To fix a message you sent, press **Edit**, correct it and choose **Save and send**: the AI replies to the new text. Editing an earlier message continues in a separate branch and keeps the messages after it in the current one. Whenever a chat ends with your message, **Get the reply to the last message** asks for the answer.
+
+When a story no longer fits in the context limit of the connection, chats with a preset leave the oldest messages out of the prompt. The two latest exchanges stay, or only the last one when both do not fit. If that is still too much, the message is not sent: the chat says how much space it needs and offers a larger limit, and your text stays in the box. Raise the limit only if the model accepts it; longer prompts can cost more. Rollback preserves a recovery branch.
 
 ## API Connections
 
