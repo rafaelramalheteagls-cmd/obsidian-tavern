@@ -72,6 +72,11 @@ for(const [language,mobile,theme] of [['en',false,'classic'],['pt-BR',true,'midn
       expect(head().revision.fields.avatar).toBe(first)
       expect(used()).toBe(head().revision.id)
       await expect(page.locator('.feed .avatar img').first()).toHaveAttribute('src',new RegExp(first))
+      // A tall photo fills the circle and does not stretch out of it.
+      await expect.poll(()=>page.locator('.feed .avatar img').first().evaluate((node:HTMLImageElement)=>{
+        const image=node.getBoundingClientRect(),circle=node.parentElement!.getBoundingClientRect()
+        return node.naturalHeight>node.naturalWidth&&image.width===image.height&&image.bottom<=circle.bottom&&image.top>=circle.top
+      })).toBe(true)
       await open()
       await expect(thumbs).toHaveCount(3)
       await card.getByRole('button',{name:t('See the picture larger','Ver a foto maior')}).click()

@@ -47,7 +47,7 @@ h1{font-size:16px;font-weight:600}
 .compact h2{font-size:30px;margin:7px 0 0}
 .row{display:grid;grid-template-columns:42px minmax(0,1fr);gap:16px;padding:25px 4px}
 .row+.row{border-top:1px solid #ffffff0e}
-.avatar{width:41px;height:41px;display:grid;place-items:center;border-radius:50%;background:#3b2d27;color:#f5c69c;border:1px solid #6b4939;font-weight:600}
+.avatar{width:41px;height:41px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;border-radius:50%;background:#3b2d27;color:#f5c69c;border:1px solid #6b4939;font-weight:600}
 .avatar svg{width:23px;height:23px}
 .avatar.user{background:#302e43;color:#cec4ee;border-color:#514968}
 h3{font-size:15px;font-weight:600;display:flex;align-items:center;gap:10px;min-height:28px}

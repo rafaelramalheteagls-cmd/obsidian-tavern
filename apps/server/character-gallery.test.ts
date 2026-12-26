@@ -2,7 +2,7 @@ import {afterEach,expect,test} from 'vitest'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import sharp from 'sharp'
-import {galleryLimit,type CharacterEditor} from '@tavern/contracts'
+import {galleryLimit,type CharacterEditor,type View} from '@tavern/contracts'
 import {SqliteRepository} from '@tavern/database'
 import {nodeTransport} from '@tavern/provider-gateway/node'
 import {referencedAssets} from './src/backup.ts'
@@ -52,6 +52,23 @@ test('a new photo trades places with the one before',async()=>{
   // The same happens when the editor saves it.
   const saved=await h.call('/characters',{id:h.id,expectedRevision:next.revision.id,fields:{...h.fields,avatar:h.green},tags:[],collections:[]})
   expect(saved.character.gallery).toEqual([h.red,h.blue])
+})
+
+test('every reply in a chat shows the photo the character has there now, under the name it had then',async()=>{
+  const h=await launch()
+  await h.act('add',h.blue)
+  const line=(name:string,user:boolean,mes:string)=>JSON.stringify({name,is_user:user,is_system:false,send_date:'2026-12-20T12:00:00.000Z',mes})
+  const {branch}=await h.call<{branch:string}>('/sessions/import/sillytavern',{key:'one',title:'Harbor',characterRevision:h.made.revision.id,personaRevision:null,
+    text:[JSON.stringify({user_name:'Ana',character_name:h.fields.name,create_date:'2026-12-20T12:00:00.000Z',chat_metadata:{}}),line('Ana',true,'Hi.'),line(h.fields.name,false,'Welcome.')].join('\n')})
+  const view=()=>h.call<View>('/chats/'+branch),reply=async()=>(await view()).history.at(-1)!.speaker
+  expect(await reply()).toEqual({name:h.fields.name,avatar:h.red})
+  const next=await h.act('photo',h.blue)
+  const named=await h.call('/characters',{id:h.id,expectedRevision:next.revision.id,fields:{...next.revision.fields,name:'Renamed'},tags:[],collections:[]})
+  // A chat keeps its version, photo included, until the owner takes the new one.
+  expect(await reply()).toEqual({name:h.fields.name,avatar:h.red})
+  const {session}=await view()
+  await h.call('/sessions/group',{session:session!.id,expectedConfiguration:session!.configuration.id,members:[{revision:named.revision.id}]})
+  expect(await reply()).toEqual({name:h.fields.name,avatar:h.blue})
 })
 
 test('a picture is deleted only when nothing uses it, and backups carry the gallery',async()=>{
