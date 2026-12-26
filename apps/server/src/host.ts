@@ -13,7 +13,7 @@ import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
 import { automaticMemorySave,memoryFactSave,memoryFactSearch,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
   type AttemptInspection,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
-import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
+import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,overviewState,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
 import { FakeGateway, ProductionGateway, UnconnectedGateway, type HttpTransport } from '@tavern/provider-gateway'
 import { Narrative,hash } from './index.ts'
@@ -445,7 +445,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   routes.post('/chats/again',async req=>startAgain(app,req.session().owner,req.body,(session,pins)=>lorebooks?.carry(session,pins)))
   routes.post('/chats',async req=>({branch:app.createSession(req.session().owner,createChat.parse(req.body))}))
   routes.get('/roleplay/default',async()=>{
-    const binding=repo.read().campaigns[unfiledCampaign]?.defaultPreset
+    const binding=overviewState(repo).campaigns[unfiledCampaign]?.defaultPreset
     return binding?{binding,name:repo.readPresets?.().presetRevisions[binding.revision]?.name??binding.preset}:null
   })
   routes.post('/roleplay/default',async req=>{
@@ -480,14 +480,13 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     return {target,settings}
   }
   function localInspection(b:string,owner:string){
-    const v=app.view(b)
+    const state=app.story(b),v=app.view(b,state)
     const recent=lastPlans.get(owner)
     if(recent?.branch===b&&recent.epoch===v.guard.epoch&&recent.plan.pro.context.configuration===(v.configuration?.id??null))
       return {...recent.plan,last:true,attempt:recent.attempt}
     const {target,settings}=inspectionSettings()
-    const state=repo.read()
     const memory=resolveManualMemory(state,v.configuration,b,v.guard.head,'normal')
-    const scene=app.nextScene(v)
+    const scene=app.nextScene(v,state)
     const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
       preset:v.preset,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
       ...(memory?{manualMemory:memory}:{}),
@@ -557,17 +556,16 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       ...('ledger' in result?{remaining:result.ledger.remaining,reasoning:result.ledger.reasoning}:{})}
   })
   routes.get('/budget/:branch',async req=>{
-    const v=app.view(id.parse(req.params.branch!))
+    const branch=id.parse(req.params.branch!),state=app.story(branch),v=app.view(branch,state)
     const recent=lastPlans.get(req.session().owner)
     if(recent?.branch===v.guard.branch&&recent.epoch===v.guard.epoch&&
       recent.plan.pro.context.configuration===(v.configuration?.id??null))return recent.plan.budget
     const catalog=profiles?.catalog()
     const selected=catalog?.profiles.find(p=>p.id===catalog.selected)
-    const state=repo.read()
     const manualMemory=resolveManualMemory(state,v.configuration,v.guard.branch,v.guard.head,'normal')
     if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration)&&!v.configuration?.group)return null
     const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
-    const scene=app.nextScene(v)
+    const scene=app.nextScene(v,state)
     return (await primed(v.guard.branch,()=>plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
       preset:v.preset,operation:'normal',mode:'normal',compilation:undefined,
       ...(manualMemory?{manualMemory}:{}),...app.summaries(state,v.configuration,v.sent),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},

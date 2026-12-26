@@ -10,6 +10,7 @@ import {CharacterAssets} from '../server/src/character-assets.ts'
 import type {EventSink} from '../server/src/host-routes.ts'
 import {wasmDatabase,type WasmDb} from './src/worker/wasm-sql.ts'
 import {SqlAssets,SqlDocuments,prepareFiles} from './src/worker/files.ts'
+import {countedDatabase,fillLibrary} from '../../test/large-library.ts'
 import {transform} from '../server/src/regex-transform.ts'
 import {imageHeader} from './src/worker/canvas-codec.ts'
 import {workerSandbox} from './src/worker/worker-sandbox.ts'
@@ -59,6 +60,23 @@ describe('WASM SQLite adapter',()=>{
     db.close()
     expect(()=>db.exec('SELECT 1')).toThrow('database-closed')
   })
+})
+
+test('opening a chat never reads the whole library from the WASM database',async()=>{
+  const {database,reads}=countedDatabase(memory()),repo=new SqlRepository(database)
+  fillLibrary(repo,6,8)
+  const host=createHost(repo,{} as Parameters<typeof createHost>[1]),session=host.pair('owner')
+  const call=(method:'GET'|'POST',path:string,body?:unknown)=>host.dispatch({method,path,session:()=>session,body})
+  reads.full=0
+  expect(await call('GET','/chats')).toHaveLength(6)
+  reads.rows=0
+  expect((await call('GET','/chats/chat-3') as View).history).toHaveLength(8)
+  expect(reads.rows).toBeLessThan(60)
+  await call('GET','/budget/chat-3')
+  expect(reads.full).toBe(0)
+  await call('POST','/sessions/resume',{id:'chat-3',branch:'chat-3'})
+  expect(reads.full).toBe(1)
+  await host.close()
 })
 
 describe('app files',()=>{

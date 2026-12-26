@@ -1,5 +1,5 @@
 import {saveDraft} from '@tavern/contracts'
-import {ensure,type Repository} from '@tavern/core'
+import {ensure,overviewState,type Repository} from '@tavern/core'
 import type {DocumentStore} from './platform.ts'
 
 const file='drafts.json'
@@ -26,7 +26,7 @@ export class Drafts{
     return {text:draft.text}
   }
   save(body:unknown){
-    const {branch,text,sent}=saveDraft.parse(body),{branches}=this.repo.read()
+    const {branch,text,sent}=saveDraft.parse(body),{branches}=overviewState(this.repo)
     ensure(branches[branch],'invalid-request')
     if(text)this.drafts.set(branch,{text,sent})
     else this.drafts.delete(branch)

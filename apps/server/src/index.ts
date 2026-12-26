@@ -10,7 +10,7 @@ import { chooseFact, coveringSummaries, factRows, hiddenSources, publishEvidence
 import {cardInChat} from './author-note.ts'
 import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
-import {resolveManualMemory} from '@tavern/core'
+import {resolveManualMemory,storyState} from '@tavern/core'
 
 /** One line of a scene. In a group, `text` starts with the speaker's name and `said` keeps the two apart. */
 export type SceneLine=Line & {said?:{name:string;text:string}}
@@ -32,6 +32,8 @@ export class Narrative {
     /** Which cards the owner allows to run their own regex rules. Nothing is allowed until the host says so. */
     readonly cardPermissions:{hasCard(key:string):boolean}={hasCard:()=>false}) {}
   now(){return this.clock()}
+  /** The records of the story of this branch. */
+  story(branch:string){return storyState(this.repo,branch)}
   createSession(owner:string,request:{key:string;title:string;characterRevision?:string;opening?:Opening;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
@@ -263,8 +265,8 @@ export class Narrative {
   }
   /** The facts of this branch and what the owner decided about them, also while memory is off. */
   facts(branch:string):MemoryFactView[]{
-    const {sent:history,story}=this.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1]))
-    return factRows(this.repo.read(),story,history,new Set(omittedIds(history))).map(({fact:{id,kind,title,text,knows,source,unsure},seen,owner,pinned,ended,proposal})=>({
+    const state=this.story(branch),{sent:history,story}=this.view(branch,state),places=new Map(history.map((row,index)=>[row.id,index+1]))
+    return factRows(state,story,history,new Set(omittedIds(history))).map(({fact:{id,kind,title,text,knows,source,unsure},seen,owner,pinned,ended,proposal})=>({
       id,seen,kind,title,text,knows,source,message:places.get(source)!,unsure:!!unsure,owner,pinned,ended,
       proposal:!proposal?null:proposal==='ended'?proposal:{text:proposal.text,knows:proposal.knows}}))
   }
@@ -316,8 +318,8 @@ export class Narrative {
       group:{...(opener?{opener}:{}),nudge:chat.groupNudge(configuration.group.flatMap(member=>cards[member.revision]?.fields.name??[]),cards[speaker]!.fields.name)}}
   }
   /** The same for a prompt that is only previewed, as whoever speaks next. */
-  nextScene(v:Pick<ReturnType<Narrative['view']>,'configuration'|'sent'|'guard'|'story'>){
-    const state=this.repo.read(),group=v.configuration?.group
+  nextScene(v:Pick<ReturnType<Narrative['view']>,'configuration'|'sent'|'guard'|'story'>,state=this.story(v.guard.branch)){
+    const group=v.configuration?.group
     const scene=this.scene(state,v.configuration,v.sent,group&&chat.nextMember(state,v.guard.head,group,this.characterOf()))
     return {...scene,character:this.characterForStory(v.story,state,scene.configuration)}
   }
@@ -340,8 +342,8 @@ export class Narrative {
     ensure(revision,'invalid-persona-binding')
     return {revision,source:binding.source}
   }
-  view(branch:string) {
-    const s = this.repo.read()
+  /** `s` is the story of this branch, for a request that needs more of it than the view. */
+  view(branch:string,s=this.story(branch)) {
     const b = s.branches[branch]
     ensure(b && Object.hasOwn(s.branches,branch),'unknown-branch')
     const current = s.revisions[b.head]!

@@ -101,6 +101,10 @@ export interface RemovalRepository {
 }
 export interface Repository extends Partial<BackupRepository>, Partial<RemovalRepository>, Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
   read(): State
+  /** The records of one branch's story and the campaigns, without receipts, which belong to no story. */
+  readStory?(branch:string):State
+  /** Every record except messages and what belongs to them: of those, only the newest message of each branch. */
+  readOverview?():State
   readMemoryWindow?(branch:string, limit:number):MemoryWindow
   readMemoryHead?(branch:string):MemoryHead|undefined
   readMemoryReferences?(branch:string,cursor:string,stop:string|null):MemoryReferences|undefined
@@ -111,6 +115,9 @@ export const emptyState = (): State => ({
   stories: {}, branches: {}, revisions: {}, snapshots: {}, attempts: {}, candidates: {},
   receipts: {}, jobs: {}, memories: {}, campaigns:{},sessions:{},sessionConfigurations:{}
 })
+/** What a request about one chat needs. Read it once per request: a whole library can have tens of megabytes. */
+export const storyState=(repo:Pick<Repository,'read'|'readStory'>,branch:string)=>repo.readStory?.(branch)??repo.read()
+export const overviewState=(repo:Pick<Repository,'read'|'readOverview'>)=>repo.readOverview?.()??repo.read()
 export function pathTo(state: State, tip: string) {
   const steps: Revision[] = []
   let id: string | null = tip

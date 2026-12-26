@@ -37,6 +37,18 @@ An arrow in the dependency column means a permitted **direct internal import**. 
 
 For a test, construct the service with a deterministic clock, token counter, seed, in-memory repositories and a scripted gateway. Swap in temporary SQLite for transaction tests. No browser, actual provider or personal data is needed.
 
+## Reading large libraries
+
+`read()` parses every record of every chat. A request about one chat uses `storyState` (`readStory`), once, and passes the result on; a list of chats uses `overviewState` (`readOverview`), which has only the newest message of each branch. Neither has receipts, so code that looks for a repeated operation still needs `read()`. `write()` loads and validates the whole library, but keeps a second copy only of the rows that changed. `apps/server/library-reads.test.ts` and `apps/android/android-host.test.ts` lock the number of full reads.
+
+Measured on the desktop on 2026-12-26 with 20 synthetic chats, 6,000 messages and about 29 MB of text (`node --expose-gc --import tsx scripts/benchmark-library.mts node`, or `wasm` for the Android adapter). Median of three runs; the heap is the peak above the resting level. Not yet measured on a phone.
+
+| Request | Full reads | Node: time, heap | WASM: time, heap |
+|---|---|---|---|
+| Open a chat (list, chat, budget) | 5 -> 0 | 527 -> 24 ms, 193 -> 10 MB | 720 -> 26 ms, 225 -> 19 MB |
+| Open it from Campaigns, the extra write | 1 -> 1 | 412 -> 245 ms, 133 -> 120 MB | 389 -> 301 ms, 131 -> 128 MB |
+| Send a message (scripted reply) | 7 -> 5 | 2637 -> 1910 ms, 260 -> 271 MB | 2784 -> 2163 ms, 299 -> 292 MB |
+
 ## Deployment, interfaces and failure boundaries
 
 - **Web.** Serve static assets and a versioned API at the same loopback origin. A one-use local bootstrap establishes a short-lived session. Check Host and Origin, CSRF and session on mutations. Stream a bounded response to a generation command and accept an independent idempotent cancel command. Read views by branch and epoch. Return a conflict with current revision IDs on stale input. Do not silently replay a generation.

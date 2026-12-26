@@ -1,5 +1,5 @@
 import {chatLabel,sessionAgain,type ChatItem} from '@tavern/contracts'
-import {ensure,nextConfiguration,type LorebookPin,type Repository} from '@tavern/core'
+import {ensure,nextConfiguration,overviewState,type LorebookPin,type Repository} from '@tavern/core'
 import {renameBranch} from '@tavern/chat-engine'
 import {storyText} from '@tavern/memory-engine'
 import {hash,type Narrative} from './index.ts'
@@ -16,7 +16,7 @@ function preview(text:string){
 
 /** Every branch for the chat list: chats the owner pinned first, then those with the newest message. */
 export function listChats(repo:Repository):ChatItem[]{
-  const state=repo.read(),cards=repo.readLibrary?.().characterRevisions,opening=openings(repo,state)
+  const state=overviewState(repo),cards=repo.readLibrary?.().characterRevisions,opening=openings(repo,state)
   const rows=Object.values(state.branches).map((branch):ChatItem=>{
     const session=state.sessions[branch.story],story=state.stories[branch.story]!,last=state.revisions[branch.head]!
     const character=session&&state.sessionConfigurations[session.configuration]?.characterRevision

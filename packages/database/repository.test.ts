@@ -96,3 +96,27 @@ test('T03 migration, backup restore, actual reopen, restart and future-version r
   expect(check.prepare('pragma user_version').get()?.user_version).toBe(99)
   check.close()
 })
+test('a write touches only the rows it changed, also those a backup stored with other spacing', () => {
+  const path = file(), written:string[] = [], db = portable(path)
+  const repo = new SqlRepository({...db,prepare(sql){
+    const statement = db.prepare(sql)
+    return {...statement,run:(...values)=>{written.push(sql.split(' ').slice(0,3).join(' '));return statement.run(...values)}}
+  }})
+  repo.write(seed)
+  const {records} = repo.exportRecords()
+  repo.replaceRecords(records.map(row=>({...row,data:JSON.stringify(JSON.parse(row.data),null,1)})))
+  const before = repo.read()
+  written.length = 0
+  repo.write(()=>{})
+  expect(written).toEqual([])
+  expect(repo.read()).toEqual(before)
+  // Validation still compares with the stored row, whatever its spacing.
+  expect(() => repo.write(s => {s.snapshots.root = snapshot('root',9)})).toThrow('immutable')
+  expect(() => repo.write(s => {(s.revisions.root as {text:string}).text = 'x'})).toThrow('immutable')
+  expect(() => repo.write(s => {delete s.receipts.none;delete s.attempts.run})).toThrow('record-removed')
+  expect(() => repo.write(s => {s.branches.main = {...s.branches.main!,epoch:4}})).toThrow('invalid-epoch')
+  expect(repo.read()).toEqual(before)
+  repo.write(publish)
+  expect(repo.read().branches.main?.head).toBe('a')
+  repo.close()
+})
