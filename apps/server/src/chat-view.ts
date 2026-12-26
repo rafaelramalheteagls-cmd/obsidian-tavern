@@ -1,15 +1,15 @@
 import {id,type View} from '@tavern/contracts'
-import {bindingMatches,matches,missingNexusPlan,personaLabel,classifyOmpContinuation,rewrapNexusContinuity,type OmpContract,type Repository,type Revision} from '@tavern/core'
+import {bindingMatches,matches,missingNexusPlan,personaLabel,classifyOmpContinuation,rewrapNexusContinuity,type Repository} from '@tavern/core'
 import {speakerOf,retryableTurn,waitingMembers} from '@tavern/chat-engine'
 import {coveringSummaries} from '@tavern/memory-engine'
 import {project} from '@tavern/character-engine'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
 import {cardRegex} from './card-regex.ts'
 import {scriptsOf} from './regex-studio.ts'
-import {displayEligible,importedReply} from './local-display.ts'
+import {displayEligible} from './local-display.ts'
 import {historicalSpeakers,manualMemoryView,summarizeSession} from './chronicles.ts'
 import {identityNames,projectOpening} from './character-identity.ts'
-import {historicalOmp,ompSource} from './omp-history.ts'
+import {contractReader,historicalOmp,ompSource} from './omp-history.ts'
 import type {Narrative} from './index.ts'
 
 // Builds the client view of one branch for its owner.
@@ -55,27 +55,14 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
   const selected=info&&!info.archived&&matches(state.branches[v.guard.branch]!,v.guard)&&
     v.history[0]?.parent===state.stories[info.id]?.root&&v.history.every(r=>r.story===info.id)
   const binding=v.configuration?.preset
-  let chatOmp:OmpContract|undefined|null=null
-  // Text the owner edited or imported has no generation of its own. An edit is read like the reply it came from
-  // and an import like a new reply of the chat's preset. This only decides how the message is drawn.
-  const adoptedOmp=(revision:Revision)=>{
-    if(!/<obs_/i.test(revision.text))return
-    let origin:Revision|undefined=revision
-    while(origin?.kind==='edit'&&origin.derived)origin=state.revisions[origin.derived]
-    const own=historicalOmp(ompSource(state,origin),presets)
-    if(own)return own
-    if(chatOmp===null)chatOmp=binding?.strategy==='native'&&v.preset?
-      ompContract(v.preset,resolvePresetPlan(v.preset,binding,'normal'),'normal'):undefined
-    return chatOmp
-  }
+  const contractOf=contractReader(state,v,presets)
   // Hiding or removing a message does not change a summary that already tells it.
   const told=new Set(v.configuration?.automaticMemory?coveringSummaries(state,v.story,v.history).flatMap(row=>row.use==='never'?[]:row.sources):[])
   const removed=Object.values(v.omitted).filter(how=>how==='removed').length
   const history=messages.map((message,index)=>{
     const revision=v.history[index]
     const source=ompSource(state,revision)
-    const adopted=revision?.role==='assistant'&&(revision.kind==='edit'||importedReply(revision))||undefined
-    const omp=adopted&&revision?adoptedOmp(revision):source&&historicalOmp(source,presets)
+    const {omp,adopted}=revision?contractOf(revision):{}
     const original=revision?.derived&&revision.kind==='repair-nexus'?state.revisions[revision.derived]:undefined
     const repair=original?{automatic:revision?.automaticRepair===true,originalText:original.text}:undefined
     const eligible=revision&&displayEligible(state,revision)

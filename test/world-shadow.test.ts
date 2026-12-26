@@ -1,0 +1,168 @@
+import {createHash} from 'node:crypto'
+import {mkdtempSync} from 'node:fs'
+import {join} from 'node:path'
+import {createRequire} from 'node:module'
+import {pathToFileURL} from 'node:url'
+import {afterEach,describe,expect,test} from 'vitest'
+import {SqlRepository} from '../packages/database/src/repository.ts'
+import {SqliteRepository} from '../packages/database/src/index.ts'
+import type {Repository} from '../packages/core/src/index.ts'
+import type {DocumentStore} from '../apps/server/src/platform.ts'
+import {wasmDatabase,type WasmDb} from '../apps/android/src/worker/wasm-sql.ts'
+import {at,place,worldHost} from './fixtures/world-host.ts'
+import {reply} from './fixtures/world-stories.ts'
+
+const wasm=createRequire(new URL('../apps/android/package.json',import.meta.url)).resolve('@sqlite.org/sqlite-wasm')
+const sqlite3=await ((await import(pathToFileURL(wasm).href)) as {default:()=>Promise<any>}).default()
+const documents=():DocumentStore=>{
+  const files=new Map<string,string>()
+  return {read:name=>files.get(name)??null,write:(name,text)=>{files.set(name,text)},create:(name,text)=>{files.set(name,text)},
+    exists:name=>files.has(name),remove:name=>{files.delete(name)}}
+}
+const open:Record<string,()=>Repository>={
+  Windows:()=>new SqliteRepository(join(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'world-')),'stories.sqlite')),
+  Android:()=>new SqlRepository(wasmDatabase(new sqlite3.oo1.DB(':memory:') as WasmDb))
+}
+const closing:(()=>unknown)[]=[]
+afterEach(async()=>{for(const close of closing.splice(0))await close()})
+const start=async(platform:string,group=false)=>{
+  const repo=open[platform]!(),chat=await worldHost(repo,documents(),group)
+  closing.push(()=>chat.host.close())
+  return {repo,...chat}
+}
+const digest=(repo:Repository)=>createHash('sha256').update(JSON.stringify(repo.read())).digest('hex')
+
+describe.each(Object.keys(open))('story world on the %s database',platform=>{
+  test('is off until the owner turns it on, and an older settings screen does not turn it off',async()=>{
+    const chat=await start(platform)
+    await chat.say(at('Quay'))
+    expect(await chat.world()).toEqual({status:'disabled'})
+    await chat.shadow(true)
+    expect(place(await chat.ready())).toBe('Quay')
+    const {worldShadow,...older}=await chat.call('GET','/workspace/preferences')
+    expect(worldShadow).toBe(true)
+    await chat.call('POST','/workspace/preferences',older)
+    expect(place(await chat.ready())).toBe('Quay')
+    await chat.shadow(false)
+    expect(await chat.world()).toEqual({status:'disabled'})
+  })
+
+  test.each([false,true])('requests are the same with it on or off, and reading it writes and sends nothing (group %s)',async group=>{
+    const runs:string[]=[]
+    for(const on of [false,true]){
+      const chat=await start(platform,group)
+      await chat.shadow(on)
+      const look=async()=>{
+        const before=digest(chat.repo),sent=chat.requests.length
+        expect((await chat.world()).status).toBe(on?'ready':'disabled')
+        expect(digest(chat.repo)).toBe(before)
+        expect(chat.requests).toHaveLength(sent)
+      }
+      await look()
+      expect(await chat.say(at('Quay'))).toMatchObject({type:'end',status:'accepted'})
+      await look()
+      if(group){await chat.say(at('Inn'));await look()}
+      for(const mode of ['alternative','regenerate','continue','impersonate','normal'] as const){
+        await chat.say(mode==='continue'?' More rain.':mode==='impersonate'?'I wait.':at('Pier '+mode),mode)
+        await look()
+      }
+      expect(chat.requests.length).toBeGreaterThan(4)
+      runs.push(JSON.stringify(chat.requests))
+    }
+    expect(runs[1]).toBe(runs[0])
+  })
+
+  test('swipes, edits, branches and rollbacks each keep their own world',async()=>{
+    const chat=await start(platform)
+    await chat.shadow(true)
+    await chat.say(at('Quay','Ana, Helena',[['Ana','Helena',50,50,'0','0']]))
+    await chat.say(at('Inn'))
+    const inn=(await chat.view()).guard.head
+    await chat.say(at('Cellar'),'alternative')
+    expect(place(await chat.ready())).toBe('Cellar')
+    await chat.act('select',inn)
+    expect(JSON.stringify((await chat.ready()).world)).not.toContain('Cellar')
+    const other=await chat.act('fork',inn)
+    await chat.say(at('Tower','Ana, Helena, Bento',[['Ana','Helena',55,50,'+5','0']]),'normal',other)
+    expect(place(await chat.ready())).toBe('Inn')
+    expect(place(await chat.ready({at:2}))).toBe('Quay')
+    expect(place(await chat.ready({at:0}))).toBeUndefined()
+    const compared=await chat.ready({branch:other,against:{branch:chat.branch}})
+    expect(compared.branches).toHaveLength(2)
+    expect(compared.changes).toEqual(expect.arrayContaining([{kind:'location',before:'Inn',after:'Tower'},{kind:'arrived',person:'Bento'}]))
+    const edited=await chat.act('edit',inn,chat.branch,at('Attic'))
+    const report=await chat.ready({branch:edited})
+    expect(report.world.scene.location).toMatchObject({value:'Attic',place:4,edited:true})
+    await chat.act('rollback',(await chat.view()).history[1]!.id)
+    expect(place(await chat.ready())).toBe('Quay')
+  })
+
+  test('one look reads the database once, also when it compares, and notices a chat that moved on',async()=>{
+    const chat=await start(platform)
+    await chat.shadow(true)
+    await chat.say(at('Quay'))
+    const read=chat.repo.read.bind(chat.repo)
+    let reads=0
+    chat.repo.read=()=>{reads++;return read()}
+    await chat.ready();expect(reads).toBe(1)
+    await chat.ready({against:{branch:chat.branch,at:0}});expect(reads).toBe(2)
+    const {guard}=await chat.view(),look=chat.world()
+    await chat.act('rollback',(await chat.view()).history[0]!.id)
+    expect(guard.head).not.toBe((await chat.view()).guard.head)
+    expect(await look).toEqual({status:'stale'})
+  })
+
+  test('a message the owner hides or removes tells nothing, on that branch only',async()=>{
+    const chat=await start(platform)
+    await chat.shadow(true)
+    await chat.say(at('Quay'))
+    await chat.say(at('Secret vault','Ana, Hidden Guest'))
+    await chat.say('No trackers here.')
+    const [,,,secret]=(await chat.view()).history,other=await chat.act('fork',(await chat.view()).guard.head)
+    for(const [off,on] of [['hide','unhide'],['remove','restore']] as const){
+      await chat.act(off,secret!.id)
+      const report=await chat.ready()
+      expect(place(report)).toBe('Quay')
+      expect(report.replies.omitted).toBe(1)
+      expect(JSON.stringify(report.world)).not.toMatch(/Secret vault|Hidden Guest/)
+      expect(place(await chat.ready({branch:other}))).toBe('Secret vault')
+      await chat.act(on,secret!.id)
+      expect(place(await chat.ready())).toBe('Secret vault')
+    }
+  })
+
+  test('knows the personas of earlier messages and the members of a group',async()=>{
+    const chat=await start(platform,true)
+    await chat.shadow(true)
+    await chat.call('POST','/sessions/persona',{session:chat.branch,expectedConfiguration:(await chat.view()).session!.configuration.id,persona:chat.persona})
+    await chat.say(at('Quay'))
+    await chat.say(at('Quay'))
+    await chat.call('POST','/sessions/persona',{session:chat.branch,expectedConfiguration:(await chat.view()).session!.configuration.id,persona:null})
+    expect((await chat.ready()).world.people.map(({name,known})=>[name,known])).toEqual([['Ana',['character']],['Rui',['character']],['Helena',['persona']]])
+  })
+
+  test('refuses a branch of another chat and a bad point, and damaged trackers do not stop it',async()=>{
+    const chat=await start(platform)
+    await chat.shadow(true)
+    await chat.say(at('Quay').replace('</obs_relation>',''))
+    expect((await chat.ready()).replies).toMatchObject({partial:1})
+    const {branch}=await chat.call('POST','/chats',{key:'other',title:'Other'})
+    await expect(chat.world({against:{branch}})).rejects.toThrow('unknown-branch')
+    await expect(chat.world({branch:'missing'})).rejects.toThrow('unknown-branch')
+    await expect(chat.world({at:-1})).rejects.toThrow()
+  })
+})
+
+test('a long chat gives way to other work while it is read',async()=>{
+  const chat=await start('Windows')
+  await chat.shadow(true)
+  const head=(await chat.view()).guard
+  const {Narrative}=await import('../apps/server/src/index.ts')
+  new Narrative(chat.repo,Date.now).execute('fixture',{op:'import',key:'long',guard:head,turns:Array.from({length:1200},(_,index)=>
+    ({role:index%2?'assistant' as const:'user' as const,texts:[index%2?reply({at:'Place '+index,present:'Ana, Helena'},'Rain.\n'.repeat(1500)):'Onward.'],selected:0,at:index}))})
+  let turns=0,reading=true
+  const report=chat.ready().finally(()=>{reading=false})
+  while(reading){await new Promise(resolve=>setTimeout(resolve,0));turns++}
+  expect(place(await report)).toBe('Place 1199')
+  expect(turns).toBeGreaterThan(5)
+})

@@ -340,8 +340,8 @@ export class Narrative {
     ensure(revision,'invalid-persona-binding')
     return {revision,source:binding.source}
   }
-  view(branch:string) {
-    const s = this.repo.read()
+  /** `s`: a state already read, for a caller that needs it too. Reading loads every chat. */
+  view(branch:string,s=this.repo.read()) {
     const b = s.branches[branch]
     ensure(b && Object.hasOwn(s.branches,branch),'unknown-branch')
     const current = s.revisions[b.head]!

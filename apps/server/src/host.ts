@@ -37,6 +37,7 @@ import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
 import {ShadowMemory} from './memory-shadow.ts'
 import {MemoryCatalog} from './memory-catalog.ts'
+import {WorldShadow} from './world-shadow.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 import {activeNote} from './author-note.ts'
 import {chatView} from './chat-view.ts'
@@ -131,6 +132,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   const memoryCatalog=indexes?new MemoryCatalog(repo,indexes,catalogMemoryEnabled):undefined
   const permissions=new DisplayPermissions(documents)
   const app = new Narrative(repo, Date.now,false,autoRepair,permissions)
+  const world=new WorldShadow(app,repo,()=>workspace?.worldShadow===true)
   const models=dataRoot&&documents?new ModelLibrary(documents,app):undefined
   const chronicles=new ChronicleService(app,id=>!!assets?.has(id),id=>!!profiles?.catalog().profiles.some(p=>p.id===id))
   if(Object.values(initial.stories).some(story=>!initial.sessions[story.id]))
@@ -174,6 +176,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(!next.writingDictionary&&workspace?.writingDictionary)next.writingDictionary=workspace.writingDictionary
       if(next.memoryShadow===undefined&&workspace?.memoryShadow!==undefined)next.memoryShadow=workspace.memoryShadow
       if(next.memoryCatalog===undefined&&workspace?.memoryCatalog!==undefined)next.memoryCatalog=workspace.memoryCatalog
+      if(next.worldShadow===undefined&&workspace?.worldShadow!==undefined)next.worldShadow=workspace.worldShadow
       if(next.translateTo===undefined&&workspace?.translateTo!==undefined)next.translateTo=workspace.translateTo
       if(next.quickReplies===undefined&&workspace?.quickReplies)next.quickReplies=workspace.quickReplies
       if(next.writingBar===undefined&&workspace?.writingBar!==undefined)next.writingBar=workspace.writingBar
@@ -496,6 +499,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const result=plan(context,resolved.contextLimit,resolved.output,resolved.estimator,resolved)
     return {...inspectArtifact(result,context,resolved,target,'preview'),last:false}
   }
+  routes.post('/inspect/world',async req=>world.inspect(req.body))
   routes.post('/inspect/memory-shadow/clear',async req=>{
     ensure(typeof req.body==='object'&&req.body!==null&&Object.keys(req.body).length===0,'invalid-request')
     if(!shadow||!memoryCatalog)return {cleared:false,shadowCleared:false,catalogCleared:false}

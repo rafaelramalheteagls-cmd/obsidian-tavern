@@ -29,7 +29,7 @@ The repository keeps 45 distinct replies from real models, written for synthetic
 
 - **Read block by block.** Demanding a perfect reply would lose half of the scenes.
 - **`Present` is a sentence, not a list of names.** It held "Hent at the east landing", "ferryman approaching (unseen)" and "Hent visible across the river", who is not there. The words around a name must be kept and shown.
-- **Places are described anew each time.** One inn had 15 spellings in the 34 replies of the first set. Exact matching cannot turn them into place entities, so phase 1 shows the place as written.
+- **Places are described anew each time.** One ferry inn and its landings had 15 spellings in the 34 replies of the first set. Exact matching cannot turn them into place entities, so phase 1 shows the place as written.
 
 All replies come from one short story, so this says little about names in long chats, and nothing about whether the values are true.
 
