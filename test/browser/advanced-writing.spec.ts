@@ -193,7 +193,7 @@ for(const pt of [false,true])test('advanced draft tools and acknowledged diction
     await capture('invalid-response')
 
     await page.reload()
-    await expect(composer).toHaveValue('')
+    await expect(composer).toHaveValue(draft)
     await composer.fill(draft)
     await open()
     await modal.locator('summary').click()

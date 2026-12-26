@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import type {CharacterEditor} from '@tavern/contracts'
+import {projectNames,type CharacterEditor} from '@tavern/contracts'
 import {api} from './api.ts'
 import {assetUrl} from './CharacterEditor.tsx'
 import {Icon} from './icons.tsx'
@@ -52,7 +52,7 @@ export function CharacterSheet({character,user,members,session,configuration,t,b
     }finally{saving(false)}
   }
   // Cards name the two sides with macros. The stored text stays as it is.
-  const shown=(text:string)=>text.replace(/\{\{char\}\}/gi,()=>fields?.name??character.name).replace(/\{\{user\}\}/gi,()=>user).trim()
+  const shown=(text:string)=>(projectNames(text,{char:fields?.name??character.name,user})??text).trim()
   const part=(title:string,text:string,open=true)=>text.trim()&&<details key={title} open={open}><summary>{title}</summary><p dir="auto">{shown(text)}</p></details>
   return <Modal title={fields?.name??character.name} close={close} busy={busy} className="newChat characterSheet">
     <div className="sheetScroll">

@@ -7,6 +7,7 @@ import type {BudgetLedger,EffectiveModel,ModelSession} from './models.ts'
 import type {InspectorArtifact,InspectorProjection} from './inspector.ts'
 import {keyOf,validWord,wordLimit} from './writing.ts'
 export * from './models.ts'
+export * from './identity.ts'
 export * from './inspector.ts'
 export * from './migration.ts'
 export * from './backup.ts'
@@ -50,6 +51,8 @@ export const pair = z.strictObject({ code: z.string().length(48) })
 export const createChat = z.strictObject({key:id,title:z.string().trim().min(1).max(120),sample:z.literal(true).optional(),presetFree:z.literal(true).optional()})
 /** The longest saved message, and so the longest an edit can be. Drafts are shorter. */
 export const messageTextLimit=32_000
+/** What is being written for a branch. `sent` is the message it became, while the request for it runs. */
+export const saveDraft=z.strictObject({branch:z.string().min(1).max(200),text:z.string().max(messageTextLimit),sent:z.string().min(1).max(200).optional()})
 export const action = z.strictObject({
   key:id, guard, op:z.enum(['select','fork','rollback','edit','repair-nexus','hide','unhide','remove','restore']), target:id, text:z.string().max(messageTextLimit).default('')
 })
@@ -288,17 +291,20 @@ export const characterAssetId=z.string().regex(/^[a-f0-9]{64}$/)
 const characterText=z.string().max(6000).refine(s=>!s.includes('\0'))
 export const cardTextLimit=128*1024
 export const greetingLimit=128
+export const characterNameLimit=100
+/** Who made the card and which version it is. Some cards keep a whole sentence there. */
+export const characterLineLimit=500
 export const characterRecordLimit=2*1024*1024
 const cardText=z.string().max(cardTextLimit).refine(s=>!s.includes('\0'))
 const localJson=z.record(z.string().max(180),z.json())
 export const characterFields=z.strictObject({
   kind:characterKind,
-  name:z.string().trim().min(1).max(100).refine(s=>!s.includes('\0')),
+  name:z.string().trim().min(1).max(characterNameLimit).refine(s=>!s.includes('\0')),
   description:cardText,personality:cardText,scenario:cardText,
   firstMessage:cardText,alternateGreetings:z.array(cardText).max(greetingLimit),
   exampleDialogue:cardText,systemPrompt:cardText,postHistoryInstructions:cardText,
   creatorNotes:cardText,privateNotes:characterText,
-  creator:z.string().trim().max(160),characterVersion:z.string().trim().max(80),
+  creator:z.string().trim().max(characterLineLimit),characterVersion:z.string().trim().max(characterLineLimit),
   lorebook:localJson.nullable(),extensions:localJson,
   avatar:characterAssetId.nullable(),cover:characterAssetId.nullable()
 })
@@ -328,7 +334,9 @@ export const sessionRemoval=z.strictObject({id})
 export const saveCollection=z.strictObject({id:z.uuid().optional(),name:z.string().trim().min(1).max(80)})
 /** `persona`: absent for the usual default, null for none. */
 export const playCharacter=z.strictObject({id:z.uuid(),key:id,title:z.string().trim().min(1).max(120).optional(),presetFree:z.literal(true).optional(),
-  persona:z.uuid().nullable().optional(),lorebooks:z.literal(false).optional()})
+  persona:z.uuid().nullable().optional(),lorebooks:z.literal(false).optional(),
+  /** Another greeting of the card. The revision tells which list the owner chose from. */
+  greeting:z.strictObject({revision:z.uuid(),index:z.int().min(0).max(greetingLimit-1)}).optional()})
 export type CharacterRevision={
   id:string;character:string;prior:string|null;number:number;created:number;fields:CharacterFields
   source?:{format:'native'|'v2'|'v3';container:'json'|'png';warnings:string[]}
@@ -339,7 +347,11 @@ export type CharacterCard={
   tags:string[];collections:string[];favorite:boolean;archived:boolean
   /** Names of the lorebooks its new chats start with. */
   lorebooks?:string[]
+  /** How many other greetings it has. */
+  greetings?:number
 }
+/** The part of a card that cannot be imported. `limit` is set when it is too long. */
+export type CardFieldProblem={name:string;length?:number;limit?:number}
 export type CharacterLibrary={characters:CharacterCard[];collections:{id:string;name:string}[]}
 export type CharacterEditor={character:CharacterCard;revision:CharacterRevision;history:{id:string;number:number;created:number}[]}
 export type CharacterSpeaker={id:string;name:string;firstMessage:string;revision:number;avatar:string|null;cover:string|null}
@@ -389,7 +401,7 @@ export const campaignSave=z.strictObject({
 export const campaignArchive=z.strictObject({id,archived:z.boolean()})
 const openingChoice=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('empty')}),z.strictObject({kind:z.literal('first')}),
-  z.strictObject({kind:z.literal('alternate'),index:z.int().min(0).max(15)})
+  z.strictObject({kind:z.literal('alternate'),index:z.int().min(0).max(greetingLimit-1)})
 ])
 export const sessionCreate=z.strictObject({
   key:id,campaign:id,title:z.string().trim().min(1).max(120),

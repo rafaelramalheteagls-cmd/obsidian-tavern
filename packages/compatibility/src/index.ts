@@ -163,7 +163,7 @@ function parse(bytes:Uint8Array):ParsedCard {
   if(Object.keys(outer).some(key=>mirrorKeys.has(key)&&
       JSON.stringify(outer[key])!==JSON.stringify(data[ignoredMirrors[key]??key])))warnings.push('legacy-conflict')
   return {format,origin:format,outer,extra,warnings,tags:strings(data.tags,128),
-    fields:{...base,kind:'character',alternateGreetings:strings(data.alternate_greetings,128),
+    fields:{...base,kind:'character',alternateGreetings:strings(data.alternate_greetings),
       lorebook:data.character_book===undefined?null:lorebook(data.character_book,format),extensions:object(data.extensions)}}
 }
 

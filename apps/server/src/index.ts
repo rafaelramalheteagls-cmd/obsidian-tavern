@@ -14,7 +14,7 @@ import {resolveManualMemory} from '@tavern/core'
 /** One line of a scene. In a group, `text` starts with the speaker's name and `said` keeps the two apart. */
 export type SceneLine=Line & {said?:{name:string;text:string}}
 export type Command = { key:string } & (
-  | { op:'create'; title:string; characterRevision?:string;group?:GroupMember[]; persona?:PersonaBinding|null;presetFree?:true|undefined;
+  | { op:'create'; title:string; characterRevision?:string;opening?:Opening;group?:GroupMember[]; persona?:PersonaBinding|null;presetFree?:true|undefined;
       workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string;explicitNoPersona?:true} }
   | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'accept'|'acceptPartial'|'discard'; attempt:string }
@@ -31,7 +31,7 @@ export class Narrative {
     /** Which cards the owner allows to run their own regex rules. Nothing is allowed until the host says so. */
     readonly cardPermissions:{hasCard(key:string):boolean}={hasCard:()=>false}) {}
   now(){return this.clock()}
-  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
+  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;opening?:Opening;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
     const stored=receipt&&state.stories[receipt.result]
@@ -93,6 +93,7 @@ export class Narrative {
           adoptChronicle(s,story)
         }
         const config=s.sessionConfigurations[story.id]!
+        if(c.opening)config.opening=c.opening
         if(c.group)config.group=this.groupMembers(c.group)
         const defaults=s.campaigns[unfiledCampaign]
         const campaign=s.campaigns[s.sessions[story.id]!.campaign]

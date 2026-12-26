@@ -93,7 +93,7 @@ for(const pt of [false,true])test('reviewed grammar on isolated loopback · '+(p
     const before=repo.read()
     page.on('request',req=>{
       const path=new URL(req.url()).pathname
-      if(req.method()!=='GET'&&!path.startsWith('/api/writing/grammar/'))writes.push(path)
+      if(req.method()!=='GET'&&!path.startsWith('/api/writing/grammar/')&&path!=='/api/drafts')writes.push(path)
     })
     await composer.fill(draft)
     await click('Writing Assistant','Assistente de escrita')

@@ -76,6 +76,8 @@ export function BackupPanel({t,language,hidden}:{t:Translator;language:string;hi
   }
   const copyNow=()=>ask('backup/automatic/run',{},status=>status.copies.length?t('The copies are up to date.','As cópias estão em dia.'):
     t('There is nothing to copy yet.','Ainda não há nada para copiar.'),t('The copy could not be made. Check the folder and the free space.','Não foi possível fazer a cópia. Confira a pasta e o espaço livre.'))
+  const moveCopies=()=>ask('backup/automatic/move',{},status=>status.left?t('Some copies still could not move. Check the free space of the phone.','Algumas cópias ainda não puderam ir. Confira o espaço livre do celular.'):
+    t('The copies are in the folder.','As cópias estão na pasta.'))
   async function bringBack(copy:AutomaticCopy){
     setBusy(true);setSaved('');setNotice('');setError('')
     try{
@@ -136,6 +138,10 @@ export function BackupPanel({t,language,hidden}:{t:Translator;language:string;hi
         'Só com o app aberto e quando algo mudou. Ficam os últimos 7 dias com cópia e uma de cada uma das 4 semanas anteriores; as mais antigas são apagadas. Conversas apagadas continuam nas cópias até elas saírem.')}</p>
       {automatic.problem&&<p role="alert">{automatic.problem.code==='folder'?t('The last copy failed: the folder cannot be used.','A última cópia falhou: não foi possível usar a pasta.'):
         t('The last copy failed: the file could not be written. Check the free space.','A última cópia falhou: não foi possível gravar o arquivo. Confira o espaço livre.')}</p>}
+      {!!automatic.left&&<div className="notice" role="alert"><p>{automatic.left===1?t('1 older copy could not move to the folder and is still inside the app. Uninstalling the app would delete it.',
+        '1 cópia antiga não pôde ir para a pasta e continua dentro do app. Desinstalar o app apagaria essa cópia.'):automatic.left+' '+t('older copies could not move to the folder and are still inside the app. Uninstalling the app would delete them.',
+        'cópias antigas não puderam ir para a pasta e continuam dentro do app. Desinstalar o app apagaria essas cópias.')}</p>
+        <button type="button" className="outline" disabled={working} onClick={()=>void moveCopies()}>{t('Try to move again','Tentar mover de novo')}</button></div>}
       {automatic.picked?<div className="copyFolder">
         <p><strong>{t('Folder','Pasta')}:</strong> {automatic.picked.name===null?t('inside the app','dentro do app'):automatic.picked.name||t('the one you chose','a que você escolheu')}</p>
         <p>{automatic.picked.name===null?t('Uninstalling the app also deletes these copies. Choose a folder of the phone to keep them apart; those already made move there.',
