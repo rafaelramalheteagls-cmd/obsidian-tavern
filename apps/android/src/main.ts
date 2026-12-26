@@ -1,4 +1,4 @@
-import {bridgeNative,onAlertPressed,pickFolder,replyAlerts,saveFile} from './native-bridge.ts'
+import {bridgeNative,listenToVoice,voice,onAlertPressed,pickFolder,replyAlerts,saveFile} from './native-bridge.ts'
 import {goBack} from './back.ts'
 import {connectHost,inAppImages} from './in-app-fetch.ts'
 
@@ -8,6 +8,8 @@ globalThis.tavernSaveFile=saveFile
 globalThis.tavernPickFolder=pickFolder
 globalThis.tavernBack=goBack
 globalThis.tavernAlerts=replyAlerts
+globalThis.tavernVoice=voice
+listenToVoice()
 onAlertPressed(()=>window.dispatchEvent(new Event('tavernreply')))
 const worker=new Worker(new URL('./worker/host-worker.ts',import.meta.url),{type:'module'})
 const host=connectHost(worker,bridgeNative(worker))

@@ -165,6 +165,14 @@ A refused, cut or failed summary is not saved. The app shows a notice and tries 
 - **Phone:** a notification, on unless you turn it off. Press it to go back to the chat; opening the app removes it. It says only "Reply ready" or "The reply failed", never a part of the story, because a locked screen shows it. Android must allow notifications for Obsidian Tavern.
 - **Computer:** a short sound, off until you turn it on. A failed reply has a lower sound.
 
+## Listen to a message
+
+**Listen** reads one message aloud with a voice of the device. On a computer it is a button of the message; on a phone it is under **…**. The same button stops it, and so do another message, another chat or leaving the chat.
+
+It reads only the story: no Obsidian panels, code or formatting marks. When the translation is on the screen, it reads the translation. The language comes from the text. Nothing is sent to the internet or to the AI, and online voices are not offered.
+
+**Settings → Interface mode → Listen to messages** has the voice of each language, a button to try it, and the speed. When the device has no voice for a language, the app says so; add one in the speech settings of Windows or Android.
+
 ## Look of the chat
 
 **Details → Message style and image**, or **Settings → Appearance**, changes how the chat looks. Nothing here goes to the AI.

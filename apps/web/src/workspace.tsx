@@ -4,6 +4,7 @@ import {ChatLook} from './ChatLook.tsx'
 import {BackupPanel} from './BackupPanel.tsx'
 import {phoneApp} from './platform.ts'
 import {alertsOn,chime} from './reply-alert.ts'
+import {VoiceSettings} from './read-aloud.tsx'
 import {Icon} from './icons.tsx'
 import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defaults,workspaceLayoutDefaults as layoutDefaults,workspacePreferences,type WorkspacePreferences as Preferences,type WritingDictionary,type Locale} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -227,6 +228,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
         'A notificação diz só que a resposta ficou pronta ou falhou, nunca o que ela diz. Se não aparecer, permita as notificações do Obsidian Tavern nas configurações do Android.'):
         t('There is no sound while this window is in use. A failed reply has a lower sound.','Não há som enquanto esta janela está em uso. Uma resposta que falha tem um som mais grave.')}</p>
       {!phoneApp()&&<button type="button" className="outline" onClick={()=>chime()}>{t('Hear the sound','Ouvir o som')}</button>}
+      <VoiceSettings settings={prefs.speech} update={update} shown={section==='interface'} t={t}/>
     </section>
     <section id="settings-appearance" hidden={section!=='appearance'} tabIndex={-1} className="panel personalSetting">
       <h3>{t('Appearance','Aparência')}</h3>

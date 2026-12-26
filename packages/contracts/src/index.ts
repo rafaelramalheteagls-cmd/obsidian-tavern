@@ -278,6 +278,9 @@ export const workspacePreferences=z.strictObject({
   messageTimes:z.boolean().optional(),
   // A notice when a reply ends and the app is not in front. Absent means on in the phone app and off on a computer.
   replyAlert:z.boolean().optional(),
+  // Reading messages aloud: the voice of each language, by the device's own name for it, and the speed.
+  speech:z.strictObject({rate:z.number().min(.5).max(2).optional(),
+    voices:z.strictObject({pt:z.string().min(1).max(300).optional(),en:z.string().min(1).max(300).optional()}).optional()}).optional(),
   exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),
   narrativeFont:z.enum(narrativeFonts).default('serif'),narrativeSize:z.enum(narrativeSizes).default('default'),
   narrativeSpacing:z.enum(narrativeSpacing).default('default'),showAvatars:z.boolean().default(true),showCampaignCovers:z.boolean().default(true),

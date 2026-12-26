@@ -49,7 +49,7 @@ O item 9 não existe como botão próprio no SillyTavern básico; foi sugerido a
 
 ### Grupo 3 — Ambiente
 
-**Situação: os itens 13, 14, 15 e 17 foram feitos.** Falta o 16.
+**Situação: os cinco itens foram feitos.** Veja [como ouvir uma mensagem](OPERATIONS.md#listen-to-a-message).
 
 | # | Facilidade | Como ficaria | Tamanho |
 | --- | --- | --- | --- |
@@ -211,7 +211,7 @@ Legenda: ✅ temos · 🟡 em parte · ❌ falta
 | Perfis de conexão | ✅ | — |
 | Contador de tokens | 🟡 nas estimativas | Não |
 | Respostas rápidas | ✅ só texto, sem comandos | — |
-| Voz | ❌ | Item 16 |
+| Voz | ✅ a do próprio aparelho | — |
 | Geração de imagem | ❌ | Item 20 |
 | Descrição de imagem | ❌ | Item 19 |
 | Expressões | ❌ | Item 21 |

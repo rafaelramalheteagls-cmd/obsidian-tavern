@@ -798,6 +798,11 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
 .translationNote{display:block;margin:6px 0 0;color:var(--muted);font-size:12px}
 .translationNote:empty{display:none}
 .messageActionPanel:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0 8px}
+.messageListen[data-reading]{color:var(--gold)}
+@media(min-width:761px){.messageActionPanel .listenChoice{display:none}}
+.voiceChoice{display:flex;align-items:end;gap:8px;margin-bottom:12px}
+.voiceChoice label{flex:1;min-width:0}
+.voiceChoice button{flex:none;min-height:44px;padding:8px 14px}
 .messageActionPanel button{padding:7px 9px;min-height:38px;font-size:13px}
 .messageActionPanel button svg{color:var(--gold)}
 .messageActionPanel small{color:var(--muted);font-size:12px;flex-basis:100%}
@@ -808,6 +813,7 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
 .composerRow button{min-height:42px}
 @media(max-width:760px){
   .messageHeader .tools{gap:3px}
+  .messageActions .messageListen:not([data-reading]){display:none}
   .messageActionPanel button,.composerRow button{min-height:44px}
   .composer{padding:9px 10px}
   .composer textarea{min-height:44px}

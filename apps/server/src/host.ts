@@ -180,6 +180,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(next.backdrop===undefined&&workspace?.backdrop)next.backdrop=workspace.backdrop
       if(next.messageStyle===undefined&&workspace?.messageStyle)next.messageStyle=workspace.messageStyle
       if(next.replyAlert===undefined&&workspace?.replyAlert!==undefined)next.replyAlert=workspace.replyAlert
+      if(next.speech===undefined&&workspace?.speech)next.speech=workspace.speech
       const replaced=workspace?.backdrop?.image
       if(next.welcome===undefined&&workspace?.welcome!==undefined)next.welcome=workspace.welcome
       const saved=saveWorkspace(workspacePath,next)
