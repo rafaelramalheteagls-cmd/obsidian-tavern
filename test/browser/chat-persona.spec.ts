@@ -40,7 +40,7 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await row('Ana Prado').click()
       await expect(dialog).toHaveCount(0)
       await expect(button).toHaveAccessibleName(mine+'Ana Prado')
-      await input.fill('First');await input.press('Enter')
+      await input.fill('First');await input.press('Control+Enter')
       await expect.poll(replies,{timeout:15000}).toBe(1)
       await expect(button).toBeEnabled()
 
@@ -50,7 +50,7 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await page.screenshot({path:'test-results/chat-persona/'+layout+'-'+language+'.png',animations:'disabled'})
       await row('Bia Lume').click()
       await expect(button).toHaveAccessibleName(mine+'Bia Lume')
-      await input.fill('Second');await input.press('Enter')
+      await input.fill('Second');await input.press('Control+Enter')
       await expect.poll(replies,{timeout:15000}).toBe(2)
       // The first message was sent as Ana and stays hers.
       await expect(page.locator('.feed .messageBody h3').filter({hasText:'Ana Prado'})).toHaveCount(1)

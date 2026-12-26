@@ -1,4 +1,4 @@
-import {authorNoteDepthLimit,authorNoteLimit,ensure,type AuthorNote} from '@tavern/core'
+import {chatScenarioLimit,authorNoteDepthLimit,authorNoteLimit,ensure,type AuthorNote} from '@tavern/core'
 import {isObject,readJson,type JsonObject} from './json.ts'
 
 /** Decodes a SillyTavern chat log (JSONL: one header line, then one message per line). Inert data only. */
@@ -18,13 +18,15 @@ export type ImportedChatTurn={
   at:number|null
 }
 export type ImportedChatWarning='persona-kept'|'system-messages-skipped'|'hidden-messages-kept'|'empty-messages-skipped'|
-  'swipes-truncated'|'invalid-dates'|'consecutive-roles-kept'|'long-alternatives-dropped'|'long-messages-truncated'|'author-note-adjusted'
+  'swipes-truncated'|'invalid-dates'|'consecutive-roles-kept'|'long-alternatives-dropped'|'long-messages-truncated'|'author-note-adjusted'|'scenario-shortened'
 export type ImportedChat={
   userName:string|null
   characterName:string|null
   created:number|null
   /** The chat's author's note, from the header metadata. */
   note:AuthorNote|null
+  /** The scenario the chat had in place of the one of the card. */
+  scenario:string|null
   turns:ImportedChatTurn[]
   warnings:ImportedChatWarning[]
 }
@@ -126,11 +128,14 @@ export function decodeSillyTavernChat(bytes:Uint8Array):ImportedChat{
     turns.push({role,name:clean(text(message.name)).slice(0,120),texts,selected,at})
   }
   ensure(turns.length>0,'chat-empty')
+  const place=isObject(header?.chat_metadata)?clean(text(header.chat_metadata.scenario)).replaceAll('\0','').trim():''
+  if(place.length>chatScenarioLimit)warnings.add('scenario-shortened')
+  const scenario=place.slice(0,chatScenarioLimit).replace(/\p{Surrogate}$/u,'').trim()||null
   const note=readNote(header?.chat_metadata,()=>warnings.add('author-note-adjusted'))
   return {
     userName:typeof header?.user_name==='string'?header.user_name.slice(0,120):null,
     characterName:typeof header?.character_name==='string'?header.character_name.slice(0,120):null,
     created:date(header?.create_date),
-    note,turns,warnings:[...warnings]
+    note,scenario,turns,warnings:[...warnings]
   }
 }

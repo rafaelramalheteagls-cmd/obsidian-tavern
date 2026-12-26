@@ -1,6 +1,7 @@
 import {randomUUID} from './web.ts'
 import {entryStatus,loreSearchLineLimit,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
 import {loreEffects,loreIdentity,scanSources,selectionSettings} from './runtime-lore.ts'
+import {cardInChat} from './author-note.ts'
 import {sha256Hex,guardOf,matches,pathTo} from '@tavern/core'
 import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type StudioRules} from '@tavern/contracts'
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
@@ -203,7 +204,7 @@ export class LorebookStudio {
         // As in generation: an over-long reply keeps its slot but is not searched.
         return item.text.length>loreSearchLineLimit?null:item.text
       })
-      const character=configuration.characterRevision?this.repo.readLibrary?.().characterRevisions[configuration.characterRevision]:undefined
+      const character=cardInChat(configuration.characterRevision?this.repo.readLibrary?.().characterRevisions[configuration.characterRevision]:undefined,configuration)
       const binding=configuration.persona,personaRevision=binding?this.repo.readPersonas?.().personaRevisions[binding.revision]:undefined
       // Session settings decide recursion and scan depth; the requested budget replaces only the budget.
       plan=planLore(books,{budget,pins:configuration.lorebooks??[],...selectionSettings(configuration.loreSettings)},

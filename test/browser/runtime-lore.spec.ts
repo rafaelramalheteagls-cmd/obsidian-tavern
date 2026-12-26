@@ -66,7 +66,7 @@ for(const language of ['en','pt-BR'])for(const layout of ['desktop','mobile']){
         await button(t('Close','Fechar')).click()
         const input=page.getByRole('textbox',{name:t('Write a message…','Escreva uma mensagem…')})
         await input.fill(key)
-        await input.press('Enter')
+        await input.press('Control+Enter')
         await expect(button(t('New alternative','Nova alternativa'))).toBeVisible({timeout:15000})
         await button(t('Inspect prompt','Inspecionar prompt')).click()
         await expect(report).toContainText(t('Included','Incluída'))

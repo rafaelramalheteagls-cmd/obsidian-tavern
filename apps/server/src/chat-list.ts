@@ -70,7 +70,7 @@ export function startAgain(app:Narrative,owner:string,input:unknown,pin:(session
     // A repeated request finds the chat ready.
     if(current.prior!==null)return false
     const id=randomUUID(),next=nextConfiguration(current,id,app.now())
-    for(const field of ['preset','model','loreSettings','automaticMemory','explicitNoPersona'] as const)
+    for(const field of ['preset','model','loreSettings','automaticMemory','explicitNoPersona','scenario'] as const)
       if(source[field]===undefined)delete next[field]
       else Object.assign(next,{[field]:source[field]})
     state.sessionConfigurations[id]=next

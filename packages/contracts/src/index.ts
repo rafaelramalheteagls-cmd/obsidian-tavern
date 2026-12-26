@@ -72,6 +72,8 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   openingIssue?:'message-limit'
   manualMemory?:ManualMemoryView
   authorNote?:AuthorNote
+  /** The scenario of this chat, in place of the one of the cards. */
+  scenario?:string
   group?:GroupView
   guard:z.infer<typeof guard>; coins:number
   history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};at?:number;displayEligible?:true;panelEligible?:true;
@@ -441,6 +443,9 @@ export const authorNote=z.strictObject({text:z.string().max(authorNoteLimit),dep
   role:z.enum(['system','user','assistant']),enabled:z.boolean()})
 export type AuthorNote=z.infer<typeof authorNote>
 /** Null removes the note. */
+export const chatScenarioLimit=16_000
+/** Null goes back to the scenario of the cards. */
+export const chatScenarioSave=z.strictObject({session:id,expectedConfiguration:id,scenario:z.string().trim().min(1).max(chatScenarioLimit).nullable()})
 export const authorNoteSave=z.strictObject({session:id,expectedConfiguration:id,note:authorNote.nullable()})
 export const automaticMemorySave=z.strictObject({session:id,branch:id,expectedConfiguration:id,enabled:z.boolean()})
 export const memorySummaryLimit=8000

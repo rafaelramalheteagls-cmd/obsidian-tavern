@@ -10,8 +10,8 @@ import type {Translator} from './workspace.tsx'
 export type ChatCharacter={id:string;revision:string;name:string}
 
 /** What the card of a character says, read without leaving the chat. */
-export function CharacterSheet({character,user,members,session,configuration,t,blocked,saving,reload,close,edit}:{
-  character:ChatCharacter;user:string;session:string;configuration:string
+export function CharacterSheet({character,scenario,changeScenario,user,members,session,configuration,t,blocked,saving,reload,close,edit}:{
+  character:ChatCharacter;scenario:string|undefined;changeScenario:()=>void;user:string;session:string;configuration:string
   /** Everyone in the chat, in order. */
   members:readonly {revision:string;muted?:true}[]
   t:Translator;blocked:boolean;saving:(value:boolean)=>void;reload:()=>Promise<unknown>;close:()=>void
@@ -69,7 +69,8 @@ export function CharacterSheet({character,user,members,session,configuration,t,b
       <div className="sheetParts">
         {part(t('Description','Descrição'),fields.description)}
         {part(t('Personality','Personalidade'),fields.personality)}
-        {part(t('Scenario','Cenário'),fields.scenario)}
+        {scenario===undefined?part(t('Scenario','Cenário'),fields.scenario):part(t('Scenario of this chat','Cenário desta conversa'),scenario)}
+        <button type="button" className="outline scenarioChange" disabled={busy||blocked} onClick={changeScenario}>{t('Change the scenario in this chat','Trocar o cenário nesta conversa')}</button>
         {part(t('First message','Primeira mensagem'),fields.firstMessage,false)}
         {fields.alternateGreetings.map((text,index)=>part(t('Other greeting','Outra saudação')+' '+(index+1),text,false))}
         {part(t('Example dialogue','Diálogo de exemplo'),fields.exampleDialogue,false)}

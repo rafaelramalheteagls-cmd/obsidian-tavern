@@ -22,7 +22,7 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
     const input=page.getByRole('textbox',{name:t('Write a message…','Escreva uma mensagem…')}),dialog=page.getByRole('dialog')
     const replies=()=>Object.values(repo.read().attempts).filter(item=>item.status==='accepted').length
     const messages=page.locator('.feed .messageBody'),ask=page.getByRole('button',{name:t('Get the reply to the last message','Pedir a resposta da última mensagem')})
-    const say=async(text:string,count:number)=>{await input.fill(text);await input.press('Enter');await expect.poll(replies,{timeout:15000}).toBe(count);await expect(input).toBeEnabled()}
+    const say=async(text:string,count:number)=>{await input.fill(text);await input.press('Control+Enter');await expect.poll(replies,{timeout:15000}).toBe(count);await expect(input).toBeEnabled()}
     const edit=async(message:string,text:string)=>{
       const row=messages.filter({hasText:message}),button=row.getByRole('button',{name:t('Edit','Editar'),exact:true})
       if(!await button.isVisible())await row.getByRole('button',{name:t('More message actions','Mais ações da mensagem')}).click()

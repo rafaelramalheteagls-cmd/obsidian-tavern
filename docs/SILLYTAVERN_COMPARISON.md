@@ -35,7 +35,7 @@ Os itens 4 e 5 mexem no histórico, nos resumos e nos fatos da memória. Precisa
 
 ### Grupo 2 — Escrever com menos esforço
 
-**Situação: os itens 8, 9, 10 e 12 foram feitos.** Falta o item 11, o cenário só de uma conversa.
+**Situação: todos os itens deste grupo foram feitos.**
 
 | # | Facilidade | Como ficaria | Tamanho |
 | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ Legenda: ✅ temos · 🟡 em parte · ❌ falta
 | Abrir a origem da ficha no site | ❌ | Não |
 | Galeria de imagens | ❌ | Item 17 |
 | Modo sem spoilers | ❌ | Sim, pequeno: esconder a ficha até a pessoa pedir |
-| Cenário próprio da conversa | ❌ | Item 11 |
+| Cenário próprio da conversa | ✅ | Item 11, feito |
 | Fichas CHARX | ❌ | Já está no roadmap |
 
 ### 5. Personas

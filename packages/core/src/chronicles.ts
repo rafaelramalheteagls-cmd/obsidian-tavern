@@ -26,6 +26,8 @@ export type SessionConfiguration={
   lorebooks?:LorebookPin[]
   loreSettings?:LoreSettings
   authorNote?:AuthorNote
+  /** Takes the place of the scenario of the cards in this chat. */
+  scenario?:string
   /** Whether old messages of this chat are summarized. Absent until the owner answers the offer. */
   automaticMemory?:boolean
   /** Who takes part in a group chat, in reply order. `characterRevision` stays the character of the opening. */
@@ -52,6 +54,11 @@ export function validAuthorNote(note:unknown):note is AuthorNote{
   const {text,depth,role,enabled}=note as AuthorNote
   return typeof text==='string'&&!!text.trim()&&text.length<=authorNoteLimit&&!/\p{Surrogate}/u.test(text)&&
     Number.isSafeInteger(depth)&&depth>=0&&depth<=authorNoteDepthLimit&&['system','user','assistant'].includes(role)&&typeof enabled==='boolean'
+}
+
+export const chatScenarioLimit=16_000
+export function validChatScenario(text:unknown):text is string{
+  return typeof text==='string'&&!!text.trim()&&text.length<=chatScenarioLimit&&!/\p{Surrogate}|\0/u.test(text)
 }
 
 export type ManualMemoryChange={branch:string;anchor:string;text:string;enabled:boolean}

@@ -29,6 +29,7 @@ import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
 import {ChatList,RenameChat,messageTime} from './ChatList.tsx'
 import {flushDrafts,readDraft,saveDraft} from './drafts.ts'
+import {ChatScenario} from './ChatScenario.tsx'
 import {GuideReply} from './GuideReply.tsx'
 import {QuickReplies,WritingBar} from './WritingBar.tsx'
 import {useSwipes} from './swipes.ts'
@@ -279,7 +280,7 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|'guide'|'quickReplies'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|'guide'|'quickReplies'|'scenario'|null>(null)
   const [renaming,setRenaming]=useState<ChatItem>()
   const [sheet,setSheet]=useState<ChatCharacter>()
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
@@ -1623,7 +1624,8 @@ function App(){
             }}
             onCompositionStart={()=>composition(true)} onCompositionEnd={()=>composition(false)}
             onBlur={()=>composition(false)} onKeyDown={e=>{
-              if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
+              // The keyboard of a phone has no Shift+Enter, so its Enter adds a line and the button sends.
+              if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing&&(e.ctrlKey||e.metaKey||!matchMedia('(pointer: coarse)').matches)){e.preventDefault();void send()}
             }}/>
           <div className="composerRow">
             {view.session&&<button type="button" className="personaButton" disabled={personaBlocked} title={personaLabel} aria-label={personaLabel} aria-haspopup="dialog"
@@ -1644,7 +1646,7 @@ function App(){
                 sendBlocked&&!unconnected} onClick={()=>void send()}>{!live&&supervised?tr('Review prompt','Revisar prompt'):<span className="actionLabel">{t.send}</span>}<Icon name="send"/></button>}
           </div>
         </div>
-        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:offlineName}</span><span id="composer-shortcuts">{!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
+        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:offlineName}</span><span id="composer-shortcuts">{matchMedia('(pointer: coarse)').matches?tr('Enter for a new line · the arrow sends','Enter para nova linha · a seta envia'):!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
       </footer>
     </main>}
     </div>
@@ -1693,6 +1695,7 @@ function App(){
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
           usePreferred={id=>void selectConnection(id)} profile={profile}
           changePersona={route==='chat'&&view.session?{blocked:personaBlocked,open:()=>setDialog('persona')}:undefined}
+          changeScenario={route==='chat'&&view.session&&(character||view.group)?{blocked:personaBlocked,open:()=>setDialog('scenario')}:undefined}
           newChat={route==='chat'&&view.session&&current?.again?()=>void startAgain(view.session!.id):undefined}
           restore={route==='chat'&&!archived?()=>void action('restore',view.guard.head):undefined} restoreBlocked={generationLocked||!!view.candidate}
           openCharacter={route==='chat'&&!view.group&&cardOf()?()=>{setSheet(cardOf());setDialog('character')}:undefined}/>}
@@ -1726,9 +1729,12 @@ function App(){
     {dialog==='persona'&&route==='chat'&&view?.session&&<PersonaPicker character={view.group?undefined:character} session={view.session.id} configuration={view.session.configuration.id} current={view.persona}
       t={tr} language={language} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close} manage={()=>{close();navigate('personas')}}
       reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
-    {dialog==='character'&&sheet&&route==='chat'&&view?.session&&<CharacterSheet character={sheet} user={userName} session={view.session.id}
+    {dialog==='character'&&sheet&&route==='chat'&&view?.session&&<CharacterSheet character={sheet} scenario={view.scenario} changeScenario={()=>setDialog('scenario')} user={userName} session={view.session.id}
       configuration={view.session.configuration.id} members={view.group?.members??[{revision:sheet.revision}]} t={tr} blocked={personaBlocked&&!memorySaving}
       saving={markMemorySaving} close={close} edit={editor=>{close();if(navigate('characters'))setSearchTarget({route:'characters',editor})}}
+      reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
+    {dialog==='scenario'&&route==='chat'&&view?.session&&<ChatScenario character={view.group?undefined:cardOf()} scenario={view.scenario} session={view.session.id}
+      configuration={view.session.configuration.id} t={tr} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close}
       reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
     {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
       {edit.target!==tail?.id&&<p className="editNote">{tr('The chat goes on from this message in a new branch. The messages after it stay in the current one.',
