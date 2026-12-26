@@ -90,8 +90,14 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   const profiles=dataRoot&&documents&&vault ? new Profiles({documents,vault,transport:platform.transport}) : undefined
   const library=assets?CharacterLibraryService.open(repo,id=>assets.has(id)):null
   const personas=assets?PersonaService.open(repo,id=>assets.has(id)):null
+  const behindChats=(id:string):boolean=>workspace?.backdrop?.image===id
   const usedAsset=(id:string)=>!!(library?.usesAsset(id)||personas?.usesAsset(id)||
-    Object.values(repo.read().campaigns).some(campaign=>campaign.cover===id))
+    Object.values(repo.read().campaigns).some(campaign=>campaign.cover===id)||
+    Object.values(repo.read().sessions).some(session=>session.background===id)||behindChats(id))
+  /** Deletes a chat image nothing uses any more. A file that is busy now only takes up space. */
+  const dropImage=(id:string|null|undefined)=>{
+    if(id&&id!=='none'&&assets?.has(id))try{assets.remove(id,usedAsset)}catch{/* Still used, or left on disk. */}
+  }
   const lorebooks=LorebookStudio.open(repo)
   const cards=assets&&library?new CardTransfer(library,assets,usedAsset,Date.now,lorebooks,platform.inflate,platform.inflateAsync):null
   const engine=repo.readPresets&&repo.writePresets?new EngineManager(repo,Date.now,regexSandbox):null
@@ -171,8 +177,12 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(next.translateTo===undefined&&workspace?.translateTo!==undefined)next.translateTo=workspace.translateTo
       if(next.quickReplies===undefined&&workspace?.quickReplies)next.quickReplies=workspace.quickReplies
       if(next.writingBar===undefined&&workspace?.writingBar!==undefined)next.writingBar=workspace.writingBar
+      if(next.backdrop===undefined&&workspace?.backdrop)next.backdrop=workspace.backdrop
+      if(next.messageStyle===undefined&&workspace?.messageStyle)next.messageStyle=workspace.messageStyle
+      const replaced=workspace?.backdrop?.image
       if(next.welcome===undefined&&workspace?.welcome!==undefined)next.welcome=workspace.welcome
       const saved=saveWorkspace(workspacePath,next)
+      if(replaced!==saved.backdrop?.image)dropImage(replaced)
       if(saved.memoryShadow!==true)shadow?.close()
       if(!catalogMemoryEnabled())memoryCatalog?.close()
       return saved
@@ -263,10 +273,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   }
   tables.push(libraryRoutes<HostSession>({library,personas,assets,cards,lorebooks,usedAsset},app))
   if(canRemove(repo)){
-    routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body))
+    routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body,Date.now(),behindChats))
     routes.post('/sessions/remove',async req=>{
       memoryWriter?.cancel()
-      const session=removeChat(repo,assets,req.body)
+      const session=removeChat(repo,assets,req.body,behindChats)
       for(const item of sessions)item.display.invalidateSession(session)
       // Reviews, retained prompts and local indexes can hold text of the chat.
       live?.clear();lastPlans.clear();inspectorHistory.clear();grammar?.invalidate()
@@ -426,7 +436,9 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   routes.post('/chats/label',async req=>{
     // A new branch name moves its epoch, which a reply in progress depends on.
     ensure(!active.size,'session-busy')
-    return labelChat(repo,req.body)
+    const {replaced,...changed}=labelChat(repo,req.body,id=>!!assets?.has(id))
+    dropImage(replaced)
+    return changed
   })
   routes.post('/chats/again',async req=>startAgain(app,req.session().owner,req.body,(session,pins)=>lorebooks?.carry(session,pins)))
   routes.post('/chats',async req=>({branch:app.createSession(req.session().owner,createChat.parse(req.body))}))

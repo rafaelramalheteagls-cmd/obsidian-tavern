@@ -156,6 +156,15 @@ A refused, cut or failed summary is not saved. The app shows a notice and tries 
 
 **See memory** opens the memory of the chat. **Summaries** shows what each summary says, which messages it covers and a way to open them. A chapter also shows the summaries it joins. In Advanced mode you can also correct it. **Edit** changes the text, and automatic summaries never replace your version. **Redo with AI** makes one request, also under a request limit, and shows the new text beside the saved one; nothing changes until you save it. **Send to the AI** keeps a summary first when space is short (pinned), or turns it off, which leaves out its messages too. Changes apply to every branch that has the same messages, and need memory to be on.
 
+## Look of the chat
+
+**Details → Message style and image**, or **Settings → Appearance**, changes how the chat looks. Nothing here goes to the AI.
+
+- **Message style:** *Lines* is the usual one. *Bubbles* puts your messages on the right and the others on the left. *Document* reads as one text, without pictures. It is the same in all chats.
+- **Background image:** a PNG, JPEG or WebP image up to 32 MiB, the same in all chats or only in one. A chat can also have no image while the others do. **Soften the image** sets how much of the page color covers it, so that the text stays readable.
+
+**New chat like this** keeps the image of the chat. Backups carry the images. An image that nothing uses any more is deleted.
+
 ## Scenario of one chat
 
 **Details → Change scenario**, or the card of the character in the chat, gives one chat its own scenario (up to 16,000 characters) in place of the one of the card, in all its branches. It counts from the next reply on; the greeting and other messages already in the chat stay. The card and other chats with the character do not change. In a group it takes the place of the scenario of every member. `{{user}}` and `{{char}}` become the names, and lorebook entries that look at the scenario see this text. **Use the scenario of the card again** removes it. **New chat like this** keeps it. SillyTavern chats bring theirs when imported, and an exported SillyTavern file carries it.

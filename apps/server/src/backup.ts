@@ -19,13 +19,17 @@ type Restore={ticket:string;used:number;manifest:BackupManifest;records:BackupRe
 export const hasBackup=(repo:Repository):repo is Repository&BackupRepository=>
   typeof repo.exportRecords==='function'&&typeof repo.replaceRecords==='function'
 
-/** Every image the saved library and campaigns mention, in any revision. */
-export function referencedAssets(repo:Repository){
+type Look=Pick<WorkspacePreferences,'backdrop'>|null|undefined
+/** Every image the saved library, campaigns and chats mention, in any revision, and the one behind all chats. */
+export function referencedAssets(repo:Repository,look?:Look){
   const ids=new Set<string>()
   const add=(id:unknown)=>{if(typeof id==='string'&&/^[a-f0-9]{64}$/.test(id))ids.add(id)}
   for(const {fields} of Object.values(repo.readLibrary?.().characterRevisions??{})){add(fields.avatar);add(fields.cover)}
   for(const {fields} of Object.values(repo.readPersonas?.().personaRevisions??{}))add(fields.avatar)
-  for(const campaign of Object.values(repo.read().campaigns))add(campaign.cover)
+  const state=repo.read()
+  for(const campaign of Object.values(state.campaigns))add(campaign.cover)
+  for(const session of Object.values(state.sessions))add(session.background)
+  add(look?.backdrop?.image)
   return ids
 }
 
@@ -37,6 +41,9 @@ export class LibraryBackup{
   private exported:Export|undefined
   private staged:Restore|undefined
   constructor(private repo:Repository&BackupRepository,private documents:DocumentStore,private assets:CharacterAssets,private now=Date.now){}
+  private look():Look{
+    try{return workspacePreferences.safeParse(JSON.parse(this.documents.read(workspaceFile)??'null')).data}catch{return null}
+  }
   private expire(){
     if(this.exported&&this.now()-this.exported.used>lifetime)this.exported=undefined
     if(this.staged&&this.now()-this.staged.used>lifetime)this.discard()
@@ -63,7 +70,7 @@ export class LibraryBackup{
     const read=(name:string)=>JSON.parse(this.documents.read(name)??'null') as unknown
     parts.push(encoder.encode(JSON.stringify({settings:{models:read(modelsFile)??[],workspace:read(workspaceFile)}})))
     names.push('data/settings.json')
-    const wanted=[...referencedAssets(this.repo)],images=wanted.filter(id=>this.assets.has(id))
+    const wanted=[...referencedAssets(this.repo,this.look())],images=wanted.filter(id=>this.assets.has(id))
     const manifest=backupManifest.parse({format:backupFormat,version:1,schema,created:this.now(),records:records.length,
       counts,parts:names,images,missing:wanted.length-images.length})
     return {manifest,parts}
@@ -139,14 +146,15 @@ export class LibraryBackup{
     const {manifest,records,settings}=stage
     ensure(settings&&stage.parts===manifest.parts.length&&records.length===manifest.records&&
       manifest.images.every(id=>this.assets.has(id)),'backup-damaged')
-    const before=referencedAssets(this.repo)
+    const before=referencedAssets(this.repo,this.look())
     try{this.repo.replaceRecords(records,manifest.schema)}
     catch{
       this.discard()
       throw Error('backup-damaged')
     }
     this.staged=undefined
-    const after=referencedAssets(this.repo)
+    // The restored settings replace the ones here right after this; without them, the ones here stay.
+    const after=referencedAssets(this.repo,settings.workspace??this.look())
     for(const id of new Set([...before,...stage.added]))if(!after.has(id))this.assets.remove(id,()=>false)
     this.documents.write(modelsFile,JSON.stringify(this.models(settings.models)))
     return {counts:manifest.counts,workspace:settings.workspace}
@@ -168,7 +176,7 @@ export class LibraryBackup{
     const added=this.staged?.added
     this.staged=undefined
     if(!added?.size)return
-    const used=referencedAssets(this.repo)
+    const used=referencedAssets(this.repo,this.look())
     for(const id of added)if(!used.has(id))this.assets.remove(id,()=>false)
   }
 }

@@ -49,6 +49,8 @@ O item 9 não existe como botão próprio no SillyTavern básico; foi sugerido a
 
 ### Grupo 3 — Ambiente
 
+**Situação: os itens 13 e 14 foram feitos.** Faltam 15, 16 e 17.
+
 | # | Facilidade | Como ficaria | Tamanho |
 | --- | --- | --- | --- |
 | 13 | Imagem de fundo do chat | Uma geral e uma por conversa, com controle de escurecimento para manter a leitura | M |
@@ -191,8 +193,8 @@ Legenda: ✅ temos · 🟡 em parte · ❌ falta
 | SillyTavern | Nós | Vale trazer? |
 | --- | --- | --- |
 | Cores, fonte, tamanho, largura, temas, importar e exportar | ✅ | — |
-| Imagem de fundo | ❌ | Item 13 |
-| Balões e documento | ❌ | Item 14 |
+| Imagem de fundo | ✅ | Item 13, feito |
+| Balões e documento | ✅ | Item 14, feito |
 | Buscar nas configurações | ❌ | Não agora: nossas abas são poucas |
 | CSS livre | ❌ | Não por enquanto: quebra a cada atualização |
 | Painéis arrastáveis | 🟡 largura ajustável | Não |

@@ -15,6 +15,8 @@ export type Session={
   id:string;campaign:string;title:string;configuration:string;provider:string|null;lastOpened:number
   /** The owner keeps this chat at the top of the list. */
   pinned?:true
+  /** The image behind this chat, or 'none'. Absent means the one for all chats. */
+  background?:string
 }
 export type Opening={kind:'original'|'empty'}|{kind:'first'|'alternate';text:string;index:number}
 export type SessionConfiguration={

@@ -33,9 +33,10 @@ export function listChats(repo:Repository):ChatItem[]{
     .map(({row})=>row)
 }
 
-/** Renames a chat or one of its branches, or keeps the chat at the top of the list. */
-export function labelChat(repo:Repository,input:unknown){
-  const {branch:key,title,pinned}=chatLabel.parse(input)
+/** Renames a chat or one of its branches, keeps the chat at the top of the list, or changes the image behind it. */
+export function labelChat(repo:Repository,input:unknown,hasImage:(id:string)=>boolean=()=>false){
+  const {branch:key,title,pinned,background}=chatLabel.parse(input)
+  ensure(!background||background==='none'||hasImage(background),'unknown-asset')
   return repo.write(state=>{
     const branch=Object.hasOwn(state.branches,key)?state.branches[key]:undefined,session=branch&&state.sessions[branch.story]
     ensure(branch&&session,'unknown-branch')
@@ -45,7 +46,10 @@ export function labelChat(repo:Repository,input:unknown){
     }
     if(pinned===true)session.pinned=true
     else if(pinned===false)delete session.pinned
-    return {branch:branch.branch,session:session.id}
+    const replaced=session.background
+    if(background)session.background=background
+    else if(background===null)delete session.background
+    return {branch:branch.branch,session:session.id,replaced}
   })
 }
 
@@ -74,7 +78,7 @@ export function startAgain(app:Narrative,owner:string,input:unknown,pin:(session
       if(source[field]===undefined)delete next[field]
       else Object.assign(next,{[field]:source[field]})
     state.sessionConfigurations[id]=next
-    Object.assign(target,{configuration:id,campaign:session.campaign,provider:session.provider})
+    Object.assign(target,{configuration:id,campaign:session.campaign,provider:session.provider,...(session.background?{background:session.background}:{})})
     return true
   })
   if(created&&source.loreConsent&&source.lorebooks?.length)pin(branch,source.lorebooks)

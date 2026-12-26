@@ -1,5 +1,6 @@
 import {lazy,Suspense,useRef,useState,type ReactNode} from 'react'
 import {applyProfile,builtins,initialLibrary,type AppearanceChange} from './appearance.ts'
+import {ChatLook} from './ChatLook.tsx'
 import {BackupPanel} from './BackupPanel.tsx'
 import {Icon} from './icons.tsx'
 import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defaults,workspaceLayoutDefaults as layoutDefaults,workspacePreferences,type WorkspacePreferences as Preferences,type WritingDictionary,type Locale} from '@tavern/contracts'
@@ -36,7 +37,7 @@ export function ShellSwitch({mode,onTavern,onStudio,t,generating,disabled}:{
 const widthSteps={left:[216,248,280,312],right:[232,264,296,328]} as const
 type Side=keyof typeof widthSteps
 const AppearanceStudio=lazy(()=>import('./AppearanceStudio.tsx'))
-type PreferenceUpdate=<K extends keyof Preferences>(key:K,value:Preferences[K])=>void
+export type PreferenceUpdate=<K extends keyof Preferences>(key:K,value:Preferences[K])=>void
 const storageKey='tavern.workspace.v1'
 function withoutDictionary({writingDictionary,...prefs}:Preferences){return prefs}
 function readPreferences():Preferences {
@@ -124,7 +125,7 @@ export function useWorkspacePreferences(){
     return enqueue({writingDictionary:{...saved,[locale]:words}},true)
   }
   function reset(section:'appearance'|'workspace'){
-    if(section==='appearance')void commit(applyProfile(current.current.appearance??initialLibrary,'classic'))
+    if(section==='appearance')void enqueue({...applyProfile(current.current.appearance??initialLibrary,'classic'),...(current.current.messageStyle?{messageStyle:'lines' as const}:{})},true)
     else void enqueue(layoutDefaults)
   }
   return {prefs,update,load,reset,commit,status,saveDictionary}
@@ -249,6 +250,7 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
         <label><input type="checkbox" checked={prefs.writingBar!==false} onChange={event=>update('writingBar',event.target.checked)}/>{t('Show writing shortcuts and quick replies above the message field','Mostrar atalhos de escrita e respostas rápidas acima do campo de mensagem')}</label>
         <label><input type="checkbox" checked={!!prefs.messageTimes} onChange={event=>update('messageTimes',event.target.checked)}/>{t('Show the time of each message','Mostrar a hora de cada mensagem')}</label>
       </div>
+      <ChatLook prefs={prefs} update={update} t={t}/>
       <section className="appearancePreview" aria-labelledby="appearance-preview-title">
         <h4 id="appearance-preview-title">{t('Live preview','Prévia em tempo real')}</h4>
         <div className="previewNarrative">
