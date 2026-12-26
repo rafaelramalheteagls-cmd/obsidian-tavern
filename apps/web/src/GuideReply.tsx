@@ -8,7 +8,7 @@ export function GuideReply({initial,t,close,run}:{initial:string;t:Translator;cl
   const [text,setText]=useState(initial)
   const ideas=[t('Shorter.','Mais curta.'),t('Longer, with more detail.','Mais longa, com mais detalhes.'),t('Do not speak or act for me.','Não fale nem aja por mim.'),
     t('More dialogue.','Mais diálogo.'),t('Take the scene another way.','Leve a cena para outro rumo.')]
-  return <Modal title={t('What should change?','O que deve mudar?')} close={close} className="newChat">
+  return <Modal title={t('What should change?','O que deve mudar?')} close={close} className="newChat guideReply">
     <p>{t('The AI writes the last reply again with your request. It is only for this version, and the one you have stays.',
       'A IA escreve a última resposta de novo seguindo seu pedido. Ele vale só para esta versão, e a resposta atual continua guardada.')}</p>
     <form onSubmit={event=>{event.preventDefault();if(text.trim())run(text.trim())}}>

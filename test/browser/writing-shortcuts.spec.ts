@@ -92,6 +92,14 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await dialog.getByLabel(t('Your request','Seu pedido')).fill('In the rain.')
       await dialog.getByRole('button',{name:t('Shorter.','Mais curta.')}).click()
       await shot('request')
+      if(mobile){
+        // With the keyboard open there is half the screen left, and the button is in it.
+        await page.setViewportSize({width:375,height:400})
+        await expect(dialog.getByRole('button',{name:t('Regenerate','Regenerar'),exact:true})).toBeInViewport({ratio:1})
+        await expect(dialog.getByLabel(t('Your request','Seu pedido'))).toBeInViewport({ratio:1})
+        await shot('request-keyboard')
+        await page.setViewportSize({width:375,height:760})
+      }
       await dialog.getByRole('button',{name:t('Regenerate','Regenerar'),exact:true}).click()
       await expect(pager).toContainText('2 / 2')
       expect(sent.at(-1)).toMatchObject({mode:'regenerate',text:'',guidance:t('In the rain. Shorter.','In the rain. Mais curta.')})

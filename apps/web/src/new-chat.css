@@ -79,3 +79,13 @@ dialog.characterSheet{padding:0;overflow:hidden}
   /* Without saved texts, the marks only take space while something is being written. */
   .writingBar[data-idle]:not(:focus-within){display:none}
 }
+/* With the keyboard of a phone open, the request and its button fit together. */
+@media(max-height:560px){
+  .guideReply .modalBody{padding-block:14px}
+  .guideReply .modalBody>h2{font-size:20px;margin:0 0 8px}
+  .guideReply .modalBody>p{display:none}
+  .guideReply .guideText{height:76px;min-height:76px}
+  .guideReply .guideIdeas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .guideReply .guideIdeas button{flex:none}
+  .guideReply .end{margin-top:8px}
+}
