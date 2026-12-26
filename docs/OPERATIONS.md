@@ -158,6 +158,13 @@ A refused, cut or failed summary is not saved. The app shows a notice and tries 
 
 **See memory** opens the memory of the chat. **Summaries** shows what each summary says, which messages it covers and a way to open them. A chapter also shows the summaries it joins. In Advanced mode you can also correct it. **Edit** changes the text, and automatic summaries never replace your version. **Redo with AI** makes one request, also under a request limit, and shows the new text beside the saved one; nothing changes until you save it. **Send to the AI** keeps a summary first when space is short (pinned), or turns it off, which leaves out its messages too. Changes apply to every branch that has the same messages, and need memory to be on.
 
+## Notice when a reply is ready
+
+**Settings → Interface mode → When a reply is ready** tells you that a reply ended, or failed, while you were doing something else. There is nothing while you are looking at the app, and nothing when you stop the reply yourself. A round of a group chat tells once, after its last reply.
+
+- **Phone:** a notification, on unless you turn it off. Press it to go back to the chat; opening the app removes it. It says only "Reply ready" or "The reply failed", never a part of the story, because a locked screen shows it. Android must allow notifications for Obsidian Tavern.
+- **Computer:** a short sound, off until you turn it on. A failed reply has a lower sound.
+
 ## Look of the chat
 
 **Details → Message style and image**, or **Settings → Appearance**, changes how the chat looks. Nothing here goes to the AI.

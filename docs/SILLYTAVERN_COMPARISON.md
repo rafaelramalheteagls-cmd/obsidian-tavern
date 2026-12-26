@@ -49,7 +49,7 @@ O item 9 não existe como botão próprio no SillyTavern básico; foi sugerido a
 
 ### Grupo 3 — Ambiente
 
-**Situação: os itens 13, 14 e 17 foram feitos.** Faltam 15 e 16.
+**Situação: os itens 13, 14, 15 e 17 foram feitos.** Falta o 16.
 
 | # | Facilidade | Como ficaria | Tamanho |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ O item 9 não existe como botão próprio no SillyTavern básico; foi sugerido a
 | 16 | Ouvir a mensagem | Usar primeiro a voz do próprio aparelho, sem custo | M |
 | 17 | Galeria do personagem | Várias imagens guardadas na ficha | M |
 
-Nos itens 15 e 16, o celular provavelmente precisa de um componente novo no aplicativo. Isso exige a sua aprovação na hora.
+O aviso (15) e a voz (16) não precisam de componente de terceiros nem de permissão nova: a parte nativa do próprio aplicativo cobre os dois.
 
 ### Grupo 4 — Projetos maiores
 

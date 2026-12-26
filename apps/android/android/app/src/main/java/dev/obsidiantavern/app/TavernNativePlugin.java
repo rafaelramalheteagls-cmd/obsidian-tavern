@@ -2,6 +2,10 @@ package dev.obsidiantavern.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -52,6 +56,7 @@ import javax.net.ssl.SSLSocketFactory;
  *   HttpsExchange speaks HTTP/1.1 directly on an SSLSocket: HttpURLConnection sends no SNI when given an IP address.
  * - saveOpen/saveWrite/saveClose: writes a file the owner exports to the place they pick on the system screen.
  * - copies*: automatic copies of the library, in the app's own files or in a folder the owner picked (CopyFolder).
+ * - alert: a notification that a reply ended, shown only while the app is out of sight.
  * - A foreground service runs while any request is open, so Samsung's app freezer does not stop a reply.
  */
 @CapacitorPlugin(name = "TavernNative")
@@ -359,6 +364,44 @@ public class TavernNativePlugin extends Plugin {
     @PluginMethod
     public void copiesRemove(PluginCall call) {
         copies(call, folder -> { folder.remove(call.getString("folder"), call.getString("name")); return new JSObject(); });
+    }
+
+    // ---------- A reply ended while the app was out of sight ----------
+
+    private static final String REPLIES = "replies";
+    private static final int REPLY = 2;
+
+    /** `text` is one of the page's own short sentences, never part of the story: a locked screen shows it. */
+    @PluginMethod
+    public void alert(PluginCall call) {
+        String text = call.getString("text", "");
+        Context context = getContext();
+        boolean portuguese = context.getResources().getConfiguration().getLocales().get(0).getLanguage().equals("pt");
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(REPLIES, portuguese ? "Resposta pronta" : "Reply ready", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(context, MainActivity.class).setAction(REPLIES).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        manager.notify(REPLY, new Notification.Builder(context, REPLIES)
+            .setContentTitle("Obsidian Tavern")
+            .setContentText(text.substring(0, Math.min(text.length(), 80)))
+            .setSmallIcon(android.R.drawable.stat_notify_chat)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+            .build());
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        if (REPLIES.equals(intent.getAction())) notifyListeners("alert", new JSObject());
+    }
+
+    /** Back in the app, the notice has nothing more to tell. */
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        getContext().getSystemService(NotificationManager.class).cancel(REPLY);
     }
 
     // ---------- Foreground service while requests are open ----------

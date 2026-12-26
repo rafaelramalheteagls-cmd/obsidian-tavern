@@ -15,6 +15,8 @@ declare global{
   var tavernSaveFile:((file:Blob,name:string)=>Promise<boolean>)|undefined
   /** Set by the Android app: opens the system screen to pick a folder for automatic copies. Null when the owner cancels. */
   var tavernPickFolder:(()=>Promise<string|null>)|undefined
+  /** Set by the Android app: shows a system notification. Pressing it brings the app back and sends the page a `tavernreply` event. */
+  var tavernAlert:((text:string)=>Promise<unknown>)|undefined
   /** Set by the Android app for the system Back button: closes the open dialog or drawer, false when there is none. */
   var tavernBack:(()=>boolean)|undefined
 }
