@@ -7,6 +7,7 @@ import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './per
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
 import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact} from '@tavern/core'
+import {loadStory,loadTables,readAttemptBranch,readOverview,readStory,type Texts} from './story-reads.ts'
 import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
 type Table = keyof State
@@ -29,7 +30,8 @@ function validate(old: State, s: State, importing=false) {
   for (const table of tables) {
     for (const [key, value] of Object.entries(old[table])) {
       ensure(Object.hasOwn(s[table], key), 'record-removed')
-      if (immutable.has(table)) ensure(encode(value) === encode(s[table][key]), 'immutable')
+      // A write hands over the same object for a row that did not change.
+      if (immutable.has(table)) ensure(value === s[table][key] || encode(value) === encode(s[table][key]), 'immutable')
     }
   }
   for (const [id, story] of Object.entries(s.stories)) {
@@ -316,13 +318,27 @@ function migrate(db: SqlDatabase) {
   } catch (error) { db.exec('ROLLBACK'); throw error }
 }
 function load(db: SqlDatabase,previous=false) {
-  const state = emptyState()
-  for (const t of tables) {
-    if(previous&&workspaceTables.has(t))continue
-    const rows = db.prepare('SELECT id,data FROM '+t).all()
-    Object.assign(state, { [t]: Object.fromEntries(rows.map(row => [row.id, JSON.parse(String(row.data))])) })
+  return loadTables(db,previous?tables.filter(t=>!workspaceTables.has(t)):tables)
+}
+type Change={table:Table;id:string;data:string;before?:string}
+/** What a change did, against the stored text. In `old`, a row that did not change is the object of `state`: only the others need a second copy. */
+function compare(texts:Texts,state:State){
+  const old=emptyState(),changes:Change[]=[]
+  for(const table of tables){
+    const rows:Record<string,unknown>=state[table],stored=texts.get(table)??new Map<string,string>()
+    Object.assign(old,{[table]:Object.fromEntries([...stored].map(([id,text])=>{
+      const value=Object.hasOwn(rows,id)?rows[id]:undefined
+      const data=encode(value)
+      if(data===text)return [id,value]
+      // A restored backup may have stored the same record with other spacing.
+      const prior:unknown=JSON.parse(text)
+      if(data===encode(prior))return [id,value]
+      changes.push({table,id,data,before:text})
+      return [id,prior]
+    }))})
+    for(const [id,value] of Object.entries(rows))if(!stored.has(id))changes.push({table,id,data:encode(value)})
   }
-  return state
+  return {old,changes}
 }
 export function verify(db: SqlDatabase,allowPrevious=false) {
   const version=db.prepare('PRAGMA user_version').get()?.user_version
@@ -378,18 +394,31 @@ export class SqlRepository implements Repository {
     try { const state = load(this.db); this.db.exec('COMMIT'); return state }
     catch (error) { this.db.exec('ROLLBACK'); throw error }
   }
+  readStory(branch:string,receipts?:readonly string[]){return readStory(this.db,branch,receipts)}
+  readAttemptBranch(attempt:string){return readAttemptBranch(this.db,attempt)}
+  readOverview(){return readOverview(this.db)}
   readMemoryWindow(branch:string,limit:number){return readMemoryWindow(this.db,branch,limit)}
   readMemoryHead(branch:string){return readMemoryHead(this.db,branch)}
   readMemoryReferences(branch:string,cursor:string,stop:string|null){return readMemoryReferences(this.db,branch,cursor,stop)}
   write<T>(change: (s: State) => T): T {
+    return this.change(texts=>loadTables(this.db,tables,texts),change)
+  }
+  /**
+   * A write that sees and validates one story. The rest of the library cannot change here: only loaded rows are updated,
+   * and a new row with an id that is taken elsewhere fails the insert, which undoes everything.
+   */
+  writeStory<T>(branch:string,change:(s:State)=>T,receipts:readonly string[]=[]):T{
+    return this.change(texts=>loadStory(this.db,branch,receipts,texts),change)
+  }
+  private change<T>(load:(texts:Texts)=>State,change:(s:State)=>T):T{
     const db = this.db
     db.exec('BEGIN IMMEDIATE')
     let result: T
     try {
-      const old = load(db)
-      const state = structuredClone(old)
+      const texts:Texts = new Map(), state = load(texts)
       result = change(state)
       ensure(!(result instanceof Promise), 'async-transaction')
+      const {old,changes} = compare(texts,state)
       validate(old,state)
       const bindings=new Map<string,PresetRevision|undefined>()
       validatePresetBindings(state,id=>{
@@ -403,12 +432,11 @@ export class SqlRepository implements Repository {
         if(!old.sessionConfigurations[config.id])validateLorebookPins(config.lorebooks,id=>lookupLorebook(db,id))
       for (const t of tables) {
         if (t === 'snapshots') this.fault('beforeSnapshot')
-        for (const [id,value] of Object.entries(state[t])) {
-          const before = old[t][id]
-          const data = encode(value)
-          if (!before) db.prepare('INSERT INTO '+t+'(id,data) VALUES (?,?)').run(id,data)
-          else if (encode(before) !== data) {
-            const update = db.prepare('UPDATE '+t+' SET data=? WHERE id=? AND data=?').run(data,id,encode(before))
+        for (const {table,id,data,before} of changes) {
+          if (table !== t) continue
+          if (before === undefined) db.prepare('INSERT INTO '+t+'(id,data) VALUES (?,?)').run(id,data)
+          else {
+            const update = db.prepare('UPDATE '+t+' SET data=? WHERE id=? AND data=?').run(data,id,before)
             ensure(update.changes === 1, 'stale')
           }
         }

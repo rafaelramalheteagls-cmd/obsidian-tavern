@@ -3,7 +3,7 @@ import {automaticMemorySave,type AutomaticMemoryReceipt,sessionPersona,groupSave
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
-import {ensureUnfiled,guardOf,unfiledCampaign} from '@tavern/core'
+import {overviewState,writeStoryState,ensureUnfiled,guardOf,unfiledCampaign} from '@tavern/core'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
 import {ompSource} from './omp-history.ts'
 import {manualMemoryAt,matches,nextConfiguration,pathTo,personaLabel,validAuthorNote,validChatScenario,validManualMemoryText,type Branch} from '@tavern/core'
@@ -58,7 +58,7 @@ export class ChronicleService {
     private now=Date.now,private nextId=randomUUID){}
   private get repo():Repository {return this.app.repo}
   list():Chronicles {
-    const state=this.repo.read(),library=this.repo.readLibrary?.(),people=this.repo.readPersonas?.()
+    const state=overviewState(this.repo),library=this.repo.readLibrary?.(),people=this.repo.readPersonas?.()
     const sessions=Object.values(state.sessions).map(session=>({...session,
       configuration:sessionVersion(state.sessionConfigurations[session.configuration]!),
       configurations:Object.values(state.sessionConfigurations).filter(config=>config.session===session.id)
@@ -349,7 +349,7 @@ export class ChronicleService {
   }
   resume(input:unknown){
     const {id,branch}=sessionResume.parse(input)
-    return this.repo.write(state=>{
+    return writeStoryState(this.repo,branch,state=>{
       const session=state.sessions[id]
       ensure(session&&state.branches[branch]?.story===id,'invalid-session')
       // Archived campaigns may be inspected. Opening one does not promote it in recents.

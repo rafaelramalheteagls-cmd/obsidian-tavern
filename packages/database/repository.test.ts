@@ -96,3 +96,67 @@ test('T03 migration, backup restore, actual reopen, restart and future-version r
   expect(check.prepare('pragma user_version').get()?.user_version).toBe(99)
   check.close()
 })
+test('a write touches only the rows it changed, also those a backup stored with other spacing', () => {
+  const path = file(), written:string[] = [], db = portable(path)
+  const repo = new SqlRepository({...db,prepare(sql){
+    const statement = db.prepare(sql)
+    return {...statement,run:(...values)=>{written.push(sql.split(' ').slice(0,3).join(' '));return statement.run(...values)}}
+  }})
+  repo.write(seed)
+  const {records} = repo.exportRecords()
+  repo.replaceRecords(records.map(row=>({...row,data:JSON.stringify(JSON.parse(row.data),null,1)})))
+  const before = repo.read()
+  written.length = 0
+  repo.write(()=>{})
+  expect(written).toEqual([])
+  expect(repo.read()).toEqual(before)
+  // Validation still compares with the stored row, whatever its spacing.
+  expect(() => repo.write(s => {s.snapshots.root = snapshot('root',9)})).toThrow('immutable')
+  expect(() => repo.write(s => {(s.revisions.root as {text:string}).text = 'x'})).toThrow('immutable')
+  expect(() => repo.write(s => {delete s.receipts.none;delete s.attempts.run})).toThrow('record-removed')
+  expect(() => repo.write(s => {s.branches.main = {...s.branches.main!,epoch:4}})).toThrow('invalid-epoch')
+  expect(repo.read()).toEqual(before)
+  repo.write(publish)
+  expect(repo.read().branches.main?.head).toBe('a')
+  repo.close()
+})
+test('a write to one story keeps the validation, undoes failures and cannot reach another story', () => {
+  let stage = ''
+  const repo = new SqlRepository(portable(file()),point => {if (point === stage) throw Error('fault')})
+  repo.write(seed)
+  repo.write(s => {
+    s.stories.two = {...s.stories.one!,id:'two',root:'root2'}
+    s.revisions.root2 = {...s.revisions.root!,id:'root2',story:'two'}
+    s.snapshots.root2 = snapshot('root2',10)
+    s.branches.other = {...s.branches.main!,branch:'other',story:'two',head:'root2',fork:'root2'}
+    s.receipts.taken = {digest:'d',result:'r'}
+  })
+  const before = repo.read()
+  expect(repo.readStory('main').receipts).toEqual({})
+  expect(repo.readStory('main',['taken','none']).receipts).toEqual({taken:before.receipts.taken})
+  expect([repo.readAttemptBranch('run'),repo.readAttemptBranch('none')]).toEqual(['main',undefined])
+  const refused:[(s:State)=>void,string|RegExp][] = [
+    [s => {s.snapshots.root = snapshot('root',8)},'immutable'],
+    [s => {delete s.attempts.run},'record-removed'],
+    [s => {s.branches.main = {...s.branches.main!,epoch:4}},'invalid-epoch'],
+    // Records of the other story are not there; one with a taken id is not overwritten.
+    [s => {expect(s.revisions.root2).toBeUndefined();s.branches.main = {...s.branches.main!,head:'root2'}},'invalid-branch'],
+    [s => {s.revisions.root2 = {...s.revisions.root!,id:'root2',parent:'root',slot:'x'};s.snapshots.root2 = snapshot('root2',1)},/UNIQUE/],
+    [s => {s.receipts.taken = {digest:'new',result:'new'}},/UNIQUE/],
+    [s => {s.revisions.stray = {...s.revisions.root!,id:'stray',story:'two',parent:'root2'};s.snapshots.stray = snapshot('stray',1)},'invalid-parent']
+  ]
+  for (const [change,code] of refused) {
+    expect(() => repo.writeStory('main',change)).toThrow(code)
+    expect(repo.read()).toEqual(before)
+  }
+  for (stage of ['beforeSnapshot','beforeCommit']) expect(() => repo.writeStory('main',publish,['operation'])).toThrow('fault')
+  stage = ''
+  expect(repo.read()).toEqual(before)
+  expect(repo.writeStory('main',publish,['operation'])).toBe('a')
+  const after = repo.read()
+  expect(after.branches.main?.head).toBe('a')
+  expect(repo.writeStory('main',publish,['operation'])).toBe('a')
+  expect(repo.read()).toEqual(after)
+  expect(after.branches.other).toEqual(before.branches.other)
+  repo.close()
+})

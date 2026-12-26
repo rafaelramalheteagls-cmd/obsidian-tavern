@@ -1,6 +1,6 @@
 import {randomUUID} from './web.ts'
 import {regexDisplayConsent,type RegexDisplayScope} from '@tavern/contracts'
-import {bindingMatches,ensure,guardOf,matches,type Repository} from '@tavern/core'
+import {bindingMatches,ensure,guardOf,matches,storyState,type Repository} from '@tavern/core'
 
 type Decision={scope:RegexDisplayScope;version:string;granted:boolean}
 
@@ -15,7 +15,7 @@ export class RegexConsent {
   constructor(private readonly repo:Repository){}
 
   /** `kept` also accepts a revision the chat still uses after its preset was edited or put away. */
-  resolve(id:string,state=this.repo.read(),kept=false):RegexDisplayScope|null{
+  resolve(id:string,state=storyState(this.repo,id),kept=false):RegexDisplayScope|null{
     const branch=Object.hasOwn(state.branches,id)&&state.branches[id]
     ensure(branch&&branch.branch===id,'unknown-branch')
     const session=state.sessions[branch.story]

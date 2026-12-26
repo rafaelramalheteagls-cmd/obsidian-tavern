@@ -79,7 +79,7 @@ export function compareInspections(left:Inspection|undefined,right:Inspection|un
 }
 
 export function compareCompilation(app:Narrative,owner:string,input:ComparisonRequest,settings:PlanSettings,target:InspectionTarget,key=randomUUID()){
-  const original=app.repo.read()
+  const original=app.story(input.branch)
   const branch=original.branches[input.branch]
   const session=branch&&original.sessions[branch.story]
   ensure(branch&&session&&matches(branch,{branch:input.branch,head:input.head,epoch:input.epoch})&&
@@ -142,8 +142,8 @@ export function comparisonOptions(app:Narrative,models:ModelLibrary|undefined,br
 }
 export function activationInspection(app:Narrative,command:import('@tavern/contracts').Start,settings:PlanSettings,
   target:InspectionTarget):Inspection{
-  const state=app.repo.read(),branch=state.branches[command.guard.branch]
-  const view=app.view(command.guard.branch),binding=view.configuration?.preset
+  const state=app.story(command.guard.branch),branch=state.branches[command.guard.branch]
+  const view=app.view(command.guard.branch,state),binding=view.configuration?.preset
   ensure(branch&&matches(branch,command.guard)&&(!command.configuration||view.configuration?.id===command.configuration),'stale')
   ensure(binding&&view.preset,'invalid-preset-binding')
   const activation=resolvePresetPlan(view.preset,binding,command.mode)
@@ -188,14 +188,14 @@ export class InspectorHistory{
       revision:state.candidates[attempt.id]?.revision??null}
   }
   choices(app:Narrative,branch:string){
-    app.view(branch)
-    const state=app.repo.read()
+    const state=app.story(branch)
+    app.view(branch,state)
     return Object.values(state.attempts).filter(attempt=>this.belongs(state,branch,attempt))
       .sort((a,b)=>b.created-a.created||b.id.localeCompare(a.id)).slice(0,120).map(attempt=>this.choice(state,attempt))
   }
   detail(app:Narrative,branch:string,owner:string,id:string):AttemptInspection{
-    app.view(branch)
-    const state=app.repo.read(),attempt=state.attempts[id]
+    const state=app.story(branch),attempt=state.attempts[id]
+    app.view(branch,state)
     ensure(attempt&&this.belongs(state,branch,attempt),'invalid-request')
     const plan=attempt.compilation,model=attempt.modelPlan
     const config:SessionConfiguration|undefined=attempt.configuration?state.sessionConfigurations[attempt.configuration]:undefined

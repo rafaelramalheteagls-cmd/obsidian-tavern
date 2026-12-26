@@ -14,8 +14,7 @@ import type {Narrative} from './index.ts'
 
 // Builds the client view of one branch for its owner.
 export function chatView(app:Narrative,repo:Repository,branch:string,owner:string):View{
-  const v=app.view(id.parse(branch))
-  const state=repo.read()
+  const state=app.story(id.parse(branch)),v=app.view(branch,state)
   const a=Object.values(state.attempts).filter(a=>a.owner===owner && matches(a,v.guard) &&
     (a.status==='partial'||a.status==='ready') && a.mode!=='impersonate').sort((a,b)=>b.created-a.created)[0]
   const presets=repo.readPresets?.()
