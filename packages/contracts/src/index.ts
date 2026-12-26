@@ -276,6 +276,8 @@ export const workspacePreferences=z.strictObject({
   // Absent means Advanced, so existing owners keep what they had; a fresh install starts Simple.
   interfaceMode:z.enum(['simple','advanced']).optional(),
   messageTimes:z.boolean().optional(),
+  // A notice when a reply ends and the app is not in front. Absent means on in the phone app and off on a computer.
+  replyAlert:z.boolean().optional(),
   exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),
   narrativeFont:z.enum(narrativeFonts).default('serif'),narrativeSize:z.enum(narrativeSizes).default('default'),
   narrativeSpacing:z.enum(narrativeSpacing).default('default'),showAvatars:z.boolean().default(true),showCampaignCovers:z.boolean().default(true),

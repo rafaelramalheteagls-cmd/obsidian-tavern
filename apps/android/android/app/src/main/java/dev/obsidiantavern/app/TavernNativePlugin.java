@@ -2,6 +2,10 @@ package dev.obsidiantavern.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -52,6 +56,8 @@ import javax.net.ssl.SSLSocketFactory;
  *   HttpsExchange speaks HTTP/1.1 directly on an SSLSocket: HttpURLConnection sends no SNI when given an IP address.
  * - saveOpen/saveWrite/saveClose: writes a file the owner exports to the place they pick on the system screen.
  * - copies*: automatic copies of the library, in the app's own files or in a folder the owner picked (CopyFolder).
+ * - alert*: a notification that a reply ended, shown only while the app is out of sight. Android pauses the page about a minute
+ *   after that, so the page leaves the two sentences here first (alertArm) and this side speaks when the page does not.
  * - A foreground service runs while any request is open, so Samsung's app freezer does not stop a reply.
  */
 @CapacitorPlugin(name = "TavernNative")
@@ -163,11 +169,13 @@ public class TavernNativePlugin extends Plugin {
         started();
         new Thread(() -> {
             Socket socket = new Socket();
+            boolean[] failed = { false };
             sockets.put(id, socket);
             try {
                 new HttpsExchange((SSLSocketFactory) SSLSocketFactory.getDefault(), HttpsURLConnection.getDefaultHostnameVerifier(), 443)
                     .run(socket, host, address, head, body, () -> cancelled.containsKey(id), new HttpsExchange.Listener() {
                         @Override public void head(int status, String retryAfter) {
+                            failed[0] = status >= 400;
                             JSObject data = new JSObject();
                             data.put("status", status);
                             if (retryAfter != null) data.put("retryAfter", retryAfter);
@@ -180,6 +188,7 @@ public class TavernNativePlugin extends Plugin {
                         }
                         @Override public void end() { event(id, "end", new JSObject()); }
                         @Override public void error(String code, boolean headed) {
+                            failed[0] = true;
                             JSObject data = new JSObject();
                             data.put("code", code);
                             data.put("headed", headed);
@@ -189,6 +198,7 @@ public class TavernNativePlugin extends Plugin {
             } finally {
                 sockets.remove(id);
                 cancelled.remove(id);
+                speakForThePage(failed[0]);
                 finished();
             }
         }).start();
@@ -359,6 +369,82 @@ public class TavernNativePlugin extends Plugin {
     @PluginMethod
     public void copiesRemove(PluginCall call) {
         copies(call, folder -> { folder.remove(call.getString("folder"), call.getString("name")); return new JSObject(); });
+    }
+
+    // ---------- A reply ended while the app was out of sight ----------
+
+    private static final String REPLIES = "replies";
+    private static final int REPLY = 2;
+    /** How long the page has to answer for a reply that ended. */
+    private static final long PAGE_MS = 4000;
+    private volatile String[] armed = null;
+    private volatile boolean shown = true;
+
+    /** A reply starts. `ready` and `failed` are the page's own short sentences, never part of the story: a locked screen shows them. */
+    @PluginMethod
+    public void alertArm(PluginCall call) {
+        armed = new String[]{call.getString("ready", ""), call.getString("failed", "")};
+        getContext().getSystemService(NotificationManager.class).cancel(REPLY);
+        call.resolve();
+    }
+
+    /** The page took care of the reply; with a `text`, by asking for the notification. */
+    @PluginMethod
+    public void alertEnd(PluginCall call) {
+        armed = null;
+        String text = call.getString("text");
+        if (text != null) notice(text);
+        call.resolve();
+    }
+
+    /** Runs on the request's own thread before the service may stop, so the app is still awake. */
+    private void speakForThePage(boolean failed) {
+        String[] texts = armed;
+        if (texts == null || shown) return;
+        try { Thread.sleep(PAGE_MS); } catch (InterruptedException ignored) { return; }
+        synchronized (this) {
+            // Answered, back in sight, or another request goes on with the reply.
+            if (armed != texts || shown || active > 1) return;
+            armed = null;
+        }
+        notice(texts[failed ? 1 : 0]);
+    }
+
+    private void notice(String text) {
+        Context context = getContext();
+        boolean portuguese = context.getResources().getConfiguration().getLocales().get(0).getLanguage().equals("pt");
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(REPLIES, portuguese ? "Resposta pronta" : "Reply ready", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(context, MainActivity.class).setAction(REPLIES).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        manager.notify(REPLY, new Notification.Builder(context, REPLIES)
+            .setContentTitle("Obsidian Tavern")
+            .setContentText(text.substring(0, Math.min(text.length(), 80)))
+            .setSmallIcon(android.R.drawable.stat_notify_chat)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+            .build());
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        if (REPLIES.equals(intent.getAction())) notifyListeners("alert", new JSObject());
+    }
+
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        shown = false;
+    }
+
+    /** Back in the app, the notice has nothing more to tell. */
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        shown = true;
+        getContext().getSystemService(NotificationManager.class).cancel(REPLY);
     }
 
     // ---------- Foreground service while requests are open ----------

@@ -37,6 +37,7 @@ import {useSwipes} from './swipes.ts'
 import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
 import {CharacterSheet,type ChatCharacter} from './CharacterSheet.tsx'
 import {createExample} from './example.ts'
+import {alertsOn,endReply,expectReply} from './reply-alert.ts'
 import {markScriptedReplies,noConnection,scriptedReplies} from './platform.ts'
 import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
@@ -228,6 +229,8 @@ function App(){
   const [phase,setPhase]=useState('')
   const [seconds,setSeconds]=useState(0)
   const controller=useRef<AbortController|null>(null)
+  const alerts=useRef(false)
+  alerts.current=alertsOn(prefs.replyAlert)
   const [reviewing,setReviewing]=useState(false)
   const labels:Record<string,string>={
     ready:tr('Review the candidate before adding it to the story.','Revise a opção antes de incluí-la na história.'),
@@ -640,6 +643,12 @@ function App(){
       width.removeEventListener('change',closeOnDesktop)
     }
   },[menu,detailsDrawer,mode,route,settingsSection])
+  // The notification of a reply was pressed.
+  useEffect(()=>{
+    const show=()=>{if(route!=='chat')navigate('chat')}
+    window.addEventListener('tavernreply',show)
+    return()=>window.removeEventListener('tavernreply',show)
+  })
   useEffect(()=>{
     const pop=()=>{
       const next=readRoute()
@@ -749,7 +758,9 @@ function App(){
       setRound({voice:mode==='normal'?group.members.find(member=>member.revision===order[0]):tail?.speaker,next:order.slice(1)})
     }
     stopRound.current=false
-    let accepted=false
+    let accepted=false,more=false
+    if(alerts.current)expectReply(tr)
+    let ended='failed' as 'ready'|'failed'|'stopped'
     let draft=''
     let structured:{parser:OmpStream;contract:OmpContract;prefix:string}|undefined
     try {
@@ -779,6 +790,7 @@ function App(){
           }
         }else{
           accepted=item.status==='accepted'
+          ended=item.status==='cancelled'?'stopped':['accepted','draft','ready','length'].includes(item.status)?'ready':'failed'
           setInspection(undefined);setLastPlan(false)
           if(item.hasInspection&&item.status==='accepted')freshPresetBranches.current.delete(view.guard.branch)
           if(item.transport&&!['accepted','draft','ready','cancelled'].includes(item.status))
@@ -803,6 +815,7 @@ function App(){
       setExposed('');setDrafting(false)
       try{
         const saved=await refresh(view.guard.branch)
+        more=!!saved?.group?.waiting.length
         if(sent&&saved){
           // A partial reply waiting for a decision keeps its message.
           if(!saved.candidate&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
@@ -811,7 +824,10 @@ function App(){
         if(remote){applyCatalog(await api<Catalog>('connections'));await refreshAccess()}
       }catch(e){report(e)}
       controller.current=null;setContinuing(undefined);setPending('');setPreview('');setOmpPreview(undefined);setRun('');setRound(undefined)
-      if(group&&accepted&&mode==='normal'&&!turn?.alone&&!stopRound.current)setChain(view.guard.branch)
+      const goesOn=group&&accepted&&mode==='normal'&&!turn?.alone&&!stopRound.current
+      if(goesOn)setChain(view.guard.branch)
+      // A round of a group tells once, when its last member replied.
+      endReply(alerts.current&&!control.signal.aborted&&ended!=='stopped'&&!(goesOn&&more)?ended:null,tr)
       requestAnimationFrame(()=>input.current?.focus())
     }
   }
