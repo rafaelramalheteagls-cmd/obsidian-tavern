@@ -97,15 +97,16 @@ describe.each(Object.keys(open))('story world on the %s database',platform=>{
     expect(place(await chat.ready())).toBe('Quay')
   })
 
-  test('one look reads the database once, also when it compares, and notices a chat that moved on',async()=>{
+  test('one look reads its story once and never the whole library, also when it compares, and notices a chat that moved on',async()=>{
     const chat=await start(platform)
     await chat.shadow(true)
     await chat.say(at('Quay'))
-    const read=chat.repo.read.bind(chat.repo)
-    let reads=0
-    chat.repo.read=()=>{reads++;return read()}
-    await chat.ready();expect(reads).toBe(1)
-    await chat.ready({against:{branch:chat.branch,at:0}});expect(reads).toBe(2)
+    const read=chat.repo.read.bind(chat.repo),story=chat.repo.readStory!.bind(chat.repo)
+    let whole=0,stories=0
+    chat.repo.read=()=>{whole++;return read()}
+    chat.repo.readStory=(...input)=>{stories++;return story(...input)}
+    await chat.ready();expect([whole,stories]).toEqual([0,1])
+    await chat.ready({against:{branch:chat.branch,at:0}});expect([whole,stories]).toEqual([0,2])
     const {guard}=await chat.view(),look=chat.world()
     await chat.act('rollback',(await chat.view()).history[0]!.id)
     expect(guard.head).not.toBe((await chat.view()).guard.head)

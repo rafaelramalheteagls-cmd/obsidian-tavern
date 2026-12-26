@@ -60,8 +60,8 @@ export class WorldShadow{
   async inspect(input:unknown):Promise<WorldShadowReport>{
     const {branch,at,against}=worldShadowRequest.parse(input),started=performance.now()
     if(!this.enabled())return {status:'disabled'}
-    // One reading for everything: it loads every chat, which holds up other work on a phone.
-    const state=this.repo.read(),own=await this.world(state,branch,at)
+    // One reading for everything, of this story alone. A branch of another story is unknown in it.
+    const state=this.app.story(branch),own=await this.world(state,branch,at)
     const other=against&&await this.world(state,against.branch,against.at)
     ensure(!other||other.story===own.story,'unknown-branch')
     // The chat may have moved on while this was read.

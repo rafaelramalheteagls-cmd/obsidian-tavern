@@ -101,6 +101,13 @@ export interface RemovalRepository {
 }
 export interface Repository extends Partial<BackupRepository>, Partial<RemovalRepository>, Partial<CharacterRepository>, Partial<PersonaRepository>, Partial<PresetRepository>, Partial<LorebookRepository> {
   read(): State
+  /** The records of one branch's story and the campaigns. Receipts belong to no story: only those asked for are here. */
+  readStory?(branch:string,receipts?:readonly string[]):State
+  /** A write that sees the same records. Everything else in the library stays as it is. */
+  writeStory?<T>(branch:string,change:(draft:State)=>T,receipts?:readonly string[]):T
+  readAttemptBranch?(attempt:string):string|undefined
+  /** Every record except messages and what belongs to them: of those, only the newest message of each branch. */
+  readOverview?():State
   readMemoryWindow?(branch:string, limit:number):MemoryWindow
   readMemoryHead?(branch:string):MemoryHead|undefined
   readMemoryReferences?(branch:string,cursor:string,stop:string|null):MemoryReferences|undefined
@@ -111,6 +118,12 @@ export const emptyState = (): State => ({
   stories: {}, branches: {}, revisions: {}, snapshots: {}, attempts: {}, candidates: {},
   receipts: {}, jobs: {}, memories: {}, campaigns:{},sessions:{},sessionConfigurations:{}
 })
+/** What a request about one chat needs. Read it once per request: a whole library can have tens of megabytes. */
+export const storyState=(repo:Pick<Repository,'read'|'readStory'>,branch:string,receipts?:readonly string[])=>repo.readStory?.(branch,receipts)??repo.read()
+/** Changes one chat. Whatever the change looks up must belong to its story, be a campaign or be one of `receipts`. */
+export const writeStoryState=<T>(repo:Pick<Repository,'write'|'writeStory'>,branch:string,change:(draft:State)=>T,receipts?:readonly string[]):T=>
+  repo.writeStory?repo.writeStory(branch,change,receipts):repo.write(change)
+export const overviewState=(repo:Pick<Repository,'read'|'readOverview'>)=>repo.readOverview?.()??repo.read()
 export function pathTo(state: State, tip: string) {
   const steps: Revision[] = []
   let id: string | null = tip

@@ -1,0 +1,37 @@
+import {accept,begin,create,finish} from '../packages/chat-engine/src/index.ts'
+import {adoptChronicle,guardOf,type Repository} from '../packages/core/src/index.ts'
+import type {SqlDatabase,SqlRow} from '../packages/database/src/sql.ts'
+import {reduceTurn} from '../packages/world-engine/src/index.ts'
+
+// Synthetic libraries and what is read from them, for the tests and scripts/benchmark-library.mts.
+
+/** Counts reads of the whole library, and the rows handed over by any query. */
+export function countedDatabase(db:SqlDatabase){
+  const reads={full:0,rows:0}
+  const counted=(row:SqlRow)=>{reads.rows++;return row}
+  const database:SqlDatabase={exec:sql=>db.exec(sql),close:()=>db.close(),prepare(sql){
+    const statement=db.prepare(sql),started=()=>{if(/ FROM revisions$/.test(sql))reads.full++}
+    return {run:(...values)=>statement.run(...values),
+      get:(...values)=>{const row=statement.get(...values);return row&&counted(row)},
+      all:(...values)=>{started();return statement.all(...values).map(counted)},
+      *iterate(...values){started();for(const row of statement.iterate(...values))yield counted(row)}}
+  }}
+  return {database,reads}
+}
+
+const words='The lantern swings over the wet stones while the ferry waits for its last passenger. '
+/** `chats` chats named chat-0, chat-1… with `size` messages each. A reply has 85 characters per `lines`, stored twice. */
+export function fillLibrary(repo:Repository,chats:number,size:number,lines=1){
+  repo.write(state=>{
+    for(let chat=0;chat<chats;chat++){
+      const id='chat-'+chat
+      adoptChronicle(state,state.stories[create(state,id,'Synthetic '+chat,chat)]!)
+      for(let i=0;i<size/2;i++){
+        const turn='turn-'+chat+'-'+i
+        begin(state,guardOf(state.branches[id]!),'normal',turn,'owner',i,i+' '+words.repeat(Math.ceil(lines/8)),reduceTurn)
+        finish(state,turn,'owner',i+' '+words.repeat(lines),'stop',false)
+        accept(state,turn,'owner',false,i,reduceTurn)
+      }
+    }
+  })
+}

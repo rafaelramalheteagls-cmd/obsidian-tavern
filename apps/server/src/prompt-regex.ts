@@ -149,7 +149,7 @@ export async function primePromptRegex(sandbox:RegexSandbox,plan:()=>unknown){
 
 /** Whether the preset pinned to this branch has rules that need `primePromptRegex`. */
 export function branchUsesPromptRegex(app:Narrative,branch:string){
-  const {repo}=app,state=repo.read(),story=Object.hasOwn(state.branches,branch)?state.branches[branch]!.story:undefined
+  const {repo}=app,state=app.story(branch),story=Object.hasOwn(state.branches,branch)?state.branches[branch]!.story:undefined
   const configuration=story?state.sessionConfigurations[state.sessions[story]?.configuration??'']:undefined
   const preset=configuration?.preset&&repo.readPresets?.().presetRevisions[configuration.preset.revision]
   return !!preset&&hasPromptRules(withCardRegex(preset,app.allowedCardRegex(configuration).cardRegex))

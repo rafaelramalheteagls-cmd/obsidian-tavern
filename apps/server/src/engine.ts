@@ -1,7 +1,7 @@
 import {randomUUID,utf8} from './web.ts'
 import {engineArchive,engineBind,engineConfirm,engineCreate,enginePlan,engineRestore,engineRevision,engineSave,
   type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,type EnginePreview} from '@tavern/contracts'
-import {bindingMatches,ensure,type Json,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
+import {bindingMatches,ensure,overviewState,type Json,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
 import {inactiveImport,obsidianSourceCategories} from '@tavern/compatibility'
 import {sillyTavernPresetImport,type SillyTavernPresetReceipt} from '@tavern/contracts'
 import {regexSave,regexSimulation,type RegexSimulationResult} from '@tavern/contracts'
@@ -199,7 +199,7 @@ export class EngineManager {
       rules:scriptsOf(revision).length,filtered:!!revision.provenance?.warnings.includes('private-material-filtered'),off:offParts(revision)}
   }
   bindings():EngineBindings{
-    const state=this.repo.read(),presets=this.state()
+    const state=overviewState(this.repo),presets=this.state()
     const label=(binding:EngineBindings['sessions'][number]['binding'])=>{
       const revision=binding&&presets.presetRevisions[binding.revision]
       const name=revision&&(revision.name??presets.presets[revision.preset]?.name)
