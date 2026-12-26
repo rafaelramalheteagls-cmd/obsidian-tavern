@@ -51,14 +51,14 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 
 ## Done recently
 - **Memory:** background summaries (#136), chapters and word search (#138), facts to review (#141), facts in replies (#142) and from older chats (#143). Turned-off summaries stay out of every memory request (#145, #146).
-- **Everyday use:** translate a message with one tap (#139), more room for the chat on phones and the preset editor in Simple mode (#148), changing the model from the chat with an estimated cost (#149), Settings one part at a time (#150). After 0.1.15: a chat list with faces, dates, names and pins, hiding or deleting a single message, versions by swipe or arrow keys, message times and starting another chat like this one.
+- **Everyday use:** translate a message with one tap (#139), more room for the chat on phones and the preset editor in Simple mode (#148), changing the model from the chat with an estimated cost (#149), Settings one part at a time (#150). In 0.1.16: a chat list with faces, dates, names and pins, hiding or deleting a single message, versions by swipe or arrow keys, message times and starting another chat like this one.
 - **Automatic copies:** restoring backups of earlier formats (#151), daily copies on Windows (#152) and on Android (#153).
 - **Chats:** group chats (#114), deleting chats (#118), author's note (#112), message search and chat export (#111).
 - **Library:** backup, restore and deletion of characters, personas, lorebooks and presets (#109); lorebook filters and author's-note positions (#113).
 - **SillyTavern migration:** chat presets with their regex rules and the global ones (#124). Regex rules that change the prompt now run (#127). One lasting permission (#128) covers a preset's display rules, HTML and CSS. Card instructions replace the preset's Main Prompt and Post-History Instructions where allowed, example dialogue is sent in blocks, and regex rules inside a card run once allowed.
 - **First use:** Simple and Advanced modes (#99, #100), connection wizard (#101), starter characters (#102, #107), character from a description (#103), plainer names (#104).
 - **Default preset:** the Obsidian preset comes with the app as the preset of new chats (#130), and its replies show the preset's own cards, as in SillyTavern, once its display is allowed (#133). Chats with a preset drop their oldest turns from the prompt when the context is full, and new connections start with 32,000 tokens of context and 8,192 for the reply.
-- **Platforms:** Android app (#85, #86, #93) with a phone layout (#92); Windows installer (#105). Current version: 0.1.15.
+- **Platforms:** Android app (#85, #86, #93) with a phone layout (#92); Windows installer (#105). Current version: 0.1.16.
 - **Reliability:** replies that were pending when the app closed (#96), long replies with lore and unsent drafts (#95), story panels on slow starts (#115).
 - **Writing with less effort:** quick replies and marks above the message field, a new version of a reply that follows a request, a persona per character, and a scenario for one chat only.
 - **Everyday friction (#169):** unsent text stays with each chat after the app closes; a card that cannot be imported names the part that does not fit; copies that could not leave the app are shown with a retry.
