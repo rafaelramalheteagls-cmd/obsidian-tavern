@@ -197,7 +197,7 @@ export class LorebookStudio {
       ensure(path[0]?.id===state.stories[session.id]?.root&&path.every(item=>item.story===session.id),'stale')
       ensure(path.length<=129,'lore-plan-limit')
       const rows=path.slice(1)
-      const ancestry=rows.map(item=>{
+      const ancestry=rows.filter(item=>!branch.omitted?.[item.id]).map(item=>{
         ensure(item.role==='user'||item.role==='assistant','stale')
         if(item.attempt)ensure(state.attempts[item.attempt]?.status==='accepted','stale')
         // As in generation: an over-long reply keeps its slot but is not searched.
@@ -477,6 +477,11 @@ export class LorebookStudio {
     const books=new Set(characterRevisions.flatMap(id=>this.repo.readLibrary?.().characterRevisions[id]?.lorebooks??[]).map(item=>item.book)
       .filter(id=>library.lorebooks[id]&&!library.lorebooks[id].deleted&&!library.lorebooks[id].archived))
     if(books.size&&config&&config.prior===null)this.pinAndAllow(session,config.id,[...books].slice(0,lorebookBindingLimit).map(id=>this.latest(id)))
+  }
+  /** Starts a chat with the books another one uses. */
+  carry(session:string,pins:LorebookPin[]){
+    const story=this.repo.read()
+    this.pinAndAllow(session,story.sessions[session]!.configuration,pins)
   }
   private latest(id:string):LorebookPin{
     const library=this.repo.readLorebooks(),book=current(library,id)

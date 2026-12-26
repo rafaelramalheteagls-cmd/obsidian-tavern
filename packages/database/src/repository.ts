@@ -83,6 +83,9 @@ function validate(old: State, s: State, importing=false) {
     ensure(b.branch === key && s.revisions[b.head]?.story === b.story && s.revisions[b.fork]?.story === b.story &&
       (!b.source || s.branches[b.source]?.story === b.story), 'invalid-branch')
     ensure(Number.isSafeInteger(b.epoch) && b.epoch >= 0, 'invalid-epoch')
+    if(b.label!==undefined)ensure(typeof b.label==='string'&&!!b.label.trim()&&b.label.length<=120,'invalid-branch')
+    if(b.omitted!==undefined)ensure(Object.entries(b.omitted).every(([id,how])=>(how==='hidden'||how==='removed')&&
+      Object.hasOwn(s.revisions,id)&&s.revisions[id]!.story===b.story&&s.revisions[id]!.parent!==null)&&b.omitted[b.head]!=='removed','invalid-branch')
     if (prev && encode(b) !== encode(prev)) {
       ensure(prev.story === b.story && b.epoch === prev.epoch + 1, 'invalid-epoch')
       ensure(s.jobs[key + ':' + b.epoch]?.source === b.head, 'missing-job')

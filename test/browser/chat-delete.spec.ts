@@ -31,6 +31,7 @@ test('deletes chats from the list and from campaigns after a confirmation · '+l
     await expect(page.locator('footer textarea')).toBeVisible()
     const list=page.locator('.chronicleNav nav'),row=(title:string)=>list.locator('.chatRow').filter({hasText:title})
     const remove=(title:string)=>list.getByRole('button',{name:t('Delete chat','Excluir conversa')+' '+title})
+    const options=(title:string)=>list.getByRole('button',{name:t('Options of','Opções de')+' '+title,exact:true}).click()
     await openWorkspaceNavigation(page)
     await row('Quiet library').getByRole('button').first().click()
     await expect(page.locator('.tavernHeader h1')).toHaveText('Quiet library')
@@ -39,6 +40,7 @@ test('deletes chats from the list and from campaigns after a confirmation · '+l
     // Backing out changes nothing. The question says what goes: a chat takes its branches along.
     await openWorkspaceNavigation(page)
     await expect(row('Old harbor')).toHaveCount(2)
+    await options('Old harbor')
     await expect(remove('Old harbor')).toHaveCount(1)
     if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-chat-list.png'})
     await remove('Old harbor').click()
@@ -48,6 +50,7 @@ test('deletes chats from the list and from campaigns after a confirmation · '+l
 
     // Another chat: the one on screen and its draft stay.
     accept=true
+    await options('Old harbor')
     await remove('Old harbor').click()
     await expect(row('Old harbor')).toHaveCount(0)
     await expect(page.locator('.tavernHeader h1')).toHaveText('Quiet library')
@@ -55,6 +58,7 @@ test('deletes chats from the list and from campaigns after a confirmation · '+l
 
     // The chat on screen: the app opens the next one, without its draft.
     await openWorkspaceNavigation(page)
+    await options('Quiet library')
     await remove('Quiet library').click()
     await expect(page.locator('.tavernHeader h1')).toHaveText('Last lantern')
     await expect(page.locator('footer textarea')).toHaveValue('')

@@ -132,7 +132,7 @@ export class LocalDisplay {
         try{
           ensure(current(),'stale')
           const result=await runDisplay({profile:'synthetic-display-v2',definitions,input:source.text,
-            placement:source.role==='user'?1:2,depth:path.length-index-1,operation:'display',signal:abort,current},this.sandbox)
+            placement:source.role==='user'?1:2,depth:path.slice(index+1).filter(row=>state.branches[branch]?.omitted?.[row.id]!=='removed').length,operation:'display',signal:abort,current},this.sandbox)
           ensure(current(),'stale')
           return result.status==='ok'&&result.text!==source.text?{status:'ok',text:result.text}:{status:'original'}
         }finally{this.running.delete(check)}

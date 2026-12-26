@@ -61,7 +61,7 @@ for(const op of ['rollback','edit','select','branch switch'] as const)test('does
       await dialog.getByRole('button',{name:'Close',exact:true}).click()
       await openWorkspaceNavigation(page)
       await page.getByRole('button',{name:/^Race Quay · /}).click()
-      await expect(page.getByText('Mira is at the station.',{exact:true})).toBeVisible()
+      await expect(page.locator('.feed').getByText('Mira is at the station.',{exact:true})).toBeVisible()
       release()
       await page.getByRole('button',{name:'Inspect prompt',exact:true}).click()
       await dialog.getByText('Automatic Memory — Shadow Mode',{exact:true}).click()

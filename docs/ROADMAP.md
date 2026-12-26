@@ -51,7 +51,7 @@ Known limitations: renderer timing sensitivity in browser tests; hybrid message 
 
 ## Done recently
 - **Memory:** background summaries (#136), chapters and word search (#138), facts to review (#141), facts in replies (#142) and from older chats (#143). Turned-off summaries stay out of every memory request (#145, #146).
-- **Everyday use:** translate a message with one tap (#139), more room for the chat on phones and the preset editor in Simple mode (#148), changing the model from the chat with an estimated cost (#149), Settings one part at a time (#150).
+- **Everyday use:** translate a message with one tap (#139), more room for the chat on phones and the preset editor in Simple mode (#148), changing the model from the chat with an estimated cost (#149), Settings one part at a time (#150). After 0.1.15: a chat list with faces, dates, names and pins, hiding or deleting a single message, versions by swipe or arrow keys, message times and starting another chat like this one.
 - **Automatic copies:** restoring backups of earlier formats (#151), daily copies on Windows (#152) and on Android (#153).
 - **Chats:** group chats (#114), deleting chats (#118), author's note (#112), message search and chat export (#111).
 - **Library:** backup, restore and deletion of characters, personas, lorebooks and presets (#109); lorebook filters and author's-note positions (#113).

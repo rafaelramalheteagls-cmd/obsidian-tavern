@@ -50,6 +50,8 @@ type Request={
   readonly automaticMemory?:AutomaticMemoryInput&{readonly after:number}
   /** Group chats: who writes the next reply. It closes the history, before a continued reply. */
   readonly groupNudge?:string
+  /** The owner left messages out of this history. */
+  readonly historyGaps?:true
   /** What the host already found while projecting the context, such as a prompt rule it could not run. */
   readonly problems?:readonly BoundDiagnostic[]
   /** The continued reply as the model reads it, when prompt rules change it. `prefix` stays the accepted text. */
@@ -242,7 +244,7 @@ export function compileBound(request:Request):BoundResult {
   }
   const messages:Message[]=[]
   const units:BudgetUnit[]=[]
-  const historyUnits=historyBudgetUnits(history,request.historyIds??[],request.budgetConfig?.longCampaign,request.groupNudge!==undefined)
+  const historyUnits=historyBudgetUnits(history,request.historyIds??[],request.budgetConfig?.longCampaign,request.groupNudge!==undefined,request.historyGaps)
   // Runtime lore keeps its own budget identity wherever it is placed: an entry before or after the examples
   // is cut, and counted, as lore, never as example dialogue.
   const loreIds=new Set(request.runtimeLore?.values()??[])

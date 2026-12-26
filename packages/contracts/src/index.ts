@@ -51,7 +51,7 @@ export const createChat = z.strictObject({key:id,title:z.string().trim().min(1).
 /** The longest saved message, and so the longest an edit can be. Drafts are shorter. */
 export const messageTextLimit=32_000
 export const action = z.strictObject({
-  key:id, guard, op:z.enum(['select','fork','rollback','edit','repair-nexus']), target:id, text:z.string().max(messageTextLimit).default('')
+  key:id, guard, op:z.enum(['select','fork','rollback','edit','repair-nexus','hide','unhide','remove','restore']), target:id, text:z.string().max(messageTextLimit).default('')
 })
 export const start = z.strictObject({
   key:z.uuid(), guard, mode:z.enum(['normal','alternative','regenerate','continue','impersonate']),
@@ -68,11 +68,17 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   authorNote?:AuthorNote
   group?:GroupView
   guard:z.infer<typeof guard>; coins:number
-  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;panelEligible?:true;
+  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};at?:number;displayEligible?:true;panelEligible?:true;
+    /** Stays in the chat, but the AI does not get it. */
+    hidden?:true
+    /** A summary that the AI gets tells what this message says. */
+    summarized?:true
     /** Edited by the owner or imported: `omp` only says how to draw it, the model did not report it. */
     adopted?:true;omp?:OmpContract;
     repair?:{automatic:boolean;originalText:string}}[]
   alternatives:string[]
+  /** Messages the owner took out of this branch. */
+  removed?:number
   candidate?:{attempt:string;text:string;partial:boolean;profile:string;speaker?:string;omp?:OmpContract}
   ompContinue?:OmpContinuation
   repairNexus?:'continuity-wrappers'|'missing-nexus'
@@ -81,7 +87,14 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   presetStatus?:{hasDisplayRules?:boolean;name:string;strategy:'native'|'compatibility';available:boolean}
   model?:ModelSession|null
 }
-export type ChatItem = {branch:string; session:string; title:string; branchName:string; created:number}
+export type ChatItem = {branch:string; session:string; title:string; branchName:string; created:number
+  /** Time and beginning of the last message, or of the greeting. */
+  at:number;preview:string;avatar:string|null;pinned?:true
+  /** Has a character, so another chat can start the same way. */
+  again?:true}
+/** The main branch stands for the chat. */
+export const chatLabel=z.strictObject({branch:id,title:z.string().trim().min(1).max(120).optional(),pinned:z.boolean().optional()})
+export const sessionAgain=z.strictObject({session:id,key:id})
 export type Inspection = {
   runtimeLore?:{
     consent:string;pins:{book:string;revision:string}[];budget:number;used:number
@@ -234,6 +247,7 @@ export const workspacePreferences=z.strictObject({
   // Simple hides advanced tools (Inspector, presets, parameters, Engine, lorebook rules); nothing is removed.
   // Absent means Advanced, so existing owners keep what they had; a fresh install starts Simple.
   interfaceMode:z.enum(['simple','advanced']).optional(),
+  messageTimes:z.boolean().optional(),
   exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),
   narrativeFont:z.enum(narrativeFonts).default('serif'),narrativeSize:z.enum(narrativeSizes).default('default'),
   narrativeSpacing:z.enum(narrativeSpacing).default('default'),showAvatars:z.boolean().default(true),showCampaignCovers:z.boolean().default(true),

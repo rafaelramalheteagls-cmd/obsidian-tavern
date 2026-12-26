@@ -1,4 +1,4 @@
-import {ensure,fallback,summaryTextLimit,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
+import {ensure,fallback,omittedIds,type Line,summaryTextLimit,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
 import type {AutomaticMemoryStatus,MemoryFactSearch,MemorySummaryView} from '@tavern/contracts'
 import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,coveringSummaries,factsAt,factsRequest,factSteps,hiddenSources,originalParts,joinLater,sameFacts,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
@@ -51,6 +51,10 @@ type Search={owner:string;left:number;failed?:true
   /** First messages of passages whose answer could not be used. The rest goes on without them. */
   skipped:Set<string>}
 type Connected=ReturnType<typeof auxiliaryConnection>
+/** Stands for a message the owner keeps from the AI, so that the others keep their places. */
+const leftOut='[…]'
+/** Messages whose facts nobody reads: under a summary that is off, or left out by the owner. */
+const withheld=(summaries:readonly RangeSummary[],history:readonly Line[])=>new Set([...hiddenSources(summaries),...omittedIds(history)])
 const jobKey=({sources,parts}:Job)=>[sources[0],sources.length,...parts??[]].join()
 /** The most one request may take, with its reply. */
 const requestSpace=({space,profile}:Connected)=>Math.min(space,(profile.inputCeiling??Infinity)+minimumOutput)
@@ -107,7 +111,7 @@ export class MemoryWriter{
   }
   /** Compares what the messages cost in the prompt with their lines in a summary request. */
   private scale(branch:string,cost:number,counter:TokenEstimator=fallback){
-    const {history,story}=this.app.view(branch)
+    const {sent:history,story}=this.app.view(branch)
     const covered=coveringSummaries(this.app.repo.read(),story,history).reduce((sum,row)=>sum+row.sources.length,0)
     // The newest message is the reply, which that prompt did not have.
     const lines=this.lines(history).slice(covered,-1).reduce((sum,line)=>sum+lineCost(line,counter),0)
@@ -195,11 +199,11 @@ export class MemoryWriter{
   }
   /** What a branch lacks, with each passage small enough for one request. Messages the owner keeps from the AI are not read. */
   private factWork(branch:string,connection:Connected,split=true){
-    const state=this.app.repo.read(),{configuration,history,story}=this.app.view(branch)
+    const state=this.app.repo.read(),{configuration,sent:history,story}=this.app.view(branch)
     ensure(configuration?.automaticMemory&&connection.maxOutput>=factsOutput,'unavailable')
     const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
-    const hidden=hiddenSources(summaries)
-    const work=factSteps(state,story,history,covered,hidden)
+    const hidden=withheld(summaries,history)
+    const work=factSteps(state,story,history,covered,hiddenSources(summaries))
     if(!work.length||!split)return {state,story,history,summaries,hidden,steps:work}
     const lines=this.lines(history),costs=lines.map(line=>lineCost(line,connection.counter)),sizes=lines.map(lineSize)
     const chunk=Math.min(requestTokens,Math.floor(requestSpace(connection)/2))
@@ -314,7 +318,7 @@ export class MemoryWriter{
   close(){this.cancel();this.pressures.clear();this.searches.clear()}
 
   status(branch:string,owner:string):AutomaticMemoryStatus{
-    const {configuration,history,story}=this.app.view(branch),enabled=configuration?.automaticMemory??null
+    const {configuration,sent:history,story}=this.app.view(branch),enabled=configuration?.automaticMemory??null
     const summaries=enabled?coveringSummaries(this.app.repo.read(),story,history):[]
     const pressure=this.pressures.get(branch)
     let available=false,offer:AutomaticMemoryStatus['offer']=null
@@ -333,7 +337,7 @@ export class MemoryWriter{
   /** The summaries this branch uses, also while memory is off. */
   list(branch:string):MemorySummaryView[]{
     let from=1
-    const {history,story}=this.app.view(branch),state=this.app.repo.read()
+    const {sent:history,story}=this.app.view(branch),state=this.app.repo.read()
     return coveringSummaries(state,story,history).map(row=>{
       let at=from
       const parts=chapterParts(state,row).map(part=>({from:at,to:(at+=part.sources.length)-1,text:part.text}))
@@ -345,7 +349,7 @@ export class MemoryWriter{
   /** Writes a summary again from its messages, or a chapter from its summaries, as the owner asked. The text goes back for review; nothing is saved. */
   async redo(owner:string,branch:string,id:string,signal:AbortSignal):Promise<{text:string}>{
     ensure(!this.replying(),'session-busy')
-    const connection=auxiliaryConnection(this.auxiliary),state=this.app.repo.read(),{configuration,history,story}=this.app.view(branch)
+    const connection=auxiliaryConnection(this.auxiliary),state=this.app.repo.read(),{configuration,sent:history,story}=this.app.view(branch)
     const summaries=coveringSummaries(state,story,history),index=summaries.findIndex(row=>row.id===id),old=summaries[index]
     ensure(old&&configuration?.automaticMemory,'stale')
     const from=summaries.slice(0,index).reduce((sum,row)=>sum+row.sources.length,0)
@@ -371,7 +375,7 @@ export class MemoryWriter{
     return connection
   }
   private due(branch:string,{owner,room,scale}:Pressure):Due{
-    const connection=this.permitted(owner),state=this.app.repo.read(),{configuration,history,story}=this.app.view(branch)
+    const connection=this.permitted(owner),state=this.app.repo.read(),{configuration,sent:history,story}=this.app.view(branch)
     const lines=this.lines(history)
     // The reply needs room too, and so does what the memory already says.
     const space=requestSpace(connection)
@@ -382,7 +386,7 @@ export class MemoryWriter{
     return {connection,ranges,waiting,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
         ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),
-          factsAt(state,story,history.slice(0,next.from)),factsAt(state,story,history.slice(0,next.from),hiddenSources(summaries)))}}
+          factsAt(state,story,history.slice(0,next.from)),factsAt(state,story,history.slice(0,next.from),withheld(summaries,history)))}}
   }
   /** Asks for the facts too where the connection has room for them. Of `facts` the AI gets only those `all` has: the rest is hidden. */
   private request(connection:Connected,lines:StoryLine[],earlier:string[],facts:StoryFact[],all:StoryFact[]):Pick<Job,'messages'|'facts'>{
@@ -410,9 +414,9 @@ export class MemoryWriter{
     return {parts:parts.map(row=>row.summary.id),cost:parts.reduce((sum,row)=>sum+row.cost,0),
       sources:parts.flatMap(row=>row.summary.sources),messages:chapterRequest(fits?originals:texts,connection.systemRole)}
   }
-  private lines(history:Revision[]):StoryLine[]{
+  private lines(history:Line[]):StoryLine[]{
     const names=historicalSpeakers(this.app.repo,this.app.repo.read(),history)
-    return history.map((row,index)=>({name:names[index]!.speaker?.name??(row.role==='user'?'User':'Character'),text:row.text}))
+    return history.map((row,index)=>({name:names[index]!.speaker?.name??(row.role==='user'?'User':'Character'),text:row.omitted?leftOut:row.text}))
   }
   /** What the memory already says: the newest summaries that fit, without those the owner keeps from the AI. */
   private earlier(summaries:readonly RangeSummary[],connection:Connected){
@@ -456,7 +460,7 @@ export class MemoryWriter{
     return read.facts?{...read,facts:sameFacts(facts.all,read.facts,facts.hidden)}:read
   }
   private async reviewed(branch:string,owner:string,connection:Connected,last:string,summary:string,facts:StoryFact[],signal:AbortSignal){
-    const {history}=this.app.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1])),position=(source:string)=>places.get(source)??0
+    const {sent:history}=this.app.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1])),position=(source:string)=>places.get(source)??0
     const known=selectFacts(facts,summary,rows=>connection.counter.output(rows)<=requestSpace(connection)/3,20_000)
     const {text,finish}=await this.reply(owner,connection,reviewRequest(known,summary,position,connection.systemRole),signal)
     ensure(finish==='stop','unusable-review')
@@ -483,7 +487,7 @@ export class MemoryWriter{
       return
     }
     const current=()=>{
-      const {history,story}=this.app.view(branch)
+      const {sent:history,story}=this.app.view(branch)
       return coveringSummaries(this.app.repo.read(),story,history).map(row=>row.id)
     }
     if(job.parts){

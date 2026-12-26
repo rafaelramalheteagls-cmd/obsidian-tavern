@@ -234,7 +234,7 @@ test('OBS-002.1.1 probe: generation survives Studio navigation, administrative b
     await page.goBack()
     await expect(page.locator('.shell')).toHaveAttribute('data-mode', 'tavern')
     await expect(button('Stop')).toBeHidden()
-    await expect(page.getByText('Mira lifts the copper lamp and signals the far pier. before the fog closes in.')).toBeVisible()
+    await expect(page.locator('.feed').getByText('Mira lifts the copper lamp and signals the far pier. before the fog closes in.')).toBeVisible()
     expect(calls.length, 'response delivered exactly once, no retries or duplicate calls').toBe(1)
     expect(errors).toEqual([])
 

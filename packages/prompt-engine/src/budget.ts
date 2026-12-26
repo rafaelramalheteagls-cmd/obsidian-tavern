@@ -193,7 +193,9 @@ function allocate(messages:readonly Message[],units:readonly BudgetUnit[],counte
     }}
 }
 
-export function historyBudgetUnits(messages:readonly Message[],ids:readonly string[],longCampaign?:true,groupChat=false):BudgetUnit[]{
+export function historyBudgetUnits(messages:readonly Message[],ids:readonly string[],longCampaign?:true,groupChat=false,
+  /** The owner left messages out, so turns without a question or an answer are ordinary and may go too. */
+  gaps=false):BudgetUnit[]{
   if(longCampaign){
     const units:BudgetUnit[]=messages.map((_,index)=>({id:ids[index]??'history/'+index,category:'history'}))
     // Only an unambiguous, complete user/assistant pair may be pruned. Keep orphaned
@@ -203,7 +205,7 @@ export function historyBudgetUnits(messages:readonly Message[],ids:readonly stri
       if(start<0)return
       const group=units[start]!.id
       // In a group several characters answer the same message.
-      const complete=(groupChat?end>=start+2:end===start+2)&&messages[start+1]?.role==='assistant'
+      const complete=gaps||(groupChat?end>=start+2:end===start+2)&&messages[start+1]?.role==='assistant'
       for(let index=start;index<end;index++){
         const unit=units[index]!
         unit.group=group
@@ -211,7 +213,7 @@ export function historyBudgetUnits(messages:readonly Message[],ids:readonly stri
         if(index===messages.length-1&&messages[index]?.role==='user')unit.locked=true
       }
     }
-    for(let index=0;index<messages.length;index++)if(messages[index]!.role==='user'){endTurn(index);start=index}
+    for(let index=0;index<messages.length;index++)if(messages[index]!.role==='user'||gaps&&start<0&&!ids[index]?.startsWith('opening/')){endTurn(index);start=index}
     endTurn(messages.length)
     return units
   }

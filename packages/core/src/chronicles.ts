@@ -13,6 +13,8 @@ export type Campaign={
 }
 export type Session={
   id:string;campaign:string;title:string;configuration:string;provider:string|null;lastOpened:number
+  /** The owner keeps this chat at the top of the list. */
+  pinned?:true
 }
 export type Opening={kind:'original'|'empty'}|{kind:'first'|'alternate';text:string;index:number}
 export type SessionConfiguration={

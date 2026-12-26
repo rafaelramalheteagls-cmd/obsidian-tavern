@@ -82,13 +82,13 @@ export function loreIdentity(repo:Partial<Pick<Repository,'readLibrary'|'readPer
 const notePlace=(note:AuthorNote|undefined)=>!note?{depth:4,role:'system' as const}:note.enabled?{depth:note.depth,role:note.role}:null
 
 export function loreSources(repo:Repository,state:State,config:SessionConfiguration|undefined,story:string,
-  history:Revision[],excluded=false):LoreSources{
+  history:(Revision&{omitted?:true})[],excluded=false):LoreSources{
   if(!config?.loreConsent||excluded)return {}
   const pins=config.lorebooks
   ensure(config.session===story&&pins?.length&&repo.readLorebooks,'invalid-lorebook-binding')
   // Every supported rule reads the last 0..128 messages, independently of placement.
   let omittedOmp=false,processingLimited=false,searchLimited=false
-  const ancestry=history.slice(-128).map((row):LoreScanLine=>{
+  const ancestry=history.filter(row=>!row.omitted).slice(-128).map((row):LoreScanLine=>{
     ensure(row.story===story&&(row.role==='assistant'||row.role==='user'),'stale')
     if(row.attempt)ensure(state.attempts[row.attempt]?.status==='accepted','stale')
     // Plain replies can run to 32,000 characters, past the per-line search bound. Like long OMP prose, such a

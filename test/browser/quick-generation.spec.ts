@@ -165,8 +165,8 @@ async function connect(page:Page,connected=true){
 }
 async function accepted(page:Page){
   await expect(button(page,'Stop')).toHaveCount(0)
-  await expect(page.getByText(replyText,{exact:true})).toHaveCount(1)
-  await expect(page.getByText(replyText,{exact:true})).toBeVisible()
+  await expect(page.locator('.feed').getByText(replyText,{exact:true})).toHaveCount(1)
+  await expect(page.locator('.feed').getByText(replyText,{exact:true})).toBeVisible()
 }
 async function shot(page:Page,name:string){
   const width=page.viewportSize()!.width
