@@ -25,8 +25,8 @@ export function characters(data:CharacterLibrary,label:(kind:CharacterLibrary['c
   }))
 }
 export function personas(data:PersonaLibrary):SearchRow[]{
-  return data.personas.map(({id,name,revision,number,archived,tags,avatar,description})=>({
-    kind:'persona',id,name,revision,number,archived,avatar,description,labels:tags
+  return data.personas.map(({id,name,revision,number,archived,tags,avatar,description,label})=>({
+    kind:'persona',id,name,revision,number,archived,avatar,description,labels:label?[label,...tags]:tags
   }))
 }
 export function presets(items:EngineLibraryItem[]):SearchRow[]{

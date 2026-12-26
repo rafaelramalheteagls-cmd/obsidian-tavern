@@ -5,9 +5,19 @@ import {characterRecordLimit,cardTicket,characterFields,characterTags,confirmCar
 import {sha256Hex,ensure,type CardSource} from '@tavern/core'
 import type {CharacterAssets} from './character-assets.ts'
 import type {CharacterLibraryService} from './characters.ts'
+import {CardFieldError} from './http-errors.ts'
 import {embeddedLore,type EmbeddedLore,type LorebookStudio} from './lorebooks.ts'
 
 const lifetime=5*60*1000
+type Problem={path:PropertyKey[];code:string;maximum?:unknown}
+/** The checked value, or an error that names the part of the card that does not fit. */
+function readable<T>(result:{success:true;data:T}|{success:false;error:{issues:readonly Problem[]}},source:unknown,part?:string):T{
+  if(result.success)return result.data
+  const {path,code,maximum}=result.error.issues[0]!
+  const value=path.reduce<unknown>((found,key)=>(found as Record<PropertyKey,unknown>|null|undefined)?.[key],source)
+  const length=typeof value==='string'?value.trim().length:Array.isArray(value)?value.length:undefined
+  throw new CardFieldError({name:part??String(path[0]??''),...(code==='too_big'&&length!==undefined?{length,limit:Number(maximum)}:{})})
+}
 type StagedImport={preview:CardImportPreview;expires:number;fields:CharacterFields;tags:string[];source:CardSource;image?:Uint8Array;lore?:EmbeddedLore}
 type StagedExport={preview:CardExportPreview;expires:number;body:Uint8Array;type:string}
 export class CardTransfer {
@@ -35,8 +45,8 @@ export class CardTransfer {
     this.imports.delete(owner)
     const inflate=this.inflate??(this.inflateAsync?await prefetchInflate(input,this.inflateAsync):undefined)
     const decoded=decodeCard(input,fallback,inflate)
-    const fields=characterFields.parse(decoded.fields)
-    const tags=[...new Map(characterTags.parse(decoded.tags).map(tag=>[tag.toLowerCase(),tag])).values()]
+    const fields=readable(characterFields.safeParse(decoded.fields),decoded.fields)
+    const tags=[...new Map(readable(characterTags.safeParse(decoded.tags),decoded.tags,'tags').map(tag=>[tag.toLowerCase(),tag])).values()]
     const digest=sha256Hex(input)
     const warnings=[...decoded.warnings,'imported-behavior-inactive']
     if((['name','creator','characterVersion'] as const).some(key=>fields[key]!==decoded.fields[key])||

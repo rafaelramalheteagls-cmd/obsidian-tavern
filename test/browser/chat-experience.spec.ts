@@ -107,9 +107,6 @@ const menu=(page:Page)=>latest(page).getByRole('button',{name:/^(More message ac
 const feed=(page:Page)=>page.locator('.feed')
 async function choose(page:Page,title:string){
   await openWorkspaceNavigation(page)
-  // Moving to another conversation with an unsent draft asks first.
-  if(await input(page).count()&&await input(page).inputValue())
-    page.once('dialog',dialog=>{expect(dialog.message()).toBe('Discard the unsent draft and switch conversations?');void dialog.accept()})
   await button(page,title).click()
   await expect(page.locator('header h1')).toHaveText(title)
 }
@@ -347,6 +344,8 @@ test('styles attested OMP prose and preserves structured values, raw mode and lo
   await page.keyboard.press('Enter')
   await expect(menu(page)).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(button(page,'Ouvir')).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(button(page,'Resposta bruta')).toBeFocused()
   expect((await button(page,'Resposta bruta').boundingBox())?.height).toBeGreaterThanOrEqual(44)
   await shot(page,'09-actions-mobile-pt')
@@ -385,10 +384,12 @@ async function applyTheme(page:Page,name:string){
   await control(page,'Apply profile').click()
   await expect(studio(page)).toContainText('Profile applied.')
 }
+/** Everything the page saves, except the unsent text of the message field. */
 function observeWrites(page:Page){
   const writes:string[]=[]
   page.on('request',request=>{
-    if(request.method()!=='GET')writes.push(new URL(request.url()).pathname)
+    const path=new URL(request.url()).pathname
+    if(request.method()!=='GET'&&path!=='/api/drafts')writes.push(path)
   })
   return writes
 }
@@ -820,7 +821,7 @@ test('local spelling scopes protected names by locale and tab and invalidates un
   await input(page).fill(draft.replace('lantren','lantern'))
   await expect(button(page,'Undo spelling')).toHaveCount(0)
   await page.reload()
-  await expect(input(page)).toHaveValue('')
+  await expect(input(page)).toHaveValue(draft.replace('lantren','lantern'))
   await input(page).fill(draft)
   await assistant(page).click()
   await expect(modal.locator('summary')).toContainText('0/100')
@@ -1132,7 +1133,7 @@ test('chat keeps text after worker failure and withdraws on another tab’s bran
   await expect(latest(page)).toContainText(source)
 })
 
-test('the unsent draft survives reopening the same conversation and a declined switch',async({page,f})=>{
+test('each conversation keeps its own unsent draft',async({page,f})=>{
   void f
   await choose(page,'Lantern Dispatch')
   const draft='Half a thought about the tide.'
@@ -1147,13 +1148,23 @@ test('the unsent draft survives reopening the same conversation and a declined s
   await expect(input(page)).toHaveValue(draft)
   expect(asked).toBe(0)
   page.off('dialog',count)
-  // Declining the switch stays in place with the draft.
-  page.once('dialog',dialog=>{expect(dialog.message()).toBe('Discard the unsent draft and switch conversations?');void dialog.dismiss()})
-  await openWorkspaceNavigation(page)
-  await button(page,'Copper Log').click()
-  await expect(page.locator('header h1')).toHaveText('Lantern Dispatch')
-  await expect(input(page)).toHaveValue(draft)
-  // Accepting switches and clears it.
+  // Another conversation has its own text, and asks nothing either.
+  page.on('dialog',count)
   await choose(page,'Copper Log')
   await expect(input(page)).toHaveValue('')
+  await input(page).fill('Another tide.')
+  await choose(page,'Lantern Dispatch')
+  await expect(input(page)).toHaveValue(draft)
+  await page.reload()
+  await expect(input(page)).toHaveValue(draft)
+  await choose(page,'Copper Log')
+  await expect(input(page)).toHaveValue('Another tide.')
+  // Once sent, it is gone for good.
+  await input(page).press('Enter')
+  await expect(messages(page).filter({hasText:'Another tide.'})).toHaveCount(1)
+  await expect(input(page)).toBeEnabled()
+  await page.reload()
+  await expect(messages(page).filter({hasText:'Another tide.'})).toHaveCount(1)
+  await expect(input(page)).toHaveValue('')
+  expect(asked).toBe(0)
 })

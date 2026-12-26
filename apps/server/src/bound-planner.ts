@@ -10,16 +10,16 @@ import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
 import {promptRegex,type PromptRegex} from './prompt-regex.ts'
 import {withCardRegex} from './card-regex.ts'
-import {projectNote} from './author-note.ts'
+import {projectGuidance,projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 
 /** How many of the oldest messages the summaries stand for. They always start at the beginning. */
 const coveredMessages=(context:Pick<Inputs,'automaticMemory'>)=>
   context.automaticMemory?.reduce((sum,row)=>sum+row.sources.length,0)??0
 
-/** The history to send: without the messages that summaries stand for, unless there was no room for any summary. */
-export const uncovered=<T>(context:Pick<Inputs,'automaticMemory'>,history:T[],summary?:AutomaticMemoryInput)=>
-  !summary||summary.reason==='budget'?history:history.slice(coveredMessages(context))
+/** The history to send: without the messages the owner left out and those that summaries stand for, unless there was no room for any summary. */
+export const uncovered=<T extends {omitted?:true}>(context:Pick<Inputs,'automaticMemory'>,history:T[],summary?:AutomaticMemoryInput)=>
+  (!summary||summary.reason==='budget'?history:history.slice(coveredMessages(context))).filter(row=>!row.omitted)
 
 export type PlanSettings={
   readonly contextLimit:number;readonly output:number;readonly estimator:TokenEstimator
@@ -75,10 +75,13 @@ function regexContext(original:Inputs):{context:Inputs;projectedPrefix?:string;r
   if(!regex)return {context:original}
   const place=(role:Message['role'])=>role==='user'?1:2
   const plain=history.map(line=>line.said?.text??line.text)
-  const sent=plain.map((text,index)=>regex.apply(text,place(history[index]!.role),history.length-index-1))
+  // Messages the owner left out do not count.
+  const depths=new Map(history.filter(line=>!line.omitted).reverse().map((line,index)=>[line,index]))
+  const sent=plain.map((text,index)=>depths.has(history[index]!)?regex.apply(text,place(history[index]!.role),depths.get(history[index]!)!):text)
   const projectedPrefix=prefix?regex.apply(prefix,2,-1):prefix
   // Lorebook keys are searched in the text the model will read. Structured replies keep their own reviewed projection.
-  const lines=prefix?[...plain,prefix]:plain,shown=prefix?[...sent,projectedPrefix]:sent
+  const present=(texts:string[])=>texts.filter((_text,index)=>!history[index]!.omitted)
+  const lines=prefix?[...present(plain),prefix]:present(plain),shown=prefix?[...present(sent),projectedPrefix]:present(sent)
   const ancestry=loreInput?.ancestry.map((line,index,all)=>{
     const at=lines.length-all.length+index
     if(typeof line!=='string'||line!==lines[at])return line
@@ -149,11 +152,11 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
     worldInfoAfter:world('after-character',[],true),dialogueExamples:exampleText===null?oversized:source(examples,!fields&&!examples.length),
     chatHistory:greeting===null?{state:'message-limit' as const,messages:accepted}:source(accepted)
   }
-  const note=projectNote(context,names)
+  const note=projectNote(context,names),guidance=projectGuidance(context,names)
   const problems=regex?.diagnostics()
   const main=narrative(fields?.systemPrompt),jailbreak=narrative(fields?.postHistoryInstructions)
   const cardPrompts={...(main===undefined?{}:{main}),...(jailbreak===undefined?{}:{jailbreak})}
-  const result=compileBound({...(problems?.length?{problems}:{}),...(projectedPrefix===undefined?{}:{projectedPrefix}),...(context.group?{groupNudge:context.group.nudge}:{}),...(note?{authorNote:note}:{}),runtimeLore:ids,exampleGroups,cardPrompts,...(runtimeDepth.length?{runtimeDepth}:{}),
+  const result=compileBound({...(problems?.length?{problems}:{}),...(projectedPrefix===undefined?{}:{projectedPrefix}),...(context.group?{groupNudge:context.group.nudge}:{}),...(history.some(line=>line.omitted)?{historyGaps:true}:{}),...(note?{authorNote:note}:{}),...(guidance?{guidance:{depth:0,message:guidance}}:{}),runtimeLore:ids,exampleGroups,cardPrompts,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
       {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{...names,
     persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,

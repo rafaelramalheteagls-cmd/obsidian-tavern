@@ -15,6 +15,8 @@ export type Persona={
   /** Deleted by the owner, hidden everywhere, and stored only because a chat still uses a revision. */
   deleted?:true
   tags:string[]
+  /** A second name that tells personas apart in lists. Prompts never carry it. Empty when the owner cleared an imported one. */
+  label?:string
   connectedCharacters?:string[]
 }
 export type PersonaRevision={
@@ -36,6 +38,15 @@ export type PersonaState={
 export interface PersonaRepository {
   readPersonas():PersonaState
   writePersonas<T>(change:(state:PersonaState)=>T):T
+}
+export const personaLabelLimit=100
+/** The second name of a persona: the owner's, or else the title it had in SillyTavern. */
+export function personaLabel(state:Pick<PersonaState,'personaRevisions'>,persona:Persona):string|undefined{
+  if(persona.label!==undefined)return persona.label||undefined
+  let first=state.personaRevisions[persona.revision]
+  while(first?.prior)first=state.personaRevisions[first.prior]
+  const title=(first?.imported?.descriptor as {title?:unknown}|null|undefined)?.title
+  return typeof title==='string'?title.replace(/\s+/g,' ').trim().slice(0,personaLabelLimit).trim()||undefined:undefined
 }
 export const emptyPersonas=():PersonaState=>({personas:{},personaRevisions:{},personaDefaults:{}})
 

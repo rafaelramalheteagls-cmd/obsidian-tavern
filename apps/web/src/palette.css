@@ -9,7 +9,7 @@
   color:inherit!important;background-color:transparent!important;border-color:var(--edge)!important;
   scrollbar-color:var(--edge) transparent
 }
-.shell[data-toned=true] :is(aside,main>header,.panel,dialog:not(.inkStudio),.settingsSections,.tavernToolStrip,.composer,.composerRow,
+.shell[data-toned=true] :is(aside,main>header,.panel,dialog:not(.inkStudio),.settingsSections,.settingsList,.tavernToolStrip,.composer,.composerRow,
   .characterCard,.campaignCard,.personaCard,.modelPanel,.presetCard,.ompWorld,.ompNexus,.ompObject,.ompUnparsed,.ompDiagnostics,
   .messageActionPanel,.candidate,.quickPanel,.inspectorTabs,.modalBody,.finderBody,.inspectSearch,.editor>[role=status],.modePill,.studioPanel){
   background:var(--surface)!important;color:var(--ink-foreground)!important
@@ -17,6 +17,8 @@
 .shell[data-toned=true] :is(input:not([type=checkbox],[type=radio]),textarea,select,option,pre,code,.finderField,.previewNarrative,.ledger,.block,.feed):not(.inkStudio *){
   background:var(--ink-background)!important;color:var(--ink-foreground)!important
 }
+/* The message box is one surface; the field has no box of its own. */
+.shell[data-toned=true] .composer textarea:not(.inkStudio *){background:none!important}
 .shell[data-toned=true] :is(button,a,summary,select,input,textarea):focus-visible{outline:2px solid var(--gold)}
 .shell[data-toned=true] :is(.brand,.ompFields dt,summary,.finderMeta,.settingsSections button,.messageHeader button):not(.inkStudio *){
   color:var(--gold)!important
@@ -25,7 +27,7 @@
   color:var(--muted)!important
 }
 .shell[data-toned=true] :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
-.shell[data-toned=true] :is(.avatar,.finderIcon,button[aria-current],a[aria-current],button[aria-pressed=true],.outline,
+.shell[data-toned=true] :is(.avatar,.newChatFace,.finderIcon,button[aria-current],a[aria-current],button[aria-pressed=true],.outline,
   button:hover:not(:disabled),a:hover):not(.inkStudio *){
   color:var(--gold)!important;background:var(--tint)!important
 }

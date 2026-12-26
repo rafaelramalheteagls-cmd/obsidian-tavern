@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
-import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact} from '@tavern/core'
+import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact} from '@tavern/core'
 import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
 type Table = keyof State
@@ -54,6 +54,7 @@ function validate(old: State, s: State, importing=false) {
     if(!old.sessionConfigurations[id]&&config.loreSettings!==undefined)
       ensure(validLoreSettings(config.loreSettings),'invalid-lorebook-binding')
     if(!old.sessionConfigurations[id]&&config.authorNote!==undefined)ensure(validAuthorNote(config.authorNote),'invalid-author-note')
+    if(!old.sessionConfigurations[id]&&config.scenario!==undefined)ensure(validChatScenario(config.scenario),'invalid-text')
     if(!old.sessionConfigurations[id]&&config.automaticMemory!==undefined)ensure(typeof config.automaticMemory==='boolean','invalid-automatic-memory')
     if(!old.sessionConfigurations[id]&&config.group!==undefined)ensure(config.characterRevision&&validGroup(config.group),'invalid-group')
     if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){
@@ -83,6 +84,9 @@ function validate(old: State, s: State, importing=false) {
     ensure(b.branch === key && s.revisions[b.head]?.story === b.story && s.revisions[b.fork]?.story === b.story &&
       (!b.source || s.branches[b.source]?.story === b.story), 'invalid-branch')
     ensure(Number.isSafeInteger(b.epoch) && b.epoch >= 0, 'invalid-epoch')
+    if(b.label!==undefined)ensure(typeof b.label==='string'&&!!b.label.trim()&&b.label.length<=120,'invalid-branch')
+    if(b.omitted!==undefined)ensure(Object.entries(b.omitted).every(([id,how])=>(how==='hidden'||how==='removed')&&
+      Object.hasOwn(s.revisions,id)&&s.revisions[id]!.story===b.story&&s.revisions[id]!.parent!==null)&&b.omitted[b.head]!=='removed','invalid-branch')
     if (prev && encode(b) !== encode(prev)) {
       ensure(prev.story === b.story && b.epoch === prev.epoch + 1, 'invalid-epoch')
       ensure(s.jobs[key + ':' + b.epoch]?.source === b.head, 'missing-job')
@@ -93,6 +97,8 @@ function validate(old: State, s: State, importing=false) {
     ensure(id === a.id && b && s.revisions[a.base]?.story === b.story && s.revisions[a.head]?.story === b.story, 'invalid-attempt')
     if(a.configuration)ensure(s.sessionConfigurations[a.configuration]?.session===b.story,'invalid-attempt-configuration')
     const prior = old.attempts[id]
+    if(a.guidance!==undefined)ensure(typeof a.guidance==='string'&&!!a.guidance&&a.guidance.length<=1000&&a.mode==='regenerate'&&
+      (!prior||prior.guidance===a.guidance),'invalid-attempt')
     if(a.speaker!==undefined)ensure(typeof a.speaker==='string'&&(!prior||prior.speaker===a.speaker)&&
       s.sessionConfigurations[a.configuration??'']?.group,'invalid-attempt-configuration')
     if(a.modelPlan)ensure(a.configuration===a.modelPlan.configuration&&/^[a-f0-9]{64}$/.test(a.modelPlan.digest)&&

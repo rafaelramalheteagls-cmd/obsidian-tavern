@@ -14,3 +14,83 @@ dialog.newChat{width:min(560px,94vw)}
 .newChat .end{flex-wrap:wrap;margin-top:14px}
 .newChat .end .outline{padding:10px 17px}
 .newChatIntro:focus{outline:none}
+.newChatList button[aria-pressed="true"]{border-color:#9f7459;background:#2d2424}
+.personaChoices .newChatFace{grid-row:span 2}
+.personaSearch{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--edge);border-radius:12px;background:#191a20;color:inherit}
+.composerRow .personaButton{flex:none;min-width:44px;padding:4px;display:grid;place-items:center}
+.personaButton .newChatFace{width:30px;height:30px;font-size:14px}
+.personaButton .newChatFace svg{width:17px;height:17px}
+.personaLabel{color:var(--gold);font-size:13px;overflow-wrap:anywhere}
+strong>.personaLabel{display:block;font-weight:400}
+.modalBody .editNote{margin:14px 0 18px}
+.spaceNotice{align-items:flex-start}
+.spaceNotice>div{display:grid;gap:8px;min-width:0}
+.spaceNotice p{margin:0}
+.notice.spaceNotice .primary{color:#17151a;padding:11px 14px;min-height:44px}
+.notice.spaceNotice .outline{color:inherit;padding:11px 14px;min-height:44px}
+.spaceNotice .libraryActions{justify-content:flex-start;margin:0}
+/* The card of a character, opened from its picture. */
+button.avatar{position:relative;padding:0;cursor:pointer;font:inherit;font-weight:600}
+button.avatar:after{content:"";position:absolute;inset:-6px}
+button.avatar:hover{border-color:var(--gold)}
+.scene h2 .sceneName{padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.scene h2 .sceneName:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.sheetPhoto{display:block;width:auto;max-width:100%;max-height:min(38vh,340px);margin:12px auto;border-radius:14px;object-fit:contain}
+.sheetEmpty{display:grid;place-items:center;width:96px;height:96px;background:#332a29;color:var(--gold)}
+.sheetEmpty svg{width:40px;height:40px}
+.sheetMeta{color:var(--muted);text-align:center;font-size:14px;overflow-wrap:anywhere}
+.sheetNewer{margin:12px 0;padding:12px;border:1px solid var(--edge);border-radius:12px}
+.sheetNewer p{margin:0 0 10px}
+.sheetNewer button{padding:10px 17px}
+.sheetParts details{border-top:1px solid var(--edge)}
+.sheetParts summary{min-height:44px;padding:11px 0;color:var(--gold);cursor:pointer}
+.sheetParts p{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+dialog.characterSheet{padding:0;overflow:hidden}
+.characterSheet .modalBody{display:flex;flex-direction:column;max-height:calc(85dvh - 2px);box-sizing:border-box;padding:22px 20px 16px}
+.characterSheet .modalBody>h2{flex:none;margin:0 0 6px;overflow-wrap:anywhere}
+.sheetScroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.characterSheet .end{flex:none}
+.newChatList .newChatGreetings{display:block;width:auto;min-height:44px;margin:2px 0 4px 56px;padding:8px 11px;border-color:transparent;background:none;color:var(--gold);font-size:13px}
+.greetingList{max-height:min(60vh,560px)}
+.greetingList li{padding:12px;border:1px solid var(--edge);border-radius:12px;background:#191a20}
+.greetingList p{margin:0 0 10px;max-height:9.6em;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;scrollbar-width:thin}
+.greetingList button{display:block;min-height:44px;text-align:center;color:var(--gold)}
+.personaLink{display:grid;gap:4px;margin:4px 0 12px}
+.personaLink .fieldToggle{min-height:44px;overflow-wrap:anywhere}
+.personaLink small{color:var(--muted)}
+/* Marks and saved texts above the message field. */
+.writingBar{display:flex;gap:6px;margin-bottom:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.writingBar button{flex:none;display:flex;align-items:center;gap:6px;max-width:230px;min-height:34px;padding:5px 11px;border:1px solid var(--edge);border-radius:17px;background:#191a20;color:var(--muted);font-size:13px;white-space:nowrap}
+.writingBar button:hover:not(:disabled),.writingBar button:focus-visible{border-color:var(--gold);color:#f3e6da}
+.writingBar .quickReply{color:#ded6de}
+.writingBar svg{width:14px;height:14px;flex:none}
+.guideText{width:100%;min-height:92px;padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:#191a20;resize:vertical}
+.guideIdeas{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.guideIdeas button{min-height:36px;padding:6px 12px;border:1px solid var(--edge);border-radius:18px;background:#191a20;font-size:13px;text-align:left}
+.quickReplyList{list-style:none;margin:12px 0;padding:2px;display:grid;gap:12px;max-height:min(52vh,480px);overflow-y:auto;scrollbar-width:thin}
+.quickReplyList li{display:grid;gap:8px;padding:12px;border:1px solid var(--edge);border-radius:12px;background:#191a20}
+.quickReplyList label:not(.fieldToggle){display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.quickReplyList :is(input:not([type=checkbox]),textarea){width:100%;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--edge);border-radius:9px;background:#14151a;color:#e9e5e1;resize:vertical}
+.quickReplyActions{display:flex;flex-wrap:wrap;gap:8px}
+.quickReplyActions button{min-height:40px;padding:8px 13px;font-size:13px}
+@media(max-width:760px){
+  .writingBar button,.guideIdeas button,.quickReplyActions button{min-height:44px}
+  .writingBar{margin-bottom:4px}
+  /* Without saved texts, the marks only take space while something is being written. */
+  .writingBar[data-idle]:not(:focus-within){display:none}
+}
+/* With the keyboard of a phone open, the request and its button fit together. */
+@media(max-height:560px){
+  .guideReply .modalBody{padding-block:14px}
+  .guideReply .modalBody>h2{font-size:20px;margin:0 0 8px}
+  .guideReply .modalBody>p{display:none}
+  .guideReply .guideText{height:76px;min-height:76px}
+  .guideReply .guideIdeas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .guideReply .guideIdeas button{flex:none}
+  .guideReply .end{margin-top:8px}
+}
+.scenarioText{min-height:150px;max-height:38dvh}
+.scenarioBack,.scenarioChange{min-height:44px;padding:10px 14px}
+.scenarioBack{margin-top:10px}
+.scenarioChange{margin:0 0 12px}
+@media(max-height:560px){.guideReply .scenarioText{height:104px;min-height:104px}}

@@ -204,7 +204,7 @@ test('owner chat, local swipes, interrupted recovery, revocation and bilingual e
     await expect(page.getByRole('status')).toContainText('Concluído')
     await shot(23)
     await page.reload()
-    await expect(page.getByText(/keeper at the mill/)).toBeVisible()
+    await expect(page.locator('.feed').getByText(/keeper at the mill/)).toBeVisible()
     const summary=page.getByRole('region',{name:'Status da autorização ao vivo'})
     await expect(summary).toContainText('5 solicitações restantes')
     await expect(summary).toContainText('Expira')

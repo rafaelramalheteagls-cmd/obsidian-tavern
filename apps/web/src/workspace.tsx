@@ -1,6 +1,10 @@
 import {lazy,Suspense,useRef,useState,type ReactNode} from 'react'
 import {applyProfile,builtins,initialLibrary,type AppearanceChange} from './appearance.ts'
+import {ChatLook} from './ChatLook.tsx'
 import {BackupPanel} from './BackupPanel.tsx'
+import {phoneApp} from './platform.ts'
+import {alertsOn,chime} from './reply-alert.ts'
+import {VoiceSettings} from './read-aloud.tsx'
 import {Icon} from './icons.tsx'
 import {narrativeFonts,narrativeSizes,narrativeSpacing,workspaceDefaults as defaults,workspaceLayoutDefaults as layoutDefaults,workspacePreferences,type WorkspacePreferences as Preferences,type WritingDictionary,type Locale} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -36,7 +40,7 @@ export function ShellSwitch({mode,onTavern,onStudio,t,generating,disabled}:{
 const widthSteps={left:[216,248,280,312],right:[232,264,296,328]} as const
 type Side=keyof typeof widthSteps
 const AppearanceStudio=lazy(()=>import('./AppearanceStudio.tsx'))
-type PreferenceUpdate=<K extends keyof Preferences>(key:K,value:Preferences[K])=>void
+export type PreferenceUpdate=<K extends keyof Preferences>(key:K,value:Preferences[K])=>void
 const storageKey='tavern.workspace.v1'
 function withoutDictionary({writingDictionary,...prefs}:Preferences){return prefs}
 function readPreferences():Preferences {
@@ -124,7 +128,7 @@ export function useWorkspacePreferences(){
     return enqueue({writingDictionary:{...saved,[locale]:words}},true)
   }
   function reset(section:'appearance'|'workspace'){
-    if(section==='appearance')void commit(applyProfile(current.current.appearance??initialLibrary,'classic'))
+    if(section==='appearance')void enqueue({...applyProfile(current.current.appearance??initialLibrary,'classic'),...(current.current.messageStyle?{messageStyle:'lines' as const}:{})},true)
     else void enqueue(layoutDefaults)
   }
   return {prefs,update,load,reset,commit,status,saveDictionary}
@@ -217,6 +221,14 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       </fieldset>
       <p>{t('Switching only shows or hides tools. Nothing is deleted or turned off.',
         'Trocar só mostra ou esconde ferramentas. Nada é apagado nem desativado.')}</p>
+      <h3>{t('When a reply is ready','Quando a resposta fica pronta')}</h3>
+      <label className="fieldToggle"><input type="checkbox" checked={alertsOn(prefs.replyAlert)} onChange={event=>update('replyAlert',event.target.checked)}/>
+        {phoneApp()?t('Notify me while I use another app','Avisar enquanto uso outro aplicativo'):t('Play a sound while I use another window','Tocar um som enquanto uso outra janela')}</label>
+      <p>{phoneApp()?t('The notification says only that the reply is ready or failed, never what it says. If it does not appear, allow notifications for Obsidian Tavern in the Android settings.',
+        'A notificação diz só que a resposta ficou pronta ou falhou, nunca o que ela diz. Se não aparecer, permita as notificações do Obsidian Tavern nas configurações do Android.'):
+        t('There is no sound while this window is in use. A failed reply has a lower sound.','Não há som enquanto esta janela está em uso. Uma resposta que falha tem um som mais grave.')}</p>
+      {!phoneApp()&&<button type="button" className="outline" onClick={()=>chime()}>{t('Hear the sound','Ouvir o som')}</button>}
+      <VoiceSettings settings={prefs.speech} update={update} shown={section==='interface'} t={t}/>
     </section>
     <section id="settings-appearance" hidden={section!=='appearance'} tabIndex={-1} className="panel personalSetting">
       <h3>{t('Appearance','Aparência')}</h3>
@@ -246,7 +258,10 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       <div className="toggles">
         <label><input type="checkbox" checked={prefs.showAvatars} onChange={event=>update('showAvatars',event.target.checked)}/>{t('Show narrative and library avatars','Mostrar avatares na narrativa e nas bibliotecas')}</label>
         <label><input type="checkbox" checked={prefs.showCampaignCovers} onChange={event=>update('showCampaignCovers',event.target.checked)}/>{t('Show campaign covers','Mostrar capas de campanhas')}</label>
+        <label><input type="checkbox" checked={prefs.writingBar!==false} onChange={event=>update('writingBar',event.target.checked)}/>{t('Show writing shortcuts and quick replies above the message field','Mostrar atalhos de escrita e respostas rápidas acima do campo de mensagem')}</label>
+        <label><input type="checkbox" checked={!!prefs.messageTimes} onChange={event=>update('messageTimes',event.target.checked)}/>{t('Show the time of each message','Mostrar a hora de cada mensagem')}</label>
       </div>
+      <ChatLook prefs={prefs} update={update} t={t}/>
       <section className="appearancePreview" aria-labelledby="appearance-preview-title">
         <h4 id="appearance-preview-title">{t('Live preview','Prévia em tempo real')}</h4>
         <div className="previewNarrative">

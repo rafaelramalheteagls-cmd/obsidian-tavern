@@ -61,16 +61,16 @@ test('T07 T08 paired local desktop, streaming, persistence, edit, branch and can
   await button(page,'Stop').click()
   await expect(page.getByRole('status')).toContainText('Stopped')
   await page.reload()
-  await expect(page.getByText('Cancel this turn')).toBeVisible()
+  await expect(page.locator('.feed').getByText('Cancel this turn')).toBeVisible()
   await expect(page.locator('.row .assistant')).toHaveCount(1)
   await page.getByRole('button',{name:'Edit',exact:true}).last().click()
   await page.getByRole('dialog').getByRole('textbox').fill('Edited locally')
   await button(page,'Save edit').click()
-  await expect(page.getByText('Edited locally')).toBeVisible()
+  await expect(page.locator('.feed').getByText('Edited locally')).toBeVisible()
   await button(page,'More message actions').first().click()
   await page.getByRole('button',{name:'Branch here'}).first().click()
   await expect(page.locator('nav [aria-current]')).toContainText('Branch')
-  await expect(page.getByText('Edited locally')).toHaveCount(0)
+  await expect(page.locator('.feed').getByText('Edited locally')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 test('T08 narrow layout, PT-BR, Unicode, keyboard and inert HTML',async({page})=>{
@@ -215,7 +215,7 @@ test('workspace routes, resize, focus and mobile drawers preserve an accepted ch
   }
   await input.fill('What does the blue lantern mean?')
   await button(page,'Send').click()
-  const answer=page.getByText(/One flash for the ferry/)
+  const answer=page.locator('.feed').getByText(/One flash for the ferry/)
   await expect(answer).toBeVisible()
   await expect(button(page,'Stop')).toHaveCount(0)
   // The workspace-resize sidebars moved to Studio mode under the Phase 3.10.1 shell.

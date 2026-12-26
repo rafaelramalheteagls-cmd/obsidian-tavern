@@ -85,6 +85,9 @@ test('the Android app offers only online services, since the phone refuses plain
   await launch(context,page,true)
   const dialog=page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'})
   await expect(dialog.getByRole('button',{name:/Connect an AI.*Use an online service with an API key\.$/})).toBeVisible()
+  // The phone cannot open the SillyTavern folder; it can import a card.
+  await expect(dialog.getByRole('button',{name:/SillyTavern data/})).toHaveCount(0)
+  await expect(dialog.getByRole('button',{name:/^⇪?\s*Bring a character/})).toBeVisible()
   await dialog.getByRole('button',{name:/Connect an AI/}).click()
   const providers=page.getByRole('dialog',{name:'Choose your AI'})
   await expect(providers.getByRole('button',{name:/OpenRouter.*Good first choice/})).toBeVisible()
@@ -95,6 +98,19 @@ test('the Android app offers only online services, since the phone refuses plain
   const choices=await page.getByRole('combobox',{name:'Provider'}).locator('option').evaluateAll(items=>items.map(item=>(item as HTMLOptionElement).value))
   expect(choices).toContain('openrouter')
   expect(choices).not.toContain('ollama')
+})
+
+test('on the phone the guide opens the import of a card',async({context,page})=>{
+  await context.addInitScript(()=>{
+    const mark=()=>{const root=document.documentElement;if(root)root.dataset.platform='android';return !!root}
+    if(!mark())new MutationObserver((_,watch)=>{if(mark())watch.disconnect()}).observe(document,{childList:true})
+  })
+  await launch(context,page,true)
+  await page.getByRole('dialog',{name:'Welcome to Obsidian Tavern'}).getByRole('button',{name:/Bring a character/}).click()
+  await expect(page.getByLabel('Select card file')).toBeVisible()
+  await page.getByRole('button',{name:'Back to library'}).click()
+  await expect(page.getByRole('button',{name:'Import card'})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Import from SillyTavern'})).toHaveCount(0)
 })
 
 test('a fresh install starts Simple; Advanced in Settings brings every tool back, and existing installs stay Advanced',async({context,page})=>{

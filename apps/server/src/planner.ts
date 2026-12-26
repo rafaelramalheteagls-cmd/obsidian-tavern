@@ -3,9 +3,9 @@ import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,t
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
 import {factsForReply,findPassages} from '@tavern/memory-engine'
-import { automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import { automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,requestMessageUnits,type AutomaticMemoryInput,allocateBudget,guidanceId,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,uncovered,modelArtifact,type PlanSettings} from './bound-planner.ts'
-import {projectNote} from './author-note.ts'
+import {projectGuidance,projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
@@ -45,7 +45,7 @@ function withFacts(context:Context,summary:AutomaticMemoryInput,space:number,est
 /** Passages of the messages that summaries stand for, found by the words of the newest message. The owner's `never` holds for them too. */
 function withPassages(context:Context,summary:AutomaticMemoryInput,space:number,estimator:TokenEstimator):AutomaticMemoryInput{
   if(summary.reason!=='included')return summary
-  const newest=context.history.findLast(row=>row.role==='user')
+  const newest=context.history.findLast(row=>row.role==='user'&&!row.omitted)
   let at=0
   const old=context.automaticMemory!.flatMap(row=>{
     const start=at
@@ -116,13 +116,20 @@ export function plan(context:Context, contextLimit=8192,output=512,estimator=fal
   return original.dispatchEligible?original:result
 }
 
+/** Plans a prompt. The app's own trimming keeps the two latest exchanges, or only the last one when both do not fit. */
 function planWith(context:Context,contextLimit:number,output:number,estimator:TokenEstimator,settings?:PlanSettings,summary?:AutomaticMemoryInput) {
+  const result=planKeeping(context,contextLimit,output,estimator,settings,summary)
+  const trim=context.configuration?.model?.longCampaign,ledger='ledger' in result?result.ledger:undefined
+  if(!trim?.auto||trim.protect<2||!ledger?.historyTurns||!['context-overflow','input-ceiling-overflow'].includes(ledger.assessment?.blocker??''))return result
+  return planKeeping(context,contextLimit,output,estimator,settings,summary,1)
+}
+function planKeeping(context:Context,contextLimit:number,output:number,estimator:TokenEstimator,settings?:PlanSettings,summary?:AutomaticMemoryInput,protect?:number) {
   const longCampaign=context.configuration?.model?.longCampaign
   // The app's own default gives way to any policy that already says what to leave out.
   const ownPolicy=longCampaign?.auto&&settings?.budgetConfig&&settings.budgetConfig.policy.kind!=='strict'&&settings.effective?.sources.budget!=='session'
   if(longCampaign&&!ownPolicy&&!settings?.previewBudgetOverride){
     const base=settings??{contextLimit,output,estimator,generation:{}}
-    settings={...base,budgetConfig:{...(base.budgetConfig??strictBudget),policy:{kind:'history-priority',protect:longCampaign.protect,priorities:[]},longCampaign:true}}
+    settings={...base,budgetConfig:{...(base.budgetConfig??strictBudget),policy:{kind:'history-priority',protect:protect??longCampaign.protect,priorities:[]},longCampaign:true}}
   }
   if(context.configuration?.preset)return boundPlan(context,settings??{contextLimit,output,estimator,generation:{}},summary)
   const history=uncovered(context,context.history,summary)
@@ -206,6 +213,8 @@ function planWith(context:Context,contextLimit:number,output:number,estimator:To
   const note=projectNote(context,names)
   if(note)modules.push({id:authorNoteId,template:'',narrative:note.message.content,role:note.message.role,
     place:'depth',depth:note.depth,required:true,component:'note'})
+  const guidance=projectGuidance(context,names)
+  if(guidance)modules.push({id:guidanceId,template:'',narrative:guidance.content,role:guidance.role,place:'depth',depth:0,required:true,component:'guidance'})
   for (const entry of lore) {
     values.lore = entry.text
     modules.push({id:'lore/'+entry.id,template:'{{lore}}',role:'system',place:'before',priority:40,enabled:entry.reason==='included'})
@@ -239,12 +248,12 @@ function planWith(context:Context,contextLimit:number,output:number,estimator:To
     ...(settings?.maxOutput===undefined?{}:{maxOutput:settings.maxOutput})})
   if(actual){
     const historyUnits=historyBudgetUnits(history.map(row=>({role:row.role,content:row.text})),history.map(row=>'turn/'+row.id),
-      actual.budgetConfig?.longCampaign,!!context.group)
+      actual.budgetConfig?.longCampaign,!!context.group,context.history.some(row=>row.omitted))
     const rows=new Map(historyUnits.map(row=>[row.id,row]))
     const units:BudgetUnit[]=result.trace.filter(row=>row.position!==null).sort((a,b)=>a.position!-b.position!).map(row=>{
       const id=row.id
       if(id==='locked-prefix')return {id,category:'history',locked:true}
-      if(id===authorNoteId)return {id,category:'modules'}
+      if(id===authorNoteId||id===guidanceId)return {id,category:'modules'}
       if(id==='identity')return {id,category:'character'}
       if(id==='world'||id===manualMemoryId||id===automaticMemoryId||id===factsId||id===passagesId||id.startsWith('memory/'))return {id,category:'state'}
       if(id.startsWith('lore/'))return {id,category:'lorebook',optional:'lorebook'}

@@ -9,6 +9,7 @@ import {modelDefaults} from '@tavern/contracts'
 import {FakeGateway} from '@tavern/provider-gateway'
 import {Narrative} from './src/index.ts'
 import {ChronicleService,summarizeSession} from './src/chronicles.ts'
+import {chatView} from './src/chat-view.ts'
 import {CharacterLibraryService} from './src/characters.ts'
 import {PersonaService} from './src/personas.ts'
 import {generate} from './src/generation.ts'
@@ -275,4 +276,49 @@ test('v3 migration wraps old stories in sessions without changing branches, atte
       expect(migrated.view(story).persona).toBeUndefined()
     }finally{repo.close()}
   }
+})
+
+test('the persona of a chat changes from the next message on',()=>{
+  const repo=new SqliteRepository(join(root(),'stories.sqlite'),undefined,true)
+  try{
+    const app=new Narrative(repo,Date.now),service=new ChronicleService(app,()=>false,()=>false),people=new PersonaService(repo,()=>false)
+    const fields=(name:string)=>({name,avatar:null,description:name+' keeps the harbor.',background:'',appearance:'',personality:'',privateNotes:''})
+    const save=(name:string)=>people.save({fields:fields(name),tags:[]})
+    const ana=save('Ana'),bia=save('Bia'),branch=app.createSession('owner',{key:'quay',title:'Quay',presetFree:true})
+    const config=()=>app.view(branch).configuration!,session=config().session
+    const choose=(persona:string|null,expectedConfiguration=config().id)=>service.savePersona({session,expectedConfiguration,persona})
+    const say=(key:string)=>{
+      const command={key,guard:app.view(branch).guard,mode:'normal' as const,text:'Hello.',configuration:config().id}
+      const settings=gatewaySettings(new FakeGateway())
+      const prepared=prepareGeneration(app,'owner',command,settings)
+      const attempt=app.execute('owner',{...prepared.command})
+      app.cancel('owner',attempt)
+      return JSON.stringify(prepared.inspection.messages)
+    }
+    choose(ana.persona.id)
+    expect(config().persona).toEqual({revision:ana.revision.id,source:'session'})
+    expect(say('10000000-0000-4000-8000-000000000001')).toContain('Ana keeps the harbor.')
+    const before=config().id
+    choose(bia.persona.id)
+    expect(chatView(app,repo,branch,'owner')).toMatchObject({persona:{id:bia.persona.id,name:'Bia'},history:[{speaker:{name:'Ana'}}]})
+    expect(()=>choose(ana.persona.id,before)).toThrow('stale')
+
+    // The same choice again changes nothing, and an edited persona brings its latest revision.
+    const same=config().id
+    expect(choose(bia.persona.id)).toEqual({configuration:same})
+    const edited=people.save({id:bia.persona.id,expectedRevision:bia.persona.revision,fields:{...fields('Bia'),description:'Bia left the harbor.'},tags:[]})
+    expect(config().persona?.revision).toBe(bia.revision.id)
+    choose(bia.persona.id)
+    expect(config().persona?.revision).toBe(edited.revision.id)
+
+    choose(null)
+    expect(config()).toMatchObject({persona:null,explicitNoPersona:true})
+    choose(ana.persona.id)
+    expect(config().explicitNoPersona).toBeUndefined()
+    people.act({id:bia.persona.id,action:'archive'})
+    expect(()=>choose(bia.persona.id)).toThrow('archived-persona')
+    expect(()=>choose(randomUUID())).toThrow('unknown-persona')
+    repo.write(state=>{state.campaigns[state.sessions[session]!.campaign]!.archived=true})
+    expect(()=>choose(null)).toThrow('campaign-archived')
+  }finally{repo.close()}
 })

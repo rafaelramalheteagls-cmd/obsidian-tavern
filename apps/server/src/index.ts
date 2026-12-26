@@ -1,26 +1,27 @@
 import {loreSources} from './runtime-lore.ts'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
-import { sha256Hex,withHistoryTrim,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
+import { sha256Hex,withHistoryTrim,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import type {Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
 import type {MemoryFactView} from '@tavern/contracts'
 import { chooseFact, coveringSummaries, factRows, hiddenSources, publishEvidence, publishFacts, publishSummary, reviewFacts, retrieve, reviseSummary } from '@tavern/memory-engine'
+import {cardInChat} from './author-note.ts'
 import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
 import {resolveManualMemory} from '@tavern/core'
 
 /** One line of a scene. In a group, `text` starts with the speaker's name and `said` keeps the two apart. */
-export type SceneLine=Revision & {said?:{name:string;text:string}}
+export type SceneLine=Line & {said?:{name:string;text:string}}
 export type Command = { key:string } & (
-  | { op:'create'; title:string; characterRevision?:string;group?:GroupMember[]; persona?:PersonaBinding|null;presetFree?:true|undefined;
+  | { op:'create'; title:string; characterRevision?:string;opening?:Opening;group?:GroupMember[]; persona?:PersonaBinding|null;presetFree?:true|undefined;
       workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string;explicitNoPersona?:true} }
-  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
+  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;guidance?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'accept'|'acceptPartial'|'discard'; attempt:string }
   | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'editPartial'; attempt:string; text:string }
-  | { op:'fork'|'rollback'|'select'|'repair-nexus'; guard:Guard; target:string }
+  | { op:'fork'|'rollback'|'select'|'repair-nexus'|'hide'|'unhide'|'remove'|'restore'; guard:Guard; target:string }
   | { op:'edit'; guard:Guard; target:string; text:string }
   | { op:'import'; guard:Guard; turns:chat.ImportTurn[] }
 )
@@ -30,7 +31,8 @@ export class Narrative {
   constructor(readonly repo:Repository, private clock:()=>number, private retainPartials=false,private autoRepair=()=>false,
     /** Which cards the owner allows to run their own regex rules. Nothing is allowed until the host says so. */
     readonly cardPermissions:{hasCard(key:string):boolean}={hasCard:()=>false}) {}
-  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
+  now(){return this.clock()}
+  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;opening?:Opening;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
     const stored=receipt&&state.stories[receipt.result]
@@ -92,6 +94,7 @@ export class Narrative {
           adoptChronicle(s,story)
         }
         const config=s.sessionConfigurations[story.id]!
+        if(c.opening)config.opening=c.opening
         if(c.group)config.group=this.groupMembers(c.group)
         const defaults=s.campaigns[unfiledCampaign]
         const campaign=s.campaigns[s.sessions[story.id]!.campaign]
@@ -118,6 +121,10 @@ export class Narrative {
           ensure(c.mode==='continue'&&configuration?.preset?.strategy==='native'&&original?.role==='assistant'&&source?.status==='accepted'&&contract&&
             missingNexusPlan(original.text,contract),'repair-unavailable')
           s.attempts[id]!.completeTrackers=true
+        }
+        if(c.guidance){
+          ensure(c.mode==='regenerate','invalid-request')
+          s.attempts[id]!.guidance=c.guidance
         }
         if(c.profile) s.attempts[id]!.profile=c.profile
         if(c.compilation)s.attempts[id]!.compilation=c.compilation
@@ -178,6 +185,9 @@ export class Narrative {
       }
       case 'fork': this.writable(s,c.guard.branch);return chat.fork(s,c.guard,c.target,id,'Branch').branch
       case 'rollback': this.writable(s,c.guard.branch);return chat.rollback(s,c.guard,c.target,id)
+      case 'hide': case 'unhide': this.writable(s,c.guard.branch);return chat.hide(s,c.guard,c.target,c.op==='hide')
+      case 'remove': this.writable(s,c.guard.branch);return chat.remove(s,c.guard,c.target,id)
+      case 'restore': this.writable(s,c.guard.branch);return chat.restoreRemoved(s,c.guard)
     }
   }
   private presentationReducer(attempt?:import('@tavern/core').Attempt):chat.Reduce {
@@ -212,7 +222,7 @@ export class Narrative {
     const manualMemory=resolveManualMemory(s,configuration,attempt.branch,input.base,input.mode,attempt.completeTrackers)
     const scan=attempt.mode==='continue'&&attempt.target?[...input.history,s.revisions[attempt.target]!]:input.history
     const runtime=loreSources(this.repo,s,configuration,story.id,scan,attempt.mode==='impersonate'||attempt.completeTrackers)
-    return {...input,history:scene.history,...(scene.group?{group:scene.group}:{}),...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
+    return {...input,history:scene.history,...(attempt.guidance?{guidance:attempt.guidance}:{}),...(scene.group?{group:scene.group}:{}),...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
       ...(manualMemory?{manualMemory}:{}),...(attempt.manualMemoryPlan?{manualMemoryPlan:attempt.manualMemoryPlan}:{}),
       configuration,story:story.id,operation:attempt.mode,compilation:attempt.compilation,preset:this.presetFor(configuration),...this.allowedCardRegex(configuration), character:this.characterForStory(story.id,s,configuration),
       persona:this.personaForStory(configuration?configuration.persona:story.persona), resumed:!!attempt.resumedFrom, guard:guardOf(attempt), coins:s.snapshots[input.base]!.coins,
@@ -253,8 +263,8 @@ export class Narrative {
   }
   /** The facts of this branch and what the owner decided about them, also while memory is off. */
   facts(branch:string):MemoryFactView[]{
-    const {history,story}=this.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1]))
-    return factRows(this.repo.read(),story,history).map(({fact:{id,kind,title,text,knows,source,unsure},seen,owner,pinned,ended,proposal})=>({
+    const {sent:history,story}=this.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1]))
+    return factRows(this.repo.read(),story,history,new Set(omittedIds(history))).map(({fact:{id,kind,title,text,knows,source,unsure},seen,owner,pinned,ended,proposal})=>({
       id,seen,kind,title,text,knows,source,message:places.get(source)!,unsure:!!unsure,owner,pinned,ended,
       proposal:!proposal?null:proposal==='ended'?proposal:{text:proposal.text,knows:proposal.knows}}))
   }
@@ -266,10 +276,10 @@ export class Narrative {
     })
   }
   /** The summaries that stand for the oldest messages of this history, and the facts beside them. Drafting for the user and tracker repairs do without. */
-  summaries(state:State,configuration:SessionConfiguration|undefined,history:readonly Pick<Revision,'id'|'role'>[],mode:Mode='normal',repair=false){
+  summaries(state:State,configuration:SessionConfiguration|undefined,history:readonly Pick<Line,'id'|'role'|'omitted'>[],mode:Mode='normal',repair=false){
     const automaticMemory=configuration?.automaticMemory&&mode!=='impersonate'&&!repair?
       coveringSummaries(state,configuration.session,history):[]
-    return automaticMemory.length?{automaticMemory,facts:factRows(state,configuration!.session,history,hiddenSources(automaticMemory))}:{}
+    return automaticMemory.length?{automaticMemory,facts:factRows(state,configuration!.session,history,new Set([...hiddenSources(automaticMemory),...omittedIds(history)]))}:{}
   }
   allowedCardRegex(configuration?:SessionConfiguration){
     const card=cardRegex(this.repo,configuration)
@@ -291,13 +301,14 @@ export class Narrative {
     return members.map(({revision,muted})=>({revision,...(muted?{muted}:{})}))
   }
   /** What a member of a group sees: its own card as the character, and a history that names who said what. */
-  scene(state:State,configuration:SessionConfiguration|undefined,history:Revision[],speaker?:string):
+  scene(state:State,configuration:SessionConfiguration|undefined,history:Line[],speaker?:string):
     {configuration:SessionConfiguration|undefined;history:SceneLine[];group?:{opener?:CharacterRevision;nudge:string}}{
     const cards=configuration?.group&&speaker?this.repo.readLibrary?.().characterRevisions:undefined
     if(!configuration?.group||!speaker||!cards?.[speaker])return {configuration,history}
     const opener=configuration.characterRevision?cards[configuration.characterRevision]:undefined
     return {configuration:{...configuration,characterRevision:speaker},
       history:history.map(line=>{
+        if(line.omitted)return line
         const revision=line.role==='assistant'?chat.speakerOf(state,line):null
         const name=revision?cards[revision]?.fields.name:undefined
         return name?{...line,text:chat.namedLine(name,line.text,requestMessageUnits),said:{name,text:line.text}}:line
@@ -305,9 +316,9 @@ export class Narrative {
       group:{...(opener?{opener}:{}),nudge:chat.groupNudge(configuration.group.flatMap(member=>cards[member.revision]?.fields.name??[]),cards[speaker]!.fields.name)}}
   }
   /** The same for a prompt that is only previewed, as whoever speaks next. */
-  nextScene(v:Pick<ReturnType<Narrative['view']>,'configuration'|'history'|'guard'|'story'>){
+  nextScene(v:Pick<ReturnType<Narrative['view']>,'configuration'|'sent'|'guard'|'story'>){
     const state=this.repo.read(),group=v.configuration?.group
-    const scene=this.scene(state,v.configuration,v.history,group&&chat.nextMember(state,v.guard.head,group,this.characterOf()))
+    const scene=this.scene(state,v.configuration,v.sent,group&&chat.nextMember(state,v.guard.head,group,this.characterOf()))
     return {...scene,character:this.characterForStory(v.story,state,scene.configuration)}
   }
   private spoken(state:State,attempt:Attempt,text:string){
@@ -321,7 +332,7 @@ export class Narrative {
   }
   characterForStory(story:string,state?:State,configuration?:SessionConfiguration){
     const revision=configuration?configuration.characterRevision:(state??this.repo.read()).stories[story]?.characterRevision
-    return revision?this.repo.readLibrary?.().characterRevisions[revision]:undefined
+    return cardInChat(revision?this.repo.readLibrary?.().characterRevisions[revision]:undefined,configuration)
   }
   private personaForStory(binding:PersonaBinding|null|undefined){
     if(binding===undefined||binding===null)return binding
@@ -340,6 +351,8 @@ export class Narrative {
     const session=s.sessions[b.story]
     const configuration=session?s.sessionConfigurations[session.configuration]:undefined
     return {configuration,story:b.story,preset:this.presetFor(configuration),...this.allowedCardRegex(configuration),character:this.characterForStory(b.story,s,configuration),
-      persona:this.personaForStory(configuration?configuration.persona:s.stories[b.story]!.persona),guard:guardOf(b),coins:s.snapshots[b.head]!.coins,history,alternatives}
+      persona:this.personaForStory(configuration?configuration.persona:s.stories[b.story]!.persona),guard:guardOf(b),coins:s.snapshots[b.head]!.coins,history,alternatives,omitted:b.omitted??{},
+      /** The same messages as requests see them. */
+      sent:withoutOmitted(history,b.omitted)}
   }
 }

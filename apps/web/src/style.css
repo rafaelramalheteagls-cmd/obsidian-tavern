@@ -47,7 +47,7 @@ h1{font-size:16px;font-weight:600}
 .compact h2{font-size:30px;margin:7px 0 0}
 .row{display:grid;grid-template-columns:42px minmax(0,1fr);gap:16px;padding:25px 4px}
 .row+.row{border-top:1px solid #ffffff0e}
-.avatar{width:41px;height:41px;display:grid;place-items:center;border-radius:50%;background:#3b2d27;color:#f5c69c;border:1px solid #6b4939;font-weight:600}
+.avatar{width:41px;height:41px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;border-radius:50%;background:#3b2d27;color:#f5c69c;border:1px solid #6b4939;font-weight:600}
 .avatar svg{width:23px;height:23px}
 .avatar.user{background:#302e43;color:#cec4ee;border-color:#514968}
 h3{font-size:15px;font-weight:600;display:flex;align-items:center;gap:10px;min-height:28px}
@@ -798,6 +798,11 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
 .translationNote{display:block;margin:6px 0 0;color:var(--muted);font-size:12px}
 .translationNote:empty{display:none}
 .messageActionPanel:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0 8px}
+.messageListen[data-reading]{color:var(--gold)}
+@media(min-width:761px){.messageActionPanel .listenChoice{display:none}}
+.voiceChoice{display:flex;align-items:end;gap:8px;margin-bottom:12px}
+.voiceChoice label{flex:1;min-width:0}
+.voiceChoice button{flex:none;min-height:44px;padding:8px 14px}
 .messageActionPanel button{padding:7px 9px;min-height:38px;font-size:13px}
 .messageActionPanel button svg{color:var(--gold)}
 .messageActionPanel small{color:var(--muted);font-size:12px;flex-basis:100%}
@@ -808,6 +813,7 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
 .composerRow button{min-height:42px}
 @media(max-width:760px){
   .messageHeader .tools{gap:3px}
+  .messageActions .messageListen:not([data-reading]){display:none}
   .messageActionPanel button,.composerRow button{min-height:44px}
   .composer{padding:9px 10px}
   .composer textarea{min-height:44px}
@@ -896,7 +902,7 @@ small{font-size:12px}
   .composer .composerRow .draft svg{display:block}
   .composer .composerRow .writingOpen{border-color:transparent;background:none}
   .composer .composerRow .writingOpen+.writingOpen{order:0;width:auto}
-  .composer[data-filled] .draft{display:none}
+  .composer[data-filled] :is(.draft,.personaButton){display:none}
   .hint{display:none}
 }
 /* Changing the model from the chat: the models of the connection in use, then the other connections. */

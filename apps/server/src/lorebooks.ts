@@ -1,12 +1,13 @@
 import {randomUUID} from './web.ts'
 import {entryStatus,loreSearchLineLimit,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
 import {loreEffects,loreIdentity,scanSources,selectionSettings} from './runtime-lore.ts'
+import {cardInChat} from './author-note.ts'
 import {sha256Hex,guardOf,matches,pathTo} from '@tavern/core'
 import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type StudioRules} from '@tavern/contracts'
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
 import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,lorebookUse,
   type LorebookChoices,type StudioBinding,type StudioCatalog,type StudioEditor,type StudioEntry,type StudioExport,type StudioHead,type StudioReview,type StudioSummary} from '@tavern/contracts'
-import {defaultLoreSettings,emptyLorebooks,ensure,loreFilter,loreFilterField,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,type Json,type LibraryState,type Lorebook,
+import {defaultLoreSettings,emptyLorebooks,ensure,loreFilter,loreFilterField,lorebookBindingLimit,lorebookFileLimit,nextConfiguration,personaLabel,type Json,type LibraryState,type Lorebook,
   type LorebookDiagnostic,type LorebookPin,type LorebookRepository,type LorebookRevision,type LorebookState,type Repository,type State} from '@tavern/core'
 
 const standalone='sillytavern-1.19.1'
@@ -174,7 +175,9 @@ export class LorebookStudio {
     return {character:options(names.map(name=>[name,name])),tag:options(cards.flatMap(card=>card.tags.map(tag=>[tag,tag] as [string,string]))),
       persona:options(Object.values(personas?.personas??{}).filter(item=>!item.archived).map(item=>{
         const name=personas!.personaRevisions[item.revision]!.fields.name
-        return [avatars.get(item.id)??name,name]
+        const avatar=avatars.get(item.id),label=personaLabel(personas!,item)
+        // By name the entry fits every persona with it, so a second name would promise too much.
+        return [avatar??name,avatar&&label?name+' · '+label:name]
       }))}
   }
   simulate(input:unknown):SimulationResult{
@@ -195,13 +198,13 @@ export class LorebookStudio {
       ensure(path[0]?.id===state.stories[session.id]?.root&&path.every(item=>item.story===session.id),'stale')
       ensure(path.length<=129,'lore-plan-limit')
       const rows=path.slice(1)
-      const ancestry=rows.map(item=>{
+      const ancestry=rows.filter(item=>!branch.omitted?.[item.id]).map(item=>{
         ensure(item.role==='user'||item.role==='assistant','stale')
         if(item.attempt)ensure(state.attempts[item.attempt]?.status==='accepted','stale')
         // As in generation: an over-long reply keeps its slot but is not searched.
         return item.text.length>loreSearchLineLimit?null:item.text
       })
-      const character=configuration.characterRevision?this.repo.readLibrary?.().characterRevisions[configuration.characterRevision]:undefined
+      const character=cardInChat(configuration.characterRevision?this.repo.readLibrary?.().characterRevisions[configuration.characterRevision]:undefined,configuration)
       const binding=configuration.persona,personaRevision=binding?this.repo.readPersonas?.().personaRevisions[binding.revision]:undefined
       // Session settings decide recursion and scan depth; the requested budget replaces only the budget.
       plan=planLore(books,{budget,pins:configuration.lorebooks??[],...selectionSettings(configuration.loreSettings)},
@@ -475,6 +478,11 @@ export class LorebookStudio {
     const books=new Set(characterRevisions.flatMap(id=>this.repo.readLibrary?.().characterRevisions[id]?.lorebooks??[]).map(item=>item.book)
       .filter(id=>library.lorebooks[id]&&!library.lorebooks[id].deleted&&!library.lorebooks[id].archived))
     if(books.size&&config&&config.prior===null)this.pinAndAllow(session,config.id,[...books].slice(0,lorebookBindingLimit).map(id=>this.latest(id)))
+  }
+  /** Starts a chat with the books another one uses. */
+  carry(session:string,pins:LorebookPin[]){
+    const story=this.repo.read()
+    this.pinAndAllow(session,story.sessions[session]!.configuration,pins)
   }
   private latest(id:string):LorebookPin{
     const library=this.repo.readLorebooks(),book=current(library,id)

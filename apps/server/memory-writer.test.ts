@@ -289,6 +289,24 @@ test('the owner reads, corrects, turns off and redoes a summary',async()=>{
   }finally{await h.close()}
 },20000)
 
+test('a summary is written without the messages the owner hid or deleted',async()=>{
+  const h=await setup()
+  const act=async(op:string,target:string)=>expect((await h.api('action',{op,key:randomUUID(),guard:h.app.view(h.branch).guard,target})).status).toBe(200)
+  try{
+    await h.say()
+    const [asked,answered,kept]=h.app.view(h.branch).history,read=()=>JSON.stringify(h.summaries)
+    await act('hide',asked!.id);await act('remove',answered!.id)
+    await h.toggle(true)
+    await expect.poll(async()=>[(await h.status()).covered>0,(await h.status()).state]).toEqual([true,'idle'])
+    // The start of each message is enough: a long one may be shortened.
+    const start=(text:string)=>JSON.stringify(text.trim().slice(0,24)).slice(1,-1)
+    expect(read()).toContain(start(kept!.text))
+    expect(read()).not.toContain(start(asked!.text))
+    expect(read()).not.toContain(start(answered!.text))
+    expect(read()).toContain('[…]')
+  }finally{await h.close()}
+},20000)
+
 test('a very long story gets chapters, which the owner can open and redo',async()=>{
   const h=await setup(70),text=(at:number)=>'SUMMARY:\nPart '+at+'. '+'Something happened at the harbor. '.repeat(45)
   const joins=()=>h.summaries.filter(body=>body.messages[1]!.content.startsWith('Summaries to join:'))

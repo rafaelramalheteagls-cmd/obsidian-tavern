@@ -54,7 +54,7 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await expect(page.locator('[aria-controls=workspace-details]:focus,.toolButton:focus')).toHaveCount(1)
       const input=page.getByRole('textbox',{name:t('Write a message…','Escreva uma mensagem…')})
       await input.fill('The beacon')
-      await input.press('Enter')
+      await input.press('Control+Enter')
       await expect.poll(()=>Object.values(repo.read().attempts).filter(item=>item.status==='accepted'&&item.lorePlan?.runtime.pins.length===1).length,{timeout:15000}).toBe(1)
 
       // More books than fit at a glance can be searched, without accents.
@@ -73,7 +73,7 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await expect(page.getByRole('button',{name:t('Library','Biblioteca'),exact:true})).toBeEnabled()
       await page.evaluate(()=>{location.hash='#chat'})
       await input.fill('Again')
-      await input.press('Enter')
+      await input.press('Control+Enter')
       const area=studio.catalog().books.find(item=>item.name==='Área do cais')!
       expect(area.number).toBe(2)
       await expect.poll(()=>Object.values(repo.read().attempts).filter(item=>item.status==='accepted'&&item.lorePlan?.runtime.pins[0]?.revision===area.revision).length,{timeout:15000}).toBe(1)

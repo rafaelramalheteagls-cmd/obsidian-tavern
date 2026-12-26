@@ -1,4 +1,5 @@
-import {characterAssetId,id,playCharacter,playGroup} from '@tavern/contracts'
+import {characterAssetId,characterGallery,id,playCharacter,playGroup} from '@tavern/contracts'
+import {ensure} from '@tavern/core'
 import {BinaryReply,Routes,bytes,type Session} from './host-routes.ts'
 import type {CardTransfer} from './card-transfer.ts'
 import {type CharacterAssets,assetLimit} from './character-assets.ts'
@@ -22,6 +23,11 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
     .get('/characters/:id',req=>library.editor(id.parse(req.params.id),revision(req.query)))
     .post('/characters',{bodyLimit:3*1024*1024},req=>library.save(req.body))
     .post('/characters/selection',req=>library.select(req.body))
+    .post('/characters/gallery',req=>{
+      const {image,operation}=characterGallery.parse(req.body),result=library.gallery(req.body)
+      if(operation==='remove'&&assets.has(image))try{assets.remove(image,usedAsset)}catch{/* Still used, or left on disk. */}
+      return result
+    })
     .post('/characters/collections',req=>library.collection(req.body))
     .post('/characters/play-group',req=>{
       const command=playGroup.parse(req.body)
@@ -33,9 +39,13 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
     })
     .post('/characters/play',req=>{
       const command=playCharacter.parse(req.body)
-      const character=library.forPlay(command.id)
+      const character=library.forPlay(command.id),{greeting}=command
+      if(greeting)ensure(character.id===greeting.revision,'stale')
+      const text=greeting&&character.fields.alternateGreetings[greeting.index]
+      ensure(!greeting||text?.trim(),'invalid-opening')
       const branch=app.createSession(req.session().owner,{key:command.key,
-        title:command.title??character.fields.name,characterRevision:character.id,...(command.presetFree?{presetFree:true}:{})},
+        title:command.title??character.fields.name,characterRevision:character.id,...(command.presetFree?{presetFree:true}:{}),
+        ...(greeting&&text?{opening:{kind:'alternate',index:greeting.index,text}}:{})},
         command.persona===null?null:{sessionOverride:command.persona??null})
       if(command.lorebooks!==false)lorebooks?.begin(branch,[character.id])
       return {branch}
@@ -46,6 +56,7 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
     .post('/personas',{bodyLimit:256*1024},req=>personas.save(req.body))
     .post('/personas/import/sillytavern',{bodyLimit:256*1024},req=>personas.importSillyTavern(req.body))
     .post('/personas/action',req=>personas.act(req.body))
+    .post('/personas/connect',req=>personas.connect(req.body))
     .post('/personas/default',req=>personas.setDefault(req.body))
   if(assets&&(library||personas))routes
     .post('/character-assets',{bodyLimit:assetLimit,binary:true},req=>assets.upload(buffer(req.body)))

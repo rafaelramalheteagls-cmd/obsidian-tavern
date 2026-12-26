@@ -6,6 +6,7 @@ import {assetUrl,CharacterEditor,characterError,kindLabel} from './CharacterEdit
 import {removeItems} from './removal.ts'
 import type {Translator} from './workspace.tsx'
 import {CardTransferPanel} from './CardTransferPanel.tsx'
+import {phoneApp} from './platform.ts'
 import {SillyTavernMigration} from './SillyTavernMigration.tsx'
 import {DescribeCharacter} from './DescribeCharacter.tsx'
 import {Icon} from './icons.tsx'
@@ -25,11 +26,11 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
 }){
   const [library,setLibrary]=useState<LibraryData>(empty)
   const [loading,setLoading]=useState(true)
-  const [migrate,setMigrate]=useState(startMigration)
+  const [migrate,setMigrate]=useState(startMigration&&!phoneApp())
   // Starters open by themselves while the library has no active character; the header button toggles them.
   const [startersOpen,setStartersOpen]=useState<boolean>()
   useEffect(()=>{if(startMigration)onMigrationStarted?.()},[])
-  const [transfer,setTransfer]=useState<{character?:CharacterCard}>()
+  const [transfer,setTransfer]=useState<{character?:CharacterCard}|undefined>(()=>startMigration&&phoneApp()?{}:undefined)
   const [editor,setEditor]=useState<EditorData|null|undefined>(initial)
   const [describing,setDescribing]=useState(false)
   const [idea,setIdea]=useState('')
@@ -154,7 +155,8 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
           <div><h2>{t('Character library','Biblioteca de personagens')}</h2>
             <p>{activeCount} {t('active',activeCount===1?'ativo':'ativos')}</p></div>
           <div className="libraryActions"><button className="outline" disabled={busy} onClick={()=>setTransfer({})}>{t('Import card','Importar cartão')}</button>
-          <button className="outline" disabled={busy} onClick={()=>setMigrate(true)}>{t('Import from SillyTavern','Importar do SillyTavern')}</button>
+          {/* The phone cannot open a whole folder. */}
+          {!phoneApp()&&<button className="outline" disabled={busy} onClick={()=>setMigrate(true)}>{t('Import from SillyTavern','Importar do SillyTavern')}</button>}
           <button className="outline" disabled={busy} aria-expanded={showStarters} aria-controls="starter-characters"
             onClick={()=>setStartersOpen(!showStarters)}>{t('Starter characters','Personagens iniciais')}</button>
           <button className="outline" disabled={busy} aria-expanded={describing} aria-controls="describe-character"

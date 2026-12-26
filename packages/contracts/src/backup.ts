@@ -43,6 +43,8 @@ export type AutomaticCopy={name:string;kind:'auto'|'before-restore';bytes:number
 export type AutomaticBackupStatus={enabled:boolean;folder:string;usualFolder:string
   /** Set where the owner picks the folder on a system screen; `name` is null for copies kept inside the app. */
   picked?:{name:string|null}
+  /** Copies still inside the app although a folder was picked. Uninstalling the app deletes them. */
+  left?:number
   /** Newest first. */
   copies:AutomaticCopy[]
   /** Set while the last attempt failed. `long` means it has been failing with no copy for a week. */

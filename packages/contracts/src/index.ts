@@ -7,6 +7,7 @@ import type {BudgetLedger,EffectiveModel,ModelSession} from './models.ts'
 import type {InspectorArtifact,InspectorProjection} from './inspector.ts'
 import {keyOf,validWord,wordLimit} from './writing.ts'
 export * from './models.ts'
+export * from './identity.ts'
 export * from './inspector.ts'
 export * from './migration.ts'
 export * from './backup.ts'
@@ -50,29 +51,43 @@ export const pair = z.strictObject({ code: z.string().length(48) })
 export const createChat = z.strictObject({key:id,title:z.string().trim().min(1).max(120),sample:z.literal(true).optional(),presetFree:z.literal(true).optional()})
 /** The longest saved message, and so the longest an edit can be. Drafts are shorter. */
 export const messageTextLimit=32_000
+/** What is being written for a branch. `sent` is the message it became, while the request for it runs. */
+export const saveDraft=z.strictObject({branch:z.string().min(1).max(200),text:z.string().max(messageTextLimit),sent:z.string().min(1).max(200).optional()})
 export const action = z.strictObject({
-  key:id, guard, op:z.enum(['select','fork','rollback','edit','repair-nexus']), target:id, text:z.string().max(messageTextLimit).default('')
+  key:id, guard, op:z.enum(['select','fork','rollback','edit','repair-nexus','hide','unhide','remove','restore']), target:id, text:z.string().max(messageTextLimit).default('')
 })
+export const guidanceLimit=1000
 export const start = z.strictObject({
   key:z.uuid(), guard, mode:z.enum(['normal','alternative','regenerate','continue','impersonate']),
   text:z.string().max(8000), retryTurn:id.optional(),configuration:id.optional(),inspectionDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   completeTrackers:z.literal(true).optional(),
   /** Group chats: who replies. Without it, whose turn it is. */
-  speaker:z.uuid().optional()
-}).refine(command=>(!command.speaker||command.mode==='normal')&&(!command.retryTurn||(command.mode==='normal'&&command.text===''))&&
+  speaker:z.uuid().optional(),
+  /** What the owner asks of the new version of a reply, for that version only. */
+  guidance:z.string().trim().min(1).max(guidanceLimit).optional()
+}).refine(command=>(!command.guidance||command.mode==='regenerate')&&(!command.speaker||command.mode==='normal')&&(!command.retryTurn||(command.mode==='normal'&&command.text===''))&&
   (!command.completeTrackers||(command.mode==='continue'&&command.text==='')))
 export const stop = z.strictObject({ attempt:id })
 export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?:PersonaSpeaker|null;
   openingIssue?:'message-limit'
   manualMemory?:ManualMemoryView
   authorNote?:AuthorNote
+  /** The scenario of this chat, in place of the one of the cards. */
+  scenario?:string
+  background?:ChatBackground
   group?:GroupView
   guard:z.infer<typeof guard>; coins:number
-  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};displayEligible?:true;panelEligible?:true;
+  history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};at?:number;displayEligible?:true;panelEligible?:true;
+    /** Stays in the chat, but the AI does not get it. */
+    hidden?:true
+    /** A summary that the AI gets tells what this message says. */
+    summarized?:true
     /** Edited by the owner or imported: `omp` only says how to draw it, the model did not report it. */
     adopted?:true;omp?:OmpContract;
     repair?:{automatic:boolean;originalText:string}}[]
   alternatives:string[]
+  /** Messages the owner took out of this branch. */
+  removed?:number
   candidate?:{attempt:string;text:string;partial:boolean;profile:string;speaker?:string;omp?:OmpContract}
   ompContinue?:OmpContinuation
   repairNexus?:'continuity-wrappers'|'missing-nexus'
@@ -81,7 +96,20 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   presetStatus?:{hasDisplayRules?:boolean;name:string;strategy:'native'|'compatibility';available:boolean}
   model?:ModelSession|null
 }
-export type ChatItem = {branch:string; session:string; title:string; branchName:string; created:number}
+export type ChatItem = {branch:string; session:string; title:string; branchName:string; created:number
+  /** Time and beginning of the last message, or of the greeting. */
+  at:number;preview:string;avatar:string|null;pinned?:true
+  /** Has a character, so another chat can start the same way. */
+  again?:true}
+/** The main branch stands for the chat. */
+const imageId=z.string().regex(/^[a-f0-9]{64}$/)
+/** The image behind one chat: its own, or none at all. Absent means the one for all chats. */
+export const chatBackground=z.union([imageId,z.literal('none')])
+export type ChatBackground=z.infer<typeof chatBackground>
+export const chatLabel=z.strictObject({branch:id,title:z.string().trim().min(1).max(120).optional(),pinned:z.boolean().optional(),
+  /** Null goes back to the image for all chats. */
+  background:chatBackground.nullable().optional()})
+export const sessionAgain=z.strictObject({session:id,key:id})
 export type Inspection = {
   runtimeLore?:{
     consent:string;pins:{book:string;revision:string}[];budget:number;used:number
@@ -221,7 +249,20 @@ const protectedWordList=z.array(z.string().refine(validWord)).max(wordLimit)
   .refine(words=>new Set(words.map(keyOf)).size===words.length)
 const writingDictionary=z.strictObject({'pt-BR':protectedWordList,'en-US':protectedWordList,'en-GB':protectedWordList})
 export type WritingDictionary=z.infer<typeof writingDictionary>
+/** A saved text the owner can put in the message field with one press. */
+export const quickReply=z.strictObject({id:z.uuid(),label:z.string().trim().max(40),text:z.string().trim().min(1).max(2000),send:z.boolean()})
+export type QuickReply=z.infer<typeof quickReply>
+export const quickReplyLimit=30
+export const messageStyles=['lines','bubbles','document'] as const
+/** How much of the page color covers the image, in percent, so that the text stays readable. */
+export const backdropVeil={min:40,max:95,step:5,usual:75} as const
 export const workspacePreferences=z.strictObject({
+  // The image behind every chat without one of its own.
+  backdrop:z.strictObject({image:imageId.nullable(),veil:z.int().min(backdropVeil.min).max(backdropVeil.max)}).optional(),
+  messageStyle:z.enum(messageStyles).optional(),
+  quickReplies:z.array(quickReply).max(quickReplyLimit).optional(),
+  // The buttons above the message field; absent means shown.
+  writingBar:z.boolean().optional(),
   appearance:appearanceLibrary.optional(),
   writingDictionary:writingDictionary.optional(),
   left:z.int().min(0).max(3),right:z.int().min(0).max(3),
@@ -234,6 +275,12 @@ export const workspacePreferences=z.strictObject({
   // Simple hides advanced tools (Inspector, presets, parameters, Engine, lorebook rules); nothing is removed.
   // Absent means Advanced, so existing owners keep what they had; a fresh install starts Simple.
   interfaceMode:z.enum(['simple','advanced']).optional(),
+  messageTimes:z.boolean().optional(),
+  // A notice when a reply ends and the app is not in front. Absent means on in the phone app and off on a computer.
+  replyAlert:z.boolean().optional(),
+  // Reading messages aloud: the voice of each language, by the device's own name for it, and the speed.
+  speech:z.strictObject({rate:z.number().min(.5).max(2).optional(),
+    voices:z.strictObject({pt:z.string().min(1).max(300).optional(),en:z.string().min(1).max(300).optional()}).optional()}).optional(),
   exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),
   narrativeFont:z.enum(narrativeFonts).default('serif'),narrativeSize:z.enum(narrativeSizes).default('default'),
   narrativeSpacing:z.enum(narrativeSpacing).default('default'),showAvatars:z.boolean().default(true),showCampaignCovers:z.boolean().default(true),
@@ -274,17 +321,20 @@ export const characterAssetId=z.string().regex(/^[a-f0-9]{64}$/)
 const characterText=z.string().max(6000).refine(s=>!s.includes('\0'))
 export const cardTextLimit=128*1024
 export const greetingLimit=128
+export const characterNameLimit=100
+/** Who made the card and which version it is. Some cards keep a whole sentence there. */
+export const characterLineLimit=500
 export const characterRecordLimit=2*1024*1024
 const cardText=z.string().max(cardTextLimit).refine(s=>!s.includes('\0'))
 const localJson=z.record(z.string().max(180),z.json())
 export const characterFields=z.strictObject({
   kind:characterKind,
-  name:z.string().trim().min(1).max(100).refine(s=>!s.includes('\0')),
+  name:z.string().trim().min(1).max(characterNameLimit).refine(s=>!s.includes('\0')),
   description:cardText,personality:cardText,scenario:cardText,
   firstMessage:cardText,alternateGreetings:z.array(cardText).max(greetingLimit),
   exampleDialogue:cardText,systemPrompt:cardText,postHistoryInstructions:cardText,
   creatorNotes:cardText,privateNotes:characterText,
-  creator:z.string().trim().max(160),characterVersion:z.string().trim().max(80),
+  creator:z.string().trim().max(characterLineLimit),characterVersion:z.string().trim().max(characterLineLimit),
   lorebook:localJson.nullable(),extensions:localJson,
   avatar:characterAssetId.nullable(),cover:characterAssetId.nullable()
 })
@@ -305,6 +355,9 @@ export const characterSelection=z.strictObject({
   operation:z.enum(['favorite','unfavorite','archive','restore','duplicate','collect','uncollect']),
   collection:z.uuid().optional()
 })
+/** The other pictures of a character. `photo` makes one its picture and keeps the picture it had in the gallery. */
+export const galleryLimit=60
+export const characterGallery=z.strictObject({id:z.uuid(),operation:z.enum(['add','remove','photo']),image:characterAssetId})
 export const libraryRemoval=z.strictObject({
   kind:z.enum(['characters','personas','presets','lorebooks']),ids:z.array(z.string().min(1).max(160)).min(1).max(100)
 })
@@ -314,7 +367,9 @@ export const sessionRemoval=z.strictObject({id})
 export const saveCollection=z.strictObject({id:z.uuid().optional(),name:z.string().trim().min(1).max(80)})
 /** `persona`: absent for the usual default, null for none. */
 export const playCharacter=z.strictObject({id:z.uuid(),key:id,title:z.string().trim().min(1).max(120).optional(),presetFree:z.literal(true).optional(),
-  persona:z.uuid().nullable().optional(),lorebooks:z.literal(false).optional()})
+  persona:z.uuid().nullable().optional(),lorebooks:z.literal(false).optional(),
+  /** Another greeting of the card. The revision tells which list the owner chose from. */
+  greeting:z.strictObject({revision:z.uuid(),index:z.int().min(0).max(greetingLimit-1)}).optional()})
 export type CharacterRevision={
   id:string;character:string;prior:string|null;number:number;created:number;fields:CharacterFields
   source?:{format:'native'|'v2'|'v3';container:'json'|'png';warnings:string[]}
@@ -323,15 +378,22 @@ export type CharacterCard={
   id:string;revision:string;number:number;name:string;kind:z.infer<typeof characterKind>;description:string
   avatar:string|null;cover:string|null;created:number;updated:number;lastPlayed:number|null
   tags:string[];collections:string[];favorite:boolean;archived:boolean
+  /** Its other pictures. They belong to the character, not to one revision. */
+  gallery?:string[]
   /** Names of the lorebooks its new chats start with. */
   lorebooks?:string[]
+  /** How many other greetings it has. */
+  greetings?:number
 }
+/** The part of a card that cannot be imported. `limit` is set when it is too long. */
+export type CardFieldProblem={name:string;length?:number;limit?:number}
 export type CharacterLibrary={characters:CharacterCard[];collections:{id:string;name:string}[]}
 export type CharacterEditor={character:CharacterCard;revision:CharacterRevision;history:{id:string;number:number;created:number}[]}
-export type CharacterSpeaker={name:string;firstMessage:string;revision:number;avatar:string|null;cover:string|null}
+export type CharacterSpeaker={id:string;name:string;firstMessage:string;revision:number;avatar:string|null;cover:string|null}
 
 
 export const personaDescriptionLimit=32_768
+export const personaLabelLimit=100
 export const personaFields=z.strictObject({
   name:z.string().trim().min(1).max(100).refine(s=>!s.includes('\0')),
   avatar:characterAssetId.nullable(),
@@ -339,9 +401,13 @@ export const personaFields=z.strictObject({
   personality:characterText,privateNotes:characterText
 })
 export const savePersona=z.strictObject({
-  id:z.uuid().optional(),expectedRevision:z.uuid().optional(),fields:personaFields,tags:characterTags
+  id:z.uuid().optional(),expectedRevision:z.uuid().optional(),fields:personaFields,tags:characterTags,
+  /** Without it the persona keeps the one it has. */
+  label:z.string().trim().max(personaLabelLimit).refine(s=>!s.includes('\0')).optional()
 })
 export const personaAction=z.strictObject({id:z.uuid(),action:z.enum(['duplicate','archive','restore'])})
+/** The persona new chats with a character start with, or none of its own. */
+export const connectPersona=z.strictObject({character:z.uuid(),persona:z.uuid().nullable()})
 export const setPersonaDefault=z.strictObject({id:z.uuid().nullable()})
 export type PersonaFields=z.infer<typeof personaFields>
 export type PersonaRevision={
@@ -352,10 +418,23 @@ export type PersonaRevision={
 export type PersonaCard={
   id:string;revision:string;number:number;name:string;description:string;avatar:string|null
   created:number;updated:number;archived:boolean;tags:string[]
+  /** A second name that tells personas apart in lists. */
+  label?:string
+  /** Characters whose new chats start with this persona. */
+  connectedCharacters?:string[]
 }
+/** The persona set for a character. Two of them, as an import can bring, count as none. */
+export function personaOf<T extends Pick<PersonaCard,'archived'|'connectedCharacters'>>(personas:readonly T[],character:string):T|undefined{
+  const found=personas.filter(item=>!item.archived&&item.connectedCharacters?.includes(character))
+  return found.length===1?found[0]:undefined
+}
+/** The name of a persona in a list, with the second one that tells it apart. */
+export const personaTitle=({name,label}:{name:string;label?:string|undefined})=>label?name+' · '+label:name
 export type PersonaLibrary={personas:PersonaCard[];defaultId:string|null}
 export type PersonaEditor={persona:PersonaCard;revision:PersonaRevision;history:{id:string;number:number;created:number}[]}
-export type PersonaSpeaker={name:string;avatar:string|null;revision:number;source:'session'|'campaign'|'global'}
+export type PersonaSpeaker={id:string;name:string;label?:string;avatar:string|null;revision:number;source:'session'|'campaign'|'global'}
+/** Who the owner plays in a chat from its next message on: the latest revision of a persona, or nobody. */
+export const sessionPersona=z.strictObject({session:id,expectedConfiguration:id,persona:z.uuid().nullable()})
 
 
 export const campaignSave=z.strictObject({
@@ -366,7 +445,7 @@ export const campaignSave=z.strictObject({
 export const campaignArchive=z.strictObject({id,archived:z.boolean()})
 const openingChoice=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('empty')}),z.strictObject({kind:z.literal('first')}),
-  z.strictObject({kind:z.literal('alternate'),index:z.int().min(0).max(15)})
+  z.strictObject({kind:z.literal('alternate'),index:z.int().min(0).max(greetingLimit-1)})
 ])
 export const sessionCreate=z.strictObject({
   key:id,campaign:id,title:z.string().trim().min(1).max(120),
@@ -387,6 +466,9 @@ export const authorNote=z.strictObject({text:z.string().max(authorNoteLimit),dep
   role:z.enum(['system','user','assistant']),enabled:z.boolean()})
 export type AuthorNote=z.infer<typeof authorNote>
 /** Null removes the note. */
+export const chatScenarioLimit=16_000
+/** Null goes back to the scenario of the cards. */
+export const chatScenarioSave=z.strictObject({session:id,expectedConfiguration:id,scenario:z.string().trim().min(1).max(chatScenarioLimit).nullable()})
 export const authorNoteSave=z.strictObject({session:id,expectedConfiguration:id,note:authorNote.nullable()})
 export const automaticMemorySave=z.strictObject({session:id,branch:id,expectedConfiguration:id,enabled:z.boolean()})
 export const memorySummaryLimit=8000
@@ -468,7 +550,7 @@ export type SessionCard={
 export type Chronicles={
   campaigns:CampaignCard[];sessions:SessionCard[]
   characters:{id:string;name:string;archived:boolean;revisions:{id:string;number:number;name:string;firstMessage:string;alternateGreetings:string[]}[]}[]
-  personas:{id:string;name:string;archived:boolean;revisions:{id:string;number:number;name:string}[]}[]
+  personas:{id:string;name:string;label?:string;archived:boolean;revisions:{id:string;number:number;name:string}[]}[]
 }
 export type SessionSummary={
   id:string;campaign:string;campaignTitle:string;archived:boolean;provider:string|null

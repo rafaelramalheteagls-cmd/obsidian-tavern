@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {classifySillyTavernPath,sillyTavernChatSpeaker,sillyTavernGlobalRules,type SillyTavernPresetReceipt,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
-import {api,previewCardFile} from './api.ts'
+import {api,previewCardFile,RequestError} from './api.ts'
+import {cardFieldProblem} from './CardTransferPanel.tsx'
 import {Icon} from './icons.tsx'
 import {offNotes} from './presetImport.ts'
 import type {Translator} from './workspace.tsx'
@@ -198,15 +199,17 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
             parts.push(t('swipes over 32,000 characters left out','swipes com mais de 32 mil caracteres deixados de fora'))
           if(result.warnings.includes('author-note-adjusted'))
             parts.push(t('author’s note placed near the last messages, in every reply','nota do autor colocada perto das últimas mensagens, em toda resposta'))
+          if(result.warnings.includes('scenario-shortened'))
+            parts.push(t('scenario of the chat shortened to 16,000 characters','cenário da conversa cortado em 16 mil caracteres'))
           record(item,result.repeated&&!result.relinked?'skipped':'imported',
             (result.repeated?(result.relinked?t('Links updated','Vínculos atualizados'):t('Already imported','Já importado'))+' · ':'')+parts.join(' · '),
-            !result.linked,!result.linked||!!warnings.length||result.warnings.some(code=>code==='persona-kept'||code==='author-note-adjusted'||code.startsWith('long-')))
+            !result.linked,!result.linked||!!warnings.length||result.warnings.some(code=>code==='persona-kept'||code==='author-note-adjusted'||code==='scenario-shortened'||code.startsWith('long-')))
         }
       }catch(error){
         const code=error instanceof Error?error.message:'invalid-request'
         // A chat with only a header or empty messages has nothing to bring over: that is not a failure.
         if(code==='chat-empty')record(item,'skipped',t('Empty chat: nothing to import','Chat vazio: nada para importar'))
-        else record(item,'failed',reason(code))
+        else record(item,'failed',error instanceof RequestError&&error.field?cardFieldProblem(error.field,t):reason(code))
       }
       setProgress(index+1)
     }

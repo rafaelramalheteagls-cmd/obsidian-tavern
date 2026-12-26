@@ -1,7 +1,7 @@
-import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps } from 'react'
+import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
-import {messageTextLimit} from '@tavern/contracts'
+import {messageTextLimit,personaTitle,projectNames} from '@tavern/contracts'
 import {OmpStream,placeTranslation,translatableParts,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
@@ -23,11 +23,22 @@ import {sameBinding} from './preset-settings.ts'
 import {useLocalDisplay} from './LocalDisplay.tsx'
 import {useChatPanels} from './semantic/ChatPanels.tsx'
 import {NarrativeText} from './NarrativeText.tsx'
-import {MessageActions,TranslateButton} from './MessageActions.tsx'
+import {MessageActions,ListenButton,TranslateButton} from './MessageActions.tsx'
 import {TranslationNote,translateLabel,useMessageTranslations} from './translation.tsx'
 import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
+import {ChatList,RenameChat,messageTime} from './ChatList.tsx'
+import {flushDrafts,readDraft,saveDraft} from './drafts.ts'
+import {ChatBackdrop,ChatLookDialog,imageBehind} from './ChatLook.tsx'
+import {ChatScenario} from './ChatScenario.tsx'
+import {GuideReply} from './GuideReply.tsx'
+import {QuickReplies,WritingBar} from './WritingBar.tsx'
+import {useSwipes} from './swipes.ts'
+import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
+import {CharacterSheet,type ChatCharacter} from './CharacterSheet.tsx'
 import {createExample} from './example.ts'
+import {alertsOn,endReply,expectReply} from './reply-alert.ts'
+import {listenLabel,useReadAloud} from './read-aloud.tsx'
 import {markScriptedReplies,noConnection,scriptedReplies} from './platform.ts'
 import type {SearchDestination} from './LibrarySearch.tsx'
 import './style.css'
@@ -65,7 +76,7 @@ function OmpResponse(props:ComponentProps<typeof StructuredResponse>){
 /** Asks one member of a group to reply. `alone` does not go on to the others. */
 type GroupTurn={speaker:string;alone?:true}
 type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
-type ParameterSave={from:'generation'|'picker';base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
+type ParameterSave={from:'generation'|'picker'|'limit';base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
 type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:string;kind:'error'|'status'}}
 type StreamedOmp={contract:OmpContract;text:string;parsed:ParsedOmpResponse}
 function App(){
@@ -150,7 +161,8 @@ function App(){
   const inactiveReason=missingCredential?tr('Save the required API key in API Connections.','Salve a chave de API obrigatória em Conexões de API.'):inactiveReasons[accessReason??'not-enabled']
   const parameterProblem=parameterSave.current
     ?parameterSave.current.outcome==='committed'
-      ?parameterSave.current.from==='picker'?tr('Model saved. Connection status could not be verified.','Modelo salvo. Não foi possível verificar o estado da conexão.'):
+      ?parameterSave.current.from==='limit'?tr('Limit saved. Connection status could not be verified.','Limite salvo. Não foi possível verificar o estado da conexão.'):
+        parameterSave.current.from==='picker'?tr('Model saved. Connection status could not be verified.','Modelo salvo. Não foi possível verificar o estado da conexão.'):
         tr('Parameters saved. Connection status could not be verified.','Parâmetros salvos. Não foi possível verificar o estado da conexão.')
       :parameterSave.current.outcome==='rejected'
         ?tr('Save refused. Connection status could not be verified.','Gravação recusada. Não foi possível verificar o estado da conexão.')
@@ -218,6 +230,8 @@ function App(){
   const [phase,setPhase]=useState('')
   const [seconds,setSeconds]=useState(0)
   const controller=useRef<AbortController|null>(null)
+  const alerts=useRef(false)
+  alerts.current=alertsOn(prefs.replyAlert)
   const [reviewing,setReviewing]=useState(false)
   const labels:Record<string,string>={
     ready:tr('Review the candidate before adding it to the story.','Revise a opção antes de incluí-la na história.'),
@@ -271,7 +285,9 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|'guide'|'quickReplies'|'scenario'|'look'|null>(null)
+  const [renaming,setRenaming]=useState<ChatItem>()
+  const [sheet,setSheet]=useState<ChatCharacter>()
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
   const generationTitle=tr('Generation parameters','Parâmetros de geração')
   const selectingProfile=connectionSync==='selecting'
@@ -282,7 +298,13 @@ function App(){
   const toolbarDialog=useRef<'picker'|'generation'|'presets'|null>(null)
   const [roleplayDefault,setRoleplayDefault]=useState<{name:string;binding:NonNullable<Inspection['binding']>}|null>(null)
   const [edit,setEdit]=useState({target:'',text:''})
-  const [text,setText]=useState('')
+  const [text,setBox]=useState('')
+  /** The branch whose text is in the message field. */
+  const written=useRef<string>(undefined)
+  function setText(value:string){
+    setBox(value)
+    if(written.current)saveDraft(written.current,value)
+  }
   const [preview,setPreview]=useState('')
   const [ompPreview,setOmpPreview]=useState<StreamedOmp>()
   const [pending,setPending]=useState('')
@@ -290,6 +312,10 @@ function App(){
   // Group chats. `voice` writes now and `next` follows; `chain` is the chat whose round goes on after an accepted reply.
   const [round,setRound]=useState<{voice?:{name:string;avatar:string|null}|undefined;next:string[]}>()
   const [chain,setChain]=useState<string>()
+  // The branch whose edited message waits for its reply.
+  const [resend,setResend]=useState<string>()
+  // Why the last message could not go out, for the connection it was meant for.
+  const [tight,setTight]=useState<{code:string;branch:string;profile:string|undefined;limit:number;prompt:number;reply:number;larger:number|undefined}>()
   const stopRound=useRef(false)
   const reviewTurn=useRef<GroupTurn>(undefined)
   const [message,setMessage]=useState('')
@@ -395,13 +421,25 @@ function App(){
     if(code==='unauthorized')setBlocked(true)
     setMessage(labels[code]??(remote?tr('Request refused. Check the profile and review again.','Solicitação recusada. Confira o perfil e revise novamente.'):t.fail))
   }
+  useEffect(()=>{
+    const leaving=()=>{if(document.visibilityState==='hidden')void flushDrafts()}
+    const closing=()=>void flushDrafts()
+    document.addEventListener('visibilitychange',leaving)
+    window.addEventListener('pagehide',closing)
+    return()=>{document.removeEventListener('visibilitychange',leaving);window.removeEventListener('pagehide',closing)}
+  },[])
   async function refresh(branch:string){
     const sequence=++refreshSequence.current
     setViewStatus('loading')
     try{
-      const [items,v]=await Promise.all([api<ChatItem[]>('chats'),api<View>('chats/'+branch)])
+      const other=written.current!==branch
+      const [items,v,draft]=await Promise.all([api<ChatItem[]>('chats'),api<View>('chats/'+branch),other?readDraft(branch):''])
       if(sequence!==refreshSequence.current)return
       setChats(items);setView(v)
+      if(other){
+        written.current=branch
+        setBox(draft)
+      }
       localStorage.setItem('branch',branch)
       setViewStatus('ready')
       return v
@@ -411,27 +449,21 @@ function App(){
       throw error
     }
   }
-  function clearChat(preserveDraft:boolean){
+  function clearChat(){
     setMenu(false);setMessageMenu(undefined);setMessage('');setFailed(undefined);setCompletedAttempt(undefined);setInspection(undefined);setLastPlan(false);setQuick(false)
-    if(!preserveDraft)setText('')
   }
-  async function change(branch:string,preserveDraft=false,memoryChecked=false,ask=true) {
+  /** Opens a branch. What was being written stays with the one it leaves. */
+  async function change(branch:string,memoryChecked=false) {
     if(presetWorkNow.current!=='idle')return
-    const switching=branch!==view?.guard.branch
-    if(switching&&!memoryChecked&&!canLeaveMemory())return
-    // Opening the conversation already on screen keeps the draft. Moving to another one asks first, like
-    // search does; branch actions on a message (fork, roll back) are deliberate and do not ask.
-    // The draft is cleared only once the new view has loaded.
-    const keep=preserveDraft||!switching
-    if(!keep&&ask&&text&&!window.confirm(tr('Discard the unsent draft and switch conversations?',
-      'Descartar o rascunho não enviado e mudar de conversa?')))return
-    clearChat(true)
-    try {if(await refresh(branch)&&!keep)setText('')}catch(e){report(e)}
+    if(branch!==view?.guard.branch&&!memoryChecked&&!canLeaveMemory())return
+    clearChat()
+    try {await refresh(branch)}catch(e){report(e)}
   }
   /** Leaves the chat page empty, with a way to start. */
   function showEmpty(){
     refreshSequence.current++
     setChats([]);setView(undefined);setViewStatus('ready')
+    written.current=undefined;setBox('')
     localStorage.removeItem('branch')
   }
   const [preparing,setPreparing]=useState(false)
@@ -440,7 +472,7 @@ function App(){
     setPreparing(true);setMessage('')
     try{
       navigate('chat')
-      await change(await createExample(language),false,false,false)
+      await change(await createExample(language))
       setMessage('example')
     }catch(e){report(e)}finally{setPreparing(false)}
   }
@@ -449,7 +481,7 @@ function App(){
     const items=await api<ChatItem[]>('chats')
     if(view?.session?.id!==session){setChats(items);return}
     memoryDirty.current=false;noteDirty.current=false
-    clearChat(false)
+    clearChat()
     if(items[0])await refresh(items[0].branch)
     else showEmpty()
   }
@@ -460,10 +492,31 @@ function App(){
       setMessage('chat-deleted')
     }catch(e){report(e)}
   }
+  async function labelChat(item:ChatItem,change:{title?:string;pinned?:boolean}){
+    try{
+      await api('chats/label',{branch:item.branch,...change})
+      // A new branch name moves the branch on; everything else only shows in the list.
+      if(change.title&&item.branch!==item.session&&item.branch===view?.guard.branch)await refresh(item.branch)
+      else setChats(await api<ChatItem[]>('chats'))
+    }catch(e){report(e)}
+  }
+  /** A new chat with the same people, persona, preset and lorebooks. */
+  async function startAgain(session:string){
+    try{
+      const {branch}=await api<{branch:string}>('chats/again',{session,key:key()})
+      if(navigate('chat'))await change(branch)
+    }catch(e){report(e)}
+  }
+  function removeMessage(id:string,last:boolean,summarized:boolean){
+    const question=last?tr('Delete this message? The current version stays in Conversations as “Recovery”.','Apagar esta mensagem? A versão atual fica guardada em Conversas como “Recuperação”.'):
+      tr('Delete this message? Only it leaves the chat. You can bring it back in Session details.','Apagar esta mensagem? Só ela sai da conversa. Dá para trazer de volta em Detalhes da sessão.')
+    if(window.confirm(question+(summarized?'\n\n'+tr('A memory summary still tells what it says. To take that out, edit the summary.','Um resumo da memória ainda conta o que ela diz. Para tirar isso, edite o resumo.'):'')))
+      void action('remove',id)
+  }
   /** The scripted chat that tests and the practice commands open on. */
   async function createSample(){
     const {branch}=await api<{branch:string}>('chats',{key:key(),title:t.title,sample:true})
-    await change(branch,false,true,false)
+    await change(branch,true)
     navigate('chat')
     close()
     requestAnimationFrame(()=>input.current?.focus())
@@ -591,6 +644,12 @@ function App(){
       width.removeEventListener('change',closeOnDesktop)
     }
   },[menu,detailsDrawer,mode,route,settingsSection])
+  // The notification of a reply was pressed.
+  useEffect(()=>{
+    const show=()=>{if(route!=='chat')navigate('chat')}
+    window.addEventListener('tavernreply',show)
+    return()=>window.removeEventListener('tavernreply',show)
+  })
   useEffect(()=>{
     const pop=()=>{
       const next=readRoute()
@@ -617,7 +676,7 @@ function App(){
     return()=>{window.removeEventListener('beforeunload',unload);window.removeEventListener('popstate',pop);window.removeEventListener('hashchange',pop)}
   },[route,reviewing,language,view?.guard.branch,dialog])
   const [changingRevision,setChangingRevision]=useState(false)
-  async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus',target:string,content=''){
+  async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus'|'hide'|'unhide'|'remove'|'restore',target:string,content='',reply=false){
     if(!view||generationLocked)return
     if((op==='edit'||op==='fork')&&!canLeaveMemory())return
     const sequence=refreshSequence.current
@@ -625,7 +684,8 @@ function App(){
       setChangingRevision(true)
       const {branch}=await api<{branch:string}>('action',{op,key:key(),guard:view.guard,target,text:content})
       if(sequence!==refreshSequence.current)return
-      await change(branch,branch===view.guard.branch&&(op==='select'||op==='repair-nexus'),true,false);close()
+      await change(branch,true);close()
+      if(reply)setResend(branch)
     }catch(e){
       if(sequence!==refreshSequence.current)return
       report(e)
@@ -634,10 +694,18 @@ function App(){
   }
   function showBlocked(error:unknown){
     if(error instanceof RequestError&&error.inspection?.status==='blocked'){
-      setReview(undefined);setInspection(error.inspection);setLastPlan(false);setDialog('prompt')
+      setReview(undefined);setInspection(error.inspection);setLastPlan(false)
       const budgetCode=error.inspection.diagnostics?.find(item=>['manual-memory-overflow','input-ceiling-overflow',
         'output-reservation-overflow','context-overflow'].includes(item.code))?.code
-      if(budgetCode&&labels[budgetCode])setMessage(labels[budgetCode]!)
+      if(!budgetCode||!view){setDialog('prompt');return}
+      // Running out of space is ordinary in a long story, so the chat explains it and offers the way out.
+      const {budget,ledger,budgetAssessment}=error.inspection
+      const prompt=(ledger?.assessment??budgetAssessment)?.requiredInput??budget.input,reply=budget.output+budget.margin+(ledger?.reasoning??0)
+      const custom=profile?.modelProfile||view.model?.profile
+      setMessage('')
+      setTight({code:budgetCode,branch:view.guard.branch,profile:profile?.id,limit:budget.contextLimit,prompt,reply,
+        larger:budgetCode==='context-overflow'&&profile&&!custom&&budget.contextLimit===profile.contextLimit?
+          [64000,128000,200000,1000000].find(size=>size>profile.contextLimit&&size>=(prompt+reply)*1.2):undefined})
     }
   }
   async function prepare(retryTurn?:string,turn?:GroupTurn){
@@ -662,7 +730,7 @@ function App(){
       await refresh(view.guard.branch)
     }catch(e){report(e)}finally{setReviewing(false)}
   }
-  async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true,turn?:GroupTurn){
+  async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true,turn?:GroupTurn,guidance?:string){
     if(!view||missingModel||view.presetStatus?.available===false||generationLocked||sync.current!=='ready'||presetWorkNow.current!=='idle'||controller.current||
       (mode==='normal'&&!body.trim()&&!retryTurn&&!approved&&!turn))return
     // The text stays in the box; the button above it is the next step.
@@ -679,10 +747,11 @@ function App(){
     const control=new AbortController()
     controller.current=control
     setExposed('');setConnectionError('');setFailed(undefined);setCompletedAttempt(undefined);setDrafting(mode==='impersonate')
-    setDialog(null);setReview(undefined);setSeconds(0);setPhase('connecting')
+    setDialog(null);setReview(undefined);setTight(undefined);setSeconds(0);setPhase('connecting')
     setContinuing(mode==='continue'&&!resume&&!completeTrackers&&tail?.role==='assistant'?tail.id:undefined)
     setRun('op-'+token);setMessage('');setPreview('');setOmpPreview(undefined);setPending(sent)
-    if(sent)setText('')
+    // Kept until the chat has the message, also when the app closes meanwhile.
+    if(sent){setBox('');saveDraft(view.guard.branch,sent,'u-op-'+token)}
     const {group}=view
     if(group){
       const order=mode!=='normal'?[]:turn?[turn.speaker,...(turn.alone?[]:group.waiting.filter(item=>item!==turn.speaker))]:
@@ -690,12 +759,13 @@ function App(){
       setRound({voice:mode==='normal'?group.members.find(member=>member.revision===order[0]):tail?.speaker,next:order.slice(1)})
     }
     stopRound.current=false
-    let accepted=false
+    let accepted=false,more=false
+    if(alerts.current)expectReply(tr)
+    let ended='failed' as 'ready'|'failed'|'stopped'
     let draft=''
-    let recoverDraft=false
     let structured:{parser:OmpStream;contract:OmpContract;prefix:string}|undefined
     try {
-      const command={key:token,guard:view.guard,mode,text:sent,configuration,...(retryTurn?{retryTurn}:{}),...(turn?{speaker:turn.speaker}:{}),
+      const command={key:token,guard:view.guard,mode,text:sent,configuration,...(retryTurn?{retryTurn}:{}),...(turn?{speaker:turn.speaker}:{}),...(guidance?{guidance}:{}),
         ...(checked?{inspectionDigest:checked.digest}:{}),...(completeTrackers?{completeTrackers}:{})}
       await stream(approved?{key:token,revision:approved.revision}:live?{version:live.version,profileId:live.profileId,command,resume,exposedReasoning}:command,item=>{
         if(item.type==='exposed'){if(exposedReasoning)setExposed(prev=>prev+item.text);return}
@@ -721,6 +791,7 @@ function App(){
           }
         }else{
           accepted=item.status==='accepted'
+          ended=item.status==='cancelled'?'stopped':['accepted','draft','ready','length'].includes(item.status)?'ready':'failed'
           setInspection(undefined);setLastPlan(false)
           if(item.hasInspection&&item.status==='accepted')freshPresetBranches.current.delete(view.guard.branch)
           if(item.transport&&!['accepted','draft','ready','cancelled'].includes(item.status))
@@ -736,7 +807,6 @@ function App(){
         }
       },control.signal)
     }catch(e){
-      recoverDraft=!!sent
       if(control.signal.aborted)setMessage(approved?labels.cancelled!:t.stopped)
       else {report(e);showBlocked(e)
         if(remote&&e instanceof Error&&['credential-unavailable','network','tls','dns','permission'].includes(e.message))
@@ -746,11 +816,19 @@ function App(){
       setExposed('');setDrafting(false)
       try{
         const saved=await refresh(view.guard.branch)
-        if(recoverDraft&&saved&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
+        more=!!saved?.group?.waiting.length
+        if(sent&&saved){
+          // A partial reply waiting for a decision keeps its message.
+          if(!saved.candidate&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
+          else setText('')
+        }
         if(remote){applyCatalog(await api<Catalog>('connections'));await refreshAccess()}
       }catch(e){report(e)}
       controller.current=null;setContinuing(undefined);setPending('');setPreview('');setOmpPreview(undefined);setRun('');setRound(undefined)
-      if(group&&accepted&&mode==='normal'&&!turn?.alone&&!stopRound.current)setChain(view.guard.branch)
+      const goesOn=group&&accepted&&mode==='normal'&&!turn?.alone&&!stopRound.current
+      if(goesOn)setChain(view.guard.branch)
+      // A round of a group tells once, when its last member replied.
+      endReply(alerts.current&&!control.signal.aborted&&ended!=='stopped'&&!(goesOn&&more)?ended:null,tr)
       requestAnimationFrame(()=>input.current?.focus())
     }
   }
@@ -763,6 +841,16 @@ function App(){
     setChain(undefined)
     void send('normal','',undefined,undefined,undefined,undefined,{speaker})
   })
+  // An edited message goes out once the chat shows it.
+  useEffect(()=>{
+    if(!resend||run||reviewing)return
+    const turn=view?.guard.branch===resend?view.retryTurn:undefined
+    if(!turn){setResend(undefined);return}
+    if(generationLocked)return
+    setResend(undefined)
+    void send('normal','',undefined,undefined,turn)
+  })
+  const canResend=view?.history.find(item=>item.id===edit.target)?.role==='user'&&!sendBlocked&&!missingModel&&view.presetStatus?.available!==false
   function needsFreshPreset(current:View){
     const produced=current.session?.generationConfiguration
     return freshPresetBranches.current.has(current.guard.branch)||!!produced&&!sameBinding(produced.preset,current.session?.configuration.preset)
@@ -841,9 +929,17 @@ function App(){
   }
   // Reuse the accepted rows during composer and drawer updates. Event handlers
   // still dispatch through the latest committed render and its branch guards.
-  const messageOperations=useRef({action,send,report})
-  useLayoutEffect(()=>{messageOperations.current={action,send,report}})
+  const messageOperations=useRef({action,send,report,removeMessage})
+  useLayoutEffect(()=>{messageOperations.current={action,send,report,removeMessage}})
   const reportMessageAction=useCallback((error:unknown)=>messageOperations.current.report(error),[])
+  useSwipes(feed,tail?.role==='assistant'&&choices.length>1?tail.id:undefined,route==='chat'&&!generationLocked&&!view?.candidate&&!review,step=>{
+    const next=choices[index+step]
+    if(next)void action('select',next)
+    else if(step>0)setMessage(tr('This is the newest version. Alternative or Regenerate asks for another one.','Esta é a versão mais nova. Alternativa ou Regenerar pede outra.'))
+  })
+  /** The last request, offered again while the same turn is being rewritten. */
+  const asked=useRef<{turn:string;text:string}>(undefined)
+  const guideTurn=(view?.guard.branch??'')+' '+(view?.history.at(-2)?.id??'')
   const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
   const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
   const displayReady=route==='chat'&&viewStatus==='ready'&&!generationLocked&&!blocked
@@ -861,18 +957,31 @@ function App(){
   },[active,view])
   const translations=useMessageTranslations(view?.guard.branch,!prefs.translateTo||prefs.translateTo==='interface'?language:prefs.translateTo,view?.session?.openingText??view?.character?.firstMessage,tr)
   const canTranslate=remote&&!generationLocked
+  const aloud=useReadAloud(view?.guard.branch,route==='chat',prefs.speech,language==='pt-BR'?'pt':'en',tr)
+  const translatedTo=translations.language==='pt-BR'?'pt' as const:'en' as const
+  /** The card behind a reply: in a group, the member with that name. */
+  const cardOf=(name?:string):ChatCharacter|undefined=>{
+    if(view?.group)return view.group.members.flatMap(({character:id,revision,name:own})=>own===name?[{id,revision,name:own}]:[])[0]
+    const revision=view?.session?.configuration.characterRevision
+    return view?.character&&revision?{id:view.character.id,revision,name:view.character.name}:undefined
+  }
+  const face=(kind:string,content:ReactNode,card:ChatCharacter|undefined)=>card?
+    <button type="button" className={'avatar '+kind} title={tr('See card','Ver ficha')} aria-label={tr('Card of ','Ficha de ')+card.name}
+      onClick={()=>{setSheet(card);setDialog('character')}}>{content}</button>:<span className={'avatar '+kind}>{content}</span>
   const historyRows=useMemo(()=>{
     if(!view||route!=='chat')return null
     const choices=view.alternatives
     return view.history.map((m,i)=>{const translated=m.id===continuing&&run?undefined:translations.texts(m.id)
       const place=translated&&((text:string)=>placeTranslation(text,translatableParts(m.text,m.omp),translated))
-      const look=displayRow(m.id);return <article className="row" key={m.id} data-message={m.id}>
-      <span className={'avatar '+m.role}>{m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
-        m.role==='user'||view.group&&m.speaker?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>}</span>
+      const look=displayRow(m.id);return <article className="row" key={m.id} data-message={m.id} data-hidden={m.hidden}>
+      {face(m.role,m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
+        m.role==='user'||view.group&&m.speaker?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>,m.role==='assistant'?cardOf(m.speaker?.name):undefined)}
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined} data-display-steady={m.omp?true:undefined}><MessageActions
         speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
-        labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),
-          translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),original:tr('Show original','Mostrar original'),transformed:tr('Show transformed','Mostrar transformado'),edit:t.edit,fork:t.fork,rollback:t.undo}}
+        time={prefs.messageTimes&&m.at!==undefined?{at:m.at,text:messageTime(m.at,language)}:undefined}
+        labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),listen:listenLabel(aloud.reading(m.id),tr),
+          translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),original:tr('Show original','Mostrar original'),transformed:tr('Show transformed','Mostrar transformado'),edit:t.edit,fork:t.fork,rollback:t.undo,
+          hide:m.hidden?tr('Show to the AI','Mostrar para a IA'):tr('Hide from the AI','Esconder da IA'),remove:tr('Delete message','Apagar mensagem')}}
         actions={{
           ...(m.role==='assistant'?{
             copy:()=>{void navigator.clipboard.writeText(m.text).then(()=>setMessage(tr('Copied','Copiado'))).catch(reportMessageAction)},
@@ -880,12 +989,17 @@ function App(){
           }:{}),
           ...(remote?{translate:{state:translations.state(m.id),run:()=>translations.toggle(m.id),
             disabled:translations.state(m.id)==='idle'&&(!canTranslate||translations.busy)}}:{}),
+          listen:{reading:aloud.reading(m.id),run:()=>aloud.toggle(m.id,translated??translatableParts(m.text,m.omp),translated?translatedTo:undefined)},
           edit:()=>{setEdit({target:m.id,text:m.text});setDialog('edit')},
           fork:()=>{void messageOperations.current.action('fork',m.id)},
+          hide:{hidden:!!m.hidden,run:()=>{void messageOperations.current.action(m.hidden?'unhide':'hide',m.id)}},
+          remove:()=>messageOperations.current.removeMessage(m.id,m===tail,!!m.summarized),
           ...(look.toggle?{original:{shown:look.original,run:look.toggle}}:{}),
           ...(m!==tail?{rollback:()=>{void messageOperations.current.action('rollback',m.id)}}:{})
         }} disabled={generationLocked} rawDisabled={locked} reason={messageActionReason}
         expanded={messageMenu===m.id} toggle={open=>setMessageMenu(open?m.id:undefined)}/>
+      {m.hidden&&<div className="hiddenNote"><span>{tr('Hidden from the AI','Escondida da IA')}{m.summarized&&' · '+tr('a memory summary still tells what it says','um resumo da memória ainda conta o que ela diz')}</span>
+        <button type="button" className="outline" disabled={generationLocked} onClick={()=>void messageOperations.current.action('unhide',m.id)}>{tr('Show to the AI','Mostrar para a IA')}</button></div>}
       {m.id===continuing&&run&&ompPreview?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
         <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
         m.omp?present(m,view.history.length-i-1,<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr} translation={translated}/>,
@@ -896,6 +1010,7 @@ function App(){
           <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>,
           (fallback,text)=>project(m,view.history.length-i-1,fallback,text))}
       <TranslationNote translations={translations} message={m.id} t={tr}/>
+      {aloud.error(m.id)&&<p className="translationNote" role="alert">{aloud.error(m.id)}</p>}
       {m.repair&&<div className="alternatives"><small>{m.repair.automatic?tr('Tracker formatting repaired automatically','Formatação dos rastreadores reparada automaticamente'):
         tr('Tracker formatting repaired locally','Formatação dos rastreadores reparada no dispositivo')}</small>
         <button disabled={locked} onClick={()=>{setRaw(m.repair!.originalText);setDialog('raw')}}>{tr('View original response','Ver resposta original')}</button></div>}
@@ -906,6 +1021,8 @@ function App(){
           <button aria-label={t.next} disabled={generationLocked||index===choices.length-1} onClick={()=>void messageOperations.current.action('select',choices[index+1]!)}><Icon name="right"/></button>
         </div>}
         <button title={messageActionReason??regenerateDenied??tr('Create and select another response immediately. Keeps the previous swipe.','Cria e seleciona outra resposta. Preserva a resposta anterior.')} disabled={generationLocked||!canRegenerate} onClick={()=>void messageOperations.current.send('regenerate')}><Icon name="refresh"/><span className="actionLabel">{tr('Regenerate','Regenerar')}</span></button>
+        <button title={messageActionReason??regenerateDenied??tr('Regenerate with a request','Regenerar com um pedido')} aria-label={tr('Regenerate with a request','Regenerar com um pedido')} aria-haspopup="dialog"
+          disabled={generationLocked||!canRegenerate} onClick={()=>setDialog('guide')}><Icon name="chat"/><span className="actionLabel">{tr('With a request','Com um pedido')}</span></button>
         <button title={messageActionReason??alternativeDenied??tr('In live mode, review the proposal before selecting it.','No modo ao vivo, revise a proposta antes de selecioná-la.')} disabled={generationLocked||!canAlternate} onClick={()=>void messageOperations.current.send('alternative')}><Icon name="swap"/><span className="actionLabel">{t.alt}</span></button>
         <button title={messageActionReason??continueDenied??continuationStatus} disabled={generationLocked||!canContinue||continuationBlocked}
           aria-describedby={continuationStatus?'omp-continue-note':undefined} onClick={()=>void messageOperations.current.send('continue')}><Icon name="arrow"/><span className="actionLabel">{t.more}</span></button>
@@ -921,10 +1038,10 @@ function App(){
         hidden={view.ompContinue==='structurally-complete'&&!view.repairCategory}>{view.repairCategory?
         tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
       </div></article>})
-  },[translations,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,index,
+  },[translations,aloud,translatedTo,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,language,index,
     canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,continuationBlocked,reportMessageAction])
   function branchName(item:ChatItem){
-    return ({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]
+    return item.branch===item.session?undefined:({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]??item.branchName
   }
   const automaticMemory=useAutomaticMemory({branch:view?.guard.branch,session:view?.session?.id,configuration:view?.session?.configuration.id,t:tr,
     version:[view?.guard.epoch,view?.session?.configuration.id,catalog.selected,!!run].join(),
@@ -939,6 +1056,8 @@ function App(){
   const budgetLabel=budgetSummary?tr('Context estimate','Estimativa de contexto')+' · '+budgetUse+' · '+
     budgetSummary.output.toLocaleString(language)+' '+tr('output reserved','reservados para saída'):''
   const draftLabel=persona?tr('Draft as ','Rascunho como ')+persona.name:persona===null?tr('Draft a message','Rascunhar mensagem'):t.draft
+  const personaLabel=tr('Your persona','Sua persona')+': '+(persona?personaTitle(persona):tr('No persona','Sem persona'))
+  const personaBlocked=archived||generationLocked||viewStatus!=='ready'||!!review||!!view?.candidate
   const character=view?.character
   const speaker=character?.name??'Mira'
   const managedOpening=view?.session?.configuration.opening!=='original'&&!!view?.session
@@ -1070,6 +1189,10 @@ function App(){
     const saved=data.profiles.find(item=>item.id===data.selected)
     const matching=!!saved&&saved.id===transaction.base.id&&sameConnectionSettings(connectionSettings(saved),transaction.settings)
     if(matching&&(transaction.outcome==='committed'||transaction.outcome==='unverified')){
+      if(transaction.from==='limit'){
+        setMessage(tr('Limit raised. Send your message again.','Limite aumentado. Envie a mensagem de novo.'))
+        return
+      }
       if(transaction.from==='picker'){
         setMessage(tr('Model changed to ','Modelo trocado para ')+transaction.settings.model)
         if(dialog==='picker')close()
@@ -1083,6 +1206,10 @@ function App(){
       return
     }
     const stale=!matchesParameterBase(data,transaction.base)
+    if(transaction.from==='limit'){
+      setPickerError(tr('The limit was not changed. Try again.','O limite não foi alterado. Tente de novo.'))
+      return
+    }
     if(transaction.from==='picker'){
       setPickerError(stale||transaction.outcome==='stale'?
         tr('The saved connection changed. Choose the model again.','A conexão salva mudou. Escolha o modelo de novo.'):
@@ -1113,6 +1240,10 @@ function App(){
     // A model profile describes one model, so it does not follow the connection to another.
     const {modelProfile:_previous,...settings}=connectionSettings(profile)
     await saveProfile('picker',profile,{...settings,model})
+  }
+  async function raiseLimit(contextLimit:number){
+    if(!profile)return
+    await saveProfile('limit',profile,{...connectionSettings(profile),contextLimit})
   }
   async function saveProfile(from:ParameterSave['from'],base:SavedConnection,settings:Connection){
     if(profileSwitchBlocked||sync.current!=='ready'||controller.current||selectedProfile.current!==base.id||settings.id!==base.id||
@@ -1229,14 +1360,12 @@ function App(){
       'Sair das configurações? Alterações não salvas serão perdidas.')))return
     if(target.route==='chat'){
       const switching=target.branch!==view?.guard.branch
-      if(switching&&text&&!window.confirm(tr('Discard the unsent draft and switch conversations?',
-        'Descartar o rascunho não enviado e mudar de conversa?')))return
       resumingSearch.current=true
       try{
         const result=await api<{branch:string}>('sessions/resume',{id:target.session,branch:target.branch})
         jumpTo.current=target.message
         if(result.branch!==target.branch||!await refresh(result.branch))throw Error('stale')
-        if(switching)clearChat(false)
+        if(switching)clearChat()
       }catch(error){
         jumpTo.current=undefined
         throw error
@@ -1260,7 +1389,7 @@ function App(){
     data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
     data-left-width={prefs.left} data-right-width={prefs.right} data-narrative={prefs.narrative}
     data-font={prefs.narrativeFont} data-font-size={prefs.narrativeSize} data-line-height={prefs.narrativeSpacing}
-    data-avatars={prefs.showAvatars} data-covers={prefs.showCampaignCovers}>
+    data-messages={prefs.messageStyle} data-avatars={prefs.showAvatars} data-covers={prefs.showCampaignCovers}>
     {drawerOpen&&<button aria-hidden="true" tabIndex={-1} className="scrim" onClick={closeDrawer}/>}
     <aside id="workspace-navigation" className={'workspaceNav'+(menu?' open':'')} aria-label={t.chats} inert={detailsDrawer}>
       <div className="brand"><Brand/><span>Obsidian Tavern</span>
@@ -1272,10 +1401,10 @@ function App(){
       <div className="chronicleNav">
       <button disabled={locked} className="new" onClick={()=>{if(navigate('chat'))openNew()}}><Icon name="plus"/>{t.newChat}</button>
       <div className="eyebrow">{t.chats}</div>
-      <nav>{chats.map(c=><div className="chatRow" key={c.branch}><button disabled={locked} aria-current={current===c?'page':undefined} onClick={()=>{if(navigate('chat'))void change(c.branch)}}>
-        <Icon name={branchName(c)?'branch':'chat'}/><span className="truncate">{c.title}{branchName(c)&&' · '+branchName(c)}</span>
-      </button>{!branchName(c)&&<button type="button" className="chatDelete" disabled={locked||viewStatus==='loading'||presetWork!=='idle'||memorySaving} title={tr('Delete chat','Excluir conversa')}
-        aria-label={tr('Delete chat','Excluir conversa')+' '+c.title} onClick={()=>void deleteChat(c)}><Icon name="trash"/></button>}</div>)}</nav>
+      <ChatList chats={chats} current={current} branchName={branchName} t={tr} language={language} disabled={locked}
+        blocked={locked||viewStatus==='loading'||presetWork!=='idle'||memorySaving} open={item=>{if(navigate('chat'))void change(item.branch)}}
+        pin={item=>void labelChat(item,{pinned:!item.pinned})} rename={item=>{setRenaming(item);setDialog('rename')}}
+        again={item=>void startAgain(item.session)} remove={item=>void deleteChat(item)}/>
       <div className="sidebarFoot"><button className="connectionsButton" disabled={reviewing} onClick={()=>{setMenu(false);showConnections()}}><Icon name="globe"/>{connectionTitle}</button>{route!=='settings'&&<label><Icon name="globe"/>{t.language}
         <select value={language} aria-label={t.language} onChange={e=>setLanguage(e.target.value)}>
           <option value="en">English</option><option value="pt-BR">Português (BR)</option>
@@ -1329,8 +1458,11 @@ function App(){
       message={message&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard} onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
       onCharacter={openNew} onExample={()=>void openExample()} onConnect={connectAI}/>:
     <main className="workspace">
+      <ChatBackdrop image={imageBehind(prefs,view.background)} veil={prefs.backdrop?.veil}/>
       <header className="tavernHeader">{navigationControls}
-        <h1 className="truncate">{current?.title}</h1>
+        <div className="chatHeading"><h1 className="truncate">{current?.title}</h1>
+          {current&&<button type="button" className="chatRename" disabled={locked} aria-label={tr('Rename chat','Renomear conversa')} title={tr('Rename chat','Renomear conversa')}
+            onClick={()=>{setRenaming(chats.find(item=>item.branch===current.session)??current);setDialog('rename')}}/>}</div>
         <span className="count">{messages.length} {messages.length===1?t.one:t.many}</span>
         {advanced&&<button type="button" className="outline promptBtn" disabled={locked||connectionSync!=='ready'||presetWork!=='idle'} aria-label={t.inspect} onClick={()=>void inspect()}><Icon name="prompt"/>{t.prompt}</button>}
         {viewControls}
@@ -1392,13 +1524,16 @@ function App(){
           <section className={'scene'+(showIntro?'':' compact')+(character?.cover?' covered':'')}>
             {character?.cover&&<img className="sceneCover" src={assetUrl(character.cover)} alt=""/>}
             <div>{!character&&!managedOpening&&<div className="eyebrow">{t.scene}</div>}
-            <h2>{view.group?view.group.members.map(member=>member.name).join(', '):managedOpening?(character?.name??(view.session&&campaignTitle(view.session.campaign,view.session.campaignTitle,tr))??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
+            <h2>{!view.group&&cardOf()?<button type="button" className="sceneName" title={tr('See card','Ver ficha')} onClick={()=>{setSheet(cardOf());setDialog('character')}}>{character?.name}</button>:view.group?view.group.members.map(member=>member.name).join(', '):managedOpening?(character?.name??(view.session&&campaignTitle(view.session.campaign,view.session.campaignTitle,tr))??t.title):character?.name??t.title}</h2>{showIntro&&!character&&!managedOpening&&<p>{t.intro}</p>}</div></section>
           {view.openingIssue&&<p role="status">{tr('The projected opening exceeds 32,000 UTF-16 units. Its original text was kept.',
             'A abertura projetada ultrapassa 32.000 unidades UTF-16. O texto original foi preservado.')}</p>}
-          {greeting&&!view.openingIssue&&<article className="row" data-message="opening"><span className="avatar">{openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:view.group&&openingSpeaker?[...openingSpeaker.name][0]:managedOpening?<Icon name="anchor"/>:portrait}</span><div>
+          {greeting&&!view.openingIssue&&<article className="row" data-message="opening">{face('',openingSpeaker?.avatar?<img className="avatarImage" src={assetUrl(openingSpeaker.avatar)} alt=""/>:view.group&&openingSpeaker?[...openingSpeaker.name][0]:managedOpening?<Icon name="anchor"/>:portrait,cardOf(openingSpeaker?.name))}<div>
             <div className="messageHeader"><h3>{openingSpeaker?.name??speaker} <small>{managedOpening?tr('Opening greeting','Saudação de abertura'):character?tr('Revision','Revisão')+' '+character.revision:t.role}</small></h3>
-              {remote&&greeting!==t.greet&&<div className="tools"><TranslateButton state={translations.state(null)} run={()=>translations.toggle(null)}
-                disabled={translations.state(null)==='idle'&&(!canTranslate||translations.busy)} label={translateLabel(translations.state(null),tr)}/></div>}</div>
+              {greeting!==t.greet&&<div className="tools"><ListenButton reading={aloud.reading('opening')} label={listenLabel(aloud.reading('opening'),tr)}
+                run={()=>{const translated=translations.texts(null);aloud.toggle('opening',translated??[greeting],translated?translatedTo:undefined)}}/>
+              {remote&&<TranslateButton state={translations.state(null)} run={()=>translations.toggle(null)}
+                disabled={translations.state(null)==='idle'&&(!canTranslate||translations.busy)} label={translateLabel(translations.state(null),tr)}/>}</div>}</div>
+            {aloud.error('opening')&&<p className="translationNote" role="alert">{aloud.error('opening')}</p>}
             <NarrativeText text={translations.texts(null)?.join('\n\n')??greeting}/><TranslationNote translations={translations} message={null} t={tr}/>
             {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
               <button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}
@@ -1457,6 +1592,21 @@ function App(){
             <span>{tr('Authorized','Autorizado')} · {live.operations.map(op=>operationNames[op]).join(', ')}</span>
             {insufficientAllowance?<span>{denied('normal')}</span>:live.operations.length<6&&<span>{tr('Unavailable operations','Operações indisponíveis')} · {(Object.keys(operationNames) as Access['operations']).filter(op=>!allowed(op)).map(op=>operationNames[op]).join(', ')}</span>}
         </section></details>}
+        {tight&&!run&&tight.branch===view.guard.branch&&tight.profile===profile?.id&&(!profile||tight.limit===profile.contextLimit||tight.code!=='context-overflow'||!tight.larger)&&
+          <div role="alert" className="notice spaceNotice"><div>
+            <strong>{tr('Your message was not sent: the story does not fit','Sua mensagem não foi enviada: a história não coube')}</strong>
+            <p>{tight.code==='context-overflow'?
+              tr('The instructions, the characters and the latest messages need ','As instruções, os personagens e as últimas mensagens precisam de ')+tight.prompt.toLocaleString(language)+
+              tr(' tokens, plus ',' tokens, mais ')+tight.reply.toLocaleString(language)+tr(' for the reply. This connection allows ',' para a resposta. Esta conexão permite ')+tight.limit.toLocaleString(language)+'.':
+              labels[tight.code]}</p>
+            {tight.larger&&<p>{tr('Most current models take more. If yours does not, the provider refuses the message. Longer prompts can cost more.',
+              'A maioria dos modelos atuais aceita mais. Se o seu não aceitar, o provedor recusa a mensagem. Prompts maiores podem custar mais.')}</p>}
+            <div className="libraryActions">
+              {tight.larger&&<button type="button" className="primary" disabled={profileSwitchBlocked} onClick={()=>void raiseLimit(tight.larger!)}>
+                {tr('Raise the limit to ','Aumentar o limite para ')+tight.larger.toLocaleString(language)}</button>}
+              {advanced&&inspection&&<button type="button" className="outline" disabled={locked} onClick={()=>setDialog('prompt')}>{tr('See details','Ver detalhes')}</button>}
+            </div></div>
+            <button type="button" aria-label={t.discard} onClick={()=>setTight(undefined)}><Icon name="close"/></button></div>}
         {message&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard}
           onClick={()=>{setMessage('');setFailed(undefined)}}><Icon name="close"/></button></div>}
         {failed&&!run&&<details className="providerFailure" open={!!failed.transport.responseLimit}>
@@ -1470,7 +1620,7 @@ function App(){
         {!run&&view.retryTurn&&<button className="outline" type="button" disabled={generationLocked||!!text.trim()||
           view.presetStatus?.available===false||sendBlocked}
           onClick={()=>void send('normal','',undefined,undefined,view.retryTurn)}>
-          {tr('Retry response to last message','Tentar responder à última mensagem novamente')}</button>}
+          {tr('Get the reply to the last message','Pedir a resposta da última mensagem')}</button>}
         {view.presetStatus?.available===false&&<p role="alert" className="notice">{tr('The pinned preset is unavailable. Select a valid session preset before generating.','O preset fixado está indisponível. Selecione um preset válido para a sessão antes de gerar.')}</p>}
         {archived&&<p className="notice">{tr('Archived campaign · Conversation is read-only.','Campanha arquivada · Conversa somente para leitura.')}</p>}
         {dialog!=='picker'&&dialog!=='generation'&&connectionNotice}
@@ -1488,6 +1638,9 @@ function App(){
             sendBlocked}
           onContinue={()=>void send('normal','',undefined,undefined,undefined,undefined,{speaker:view.group!.waiting[0]!})}
           onAsk={speaker=>void send('normal','',undefined,undefined,undefined,undefined,{speaker,alone:true})}/>}
+        {prefs.writingBar!==false&&!archived&&<WritingBar input={input} composing={composing} replies={prefs.quickReplies??[]} disabled={generationLocked} t={tr}
+          change={setText} send={body=>void send('normal',body)} edit={()=>setDialog('quickReplies')}
+          project={value=>projectNames(value,{user:persona?.name??'User',char:character?.name??''})??value}/>}
         <div className="composer" data-filled={text?true:undefined}>
           <textarea ref={input} aria-label={t.input} aria-describedby="composer-shortcuts" dir="auto" placeholder={t.input}
             rows={1} maxLength={8000} spellCheck={false} disabled={generationLocked} value={text} onChange={e=>{
@@ -1497,9 +1650,12 @@ function App(){
             }}
             onCompositionStart={()=>composition(true)} onCompositionEnd={()=>composition(false)}
             onBlur={()=>composition(false)} onKeyDown={e=>{
-              if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing){e.preventDefault();void send()}
+              // The keyboard of a phone has no Shift+Enter, so its Enter adds a line and the button sends.
+              if(e.key==='Enter'&&!e.shiftKey&&!composing.current&&!e.nativeEvent.isComposing&&(e.ctrlKey||e.metaKey||!matchMedia('(pointer: coarse)').matches)){e.preventDefault();void send()}
             }}/>
           <div className="composerRow">
+            {view.session&&<button type="button" className="personaButton" disabled={personaBlocked} title={personaLabel} aria-label={personaLabel} aria-haspopup="dialog"
+              onClick={()=>setDialog('persona')}><PersonaFace persona={persona}/></button>}
             <button title={denied('impersonate')??draftLabel} disabled={generationLocked||!allowed('impersonate')||!!text} className="draft" onClick={()=>void send('impersonate')}><Icon name="spark"/><span className="actionLabel">{draftLabel}</span></button>
             <WritingControl key={JSON.stringify([view.guard.branch,view.guard.epoch,view.guard.head,view.session?.id,configuration])}
               text={text} input={input} composing={composing} t={tr} catalog={catalog}
@@ -1516,7 +1672,7 @@ function App(){
                 sendBlocked&&!unconnected} onClick={()=>void send()}>{!live&&supervised?tr('Review prompt','Revisar prompt'):<span className="actionLabel">{t.send}</span>}<Icon name="send"/></button>}
           </div>
         </div>
-        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:offlineName}</span><span id="composer-shortcuts">{!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
+        <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:offlineName}</span><span id="composer-shortcuts">{matchMedia('(pointer: coarse)').matches?tr('Enter for a new line · the arrow sends','Enter para nova linha · a seta envia'):!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
       </footer>
     </main>}
     </div>
@@ -1563,7 +1719,13 @@ function App(){
           archived={archived} locked={locked} useForNewChats={()=>void saveRoleplayDefault(view.guard.branch)}
           defaultName={roleplayDefault?.name} clearDefault={()=>void saveRoleplayDefault(null)}
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
-          usePreferred={id=>void selectConnection(id)} profile={profile}/>}
+          usePreferred={id=>void selectConnection(id)} profile={profile}
+          changePersona={route==='chat'&&view.session?{blocked:personaBlocked,open:()=>setDialog('persona')}:undefined}
+          changeScenario={route==='chat'&&view.session&&(character||view.group)?{blocked:personaBlocked,open:()=>setDialog('scenario')}:undefined}
+          changeLook={route==='chat'?()=>setDialog('look'):undefined}
+          newChat={route==='chat'&&view.session&&current?.again?()=>void startAgain(view.session!.id):undefined}
+          restore={route==='chat'&&!archived?()=>void action('restore',view.guard.head):undefined} restoreBlocked={generationLocked||!!view.candidate}
+          openCharacter={route==='chat'&&!view.group&&cardOf()?()=>{setSheet(cardOf());setDialog('character')}:undefined}/>}
       {route==='chat'&&<ChatExport key={view.guard.branch} t={tr} branch={view.guard.branch} title={current?.title??''} empty={!messages.length&&!view.character}/>}
       </>}
     </aside>
@@ -1583,8 +1745,36 @@ function App(){
         if(navigate('chat'))await change(branch)
         requestAnimationFrame(()=>input.current?.focus())
       }}/>}
+    {dialog==='rename'&&renaming&&<RenameChat item={renaming} branch={branchName(renaming)} t={tr} close={close}
+      save={async title=>{await labelChat(renaming,{title});close()}}/>}
+    {dialog==='guide'&&route==='chat'&&view&&tail?.role==='assistant'&&<GuideReply initial={asked.current?.turn===guideTurn?asked.current.text:''} t={tr} close={close} run={guidance=>{
+      asked.current={turn:guideTurn,text:guidance}
+      close()
+      void send('regenerate','',undefined,undefined,undefined,undefined,undefined,guidance)
+    }}/>}
+    {dialog==='quickReplies'&&<QuickReplies replies={prefs.quickReplies??[]} t={tr} close={close} save={replies=>{update('quickReplies',replies);close()}}/>}
+    {dialog==='persona'&&route==='chat'&&view?.session&&<PersonaPicker character={view.group?undefined:character} session={view.session.id} configuration={view.session.configuration.id} current={view.persona}
+      t={tr} language={language} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close} manage={()=>{close();navigate('personas')}}
+      reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
+    {dialog==='character'&&sheet&&route==='chat'&&view?.session&&<CharacterSheet character={sheet} scenario={view.scenario} changeScenario={()=>setDialog('scenario')} user={userName} session={view.session.id}
+      configuration={view.session.configuration.id} members={view.group?.members??[{revision:sheet.revision}]} t={tr} blocked={personaBlocked&&!memorySaving}
+      saving={markMemorySaving} close={close} edit={editor=>{close();if(navigate('characters'))setSearchTarget({route:'characters',editor})}}
+      reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
+    {dialog==='scenario'&&route==='chat'&&view?.session&&<ChatScenario character={view.group?undefined:cardOf()} scenario={view.scenario} session={view.session.id}
+      configuration={view.session.configuration.id} t={tr} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close}
+      reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
+    {dialog==='look'&&route==='chat'&&view&&<ChatLookDialog prefs={prefs} update={update} t={tr} close={close}
+      {...(view.session?{chat:{background:view.background,blocked:locked,save:async background=>{
+        await api('chats/label',{branch:view.guard.branch,background})
+        await refresh(view.guard.branch)
+      }}}:{})}/>}
     {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
-      <div className="end"><button onClick={close}>{t.cancel}</button><button className="primary" disabled={!edit.text.trim()} onClick={()=>void action('edit',edit.target,edit.text)}>{t.save}</button></div>
+      {edit.target!==tail?.id&&<p className="editNote">{tr('The chat goes on from this message in a new branch. The messages after it stay in the current one.',
+        'A conversa segue desta mensagem em uma ramificação nova. As mensagens depois dela ficam guardadas na atual.')}</p>}
+      <div className="end"><button onClick={close}>{t.cancel}</button>
+        <button className={canResend?undefined:'primary'} disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('edit',edit.target,edit.text)}>{t.save}</button>
+        {canResend&&<button className="primary" disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('edit',edit.target,edit.text,true)}>
+          {tr('Save and send','Salvar e enviar')}</button>}</div>
     </Modal>}
     {dialog==='raw'&&<Modal title={tr('Raw Response','Resposta bruta')} close={close}>
       <pre className="rawReply" dir="auto">{raw}</pre>

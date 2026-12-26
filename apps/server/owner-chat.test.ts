@@ -132,6 +132,41 @@ test('explicit retry reuses the failed or cancelled user turn and intentional id
     expect(calls).toHaveLength(4)
   }finally{await host.close()}
 })
+test('a chat that ends with an edited, branched or rolled back message gets its reply',async()=>{
+  const {host,activate,view,command,api,calls,reply,send,action}=await setup()
+  const answer=async(branch?:string)=>{
+    const shown=await view(branch),request=await command('normal','',branch)
+    expect(shown.retryTurn).toBe(shown.history.at(-1)?.id)
+    expect(await (await api('live/direct',{...request,command:{...request.command,retryTurn:shown.retryTurn}})).text()).toContain('accepted')
+    return (await view(branch)).history.map(item=>item.text)
+  }
+  try{
+    await activate()
+    reply('')
+    await send('normal','I opne the door.')
+    // The reply failed, and the message was corrected before trying again.
+    await action('edit',(await view()).history[0]!.id,'I open the door.')
+    reply('It creaks.')
+    expect(await answer()).toEqual(['I open the door.','It creaks.'])
+    expect(JSON.stringify(calls.at(-1))).not.toContain('opne')
+    expect(calls.at(-1)!.messages.filter(item=>item.content==='I open the door.')).toHaveLength(1)
+
+    await send('normal','I step in.')
+    const before=await view()
+    expect(before.retryTurn).toBeUndefined()
+    // Already answered: the correction goes on in a branch, without the replies to the old text.
+    const edited=await action('edit',before.history[2]!.id,'I stay outside.')
+    reply('Rain falls.')
+    expect(await answer(edited.branch)).toEqual(['I open the door.','It creaks.','I stay outside.','Rain falls.'])
+    expect(JSON.stringify(calls.at(-1))).not.toContain('I step in.')
+    expect(await view()).toEqual(before)
+
+    const fork=await action('fork',before.history[2]!.id)
+    expect((await answer(fork.branch)).slice(-2)).toEqual(['I step in.','Rain falls.'])
+    await action('rollback',before.history[2]!.id)
+    expect((await answer()).slice(-2)).toEqual(['I step in.','Rain falls.'])
+  }finally{await host.close()}
+})
 test('partial resume remains private until accepted and discard never publishes',async()=>{
   const {host,activate,view,send,calls,reply,decide}=await setup()
   try{

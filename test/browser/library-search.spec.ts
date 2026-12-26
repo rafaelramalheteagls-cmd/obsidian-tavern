@@ -69,7 +69,7 @@ const test=base.extend<{f:Fixture}>({
       await context.routeWebSocket('**/*',socket=>socket.close())
       page.on('request',request=>{
         const url=new URL(request.url())
-        if(url.pathname.startsWith('/api/'))(request.method()==='GET'?reads:writes).push(url.pathname)
+        if(url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/drafts'))(request.method()==='GET'?reads:writes).push(url.pathname)
       })
       await page.addInitScript(branch=>localStorage.setItem('branch',branch),fixture.current)
       await page.goto(host.link)
@@ -98,6 +98,8 @@ const trigger=(page:Page)=>page.getByRole('button',{name:/^(Search library|Busca
 const composer=(page:Page)=>page.locator('.composer textarea')
 async function open(page:Page){
   if(!await trigger(page).isVisible())await openWorkspaceNavigation(page)
+  // Choosing a result moves the focus to the title in the next frame. A key pressed before that would go to the title.
+  await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
   await trigger(page).press('Enter')
   await expect(input(page)).toBeFocused()
 }
@@ -178,15 +180,23 @@ test('only explicit resume updates recents and never leaks an unsent draft into 
   await expect(composer(page)).toHaveValue('Only on this branch')
   expect(await page.locator('.feed').evaluate(el=>el.scrollTop)).toBe(scroll)
   await ready(page)
-  page.once('dialog',d=>d.dismiss())
-  await choose(page,'branch',f.fork)
-  await expect(status(page)).toContainText('Results')
   expect(await selected()).toBe(f.current)
   expect(f.writes).toEqual([])
-  page.once('dialog',d=>d.accept())
+  // Nothing is lost by leaving, so nothing is asked.
+  let asked=0
+  page.on('dialog',d=>{asked++;void d.dismiss()})
   await choose(page,'branch',f.fork)
   await expect.poll(selected).toBe(f.fork)
   await expect(composer(page)).toHaveValue('')
+  await ready(page)
+  await choose(page,'branch',f.current)
+  await expect.poll(selected).toBe(f.current)
+  await expect(composer(page)).toHaveValue('Only on this branch')
+  await ready(page)
+  await choose(page,'branch',f.fork)
+  await expect.poll(selected).toBe(f.fork)
+  await expect(composer(page)).toHaveValue('')
+  expect(asked).toBe(0)
   await ready(page)
   await choose(page,'session',f.peer)
   await expect.poll(selected).toBe(f.peer)
@@ -200,7 +210,7 @@ test('only explicit resume updates recents and never leaks an unsent draft into 
   expect(after.sessions[f.archived]).toEqual(before.sessions[f.archived])
   expect(after.branches).toEqual(before.branches)
   expect(after.sessionConfigurations).toEqual(before.sessionConfigurations)
-  expect(f.writes).toEqual(Array(3).fill('/api/sessions/resume'))
+  expect(f.writes).toEqual(Array(5).fill('/api/sessions/resume'))
 })
 
 test('isolates failed and stale reads, retries one source and refuses an outdated editor',async({page,f})=>{

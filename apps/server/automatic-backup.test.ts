@@ -215,3 +215,27 @@ test('a host without a backup folder offers no automatic copies',async()=>{
   expect(await host.dispatch({method:'GET',path:'/backup/automatic',session:()=>session} as Parameters<typeof host.dispatch>[0])).toBeNull()
   expect(documents.exists('automatic-backup.json')).toBe(false)
 })
+
+test('copies that cannot leave the app are counted, and moving them again does not repeat what is there',async()=>{
+  const app=service(),picked=join(app.root,'picked'),{folder}=app
+  Object.assign(folder,{inside:true})
+  app.chat();await app.copies.check()
+  app.clock.now+=day;app.chat();await app.copies.check()
+  const names=app.files(),moved=()=>readdirSync(picked).toSorted()
+  expect(names).toHaveLength(2)
+  // The first cannot be written there; the second is written but cannot be removed from the app.
+  const write=folder.write.bind(folder),remove=folder.remove.bind(folder)
+  folder.write=async(place,name,file,check)=>{if(name===names[0])throw Error('full');await write(place,name,file,check)}
+  folder.remove=()=>{throw Error('busy')}
+  app.working.busy=true
+  expect(await app.copies.configure({enabled:true,folder:picked})).toMatchObject({left:2,folder:picked})
+  expect(moved()).toEqual([names[1]])
+  expect(app.files()).toEqual(names)
+  folder.remove=remove
+  expect(await app.copies.move()).toMatchObject({left:1})
+  expect(app.files()).toEqual([names[0]])
+  folder.write=write
+  expect((await app.copies.move()).left).toBeUndefined()
+  expect(app.files()).toEqual([])
+  expect(moved()).toEqual(names)
+})

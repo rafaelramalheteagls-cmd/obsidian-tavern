@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react'
-import {cardTextLimit,greetingLimit,characterFields,characterKind,type CharacterDraft,type CharacterEditor as EditorData,type CharacterFields} from '@tavern/contracts'
+import {cardTextLimit,characterLineLimit,characterNameLimit,greetingLimit,characterFields,characterKind,type CharacterDraft,type CharacterEditor as EditorData,type CharacterFields} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
+import {CharacterGallery} from './CharacterGallery.tsx'
 import {LorebookChoicePanel} from './LorebookChoices.tsx'
 import type {Translator} from './workspace.tsx'
 
@@ -11,10 +12,11 @@ export const kindLabel=(kind:CharacterFields['kind'],t:Translator)=>({
 export const characterError=(error:unknown,t:Translator)=>({
   stale:t('This character changed elsewhere. Copy unsaved text before reopening.','O personagem mudou em outra janela. Copie o texto não salvo antes de reabrir.'),
   'invalid-image':t('Choose a valid PNG, JPEG or WebP image.','Escolha uma imagem PNG, JPEG ou WebP válida.'),
-  'asset-size':t('Images must be at most 20 MiB.','A imagem deve ter no máximo 20 MiB.'),
+  'asset-size':t('Images must be at most 32 MiB.','A imagem deve ter no máximo 32 MiB.'),
   'asset-dimensions':t('Images must fit within 8192 × 8192 pixels.','A imagem deve caber em 8192 × 8192 pixels.'),
   'animated-image':t('Choose a still image.','Escolha uma imagem estática.'),
   'asset-in-use':t('A saved revision still uses this file.','Uma revisão salva ainda usa este arquivo.'),
+  'gallery-full':t('The gallery is full. Remove a picture first.','A galeria está cheia. Remova uma imagem antes.'),
   'collection-name-taken':t('A collection already has that name.','Uma coleção já tem esse nome.'),
   'too-many-collections':t('Each character can belong to at most 100 collections.','Cada personagem pode pertencer a até 100 coleções.'),
   'character-too-large':t('The character record exceeds 2 MiB.','O registro do personagem excede 2 MiB.')
@@ -59,7 +61,7 @@ export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,
   }
   function text(key:TextKey,label:string,prompt=false,multiline=true){
     const value=fields[key]
-    const max=key==='name'?100:key==='creator'?160:key==='characterVersion'?80:key==='privateNotes'?6000:cardTextLimit
+    const max=key==='name'?characterNameLimit:key==='creator'||key==='characterVersion'?characterLineLimit:key==='privateNotes'?6000:cardTextLimit
     return <label className="editorField">
       <span>{label}</span>
       {multiline?<textarea aria-label={label} value={value} maxLength={max} onChange={event=>update(key,event.target.value)}/>:
@@ -147,7 +149,11 @@ export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,
                 {characterKind.options.map(kind=><option key={kind} value={kind}>{kindLabel(kind,t)}</option>)}
               </select></label></div>
           <div className="assetFields">{image('avatar',t('Avatar','Avatar'))}{image('cover',t('Cover','Capa'))}</div>
-          <small>{t('Local image files · PNG, JPEG or WebP · 20 MiB · 8192 × 8192 maximum','Arquivos locais · PNG, JPEG ou WebP · 20 MiB · máximo de 8192 × 8192')}</small>
+          <small>{t('Local image files · PNG, JPEG or WebP · 32 MiB · 8192 × 8192 maximum','Arquivos locais · PNG, JPEG ou WebP · 32 MiB · máximo de 8192 × 8192')}</small>
+          <h3>{t('Gallery','Galeria')}</h3>
+          {record?<CharacterGallery id={record.character.id} name={fields.name} photo={fields.avatar} former={record.revision.fields.avatar} images={record.character.gallery} blocked={busy} t={t}
+            changed={next=>setRecord(before=>before&&{...before,character:{...before.character,gallery:next.character.gallery??[]}})}
+            choose={async image=>update('avatar',image)}/>:<p>{t('Save the character to add other pictures.','Salve o personagem para adicionar outras imagens.')}</p>}
           {possibleDeletes.map(id=><button key={id} className="outline" disabled={busy} onClick={()=>void discardUpload(id)}>{t('Delete unused upload','Excluir envio sem uso')}</button>)}
         </>}
         {tab==='definition'&&<>

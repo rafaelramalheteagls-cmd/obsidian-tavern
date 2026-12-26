@@ -112,7 +112,7 @@ test('previews appearance, restores legacy layout and exercises all workspace ro
     await page.locator('.campaignCard').filter({hasText:'Porto de Cobre'}).getByRole('button',{name:'Open campaign'}).click()
     await expect(page.locator('.campaignBanner')).toBeHidden()
     await button('Resume conversation').click()
-    const greeting=page.getByText('A luz de cobre mostra o caminho até o cais.',{exact:true})
+    const greeting=page.locator('.feed').getByText('A luz de cobre mostra o caminho até o cais.',{exact:true})
     await expect(greeting).toHaveCSS('font-size','21px')
     await expect(page.locator('.row .avatar').first()).toBeHidden()
     await expect(page.locator('.inner').first()).toHaveCSS('max-width','640px')

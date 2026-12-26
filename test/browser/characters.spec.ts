@@ -134,7 +134,7 @@ test('character library, editor, historical revisions and pinned chronicles in t
     await screenshot('10-revision-history')
     await button('Back to library').click()
     await button('Start chat').click()
-    await expect(page.getByText('You have arrived before the harbor bell.')).toBeVisible()
+    await expect(page.locator('.feed').getByText('You have arrived before the harbor bell.')).toBeVisible()
     await button('Inspect prompt').click()
     await expect(page.getByRole('dialog')).toContainText('keeps a log of the copper lamps')
     await expect(page.getByRole('dialog')).not.toContainText('Never send this')

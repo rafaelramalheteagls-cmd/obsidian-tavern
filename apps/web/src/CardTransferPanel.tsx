@@ -1,6 +1,6 @@
 import {useState} from 'react'
-import type {CardExportPreview,CardImportPreview,CardTarget,CharacterCard} from '@tavern/contracts'
-import {api,downloadCard,previewCardFile} from './api.ts'
+import type {CardExportPreview,CardFieldProblem,CardImportPreview,CardTarget,CharacterCard} from '@tavern/contracts'
+import {api,downloadCard,previewCardFile,RequestError} from './api.ts'
 import {characterError} from './CharacterEditor.tsx'
 import {saveFile} from './platform.ts'
 import type {Translator} from './workspace.tsx'
@@ -42,7 +42,23 @@ const formatName=(value:CardImportPreview['format'],t:Translator)=>value==='nati
   'Character Card '+value.toUpperCase()
 const targets:CardTarget[]=['native','v2-json','v2-png','v3-json','v3-png']
 
+/** Says which part of the card stopped the import and by how much, without showing its text. */
+export function cardFieldProblem({name,length,limit}:CardFieldProblem,t:Translator){
+  const names:Record<string,string>={
+    name:t('Name','Nome'),description:t('Description','Descrição'),personality:t('Personality','Personalidade'),scenario:t('Scenario','Cenário'),
+    firstMessage:t('First message','Primeira mensagem'),alternateGreetings:t('Other greetings','Outras saudações'),exampleDialogue:t('Example dialogue','Diálogo de exemplo'),
+    systemPrompt:t('System prompt','Prompt de sistema'),postHistoryInstructions:t('Post-history instructions','Instruções após o histórico'),
+    creatorNotes:t('Creator notes','Notas do criador'),creator:t('Creator','Criador'),characterVersion:t('Character version','Versão do personagem'),
+    tags:t('Tags','Etiquetas'),lorebook:'Lorebook',extensions:t('Extensions','Extensões')
+  }
+  const field='“'+(names[name]??name)+'”',number=(value:number)=>value.toLocaleString(t('en','pt-BR'))
+  return limit!==undefined&&length!==undefined?t('This card cannot be imported yet: ','Esta ficha ainda não pode ser importada: ')+field+
+    t(' has ',' tem ')+number(length)+t('; the limit is ','; o limite é ')+number(limit)+'.':
+    t('This card cannot be imported yet: check ','Esta ficha ainda não pode ser importada: confira ')+field+'.'
+}
+
 function transferError(error:unknown,t:Translator){
+  if(error instanceof RequestError&&error.field)return cardFieldProblem(error.field,t)
   const code=error instanceof Error?error.message:''
   const descriptions:Record<string,string>={
     'card-json':t('Invalid JSON or UTF-8 encoding.','JSON ou codificação UTF-8 inválida.'),
@@ -50,7 +66,7 @@ function transferError(error:unknown,t:Translator){
     'card-json-key':t('The JSON object contains an unsafe key.','O objeto JSON contém uma chave insegura.'),
     'card-version':t('This card version is outside the verified import formats.','Esta versão está fora dos formatos de importação verificados.'),
     'card-format':t('Choose an Obsidian Tavern, V1, V2 or V3 character card.','Escolha um cartão do Obsidian Tavern, V1, V2 ou V3.'),
-    'card-file-size':t('Choose a file of at most 20 MiB.','Escolha um arquivo de até 20 MiB.'),
+    'card-file-size':t('Choose a file of at most 32 MiB.','Escolha um arquivo de até 32 MiB.'),
     'card-json-size':t('Card JSON exceeds 2 MiB.','O JSON do cartão excede 2 MiB.'),
     'card-json-complexity':t('Card JSON exceeds the nesting or field limit.','O JSON excede o limite de aninhamento ou campos.'),
     'card-stage-expired':t('The preview expired. Prepare it again.','A prévia expirou. Prepare-a novamente.'),

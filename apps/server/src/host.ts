@@ -1,3 +1,5 @@
+import {Drafts} from './drafts.ts'
+import {labelChat,listChats,startAgain} from './chat-list.ts'
 import {LocalDisplay} from './local-display.ts'
 import {installBundledPreset} from './bundled-preset.ts'
 import {DisplayPermissions} from './display-permissions.ts'
@@ -10,7 +12,7 @@ import {Translations} from './translate.ts'
 import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
 import { automaticMemorySave,memoryFactSave,memoryFactSearch,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
-  type AttemptInspection,type ChatItem,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
+  type AttemptInspection,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
 import { FakeGateway, ProductionGateway, UnconnectedGateway, type HttpTransport } from '@tavern/provider-gateway'
@@ -88,8 +90,14 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   const profiles=dataRoot&&documents&&vault ? new Profiles({documents,vault,transport:platform.transport}) : undefined
   const library=assets?CharacterLibraryService.open(repo,id=>assets.has(id)):null
   const personas=assets?PersonaService.open(repo,id=>assets.has(id)):null
+  const behindChats=(id:string):boolean=>workspace?.backdrop?.image===id
   const usedAsset=(id:string)=>!!(library?.usesAsset(id)||personas?.usesAsset(id)||
-    Object.values(repo.read().campaigns).some(campaign=>campaign.cover===id))
+    Object.values(repo.read().campaigns).some(campaign=>campaign.cover===id)||
+    Object.values(repo.read().sessions).some(session=>session.background===id)||behindChats(id))
+  /** Deletes a chat image nothing uses any more. A file that is busy now only takes up space. */
+  const dropImage=(id:string|null|undefined)=>{
+    if(id&&id!=='none'&&assets?.has(id))try{assets.remove(id,usedAsset)}catch{/* Still used, or left on disk. */}
+  }
   const lorebooks=LorebookStudio.open(repo)
   const cards=assets&&library?new CardTransfer(library,assets,usedAsset,Date.now,lorebooks,platform.inflate,platform.inflateAsync):null
   const engine=repo.readPresets&&repo.writePresets?new EngineManager(repo,Date.now,regexSandbox):null
@@ -167,8 +175,16 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(next.memoryShadow===undefined&&workspace?.memoryShadow!==undefined)next.memoryShadow=workspace.memoryShadow
       if(next.memoryCatalog===undefined&&workspace?.memoryCatalog!==undefined)next.memoryCatalog=workspace.memoryCatalog
       if(next.translateTo===undefined&&workspace?.translateTo!==undefined)next.translateTo=workspace.translateTo
+      if(next.quickReplies===undefined&&workspace?.quickReplies)next.quickReplies=workspace.quickReplies
+      if(next.writingBar===undefined&&workspace?.writingBar!==undefined)next.writingBar=workspace.writingBar
+      if(next.backdrop===undefined&&workspace?.backdrop)next.backdrop=workspace.backdrop
+      if(next.messageStyle===undefined&&workspace?.messageStyle)next.messageStyle=workspace.messageStyle
+      if(next.replyAlert===undefined&&workspace?.replyAlert!==undefined)next.replyAlert=workspace.replyAlert
+      if(next.speech===undefined&&workspace?.speech)next.speech=workspace.speech
+      const replaced=workspace?.backdrop?.image
       if(next.welcome===undefined&&workspace?.welcome!==undefined)next.welcome=workspace.welcome
       const saved=saveWorkspace(workspacePath,next)
+      if(replaced!==saved.backdrop?.image)dropImage(replaced)
       if(saved.memoryShadow!==true)shadow?.close()
       if(!catalogMemoryEnabled())memoryCatalog?.close()
       return saved
@@ -259,10 +275,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   }
   tables.push(libraryRoutes<HostSession>({library,personas,assets,cards,lorebooks,usedAsset},app))
   if(canRemove(repo)){
-    routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body))
+    routes.post('/library/remove',async req=>removeFromLibrary(repo,assets,req.body,Date.now(),behindChats))
     routes.post('/sessions/remove',async req=>{
       memoryWriter?.cancel()
-      const session=removeChat(repo,assets,req.body)
+      const session=removeChat(repo,assets,req.body,behindChats)
       for(const item of sessions)item.display.invalidateSession(session)
       // Reviews, retained prompts and local indexes can hold text of the chat.
       live?.clear();lastPlans.clear();inspectorHistory.clear();grammar?.invalidate()
@@ -307,6 +323,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(automatic){
       const copies=automatic
       routes.post('/backup/automatic',async req=>copies.configure(req.body))
+      routes.post('/backup/automatic/move',async()=>copies.move())
       routes.post('/backup/automatic/run',async()=>copies.copyNow())
       routes.post('/backup/automatic/restore',async req=>{
         ensure(!working(),'session-busy')
@@ -383,8 +400,18 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     lastPlans.clear()
     return result
   })
+  routes.post('/sessions/scenario',{bodyLimit:128*1024},async req=>{
+    const result=chronicles.saveScenario(req.body)
+    lastPlans.clear()
+    return result
+  })
   routes.post('/sessions/group',async req=>{
     const result=chronicles.saveGroup(req.body)
+    lastPlans.clear()
+    return result
+  })
+  routes.post('/sessions/persona',async req=>{
+    const result=chronicles.savePersona(req.body)
     lastPlans.clear()
     return result
   })
@@ -401,12 +428,21 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   })
   // Tells the page whether scripted replies stand in for an AI.
   routes.get('/replies',async()=>({scripted:!(gateway instanceof UnconnectedGateway)}))
-  routes.get('/chats',async()=>{
-    const s=repo.read()
-    return Object.values(s.branches).map((b):ChatItem=>({
-      branch:b.branch, session:b.story, title:s.sessions[b.story]?.title??s.stories[b.story]!.title, branchName:b.name,created:s.stories[b.story]!.created
-    })).reverse().sort((a,b)=>b.created-a.created)
+  routes.get('/chats',async()=>listChats(repo))
+  const unsent=new Drafts(repo,documents)
+  routes.get('/drafts/:branch',async req=>{
+    const branch=req.params.branch!
+    return unsent.read(branch,()=>app.view(branch).history)
   })
+  routes.post('/drafts',async req=>unsent.save(req.body))
+  routes.post('/chats/label',async req=>{
+    // A new branch name moves its epoch, which a reply in progress depends on.
+    ensure(!active.size,'session-busy')
+    const {replaced,...changed}=labelChat(repo,req.body,id=>!!assets?.has(id))
+    dropImage(replaced)
+    return changed
+  })
+  routes.post('/chats/again',async req=>startAgain(app,req.session().owner,req.body,(session,pins)=>lorebooks?.carry(session,pins)))
   routes.post('/chats',async req=>({branch:app.createSession(req.session().owner,createChat.parse(req.body))}))
   routes.get('/roleplay/default',async()=>{
     const binding=repo.read().campaigns[unfiledCampaign]?.defaultPreset
@@ -452,10 +488,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const state=repo.read()
     const memory=resolveManualMemory(state,v.configuration,b,v.guard.head,'normal')
     const scene=app.nextScene(v)
-    const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
+    const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
       preset:v.preset,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
       ...(memory?{manualMemory:memory}:{}),
-      ...app.summaries(state,v.configuration,v.history),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
+      ...app.summaries(state,v.configuration,v.sent),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
     const resolved=settings.resolve?.(context)??settings
     const result=plan(context,resolved.contextLimit,resolved.output,resolved.estimator,resolved)
     return {...inspectArtifact(result,context,resolved,target,'preview'),last:false}
@@ -532,9 +568,9 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration)&&!v.configuration?.group)return null
     const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
     const scene=app.nextScene(v)
-    return (await primed(v.guard.branch,()=>plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.history),...scene,persona:v.persona,
+    return (await primed(v.guard.branch,()=>plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
       preset:v.preset,operation:'normal',mode:'normal',compilation:undefined,
-      ...(manualMemory?{manualMemory}:{}),...app.summaries(state,v.configuration,v.history),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
+      ...(manualMemory?{manualMemory}:{}),...app.summaries(state,v.configuration,v.sent),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
       settings.contextLimit,settings.output,settings.estimator,settings))).budget
   })
   routes.post('/candidate',async req=>{
@@ -554,6 +590,11 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(cmd.op==='repair-nexus')ensure(!active.size&&!cmd.text,'invalid-request')
     const result=app.execute(req.session().owner,cmd.op==='edit'?{...cmd,op:'edit'}:{...cmd,op:cmd.op})
     const branch=cmd.op==='edit'||cmd.op==='fork'||cmd.op==='repair-nexus'?result:cmd.guard.branch
+    if(cmd.op==='hide'||cmd.op==='unhide'||cmd.op==='remove'||cmd.op==='restore'){
+      // A summary being written may have read the message.
+      memoryWriter?.cancel(branch)
+      memoryWriter?.start()
+    }
     if(cmd.op==='rollback')shadow?.warm(result)
     shadow?.warm(branch)
     if(catalogMemoryEnabled()){

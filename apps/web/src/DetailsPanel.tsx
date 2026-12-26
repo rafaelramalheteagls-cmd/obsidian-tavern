@@ -1,4 +1,4 @@
-import type {Catalog,View} from '@tavern/contracts'
+import {personaTitle,type Catalog,type View} from '@tavern/contracts'
 import type {EngineContext} from './EngineWorkspace.tsx'
 import type {Translator} from './workspace.tsx'
 import {campaignTitle} from './campaign-title.ts'
@@ -17,15 +17,19 @@ export function EngineDetails({context,tr}:{context:EngineContext|undefined;tr:T
 type Profile=Catalog['profiles'][number]
 
 export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,index,generationLabel,archived,locked,
-  useForNewChats,defaultName,clearDefault,preferred,selectedProfile,preferredBlocked,usePreferred,profile}:{
+  useForNewChats,defaultName,clearDefault,preferred,selectedProfile,preferredBlocked,usePreferred,profile,changePersona,changeScenario,changeLook,openCharacter,newChat,restore,restoreBlocked}:{
   tr:Translator;view:View;chronicle:string|undefined;branch:string|undefined;messageCount:number;choices:readonly string[];index:number
   generationLabel:string;archived:boolean;locked:boolean;useForNewChats:()=>void;defaultName:string|undefined;clearDefault:()=>void
   preferred:Profile|undefined;selectedProfile:string;preferredBlocked:boolean;usePreferred:(id:string)=>void;profile:Profile|undefined
+  changePersona:{blocked:boolean;open:()=>void}|undefined;changeScenario:{blocked:boolean;open:()=>void}|undefined;changeLook:(()=>void)|undefined;openCharacter:(()=>void)|undefined
+  newChat:(()=>void)|undefined;restore:(()=>void)|undefined;restoreBlocked:boolean
 }){
   return <dl>
     <div><dt>{tr('Chat','Conversa')}</dt><dd>{chronicle}</dd></div>
     <div><dt>{tr('Branch','Ramificação')}</dt><dd>{branch}</dd></div>
-    <div><dt>{tr('Messages','Mensagens')}</dt><dd>{messageCount}</dd></div>
+    <div><dt>{tr('Messages','Mensagens')}</dt><dd>{messageCount}
+      {!!view.removed&&<><small>{view.removed===1?tr('1 deleted message','1 mensagem apagada'):view.removed+' '+tr('deleted messages','mensagens apagadas')}</small>
+        {restore&&<button className="outline usePreferred" disabled={restoreBlocked} onClick={restore}>{tr('Bring back','Trazer de volta')}</button>}</>}</dd></div>
     {choices.length>0&&<div><dt>{tr('Selected reply','Resposta selecionada')}</dt><dd>{index+1} {tr('of','de')} {choices.length}</dd></div>}
     <div><dt>{tr('Generation mode','Modo de geração')}</dt>
       <dd>{generationLabel}</dd></div>
@@ -44,8 +48,15 @@ export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,in
       <div><dt>{tr('Preferred provider','Provedor preferido')}</dt><dd>{preferred?.name??(view.session.provider?tr('Unavailable','Indisponível'):tr('No preference','Sem preferência'))}
         {preferred&&preferred.id!==selectedProfile&&!archived&&<button className="outline usePreferred" disabled={preferredBlocked} onClick={()=>usePreferred(preferred.id)}>{tr('Use preferred profile','Usar perfil preferido')}</button>}</dd></div>
     </>}
-    {view.persona!==undefined&&<div><dt>{tr('Persona','Persona')}</dt><dd>{view.persona?.name??tr('No persona','Sem persona')}
-      {view.persona&&<small>{tr('Pinned revision','Revisão fixada')} {view.persona.revision}</small>}</dd></div>}
+    {view.character&&openCharacter&&<div><dt>{tr('Character','Personagem')}</dt><dd>{view.character.name}
+      <button className="outline usePreferred" onClick={openCharacter}>{tr('See card','Ver ficha')}</button></dd></div>}
+    {view.persona!==undefined&&<div><dt>{tr('Persona','Persona')}</dt><dd>{view.persona?personaTitle(view.persona):tr('No persona','Sem persona')}
+      {view.persona&&<small>{tr('Pinned revision','Revisão fixada')} {view.persona.revision}</small>}
+      {changePersona&&<button className="outline usePreferred" disabled={changePersona.blocked} onClick={changePersona.open}>{tr('Change persona','Trocar persona')}</button>}</dd></div>}
+    {changeScenario&&<div><dt>{tr('Scenario','Cenário')}</dt><dd>{view.scenario===undefined?view.group?tr('From the cards','O das fichas'):tr('From the card','O da ficha'):tr('Only of this chat','Só desta conversa')}
+      <button className="outline usePreferred" disabled={changeScenario.blocked} onClick={changeScenario.open}>{tr('Change scenario','Trocar cenário')}</button></dd></div>}
+    {changeLook&&<div><dt>{tr('Look','Visual')}</dt><dd><button className="outline usePreferred" onClick={changeLook}>{tr('Message style and image','Estilo e imagem de fundo')}</button></dd></div>}
+    {newChat&&<div><dt>{tr('Start over','Começar de novo')}</dt><dd><button className="outline usePreferred" disabled={locked} onClick={newChat}>{tr('New chat like this','Nova conversa igual')}</button></dd></div>}
     {profile&&<div><dt>{tr('Provider profile','Perfil do provedor')}</dt><dd>{profile.name}<small>{profile.model}</small></dd></div>}
   </dl>
 }

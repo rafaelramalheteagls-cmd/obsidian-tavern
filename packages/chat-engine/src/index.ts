@@ -1,4 +1,4 @@
-import { ensure, guardOf, matches, move, pathTo, snapshot, type Attempt, type Branch,
+import { ensure, guardOf, matches, move, pathTo, snapshot, withoutOmitted, type Attempt, type Branch, type Omission,
   type Guard, type Mode, type Revision, type Snapshot, type State } from '@tavern/core'
 
 export * from './group.ts'
@@ -30,12 +30,12 @@ function writeTurn(s:State, b:Branch, revision:Revision, reduce:Reduce) {
   storeTurn(s,revision,reduce)
   return move(s,b,revision.id)
 }
+/** The user message a chat ends with, sent, edited, branched or rolled back to, while no reply to it is on its way. */
 export function retryableTurn(s:State,g:Guard){
   const turn=s.revisions[g.head]
-  if(turn?.kind!=='send'||turn.role!=='user')return undefined
-  const attempts=Object.values(s.attempts).filter(attempt=>attempt.branch===g.branch&&attempt.base===turn.id&&attempt.mode==='normal')
-  return attempts.some(a=>['running','ready','partial'].includes(a.status))?undefined:
-    attempts.some(a=>['failed','cancelled','interrupted','discarded'].includes(a.status))?turn.id:undefined
+  if(!turn?.parent||turn.role!=='user')return undefined
+  return Object.values(s.attempts).some(attempt=>attempt.branch===g.branch&&attempt.base===turn.id&&attempt.mode==='normal'&&
+    ['running','ready','partial'].includes(attempt.status))?undefined:turn.id
 }
 export function begin(s:State, g:Guard, mode:Mode, id:string, owner:string, at:number, text:string, reduce:Reduce,retryTurn?:string) {
   let b = active(s,g)
@@ -139,7 +139,8 @@ export function select(s:State, g:Guard, id:string) {
 export function fork(s:State,g:Guard,target:string,id:string,name:string) {
   const b = active(s,g)
   ensure(!s.branches[id] && pathTo(s,b.head).some(r=>r.id === target),'invalid-fork')
-  const branch: Branch = {branch:id,story:b.story,source:b.branch,name,fork:target,head:target,epoch:0}
+  const kept=b.omitted&&Object.fromEntries(pathTo(s,target).flatMap(({id})=>Object.hasOwn(b.omitted!,id)?[[id,b.omitted![id]!]]:[]))
+  const branch: Branch = {branch:id,story:b.story,source:b.branch,name,fork:target,head:target,epoch:0,...(kept&&Object.keys(kept).length?{omitted:kept}:{})}
   s.branches[id] = branch
   return branch
 }
@@ -150,12 +151,45 @@ export function rollback(s:State,g:Guard,target:string,recovery:string) {
   move(s,g,target)
   return recovery
 }
+function mark(s:State,b:Branch,omitted:Record<string,Omission>){
+  const {omitted:_before,...rest}=b
+  s.branches[b.branch]={...rest,...(Object.keys(omitted).length?{omitted}:{})}
+  return move(s,b,b.head)
+}
+/** Leaves a message out of what the AI gets, or takes it back in. The message, its replies and other branches stay as they are. */
+export function hide(s:State,g:Guard,target:string,hidden:boolean){
+  const b=active(s,g),{[target]:before,...others}=b.omitted??{}
+  ensure(before!=='removed'&&pathTo(s,b.head).some(r=>r.id===target&&r.parent),'invalid-message')
+  mark(s,b,hidden?{...others,[target]:'hidden'}:others)
+  return b.branch
+}
+/** Takes one message out of the chat. The newest one is undone instead, like a rollback, so that the chat never ends with a message nobody sees. */
+export function remove(s:State,g:Guard,target:string,recovery:string){
+  const b=active(s,g),path=pathTo(s,b.head),omitted=b.omitted??{}
+  ensure(omitted[target]!=='removed'&&path.some(r=>r.id===target&&r.parent),'invalid-message')
+  if(target===b.head)rollback(s,g,path.findLast(r=>r.id!==target&&omitted[r.id]!=='removed')!.id,recovery)
+  else mark(s,b,{...omitted,[target]:'removed'})
+  return b.branch
+}
+/** Brings every removed message of this branch back. */
+export function restoreRemoved(s:State,g:Guard){
+  const b=active(s,g)
+  mark(s,b,Object.fromEntries(Object.entries(b.omitted??{}).filter(([,how])=>how!=='removed')))
+  return b.branch
+}
+export function renameBranch(s:State,g:Guard,label:string){
+  const b=active(s,g)
+  s.branches[b.branch]={...b,label}
+  move(s,b,b.head)
+}
 export function edit(s:State,g:Guard,target:string,id:string,text:string,at:number,reduce:Reduce) {
   const b = active(s,g)
   const prior = s.revisions[target]
   ensure(prior?.parent,'invalid-edit')
   const dest = target === b.head ? b : fork(s,g,target,'fork-'+id,'Edit')
-  writeTurn(s,dest,{...prior,id,derived:target,kind:'edit',attempt:null,text,at},reduce)
+  const moved=writeTurn(s,dest,{...prior,id,derived:target,kind:'edit',attempt:null,text,at},reduce)
+  // Correcting a hidden message does not show it to the AI.
+  if(moved.omitted?.[target]==='hidden')s.branches[moved.branch]={...moved,omitted:{...moved.omitted,[id]:'hidden'}}
   return dest.branch
 }
 export function repairNexus(s:State,g:Guard,id:string,text:string,at:number) {
@@ -166,9 +200,9 @@ export function repairNexus(s:State,g:Guard,id:string,text:string,at:number) {
   return branch.branch
 }
 export function inputs(s:State, a:Attempt) {
-  active(s,a)
+  const {omitted}=active(s,a)
   ensure(a.status === 'running','inactive')
-  return { history:pathTo(s,a.base).slice(1), prefix:a.prefix, base:a.base,
+  return { history:withoutOmitted(pathTo(s,a.base).slice(1),omitted), prefix:a.prefix, base:a.base,
     mode:a.prefix ? 'continue' as const : a.mode, actor:a.mode === 'impersonate' ? 'traveler' : 'guide' }
 }
 

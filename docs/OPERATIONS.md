@@ -49,11 +49,23 @@ Pair within ten minutes. Only the manual `start` command prints a private URL. D
 
 A new install has no chats. The welcome guide can open an example story, connect an AI, or bring data from SillyTavern (Windows only for now) or a backup; the empty chat page offers the example and the characters again. The example is an ordinary chat with a starter character, written in advance, with two versions of its last reply and a branch: it can be edited, continued with an AI or deleted.
 
-**New chat** lists your characters, last used first; press one to start. When you have personas, **Your persona** chooses who you play in this chat, or nobody; **Default** follows the usual rules. With an empty library it offers the starter characters, and the chosen one joins the library. **Options** holds an optional chat name and, when a preset is set for new chats, **Start without a preset**. A new session in a campaign also needs a character, unless the campaign has a default one. Older chats without a character keep their original scene.
+**Writing shortcuts.** The buttons above the message field put marks for an action, speech or an out-of-character note around the selected text or the cursor. **Quick replies** are your own texts there: one press adds the text to the message, or sends it when **Send right away** is on and the field is empty. `{{user}}` and `{{char}}` become the names. On a phone, without quick replies, the bar shows only while you write. **Settings → Appearance** hides it.
 
-Type a message and press Enter to send; Shift+Enter adds a line. While no AI is connected nothing answers: the message stays in the box and the page offers **Connect an AI**. Reading, editing, choosing versions and branching work without a connection. Prompt shows the last accepted request when still available for this selection, otherwise a next-turn preview. Counts are estimates.
+**A persona per character.** In the persona button of a chat, **Always start new chats with … as …** sets who you are in the next chats with that character. It comes before the default persona; chats that exist stay as they are, and New chat shows it under the character.
 
-Use Stop to cancel a reply. A sent user turn remains saved. Inspect and accept or discard the private candidate first. The arrows switch without generation. Continue extends the selected answer. **Draft as** your persona puts text in the composer. Only sending it creates a user turn. Edit an earlier message to create a separate branch. Rollback preserves a recovery branch.
+**New chat** lists your characters, last used first; press one to start with its first message. A character whose card has other greetings also shows **Choose the first message**, which lists them all to start from the one you want. When you have personas, **Your persona** chooses who you play in this chat, or nobody; **Default** follows the usual rules. With an empty library it offers the starter characters, and the chosen one joins the library. **Options** holds an optional chat name and, when a preset is set for new chats, **Start without a preset**. A new session in a campaign also needs a character, unless the campaign has a default one. Older chats without a character keep their original scene.
+
+Type a message and press Enter to send; Shift+Enter adds a line. On a phone or tablet, Enter adds a line and the arrow button sends; Ctrl+Enter also sends on a physical keyboard. While no AI is connected nothing answers: the message stays in the box and the page offers **Connect an AI**. Reading, editing, choosing versions and branching work without a connection. Prompt shows the last accepted request when still available for this selection, otherwise a next-turn preview. Counts are estimates.
+
+The round button by the message box shows your persona. Press it to choose another, or nobody; **Change persona** in Session details does the same. The change starts with your next message, and sent messages keep the persona they had. If you edited the persona in use, press it in the list to bring its new version to the chat.
+
+Press the picture of a character, or its name at the top of the chat, to read its card; **See card** in Session details does the same. **Edit character** opens the editor. A chat keeps the version of the card it began with, so after an edit the card offers **Use the new version in this chat**.
+
+**Gallery.** A character can keep up to 60 other pictures. **Add pictures** is on the card and in the editor, under Identity, and takes several files at once. Press a picture to see it larger. **Use as photo** makes it the picture of the character; the one before goes to the gallery. From the card, the chat you are in shows the new photo at once, also on the replies already there, if it was using the latest version; other chats keep theirs. In the editor the choice waits for **Save character**. A copy of the character starts with the same gallery, and backups carry it. An exported card carries only the photo. The AI never sees these pictures.
+
+Use Stop to cancel a reply. A sent user turn remains saved. Inspect and accept or discard the private candidate first. The arrows switch without generation. Continue extends the selected answer. **Regenerate with a request** (the speech bubble) asks what should change, such as "shorter", and writes another version with it. The request is for that version only: it does not enter the chat, the next replies or the memory. **Draft as** your persona puts text in the composer. Only sending it creates a user turn. Text you have not sent stays with its chat and branch, also after closing the app; it is kept on this device, in `drafts.json`, outside the chats and the backups. To fix a message you sent, press **Edit**, correct it and choose **Save and send**: the AI replies to the new text. Editing an earlier message continues in a separate branch and keeps the messages after it in the current one. Whenever a chat ends with your message, **Get the reply to the last message** asks for the answer.
+
+When a story no longer fits in the context limit of the connection, chats with a preset leave the oldest messages out of the prompt. The two latest exchanges stay, or only the last one when both do not fit. If that is still too much, the message is not sent: the chat says how much space it needs and offers a larger limit, and your text stays in the box. Raise the limit only if the model accepts it; longer prompts can cost more. Rollback preserves a recovery branch.
 
 ## API Connections
 
@@ -81,7 +93,7 @@ Keep secrets out of names, model IDs and paths. These are visible metadata. Back
 
 **Restore a backup** shows what the file holds and asks before replacing everything in the app. The whole file is sent and checked first, and the library changes in one transaction: a damaged, incomplete or incompatible backup leaves the current data as it was. Model profiles already on the device stay, because its connections can use them. The welcome guide also offers the restore.
 
-**Automatic copies.** While the app is open and no reply is in progress, it makes one copy a day when something changed, in the same format as a saved backup. On Windows the copies go to `Obsidian Tavern Backups` in your user folder. On the phone they stay inside the app, where uninstalling deletes them, until you choose a folder on the Android screen; the copies already made move there. **Settings → Backup** can turn them off, change the folder, copy now and restore from the list. Each file is read back and checked before it gets its name.
+**Automatic copies.** While the app is open and no reply is in progress, it makes one copy a day when something changed, in the same format as a saved backup. On Windows the copies go to `Obsidian Tavern Backups` in your user folder. On the phone they stay inside the app, where uninstalling deletes them, until you choose a folder on the Android screen; the copies already made move there. If some cannot move, Backup says how many are still inside the app and offers **Try to move again**. **Settings → Backup** can turn them off, change the folder, copy now and restore from the list. Each file is read back and checked before it gets its name.
 
 - It keeps the newest copy of each of the last 7 days that have one, one for each of the 4 weeks before them, and the last 3 made before a restore. If the library suddenly shrinks to less than half, the fullest copy also stays. Only files made by this installation are removed.
 - Restoring, from the list or from a file, first copies what is there now. If that copy fails, nothing is replaced. Turning the automatic copies off also turns this one off.
@@ -92,11 +104,21 @@ Keep secrets out of names, model IDs and paths. These are visible metadata. Back
 
 The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images/<id>.webp`. The records carry the database schema; older records are converted while restoring, in the same transaction and by the same code that updates a database, and a backup from a newer app is refused with `backup-version`. When the schema changes, add the conversion to `convertRecords` and a sample of the previous format beside `test/fixtures/backup-schema-6.json`.
 
+## Everyday chat
+
+- **Conversation list.** Each chat shows its character, the beginning of the last message and when it was. The chat with the newest message comes first, and its branches stay under it. The options (⋯) pin a chat to the top, rename it, start another like it or delete it. A branch can have a name of its own. Selecting the title above a chat also renames it.
+- **New chat like this** (list or Details) starts over with the latest card of the character, and the same persona, scenario of the chat, preset, model, lorebooks and automatic memory setting. The story, its summaries, manual memory and author's note stay in the old chat.
+- **Versions of the last reply.** Drag a finger sideways over it, or press the left and right arrow keys while the message field is empty. This never asks the AI for a new version.
+- **Hide from the AI** (menu of a message) keeps a message on the screen, dimmed, and leaves it out of requests, lore matching and new summaries. **Show to the AI** undoes it.
+- **Delete message** takes out only that message. **Details → Bring back** returns the deleted messages of the branch. Deleting the newest message moves the chat back, and the old end stays in the list as “Recovery”. The text stays in the database until the chat is deleted.
+- Facts recorded from a hidden or deleted message leave the prompt too. A summary that already tells what it says does not change; the app warns about it, and the summary can be edited in Memory.
+- **Show the time of each message**, with the reading options in Settings, is off by default.
+
 ## Search messages and export a chat
 
 **Search library → Message text** finds words in the messages of all chats, of the open chat, or of archived campaigns. All words must be in the message; case and Latin accents do not count. It reads the visible path of each branch, so replaced replies are not found, and shows the newest 50 results. Choosing one opens the chat at that message.
 
-**Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies as swipes. The SillyTavern file also has the author's note. Neither file has other prompts, settings or connections. To keep everything, use the backup.
+**Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies as swipes. The SillyTavern file also has the author's note and the scenario of the chat. Neither file has other prompts, settings or connections. To keep everything, use the backup.
 
 ## Group chats
 
@@ -136,6 +158,34 @@ A refused, cut or failed summary is not saved. The app shows a notice and tries 
 
 **See memory** opens the memory of the chat. **Summaries** shows what each summary says, which messages it covers and a way to open them. A chapter also shows the summaries it joins. In Advanced mode you can also correct it. **Edit** changes the text, and automatic summaries never replace your version. **Redo with AI** makes one request, also under a request limit, and shows the new text beside the saved one; nothing changes until you save it. **Send to the AI** keeps a summary first when space is short (pinned), or turns it off, which leaves out its messages too. Changes apply to every branch that has the same messages, and need memory to be on.
 
+## Notice when a reply is ready
+
+**Settings → Interface mode → When a reply is ready** tells you that a reply ended, or failed, while you were doing something else. There is nothing while you are looking at the app, and nothing when you stop the reply yourself. A round of a group chat tells once, after its last reply.
+
+- **Phone:** a notification, on unless you turn it off. Press it to go back to the chat; opening the app removes it. It says only "Reply ready" or "The reply failed", never a part of the story, because a locked screen shows it. Android must allow notifications for Obsidian Tavern.
+- **Computer:** a short sound, off until you turn it on. A failed reply has a lower sound.
+
+## Listen to a message
+
+**Listen** reads one message aloud with a voice of the device. On a computer it is a button of the message; on a phone it is under **…**. The same button stops it, and so do another message, another chat or leaving the chat.
+
+It reads only the story: no Obsidian panels, code or formatting marks. When the translation is on the screen, it reads the translation. The language comes from the text. Nothing is sent to the internet or to the AI, and online voices are not offered.
+
+**Settings → Interface mode → Listen to messages** has the voice of each language, a button to try it, and the speed. When the device has no voice for a language, the app says so; add one in the speech settings of Windows or Android.
+
+## Look of the chat
+
+**Details → Message style and image**, or **Settings → Appearance**, changes how the chat looks. Nothing here goes to the AI.
+
+- **Message style:** *Lines* is the usual one. *Bubbles* puts your messages on the right and the others on the left. *Document* reads as one text, without pictures. It is the same in all chats.
+- **Background image:** a PNG, JPEG or WebP image up to 32 MiB, the same in all chats or only in one. A chat can also have no image while the others do. **Soften the image** sets how much of the page color covers it, so that the text stays readable.
+
+**New chat like this** keeps the image of the chat. Backups carry the images. An image that nothing uses any more is deleted.
+
+## Scenario of one chat
+
+**Details → Change scenario**, or the card of the character in the chat, gives one chat its own scenario (up to 16,000 characters) in place of the one of the card, in all its branches. It counts from the next reply on; the greeting and other messages already in the chat stay. The card and other chats with the character do not change. In a group it takes the place of the scenario of every member. `{{user}}` and `{{char}}` become the names, and lorebook entries that look at the scenario see this text. **Use the scenario of the card again** removes it. **New chat like this** keeps it. SillyTavern chats bring theirs when imported, and an exported SillyTavern file carries it.
+
 ## Author's note
 
 **Details → Author's note** holds a short direction (up to 4,000 characters) that goes with every reply of one chat, in all its branches. **Messages after the note** sets its place: with 4, it goes before the last 4 messages; with 0, after the last one. `{{user}}` and `{{char}}` become the names in use. **Use this note** turns it off without deleting it. Closing the details saves the note; to remove it, empty it and choose **Remove note**. Drafts of your own message do not receive it. The note is never cut to fit: if the context is too small, the app says so before sending.
@@ -164,7 +214,7 @@ Characters, personas, lorebooks and presets have **Delete** next to **Archive** 
 
 ## Delete chats
 
-The bin beside a chat in the conversation list, or **Delete session** in its campaign, erases the chat after a confirmation: all its branches, messages, alternatives, author's note, memory and settings. It cannot be undone. Library items stay, except those already deleted that only this chat still used. A chat with a reply in progress has to wait for it. If the open chat is deleted, the next one opens; after the last one, the chat page is empty. A backup made earlier still has the chat, and restoring it brings the chat back.
+**Delete** in the options (⋯) of a chat in the conversation list, or **Delete session** in its campaign, erases the chat after a confirmation: all its branches, messages, alternatives, author's note, memory and settings. It cannot be undone. Library items stay, except those already deleted that only this chat still used. A chat with a reply in progress has to wait for it. If the open chat is deleted, the next one opens; after the last one, the chat page is empty. A backup made earlier still has the chat, and restoring it brings the chat back.
 
 ## Database, backup and recovery
 
@@ -221,10 +271,12 @@ This is about the database commands above. The backup in Settings already includ
 
 Character records, saved revisions and collection memberships are included in the SQLite backup. Character images live separately in `character-assets\` under the same data root. Stop Tavern before backing up these files. Keep the database backup and its matching image folder together in private storage. Restore into an unused root, copy the matching image folder into that root and verify the saved character art and history before retiring the source. A v1 database opens with an empty Character Library after migration. Existing chats retain their original character behavior.
 
-Upload local PNG, JPEG or WebP still images up to 20 MiB and 8192 × 8192. The host normalizes them to WebP and stores no source filename. Removal from the editor changes the next revision. Files still used by any saved revision are retained. The editor can delete an unused upload while it still has that upload in view.
+Upload local PNG, JPEG or WebP still images up to 32 MiB and 8192 × 8192. The host normalizes them to WebP and stores no source filename. Removal from the editor changes the next revision. Files still used by any saved revision are retained. The editor can delete an unused upload while it still has that upload in view.
 
 
 ## Persona defaults and backup
+
+With several versions of the same persona, give each a **Second name** in its editor. It shows next to the name in every list, never reaches the AI and does not create a revision. Personas imported from SillyTavern start with the title they had there.
 
 Choose a global persona in **Personas**. The current revision is bound when you create a chat. Editing or clearing the default affects future chats. Archiving a persona clears its global assignment and preserves already bound chats. Restore brings the persona back to the library without selecting it again. Persona records and default selection are part of SQLite backups. Keep the shared local image folder with the database backup to restore avatars.
 
