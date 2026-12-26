@@ -30,12 +30,12 @@ function writeTurn(s:State, b:Branch, revision:Revision, reduce:Reduce) {
   storeTurn(s,revision,reduce)
   return move(s,b,revision.id)
 }
+/** The user message a chat ends with, sent, edited, branched or rolled back to, while no reply to it is on its way. */
 export function retryableTurn(s:State,g:Guard){
   const turn=s.revisions[g.head]
-  if(turn?.kind!=='send'||turn.role!=='user')return undefined
-  const attempts=Object.values(s.attempts).filter(attempt=>attempt.branch===g.branch&&attempt.base===turn.id&&attempt.mode==='normal')
-  return attempts.some(a=>['running','ready','partial'].includes(a.status))?undefined:
-    attempts.some(a=>['failed','cancelled','interrupted','discarded'].includes(a.status))?turn.id:undefined
+  if(!turn?.parent||turn.role!=='user')return undefined
+  return Object.values(s.attempts).some(attempt=>attempt.branch===g.branch&&attempt.base===turn.id&&attempt.mode==='normal'&&
+    ['running','ready','partial'].includes(attempt.status))?undefined:turn.id
 }
 export function begin(s:State, g:Guard, mode:Mode, id:string, owner:string, at:number, text:string, reduce:Reduce,retryTurn?:string) {
   let b = active(s,g)

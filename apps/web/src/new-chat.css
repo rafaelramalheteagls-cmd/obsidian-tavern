@@ -22,3 +22,4 @@ dialog.newChat{width:min(560px,94vw)}
 .personaButton .newChatFace svg{width:17px;height:17px}
 .personaLabel{color:var(--gold);font-size:13px;overflow-wrap:anywhere}
 strong>.personaLabel{display:block;font-weight:400}
+.modalBody .editNote{margin:14px 0 18px}
