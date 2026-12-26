@@ -74,6 +74,7 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   authorNote?:AuthorNote
   /** The scenario of this chat, in place of the one of the cards. */
   scenario?:string
+  background?:ChatBackground
   group?:GroupView
   guard:z.infer<typeof guard>; coins:number
   history:{id:string; role:'system'|'assistant'|'user'; text:string; speaker?:{name:string;avatar:string|null};at?:number;displayEligible?:true;panelEligible?:true;
@@ -101,7 +102,13 @@ export type ChatItem = {branch:string; session:string; title:string; branchName:
   /** Has a character, so another chat can start the same way. */
   again?:true}
 /** The main branch stands for the chat. */
-export const chatLabel=z.strictObject({branch:id,title:z.string().trim().min(1).max(120).optional(),pinned:z.boolean().optional()})
+const imageId=z.string().regex(/^[a-f0-9]{64}$/)
+/** The image behind one chat: its own, or none at all. Absent means the one for all chats. */
+export const chatBackground=z.union([imageId,z.literal('none')])
+export type ChatBackground=z.infer<typeof chatBackground>
+export const chatLabel=z.strictObject({branch:id,title:z.string().trim().min(1).max(120).optional(),pinned:z.boolean().optional(),
+  /** Null goes back to the image for all chats. */
+  background:chatBackground.nullable().optional()})
 export const sessionAgain=z.strictObject({session:id,key:id})
 export type Inspection = {
   runtimeLore?:{
@@ -246,7 +253,13 @@ export type WritingDictionary=z.infer<typeof writingDictionary>
 export const quickReply=z.strictObject({id:z.uuid(),label:z.string().trim().max(40),text:z.string().trim().min(1).max(2000),send:z.boolean()})
 export type QuickReply=z.infer<typeof quickReply>
 export const quickReplyLimit=30
+export const messageStyles=['lines','bubbles','document'] as const
+/** How much of the page color covers the image, in percent, so that the text stays readable. */
+export const backdropVeil={min:40,max:95,step:5,usual:75} as const
 export const workspacePreferences=z.strictObject({
+  // The image behind every chat without one of its own.
+  backdrop:z.strictObject({image:imageId.nullable(),veil:z.int().min(backdropVeil.min).max(backdropVeil.max)}).optional(),
+  messageStyle:z.enum(messageStyles).optional(),
   quickReplies:z.array(quickReply).max(quickReplyLimit).optional(),
   // The buttons above the message field; absent means shown.
   writingBar:z.boolean().optional(),

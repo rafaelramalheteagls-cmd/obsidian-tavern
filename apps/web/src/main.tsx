@@ -29,6 +29,7 @@ import {EmptyChat} from './EmptyChat.tsx'
 import {NewChat} from './NewChat.tsx'
 import {ChatList,RenameChat,messageTime} from './ChatList.tsx'
 import {flushDrafts,readDraft,saveDraft} from './drafts.ts'
+import {ChatBackdrop,ChatLookDialog,imageBehind} from './ChatLook.tsx'
 import {ChatScenario} from './ChatScenario.tsx'
 import {GuideReply} from './GuideReply.tsx'
 import {QuickReplies,WritingBar} from './WritingBar.tsx'
@@ -280,7 +281,7 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|'guide'|'quickReplies'|'scenario'|null>(null)
+  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|'guide'|'quickReplies'|'scenario'|'look'|null>(null)
   const [renaming,setRenaming]=useState<ChatItem>()
   const [sheet,setSheet]=useState<ChatCharacter>()
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
@@ -1367,7 +1368,7 @@ function App(){
     data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
     data-left-width={prefs.left} data-right-width={prefs.right} data-narrative={prefs.narrative}
     data-font={prefs.narrativeFont} data-font-size={prefs.narrativeSize} data-line-height={prefs.narrativeSpacing}
-    data-avatars={prefs.showAvatars} data-covers={prefs.showCampaignCovers}>
+    data-messages={prefs.messageStyle} data-avatars={prefs.showAvatars} data-covers={prefs.showCampaignCovers}>
     {drawerOpen&&<button aria-hidden="true" tabIndex={-1} className="scrim" onClick={closeDrawer}/>}
     <aside id="workspace-navigation" className={'workspaceNav'+(menu?' open':'')} aria-label={t.chats} inert={detailsDrawer}>
       <div className="brand"><Brand/><span>Obsidian Tavern</span>
@@ -1436,6 +1437,7 @@ function App(){
       message={message&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard} onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
       onCharacter={openNew} onExample={()=>void openExample()} onConnect={connectAI}/>:
     <main className="workspace">
+      <ChatBackdrop image={imageBehind(prefs,view.background)} veil={prefs.backdrop?.veil}/>
       <header className="tavernHeader">{navigationControls}
         <div className="chatHeading"><h1 className="truncate">{current?.title}</h1>
           {current&&<button type="button" className="chatRename" disabled={locked} aria-label={tr('Rename chat','Renomear conversa')} title={tr('Rename chat','Renomear conversa')}
@@ -1696,6 +1698,7 @@ function App(){
           usePreferred={id=>void selectConnection(id)} profile={profile}
           changePersona={route==='chat'&&view.session?{blocked:personaBlocked,open:()=>setDialog('persona')}:undefined}
           changeScenario={route==='chat'&&view.session&&(character||view.group)?{blocked:personaBlocked,open:()=>setDialog('scenario')}:undefined}
+          changeLook={route==='chat'?()=>setDialog('look'):undefined}
           newChat={route==='chat'&&view.session&&current?.again?()=>void startAgain(view.session!.id):undefined}
           restore={route==='chat'&&!archived?()=>void action('restore',view.guard.head):undefined} restoreBlocked={generationLocked||!!view.candidate}
           openCharacter={route==='chat'&&!view.group&&cardOf()?()=>{setSheet(cardOf());setDialog('character')}:undefined}/>}
@@ -1736,6 +1739,11 @@ function App(){
     {dialog==='scenario'&&route==='chat'&&view?.session&&<ChatScenario character={view.group?undefined:cardOf()} scenario={view.scenario} session={view.session.id}
       configuration={view.session.configuration.id} t={tr} blocked={personaBlocked&&!memorySaving} saving={markMemorySaving} close={close}
       reload={()=>{inspectedDraft.current=undefined;setInspection(undefined);setLastPlan(false);setQuick(false);return refresh(view.guard.branch)}}/>}
+    {dialog==='look'&&route==='chat'&&view&&<ChatLookDialog prefs={prefs} update={update} t={tr} close={close}
+      {...(view.session?{chat:{background:view.background,blocked:locked,save:async background=>{
+        await api('chats/label',{branch:view.guard.branch,background})
+        await refresh(view.guard.branch)
+      }}}:{})}/>}
     {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
       {edit.target!==tail?.id&&<p className="editNote">{tr('The chat goes on from this message in a new branch. The messages after it stay in the current one.',
         'A conversa segue desta mensagem em uma ramificação nova. As mensagens depois dela ficam guardadas na atual.')}</p>}

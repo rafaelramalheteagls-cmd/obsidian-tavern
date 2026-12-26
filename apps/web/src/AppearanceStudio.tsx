@@ -148,7 +148,7 @@ export default function AppearanceStudio({prefs,t,close,commit,dirtyChanged}:{
     <label>{text}<select value={r[key]} onChange={e=>setDraft({...item,reading:{...r,[key]:e.target.value}})}>
       {values.map((value,i)=><option key={value} value={value}>{names[i]}</option>)}</select></label>
   const action=t('Apply profile','Aplicar perfil')
-  return <dialog className="inkStudio" ref={dialog} aria-label={title} onCancel={e=>{e.preventDefault();exit()}}>
+  return <dialog className="inkStudio" ref={dialog} aria-label={title} onCancel={e=>{if(e.target===dialog.current){e.preventDefault();exit()}}}>
     <div className="inkLayout">
       <div className="inkTitle"><div><h2>{title}</h2><small>{t('Active','Ativo')} · {active.name}</small></div>
         <button className="icon" disabled={busy} onClick={exit} aria-label={t('Close','Fechar')}><Icon name="close"/></button></div>

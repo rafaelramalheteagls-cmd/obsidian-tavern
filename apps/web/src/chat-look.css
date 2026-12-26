@@ -1,0 +1,62 @@
+/* The image stays still behind the messages, under a veil of the page color. */
+.workspace:has(>.chatBackdrop){isolation:isolate}
+.chatBackdrop{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.chatBackdrop img{width:100%;height:100%;object-fit:cover}
+.chatBackdrop span{position:absolute;inset:0}
+.shell .chatBackdrop.chatBackdrop>span{background:var(--ink-background,#131419)!important}
+.shell[data-toned=true] .workspace:has(>.chatBackdrop) .feed.feed.feed{background:none!important}
+.workspace:has(>.chatBackdrop)>footer .hint{text-shadow:0 1px 3px var(--ink-background,#131419)}
+
+/* Bubbles: the owner on the right, everyone else on the left. */
+.shell[data-messages=bubbles] .feed .row{border:0;padding:8px 0}
+.shell[data-messages=bubbles] .feed .row>div{min-width:min(240px,100%);padding:12px 16px 14px;border:1px solid var(--edge);
+  border-radius:4px 18px 18px 18px;background:var(--surface)!important}
+.shell[data-messages=bubbles] .feed .row:has(>.avatar.user){grid-template-columns:minmax(0,1fr) 42px}
+.shell[data-messages=bubbles] .feed .row:has(>.avatar.user)>.avatar{order:2}
+.shell[data-messages=bubbles] .feed .row:has(>.avatar.user)>div{justify-self:end;max-width:88%;border-radius:18px 4px 18px 18px;
+  background:color-mix(in srgb,var(--ink-player,#cec4ee) 13%,var(--surface))!important}
+.shell[data-messages=bubbles][data-avatars=false] .feed .row:has(>.avatar.user){grid-template-columns:minmax(0,1fr)}
+/* Document: one text from top to bottom, with the names small and no pictures. */
+.shell[data-messages=document] .feed .row{grid-template-columns:minmax(0,1fr);border:0;padding:5px 0}
+.shell[data-messages=document] .feed .row>.avatar{display:none}
+.shell[data-messages=document] .feed .row h3{font-size:12px;font-weight:500;opacity:.8}
+.shell[data-messages=document] .feed .row .messageHeader{min-height:0}
+@media(max-width:760px){
+  .shell[data-messages=bubbles] .feed .row:has(>.avatar.user){grid-template-columns:minmax(0,1fr) 34px}
+  .shell[data-messages=bubbles] .feed .row>div{padding:10px 12px 12px}
+  /* Every button of the last reply on one line. */
+  .shell[data-messages=bubbles] .feed .alternatives{gap:0;margin-inline:-8px}
+  .shell[data-messages=bubbles] .feed .alternatives>button{min-width:40px;padding-inline:4px}
+}
+
+.chatLook{display:grid;gap:18px}
+.chatLook fieldset{border:0;padding:0;margin:0;min-width:0}
+.chatLook legend{font-weight:600;padding:0;margin-bottom:10px}
+.lookStyles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lookStyles legend{grid-column:1/-1}
+.lookStyles label{position:relative;display:grid;justify-items:center;gap:8px;padding:10px 6px;border:1px solid var(--edge);border-radius:11px;cursor:pointer;text-align:center}
+.lookStyles label:has(:checked){border-color:var(--gold)!important;box-shadow:inset 0 0 0 1px var(--gold)}
+.lookStyles label:has(:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.lookStyles input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.lookSample{display:grid;gap:5px;width:100%;max-width:92px;height:44px;align-content:center}
+.lookSample i{display:block;width:auto;height:5px;border-radius:3px;background:var(--muted)}
+[data-style=lines] .lookSample i{margin-left:14px}
+[data-style=lines] .lookSample i:nth-child(2){background:var(--gold)}
+[data-style=bubbles] .lookSample i{height:11px;width:66%;border-radius:2px 7px 7px 7px}
+[data-style=bubbles] .lookSample i:nth-child(2){justify-self:end;border-radius:7px 2px 7px 7px;background:var(--gold)}
+[data-style=document] .lookSample i:last-child{width:60%}
+.lookScope{display:grid;gap:2px;margin-bottom:10px}
+.lookScope input{flex:none;width:18px;height:18px;margin:0}
+.lookScope label{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}
+.lookPreview{position:relative;isolation:isolate;height:120px;display:grid;place-items:center;overflow:hidden;border:1px solid var(--edge);border-radius:12px;text-align:center;padding:12px}
+.lookPreview[data-empty]{height:64px;color:var(--muted)}
+.lookActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.lookActions .outline{min-height:44px;padding:10px 14px;border-radius:9px;display:inline-flex;align-items:center;cursor:pointer;font-weight:500}
+.lookFile{position:relative;overflow:hidden}
+.lookFile input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.lookFile:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.lookFile[aria-disabled]{opacity:.48}
+.lookVeil{display:grid;gap:6px;margin-top:14px}
+@media(max-width:760px){.chatLook{gap:12px}.chatLook legend{margin-bottom:6px}.lookPreview{height:92px}.lookVeil{margin-top:8px;gap:0}.lookSample{height:36px}
+  .newChat:has(.chatLook) .end{margin-top:8px}.newChat:has(.chatLook) .modalBody{padding-block:16px}.newChat:has(.chatLook) h2{margin-bottom:8px}}
+.lookVeil input{width:100%;min-height:32px;accent-color:var(--gold)}
