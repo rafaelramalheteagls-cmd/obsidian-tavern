@@ -1,0 +1,172 @@
+# Narrative intelligence roadmap
+
+**Status: phase 1 approved (2026-12-26).** The owner approved decisions 1 to 3 on 2026-12-24. On 2026-12-26 they waived the independent review and asked for the review below instead. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged.
+
+Background: [architecture and audit](../architecture/NARRATIVE_INTELLIGENCE.md), [World Engine](../research/WORLD_ENGINE_RESEARCH.md), [Epistemic Engine](../research/EPISTEMIC_ENGINE_RESEARCH.md).
+
+## Review of 2026-12-26
+
+Made by the same assistant that wrote the documents, so it is **not independent**. It compared them with `main` at `2176bcb` and with replies from real models kept in the repository.
+
+| Finding | Change |
+| --- | --- |
+| The owner can now hide or remove messages on a branch. State computed from the path alone would bring them back | They give no claim and no knowledge, with a test |
+| Only 20 of 45 real replies pass the strict parser as a whole | Read each tracker block by itself |
+| `Present` lists people who are not there, with words around the name | Keep those words. Do not cut names by guessing |
+| Place names vary in every reply | Show the place as written. No place entities in phase 1 |
+| The persona can change in a chat, and two can share a name | People come from every card and persona on the path |
+| Trackers in edited replies were to be ignored, which loses the scene after a typo is fixed | Read and marked as edited |
+| Confirming a merge needs storage, which phase 1 does not have | Phase 1 only suggests |
+| Synthetic stories with an answer key test our code, not the model | The 95% targets need real replies. Phase 1 reports how many can be read, not whether they are true |
+| All six stories were due in phase 1, though most test later systems | Each story is written in the phase that first needs it |
+
+Still true in the current code: schema 6, an empty "who knows it" becomes *everybody*, and facts are chosen without regard to the speaker.
+
+## Starting point
+
+**Exists:** immutable paths, facts with sources and owner decisions, a tracker parser, a budget ledger, the Inspector, backup, one host for Windows and Android.
+
+**Missing:** entities, state over time, how and when somebody learned something, choosing context by speaker, and any measurement of these on real stories.
+
+## Phases
+
+Each phase is useful by itself, ships off by default and can be the last one.
+
+| Phase | Delivers | Changes prompts? | Extra AI requests? | New stored data? |
+| --- | --- | --- | --- | --- |
+| 0. Research | These documents | No | No | No |
+| 1. World shadow | Entities, presence and relationships over time, in the Inspector | No | No | No |
+| 2. Knowledge shadow | Who knows each fact and since when, from existing records | No | No | No |
+| 3. Extraction trial | Knowledge and world changes from the existing memory request | No | No, but longer answers | Version 4 records |
+| 4. First prompt use | Group chats: each speaker gets only the facts they know | Opt-in | No | No |
+| 5. World for the owner | Inventory, relationships and quests, confirmed by the owner | Opt-in | No | Uses phase 3 |
+| 6. Continuity help | What an edit left unsupported; "why did the model say this?" | No | Only when asked | No |
+
+### Phase 1: World shadow
+
+- **Scope:** entity list, claims from trackers, fold along the path, an Inspector view with sources and conflicts, and a comparison of two messages or branches.
+- **Also:** the stories that test it (Two Marias, Forked road, Long road) and baseline numbers for later phases.
+- **Not included:** storage, confirmed merges, place entities, prompts, Simple mode, changes to the old pilot.
+- **Done when:** the Shadow guarantees below pass on Windows and in the Android host tests, times are measured on the phone, and the state matches the answer key of the test stories.
+- **Stop if:** trackers in real chats are too irregular to give a useful state. Then go to phase 2 and rely on facts.
+
+### Phase 2: Knowledge shadow
+
+- **Scope:** replay of `knows`, first message at which each name appears, outdated knowledge, possible witnesses from presence, and a view by character.
+- **Separate small change, if approved:** an empty "who knows it" becomes *not stated*. It alters current behavior, so it does not belong inside a shadow.
+- **Done when:** on the test stories the lists of who knows are measured, by language.
+- **Stop if:** the lists are too often wrong to act on. Then improve extraction before phase 4.
+
+### Phase 3: Extraction trial
+
+- **Scope:** knowledge and world lines in the existing memory request, strict validation, version 4 records, owner corrections.
+- **Needs first:** approval of the storage and of test calls to a real provider.
+- **Done when:** precision targets are met, summaries and facts are no worse than before, and backups pass in both directions with 0.1.12.
+- **Stop if:** summaries get worse. Then use a separate request that the owner starts.
+
+### Phase 4: First prompt use
+
+- **Step A, no change in behavior:** move the choice of memory from `planner.ts` to `prompt-engine`, with identical prompts as proof.
+- **Step B, opt-in:** in group chats, leave out facts the speaker does not know and the private thoughts of others. The Inspector lists what was left out.
+- **Done when:** leaks fall against the twin stories, and characters do not forget what they know.
+- **Experiment only:** in normal chats, leaving out secrets that nobody in the scene knows.
+
+Step A depends on no other phase and can be done at any time.
+
+### Phases 5 and 6
+
+These match items 2, 4 and 5 of "Beyond SillyTavern" in the product roadmap. Timeline, factions, conditions and world events follow only if the first three systems are used. Their detailed scope waits for the results of phases 1 to 4.
+
+## Shadow guarantees
+
+Each one is an automated test that must pass in every phase:
+
+1. The request to the provider is byte-identical with Shadow on and off, for send, swipe, regenerate, continue, impersonate and group replies.
+2. No provider request is made, except in phase 3 through the memory request the owner already accepted.
+3. Phases 1 and 2 write nothing to the main database.
+4. If the projection fails or runs late, the reply is not affected.
+5. The setting is off after installing, updating or restoring.
+
+## Validation
+
+### Test stories
+
+Synthetic, written for this purpose, with an answer key per message. Never private chats.
+
+| Story | Tests |
+| --- | --- |
+| Borrowed lantern | Owner and holder, transfer, loss, a tracker that omits an item |
+| Two Marias | Aliases, spelling errors, a renamed card |
+| The secret door | Witness, whisper, being told, a lie, a late discovery; plus a twin without the secret |
+| Seven days | Deadlines, a flashback, vague dates |
+| Forked road | Swipe, edit, branch, rollback, late answers |
+| Long road | 1,000 and 5,000 messages, for speed and drift |
+
+Each is written in the phase that first needs it. The first five exist in English and Brazilian Portuguese, with trackers and without them.
+
+### Layers
+
+| Layer | Content | Runs |
+| --- | --- | --- |
+| Deterministic | Pure functions; the state rebuilt from zero always equals the cached one; random sequences of edits and branches | Every change |
+| Integration | Real database, simulated provider, backup, deletion, late and repeated answers | Every change |
+| Android | The same suite on the WebAssembly database in Node, then speed and memory on the owner's phone | Each phase |
+| Real stories | Fictional stories with a real provider, like the [phone test](../evidence/phone-long-story/2026-12-24.md) | Phases 3 and 4, each run approved by the owner |
+
+Real runs state the model, the number of attempts and the failures. One run shows behavior, not a success rate. For phase 4, compare with and without the feature on the same stories, at least 20 replies per case and model, and have the replies judged by a person who does not know which is which.
+
+### Metrics
+
+| Metric | How it is measured | Initial target |
+| --- | --- | --- |
+| Factual fidelity | Correct values among those shown as confirmed; known changes captured | 95% correct; capture reported |
+| Epistemic integrity | Relations supported by their source; leak rate against the twin story | 95% supported; fewer leaks than today |
+| Temporal consistency | Order and deadlines against the answer key | No wrong order shown as confirmed |
+| Inventory integrity | Two holders, items back after loss, items lost by omission | 0 without a conflict shown |
+| Branch isolation | Markers from other branches, or from hidden and removed messages, in the state or the prompt | 0, always |
+| Total tokens | Input and output per reply, memory included | No increase in phases 1 and 2; in phase 4, within the current facts share |
+| Auxiliary requests | Per 100 replies, compared with today | No increase |
+| Latency | Time added between sending and the request | 5 ms desktop, 50 ms phone |
+| Rebuild | Full state of 5,000 messages, from zero | 1 s desktop, 5 s phone, never blocking a reply |
+| Memory use | Growth of the process with 5,000 messages | 50 MB |
+
+Targets are starting points, not measurements. Phase 1 replaces them with a baseline, and any change is recorded with its reason.
+
+## Risks
+
+| Risk | Response |
+| --- | --- |
+| Much building with little visible value | Phases 1 and 2 are small. The owner decides after each |
+| The global write becomes slow on phones | Measure in phase 1. If needed, fix the repository as a separate task before phase 3 |
+| Two shadow features confuse | Retire the old pilot after phase 1, if approved |
+| Results depend on one preset or model | Test without trackers and with at least two models |
+
+## Dependencies
+
+- Phase 3 needs phase 2's measurements, and the entity list from phase 1 for names.
+- Phase 4B needs phase 2 and step 4A.
+- Phase 5 needs phases 1 and 3.
+- No new package, service, vector database or migration of the schema in any phase.
+
+## Rejected plans
+
+- **Everything at once:** no way to tell which part helps or harms.
+- **Prompts first, measurement later:** wrong state would reach stories unnoticed.
+- **Inventory first:** its tracker is off by default, so it would start empty.
+- **New trackers in the preset:** more tokens in every reply, and the preset must stay as it is.
+
+## Decisions needed from the owner
+
+| | Decision | Recommendation | Needed before |
+| --- | --- | --- | --- |
+| 1 | Extend path-scoped records, no separate event store | **Approved 2026-12-24** | Phase 1 |
+| 2 | Start with entities, presence and relationships | **Approved 2026-12-24** | Phase 1 |
+| 3 | Merges of names always confirmed by the owner, except identical ones | **Approved 2026-12-24** | Phase 1 |
+| 4 | Retire the old Shadow pilot and catalog once covered | Yes, separately | After phase 1 |
+| 5 | Empty "who knows it" means *not stated* | Yes, as a small separate change | Phase 2 |
+| 6 | Version 4 records in schema 6 | Yes | Phase 3 |
+| 7 | Test calls to a real provider, with a limit you set | Decide then | Phases 3 and 4 |
+| 8 | Group chats as the first use in prompts, including T02 | Yes, opt-in | Phase 4 |
+| 9 | Leaving out secrets nobody in the scene knows | Experiment only | Phase 4 |
+
+T03 numbers would be shown as the model wrote them, with no formula of our own, unless the owner prefers otherwise.
