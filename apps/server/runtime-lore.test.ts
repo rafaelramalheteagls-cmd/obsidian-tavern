@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {MemoryRepository,SqliteRepository,restore} from '@tavern/database'
-import {type Mode,type Message} from '@tavern/core'
+import {defaultLoreSettings,type Mode,type Message} from '@tavern/core'
 import {LorebookStudio} from './src/lorebooks.ts'
 import {Narrative} from './src/index.ts'
 import {ChronicleService} from './src/chronicles.ts'
@@ -29,11 +29,13 @@ function fixture(repo:MemoryRepository|SqliteRepository=new MemoryRepository()){
   const pins=[{book:saved.summary.id,revision:saved.revision}]
   const binding=()=>studio.binding(target)
   const bind=(runtime?:boolean)=>studio.bind({...target,pins,expectedRevision:binding().revision,runtime})
+  /** A budget that does not shrink with the input, for tests where the whole prompt gets too small. */
+  const fixed=()=>studio.bind({...target,pins,expectedRevision:binding().revision,settings:{...defaultLoreSettings,budget:{kind:'tokens',tokens:512}}})
   const guard=()=>app.view(id).guard
   const captured:{content:readonly Message[]}[]=[],gateway=captureGateway(captured)
   const preview=(text='signal',mode:Mode='normal',resume?:string)=>prepareGeneration(app,owner,
     {key:randomUUID(),guard:guard(),mode,text,configuration:binding().revision},gatewaySettings(gateway),resume?'offline-v1':undefined,resume)
-  return {repo,app,id,studio,saved,target,binding,pins,bind,preview,guard,gateway,captured}
+  return {repo,app,id,studio,saved,target,binding,pins,bind,fixed,preview,guard,gateway,captured}
 }
 test('consent is separate, ordered, guarded and survives archive and SQLite restore',async()=>{
   const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'runtime-'))
@@ -168,8 +170,8 @@ test('disabled and absent markers exclude admitted entries without fallback inje
   expect(plan.messages.filter(item=>item.content==='depth')).toHaveLength(1)
 })
 for(const bound of [true,false])test('shared allocation removes lore and preserves required blocks, bound='+bound,()=>{
-  const {repo,app,id,bind,binding,guard,gateway}=fixture()
-  bind();bind(true)
+  const {repo,app,id,bind,fixed,binding,guard,gateway}=fixture()
+  bind();bind(true);fixed()
   if(bound){
     const preset=literalPreset(),library=new PresetLibrary(repo)
     library.save('Budget',preset)
@@ -249,8 +251,8 @@ test('a plain reply past the search bound keeps the next turn going and only ski
 })
 
 test('lore placed around the examples is budgeted as lore, not as example dialogue',()=>{
-  const {repo,app,id:session,bind,guard,binding,gateway}=fixture()
-  bind();bind(true)
+  const {repo,app,id:session,bind,fixed,guard,binding,gateway}=fixture()
+  bind();bind(true);fixed()
   const preset=literalPreset(),library=new PresetLibrary(repo)
   library.save('Budget',preset)
   library.bindSession(session,binding().revision,{preset:preset.preset,revision:preset.id,strategy:'native',order:'main'})

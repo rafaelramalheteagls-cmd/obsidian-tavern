@@ -169,7 +169,7 @@ function RuntimeSettings({value,set,t}:{value:StudioLoreSettings;set:(next:Studi
   return <details className="loreAdvanced"><summary>{t('Runtime settings: budget, depth and recursion','Configurações de execução: orçamento, profundidade e recursão')}</summary>
     <div className="loreFields">
       <label>{t('Budget type','Tipo de orçamento')}<select value={budget.kind} onChange={event=>set({...value,budget:event.target.value==='percent'?
-        {kind:'percent',percent:25,cap:0}:{kind:'tokens',tokens:512}})}>
+        defaultStudioLoreSettings.budget:{kind:'tokens',tokens:2048}})}>
         <option value="tokens">{t('Fixed tokens','Tokens fixos')}</option><option value="percent">{t('Share of available context','Parte do contexto disponível')}</option>
       </select></label>
       {budget.kind==='tokens'?<label>{t('Lore budget (tokens)','Orçamento de lore (tokens)')}<input type="number" min={0} max={loreBudgetLimit} value={budget.tokens}

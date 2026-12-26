@@ -181,6 +181,8 @@ const factsInstruction='You keep the memory of a long roleplay story. The user m
   'First go through the listed facts in order and write one line for every one of them: KEEP when it is still true as written, CHANGE when any part of it is no longer true '+
   '(an object changed hands or place, a share or deadline changed, one more person learned a secret), END when it is over '+
   '(a promise kept, a debt paid, a danger passed, a damage repaired, a prisoner freed, a secret everybody concerned knows).\n'+
+  'What a character remembers, claims, guesses or jokes about does not change a fact: people forget, mistake and lie. When somebody tells a past event differently, KEEP the fact exactly as it is. '+
+  'Only something that happens in the passage, or that the story itself shows to be true, changes it.\n'+
   'CHANGE is only for the same matter: its sentence must still be about what the title names. Anything else is NEW, also when it is about the same person.\n'+
   'Then add the NEW facts. Never write two facts about the same thing. If something changed more than once in the passage, give only how it ended. Each sentence must be understood alone, with names instead of pronouns.\n'+
   'Never list borrowed cups, meals, weather, jokes or what happened only once and has no effect. Say only what the passage says: never invent, guess or predict.\n\n'+
@@ -192,6 +194,7 @@ const reviewInstruction='You check the list of facts of a long roleplay story ag
   '- a secret that everybody concerned knows by now;\n'+
   '- a danger or deadline that has passed, a damage that was repaired, a promise that was kept;\n'+
   '- another fact in the list, with a higher number after @ or a more complete text, says otherwise.\n'+
+  'A character who remembers, claims or tells a past event differently proves nothing: that fact is still true as written.\n'+
   'Write one line for each of them, and nothing for the facts that are still true:\n'+
   'CHANGE | F-number | the whole sentence as it is now | known by | proof\n'+
   'END | F-number | proof\n'+
@@ -289,6 +292,12 @@ function strayed({title,text}:StoryFact,said:string,facts:readonly StoryFact[]){
   const named=[...new Set(stems(title))].filter(word=>before.has(word))
   return weight(named.filter(word=>after.has(word)))<weight(named)/2
 }
+/**
+ * Whether a new text only reports that somebody tells it differently. Who a person is and what happened to them stays as the
+ * story showed it. Other kinds may change hands or terms in a sentence that also has a claim, so they are left to the AI.
+ */
+const claim=/\b(?:contradict\w*|misremember\w*|(?:claim|insist|den(?:y|ie))(?:s|d|ed)? that|contradiz\w*|contrari(?:a|ando)|(?:alega|afirma|insiste|nega)(?:m|ndo)? que)\b/
+const retold=({kind,text}:StoryFact,said:string)=>kind==='person'&&claim.test(fold(said))&&!claim.test(fold(text))
 /** A title for a text that came without one of its own: how it begins. */
 function openingWords(text:string){
   // Five words with a meaning, so that a list of names does not fill the title.
@@ -346,6 +355,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
     // The titles show what the model mixed up: another matter written over a fact, or a known matter written as a new one.
     const same=old&&!other&&likeness(title,old.title)>.5?facts.get(old.id):
       [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1)
+    if(same&&retold(same,said))continue
     const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:knowers(row[4]!),
       source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
     facts.set(fact.id,fact)
@@ -369,7 +379,7 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
     if(row.length===3)facts.delete(old.id)
     else{
       const extra=row.length===6,moved=extra||titled(row[2]!,row[3]!),said=row[moved?3:2]!
-      if(fit(old.title,said)&&!strayed(old,said,all))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!),source:last,
+      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!),source:last,
         ...(old.unsure||foreign(said,words)?{unsure:true as const}:{})})
     }
   }

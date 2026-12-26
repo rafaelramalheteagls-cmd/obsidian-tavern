@@ -41,6 +41,21 @@ test('titles keep two matters apart and one matter together',()=>{
   expect(read('NEW | promise | debt to Marta | Ari owes Marta two coins. | all | 2',known)!.facts).toHaveLength(3)
 })
 
+test('somebody who tells the past differently does not change who a person is',()=>{
+  // Happened in a long story with a real model: a character misremembered, and the memory believed them.
+  const known=[fact('a',"Helena's death",'Helena died falling off a pier while measuring it backwards in front of nineteen counting children.',{kind:'person'}),
+    fact('b','morte de Caio','Caio morreu no naufrágio do Maré Alta.',{kind:'person'}),fact('c','copper key','Mira has the copper key.')]
+  const wrong='Helena died falling off a pier leaning out to draw the water, and Tomas says nobody was counting children, contradicting her memory of nineteen counting children.'
+  expect(read("CHANGE | F1 | Helena's death | "+wrong+' | all | 2',known)!.facts).toEqual(known)
+  expect(read("NEW | person | Helena's death | "+wrong+' | all | 2',known)!.facts).toEqual(known)
+  expect(read('CHANGE | F2 | morte de Caio | Caio não morreu no naufrágio, e Bento afirma que o viu vivo. | all | 2',known)!.facts).toEqual(known)
+  const review=(row:string)=>readReview('CHANGE | '+row+' | all | proof: "nobody was counting"',{known,all:known,summary:'Tomas said nobody was counting.',last:'m9',position:()=>1})
+  expect(review('F1 | '+wrong)).toEqual(known)
+  // What the story shows still counts, and an object changes hands even in a sentence with a claim.
+  expect(read('CHANGE | F2 | morte de Caio | Caio sobreviveu ao naufrágio do Maré Alta e voltou para casa. | all | 2',known)!.facts![1]).toMatchObject({id:'b',source:'m6'})
+  expect(read('CHANGE | F3 | copper key | Ari has the copper key and claims that it was a gift. | all | 2',known)!.facts![2]).toMatchObject({id:'c',source:'m6'})
+})
+
 test('another matter written under a copied title does not replace the fact',()=>{
   // Both happened in a long story with a real model.
   const known=[fact('a','Ilha da Ferradura','A Ilha da Ferradura fica a três horas de remo e tem uma vila nova.'),

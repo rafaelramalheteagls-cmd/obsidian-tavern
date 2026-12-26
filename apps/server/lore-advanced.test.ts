@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {MemoryRepository,SqliteRepository,restore} from '@tavern/database'
-import {defaultLoreSettings,type Message,type Mode} from '@tavern/core'
+import {defaultLoreSettings,loreBudget,type Message,type Mode} from '@tavern/core'
 import type {StudioLoreSettings} from '@tavern/contracts'
 import {LorebookStudio} from './src/lorebooks.ts'
 import {Narrative} from './src/index.ts'
@@ -67,7 +67,10 @@ test('imported regex, recursion opt-in, groups and generation triggers reach the
 
 test('budget settings are absolute or a share of the available input, and tuning keeps consent',()=>{
   const {bind,plan,studio,target}=setup()
-  expect(plan('harbor').inspection.runtimeLore?.budget).toBe(512)
+  const initial=plan('harbor').inspection,room=initial.budget.contextLimit-initial.budget.output-initial.budget.margin
+  expect(initial.runtimeLore?.budget).toBe(Math.min(4096,Math.floor(room/10)))
+  expect(loreBudget(undefined,23680)).toBe(2368)
+  expect(loreBudget(undefined,1_000_000)).toBe(4096)
   const tight=bind({settings:{...defaultLoreSettings,budget:{kind:'tokens',tokens:4}}})
   expect(tight.runtime).toBe(true)
   const excluded=plan('harbor').inspection
@@ -212,6 +215,9 @@ test('historical fixed-budget and settings-only provenance restores without rewr
   const root=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'lore-legacy-'))
   const repo=new SqliteRepository(join(root,'main.sqlite')),backup=join(root,'backup.sqlite')
   const f=setup(repo)
+  // Those attempts were made when the budget was always 512 tokens.
+  const old={...defaultLoreSettings,budget:{kind:'tokens' as const,tokens:512}}
+  f.bind({settings:old})
   let accepted:string[]
   try{
     await f.turn('harbor')
@@ -231,7 +237,7 @@ test('historical fixed-budget and settings-only provenance restores without rewr
   try{
     const initial=restored.read()
     expect(initial.attempts[accepted[0]!]!.lorePlan!.runtime.settings).toBeUndefined()
-    expect(initial.attempts[accepted[1]!]!.lorePlan!.runtime.settings).toEqual(defaultLoreSettings)
+    expect(initial.attempts[accepted[1]!]!.lorePlan!.runtime.settings).toEqual(old)
     restored.write(state=>expect(state.attempts).toEqual(initial.attempts))
   }finally{restored.close()}
 })
