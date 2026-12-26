@@ -59,6 +59,8 @@ export function projectWorld(messages:readonly WorldMessage[],known:readonly Kno
   const people:WorldPerson[]=[],byName=new Map<string,WorldPerson>(),byRef=new Map<string,WorldPerson>()
   const relations=new Map<string,WorldRelation>(),scene:WorldState['scene']={}
   const refs=new Map<WorldPerson,Set<string>>()
+  /** Relationships that a damaged block may have changed: the next step cannot be checked against the last value read. */
+  const unsure=new Set<string>()
   let limited=false
   const add=(name:string)=>{
     const person:WorldPerson={id:'p'+(people.length+1),name,names:[name],known:[],similar:[]}
@@ -116,7 +118,7 @@ export function projectWorld(messages:readonly WorldMessage[],known:readonly Kno
       const [left,right]=key.split('>') as [string,string]
       const row=old??{id:key,from:left,to:right,now,history:[],conflicts:[]}
       if(distinct.length>1)row.conflicts.push({kind:'values',message,place,values:distinct})
-      else if(old){
+      else if(old&&!unsure.has(key)){
         const claim=claims.at(-1)!,before=old.now.value
         if(wrongStep(before.affinity,claim.affinityChange,claim.affinity)||wrongStep(before.trust,claim.trustChange,claim.trust))
           row.conflicts.push({kind:'change',message,place,values:[before,now.value]})
@@ -124,8 +126,9 @@ export function projectWorld(messages:readonly WorldMessage[],known:readonly Kno
       // A value the reply calls unknown does not erase the one before it.
       now.value={...old?.now.value,...now.value}
       if(!old||!sameValue(old.now.value,now.value)){row.history.push(now);row.now=now}
-      relations.set(key,row)
+      relations.set(key,row);unsure.delete(key)
     }
+    if(claims.status==='partial'||claims.status==='unreadable')for(const key of relations.keys())if(!told.has(key))unsure.add(key)
   }
   for(const [index,person] of people.entries())for(const other of people.slice(index+1))
     if(person.names.some(a=>other.names.some(b=>similarNames(a,b)))){person.similar.push(other.id);other.similar.push(person.id)}

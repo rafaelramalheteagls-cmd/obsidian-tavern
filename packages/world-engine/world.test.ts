@@ -39,6 +39,21 @@ test('a damaged block is left out and the whole ones around it are read',()=>{
   expect(readWorld(text,{...defaultTrackers,trackers:['obs-T01']}).relations).toEqual([])
 })
 
+test('a relationship with its fields in another order, or without one of them, is still read',()=>{
+  const text=one(['Ana','Rui',60,50,'+2','0']),moved=text.replace('Trust: 50\n','').replace('TrustChange: 0','TrustChange: 0\nTrust: 50')
+  expect(moved).not.toBe(text)
+  for(const changed of [moved,text.replace('Bond: Acquaintance\n','').replace('Dynamic: Polite\n','')])
+    expect(readWorld(changed,defaultTrackers)).toMatchObject({status:'read',relations:[{from:'Ana',to:'Rui',affinity:60,trust:50,affinityChange:2}]})
+  expect(readWorld(text.replace('Trust: 50','Trust: 50\nTrust: 90'),defaultTrackers)).toMatchObject({status:'partial',relations:[]})
+})
+
+test('a step after a damaged block is not called wrong, and the one after it is checked again',()=>{
+  const lost=one(['Ana','Rui',60,50,'+10','0']).replace('Affinity: 60','Affinity: high')
+  const conflicts=(...rest:string[])=>projectWorld(messages([one(['Ana','Rui',50,50,'0','0']),...rest]),[]).relations[0]!.conflicts
+  expect(conflicts(lost,one(['Ana','Rui',62,50,'+2','0']))).toEqual([])
+  expect(conflicts(lost,one(['Ana','Rui',62,50,'+2','0']),one(['Ana','Rui',80,50,'+2','0']))).toMatchObject([{kind:'change',place:4}])
+})
+
 test('presence keeps what the reply adds and cuts no name by guessing',()=>{
   expect(listedPeople('Rowan Reed; Mira Vale; Tobb Kell (ferryman, down on the slipway); ferryman approaching (unseen)')).toEqual([
     {name:'Rowan Reed'},{name:'Mira Vale'},{name:'Tobb Kell',note:'ferryman, down on the slipway'},{name:'ferryman approaching',note:'unseen'}])

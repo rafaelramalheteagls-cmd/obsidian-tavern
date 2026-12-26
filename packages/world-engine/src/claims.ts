@@ -53,6 +53,9 @@ export function listedPeople(value:string):Listed[]|undefined{
 }
 
 const reader=(record:OmpRecord)=>(name:string)=>stated(record.fields.find(field=>field.name===name)?.value)
+// Every field carries its own name, so its place in the block does not change what it says. A relationship can also lack
+// a field; a scene cannot, because new people would then stand in an old place.
+const harmless={'obs-T01':['field-order'],'obs-T03':['field-order','missing-field']}
 const number=(value:string|undefined)=>value===undefined?undefined:Number(value)
 const given=<T extends object>(value:T)=>Object.fromEntries(Object.entries(value).filter(([,item])=>item!==undefined)) as {[K in keyof T]:Exclude<T[K],undefined>}
 
@@ -64,6 +67,10 @@ export function readWorld(text:string,contract:OmpContract|undefined):WorldClaim
   const scenes:SceneClaim[]=[],relations:RelationClaim[]=[]
   if(!contract||!/<obs_(?:world|relation|nexus)/.test(text))return {status:'none',scenes,relations}
   const parsed=parseOmp(text,contract)
+  const readable=(id:keyof typeof harmless,{start,end}:OmpSpan)=>{
+    const issues=parsed.diagnostics.filter(row=>row.span.start>=start&&row.span.end<=end)
+    return issues.length>0&&issues.every(row=>harmless[id].includes(row.code))
+  }
   let damaged=false
   const visit=(node:OmpElement)=>{
     // A block that never ends is not in the list. Its footer says that something is missing.
@@ -71,7 +78,7 @@ export function readWorld(text:string,contract:OmpContract|undefined):WorldClaim
     if(node.kind==='malformed'||node.kind==='pending'){damaged=true;return}
     if(node.kind!=='tracker'||!contract.trackers.includes(node.schema.id))return
     if(node.schema.id!=='obs-T01'&&node.schema.id!=='obs-T03')return
-    if(node.invalid){damaged=true;return}
+    if(node.invalid&&!readable(node.schema.id,node.span)){damaged=true;return}
     for(const record of node.records){
       const value=reader(record)
       if(node.schema.id==='obs-T01'){
