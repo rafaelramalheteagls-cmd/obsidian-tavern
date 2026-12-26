@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {personaTitle,type PersonaCard,type PersonaLibrary,type PersonaSpeaker} from '@tavern/contracts'
+import {personaOf,personaTitle,type PersonaCard,type PersonaLibrary,type PersonaSpeaker} from '@tavern/contracts'
 import {api} from './api.ts'
 import {assetUrl} from './CharacterEditor.tsx'
 import {Icon} from './icons.tsx'
@@ -20,8 +20,9 @@ export function PersonaFace({persona}:{persona:Pick<PersonaCard,'name'|'avatar'>
 }
 
 /** Who the owner plays in this chat. One press changes it from the next message on. */
-export function PersonaPicker({session,configuration,current,t,language,blocked,saving,reload,close,manage}:{
-  session:string;configuration:string;current:PersonaSpeaker|null|undefined;t:Translator;language:string;blocked:boolean
+export function PersonaPicker({character,session,configuration,current,t,language,blocked,saving,reload,close,manage}:{
+  /** Whose new chats can start with a persona of their own; none in a group. */
+  character:{id:string;name:string}|undefined;session:string;configuration:string;current:PersonaSpeaker|null|undefined;t:Translator;language:string;blocked:boolean
   saving:(value:boolean)=>void;reload:()=>Promise<unknown>;close:()=>void
   /** Opens the persona library. */
   manage:()=>void
@@ -52,6 +53,15 @@ export function PersonaPicker({session,configuration,current,t,language,blocked,
       setPending(undefined)
     }finally{saving(false)}
   }
+  const fixed=character&&library&&personaOf(library.personas,character.id)
+  /** The choice on its way to the app: a persona, null for none. */
+  const [linking,setLinking]=useState<string|null>()
+  async function link(persona:string|null){
+    if(!character||linking!==undefined)return
+    setLinking(persona);setError('')
+    try{setLibrary(await api<PersonaLibrary>('personas/connect',{character:character.id,persona}))}
+    catch(failure){setError(problems(failure instanceof Error?failure.message:'',t))}finally{setLinking(undefined)}
+  }
   const plain=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
   const personas=library?.personas.filter(item=>!item.archived).sort((a,b)=>personaTitle(a).localeCompare(personaTitle(b),language))??[]
   const shown=personas.filter(item=>plain(personaTitle(item)).includes(plain(search.trim())))
@@ -75,6 +85,10 @@ export function PersonaPicker({session,configuration,current,t,language,blocked,
         <small>{current===null?t('In use','Em uso'):t('The AI gets no description of you.','A IA não recebe uma descrição sua.')}</small></button></li>}
     </ul>}
     {!!personas.length&&!shown.length&&<p>{t('No persona found.','Nenhuma persona encontrada.')}</p>}
+    {character&&(current||fixed)&&<div className="personaLink">
+      {current&&<label className="fieldToggle"><input type="checkbox" checked={(linking===undefined?fixed?.id:linking)===current.id} disabled={busy||!library} onChange={event=>void link(event.target.checked?current.id:null)}/>
+        {t('Always start new chats with','Sempre começar conversas novas com')} {character.name} {t('as','como')} {personaTitle(current)}</label>}
+      {fixed&&fixed.id!==current?.id&&<small>{t('Today they start as','Hoje elas começam como')} {personaTitle(fixed)}.</small>}</div>}
     <div className="end"><button type="button" className="outline" disabled={busy} onClick={manage}>{t('Create or edit personas','Criar ou editar personas')}</button>
       <button type="button" className="outline" disabled={busy} onClick={close}>{t('Close','Fechar')}</button></div>
   </Modal>

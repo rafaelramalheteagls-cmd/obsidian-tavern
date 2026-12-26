@@ -56,13 +56,16 @@ export const saveDraft=z.strictObject({branch:z.string().min(1).max(200),text:z.
 export const action = z.strictObject({
   key:id, guard, op:z.enum(['select','fork','rollback','edit','repair-nexus','hide','unhide','remove','restore']), target:id, text:z.string().max(messageTextLimit).default('')
 })
+export const guidanceLimit=1000
 export const start = z.strictObject({
   key:z.uuid(), guard, mode:z.enum(['normal','alternative','regenerate','continue','impersonate']),
   text:z.string().max(8000), retryTurn:id.optional(),configuration:id.optional(),inspectionDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   completeTrackers:z.literal(true).optional(),
   /** Group chats: who replies. Without it, whose turn it is. */
-  speaker:z.uuid().optional()
-}).refine(command=>(!command.speaker||command.mode==='normal')&&(!command.retryTurn||(command.mode==='normal'&&command.text===''))&&
+  speaker:z.uuid().optional(),
+  /** What the owner asks of the new version of a reply, for that version only. */
+  guidance:z.string().trim().min(1).max(guidanceLimit).optional()
+}).refine(command=>(!command.guidance||command.mode==='regenerate')&&(!command.speaker||command.mode==='normal')&&(!command.retryTurn||(command.mode==='normal'&&command.text===''))&&
   (!command.completeTrackers||(command.mode==='continue'&&command.text==='')))
 export const stop = z.strictObject({ attempt:id })
 export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?:PersonaSpeaker|null;
@@ -237,7 +240,14 @@ const protectedWordList=z.array(z.string().refine(validWord)).max(wordLimit)
   .refine(words=>new Set(words.map(keyOf)).size===words.length)
 const writingDictionary=z.strictObject({'pt-BR':protectedWordList,'en-US':protectedWordList,'en-GB':protectedWordList})
 export type WritingDictionary=z.infer<typeof writingDictionary>
+/** A saved text the owner can put in the message field with one press. */
+export const quickReply=z.strictObject({id:z.uuid(),label:z.string().trim().max(40),text:z.string().trim().min(1).max(2000),send:z.boolean()})
+export type QuickReply=z.infer<typeof quickReply>
+export const quickReplyLimit=30
 export const workspacePreferences=z.strictObject({
+  quickReplies:z.array(quickReply).max(quickReplyLimit).optional(),
+  // The buttons above the message field; absent means shown.
+  writingBar:z.boolean().optional(),
   appearance:appearanceLibrary.optional(),
   writingDictionary:writingDictionary.optional(),
   left:z.int().min(0).max(3),right:z.int().min(0).max(3),
@@ -371,6 +381,8 @@ export const savePersona=z.strictObject({
   label:z.string().trim().max(personaLabelLimit).refine(s=>!s.includes('\0')).optional()
 })
 export const personaAction=z.strictObject({id:z.uuid(),action:z.enum(['duplicate','archive','restore'])})
+/** The persona new chats with a character start with, or none of its own. */
+export const connectPersona=z.strictObject({character:z.uuid(),persona:z.uuid().nullable()})
 export const setPersonaDefault=z.strictObject({id:z.uuid().nullable()})
 export type PersonaFields=z.infer<typeof personaFields>
 export type PersonaRevision={
@@ -383,6 +395,13 @@ export type PersonaCard={
   created:number;updated:number;archived:boolean;tags:string[]
   /** A second name that tells personas apart in lists. */
   label?:string
+  /** Characters whose new chats start with this persona. */
+  connectedCharacters?:string[]
+}
+/** The persona set for a character. Two of them, as an import can bring, count as none. */
+export function personaOf<T extends Pick<PersonaCard,'archived'|'connectedCharacters'>>(personas:readonly T[],character:string):T|undefined{
+  const found=personas.filter(item=>!item.archived&&item.connectedCharacters?.includes(character))
+  return found.length===1?found[0]:undefined
 }
 /** The name of a persona in a list, with the second one that tells it apart. */
 export const personaTitle=({name,label}:{name:string;label?:string|undefined})=>label?name+' · '+label:name

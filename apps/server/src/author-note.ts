@@ -15,6 +15,10 @@ export function projectNote({configuration,mode,trackerRepair}:Inputs,names:{rea
   return {depth:note.depth,message:{role:note.role,content:projectIdentity(note.text,names)??note.text}}
 }
 
+/** What the owner asked of this version of the reply. It closes the history and is not part of the chat. */
+export const projectGuidance=({guidance}:{readonly guidance?:string},names:{readonly user:string;readonly char:string}):Message|undefined=>guidance?
+  {role:'system',content:'[Write this reply following the request below. The request is for this reply only; do not mention it.]\n'+(projectIdentity(guidance,names)??guidance)}:undefined
+
 const roles:AuthorNote['role'][]=['system','user','assistant']
 /** The chat metadata SillyTavern keeps for an author's note: position 1 is "in chat at depth", interval 0 is off. */
 export const noteMetadata=(note:AuthorNote|undefined)=>note?{note_prompt:note.text,note_interval:note.enabled?1:0,

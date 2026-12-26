@@ -10,7 +10,7 @@ import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
 import {promptRegex,type PromptRegex} from './prompt-regex.ts'
 import {withCardRegex} from './card-regex.ts'
-import {projectNote} from './author-note.ts'
+import {projectGuidance,projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 
 /** How many of the oldest messages the summaries stand for. They always start at the beginning. */
@@ -152,11 +152,11 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
     worldInfoAfter:world('after-character',[],true),dialogueExamples:exampleText===null?oversized:source(examples,!fields&&!examples.length),
     chatHistory:greeting===null?{state:'message-limit' as const,messages:accepted}:source(accepted)
   }
-  const note=projectNote(context,names)
+  const note=projectNote(context,names),guidance=projectGuidance(context,names)
   const problems=regex?.diagnostics()
   const main=narrative(fields?.systemPrompt),jailbreak=narrative(fields?.postHistoryInstructions)
   const cardPrompts={...(main===undefined?{}:{main}),...(jailbreak===undefined?{}:{jailbreak})}
-  const result=compileBound({...(problems?.length?{problems}:{}),...(projectedPrefix===undefined?{}:{projectedPrefix}),...(context.group?{groupNudge:context.group.nudge}:{}),...(history.some(line=>line.omitted)?{historyGaps:true}:{}),...(note?{authorNote:note}:{}),runtimeLore:ids,exampleGroups,cardPrompts,...(runtimeDepth.length?{runtimeDepth}:{}),
+  const result=compileBound({...(problems?.length?{problems}:{}),...(projectedPrefix===undefined?{}:{projectedPrefix}),...(context.group?{groupNudge:context.group.nudge}:{}),...(history.some(line=>line.omitted)?{historyGaps:true}:{}),...(note?{authorNote:note}:{}),...(guidance?{guidance:{depth:0,message:guidance}}:{}),runtimeLore:ids,exampleGroups,cardPrompts,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
       {personaDepth:{depth:placement.depth,message:{role:placement.role,content:knownPersona.description}}}:{}),revision:preset,binding,mode,markers,prefix,identity:{...names,
     persona:knownPersona?.description.trim()??(persona===undefined?cast.persona:'')},estimator:settings.estimator,contextLimit:settings.contextLimit,

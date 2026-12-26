@@ -126,7 +126,8 @@ test('tracker replies take the look of an allowed preset, keep it while the chat
     expect(await height(actions)).toBeLessThan(56)
     const empty=await height(box)
     expect(empty).toBeLessThan(60)
-    expect(await height(page.locator('main>footer'))).toBeLessThan(110)
+    // The writing shortcuts leave a moment after the message field does.
+    await expect.poll(()=>height(page.locator('main>footer')),{timeout:2000}).toBeLessThan(110)
     await actions.scrollIntoViewIfNeeded()
     await page.screenshot({path:'test-results/compact-chat-phone.png',animations:'disabled'})
     for(const name of ['Regenerate','New alternative','Continue'])await expect(actions.getByRole('button',{name,exact:true})).toBeVisible()

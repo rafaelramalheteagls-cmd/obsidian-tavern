@@ -16,7 +16,7 @@ export type SceneLine=Line & {said?:{name:string;text:string}}
 export type Command = { key:string } & (
   | { op:'create'; title:string; characterRevision?:string;opening?:Opening;group?:GroupMember[]; persona?:PersonaBinding|null;presetFree?:true|undefined;
       workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string;explicitNoPersona?:true} }
-  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
+  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;guidance?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'accept'|'acceptPartial'|'discard'; attempt:string }
   | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
   | { op:'editPartial'; attempt:string; text:string }
@@ -121,6 +121,10 @@ export class Narrative {
             missingNexusPlan(original.text,contract),'repair-unavailable')
           s.attempts[id]!.completeTrackers=true
         }
+        if(c.guidance){
+          ensure(c.mode==='regenerate','invalid-request')
+          s.attempts[id]!.guidance=c.guidance
+        }
         if(c.profile) s.attempts[id]!.profile=c.profile
         if(c.compilation)s.attempts[id]!.compilation=c.compilation
         if(c.modelPlan)s.attempts[id]!.modelPlan=c.modelPlan
@@ -217,7 +221,7 @@ export class Narrative {
     const manualMemory=resolveManualMemory(s,configuration,attempt.branch,input.base,input.mode,attempt.completeTrackers)
     const scan=attempt.mode==='continue'&&attempt.target?[...input.history,s.revisions[attempt.target]!]:input.history
     const runtime=loreSources(this.repo,s,configuration,story.id,scan,attempt.mode==='impersonate'||attempt.completeTrackers)
-    return {...input,history:scene.history,...(scene.group?{group:scene.group}:{}),...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
+    return {...input,history:scene.history,...(attempt.guidance?{guidance:attempt.guidance}:{}),...(scene.group?{group:scene.group}:{}),...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
       ...(manualMemory?{manualMemory}:{}),...(attempt.manualMemoryPlan?{manualMemoryPlan:attempt.manualMemoryPlan}:{}),
       configuration,story:story.id,operation:attempt.mode,compilation:attempt.compilation,preset:this.presetFor(configuration),...this.allowedCardRegex(configuration), character:this.characterForStory(story.id,s,configuration),
       persona:this.personaForStory(configuration?configuration.persona:story.persona), resumed:!!attempt.resumedFrom, guard:guardOf(attempt), coins:s.snapshots[input.base]!.coins,

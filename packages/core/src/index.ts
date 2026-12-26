@@ -62,6 +62,8 @@ export type Attempt = Guard & {
   manualMemoryPlan?:ManualMemoryPlan
   /** Group chats: the character revision that writes this reply. */
   speaker?:string
+  /** What the owner asked of this version of the reply. */
+  guidance?:string
 }
 export type Candidate = { attempt: string; text: string; revision: string | null }
 export type Job = Guard & { id: string; source: string; status: 'pending' | 'published' | 'stale' }

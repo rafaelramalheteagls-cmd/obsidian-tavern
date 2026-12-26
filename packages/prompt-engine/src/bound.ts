@@ -1,4 +1,4 @@
-import {compareDepth,loreRank,noteRank,type DepthKey} from './depth-order.ts'
+import {compareDepth,guidanceRank,loreRank,noteRank,type DepthKey} from './depth-order.ts'
 import {budgetOptionalModule,classifyOmpContinuation,fallback,ompTrackers,type BudgetConfig,type BudgetLedger,type Message,type Mode,type NexusRecoveryPlan,type OmpContract,type OmpContinuation,type PresetBinding,type PresetRevision,type PresetTrigger,type TokenEstimator,type NarrativePreferenceProfile} from '@tavern/core'
 import {resolvePresetPlan} from './preset-plan.ts'
 import {macroRuntime,type MacroEvent,type MacroIdentity} from './macros.ts'
@@ -38,6 +38,8 @@ type Request={
   readonly historyIds?:readonly string[];readonly budgetConfig?:BudgetConfig
   readonly personaDepth?:{depth:number;message:Message}
   readonly authorNote?:{depth:number;message:Message}
+  /** A request for this reply only. */
+  readonly guidance?:{depth:number;message:Message}
   readonly runtimeLore?:ReadonlyMap<Message,string>
   /** Which example dialogue a message belongs to, so that the budget drops it whole. */
   readonly exampleGroups?:ReadonlyMap<Message,string>
@@ -199,7 +201,8 @@ export function compileBound(request:Request):BoundResult {
     }
   }
   for(const [placed,name,source,componentRank] of [[request.personaDepth,'context/persona-depth','personaDescription',2],
-    [request.authorNote,'context/author-note','authorNote',noteRank]] as const){
+    [request.authorNote,'context/author-note','authorNote',noteRank],
+    [request.guidance,'context/guidance','guidance',guidanceRank]] as const){
     if(!placed)continue
     const {message,depth:distance}=placed
     const boundary=Math.max(0,n-distance)
