@@ -97,6 +97,21 @@ describe.each(Object.keys(open))('story world on the %s database',platform=>{
     expect(place(await chat.ready())).toBe('Quay')
   })
 
+  test('one look reads the database once, also when it compares, and notices a chat that moved on',async()=>{
+    const chat=await start(platform)
+    await chat.shadow(true)
+    await chat.say(at('Quay'))
+    const read=chat.repo.read.bind(chat.repo)
+    let reads=0
+    chat.repo.read=()=>{reads++;return read()}
+    await chat.ready();expect(reads).toBe(1)
+    await chat.ready({against:{branch:chat.branch,at:0}});expect(reads).toBe(2)
+    const {guard}=await chat.view(),look=chat.world()
+    await chat.act('rollback',(await chat.view()).history[0]!.id)
+    expect(guard.head).not.toBe((await chat.view()).guard.head)
+    expect(await look).toEqual({status:'stale'})
+  })
+
   test('a message the owner hides or removes tells nothing, on that branch only',async()=>{
     const chat=await start(platform)
     await chat.shadow(true)

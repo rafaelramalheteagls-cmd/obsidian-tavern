@@ -1,4 +1,4 @@
-import {ensure,matches,omittedIds,type CharacterRevision,type Repository} from '@tavern/core'
+import {ensure,matches,omittedIds,type CharacterRevision,type Guard,type Repository,type State} from '@tavern/core'
 import {worldShadowRequest,type WorldShadowReport} from '@tavern/contracts'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
 import {compareWorlds,projectWorld,readWorld,type KnownPerson,type WorldMessage} from '@tavern/world-engine'
@@ -16,8 +16,8 @@ const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
 export class WorldShadow{
   constructor(private app:Narrative,private repo:Repository,private enabled:()=>boolean){}
   /** Everybody the app knows in this chat: its cards and personas now, and those of earlier messages. */
-  private known(view:ReturnType<Narrative['view']>):KnownPerson[]{
-    const state=this.repo.read(),cards=this.repo.readLibrary?.().characterRevisions,personas=this.repo.readPersonas?.().personaRevisions
+  private known(state:State,view:ReturnType<Narrative['view']>):KnownPerson[]{
+    const cards=this.repo.readLibrary?.().characterRevisions,personas=this.repo.readPersonas?.().personaRevisions
     const found=new Map<string,KnownPerson>()
     const add=(person:KnownPerson)=>found.set(person.kind+person.ref+'\n'+person.name,person)
     const card=(revision:CharacterRevision|undefined)=>{
@@ -36,10 +36,11 @@ export class WorldShadow{
     }
     return [...found.values()]
   }
-  private async world(branch:string,at:number|undefined){
-    const view=this.app.view(branch),contractOf=contractReader(this.repo.read(),view,this.repo.readPresets?.())
+  private async world(state:State,branch:string,at:number|undefined){
+    const view=this.app.view(branch,state),known=this.known(state,view),contractOf=contractReader(state,view,this.repo.readPresets?.())
     const length=view.history.length,end=Math.min(at??length,length),hidden=new Set(omittedIds(view.sent))
     const replies={read:0,partial:0,unreadable:0,none:0,omitted:0},messages:WorldMessage[]=[]
+    await pause()
     let started=performance.now()
     for(const [index,message] of view.history.slice(0,end).entries()){
       if(hidden.has(message.id)){if(message.role==='assistant')replies.omitted++;continue}
@@ -49,17 +50,22 @@ export class WorldShadow{
       messages.push({id:message.id,place:index+1,...(message.kind==='edit'?{edited:true as const}:{}),claims})
       if(performance.now()-started>slice){await pause();started=performance.now()}
     }
-    return {guard:view.guard,story:view.story,length,at:end,replies,world:projectWorld(messages,this.known(view))}
+    return {guard:view.guard,story:view.story,length,at:end,replies,world:projectWorld(messages,known)}
+  }
+  /** Whether a branch is still where it was read. Asks for one row where the database can. */
+  private live(guard:Guard){
+    const now=this.repo.readMemoryHead?this.repo.readMemoryHead(guard.branch)?.guard:this.repo.read().branches[guard.branch]
+    return !!now&&matches(now,guard)
   }
   async inspect(input:unknown):Promise<WorldShadowReport>{
     const {branch,at,against}=worldShadowRequest.parse(input),started=performance.now()
     if(!this.enabled())return {status:'disabled'}
-    const own=await this.world(branch,at)
-    const other=against&&await this.world(against.branch,against.at)
+    // One reading for everything: it loads every chat, which holds up other work on a phone.
+    const state=this.repo.read(),own=await this.world(state,branch,at)
+    const other=against&&await this.world(state,against.branch,against.at)
     ensure(!other||other.story===own.story,'unknown-branch')
     // The chat may have moved on while this was read.
-    const state=this.repo.read(),live=(guard:typeof own.guard)=>!!state.branches[guard.branch]&&matches(state.branches[guard.branch]!,guard)
-    if(!live(own.guard)||other&&!live(other.guard))return {status:'stale'}
+    if(!this.live(own.guard)||other&&!this.live(other.guard))return {status:'stale'}
     const {guard,length,replies,world}=own
     return {status:'ready',guard,length,at:own.at,replies,world,elapsedMs:performance.now()-started,
       branches:Object.values(state.branches).filter(row=>row.story===own.story).map(row=>({id:row.branch,name:row.label??row.name})),

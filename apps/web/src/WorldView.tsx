@@ -61,7 +61,7 @@ function World({report,t}:{report:Ready;t:Translator}){
   const conflicts=world.relations.flatMap(row=>row.conflicts.map(item=>({...item,pair:name(row.from)+' → '+name(row.to)})))
   return <div aria-live="polite">
     <p role="status">{t(`After message ${report.at} of ${report.length}. Trackers read in ${readable} of ${total} replies.`,`Depois da mensagem ${report.at} de ${report.length}. Trackers lidos em ${readable} de ${total} respostas.`)}
-      {replies.partial+replies.unreadable>0&&' '+t(`${replies.partial+replies.unreadable} had damaged blocks, which were left out.`,`${replies.partial+replies.unreadable} tinham blocos danificados, que ficaram de fora.`)}
+      {replies.partial+replies.unreadable>0&&' '+t(`${replies.partial+replies.unreadable} had damaged blocks, which were left out.`,`${replies.partial+replies.unreadable} ${replies.partial+replies.unreadable===1?'tinha':'tinham'} blocos danificados, que ficaram de fora.`)}
       {replies.omitted>0&&' '+t(`${replies.omitted} hidden or removed by you do not count.`,`${replies.omitted} ocultadas ou removidas por você não contam.`)}</p>
     {!readable&&<p>{t('No reply up to here has the World or Relationship trackers. They come from the preset of the chat.','Nenhuma resposta até aqui tem os trackers de Mundo ou Relacionamentos. Eles vêm do preset da conversa.')}</p>}
     {changes&&against&&<section><h4>{against.branch===report.guard.branch?t(`Changes since message ${against.at}`,`Mudanças desde a mensagem ${against.at}`):
