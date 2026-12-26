@@ -350,6 +350,9 @@ export const characterSelection=z.strictObject({
   operation:z.enum(['favorite','unfavorite','archive','restore','duplicate','collect','uncollect']),
   collection:z.uuid().optional()
 })
+/** The other pictures of a character. `photo` makes one its picture and keeps the picture it had in the gallery. */
+export const galleryLimit=60
+export const characterGallery=z.strictObject({id:z.uuid(),operation:z.enum(['add','remove','photo']),image:characterAssetId})
 export const libraryRemoval=z.strictObject({
   kind:z.enum(['characters','personas','presets','lorebooks']),ids:z.array(z.string().min(1).max(160)).min(1).max(100)
 })
@@ -370,6 +373,8 @@ export type CharacterCard={
   id:string;revision:string;number:number;name:string;kind:z.infer<typeof characterKind>;description:string
   avatar:string|null;cover:string|null;created:number;updated:number;lastPlayed:number|null
   tags:string[];collections:string[];favorite:boolean;archived:boolean
+  /** Its other pictures. They belong to the character, not to one revision. */
+  gallery?:string[]
   /** Names of the lorebooks its new chats start with. */
   lorebooks?:string[]
   /** How many other greetings it has. */

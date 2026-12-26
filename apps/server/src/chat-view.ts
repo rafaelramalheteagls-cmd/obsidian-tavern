@@ -1,6 +1,6 @@
 import {id,type View} from '@tavern/contracts'
 import {bindingMatches,matches,missingNexusPlan,personaLabel,classifyOmpContinuation,rewrapNexusContinuity,type OmpContract,type Repository,type Revision} from '@tavern/core'
-import {retryableTurn,waitingMembers} from '@tavern/chat-engine'
+import {speakerOf,retryableTurn,waitingMembers} from '@tavern/chat-engine'
 import {coveringSummaries} from '@tavern/memory-engine'
 import {project} from '@tavern/character-engine'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
@@ -40,7 +40,14 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     revision:v.persona.revision.number,source:v.persona.source}:v.persona
   const info=summarizeSession(state,branch,opening??null)
   const memory=manualMemoryView(state,v.configuration,state.branches[v.guard.branch]!)
-  const messages=historicalSpeakers(repo,state,v.history)
+  // Names stay as they were in each message. The picture is the one the character has in this chat now.
+  const revisions=repo.readLibrary?.().characterRevisions,faces=new Map<string,string|null>()
+  if(version)faces.set(version.character,version.fields.avatar)
+  for(const member of members??[])faces.set(member.character,member.avatar)
+  const messages=historicalSpeakers(repo,state,v.history).map((row,index)=>{
+    const spoken=row.role==='assistant'&&row.speaker?speakerOf(state,v.history[index]!):null,who=spoken&&revisions?.[spoken]?.character
+    return who&&faces.has(who)?{...row,speaker:{...row.speaker!,avatar:faces.get(who)!}}:row
+  })
   const openingSpeaker=opening?{name:names.char,avatar:version?.fields.avatar??null}:undefined
   const hasDisplayRules=!!v.preset&&(scriptsOf(v.preset).length>0||!!cardRegex(repo,v.configuration))
   // app.view returns the selected path after the root. Only locally accepted

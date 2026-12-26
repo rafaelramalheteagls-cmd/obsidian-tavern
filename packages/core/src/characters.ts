@@ -26,6 +26,8 @@ export type Character={
   favorite:boolean
   tags:string[]
   collections:string[]
+  /** Other pictures of the character, by image id. The one in use stays in the revision. */
+  gallery?:string[]
 }
 export type CharacterRevision={
   id:string

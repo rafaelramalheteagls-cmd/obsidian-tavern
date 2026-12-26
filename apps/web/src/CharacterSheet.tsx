@@ -1,8 +1,7 @@
 import {useEffect,useState} from 'react'
 import {projectNames,type CharacterEditor} from '@tavern/contracts'
 import {api} from './api.ts'
-import {assetUrl} from './CharacterEditor.tsx'
-import {Icon} from './icons.tsx'
+import {CharacterGallery} from './CharacterGallery.tsx'
 import {Modal} from './Modal.tsx'
 import type {Translator} from './workspace.tsx'
 
@@ -35,7 +34,7 @@ export function CharacterSheet({character,scenario,changeScenario,user,members,s
     try{edit(await api<CharacterEditor>(path))}
     catch{setError(t('The editor could not be opened.','Não foi possível abrir o editor.'));setBusy(false)}
   }
-  async function useLatest(){
+  async function useLatest(latest=data?.character.revision){
     if(busy||blocked||!latest)return
     setBusy(true);saving(true);setError('')
     try{
@@ -59,8 +58,14 @@ export function CharacterSheet({character,scenario,changeScenario,user,members,s
     {error&&<p role="alert" className="notice">{error}</p>}
     {!data&&!error&&<p role="status">{t('Loading the card…','Carregando a ficha…')}</p>}
     {data&&fields&&<>
-      {fields.avatar?<img className="sheetPhoto" src={assetUrl(fields.avatar)} alt={t('Picture of ','Foto de ')+fields.name}/>:
-        <span className="sheetPhoto sheetEmpty" aria-hidden="true"><Icon name="people"/></span>}
+      <CharacterGallery id={character.id} name={fields.name} photo={fields.avatar} images={data.character.gallery} large blocked={busy} t={t}
+        changed={next=>setData(before=>before&&{...before,character:next.character})}
+        choose={async image=>{
+          const next=await api<CharacterEditor>('characters/gallery',{id:character.id,operation:'photo',image})
+          setData(before=>before&&{...before,character:next.character})
+          // A chat that was up to date shows the new photo at once. Another one keeps its version until asked.
+          if(!outdated&&!data.character.archived)await useLatest(next.character.revision)
+        }}/>
       {(!!fields.creator||!!data.character.tags.length)&&<p className="sheetMeta">
         {[fields.creator&&t('By ','Por ')+fields.creator,...data.character.tags].filter(Boolean).join(' · ')}</p>}
       {outdated&&<div className="sheetNewer"><p>{t('This card was edited after the chat began. The chat still uses the version below.',

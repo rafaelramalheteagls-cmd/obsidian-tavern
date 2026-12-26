@@ -1,0 +1,27 @@
+.gallery{display:grid;gap:10px;justify-items:center;min-width:0;margin-bottom:12px}
+.editorFields .gallery{justify-items:start}
+.galleryPhoto{padding:0;border:0;background:none;cursor:zoom-in}
+.galleryPhoto .sheetPhoto{margin:12px auto 0}
+.galleryRow{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.gallery p{margin:0}
+.galleryList{display:flex;min-width:0;gap:8px;max-width:100%;margin:0;padding:3px;list-style:none;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.editorFields .galleryList{flex-wrap:wrap}
+.galleryList li{flex:none}
+.gallery .galleryList button{min-width:0;min-height:0;display:block;width:64px;height:64px;padding:0;overflow:hidden;border:1px solid var(--edge);border-radius:10px;background:none;cursor:pointer}
+.gallery .galleryList button[data-photo]{border:2px solid var(--gold)}
+.galleryList img{display:block;width:100%;height:100%;object-fit:cover}
+.gallery .galleryAdd{position:relative;display:inline-flex;align-items:center;min-height:44px;margin:0;padding:8px 16px;border:1px solid var(--edge);border-radius:10px;cursor:pointer}
+.gallery .galleryAdd[data-tile]{flex:none;justify-content:center;width:64px;height:64px;padding:0}
+.gallery .galleryAdd[data-off]{opacity:.6;cursor:default}
+.gallery .galleryAdd input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
+.gallery .galleryAdd:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.galleryView .modalBody>h2{overflow-wrap:anywhere}
+.galleryStage>img{display:block;max-width:100%;max-height:min(56dvh,720px);margin:0 auto;border-radius:12px;object-fit:contain}
+.galleryMove{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:10px}
+.galleryMove button{display:grid;place-items:center;width:44px;height:44px;padding:0}
+.galleryView .end{gap:8px}
+@media(max-width:760px){
+  .galleryView .modalBody{padding:18px 16px 14px}.galleryView .end button{padding-inline:13px}
+  .galleryPhoto .sheetPhoto{max-height:min(30vh,260px)}
+}
+.galleryAsk{margin:12px 0 0;text-align:center}
