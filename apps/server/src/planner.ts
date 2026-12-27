@@ -1,5 +1,5 @@
 import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
-import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
+import { fallback,knowersStated,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
 import {factsForReply,findPassages} from '@tavern/memory-engine'
@@ -34,7 +34,7 @@ function withFacts(context:Context,summary:AutomaticMemoryInput,space:number,est
   const places=new Map(context.history.map((row,index)=>[row.id,index+1])),place=(source:string)=>places.get(source)??0
   const ranked=factsForReply(context.facts,context.history.slice(-sceneMessages).map(row=>row.text).join('\n'),newestAsked(context)?.text??'',place)
   const message=(count:number)=>factsMessage(ranked.slice(0,count).sort((a,b)=>place(a.source)-place(b.source))
-    .map(({text,knows,source})=>'[message '+place(source)+'] '+text+(knows==='*'?'':' (known by: '+knows.join(', ')+')')))
+    .map(({text,knows,source})=>'[message '+place(source)+'] '+text+(knows==='*'||!knowersStated(knows)?'':' (known by: '+knows.join(', ')+')')))
   let least=0
   for(let most=ranked.length;least<most;){
     const count=Math.ceil((least+most)/2),facts=message(count)

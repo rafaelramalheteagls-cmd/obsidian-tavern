@@ -515,7 +515,7 @@ const factLine=(most:number)=>z.string().trim().min(1).max(most).regex(/^[^\p{Cc
 export const memoryFactSave=z.strictObject({branch:id,fact:id,seen:id,choice:z.union([z.enum(['release','end','restore','pin','unpin']),
   z.strictObject({title:factLine(memoryFactTitleLimit),text:factLine(memoryFactLimit),knows:z.union([z.literal('*'),z.array(factLine(80)).min(1).max(memoryFactNames)])})])})
 export type MemoryFactChoice=z.infer<typeof memoryFactSave>['choice']
-/** `knows` is `*` for everybody. `message` counts messages from 1, and `source` is that message. */
+/** `knows` is `*` for everybody and `['?']` when nobody said who knows it. `message` counts messages from 1, and `source` is that message. */
 export type MemoryFactView={id:string;seen:string;kind:'object'|'promise'|'threat'|'secret'|'person'|'bond';title:string;text:string;knows:'*'|string[]
   source:string;message:number;unsure:boolean;owner:boolean;pinned:boolean;ended:boolean
   /** What the AI wrote after the owner's text. `ended`: that the matter is over. */

@@ -1,4 +1,4 @@
-import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,pathTo,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
+import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,knowersStated,pathTo,unstatedKnowers,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
 import {joined,writtenNumbers} from './numbers.ts'
 import {fold,stems} from './passages.ts'
 import {contentUnits,parseSummary,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
@@ -206,7 +206,7 @@ const reviewInstruction='You check the list of facts of a long roleplay story ag
 const factUnits=6000
 const messages=(instruction:string,content:string,systemRole:boolean):Message[]=>
   systemRole?[{role:'system',content:instruction},{role:'user',content}]:[{role:'user',content:instruction+'\n\n'+content}]
-const knownBy=(fact:StoryFact)=>fact.knows==='*'?'all':fact.knows.join(', ')
+const knownBy=(fact:StoryFact)=>fact.knows==='*'?'all':knowersStated(fact.knows)?fact.knows.join(', '):'not stated'
 const listed=(fact:StoryFact,index:number)=>'F'+(index+1)+' | '+fact.kind+' | '+fact.title+' | '+fact.text+' | '+knownBy(fact)
 
 /** The facts for one request, in their order: those that share words with `text` first, then the newest, while `fits` allows. */
@@ -266,11 +266,14 @@ const target=(fields:Fields,facts:readonly StoryFact[])=>/^F\d+$/.test(fields[1]
 const translatedKinds:Record<string,FactKind>={objeto:'object',promessa:'promise',ameaca:'threat',segredo:'secret',pessoa:'person',vinculo:'bond',laco:'bond',
   promesa:'promise',amenaza:'threat',secreto:'secret',persona:'person'}
 const kindOf=(value:string):FactKind|undefined=>factKinds.find(kind=>kind===fold(value))??translatedKinds[fold(value)]
-function knowers(value:string):'*'|string[]{
-  const text=value.replace(/^known by:?\s*/i,'').replace(/[.;]$/,'')
-  if(!text||/^(all|everyone|everybody|todos|todas|todo mundo)(?![\p{L}])/iu.test(text))return '*'
+const noKnowers=/^(?:not (?:stated|known|specified|mentioned)|unknown|unclear|unstated|n\/a|none|nobody|no one|nao (?:informado|declarado|dito|se sabe|especificado)|desconhecido|ninguem|nenhum|[?–—-]+)$/
+/** Who knows a fact, as a line of the AI says it. An empty or unreadable field is not everybody: what `before` had stays. */
+function knowers(value:string,before:StoryFact['knows']=[unstatedKnowers]):'*'|string[]{
+  const text=value.replace(/^known by:?\s*/i,'').replace(/[.;]$/,'').trim()
+  if(!text||noKnowers.test(fold(text)))return before
+  if(/^(all|everyone|everybody|todos|todas|todo mundo)(?![\p{L}])/iu.test(text))return '*'
   const names=[...new Set(text.split(/\s*[,;]\s*|\s+(?:and|e|y|&)\s+/iu).map(name=>name.replace(/^(?:and|e|y)\s+/i,'').trim()).filter(name=>name&&name.length<=80))]
-  return names.length&&names.length<=20?names:'*'
+  return names.length&&names.length<=20?names:before
 }
 /** Whether two titles name the same matter: 1 when one has every word of the other. */
 function likeness(a:string,b:string){
@@ -362,7 +365,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
     const same=old&&!other&&likeness(title,old.title)>.5?facts.get(old.id):
       [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1)
     if(same&&retold(same,said))continue
-    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:knowers(row[4]!),
+    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:knowers(row[4]!,same?.knows),
       source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
     facts.set(fact.id,fact)
   }
@@ -385,7 +388,7 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
     if(row.length===3)facts.delete(old.id)
     else{
       const extra=row.length===6,moved=extra||titled(row[2]!,row[3]!),said=row[moved?3:2]!
-      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!),source:last,
+      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!,old.knows),source:last,
         ...(old.unsure||foreign(said,words)?{unsure:true as const}:{})})
     }
   }

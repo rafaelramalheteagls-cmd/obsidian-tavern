@@ -8,7 +8,10 @@ export type StoryFact={
   id:string;kind:FactKind
   /** Names the matter and stays the same while the text changes. */
   title:string;text:string
-  /** Who knows it, by name; `*` is everybody. */
+  /**
+   * Who knows it, by name; `*` is everybody and `['?']` is that nobody said. Installed apps read the mark as a name, so
+   * they still open the data. Records made before it have `*` for both.
+   */
   knows:'*'|string[]
   source:string
   /** It has a name or number that its source does not have. */
@@ -29,6 +32,9 @@ export type OwnerFact={id:string;version:3;kind:'fact-choice';story:string;sourc
 /** An object is the owner's text; `release` gives the text back to the AI. */
 export type FactChoice='release'|'end'|'restore'|'pin'|'unpin'|Pick<StoryFact,'title'|'text'|'knows'>
 export const factTextLimit=500,factTitleLimit=80,factChangeLimit=200
+/** The mark for a fact whose record does not say who knows it. */
+export const unstatedKnowers='?'
+export const knowersStated=(knows:StoryFact['knows'])=>knows==='*'||knows.some(name=>name!==unstatedKnowers)
 const knowsLimit=20,nameLimit=80
 
 const line=(value:unknown,most:number)=>typeof value==='string'&&!!value.trim()&&value.length<=most&&!/[\p{Surrogate}\p{Cc}]/u.test(value)

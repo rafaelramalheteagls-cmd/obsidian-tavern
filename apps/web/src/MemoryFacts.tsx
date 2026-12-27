@@ -53,7 +53,7 @@ export default function MemoryFacts({branch,enabled,blocked,version,t,setChanged
     }finally{setSearching(false)}
   }
 
-  const known=(knows:'*'|string[])=>knows==='*'?t('Everybody knows','Todos sabem'):t('Known by: ','Quem sabe: ')+knows.join(', ')
+  const known=(knows:'*'|string[])=>knows==='*'?t('Everybody knows','Todos sabem'):knows.every(name=>name==='?')?t('Who knows it: not stated','Quem sabe: não informado'):t('Known by: ','Quem sabe: ')+knows.join(', ')
   const draftOf=(row:MemoryFactView):Draft=>({id:row.id,title:row.title,text:row.text,knows:row.knows==='*'?'':row.knows.join(', ')})
   const original=rows?.find(row=>row.id===draft?.id),base=original&&draftOf(original)
   const changed=!!draft&&!!base&&(draft.title!==base.title||draft.text!==base.text||draft.knows!==base.knows)
@@ -97,7 +97,7 @@ export default function MemoryFacts({branch,enabled,blocked,version,t,setChanged
         <label>{t('Title','Título')}<input value={draft.title} maxLength={memoryFactTitleLimit} readOnly={!!saving} autoFocus onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
         <label>{t('Fact','Fato')}<textarea rows={3} value={draft.text} maxLength={memoryFactLimit} readOnly={!!saving} onChange={event=>setDraft({...draft,text:event.target.value})}/></label>
         <label>{t('Who knows it','Quem sabe')}<input value={draft.knows} readOnly={!!saving} aria-describedby={id+'-names'} onChange={event=>setDraft({...draft,knows:event.target.value})}/></label>
-        <p id={id+'-names'}>{t('Names separated by commas. Empty means everybody.','Nomes separados por vírgula. Vazio significa todos.')}</p>
+        <p id={id+'-names'}>{t('Names separated by commas. Empty means everybody, and ? means not stated.','Nomes separados por vírgula. Vazio significa todos, e ? significa não informado.')}</p>
         <p>{t('The AI does not change your text. If the story moves on, you see what it suggests.','A IA não altera o seu texto. Se a história mudar, você vê o que ela sugere.')}</p>
         <div className="memoryActions">
           <button type="button" className="primary" disabled={locked||invalid||!changed} onClick={()=>void choose(row,own(draft),saved)}>{t('Save fact','Salvar fato')}</button>
