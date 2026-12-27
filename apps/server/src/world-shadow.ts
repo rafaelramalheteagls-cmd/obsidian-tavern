@@ -1,7 +1,8 @@
 import {ensure,matches,omittedIds,type CharacterRevision,type Guard,type Repository,type State} from '@tavern/core'
-import {worldShadowRequest,type WorldShadowReport} from '@tavern/contracts'
+import {worldShadowRequest,type KnowledgeView,type WorldShadowReport} from '@tavern/contracts'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
-import {compareWorlds,projectWorld,readWorld,type KnownPerson,type WorldMessage} from '@tavern/world-engine'
+import {projectKnowledge} from '@tavern/memory-engine'
+import {compareWorlds,nameKey,projectWorld,readWorld,similarNames,type KnownPerson,type WorldMessage,type WorldState} from '@tavern/world-engine'
 import {contractReader} from './omp-history.ts'
 import type {Narrative} from './index.ts'
 
@@ -10,7 +11,7 @@ const slice=8
 const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
 
 /**
- * What the trackers of a chat say about its world, for the Inspector alone. Nothing is stored, sent or put in a prompt,
+ * What the trackers of a chat say about its world, and its memory about who knows what, for the Inspector alone. Nothing is stored, sent or put in a prompt,
  * and generation never calls this: it runs only when the owner asks to see it.
  */
 export class WorldShadow{
@@ -50,7 +51,16 @@ export class WorldShadow{
       messages.push({id:message.id,place:index+1,...(message.kind==='edit'?{edited:true as const}:{}),claims})
       if(performance.now()-started>slice){await pause();started=performance.now()}
     }
-    return {guard:view.guard,story:view.story,length,at:end,replies,world:projectWorld(messages,known)}
+    return {guard:view.guard,story:view.story,length,at:end,replies,world:projectWorld(messages,known),messages,hidden,view}
+  }
+  private knowledge(state:State,{view,hidden,at,messages,world}:{view:ReturnType<Narrative['view']>;hidden:ReadonlySet<string>;at:number;messages:readonly WorldMessage[];world:WorldState}):KnowledgeView{
+    const spelling=new Map(world.people.flatMap(person=>person.names.map(name=>[nameKey(name),person.name])))
+    const {facts,people}=projectKnowledge(state,view.story,view.history,{hidden,end:at,nameOf:name=>spelling.get(nameKey(name))??name,
+      scenes:messages.map(({place,claims})=>({place,present:claims.scenes.flatMap(scene=>scene.present??[]).map(row=>row.name)}))})
+    // One spelling, but perhaps two people, or two spellings of one. The owner decides; nothing is joined.
+    const names=[...new Set([...people,...world.people].map(person=>person.name))]
+    return {memory:view.configuration?.automaticMemory===true,facts,
+      people:people.map(person=>({...person,similar:names.filter(name=>name!==person.name&&similarNames(name,person.name))}))}
   }
   /** Whether a branch is still where it was read. Asks for one row where the database can. */
   private live(guard:Guard){
@@ -67,7 +77,9 @@ export class WorldShadow{
     // The chat may have moved on while this was read.
     if(!this.live(own.guard)||other&&!this.live(other.guard))return {status:'stale'}
     const {guard,length,replies,world}=own
-    return {status:'ready',guard,length,at:own.at,replies,world,elapsedMs:performance.now()-started,
+    await pause()
+    const knowledge=this.knowledge(state,own)
+    return {status:'ready',guard,length,at:own.at,replies,world,knowledge,elapsedMs:performance.now()-started,
       branches:Object.values(state.branches).filter(row=>row.story===own.story).map(row=>({id:row.branch,name:row.label??row.name})),
       ...(other?{against:{branch:other.guard.branch,at:other.at,length:other.length},changes:compareWorlds(other.world,world)}:{})}
   }

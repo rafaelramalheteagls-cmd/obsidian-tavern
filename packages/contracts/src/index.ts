@@ -325,6 +325,20 @@ export type WorldChangeView=
   | {kind:'date'|'time'|'location';before?:string;after?:string}
   | {kind:'arrived'|'left'|'met'|'unmet';person:string}
   | {kind:'relation';from:string;to:string;before?:WorldRelationValue;after?:WorldRelationValue}
+/** Who is recorded as knowing each fact of the automatic memory. `place` counts messages from 1. */
+export type KnowledgeView={
+  /** Whether this chat has automatic memory on, which is where facts come from. */
+  memory:boolean
+  facts:{id:string;kind:MemoryFactView['kind'];title:string;text:string;source:string;place:number;owner:boolean;unsure:boolean
+    /** `everybody` also covers older records that did not say who knows it. */
+    known:'everybody'|'names'|'unstated'}[]
+  people:{name:string;knows:{fact:string;place:number;owner?:true}[]
+    /** Named by an earlier version of the fact only. `text` is that version, when it differs. */
+    before:{fact:string;place:number;text?:string}[]
+    /** Listed in the scene where the fact was written, and not recorded as knowing it. */
+    maybe:{fact:string;place:number}[]
+    /** Other names that may be the same person. */
+    similar:string[]}[]}
 export type WorldShadowReport={status:'disabled'|'stale'}|{
   status:'ready';guard:{branch:string;head:string;epoch:number};length:number;at:number;elapsedMs:number;branches:{id:string;name:string}[]
   /** Replies by what could be read from them. */
@@ -337,6 +351,7 @@ export type WorldShadowReport={status:'disabled'|'stale'}|{
       conflicts:{kind:'values'|'change';message:string;place:number;values:WorldRelationValue[]}[]}[]
     limited?:true
   }
+  knowledge:KnowledgeView
   against?:{branch:string;at:number;length:number};changes?:WorldChangeView[]
 }
 

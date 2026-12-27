@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {workspaceDefaults} from '../../packages/contracts/src/index.ts'
 import {SqliteRepository} from '../../packages/database/src/index.ts'
+import {ChronicleService} from '../../apps/server/src/chronicles.ts'
 import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 import {PresetLibrary} from '../../apps/server/src/presets.ts'
@@ -27,6 +28,12 @@ for(const [language,mobile] of [['en',false],['pt-BR',true]] as const)test.descr
     presets.bindSession(branch,app.view(branch).configuration!.id,{preset:preset.preset,revision:preset.id,order:preset.orders[0]!.id,strategy:'native'})
     app.execute('fixture',{op:'import',key:'story',guard:app.view(branch).guard,turns:story.turns.slice(0,3).flatMap((turn,index)=>[
       {role:'user' as const,texts:['...'],selected:0,at:index*2},{role:'assistant' as const,texts:[turn.reply],selected:0,at:index*2+1}])})
+    const {configuration,history}=app.view(branch),you=story.persona,secret=t('The old mill has a hidden door.','O moinho velho tem uma porta escondida.'),now=t('The hidden door of the old mill is locked.','A porta escondida do moinho velho está trancada.')
+    new ChronicleService(app,()=>false,()=>false).saveAutomaticMemory({session:configuration!.session,branch,expectedConfiguration:configuration!.id,enabled:true})
+    const door=(text:string,knows:string[],at:number)=>({set:{id:'door',kind:'secret' as const,title:t('hidden door','porta escondida'),text,knows,source:history[at]!.id}})
+    app.summarize(branch,{id:'s1',sources:history.slice(0,2).map(row=>row.id),text:'...',origin:'model'},{id:'f1',changes:[door(secret,[story.character,you],1)]})
+    app.summarize(branch,{id:'s2',sources:history.slice(2,4).map(row=>row.id),text:'...',origin:'model'},{id:'f2',changes:[door(now,[story.character],3),
+      {set:{id:'coin',kind:'object',title:t('pierced coin','moeda furada'),text:t('A pierced coin lies under the table.','Há uma moeda furada sob a mesa.'),knows:['?'],source:history[3]!.id}}]})
     writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language,interfaceMode:'advanced'}))
     const host=await openLocal(repo,undefined,true,root),errors:string[]=[]
     page.on('pageerror',error=>errors.push(error.message))
@@ -52,6 +59,15 @@ for(const [language,mobile] of [['en',false],['pt-BR',true]] as const)test.descr
       await expect(world).toContainText(t('Place: Mill','Lugar: Moinho'))
       await expect(world).toContainText('Maria Lima → Rui')
       await expect(world).toContainText(t('may be the same as Maria Lima, Maria Souza','pode ser a mesma pessoa que Maria Lima, Maria Souza'))
+      const known=world.getByRole('region',{name:t('Who knows what','Quem sabe o quê')})
+      await known.getByText(new RegExp('^'+story.character+' .1 ')).click()
+      await expect(known).toContainText(now+' · '+t('since message 2','desde a mensagem 2'))
+      await known.getByText(new RegExp('^'+you+' .0 ')).click()
+      await expect(known).toContainText(t('Knew an earlier version: ','Sabia uma versão anterior: ')+secret)
+      await known.getByText(t('Who knows it: not stated (1)','Quem sabe: não informado (1)')).click()
+      await expect(known).toContainText(t('A pierced coin','Há uma moeda furada'))
+      await known.scrollIntoViewIfNeeded()
+      await page.screenshot({path:'test-results/story-world/'+language+'-knowledge.png'})
       await world.getByLabel(t('After message (empty: the last)','Depois da mensagem (vazio: a última)')).fill('6')
       await world.getByLabel(t('Compare with an earlier point or another branch','Comparar com um ponto anterior ou outra ramificação')).check()
       await world.getByLabel(t('After its message (empty: the last)','Depois da mensagem dela (vazio: a última)')).fill('2')

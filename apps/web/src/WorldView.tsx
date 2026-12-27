@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import type {View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
+import type {KnowledgeView,View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
@@ -29,8 +29,8 @@ export function WorldView({view,t}:{view:View;t:Translator}){
   }
   return <details className="budgetDetails worldView" onToggle={event=>{if(event.target===event.currentTarget&&event.currentTarget.open&&!report&&!busy)void load()}}>
     <summary>{t('Story world (experimental)','Mundo da história (experimental)')}</summary>
-    <p>{t('What the trackers in the replies say. They can be wrong. Nothing here goes into a prompt or is saved.',
-      'O que os trackers das respostas dizem. Eles podem errar. Nada daqui vai para o prompt nem é salvo.')}</p>
+    <p>{t('What the trackers in the replies say, and who knows each fact of the automatic memory. Both can be wrong. Looking at it changes no reply and saves nothing.',
+      'O que os trackers das respostas dizem, e quem sabe cada fato da memória automática. Os dois podem errar. Olhar aqui não muda nenhuma resposta nem salva nada.')}</p>
     <form className="compileOperation" onSubmit={event=>{event.preventDefault();void load()}}>
       <label>{t('After message (empty: the last)','Depois da mensagem (vazio: a última)')} <input type="number" inputMode="numeric" min={0} max={report?.length} value={at} onChange={e=>setAt(e.currentTarget.value)}/></label>
       <label className="fieldToggle"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.currentTarget.checked)}/>{t('Compare with an earlier point or another branch','Comparar com um ponto anterior ou outra ramificação')}</label>
@@ -44,7 +44,34 @@ export function WorldView({view,t}:{view:View;t:Translator}){
     {problem&&<p role="alert">{problem==='stale'?t('The chat changed. Close the Inspector and open it again.','A conversa mudou. Feche o Inspector e abra de novo.'):
       t('The world could not be read.','Não foi possível ler o mundo.')}</p>}
     {report&&<World report={report} t={t}/>}
+    {report&&<Knowledge knowledge={report.knowledge} t={t}/>}
   </details>
+}
+
+/** Who is recorded as knowing each fact, by person. */
+function Knowledge({knowledge:{memory,facts,people},t}:{knowledge:KnowledgeView;t:Translator}){
+  const byId=new Map(facts.map(fact=>[fact.id,fact])),fact=(id:string)=>byId.get(id)!
+  const message=(place:number)=>t('message','mensagem')+' '+place
+  const everybody=facts.filter(row=>row.known==='everybody'),unstated=facts.filter(row=>row.known==='unstated')
+  const secrets=(count:number)=>count===1?t('1 fact','1 fato'):t(`${count} facts`,`${count} fatos`)
+  const group=(label:string,rows:KnowledgeView['facts'])=>!!rows.length&&<details><summary>{label} ({rows.length})</summary><ul>{rows.map(row=><li key={row.id}>{row.text}<small> · {message(row.place)}</small></li>)}</ul></details>
+  return <section className="knowledgeView" aria-label={t('Who knows what','Quem sabe o quê')}><h4>{t('Who knows what','Quem sabe o quê')}</h4>
+    {!facts.length?<p>{memory?t('The automatic memory has no facts up to here.','A memória automática não tem fatos até aqui.'):
+      t('This comes from the facts of the automatic memory, which is off in this chat.','Isto vem dos fatos da memória automática, que está desligada nesta conversa.')}</p>:<>
+      <p>{t('A message number says where the memory first named the person, not when they learned it. If somebody is not listed, that is only not recorded.',
+        'O número da mensagem diz onde a memória citou a pessoa pela primeira vez, não quando ela soube. Se alguém não aparece, isso só não está registrado.')}</p>
+      {people.filter(row=>row.knows.length||row.before.length||row.maybe.length).sort((a,b)=>b.knows.length-a.knows.length).map(row=><details key={row.name}>
+        <summary><strong>{row.name}</strong> ({secrets(row.knows.length)})</summary>
+        {!!row.similar.length&&<p>{t('May be the same as','Pode ser a mesma pessoa que')} {row.similar.join(', ')}</p>}
+        <ul>
+          {row.knows.map(item=><li key={'k'+item.fact}>{fact(item.fact).text}<small> · {item.owner?t('written by you','escrito por você'):t('since','desde a')+' '+message(item.place)}{fact(item.fact).unsure?' · '+t('waits for you to confirm the fact','espera você confirmar o fato'):''}</small></li>)}
+          {row.before.map(item=><li key={'b'+item.fact}><em>{t('Knew an earlier version','Sabia uma versão anterior')}</em>: {item.text??fact(item.fact).text}<small> · {message(item.place)}</small>{item.text&&<><br/>{t('Now: ','Agora: ')}{fact(item.fact).text}</>}</li>)}
+          {row.maybe.map(item=><li key={'m'+item.fact}><em>{t('Was in the scene, but not recorded as knowing','Estava na cena, mas não consta que saiba')}</em>: {fact(item.fact).text}<small> · {message(item.place)}</small></li>)}
+        </ul></details>)}
+      {group(t('Everybody, or not said in older records','Todos, ou não dito em registros antigos'),everybody)}
+      {group(t('Who knows it: not stated','Quem sabe: não informado'),unstated)}
+    </>}
+  </section>
 }
 
 function World({report,t}:{report:Ready;t:Translator}){

@@ -83,20 +83,25 @@ export type FactRow={fact:StoryFact
   owner:boolean;pinned:boolean;ended:boolean
   /** What the AI wrote after the owner's text: another text, or that it is over. */
   proposal?:StoryFact|'ended'}
+/** What the records change in the facts, in order. `hidden` messages count as never read, and so do those after the first `end`. */
+export function visibleChanges(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>,end=history.length):{row:RangeFacts;change:FactChange}[]{
+  const places=new Map(history.map((row,index)=>[row.id,index])),late=(id:string)=>places.get(id)!>=end
+  // An end does not say which message it comes from, so it counts from the last one, unless the owner hides all of them.
+  return applying(state,story,history).flatMap(row=>row.changes.filter(change=>'set' in change?!hidden.has(change.set.source)&&!late(change.set.source):
+    !row.sources.every(id=>hidden.has(id))&&!late(row.sources.at(-1)!)).map(change=>({row,change})))
+}
 /**
  * Every fact at the end of this history, also those the owner ended. `hidden` messages count as never read: a fact they
  * changed or ended is as it was before them.
  */
-export function factRows(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>=new Set()):FactRow[]{
+export function factRows(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>=new Set(),end=history.length):FactRow[]{
   const written=new Map<string,{fact:StoryFact;live:boolean;seen:string}>()
-  for(const row of applying(state,story,history))for(const change of row.changes){
-    // An end does not say which message it comes from, so it counts unless the owner hides all of them.
-    if('set' in change?hidden.has(change.set.source):row.sources.every(id=>hidden.has(id)))continue
+  for(const {row,change} of visibleChanges(state,story,history,hidden,end)){
     const id='end' in change?change.end:change.set.id,old=written.get(id)
     if('set' in change)written.set(id,{fact:change.set,live:true,seen:change.set.source})
     else if(old)written.set(id,{...old,live:false,seen:row.sources.at(-1)!})
   }
-  const path=new Map(history.map((row,index)=>[row.id,index])),choices=new Map<string,OwnerFact[]>()
+  const path=new Map(history.slice(0,end).map((row,index)=>[row.id,index])),choices=new Map<string,OwnerFact[]>()
   if(written.size)for(const row of Object.values(state.memories))if(row.version===3&&row.kind==='fact-choice'&&row.story===story&&path.has(row.sources[0]!))
     choices.set(row.fact,[...choices.get(row.fact)??[],row])
   return [...written].flatMap(([id,{fact,live,seen}])=>{
