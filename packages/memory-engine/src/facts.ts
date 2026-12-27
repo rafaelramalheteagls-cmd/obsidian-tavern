@@ -1,4 +1,5 @@
 import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,pathTo,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
+import {joined,writtenNumbers} from './numbers.ts'
 import {fold,stems} from './passages.ts'
 import {contentUnits,parseSummary,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
 
@@ -181,6 +182,8 @@ const factsInstruction='You keep the memory of a long roleplay story. The user m
   'First go through the listed facts in order and write one line for every one of them: KEEP when it is still true as written, CHANGE when any part of it is no longer true '+
   '(an object changed hands or place, a share or deadline changed, one more person learned a secret), END when it is over '+
   '(a promise kept, a debt paid, a danger passed, a damage repaired, a prisoner freed, a secret everybody concerned knows).\n'+
+  'What a character remembers, claims, guesses or jokes about does not change a fact: people forget, mistake and lie. When somebody tells a past event differently, KEEP the fact exactly as it is. '+
+  'Only something that happens in the passage, or that the story itself shows to be true, changes it.\n'+
   'CHANGE is only for the same matter: its sentence must still be about what the title names. Anything else is NEW, also when it is about the same person.\n'+
   'Then add the NEW facts. Never write two facts about the same thing. If something changed more than once in the passage, give only how it ended. Each sentence must be understood alone, with names instead of pronouns.\n'+
   'Never list borrowed cups, meals, weather, jokes or what happened only once and has no effect. Say only what the passage says: never invent, guess or predict.\n\n'+
@@ -192,6 +195,7 @@ const reviewInstruction='You check the list of facts of a long roleplay story ag
   '- a secret that everybody concerned knows by now;\n'+
   '- a danger or deadline that has passed, a damage that was repaired, a promise that was kept;\n'+
   '- another fact in the list, with a higher number after @ or a more complete text, says otherwise.\n'+
+  'A character who remembers, claims or tells a past event differently proves nothing: that fact is still true as written.\n'+
   'Write one line for each of them, and nothing for the facts that are still true:\n'+
   'CHANGE | F-number | the whole sentence as it is now | known by | proof\n'+
   'END | F-number | proof\n'+
@@ -221,17 +225,20 @@ export function selectFacts(facts:readonly StoryFact[],text:string,fits:(rows:st
   }
   return facts.filter(fact=>chosen.has(fact))
 }
+/** Long replies have many more words than the message they answer. Measured in a long story: with less, a direct question left its fact out. */
+const askedWeight=6
 /**
  * The facts for a reply, in the order in which they should give way when space is short: pinned ones, then those that share
- * words with the scene, then the newest. A fact with a name or number nobody confirmed waits for the owner.
+ * words with the scene, above all with the newest message of the user (`asked`), then the newest. A fact with a name or
+ * number nobody confirmed waits for the owner.
  */
-export function factsForReply(rows:readonly FactRow[],scene:string,place:(source:string)=>number):StoryFact[]{
-  const usable=rows.filter(row=>!row.ended&&!row.fact.unsure),story=new Set(stems(storyText(scene)))
+export function factsForReply(rows:readonly FactRow[],scene:string,asked:string,place:(source:string)=>number):StoryFact[]{
+  const usable=rows.filter(row=>!row.ended&&!row.fact.unsure),story=new Set(stems(storyText(scene))),question=new Set(stems(storyText(asked)))
   const words=usable.map(({fact})=>new Set(stems(fact.title+' '+fact.text))),counts=new Map<string,number>()
   for(const set of words)for(const word of set)counts.set(word,(counts.get(word)??0)+1)
   // A word in most facts, such as the name of a main character, says little about which of them the scene needs.
   return usable.map(({fact,pinned},index)=>({fact,pinned,at:place(fact.source),
-    score:[...words[index]!].reduce((sum,word)=>sum+(story.has(word)?Math.log(usable.length/counts.get(word)!):0),0)}))
+    score:[...words[index]!].reduce((sum,word)=>sum+(question.has(word)?askedWeight:story.has(word)?1:0)*Math.log(usable.length/counts.get(word)!),0)}))
     .sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.score-a.score||b.at-a.at).map(row=>row.fact)
 }
 /** Asks for the summary of a passage and, in the same answer, for what it changed in the facts. */
@@ -273,9 +280,11 @@ function likeness(a:string,b:string){
   return least<2?0:[...one].filter(word=>other.has(word)).length/least
 }
 const sameMatter=(a:StoryFact,b:StoryFact)=>fold(a.title)===fold(b.title)||a.kind===b.kind&&likeness(a.title,b.title)===1
-/** Names and larger numbers that the source does not have. Small numbers are often written as words. */
+/** What names and numbers may come from. The memory writes in digits what the story often has in words. */
+const sourceWords=(text:string)=>new Set([...stems(text),...stems(joined(text)),...stems(writtenNumbers(text).join(' '))])
+/** Names and larger numbers that the source does not have. Single digits are too common to check. */
 function foreign(text:string,source:ReadonlySet<string>){
-  return [...text.matchAll(/(?<=[^\s.!?…]\s+["“'(]?)\p{Lu}\p{L}{2,}|\p{N}{2,}/gu)].some(([word])=>stems(word).some(stem=>!source.has(stem)))
+  return [...joined(text).matchAll(/(?<=[^\s.!?…]\s+["“'(]?)\p{Lu}\p{L}{2,}|\p{N}{2,}/gu)].some(([word])=>stems(word).some(stem=>!source.has(stem)))
 }
 /**
  * Whether a new text for a fact is about something else: it lost most of the title words that the old text had. Words of
@@ -289,6 +298,12 @@ function strayed({title,text}:StoryFact,said:string,facts:readonly StoryFact[]){
   const named=[...new Set(stems(title))].filter(word=>before.has(word))
   return weight(named.filter(word=>after.has(word)))<weight(named)/2
 }
+/**
+ * Whether a new text only reports that somebody tells it differently. Who a person is and what happened to them stays as the
+ * story showed it. Other kinds may change hands or terms in a sentence that also has a claim, so they are left to the AI.
+ */
+const claim=/\b(?:contradict\w*|misremember\w*|(?:claim|insist|den(?:y|ie))(?:s|d|ed)? that|contradiz\w*|contrari(?:a|ando)|(?:alega|afirma|insiste|nega)(?:m|ndo)? que)\b/
+const retold=({kind,text}:StoryFact,said:string)=>kind==='person'&&claim.test(fold(said))&&!claim.test(fold(text))
 /** A title for a text that came without one of its own: how it begins. */
 function openingWords(text:string){
   // Five words with a meaning, so that a list of names does not fill the title.
@@ -324,7 +339,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
   const summary=usable&&first?body.slice(0,at!.index).trim():parseSummary(at?text.slice(0,text.length-body.length+at.index):text)
   if(!summary)return undefined
   if(!at)return {summary,facts:undefined}
-  const facts=new Map(all.map(fact=>[fact.id,fact])),words=new Set(stems(source))
+  const facts=new Map(all.map(fact=>[fact.id,fact])),words=sourceWords(source)
   for(const row of list.slice(0,factChangeLimit)){
     const word=row[0]!.toUpperCase(),old=target(row,known),english=/^(KEEP|CHANGE|END|NEW)$/.test(word)
     if(/^F\d+$/.test(row[1]??'')){
@@ -346,6 +361,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
     // The titles show what the model mixed up: another matter written over a fact, or a known matter written as a new one.
     const same=old&&!other&&likeness(title,old.title)>.5?facts.get(old.id):
       [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1)
+    if(same&&retold(same,said))continue
     const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:knowers(row[4]!),
       source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
     facts.set(fact.id,fact)
@@ -359,7 +375,7 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
   last:string;position:(source:string)=>number}):StoryFact[]{
   const text=reply.replace(/^\s*<(think|thinking)>[\s\S]*?<\/\1>/i,'')
   const plain=(value:string)=>fold(value).replace(/[^\p{L}\p{N}]+/gu,' ').trim(),story=plain(summary)
-  const facts=new Map(all.map(fact=>[fact.id,fact])),words=new Set(stems(summary+' '+all.map(fact=>fact.title+' '+fact.text+' '+knownBy(fact)).join(' ')))
+  const facts=new Map(all.map(fact=>[fact.id,fact])),words=sourceWords(summary+' '+all.map(fact=>fact.title+' '+fact.text+' '+knownBy(fact)).join(' '))
   for(const row of fieldsOf(text)){
     const old=target(row,known)
     if(!old||!facts.has(old.id)||![3,5,6].includes(row.length))continue
@@ -369,7 +385,7 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
     if(row.length===3)facts.delete(old.id)
     else{
       const extra=row.length===6,moved=extra||titled(row[2]!,row[3]!),said=row[moved?3:2]!
-      if(fit(old.title,said)&&!strayed(old,said,all))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!),source:last,
+      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!),source:last,
         ...(old.unsure||foreign(said,words)?{unsure:true as const}:{})})
     }
   }

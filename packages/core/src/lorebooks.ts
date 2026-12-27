@@ -7,7 +7,8 @@ export const lorebookBindingLimit=32
 export const lorebookDialects=['sillytavern-1.19.1','card-v2','card-v3'] as const
 export type LorebookDialect=(typeof lorebookDialects)[number]
 export type LorebookPin={book:string;revision:string}
-// Session runtime settings. The default reproduces the original fixed 512-token budget without recursion.
+// Session runtime settings. A chat without its own settings follows the default: a tenth of the input space, so that a
+// scene with several characters keeps their entries while a small context is not filled with lore. It was 512 tokens.
 export type LoreSettings={
   budget:{kind:'tokens';tokens:number}|{kind:'percent';percent:number;cap:number} // cap 0 means none
   scanDepth:number|null // null keeps the built-in default (6); book and entry values take precedence
@@ -15,7 +16,7 @@ export type LoreSettings={
 }
 export const loreInputLimit=(available:number)=>Math.min(modelContextLimit,Math.max(0,Math.floor(available)))
 export const loreRecursionLimit=10
-export const defaultLoreSettings:LoreSettings={budget:{kind:'tokens',tokens:512},scanDepth:null,recursion:{enabled:false,maxSteps:3}}
+export const defaultLoreSettings:LoreSettings={budget:{kind:'percent',percent:10,cap:4096},scanDepth:null,recursion:{enabled:false,maxSteps:3}}
 const natural=(value:unknown,max:number):value is number=>Number.isSafeInteger(value)&&(value as number)>=0&&(value as number)<=max
 const shaped=(value:unknown,keys:string[]):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value)&&
   Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key))

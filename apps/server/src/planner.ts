@@ -26,11 +26,13 @@ const factShare=.08,factRoomShare=.1,sceneMessages=4
 /** Joining messages can cost a few tokens more than each of them alone. */
 const detailMargin=16
 
+const newestAsked=(context:Context)=>context.history.findLast(row=>row.role==='user'&&!row.omitted)
+
 /** What still matters from the whole story, also from summaries that no longer fit. */
 function withFacts(context:Context,summary:AutomaticMemoryInput,space:number,estimator:TokenEstimator):AutomaticMemoryInput{
   if(summary.reason!=='included'||!context.facts?.length)return summary
   const places=new Map(context.history.map((row,index)=>[row.id,index+1])),place=(source:string)=>places.get(source)??0
-  const ranked=factsForReply(context.facts,context.history.slice(-sceneMessages).map(row=>row.text).join('\n'),place)
+  const ranked=factsForReply(context.facts,context.history.slice(-sceneMessages).map(row=>row.text).join('\n'),newestAsked(context)?.text??'',place)
   const message=(count:number)=>factsMessage(ranked.slice(0,count).sort((a,b)=>place(a.source)-place(b.source))
     .map(({text,knows,source})=>'[message '+place(source)+'] '+text+(knows==='*'?'':' (known by: '+knows.join(', ')+')')))
   let least=0
@@ -45,7 +47,7 @@ function withFacts(context:Context,summary:AutomaticMemoryInput,space:number,est
 /** Passages of the messages that summaries stand for, found by the words of the newest message. The owner's `never` holds for them too. */
 function withPassages(context:Context,summary:AutomaticMemoryInput,space:number,estimator:TokenEstimator):AutomaticMemoryInput{
   if(summary.reason!=='included')return summary
-  const newest=context.history.findLast(row=>row.role==='user'&&!row.omitted)
+  const newest=newestAsked(context)
   let at=0
   const old=context.automaticMemory!.flatMap(row=>{
     const start=at

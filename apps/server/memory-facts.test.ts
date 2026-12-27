@@ -41,6 +41,21 @@ test('titles keep two matters apart and one matter together',()=>{
   expect(read('NEW | promise | debt to Marta | Ari owes Marta two coins. | all | 2',known)!.facts).toHaveLength(3)
 })
 
+test('somebody who tells the past differently does not change who a person is',()=>{
+  // Happened in a long story with a real model: a character misremembered, and the memory believed them.
+  const known=[fact('a',"Helena's death",'Helena died falling off a pier while measuring it backwards in front of nineteen counting children.',{kind:'person'}),
+    fact('b','morte de Caio','Caio morreu no naufrágio do Maré Alta.',{kind:'person'}),fact('c','copper key','Mira has the copper key.')]
+  const wrong='Helena died falling off a pier leaning out to draw the water, and Tomas says nobody was counting children, contradicting her memory of nineteen counting children.'
+  expect(read("CHANGE | F1 | Helena's death | "+wrong+' | all | 2',known)!.facts).toEqual(known)
+  expect(read("NEW | person | Helena's death | "+wrong+' | all | 2',known)!.facts).toEqual(known)
+  expect(read('CHANGE | F2 | morte de Caio | Caio não morreu no naufrágio, e Bento afirma que o viu vivo. | all | 2',known)!.facts).toEqual(known)
+  const review=(row:string)=>readReview('CHANGE | '+row+' | all | proof: "nobody was counting"',{known,all:known,summary:'Tomas said nobody was counting.',last:'m9',position:()=>1})
+  expect(review('F1 | '+wrong)).toEqual(known)
+  // What the story shows still counts, and an object changes hands even in a sentence with a claim.
+  expect(read('CHANGE | F2 | morte de Caio | Caio sobreviveu ao naufrágio do Maré Alta e voltou para casa. | all | 2',known)!.facts![1]).toMatchObject({id:'b',source:'m6'})
+  expect(read('CHANGE | F3 | copper key | Ari has the copper key and claims that it was a gift. | all | 2',known)!.facts![2]).toMatchObject({id:'c',source:'m6'})
+})
+
 test('another matter written under a copied title does not replace the fact',()=>{
   // Both happened in a long story with a real model.
   const known=[fact('a','Ilha da Ferradura','A Ilha da Ferradura fica a três horas de remo e tem uma vila nova.'),
@@ -78,6 +93,16 @@ test('unreadable lines are left out, a cut answer loses its last one, and invent
   expect(read('KEEP | F1\nEND | F1 | 1',known,{cut:true})!.facts).toEqual(known)
   const facts=read('NEW | object | coins | Ari owes Zoltan forty coins. | all | 1\nNEW | object | tower | The tower has 345 steps. | all | 1\nNEW | object | chart | Lia guards the map for Ari. | all | 1')!.facts!
   expect(facts.map(row=>row.unsure)).toEqual([true,true,undefined])
+})
+
+test('a number that the story writes in words is not an invented one',()=>{
+  // The memory held back a true fact in a long story: "thirty-four" had become "34".
+  const unsure=(source:string,text:string)=>!!read('NEW | person | who Helena is | '+text+' | all | 1',[],{source:source+' Helena'})!.facts![0]!.unsure
+  for(const [source,text] of [["I'm thirty-four and nineteen children counted.",'Somebody of 34 was seen by 19 children.'],['Two hundred a night, or seven-fifty.','The room costs 200 and the case 750 coins.'],
+    ['Twelve thousand eris, then two thousand four hundred each.','The reward is 12,000 eris, or 2,400 each.'],['Trinta e quatro anos, mil e duzentas moedas.','Tem 34 anos e 1.200 moedas.'],
+    ['Cento e vinte e cinco passos e seiscentos eris.','São 125 passos e 600 eris.'],['A hundred and one steps.','There are 101 steps.'],['The reward is 12.000.','The reward is 12,000 eris.']] as const)expect(unsure(source,text),source).toBe(false)
+  for(const [source,text] of [["I'm thirty-four.",'Somebody of 43 is here.'],['Two, three, forty.','The room costs 230 coins.'],['Twenty. Four.','There are 24 rooms.'],['Two hundred a night.','The room costs 2,000 coins.']] as const)
+    expect(unsure(source,text),source).toBe(true)
 })
 
 test('a review changes only what it proves',()=>{

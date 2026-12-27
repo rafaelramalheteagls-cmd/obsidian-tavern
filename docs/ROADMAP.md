@@ -93,6 +93,11 @@ Found in a [long story on the phone](evidence/phone-long-story/2026-12-24.md) wi
 - **M05** — Reduced and played on the phone: a chapter that is joined again starts from the first summaries, and facts also note who somebody is and whom they have met. A long story still loses small details, because a chapter has a fixed length.
 - **M06** — Fixed in the code, not yet played with a real provider: when the provider refuses a request because there were too many, memory waits and leaves the next ones to the owner's messages. In a simulation with a large preset, up to three messages sent during the wait left no message out of the prompt. While the provider keeps refusing memory's requests, old messages can still be left out.
 
+Found in a second long story on the phone (2026-12-26, 36 exchanges with a 67-entry lorebook):
+- **L01** — Fixed and played on the phone: only two or three lorebook entries fit in a reply. The default lore budget is now 10% of the input space, at most 4,096 tokens, instead of 512 tokens. A chat with its own budget keeps it.
+- **M07** — Fixed and played on the phone (10 exchanges): a character's wrong recollection rewrote a correct fact. The instructions now say that telling the past differently changes nothing, and a fact about a person refuses a text that only reports a contradicting claim. A wrong text that does not say so can still pass.
+- **M08** — Fixed and played on the phone, in one question and one short passage: the right fact existed but did not reach the AI, for two reasons. It waited for the owner's confirmation, because "thirty-four" in the story had become "34" and looked invented; numbers written as words in English and Portuguese now count. And the words of the last long replies outweighed the question: the newest message of the user now counts six times as much when facts are chosen. A question that shares no words with its fact can still miss it, and facts already held back stay so until they change or the owner confirms them in **Memory**.
+
 ## Shadow pilot follow-ups
 
 Non-blocking:

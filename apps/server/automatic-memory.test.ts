@@ -184,10 +184,14 @@ test('facts for a reply: pinned first, then the scene, then the newest',()=>{
     ({fact:{id,kind:'object',title:id,text,knows:'*',source:id},seen:id,owner:false,pinned:false,ended:false,...extra})
   const rows=[row('a','Mira hid a lantern in the tower.'),row('b','Mira owes forty coins.'),row('c','Mira lost the map.',{pinned:true}),
     row('d','Mira broke her arm.'),row('e','Mira sold the boat.',{ended:true})]
-  const order=(scene:string)=>factsForReply(rows,scene,source=>source.charCodeAt(0)).map(fact=>fact.id).join('')
+  const order=(scene:string,asked='')=>factsForReply(rows,scene,asked,source=>source.charCodeAt(0)).map(fact=>fact.id).join('')
   expect(order('Mira looks for the lanterns.')).toBe('cadb')
   // The name alone, which every fact has, does not count.
   expect(order('Mira waits.')).toBe('cdba')
+  // Long replies about something else do not outweigh what the user asks now. Without the question they win.
+  const replies='The lantern swings in the tower above the hiding place, and her broken arm hurts.'
+  expect(order(replies).indexOf('b')).toBe(3)
+  expect(order(replies+'\nHow many coins do I owe?','How many coins do I owe?')).toMatch(/^cb/)
 })
 
 test('a chapter stands for its summaries, and a branch that leaves it midway gets them back',()=>{

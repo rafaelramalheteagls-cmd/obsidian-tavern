@@ -50,7 +50,7 @@ function Decision({item,t}:{item:SimulationResult['trace'][number];t:Translator}
 
 export function LoreSimulator({catalog,t,refresh}:{catalog:StudioCatalog;t:Translator;refresh:()=>Promise<void>}){
   const [branch,setBranch]=useState(''),[pins,setPins]=useState<StudioPin[]>([])
-  const [text,setText]=useState(''),[budget,setBudget]=useState('512'),[recursion,setRecursion]=useState(false)
+  const [text,setText]=useState(''),[budget,setBudget]=useState('2048'),[recursion,setRecursion]=useState(false)
   const [result,setResult]=useState<SimulationResult>(),[error,setError]=useState(''),[busy,setBusy]=useState(false)
   const selected=catalog.branches.find(item=>item.guard.branch===branch)
   const session=catalog.sessions.find(item=>item.id===selected?.session)

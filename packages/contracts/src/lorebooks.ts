@@ -45,7 +45,7 @@ export const loreSettings=z.strictObject({
   recursion:z.strictObject({enabled:z.boolean(),maxSteps:z.int().min(0).max(10)})
 }).refine(value=>!value.recursion.enabled||value.recursion.maxSteps>0)
 export type StudioLoreSettings=z.infer<typeof loreSettings>
-export const defaultStudioLoreSettings:StudioLoreSettings={budget:{kind:'tokens',tokens:512},scanDepth:null,recursion:{enabled:false,maxSteps:3}}
+export const defaultStudioLoreSettings:StudioLoreSettings={budget:{kind:'percent',percent:10,cap:4096},scanDepth:null,recursion:{enabled:false,maxSteps:3}}
 const entry=z.strictObject({
   id:key.optional(),keys:z.array(z.string()).max(1024),secondaryKeys:z.array(z.string()).max(1024).optional(),
   content:z.string(),comment:z.string().optional(),enabled:z.boolean().optional(),constant:z.boolean().optional(),
