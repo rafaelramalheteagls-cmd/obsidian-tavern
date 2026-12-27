@@ -125,6 +125,16 @@ describe.each(Object.keys(open))('story world on the %s database',platform=>{
     for(const [index,turn] of story.turns.entries())expect(byPerson((await chat.ready({at:index*2+2})).knowledge),String(index)).toEqual(turn.expected)
     const helena=(await chat.ready()).knowledge.people.find(row=>row.name==='Helena')!
     expect(helena.before[0]!.text).toContain(story.language==='en'?'behind the barrels':'atrás dos barris')
+    // Caio was there for the first version, before it changed.
+    expect((await chat.ready({at:8})).knowledge.people.find(row=>row.name==='Caio')!.maybe.map(row=>row.text)).toEqual([helena.before[0]!.text,undefined])
+  })
+
+  test('a longer name of somebody who knows a fact is not pointed at',async()=>{
+    const chat=await start(platform)
+    await chat.shadow(true);await chat.memory(true)
+    await chat.say(at('Inn','Ana; Bento at the counter; Caio'))
+    await chat.remember('NEW | secret | hidden door | There is a hidden door. | Ana, Bento | 2')
+    expect(byPerson((await chat.ready()).knowledge).maybe).toEqual({Caio:[['hidden door',2]]})
   })
 
   test('who knows what follows branches, hidden messages and the owner',async()=>{

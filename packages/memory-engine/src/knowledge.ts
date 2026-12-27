@@ -12,8 +12,8 @@ export type Knower={name:string
   knows:{fact:string;place:number;owner?:true}[]
   /** Named by an earlier version and not by this one. `text` is that version, when it says something else than now. */
   before:{fact:string;place:number;text?:string}[]
-  /** Listed as present where the fact was written, but not recorded as knowing it. Being there proves nothing. */
-  maybe:{fact:string;place:number}[]}
+  /** Listed as present where the fact was written, but not recorded as knowing it. Being there proves nothing. `text` as above. */
+  maybe:{fact:string;place:number;text?:string}[]}
 export type Knowledge={facts:KnownFact[];people:Knower[]}
 
 /**
@@ -34,6 +34,7 @@ export function projectKnowledge(state:State,story:string,history:readonly Pick<
     return found
   }
   const named=(fact:StoryFact)=>new Map(fact.knows==='*'?[]:fact.knows.filter(name=>name!==unstatedKnowers).map(name=>[fold(nameOf(name)),name]))
+  const older=(old:StoryFact,text:string)=>old.text===text?{}:{text:old.text}
   for(const {fact,owner,ended} of factRows(state,story,history,hidden,end)){
     if(ended)continue
     const {id,kind,title,text,source}=fact,all=written.get(id)??[]
@@ -52,14 +53,14 @@ export function projectKnowledge(state:State,story:string,history:readonly Pick<
     for(let at=versions.length-2;at>=0;at--)for(const [key,name] of sets[at]!)if(!seen.has(key)){
       seen.add(key)
       const old=versions[at]!
-      person(name).before.push({fact:id,place:place(old.source),...(old.text===text?{}:{text:old.text})})
+      person(name).before.push({fact:id,place:place(old.source),...older(old,text)})
     }
     for(const row of [...versions].reverse()){
       // The scene of a message of the user is the one the reply before it left.
       const at=place(row.source),scene=present.has(at)?at:at-1
       for(const name of present.get(scene)??[]){
         const key=fold(nameOf(name))
-        if(!seen.has(key)){seen.add(key);person(name).maybe.push({fact:id,place:scene})}
+        if(!seen.has(key)){seen.add(key);person(name).maybe.push({fact:id,place:scene,...older(row,text)})}
       }
     }
   }

@@ -98,7 +98,9 @@ Implemented in `memory-engine` (`knowledge.ts`), `apps/server/src/world-shadow.t
 - **What goes wrong:** somebody who heard it is left out (Wiz stood beside Vanir), a later discovery is not added (the party learned about Caio), a new detail keeps the names of the old one (Luna and the party "know" what only Pellin told Helena), and a secret is repeated inside a public fact. In the last case leaving the secret out would not help.
 - **Group names:** "the party" and "harbor town" are listed as if they were a person.
 - **Conclusion:** below the 95% target. The lists are good enough to look at and correct, not to withhold facts from a speaker. Improve the extraction (phase 3) before phase 4B.
-- **Not done:** the new screen was tested in a browser at phone size, not on the phone.
+- **On the owner's Galaxy A56 (2026-12-27), in that story of 84 messages:** about 0.04 s per look (0.06 s the first time), and another request waited 4 ms at worst. The chats of the owner were identical before and after, and the settings were put back.
+- **Found on the phone and fixed:** trackers write a party between semicolons ("Helena; Kazuma, Aqua, Megumin, Darkness"), which was read as one person and gave false hints. Three or more plain names between commas are now separate people. A longer form of a name that knows the fact ("Luna at the counter") gives no hint any more.
+- **Weak points left:** a reply that ends in another place counts its new people as being in the scene, and names with an action beside them are still extra people.
 - **Decision 5, a separate commit:** an empty or unreadable "who knows it" is now *not stated*. On a fact that already had names, those stay. It is stored as the name `?`, which installed apps accept and show as it is. The request still carries no note for such a fact, as before. Older records keep *everybody*, which may mean either.
 
 ### Phase 3: Extraction trial

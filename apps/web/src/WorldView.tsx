@@ -52,6 +52,7 @@ export function WorldView({view,t}:{view:View;t:Translator}){
 function Knowledge({knowledge:{memory,facts,people},t}:{knowledge:KnowledgeView;t:Translator}){
   const byId=new Map(facts.map(fact=>[fact.id,fact])),fact=(id:string)=>byId.get(id)!
   const message=(place:number)=>t('message','mensagem')+' '+place
+  const now=(item:{fact:string;text?:string})=>item.text&&<><br/>{t('Now: ','Agora: ')}{fact(item.fact).text}</>
   const everybody=facts.filter(row=>row.known==='everybody'),unstated=facts.filter(row=>row.known==='unstated')
   const secrets=(count:number)=>count===1?t('1 fact','1 fato'):t(`${count} facts`,`${count} fatos`)
   const group=(label:string,rows:KnowledgeView['facts'])=>!!rows.length&&<details><summary>{label} ({rows.length})</summary><ul>{rows.map(row=><li key={row.id}>{row.text}<small> · {message(row.place)}</small></li>)}</ul></details>
@@ -65,8 +66,8 @@ function Knowledge({knowledge:{memory,facts,people},t}:{knowledge:KnowledgeView;
         {!!row.similar.length&&<p>{t('May be the same as','Pode ser a mesma pessoa que')} {row.similar.join(', ')}</p>}
         <ul>
           {row.knows.map(item=><li key={'k'+item.fact}>{fact(item.fact).text}<small> · {item.owner?t('written by you','escrito por você'):t('since','desde a')+' '+message(item.place)}{fact(item.fact).unsure?' · '+t('waits for you to confirm the fact','espera você confirmar o fato'):''}</small></li>)}
-          {row.before.map(item=><li key={'b'+item.fact}><em>{t('Knew an earlier version','Sabia uma versão anterior')}</em>: {item.text??fact(item.fact).text}<small> · {message(item.place)}</small>{item.text&&<><br/>{t('Now: ','Agora: ')}{fact(item.fact).text}</>}</li>)}
-          {row.maybe.map(item=><li key={'m'+item.fact}><em>{t('Was in the scene, but not recorded as knowing','Estava na cena, mas não consta que saiba')}</em>: {fact(item.fact).text}<small> · {message(item.place)}</small></li>)}
+          {row.before.map(item=><li key={'b'+item.fact}><em>{t('Knew an earlier version','Sabia uma versão anterior')}</em>: {item.text??fact(item.fact).text}<small> · {message(item.place)}</small>{now(item)}</li>)}
+          {row.maybe.map(item=><li key={'m'+item.fact}><em>{t('Was in the scene, but not recorded as knowing','Estava na cena, mas não consta que saiba')}</em>: {item.text??fact(item.fact).text}<small> · {message(item.place)}</small>{now(item)}</li>)}
         </ul></details>)}
       {group(t('Everybody, or not said in older records','Todos, ou não dito em registros antigos'),everybody)}
       {group(t('Who knows it: not stated','Quem sabe: não informado'),unstated)}

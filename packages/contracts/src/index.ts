@@ -335,8 +335,8 @@ export type KnowledgeView={
   people:{name:string;knows:{fact:string;place:number;owner?:true}[]
     /** Named by an earlier version of the fact only. `text` is that version, when it differs. */
     before:{fact:string;place:number;text?:string}[]
-    /** Listed in the scene where the fact was written, and not recorded as knowing it. */
-    maybe:{fact:string;place:number}[]
+    /** Listed in the scene where the fact was written, and not recorded as knowing it. `text` as above. */
+    maybe:{fact:string;place:number;text?:string}[]
     /** Other names that may be the same person. */
     similar:string[]}[]}
 export type WorldShadowReport={status:'disabled'|'stale'}|{

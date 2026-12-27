@@ -60,7 +60,10 @@ export class WorldShadow{
     // One spelling, but perhaps two people, or two spellings of one. The owner decides; nothing is joined.
     const names=[...new Set([...people,...world.people].map(person=>person.name))]
     return {memory:view.configuration?.automaticMemory===true,facts,
-      people:people.map(person=>({...person,similar:names.filter(name=>name!==person.name&&similarNames(name,person.name))}))}
+      people:people.map(person=>({...person,
+        // "Luna at the counter" is probably the Luna who knows it. That is no reason to point at somebody.
+        maybe:person.maybe.filter(item=>!people.some(other=>other.knows.some(row=>row.fact===item.fact)&&similarNames(other.name,person.name))),
+        similar:names.filter(name=>name!==person.name&&similarNames(name,person.name))}))}
   }
   /** Whether a branch is still where it was read. Asks for one row where the database can. */
   private live(guard:Guard){

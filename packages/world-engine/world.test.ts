@@ -59,6 +59,11 @@ test('presence keeps what the reply adds and cuts no name by guessing',()=>{
     {name:'Rowan Reed'},{name:'Mira Vale'},{name:'Tobb Kell',note:'ferryman, down on the slipway'},{name:'ferryman approaching',note:'unseen'}])
   expect(listedPeople('Hent at the east landing, Ana — asleep')).toEqual([{name:'Hent at the east landing'},{name:'Ana',note:'asleep'}])
   expect(listedPeople('Ana, Bruno e Carla')).toEqual([{name:'Ana'},{name:'Bruno'},{name:'Carla'}])
+  // Real replies group a party between semicolons. A title after a name is not a second person.
+  const names=(text:string)=>listedPeople(text)?.map(row=>row.name)
+  expect(names('Helena Duarte; Kazuma, Aqua, Megumin, Darkness; Luna at the counter')).toEqual(['Helena Duarte','Kazuma','Aqua','Megumin','Darkness','Luna at the counter'])
+  expect(names('Helena; Kazuma, Megumin e Aqua (na porta)')).toEqual(['Helena','Kazuma, Megumin e Aqua'])
+  expect(names('Rui; Ana, Captain; Bento, the baker, asleep')).toEqual(['Rui','Ana, Captain','Bento, the baker, asleep'])
   expect(listedPeople('the ferry and its poler')).toEqual([{name:'the ferry and its poler'}])
   expect(listedPeople('Ninguém')).toEqual([])
   expect(listedPeople('Unknown')).toBeUndefined()
