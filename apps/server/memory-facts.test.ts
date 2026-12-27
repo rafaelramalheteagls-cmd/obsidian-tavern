@@ -95,6 +95,16 @@ test('unreadable lines are left out, a cut answer loses its last one, and invent
   expect(facts.map(row=>row.unsure)).toEqual([true,true,undefined])
 })
 
+test('a number that the story writes in words is not an invented one',()=>{
+  // The memory held back a true fact in a long story: "thirty-four" had become "34".
+  const unsure=(source:string,text:string)=>!!read('NEW | person | who Helena is | '+text+' | all | 1',[],{source:source+' Helena'})!.facts![0]!.unsure
+  for(const [source,text] of [["I'm thirty-four and nineteen children counted.",'Somebody of 34 was seen by 19 children.'],['Two hundred a night, or seven-fifty.','The room costs 200 and the case 750 coins.'],
+    ['Twelve thousand eris, then two thousand four hundred each.','The reward is 12,000 eris, or 2,400 each.'],['Trinta e quatro anos, mil e duzentas moedas.','Tem 34 anos e 1.200 moedas.'],
+    ['Cento e vinte e cinco passos e seiscentos eris.','São 125 passos e 600 eris.'],['A hundred and one steps.','There are 101 steps.'],['The reward is 12.000.','The reward is 12,000 eris.']] as const)expect(unsure(source,text),source).toBe(false)
+  for(const [source,text] of [["I'm thirty-four.",'Somebody of 43 is here.'],['Two, three, forty.','The room costs 230 coins.'],['Twenty. Four.','There are 24 rooms.'],['Two hundred a night.','The room costs 2,000 coins.']] as const)
+    expect(unsure(source,text),source).toBe(true)
+})
+
 test('a review changes only what it proves',()=>{
   const known=[fact('a','fatal secret','Mira will die.',{kind:'secret',knows:['Mira','Ari']}),fact('b','torn page','Tomas has the page.',{source:'m2'}),fact('c','page','Lia has the page.',{source:'m4'}),fact('d','map','Lia guards the map.')]
   const position=(id:string)=>Number(id.slice(1)),summary='Ari told Lia that Mira will die. They went on.'

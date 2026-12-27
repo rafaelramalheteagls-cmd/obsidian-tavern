@@ -1,4 +1,5 @@
 import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,pathTo,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
+import {joined,writtenNumbers} from './numbers.ts'
 import {fold,stems} from './passages.ts'
 import {contentUnits,parseSummary,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
 
@@ -224,17 +225,20 @@ export function selectFacts(facts:readonly StoryFact[],text:string,fits:(rows:st
   }
   return facts.filter(fact=>chosen.has(fact))
 }
+/** Long replies have many more words than the message they answer. Measured in a long story: with less, a direct question left its fact out. */
+const askedWeight=6
 /**
  * The facts for a reply, in the order in which they should give way when space is short: pinned ones, then those that share
- * words with the scene, then the newest. A fact with a name or number nobody confirmed waits for the owner.
+ * words with the scene, above all with the newest message of the user (`asked`), then the newest. A fact with a name or
+ * number nobody confirmed waits for the owner.
  */
-export function factsForReply(rows:readonly FactRow[],scene:string,place:(source:string)=>number):StoryFact[]{
-  const usable=rows.filter(row=>!row.ended&&!row.fact.unsure),story=new Set(stems(storyText(scene)))
+export function factsForReply(rows:readonly FactRow[],scene:string,asked:string,place:(source:string)=>number):StoryFact[]{
+  const usable=rows.filter(row=>!row.ended&&!row.fact.unsure),story=new Set(stems(storyText(scene))),question=new Set(stems(storyText(asked)))
   const words=usable.map(({fact})=>new Set(stems(fact.title+' '+fact.text))),counts=new Map<string,number>()
   for(const set of words)for(const word of set)counts.set(word,(counts.get(word)??0)+1)
   // A word in most facts, such as the name of a main character, says little about which of them the scene needs.
   return usable.map(({fact,pinned},index)=>({fact,pinned,at:place(fact.source),
-    score:[...words[index]!].reduce((sum,word)=>sum+(story.has(word)?Math.log(usable.length/counts.get(word)!):0),0)}))
+    score:[...words[index]!].reduce((sum,word)=>sum+(question.has(word)?askedWeight:story.has(word)?1:0)*Math.log(usable.length/counts.get(word)!),0)}))
     .sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.score-a.score||b.at-a.at).map(row=>row.fact)
 }
 /** Asks for the summary of a passage and, in the same answer, for what it changed in the facts. */
@@ -276,9 +280,11 @@ function likeness(a:string,b:string){
   return least<2?0:[...one].filter(word=>other.has(word)).length/least
 }
 const sameMatter=(a:StoryFact,b:StoryFact)=>fold(a.title)===fold(b.title)||a.kind===b.kind&&likeness(a.title,b.title)===1
-/** Names and larger numbers that the source does not have. Small numbers are often written as words. */
+/** What names and numbers may come from. The memory writes in digits what the story often has in words. */
+const sourceWords=(text:string)=>new Set([...stems(text),...stems(joined(text)),...stems(writtenNumbers(text).join(' '))])
+/** Names and larger numbers that the source does not have. Single digits are too common to check. */
 function foreign(text:string,source:ReadonlySet<string>){
-  return [...text.matchAll(/(?<=[^\s.!?…]\s+["“'(]?)\p{Lu}\p{L}{2,}|\p{N}{2,}/gu)].some(([word])=>stems(word).some(stem=>!source.has(stem)))
+  return [...joined(text).matchAll(/(?<=[^\s.!?…]\s+["“'(]?)\p{Lu}\p{L}{2,}|\p{N}{2,}/gu)].some(([word])=>stems(word).some(stem=>!source.has(stem)))
 }
 /**
  * Whether a new text for a fact is about something else: it lost most of the title words that the old text had. Words of
@@ -333,7 +339,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
   const summary=usable&&first?body.slice(0,at!.index).trim():parseSummary(at?text.slice(0,text.length-body.length+at.index):text)
   if(!summary)return undefined
   if(!at)return {summary,facts:undefined}
-  const facts=new Map(all.map(fact=>[fact.id,fact])),words=new Set(stems(source))
+  const facts=new Map(all.map(fact=>[fact.id,fact])),words=sourceWords(source)
   for(const row of list.slice(0,factChangeLimit)){
     const word=row[0]!.toUpperCase(),old=target(row,known),english=/^(KEEP|CHANGE|END|NEW)$/.test(word)
     if(/^F\d+$/.test(row[1]??'')){
@@ -369,7 +375,7 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
   last:string;position:(source:string)=>number}):StoryFact[]{
   const text=reply.replace(/^\s*<(think|thinking)>[\s\S]*?<\/\1>/i,'')
   const plain=(value:string)=>fold(value).replace(/[^\p{L}\p{N}]+/gu,' ').trim(),story=plain(summary)
-  const facts=new Map(all.map(fact=>[fact.id,fact])),words=new Set(stems(summary+' '+all.map(fact=>fact.title+' '+fact.text+' '+knownBy(fact)).join(' ')))
+  const facts=new Map(all.map(fact=>[fact.id,fact])),words=sourceWords(summary+' '+all.map(fact=>fact.title+' '+fact.text+' '+knownBy(fact)).join(' '))
   for(const row of fieldsOf(text)){
     const old=target(row,known)
     if(!old||!facts.has(old.id)||![3,5,6].includes(row.length))continue
