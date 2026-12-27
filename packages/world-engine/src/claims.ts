@@ -28,12 +28,17 @@ function listed(entry:string):Listed|undefined{
   const name=stated(cut?.[1]??text)?.slice(0,120),note=(cut?.[2]??cut?.[3])?.trim().slice(0,240)
   return name?{name,...(note?{note}:{})}:undefined
 }
-/** Splits a list outside parentheses. A comma separates people only where no semicolon does. */
+/** A name alone, of up to three words, with or without a note in parentheses. */
+const nameAlone=/^\s*(?:(?:and|e)\s+)?\p{Lu}[\p{L}\p{M}'’-]*(?:\s+\p{Lu}[\p{L}\p{M}'’-]*){0,2}\s*(?:\([^()]*\)\s*)?$/u
+/**
+ * Splits a list outside parentheses. Where semicolons separate people, a comma does so only between three or more names
+ * ("Rui; Ana, Bruno, Caio"). In "Ana, Captain" it may add a title, so that stays whole.
+ */
 export function listedPeople(value:string):Listed[]|undefined{
   const text=stated(value)
   if(!text)return
   if(nobody.test(plain(text).replace(/[.]$/,'')))return []
-  const split=(mark:string)=>{
+  const split=(mark:string,text:string)=>{
     const parts=['']
     let depth=0
     for(const letter of text){
@@ -44,7 +49,10 @@ export function listedPeople(value:string):Listed[]|undefined{
     }
     return parts
   }
-  const strong=split(';'),rows=strong.length>1?strong:split(',')
+  const strong=split(';',text),rows=strong.length<2?split(',',text):strong.flatMap(row=>{
+    const names=split(',',row)
+    return names.length>2&&names.every(name=>nameAlone.test(name))?names:[row]
+  })
   return rows.flatMap(row=>{
     // "Ana and Bruno" names two people; "the ferry and its poler" does not.
     const pair=/^\s*(?:(?:and|e)\s+)?([^()]+?)\s+(?:and|e|&)\s+([^()]+?)\s*$/u.exec(row)

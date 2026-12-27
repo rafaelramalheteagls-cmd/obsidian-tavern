@@ -18,7 +18,7 @@
 | `retrieve(actor)` on version 1 evidence | Filters by audience | Used only with the demo actor |
 | Shadow pilot | Marks character knowledge as `unverified` | Honest, but holds no knowledge model |
 
-**Fails open:** if the AI leaves "who knows it" empty, the code records *everybody*. Checked by running `readFactsReply`.
+**Failed open until 2026-12-27** (now *not stated*): if the AI leaves "who knows it" empty, the code recorded *everybody*. Checked by running `readFactsReply`.
 
 **Real case.** In the [phone test](../evidence/phone-long-story/2026-12-24.md) the facts correctly listed the two people who knew a secret sentence, and the ferryman never said it. But he did mention "your lower door", which he should not have known about. The record was right and the hint still leaked.
 

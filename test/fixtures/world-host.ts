@@ -4,9 +4,11 @@ import {createHost} from '../../apps/server/src/host.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
 import {PersonaService} from '../../apps/server/src/personas.ts'
+import {ChronicleService} from '../../apps/server/src/chronicles.ts'
 import {PresetLibrary} from '../../apps/server/src/presets.ts'
 import {workspaceDefaults,type View,type WorldShadowReport} from '../../packages/contracts/src/index.ts'
 import type {Gateway,Message,Mode,Repository} from '../../packages/core/src/index.ts'
+import {changedFacts,factsAt,readFactsReply} from '../../packages/memory-engine/src/index.ts'
 import {ompPreset} from './omp.ts'
 import {reply,type Pair} from './world-stories.ts'
 
@@ -37,7 +39,17 @@ export async function worldHost(repo:Repository,documents:DocumentStore,group=fa
   const owner=host.pair('owner')
   const call=async <T=any>(method:'GET'|'POST',path:string,body?:unknown):Promise<T>=>JSON.parse(JSON.stringify(await host.dispatch({method,path,session:()=>owner,body})??null))
   const view=(at=branch)=>call<View>('GET','/chats/'+at)
-  return {host,requests,branch,persona,call,view,
+  return {host,requests,branch,persona,call,view,app,
+    async memory(enabled:boolean){
+      const {session,guard}=await view()
+      new ChronicleService(app,()=>false,()=>false).saveAutomaticMemory({session:session!.id,branch:guard.branch,expectedConfiguration:session!.configuration.id,enabled})
+    },
+    /** What the memory saves after the last two messages, from an answer with these lines. */
+    async remember(lines:string,at=branch){
+      const {story,history}=app.view(at),state=repo.read(),sources=history.slice(-2).map(row=>row.id),known=factsAt(state,story,history)
+      const read=readFactsReply('SUMMARY:\nIt rained.\n\nFACTS:\n'+lines,{known,all:known,sources,source:history.map(row=>row.text).join('\n')+lines,cut:false,id:randomUUID})
+      if(app.summarize(at,{id:randomUUID(),sources,text:'It rained.',origin:'model'},{id:randomUUID(),changes:changedFacts(known,read!.facts!)})!=='published')throw Error('stale')
+    },
     shadow:(on:boolean)=>call('POST','/workspace/preferences',{...workspaceDefaults,worldShadow:on}),
     world:(input:object={})=>call<WorldShadowReport>('POST','/inspect/world',{branch,...input}),
     async ready(input:object={}){

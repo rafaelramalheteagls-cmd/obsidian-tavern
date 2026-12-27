@@ -309,8 +309,8 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       {advanced&&<>
       <label className="fieldToggle"><input type="checkbox" checked={prefs.worldShadow===true} onChange={e=>update('worldShadow',e.target.checked)}/>
         {t('Story world in the Inspector (experimental)','Mundo da história no Inspector (experimental)')}</label>
-      <p>{t('Shows the place, the people and the relationships that the trackers of a chat describe, and where each came from. It changes no prompt, sends nothing and saves nothing.',
-        'Mostra o lugar, as pessoas e os relacionamentos que os trackers da conversa descrevem, e de onde veio cada um. Não altera prompts, não envia nada e não salva nada.')}</p>
+      <p>{t('Shows the place, the people and the relationships that the trackers of a chat describe, who knows each fact of the automatic memory, and where each came from. It changes no prompt, sends nothing and saves nothing.',
+        'Mostra o lugar, as pessoas e os relacionamentos que os trackers da conversa descrevem, quem sabe cada fato da memória automática, e de onde veio cada um. Não altera prompts, não envia nada e não salva nada.')}</p>
       <label className="fieldToggle"><input type="checkbox" checked={prefs.memoryShadow===true} onChange={e=>update('memoryShadow',e.target.checked)}/>
         {t('Automatic Memory — Shadow Mode','Memória automática — modo sombra')}</label>
       <p>{t('Experimental, for single-character sessions. Local Inspector only; no prompt changes or extra requests.',

@@ -1,4 +1,4 @@
-import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,pathTo,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
+import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,knowersStated,pathTo,unstatedKnowers,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
 import {joined,writtenNumbers} from './numbers.ts'
 import {fold,stems} from './passages.ts'
 import {contentUnits,parseSummary,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
@@ -83,20 +83,25 @@ export type FactRow={fact:StoryFact
   owner:boolean;pinned:boolean;ended:boolean
   /** What the AI wrote after the owner's text: another text, or that it is over. */
   proposal?:StoryFact|'ended'}
+/** What the records change in the facts, in order. `hidden` messages count as never read, and so do those after the first `end`. */
+export function visibleChanges(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>,end=history.length):{row:RangeFacts;change:FactChange}[]{
+  const places=new Map(history.map((row,index)=>[row.id,index])),late=(id:string)=>places.get(id)!>=end
+  // An end does not say which message it comes from, so it counts from the last one, unless the owner hides all of them.
+  return applying(state,story,history).flatMap(row=>row.changes.filter(change=>'set' in change?!hidden.has(change.set.source)&&!late(change.set.source):
+    !row.sources.every(id=>hidden.has(id))&&!late(row.sources.at(-1)!)).map(change=>({row,change})))
+}
 /**
  * Every fact at the end of this history, also those the owner ended. `hidden` messages count as never read: a fact they
  * changed or ended is as it was before them.
  */
-export function factRows(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>=new Set()):FactRow[]{
+export function factRows(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>=new Set(),end=history.length):FactRow[]{
   const written=new Map<string,{fact:StoryFact;live:boolean;seen:string}>()
-  for(const row of applying(state,story,history))for(const change of row.changes){
-    // An end does not say which message it comes from, so it counts unless the owner hides all of them.
-    if('set' in change?hidden.has(change.set.source):row.sources.every(id=>hidden.has(id)))continue
+  for(const {row,change} of visibleChanges(state,story,history,hidden,end)){
     const id='end' in change?change.end:change.set.id,old=written.get(id)
     if('set' in change)written.set(id,{fact:change.set,live:true,seen:change.set.source})
     else if(old)written.set(id,{...old,live:false,seen:row.sources.at(-1)!})
   }
-  const path=new Map(history.map((row,index)=>[row.id,index])),choices=new Map<string,OwnerFact[]>()
+  const path=new Map(history.slice(0,end).map((row,index)=>[row.id,index])),choices=new Map<string,OwnerFact[]>()
   if(written.size)for(const row of Object.values(state.memories))if(row.version===3&&row.kind==='fact-choice'&&row.story===story&&path.has(row.sources[0]!))
     choices.set(row.fact,[...choices.get(row.fact)??[],row])
   return [...written].flatMap(([id,{fact,live,seen}])=>{
@@ -206,7 +211,7 @@ const reviewInstruction='You check the list of facts of a long roleplay story ag
 const factUnits=6000
 const messages=(instruction:string,content:string,systemRole:boolean):Message[]=>
   systemRole?[{role:'system',content:instruction},{role:'user',content}]:[{role:'user',content:instruction+'\n\n'+content}]
-const knownBy=(fact:StoryFact)=>fact.knows==='*'?'all':fact.knows.join(', ')
+const knownBy=(fact:StoryFact)=>fact.knows==='*'?'all':knowersStated(fact.knows)?fact.knows.join(', '):'not stated'
 const listed=(fact:StoryFact,index:number)=>'F'+(index+1)+' | '+fact.kind+' | '+fact.title+' | '+fact.text+' | '+knownBy(fact)
 
 /** The facts for one request, in their order: those that share words with `text` first, then the newest, while `fits` allows. */
@@ -266,11 +271,14 @@ const target=(fields:Fields,facts:readonly StoryFact[])=>/^F\d+$/.test(fields[1]
 const translatedKinds:Record<string,FactKind>={objeto:'object',promessa:'promise',ameaca:'threat',segredo:'secret',pessoa:'person',vinculo:'bond',laco:'bond',
   promesa:'promise',amenaza:'threat',secreto:'secret',persona:'person'}
 const kindOf=(value:string):FactKind|undefined=>factKinds.find(kind=>kind===fold(value))??translatedKinds[fold(value)]
-function knowers(value:string):'*'|string[]{
-  const text=value.replace(/^known by:?\s*/i,'').replace(/[.;]$/,'')
-  if(!text||/^(all|everyone|everybody|todos|todas|todo mundo)(?![\p{L}])/iu.test(text))return '*'
+const noKnowers=/^(?:not (?:stated|known|specified|mentioned)|unknown|unclear|unstated|n\/a|none|nobody|no one|nao (?:informado|declarado|dito|se sabe|especificado)|desconhecido|ninguem|nenhum|[?–—-]+)$/
+/** Who knows a fact, as a line of the AI says it. An empty or unreadable field is not everybody: what `before` had stays. */
+function knowers(value:string,before:StoryFact['knows']=[unstatedKnowers]):'*'|string[]{
+  const text=value.replace(/^known by:?\s*/i,'').replace(/[.;]$/,'').trim()
+  if(!text||noKnowers.test(fold(text)))return before
+  if(/^(all|everyone|everybody|todos|todas|todo mundo)(?![\p{L}])/iu.test(text))return '*'
   const names=[...new Set(text.split(/\s*[,;]\s*|\s+(?:and|e|y|&)\s+/iu).map(name=>name.replace(/^(?:and|e|y)\s+/i,'').trim()).filter(name=>name&&name.length<=80))]
-  return names.length&&names.length<=20?names:'*'
+  return names.length&&names.length<=20?names:before
 }
 /** Whether two titles name the same matter: 1 when one has every word of the other. */
 function likeness(a:string,b:string){
@@ -362,7 +370,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
     const same=old&&!other&&likeness(title,old.title)>.5?facts.get(old.id):
       [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1)
     if(same&&retold(same,said))continue
-    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:knowers(row[4]!),
+    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:knowers(row[4]!,same?.knows),
       source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
     facts.set(fact.id,fact)
   }
@@ -385,7 +393,7 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
     if(row.length===3)facts.delete(old.id)
     else{
       const extra=row.length===6,moved=extra||titled(row[2]!,row[3]!),said=row[moved?3:2]!
-      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!),source:last,
+      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!,old.knows),source:last,
         ...(old.unsure||foreign(said,words)?{unsure:true as const}:{})})
     }
   }

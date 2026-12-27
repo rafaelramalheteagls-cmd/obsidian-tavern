@@ -325,6 +325,20 @@ export type WorldChangeView=
   | {kind:'date'|'time'|'location';before?:string;after?:string}
   | {kind:'arrived'|'left'|'met'|'unmet';person:string}
   | {kind:'relation';from:string;to:string;before?:WorldRelationValue;after?:WorldRelationValue}
+/** Who is recorded as knowing each fact of the automatic memory. `place` counts messages from 1. */
+export type KnowledgeView={
+  /** Whether this chat has automatic memory on, which is where facts come from. */
+  memory:boolean
+  facts:{id:string;kind:MemoryFactView['kind'];title:string;text:string;source:string;place:number;owner:boolean;unsure:boolean
+    /** `everybody` also covers older records that did not say who knows it. */
+    known:'everybody'|'names'|'unstated'}[]
+  people:{name:string;knows:{fact:string;place:number;owner?:true}[]
+    /** Named by an earlier version of the fact only. `text` is that version, when it differs. */
+    before:{fact:string;place:number;text?:string}[]
+    /** Listed in the scene where the fact was written, and not recorded as knowing it. `text` as above. */
+    maybe:{fact:string;place:number;text?:string}[]
+    /** Other names that may be the same person. */
+    similar:string[]}[]}
 export type WorldShadowReport={status:'disabled'|'stale'}|{
   status:'ready';guard:{branch:string;head:string;epoch:number};length:number;at:number;elapsedMs:number;branches:{id:string;name:string}[]
   /** Replies by what could be read from them. */
@@ -337,6 +351,7 @@ export type WorldShadowReport={status:'disabled'|'stale'}|{
       conflicts:{kind:'values'|'change';message:string;place:number;values:WorldRelationValue[]}[]}[]
     limited?:true
   }
+  knowledge:KnowledgeView
   against?:{branch:string;at:number;length:number};changes?:WorldChangeView[]
 }
 
@@ -515,7 +530,7 @@ const factLine=(most:number)=>z.string().trim().min(1).max(most).regex(/^[^\p{Cc
 export const memoryFactSave=z.strictObject({branch:id,fact:id,seen:id,choice:z.union([z.enum(['release','end','restore','pin','unpin']),
   z.strictObject({title:factLine(memoryFactTitleLimit),text:factLine(memoryFactLimit),knows:z.union([z.literal('*'),z.array(factLine(80)).min(1).max(memoryFactNames)])})])})
 export type MemoryFactChoice=z.infer<typeof memoryFactSave>['choice']
-/** `knows` is `*` for everybody. `message` counts messages from 1, and `source` is that message. */
+/** `knows` is `*` for everybody and `['?']` when nobody said who knows it. `message` counts messages from 1, and `source` is that message. */
 export type MemoryFactView={id:string;seen:string;kind:'object'|'promise'|'threat'|'secret'|'person'|'bond';title:string;text:string;knows:'*'|string[]
   source:string;message:number;unsure:boolean;owner:boolean;pinned:boolean;ended:boolean
   /** What the AI wrote after the owner's text. `ended`: that the matter is over. */

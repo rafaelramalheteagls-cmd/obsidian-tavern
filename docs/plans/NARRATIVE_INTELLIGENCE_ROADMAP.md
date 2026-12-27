@@ -1,6 +1,6 @@
 # Narrative intelligence roadmap
 
-**Status: phase 1 approved (2026-12-26).** The owner approved decisions 1 to 3 on 2026-12-24. On 2026-12-26 they waived the independent review and asked for the review below instead. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged.
+**Status: phase 1 merged (2026-12-26), phase 2 built (2026-12-27).** The owner approved decisions 1 to 3 on 2026-12-24. On 2026-12-26 they waived the independent review and asked for the review below instead. On 2026-12-27 they started phase 2 and approved decision 5. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged.
 
 Background: [architecture and audit](../architecture/NARRATIVE_INTELLIGENCE.md), [World Engine](../research/WORLD_ENGINE_RESEARCH.md), [Epistemic Engine](../research/EPISTEMIC_ENGINE_RESEARCH.md).
 
@@ -81,6 +81,27 @@ Implemented in `world-engine` (`claims.ts`, `world.ts`), `apps/server/src/world-
 - **Separate small change, if approved:** an empty "who knows it" becomes *not stated*. It alters current behavior, so it does not belong inside a shadow.
 - **Done when:** on the test stories the lists of who knows are measured, by language.
 - **Stop if:** the lists are too often wrong to act on. Then improve extraction before phase 4.
+
+#### Result of phase 2 (2026-12-27)
+
+Implemented in `memory-engine` (`knowledge.ts`), `apps/server/src/world-shadow.ts` and the Inspector, under the setting of phase 1. For any message it lists by person: the facts they are recorded as knowing and since which message, the earlier versions they knew, and facts written while they were in the scene without being recorded as knowing them.
+
+| Measure | Result |
+| --- | --- |
+| Test story "The secret door", English and Portuguese, on both databases | All expected values after each of 5 turns, and again when looking back |
+| Same requests with it on and off, with facts in the chat; no writes, no provider requests | Yes, on both databases |
+| Branches, hidden messages, corrections by the owner | Each point shows only what was recorded there |
+| Lists of a real story in English (84 messages, 61 facts, read from the phone) | 47 facts name people. At least 5 of those lists are wrong and 2 more are doubtful. 14 facts say *everybody*, and at least 2 of those tell a secret that the party swore to keep |
+| Lists of a real story in Portuguese | Not measured |
+
+- **How the real lists were judged:** the names were compared with the trackers' `Present` where a scene had them, and the text was read where they differed. The others were not read one by one, so there may be more errors. One story and one model.
+- **What goes wrong:** somebody who heard it is left out (Wiz stood beside Vanir), a later discovery is not added (the party learned about Caio), a new detail keeps the names of the old one (Luna and the party "know" what only Pellin told Helena), and a secret is repeated inside a public fact. In the last case leaving the secret out would not help.
+- **Group names:** "the party" and "harbor town" are listed as if they were a person.
+- **Conclusion:** below the 95% target. The lists are good enough to look at and correct, not to withhold facts from a speaker. Improve the extraction (phase 3) before phase 4B.
+- **On the owner's Galaxy A56 (2026-12-27), in that story of 84 messages:** about 0.04 s per look (0.06 s the first time), and another request waited 4 ms at worst. The chats of the owner were identical before and after, and the settings were put back.
+- **Found on the phone and fixed:** trackers write a party between semicolons ("Helena; Kazuma, Aqua, Megumin, Darkness"), which was read as one person and gave false hints. Three or more plain names between commas are now separate people. A longer form of a name that knows the fact ("Luna at the counter") gives no hint any more.
+- **Weak points left:** a reply that ends in another place counts its new people as being in the scene, and names with an action beside them are still extra people.
+- **Decision 5, a separate commit:** an empty or unreadable "who knows it" is now *not stated*. On a fact that already had names, those stay. It is stored as the name `?`, which installed apps accept and show as it is. The request still carries no note for such a fact, as before. Older records keep *everybody*, which may mean either.
 
 ### Phase 3: Extraction trial
 
@@ -188,7 +209,7 @@ Targets are starting points, not measurements. Phase 1 replaces them with a base
 | 2 | Start with entities, presence and relationships | **Approved 2026-12-24** | Phase 1 |
 | 3 | Merges of names always confirmed by the owner, except identical ones | **Approved 2026-12-24** | Phase 1 |
 | 4 | Retire the old Shadow pilot and catalog once covered | Yes, separately | After phase 1 |
-| 5 | Empty "who knows it" means *not stated* | Yes, as a small separate change | Phase 2 |
+| 5 | Empty "who knows it" means *not stated* | **Approved 2026-12-27** | Phase 2 |
 | 6 | Version 4 records in schema 6 | Yes | Phase 3 |
 | 7 | Test calls to a real provider, with a limit you set | Decide then | Phases 3 and 4 |
 | 8 | Group chats as the first use in prompts, including T02 | Yes, opt-in | Phase 4 |

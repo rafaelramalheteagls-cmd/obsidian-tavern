@@ -114,6 +114,19 @@ test('a review changes only what it proves',()=>{
   for(const reply of ['NONE','NENHUM','END | F4 | the map burned','END | F4 | Lia','END | F3 | F2','END | F4 | F4','END | F9 | They went on'])expect(review(reply),reply).toEqual(known)
 })
 
+test('a fact that does not say who knows it is not known by everybody',()=>{
+  const secret=fact('a','fatal secret','Mira will die.',{kind:'secret',knows:['Mira']})
+  for(const empty of ['','?','not stated','Unknown.','não informado','ninguém']){
+    const written=read('NEW | object | copper key | Mira has it. | '+empty+' | 1')!.facts!
+    expect(written[0]!.knows,empty).toEqual(['?'])
+    expect(factsRequest([],[],written,true).at(-1)!.content).toContain('Mira has it. | not stated')
+    // What is left out does not erase a list that was there.
+    expect(read('CHANGE | F1 | fatal secret | Mira will die soon. | '+empty+' | 2',[secret])!.facts![0]).toMatchObject({text:'Mira will die soon.',knows:['Mira']})
+  }
+  expect(read('NEW | object | copper key | Mira has it. | all | 1')!.facts![0]!.knows).toBe('*')
+  expect(read('NEW | object | copper key | Mira has it. | '+Array.from({length:21},(_,index)=>'Person '+index).join(', ')+' | 1')!.facts![0]!.knows).toEqual(['?'])
+})
+
 test('a repeated title does not push the text into who knows it',()=>{
   const key=fact('key','copper key','Mira has the key.',{knows:['Mira']}),moved='Ari threw the copper key into the lake.'
   const changed=(row:string)=>read('CHANGE | F1 | '+row,[key])!.facts![0]

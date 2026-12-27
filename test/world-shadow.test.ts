@@ -10,7 +10,9 @@ import type {Repository} from '../packages/core/src/index.ts'
 import type {DocumentStore} from '../apps/server/src/platform.ts'
 import {wasmDatabase,type WasmDb} from '../apps/android/src/worker/wasm-sql.ts'
 import {at,place,worldHost} from './fixtures/world-host.ts'
+import {knowledgeStories} from './fixtures/knowledge-stories.ts'
 import {reply} from './fixtures/world-stories.ts'
+import type {KnowledgeView} from '../packages/contracts/src/index.ts'
 
 const wasm=createRequire(new URL('../apps/android/package.json',import.meta.url)).resolve('@sqlite.org/sqlite-wasm')
 const sqlite3=await ((await import(pathToFileURL(wasm).href)) as {default:()=>Promise<any>}).default()
@@ -29,6 +31,13 @@ const start=async(platform:string,group=false)=>{
   const repo=open[platform]!(),chat=await worldHost(repo,documents(),group)
   closing.push(()=>chat.host.close())
   return {repo,...chat}
+}
+/** Titles instead of IDs, as the answer keys have them. */
+const byPerson=({facts,people}:KnowledgeView)=>{
+  const title=new Map(facts.map(row=>[row.id,row.title]))
+  const list=(kind:'knows'|'before'|'maybe')=>Object.fromEntries(people.filter(row=>row[kind].length).map(row=>[row.name,row[kind].map(item=>[title.get(item.fact),item.place])]))
+  const of=(known:string)=>facts.filter(row=>row.known===known).map(row=>row.title)
+  return {everybody:of('everybody'),unstated:of('unstated'),knows:list('knows'),before:list('before'),maybe:list('maybe')}
 }
 const digest=(repo:Repository)=>createHash('sha256').update(JSON.stringify(repo.read())).digest('hex')
 
@@ -59,7 +68,9 @@ describe.each(Object.keys(open))('story world on the %s database',platform=>{
         expect(chat.requests).toHaveLength(sent)
       }
       await look()
+      await chat.memory(true)
       expect(await chat.say(at('Quay'))).toMatchObject({type:'end',status:'accepted'})
+      await chat.remember('NEW | secret | rain at the quay | It rains at the quay. | Ana | 2\nNEW | object | old rope | A rope lies there. |  | 2')
       await look()
       if(group){await chat.say(at('Inn'));await look()}
       for(const mode of ['alternative','regenerate','continue','impersonate','normal'] as const){
@@ -95,6 +106,55 @@ describe.each(Object.keys(open))('story world on the %s database',platform=>{
     expect(report.world.scene.location).toMatchObject({value:'Attic',place:4,edited:true})
     await chat.act('rollback',(await chat.view()).history[1]!.id)
     expect(place(await chat.ready())).toBe('Quay')
+  })
+
+  test.each(knowledgeStories)('who knows what matches the answer key after every turn ($language)',async story=>{
+    const chat=await start(platform)
+    await chat.shadow(true)
+    expect((await chat.ready()).knowledge).toEqual({memory:false,facts:[],people:[]})
+    await chat.call('POST','/sessions/persona',{session:chat.branch,expectedConfiguration:(await chat.view()).session!.configuration.id,persona:chat.persona})
+    await chat.memory(true)
+    for(const turn of story.turns){
+      await chat.say(turn.reply)
+      await chat.remember(turn.facts)
+      const before=digest(chat.repo)
+      expect(byPerson((await chat.ready()).knowledge)).toEqual(turn.expected)
+      expect(digest(chat.repo)).toBe(before)
+    }
+    // Looking back gives what was recorded then, in a chat that went on.
+    for(const [index,turn] of story.turns.entries())expect(byPerson((await chat.ready({at:index*2+2})).knowledge),String(index)).toEqual(turn.expected)
+    const helena=(await chat.ready()).knowledge.people.find(row=>row.name==='Helena')!
+    expect(helena.before[0]!.text).toContain(story.language==='en'?'behind the barrels':'atrás dos barris')
+    // Caio was there for the first version, before it changed.
+    expect((await chat.ready({at:8})).knowledge.people.find(row=>row.name==='Caio')!.maybe.map(row=>row.text)).toEqual([helena.before[0]!.text,undefined])
+  })
+
+  test('a longer name of somebody who knows a fact is not pointed at',async()=>{
+    const chat=await start(platform)
+    await chat.shadow(true);await chat.memory(true)
+    await chat.say(at('Inn','Ana; Bento at the counter; Caio'))
+    await chat.remember('NEW | secret | hidden door | There is a hidden door. | Ana, Bento | 2')
+    expect(byPerson((await chat.ready()).knowledge).maybe).toEqual({Caio:[['hidden door',2]]})
+  })
+
+  test('who knows what follows branches, hidden messages and the owner',async()=>{
+    const [story]=knowledgeStories,chat=await start(platform)
+    await chat.shadow(true);await chat.memory(true)
+    for(const turn of story!.turns.slice(0,2)){await chat.say(turn.reply);await chat.remember(turn.facts)}
+    const {history}=await chat.view(),other=await chat.act('fork',history[1]!.id)
+    expect(byPerson((await chat.ready({branch:other})).knowledge)).toEqual(story!.turns[0]!.expected)
+    await chat.act('hide',history[3]!.id)
+    expect(byPerson((await chat.ready()).knowledge)).toEqual(story!.turns[0]!.expected)
+    await chat.act('unhide',history[3]!.id)
+    const door=chat.app.facts(chat.branch)[0]!
+    chat.app.chooseFact(chat.branch,{fact:door.id,seen:door.seen,choice:{title:door.title,text:door.text,knows:['Ana','Helena Vaz']}})
+    const {people,facts}=(await chat.ready()).knowledge
+    expect(facts[0]).toMatchObject({owner:true,known:'names'})
+    expect(people.map(({name,knows,before,similar})=>({name,knows:knows.map(({place,owner})=>[place,owner]),before:before.length,similar}))).toEqual([
+      {name:'Ana',knows:[[2,undefined]],before:0,similar:[]},{name:'Helena Vaz',knows:[[4,true]],before:0,similar:['Helena']},
+      {name:'Helena',knows:[],before:1,similar:['Helena Vaz']},{name:'Bento',knows:[],before:1,similar:[]},{name:'Caio',knows:[],before:0,similar:[]}])
+    // A decision taken later does not show at an earlier message.
+    expect((await chat.ready({at:2})).knowledge.facts[0]).toMatchObject({owner:false})
   })
 
   test('one look reads its story once and never the whole library, also when it compares, and notices a chat that moved on',async()=>{
