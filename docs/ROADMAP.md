@@ -94,8 +94,8 @@ Found in a [long story on the phone](evidence/phone-long-story/2026-12-24.md) wi
 - **M06** — Fixed in the code, not yet played with a real provider: when the provider refuses a request because there were too many, memory waits and leaves the next ones to the owner's messages. In a simulation with a large preset, up to three messages sent during the wait left no message out of the prompt. While the provider keeps refusing memory's requests, old messages can still be left out.
 
 Found in a second long story on the phone (2026-12-26, 36 exchanges with a 67-entry lorebook):
-- **L01** — Fixed in the code: only two or three lorebook entries fit in a reply. The default lore budget is now 10% of the input space, at most 4,096 tokens, instead of 512 tokens. A chat with its own budget keeps it.
-- **M07** — Fixed in the code, not yet played with a real provider: a character's wrong recollection rewrote a correct fact. The instructions now say that telling the past differently changes nothing, and a fact about a person refuses a text that only reports a contradicting claim. A wrong text that does not say so can still pass.
+- **L01** — Fixed and played on the phone: only two or three lorebook entries fit in a reply. The default lore budget is now 10% of the input space, at most 4,096 tokens, instead of 512 tokens. A chat with its own budget keeps it.
+- **M07** — Fixed and played on the phone (10 exchanges): a character's wrong recollection rewrote a correct fact. The instructions now say that telling the past differently changes nothing, and a fact about a person refuses a text that only reports a contradicting claim. A wrong text that does not say so can still pass.
 
 ## Shadow pilot follow-ups
 
