@@ -15,7 +15,7 @@ import {reply,type Pair} from './world-stories.ts'
 const blank={kind:'character' as const,description:'Keeps the quay.',personality:'',scenario:'',firstMessage:'',alternateGreetings:[],exampleDialogue:'',
   systemPrompt:'',postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',lorebook:null,extensions:{},avatar:null,cover:null}
 /** A chat over the shared host with scripted replies that carry trackers. Works on any repository. */
-export async function worldHost(repo:Repository,documents:DocumentStore,group=false,own:Record<string,Partial<Record<keyof typeof blank,unknown>>>={}){
+export async function worldHost(repo:Repository,documents:DocumentStore,group=false,own:Record<string,Partial<Record<keyof typeof blank,unknown>>>={},plain=false){
   const requests:Message[][]=[]
   let answer=''
   const gateway:Gateway={capabilities:{model:'synthetic-model',contextLimit:64_000,maxOutput:512,streaming:false,maxChoices:1},responseTokens:256,
@@ -34,7 +34,8 @@ export async function worldHost(repo:Repository,documents:DocumentStore,group=fa
   const branch=app.createSession('fixture',{key:'world',title:'Quay',characterRevision:ana,presetFree:true,...(group?{group:[{revision:ana},{revision:rui}]}:{})})
   const presets=new PresetLibrary(repo),preset=ompPreset()
   presets.save('Trackers',preset)
-  presets.bindSession(branch,app.view(branch).configuration!.id,{preset:preset.preset,revision:preset.id,order:preset.orders[0]!.id,strategy:'native'})
+  // Without a preset the app plans with its own modules.
+  if(!plain)presets.bindSession(branch,app.view(branch).configuration!.id,{preset:preset.preset,revision:preset.id,order:preset.orders[0]!.id,strategy:'native'})
   const host=createHost(repo,{root:'world',documents,transport:{async request(){throw Error('no network')}},regex:{run:async payload=>({text:payload})}},{gateway})
   const owner=host.pair('owner')
   const call=async <T=any>(method:'GET'|'POST',path:string,body?:unknown):Promise<T>=>JSON.parse(JSON.stringify(await host.dispatch({method,path,session:()=>owner,body})??null))
