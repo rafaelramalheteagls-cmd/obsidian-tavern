@@ -379,6 +379,27 @@ export function verify(db: SqlDatabase,allowPrevious=false) {
       ensure(!campaign.defaultPersonaRevision||Object.hasOwn(personas.personaRevisions,campaign.defaultPersonaRevision),'invalid-campaign-persona')
   }
 }
+/**
+ * Runs a transaction that checks all references itself before it commits. Records refer to later ones, and as long as one
+ * is missing SQLite searches whole tables for every new row: minutes for a large backup or chat.
+ */
+function withLateReferences<T>(db:SqlDatabase,run:()=>T):T{
+  db.exec('PRAGMA foreign_keys=OFF')
+  try{return run()}
+  finally{db.exec('PRAGMA foreign_keys=ON')}
+}
+/** Nothing is removed by a change, so only the rows it wrote can point to a record that does not exist. */
+function checkReferences(db:SqlDatabase,changes:readonly Change[]){
+  for(const {table,data} of changes){
+    const links=references[table]
+    if(!links)continue
+    const row=JSON.parse(data) as Record<string,unknown>
+    for(const [key,target] of Object.entries(links)){
+      const id=row[key]
+      ensure(id===undefined||id===null||typeof id==='string'&&!!db.prepare('SELECT 1 FROM '+target+' WHERE id=?').get(id),'integrity')
+    }
+  }
+}
 /** The SQLite repository over any synchronous SQLite connection. It takes ownership of `db`. */
 export class SqlRepository implements Repository {
   constructor(protected readonly db: SqlDatabase, private fault: Fault = noop, exclusive = false) {
@@ -411,6 +432,9 @@ export class SqlRepository implements Repository {
     return this.change(texts=>loadStory(this.db,branch,receipts,texts),change)
   }
   private change<T>(load:(texts:Texts)=>State,change:(s:State)=>T):T{
+    return withLateReferences(this.db,()=>this.save(load,change))
+  }
+  private save<T>(load:(texts:Texts)=>State,change:(s:State)=>T):T{
     const db = this.db
     db.exec('BEGIN IMMEDIATE')
     let result: T
@@ -441,6 +465,7 @@ export class SqlRepository implements Repository {
           }
         }
       }
+      checkReferences(db,changes)
       this.fault('beforeCommit')
       db.exec('COMMIT')
     } catch (error) { db.exec('ROLLBACK'); throw error }
@@ -462,16 +487,19 @@ export class SqlRepository implements Repository {
     ensure(Number.isSafeInteger(schema)&&schema>=1&&schema<=schemaVersion,'unsupported-version')
     const known=tablesOf(schema)
     ensure(records.every(record=>known.has(record.table)),'unknown-table')
-    db.exec('BEGIN IMMEDIATE')
-    try{
-      for(const table of allTables)db.exec('DELETE FROM '+table)
-      for(const {table,id,data} of records)db.prepare('INSERT INTO '+table+'(id,data) VALUES (?,?)').run(id,data)
-      convertRecords(db,schema)
-      // The same checks as opening a database: integrity, references, ancestry and bindings.
-      verify(db)
-      this.fault('beforeCommit')
-      db.exec('COMMIT')
-    }catch(error){db.exec('ROLLBACK');throw error}
+    // Verify checks every reference before the commit.
+    withLateReferences(db,()=>{
+      db.exec('BEGIN IMMEDIATE')
+      try{
+        for(const table of allTables)db.exec('DELETE FROM '+table)
+        for(const {table,id,data} of records)db.prepare('INSERT INTO '+table+'(id,data) VALUES (?,?)').run(id,data)
+        convertRecords(db,schema)
+        // The same checks as opening a database: integrity, references, ancestry and bindings.
+        verify(db)
+        this.fault('beforeCommit')
+        db.exec('COMMIT')
+      }catch(error){db.exec('ROLLBACK');throw error}
+    })
   }
   removeItems(kind:LibraryKind,ids:readonly string[],context:{now:number;nextId:()=>string}){
     return this.remove(db=>removeItems(db,allTables,kind,ids,context))

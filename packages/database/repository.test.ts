@@ -120,6 +120,35 @@ test('a write touches only the rows it changed, also those a backup stored with 
   expect(repo.read().branches.main?.head).toBe('a')
   repo.close()
 })
+test('a write and a restore check references once before the commit, and the connection checks them again after', () => {
+  const db = portable(file()), during:unknown[] = []
+  const checks = () => db.prepare('PRAGMA foreign_keys').get()?.foreign_keys
+  let broken = false
+  const repo = new SqlRepository(db,point => {
+    if (point !== 'beforeCommit') return
+    during.push(checks())
+    if (broken) throw Error('fault')
+  })
+  repo.write(seed)
+  const before = repo.read(), {records} = repo.exportRecords()
+  repo.replaceRecords(records)
+  expect(during).toEqual([0,0])
+  expect(checks()).toBe(1)
+  // A record that points to nothing is refused, and nothing of the attempt stays.
+  const lost = records.map(row => row.table === 'branches' ? {...row,data:JSON.stringify({...JSON.parse(row.data),fork:'nowhere'})} : row)
+  expect(() => repo.replaceRecords(lost)).toThrow('integrity')
+  expect(checks()).toBe(1)
+  // Validation refuses this one before the references are checked.
+  const {main} = before.branches
+  expect(() => repo.write(s => {publish(s);s.revisions.a = {...s.revisions.a!,attempt:'nowhere'}})).toThrow()
+  expect(repo.read().branches.main).toEqual(main)
+  expect(checks()).toBe(1)
+  broken = true
+  expect(() => repo.write(publish)).toThrow('fault')
+  expect(checks()).toBe(1)
+  expect(repo.read()).toEqual(before)
+  repo.close()
+})
 test('a write to one story keeps the validation, undoes failures and cannot reach another story', () => {
   let stage = ''
   const repo = new SqlRepository(portable(file()),point => {if (point === stage) throw Error('fault')})
