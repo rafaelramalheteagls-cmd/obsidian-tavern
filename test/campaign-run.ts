@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
-import {defaults,type AutomaticMemoryStatus} from '../packages/contracts/src/index.ts'
+import {defaults,workspaceDefaults,type AutomaticMemoryStatus,type ContextExposureReport} from '../packages/contracts/src/index.ts'
 import type {Message,RangeFacts,RangeSummary,StoryFact} from '../packages/core/src/index.ts'
 import {SqliteRepository} from '../packages/database/src/index.ts'
 import {coveringSummaries,factsAt,parseSummary,replayed,storyText} from '../packages/memory-engine/src/index.ts'
@@ -36,7 +36,9 @@ const kindOf=(messages:readonly Message[])=>{
   const text=messages.map(row=>row.content).join('\n')
   return text.startsWith('You check the list')?'review':!text.startsWith('You keep the memory')?undefined:text.includes('Summaries to join:\n<part')?'chapter':'passage'
 }
-export async function playCampaign(root:string,campaign:Campaign,answer:(request:MemoryRequest)=>Answer|Promise<Answer>,{context=12_000,output=2_048,branch:both=true}={}):Promise<Trace>{
+export async function playCampaign(root:string,campaign:Campaign,answer:(request:MemoryRequest)=>Answer|Promise<Answer>,{context=12_000,output=2_048,branch:both=true,look}:{context?:number;output?:number;branch?:boolean
+  /** What the Inspector says about each reply right before it is asked for, and the prompt that then went out. */
+  look?:(seen:{report:ContextExposureReport;ms:number;prompt:Prompt;history:readonly string[]})=>void}={}):Promise<Trace>{
   mkdirSync(root,{recursive:true})
   const repo=new SqliteRepository(join(root,'stories.sqlite'),undefined,true),app=new Narrative(repo,Date.now),pt=campaign.language==='pt-BR'
   const cards=new CharacterLibraryService(repo,()=>false),people=new PersonaService(repo,()=>false)
@@ -85,14 +87,18 @@ export async function playCampaign(root:string,campaign:Campaign,answer:(request
     const profile={...defaults(randomUUID()),name:'Campaign',auth:'keyless' as const,base:'https://synthetic.example/v1',model:'synthetic',contextLimit:context,maxOutput:output}
     await api('connections',profile);await api('connections/select',profile.id)
     await api('sessions/automatic-memory',{session:app.view(main).story,branch:main,expectedConfiguration:app.view(main).configuration!.id,enabled:true})
+    if(look)await api('workspace/preferences',{...workspaceDefaults,contextExposure:true})
     const access=await read<{version:number;profileId:string}>('access')
     const play=async(turns:Campaign['turns'],start:number)=>{
       for(const [index,turn] of turns.entries()){
         if(index<start)continue
         now={...now,turn:index,reply:replyText(campaign,turn)}
         const view=app.view(now.branch),first=trace.requests.length
-        const {text}=await api('live/direct',{version:access.version,profileId:access.profileId,command:{key:randomUUID(),guard:view.guard,mode:'normal',text:turn.user,configuration:view.configuration!.id}})
+        const command={guard:view.guard,mode:'normal',text:turn.user,configuration:view.configuration!.id},started=performance.now()
+        const report=look&&JSON.parse((await api('inspect/exposure',{key:randomUUID(),...command})).text) as ContextExposureReport,ms=performance.now()-started
+        const {text}=await api('live/direct',{version:access.version,profileId:access.profileId,command:{key:randomUUID(),...command}})
         if(!text.includes('"accepted"'))throw missing??Error('turn '+index+': '+text.slice(-300))
+        if(look)look({report:report!,ms,prompt:trace.prompts.at(-1)!,history:[...view.history.map(row=>row.text),turn.user]})
         for(let status;;await new Promise(done=>setTimeout(done,25))){
           status=await read<AutomaticMemoryStatus>('sessions/automatic-memory/'+now.branch)
           if(status.state==='writing')continue
