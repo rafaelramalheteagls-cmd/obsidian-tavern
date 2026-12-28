@@ -8,10 +8,10 @@ import {playCampaign,type Trace} from './campaign-run.ts'
 import {examine,literal,origins,verdict} from './campaign-trace.ts'
 import {forkedTurns,keyAt,longCampaigns,type Campaign,type Change,type Turn} from './fixtures/long-campaigns.ts'
 
-/** Half of the quiet turns, and less room. Every turn goes through the whole app, and other tests run beside this one. The full stories run with scripts/run-campaigns.mts. */
+/** Half of the quiet turns of the main line, and less room. Every turn goes through the whole app, and other tests run beside this one. The full stories run with scripts/run-campaigns.mts. */
 function shorter(campaign:Campaign):Campaign{
   const half=(turns:readonly Turn[])=>{let quiet=0;return turns.filter(turn=>turn.sets||turn.probe||quiet++%2)}
-  return {...campaign,turns:half(campaign.turns),branch:{at:half(campaign.turns.slice(0,campaign.branch.at)).length,turns:half(campaign.branch.turns)}}
+  return {...campaign,turns:half(campaign.turns),branch:{at:half(campaign.turns.slice(0,campaign.branch.at)).length,turns:campaign.branch.turns}}
 }
 const play=(slips:Slip[]=[],branch=true)=>{
   const campaign=shorter(longCampaigns.find(row=>row.id==='pass-en')!)
