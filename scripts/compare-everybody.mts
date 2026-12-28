@@ -64,21 +64,23 @@ async function phone():Promise<{ask:Ask;close:()=>Promise<void>}>{
     return JSON.stringify(rest)
   }
   const ask:Ask=async(arm,messages,sending)=>{
-    const base=await preset(arm,messages[0]!.content),{branch}=await call('chats',{key:randomUUID(),title:'TEST everybody',presetFree:true})
+    const base=await preset(arm,messages[0]!.content),chat=[{user_name:'User',character_name:'Character',create_date:'2026-12-28',chat_metadata:{}},{name:'User',is_user:true,send_date:'2026-12-28',mes:messages[1]!.content}]
+    // Imported, because a passage is longer than a message that can be typed.
+    const made=await call('sessions/import/sillytavern',{key:randomUUID(),title:'TEST everybody',characterRevision:null,personaRevision:null,text:chat.map(row=>JSON.stringify(row)).join('\n')}),branch=made.branch??made.guard?.branch
     let view=await call('chats/'+branch)
     await call('engine/bind',{kind:'session',target:branch,expected:view.session.configuration.id,binding:{...base,order:'100001',strategy:'native'}})
     view=await call('chats/'+branch)
-    const access=await call('access'),command={key:randomUUID(),guard:view.guard,mode:'normal',text:messages[1]!.content,configuration:view.session.configuration.id}
+    const access=await call('access'),command={key:randomUUID(),guard:view.guard,mode:'normal',text:'',retryTurn:view.history[0].id,configuration:view.session.configuration.id}
     const seen=await call('inspect/preview',command),texts=(seen.messages??seen.plan?.messages??seen.inspection?.messages??[]).map((row:any)=>row.content)
     if(JSON.stringify(texts)!==JSON.stringify(messages.map(row=>row.content)))throw Error('the request would not be exact')
     const now=await settings()
     if(!/"reasoning_effort":"low"/.test(now))throw Error('low reasoning is not set')
     sending()
     const began=Date.now(),stream=await call('live/direct',{version:access.version??access.scope?.version,profileId:access.profileId??access.scope?.profileId,command}) as string
-    const end=JSON.parse(stream.trim().split('\n').at(-1)!),after=await call('chats/'+branch),last=after.history.at(-1),ms=Date.now()-began
+    const events=stream.trim().split('\n').map(row=>JSON.parse(row)),end=events.at(-1),partial=events.filter(row=>row.type==='text').map(row=>row.text).join(''),after=await call('chats/'+branch),last=after.history.at(-1),ms=Date.now()-began
     const detail=await call('inspect/history/'+branch+'/op-'+command.key).catch(()=>undefined)
     const find=(value:any):any=>value&&typeof value==='object'?'reportedInput' in value?value:Object.values(value).map(find).find(Boolean):undefined
-    return {status:end.status,finish:end.transport?.finishReason,attempts:end.transport?.attempts,ms,text:last?.role==='assistant'?last.text:null,usage:find(detail),settings:now,model:end.transport?.returnedModel}
+    return {status:end.status,finish:end.transport?.finishReason,attempts:end.transport?.attempts,ms,text:last?.role==='assistant'?last.text:end.transport?.finishReason==='length'&&partial?partial:null,usage:find(detail),settings:now,model:end.transport?.returnedModel}
   }
   return {ask,close:async()=>{socket.close()}}
 }
@@ -125,8 +127,11 @@ if(mode==='dry'||mode==='phone'){
 if(mode==='check'){
   const to=await phone()
   for(const story of everybodyStories)for(const arm of ['present','tried'] as const)
-    try{await to.ask(arm,factsRequest(story.passages[0]!.lines.map(([name,text])=>({name,text})),[],[],true).map((row,index)=>index===0&&arm==='tried'?{...row,content:withTriedWords(row.content)}:row),()=>{throw Error('ready')})}
-    catch(error){console.log(story.id,arm,(error as Error).message)}
+for(const at of [0,1])try{
+      // The second with as much memory as it may get.
+      const known=at?story.passages[0]!.key.map(row=>({id:row.id,kind:'secret' as const,title:row.id,text:'x'.repeat(300),knows:'*' as const,source:'m'})):[]
+      await to.ask(arm,factsRequest(story.passages[at]!.lines.map(([name,text])=>({name,text})),at?['x '.repeat(1200)]:[],known,true).map((row,index)=>index===0&&arm==='tried'?{...row,content:withTriedWords(row.content)}:row),()=>{throw Error('ready')})}
+    catch(error){console.log(story.id,arm,at+1,(error as Error).message)}
   await to.close()
 }
 const read=state.results.filter(row=>row.read).map(row=>({...row,summary:row.read!.summary,facts:row.read!.facts,source:everybodyStories.find(story=>story.id===row.story)!}))
