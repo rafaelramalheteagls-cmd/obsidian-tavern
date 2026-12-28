@@ -1,6 +1,6 @@
 # Narrative intelligence roadmap
 
-**Status: phase 1 merged (2026-12-26), phase 2 built (2026-12-27).** The owner approved decisions 1 to 3 on 2026-12-24. On 2026-12-26 they waived the independent review and asked for the review below instead. On 2026-12-27 they started phase 2 and approved decision 5. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged.
+**Status (2026-12-28): phases 1 and 2 merged. Phase 3 started, not finished: its first step is merged and shows no proven gain. Phase 4A planned, 4B not started.** See the [consolidation of 0.1.17](CONSOLIDATION_0.1.17.md). The owner approved decisions 1 to 3 on 2026-12-24. On 2026-12-26 they waived the independent review and asked for the review below instead. On 2026-12-27 they started phase 2 and approved decision 5. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged.
 
 Background: [architecture and audit](../architecture/NARRATIVE_INTELLIGENCE.md), [World Engine](../research/WORLD_ENGINE_RESEARCH.md), [Epistemic Engine](../research/EPISTEMIC_ENGINE_RESEARCH.md).
 
@@ -154,11 +154,21 @@ The owner approved up to 40 requests with invented stories. All 40 were sent, th
 - **Old and new instructions on the long story: still no proven difference.** One run of 12 passages per version, with checks at 6 points. The new version had 15 of 18 lists of who knows a secret right and the old 13 of 18, but each version made a single mistake that then stayed. The new one left out Luna, who read the secret name on a map. The old one listed "the gathered crowd" for a secret object, in a fact about a scene that a crowd did watch, so that one is debatable. No secret was open to everybody. The summaries kept 48 of 48 main points (new) and 47 of 48 (old).
 - **Limits:** one story, one model, one run per version, low effort only. The secrets were judged by a program from a key written before the answers, and the final lists were then read.
 - **In the app since then:** when a model only reasons, the chat and the memory say so and offer low reasoning for the connection with one tap. A provider that does not report its reasoning still shows an empty answer, without this offer.
-- **Next:** decide on version 4 records (decision 6).
+- **Next:** see below.
+
+#### Baseline and next corrections (2026-12-28)
+
+Twelve kinds of story in two languages, with answer keys, now measure precision, coverage, exposure, omission and preservation apart ([results](CONSOLIDATION_0.1.17.md#4-baseline-of-phase-3)).
+
+- **Largest error:** facts written as known by everybody, 17 of 60 in the played story, at least 2 of them secrets.
+- **Four ideas for the reader were compared.** One is proposed: a secret is never open to everybody. Two were rejected, because they made people forget, or hid public facts.
+- **Next:** that correction, then better instructions about `all`, which need approval for real requests, then decision 6.
+- **Finished only when** long stories with a real model reach 95% precision and 90% coverage for secrets in at least two runs, none open to everybody, with no more outdated facts and no worse summaries.
 
 ### Phase 4: First prompt use
 
-- **Step A, no change in behavior:** move the choice of memory from `planner.ts` to `prompt-engine`, with identical prompts as proof.
+- **Step A, no change in behavior:** move the choice of memory from `planner.ts` to `prompt-engine`, with identical prompts as proof, and show in the Inspector where a request says what a character does not know ([plan](PHASE_4A_CONTEXT_EXPOSURE.md)).
+- **Found while planning it (2026-12-28):** the same secret also arrives through recent messages, summaries and old passages, without a note of who knows it. Step B as written below would hide only the facts, so decide it after the counts of step A.
 - **Step B, opt-in:** in group chats, leave out facts the speaker does not know and the private thoughts of others. The Inspector lists what was left out.
 - **Done when:** leaks fall against the twin stories, and characters do not forget what they know.
 - **Experiment only:** in normal chats, leaving out secrets that nobody in the scene knows.
