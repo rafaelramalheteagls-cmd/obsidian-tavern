@@ -1,6 +1,6 @@
 # Phase 3: words against three repeated mistakes
 
-Status: first part done (2026-12-28), no words proven. The other 64 requests were not sent. The app's instructions are unchanged. Every real request needs the owner's yes.
+Status: ended by the owner after the first part (2026-12-28), no words proven. The other 64 requests are not sent. The app's instructions are unchanged. Every real request needs the owner's yes.
 
 [Both long runs](PHASE_3_LONG_CAMPAIGNS.md) repeated three mistakes of the model. This compares the present instructions with new words, which exist only in [deeds.ts](../../test/deeds.ts).
 
@@ -91,4 +91,4 @@ The 16 summaries about deeds were read against their source and judged before th
 - bridge: the present words would have to fail at least 3 times more often than the new ones in the 4 remaining answers of each, though the new ones failed 2 of 2 times in Portuguese;
 - deeds: a lead of at least 2 more answers, as large as the first one.
 
-At best the words about deeds pass alone, and those need a run of their own anyway. So the recommendation is to end this comparison here, with nothing proposed.
+At best the words about deeds pass alone, and those need a run of their own anyway. So the owner ended this comparison here, with nothing proposed.
