@@ -1,6 +1,7 @@
 import {lazy,Suspense,useCallback,useEffect,useId,useState} from 'react'
 import type {AutomaticMemoryReceipt,AutomaticMemoryStatus} from '@tavern/contracts'
 import {api} from './api.ts'
+import {ThinkingAdvice} from './ThinkingHint.tsx'
 import type {Translator} from './workspace.tsx'
 import './manual-memory.css'
 
@@ -61,7 +62,9 @@ export function useAutomaticMemory({branch,session,configuration,version,t,ackno
 const count=(value:number,one:string,many:string)=>value===1?one:many.replace('#',String(value))
 
 /** Above the message box: the one-time offer, and what the memory is doing. */
-export function MemoryNotice({memory:{status,pending,error,set,retry},t,blocked}:{memory:MemoryState;t:Translator;blocked:boolean}){
+export function MemoryNotice({memory:{status,pending,error,set,retry},t,blocked,lower}:{memory:MemoryState;t:Translator;blocked:boolean
+  /** Asks the connection for less reasoning, where the app can. */
+  lower:(()=>void)|undefined}){
   if(!status)return null
   if(status.offer){
     const {messages,requests}=status.offer
@@ -80,6 +83,12 @@ export function MemoryNotice({memory:{status,pending,error,set,retry},t,blocked}
     </section>
   }
   if(status.state==='writing')return <p className="memoryWriting" role="status">{t('Summarizing older messages. You can keep writing.','Resumindo mensagens antigas. Você pode continuar escrevendo.')}</p>
+  if(status.state==='failed'&&status.onlyReasoned)return <div className="notice spaceNotice" role="status"><div>
+    <strong>{t('The older messages could not be summarized: the model only reasoned and wrote nothing','Não foi possível resumir as mensagens antigas: o modelo só raciocinou e não escreveu nada')}</strong>
+    <p>{t('The chat still works.','A conversa continua funcionando.')}</p>
+    <ThinkingAdvice t={t} lower={lower} disabled={blocked||pending}/>
+    <div className="libraryActions"><button type="button" className="outline" disabled={pending} onClick={()=>void retry()}>{t('Try again','Tentar de novo')}</button></div>
+  </div></div>
   if(status.state==='failed')return <div className="notice memoryFailed" role="status">
     <span>{t('The older messages could not be summarized. The chat still works, and Tavern tries again after the next reply.',
       'Não foi possível resumir as mensagens antigas. A conversa continua funcionando, e o Tavern tenta de novo depois da próxima resposta.')}</span>

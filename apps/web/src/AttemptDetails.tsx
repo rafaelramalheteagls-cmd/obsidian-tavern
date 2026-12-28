@@ -31,7 +31,7 @@ export function attemptExplanation(status:string,t:Translator,httpStatus?:number
     limit:['Tavern stopped reading because the response exceeded a local size limit.','O Tavern interrompeu a leitura porque a resposta excedeu um limite local de tamanho.'],
     'tracker-completion-invalid':['The tracker response did not validate. The original reply is still selected.','Os rastreadores não passaram na validação. A resposta original permanece selecionada.'],
     empty:['The provider returned no visible response.','O provedor não retornou uma resposta visível.'],
-    'reasoning-only':['No visible narrative received.','Nenhuma narrativa visível recebida.'],
+    'reasoning-only':['The model only reasoned and wrote no reply.','O modelo só raciocinou e não escreveu a resposta.'],
     'unsafe-response':['The response was suppressed by the credential protection filter.','A resposta foi suprimida pelo filtro de proteção da credencial.'],
     protocol:['The provider response could not be read in the selected format.','A resposta do provedor não pôde ser lida no formato selecionado.'],
     'content-filter':['The provider ended the response with its content filter.','O provedor encerrou a resposta com seu filtro de conteúdo.'],
