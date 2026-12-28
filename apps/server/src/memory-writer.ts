@@ -28,6 +28,7 @@ const replyLimit=64*1024
 const limitRest=60_000,longestRest=300_000,limitTries=3
 /** The AI answered, but with nothing usable: a refusal, for example. Unlike a lost connection this says nothing about the next request. */
 const unusable=new Set(['unusable-summary','unusable-review','unusable-draft','empty','reasoning-only'])
+const onlyReasoned=(error:unknown)=>error instanceof Error&&error.message==='reasoning-only'
 /** How small a passage may get, as a share of the usual one, for a model that spends its whole answer on reasoning. */
 const smallestShare=1/8
 
@@ -49,7 +50,7 @@ export function expectedChapters(summaries:number,limit:number){
   return chapters
 }
 /** Facts the owner asked for in messages that were summarized without them. It ends with the app, never costs more than agreed, and what was read stays. */
-type Search={owner:string;left:number;failed?:true
+type Search={owner:string;left:number;failed?:true;onlyReasoned?:true
   /** First messages of passages whose answer could not be used. The rest goes on without them. */
   skipped:Set<string>
   /** Passages got smaller on the way, so the requests the owner agreed to may not reach the end. */
@@ -64,7 +65,7 @@ const jobKey=({sources,parts}:Job)=>[sources[0],sources.length,...parts??[]].joi
 const requestSpace=({space,profile}:Connected)=>Math.min(space,(profile.inputCeiling??Infinity)+minimumOutput)
 
 /** How many tokens of messages the prompt has room for, once the context is filling up. */
-type Pressure={owner:string;room:number;limit:number;failed?:true
+type Pressure={owner:string;room:number;limit:number;failed?:true;onlyReasoned?:true
   /** How much longer the messages are in the prompt than in a summary request, which leaves their trackers out. */
   scale:number
   /** The last request whose answer the story could not use. The same one again would get the same answer. */
@@ -157,7 +158,10 @@ export class MemoryWriter{
       void this.write(branch,pressure.owner,work.connection,job,controller.signal).then(()=>'saved',error=>{
         if(controller.signal.aborted)return 'cancelled'
         const current=this.pressures.get(branch)
-        if(current&&(asked.parts||!this.shrink(error,asked.sources.length,()=>this.due(branch,current).next?.sources.length)))current.failed=true
+        if(current&&(asked.parts||!this.shrink(error,asked.sources.length,()=>this.due(branch,current).next?.sources.length))){
+          current.failed=true
+          if(onlyReasoned(error))current.onlyReasoned=true
+        }
         return error instanceof Error&&/^[a-z-]{1,40}$/.test(error.message)?error.message:'failed'
       }).then(status=>{
         this.record({operation:'summary',event:'terminal',status})
@@ -217,6 +221,7 @@ export class MemoryWriter{
           const again=this.factWork(branch,connection!).steps.find(step=>step.from===next.from&&!step.record)
           return again&&again.to-again.from
         }
+        if(onlyReasoned(error))search.onlyReasoned=true
         if(!next.record&&this.shrink(error,next.to-next.from,size))search.shrunk=true
         else if(unusable.has(status))search.skipped.add(this.app.view(branch).history[next.from]?.id??'')
         else search.failed=true
@@ -278,7 +283,8 @@ export class MemoryWriter{
   }
   /** What a search would do now, or how far it is. */
   searchStatus(branch:string,owner:string):MemoryFactSearch{
-    const search=this.searches.get(branch),status={state:search?search.failed?'failed' as const:'reading' as const:'idle' as const}
+    const search=this.searches.get(branch),status={state:search?search.failed?'failed' as const:'reading' as const:'idle' as const,
+      ...(search?.failed&&search.onlyReasoned?{onlyReasoned:true as const}:{})}
     try{
       const {steps}=this.factWork(branch,this.permitted(owner),status.state!=='reading')
       return {...status,available:true,messages:steps.reduce((sum,step)=>sum+(step.record?0:step.to-step.from),0),
@@ -336,7 +342,7 @@ export class MemoryWriter{
   }
   retry(branch:string){
     const pressure=this.pressures.get(branch)
-    if(pressure){delete pressure.failed;delete pressure.refused}
+    if(pressure){delete pressure.failed;delete pressure.onlyReasoned;delete pressure.refused}
     this.start()
   }
   /** Stops the current summary, for example because memory was turned off. */
@@ -361,8 +367,9 @@ export class MemoryWriter{
       if(work?.ranges.length)offer={messages:ranges.at(-1)!.to-ranges[0]!.from,
         requests:ranges.length*(work.next?.facts?2:1)+expectedChapters(ranges.length,pressure!.limit)}
     }catch{/* No connection that can write summaries. */}
-    return {enabled,available,offer,covered:summaries.reduce((sum,row)=>sum+row.sources.length,0),
-      state:this.running?.branch===branch&&!this.running.search?'writing':enabled&&pressure?.failed?'failed':'idle'}
+    const phase=this.running?.branch===branch&&!this.running.search?'writing':enabled&&pressure?.failed?'failed':'idle'
+    return {enabled,available,offer,covered:summaries.reduce((sum,row)=>sum+row.sources.length,0),state:phase,
+      ...(phase==='failed'&&pressure?.onlyReasoned?{onlyReasoned:true as const}:{})}
   }
 
   /** The summaries this branch uses, also while memory is off. */

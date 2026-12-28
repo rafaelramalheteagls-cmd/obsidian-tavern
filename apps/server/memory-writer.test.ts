@@ -221,6 +221,8 @@ test('after an answer with only reasoning the memory goes on with smaller passag
     expect(never.summaries.length).toBeGreaterThan(1)
     expect(never.summaries.length).toBeLessThanOrEqual(4)
     expect(never.saved()).toEqual([])
+    // The owner is told what can be done about it.
+    expect((await never.status()).onlyReasoned).toBe(true)
     // The next try does not go through every size again.
     const spent=never.summaries.length
     await never.api('sessions/automatic-memory/retry',{branch:never.branch})

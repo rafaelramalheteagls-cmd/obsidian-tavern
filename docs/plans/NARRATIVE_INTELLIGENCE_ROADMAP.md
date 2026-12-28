@@ -153,7 +153,8 @@ The owner approved up to 40 requests with invented stories. All 40 were sent, th
 - **Low reasoning effort did.** The provider's documentation says this model always reasons and that `reasoning_effort` controls how much. With `low` set in the connection, 24 of 24 requests gave a usable answer, in 3 to 11 s instead of 20 to 53 s. The connection had been saved without this parameter, as the app does by default.
 - **Old and new instructions on the long story: still no proven difference.** One run of 12 passages per version, with checks at 6 points. The new version had 15 of 18 lists of who knows a secret right and the old 13 of 18, but each version made a single mistake that then stayed. The new one left out Luna, who read the secret name on a map. The old one listed "the gathered crowd" for a secret object, in a fact about a scene that a crowd did watch, so that one is debatable. No secret was open to everybody. The summaries kept 48 of 48 main points (new) and 47 of 48 (old).
 - **Limits:** one story, one model, one run per version, low effort only. The secrets were judged by a program from a key written before the answers, and the final lists were then read.
-- **Next:** let the app suggest a lower effort when a model spends its answer on reasoning. Then decide on version 4 records (decision 6).
+- **In the app since then:** when a model only reasons, the chat and the memory say so and offer low reasoning for the connection with one tap. A provider that does not report its reasoning still shows an empty answer, without this offer.
+- **Next:** decide on version 4 records (decision 6).
 
 ### Phase 4: First prompt use
 

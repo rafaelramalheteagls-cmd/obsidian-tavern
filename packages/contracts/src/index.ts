@@ -538,6 +538,8 @@ export type MemoryFactView={id:string;seen:string;kind:'object'|'promise'|'threa
 /** Reads summarized messages that have no facts yet; `requests` is the most that the owner agreed to on screen. */
 export const memoryFactSearch=z.strictObject({branch:id,requests:z.number().int().positive().max(100_000)})
 export type MemoryFactSearch={state:'idle'|'reading'|'failed'
+  /** It stopped because the model only reasoned and wrote nothing. */
+  onlyReasoned?:true
   /** Whether the connected AI can do it now. */
   available:boolean
   /** Messages still without facts, and the most requests that takes. */
@@ -549,6 +551,8 @@ export type AutomaticMemoryStatus={
   /** Whether the connected AI can write summaries now. */
   available:boolean
   state:'idle'|'writing'|'failed'
+  /** It failed because the model only reasoned and wrote nothing. */
+  onlyReasoned?:true
   /** Messages the summaries stand for. */
   covered:number
   /** The context is filling up: what turning memory on would summarize now. */

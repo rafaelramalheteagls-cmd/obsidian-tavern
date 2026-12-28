@@ -11,7 +11,7 @@ const draftError=(error:unknown,t:Translator)=>({
   'model-required':t('Choose a model for this connection first.','Escolha antes um modelo para esta conexão.'),
   'context-overflow':t('The connection\'s token limits are too small for this. Raise them or shorten the description.','Os limites de tokens da conexão são pequenos demais. Aumente-os ou encurte a descrição.'),
   'session-busy':t('Another reply is being written. Wait for it to finish.','Outra resposta está sendo escrita. Aguarde terminar.'),
-  'reasoning-only':t('The model spent the whole response limit thinking. Raise the Response limit in API Connections or choose another model.','O modelo gastou todo o limite de resposta pensando. Aumente o Limite da resposta nas Conexões de API ou escolha outro modelo.'),
+  'reasoning-only':t('The model spent the whole response limit thinking. In API Connections, lower the Reasoning effort or raise the Response limit, or choose another model.','O modelo gastou todo o limite de resposta pensando. Nas Conexões de API, diminua o Esforço de raciocínio ou aumente o Limite da resposta, ou escolha outro modelo.'),
   'unusable-draft':t('The reply was not a usable character. Try again or choose another model.','A resposta não formou um personagem utilizável. Tente de novo ou escolha outro modelo.'),
   empty:t('The model sent an empty reply. Try again.','O modelo enviou uma resposta vazia. Tente de novo.'),
   timeout:t('The provider took too long to answer.','O provedor demorou demais para responder.'),

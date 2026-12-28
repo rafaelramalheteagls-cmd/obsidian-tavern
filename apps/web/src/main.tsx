@@ -49,6 +49,7 @@ import {Welcome} from './Welcome.tsx'
 import {ChatExport} from './ChatExport.tsx'
 import {removeChat} from './removal.ts'
 import {LorebookChoicePanel} from './LorebookChoices.tsx'
+import {ThinkingAdvice,withLowReasoning} from './ThinkingHint.tsx'
 import {MemoryNotice,MemoryPanel,useAutomaticMemory} from './AutomaticMemory.tsx'
 import {GroupBar,GroupPanel,withoutName} from './GroupChat.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
@@ -76,7 +77,7 @@ function OmpResponse(props:ComponentProps<typeof StructuredResponse>){
 /** Asks one member of a group to reply. `alone` does not go on to the others. */
 type GroupTurn={speaker:string;alone?:true}
 type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
-type ParameterSave={from:'generation'|'picker'|'limit';base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
+type ParameterSave={from:'generation'|'picker'|'limit'|'reasoning'|'memory';base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
 type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:string;kind:'error'|'status'}}
 type StreamedOmp={contract:OmpContract;text:string;parsed:ParsedOmpResponse}
 function App(){
@@ -257,7 +258,7 @@ function App(){
     'input-ceiling-overflow':tr('The retained input exceeds the configured input ceiling.','A entrada retida excede o teto de entrada configurado.'),
     'output-reservation-overflow':tr('The output reservation exceeds the active budget.','A reserva de saída excede o orçamento ativo.'),
     'manual-memory-overflow':tr('Shorten or disable Manual memory before sending.','Encurte ou desative a memória manual antes de enviar.'),
-    'reasoning-only':tr('No visible narrative received.','Nenhuma narrativa visível recebida.'),
+    'reasoning-only':tr('The model only reasoned and wrote no reply','O modelo só raciocinou e não escreveu a resposta'),
     'rate-limit':tr('Provider rate limit reached','Limite de requisições atingido'),
     tls:tr('TLS verification failed. Check the saved provider URL.','A verificação TLS falhou. Confira a URL salva do provedor.'),
     dns:tr('The provider address could not be resolved.','Não foi possível resolver o endereço do provedor.'),
@@ -1044,7 +1045,7 @@ function App(){
     return item.branch===item.session?undefined:({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]??item.branchName
   }
   const automaticMemory=useAutomaticMemory({branch:view?.guard.branch,session:view?.session?.id,configuration:view?.session?.configuration.id,t:tr,
-    version:[view?.guard.epoch,view?.session?.configuration.id,catalog.selected,!!run].join(),
+    version:[view?.guard.epoch,view?.session?.configuration.id,catalog.selected,profile?.supported.includes('reasoning_effort')&&profile.reasoning_effort,!!run].join(),
     acknowledge:(branch,receipt)=>acceptConfiguration(branch,receipt.configuration,current=>current),reload:refresh})
   if(blocked)return <main className="blocked"><Brand/><h1>Obsidian Tavern</h1><p>{t.blocked}</p></main>
   if(!started)return <main className="blocked" aria-busy="true"><Brand/>Obsidian Tavern</main>
@@ -1193,6 +1194,12 @@ function App(){
         setMessage(tr('Limit raised. Send your message again.','Limite aumentado. Envie a mensagem de novo.'))
         return
       }
+      if(transaction.from==='reasoning'||transaction.from==='memory'){
+        setMessage(tr('Low reasoning is on for this connection.','Pouco raciocínio ligado nesta conexão.')+' '+(transaction.from==='memory'?
+          tr('Tavern tries the summary again after the next reply.','O Tavern tenta o resumo de novo depois da próxima resposta.'):
+          tr('Ask for the reply again.','Peça a resposta de novo.')))
+        return
+      }
       if(transaction.from==='picker'){
         setMessage(tr('Model changed to ','Modelo trocado para ')+transaction.settings.model)
         if(dialog==='picker')close()
@@ -1208,6 +1215,10 @@ function App(){
     const stale=!matchesParameterBase(data,transaction.base)
     if(transaction.from==='limit'){
       setPickerError(tr('The limit was not changed. Try again.','O limite não foi alterado. Tente de novo.'))
+      return
+    }
+    if(transaction.from==='reasoning'||transaction.from==='memory'){
+      setPickerError(tr('The connection was not changed. Try again.','A conexão não foi alterada. Tente de novo.'))
       return
     }
     if(transaction.from==='picker'){
@@ -1245,6 +1256,8 @@ function App(){
     if(!profile)return
     await saveProfile('limit',profile,{...connectionSettings(profile),contextLimit})
   }
+  const lessReasoning=withLowReasoning(profile)
+  const lowerReasoning=(from:'reasoning'|'memory')=>profile&&lessReasoning?()=>void saveProfile(from,profile,lessReasoning):undefined
   async function saveProfile(from:ParameterSave['from'],base:SavedConnection,settings:Connection){
     if(profileSwitchBlocked||sync.current!=='ready'||controller.current||selectedProfile.current!==base.id||settings.id!==base.id||
       sameConnectionSettings(connectionSettings(base),settings))return
@@ -1607,7 +1620,10 @@ function App(){
               {advanced&&inspection&&<button type="button" className="outline" disabled={locked} onClick={()=>setDialog('prompt')}>{tr('See details','Ver detalhes')}</button>}
             </div></div>
             <button type="button" aria-label={t.discard} onClick={()=>setTight(undefined)}><Icon name="close"/></button></div>}
-        {message&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard}
+        {message==='reasoning-only'&&<div role="alert" className="notice spaceNotice"><div><strong>{labels[message]}</strong>
+          <ThinkingAdvice t={tr} lower={lowerReasoning('reasoning')} disabled={profileSwitchBlocked||!!run}/></div>
+          <button type="button" aria-label={t.discard} onClick={()=>{setMessage('');setFailed(undefined)}}><Icon name="close"/></button></div>}
+        {message&&message!=='reasoning-only'&&<div role="status" className="notice">{labels[message]??message}<button aria-label={t.discard}
           onClick={()=>{setMessage('');setFailed(undefined)}}><Icon name="close"/></button></div>}
         {failed&&!run&&<details className="providerFailure" open={!!failed.transport.responseLimit}>
           <summary>{tr('Provider error details','Detalhes do erro do provedor')}</summary>
@@ -1628,7 +1644,7 @@ function App(){
           <p role="alert">{tr('Verify the session preset binding before generating.','Verifique o vínculo do preset da sessão antes de gerar.')}</p>
           <button type="button" className="outline" onClick={openPresets}>{tr('Verify preset binding','Verificar vínculo do preset')}</button>
         </div>}
-        {!archived&&!run&&<MemoryNotice memory={automaticMemory} t={tr} blocked={generationLocked||viewStatus!=='ready'||!!review}/>}
+        {!archived&&!run&&<MemoryNotice memory={automaticMemory} t={tr} blocked={generationLocked||profileSwitchBlocked||viewStatus!=='ready'||!!review} lower={lowerReasoning('memory')}/>}
         {missingModel&&<p className="notice">{tr('Save a model ID in API Connections to use this profile.','Salve um ID de modelo em Conexões de API para usar este perfil.')}</p>}
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         {unconnected&&!archived&&message!=='example'&&<div className="notice connectNotice"><span>{tr('No AI connected. Connect one to get replies.','Nenhuma IA conectada. Conecte uma para receber respostas.')}</span>
