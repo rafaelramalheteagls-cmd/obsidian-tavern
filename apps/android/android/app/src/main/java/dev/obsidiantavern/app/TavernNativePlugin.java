@@ -65,6 +65,7 @@ import javax.net.ssl.SSLSocketFactory;
  *   HttpsExchange speaks HTTP/1.1 directly on an SSLSocket: HttpURLConnection sends no SNI when given an IP address.
  * - saveOpen/saveWrite/saveClose: writes a file the owner exports to the place they pick on the system screen.
  * - copies*: automatic copies of the library, in the app's own files or in a folder the owner picked (CopyFolder).
+ * - library*: a short note that a library exists, outside the storage of the page, so that a start without one is noticed.
  * - alert*: a notification that a reply ended, shown only while the app is out of sight. Android pauses the page about a minute
  *   after that, so the page leaves the two sentences here first (alertArm) and this side speaks when the page does not.
  * - speech*: reads a message aloud with a voice of the phone that needs no internet.
@@ -379,6 +380,41 @@ public class TavernNativePlugin extends Plugin {
     @PluginMethod
     public void copiesRemove(PluginCall call) {
         copies(call, folder -> { folder.remove(call.getString("folder"), call.getString("name")); return new JSObject(); });
+    }
+
+    // ---------- What is known of the library outside the page ----------
+
+    private LibraryNote note() { return new LibraryNote(new java.io.File(getContext().getFilesDir(), "library-note.json")); }
+
+    /** The WebView keeps the storage of the page here. Its place is not promised, so finding nothing must not be an error. */
+    private OldFiles oldFiles() {
+        java.io.File data = getContext().getDataDir();
+        return new OldFiles(new java.io.File(data, "app_webview/Default/File System"), new java.io.File(getContext().getFilesDir(), "kept-storage"));
+    }
+
+    @PluginMethod
+    public void libraryTrace(PluginCall call) {
+        copies(call, folder -> {
+            JSObject reply = new JSObject();
+            String text = note().read();
+            if (text != null) reply.put("note", text);
+            JSArray folders = new JSArray();
+            for (String held : folder.held()) folders.put(held);
+            reply.put("folders", folders);
+            reply.put("remains", oldFiles().found());
+            return reply;
+        });
+    }
+
+    /** Before an empty library is started where the browser lost the old one. */
+    @PluginMethod
+    public void libraryKeep(PluginCall call) {
+        copies(call, folder -> new JSObject().put("files", oldFiles().keep(String.valueOf(System.currentTimeMillis()))));
+    }
+
+    @PluginMethod
+    public void libraryNote(PluginCall call) {
+        copies(call, folder -> { note().write(call.getString("text", "")); return new JSObject(); });
     }
 
     // ---------- A reply ended while the app was out of sight ----------

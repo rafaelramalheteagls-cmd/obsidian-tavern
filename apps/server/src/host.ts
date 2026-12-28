@@ -43,7 +43,7 @@ import {activeNote} from './author-note.ts'
 import {chatView} from './chat-view.ts'
 import {exportChat} from './chat-export.ts'
 import {searchMessages} from './message-search.ts'
-import {errorReply} from './http-errors.ts'
+import {errorReply,storageProblem} from './http-errors.ts'
 import {LibraryBackup,hasBackup} from './backup.ts'
 import {AutomaticBackups} from './automatic-backup.ts'
 import {canRemove,removeChat,removeFromLibrary} from './removal.ts'
@@ -762,8 +762,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(terminal==='rate-limit')memoryWriter?.limited(deliverySummary.retryAt)
       finishResponse({type:'end',status:terminal,hasInspection:!!compiled,...(approved?{transport:deliverySummary}:{})})
     } catch (err) {
-      const cancelled=app.cancel(owner,attempt)
-      status=controller.signal.aborted?cancelled:err instanceof Error && err.message==='context-overflow'?'context-overflow':'failed'
+      let cancelled='failed',storage=storageProblem(err)
+      // A database that failed while saving the reply may refuse this too. The page must still be told how it ended.
+      try{cancelled=app.cancel(owner,attempt)}catch(error){storage??=storageProblem(error)}
+      status=storage??(controller.signal.aborted?cancelled:err instanceof Error && err.message==='context-overflow'?'context-overflow':'failed')
       deliverySummary=summarize(status)
       finishResponse({type:'end',status,...(approved?{transport:deliverySummary}:{})})
     } finally {

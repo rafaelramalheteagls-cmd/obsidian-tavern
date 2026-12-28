@@ -11,6 +11,9 @@ import {guardOf,type BackupRecord,type Repository} from '@tavern/core'
 import {checkReferences,references} from '../../packages/database/src/references.ts'
 import {fork} from '../../packages/chat-engine/src/index.ts'
 import {addTurn,damagedMessages,fillLibrary,pathOf} from '../../test/large-library.ts'
+import {DesktopDocuments} from '../../apps/server/src/desktop-documents.ts'
+import {worldHost} from '../../test/fixtures/world-host.ts'
+import {errorReply} from '../server/src/http-errors.ts'
 import {wasmDatabase,type WasmDb} from './src/worker/wasm-sql.ts'
 
 // What must hold when SQLite, the disk or the process fails, on the connections of both platforms.
@@ -90,6 +93,60 @@ describe.each(platforms)('%s',(_name,open)=>{
       expect(damagedMessages(repo.read())).toEqual([])
       repo.close()
     }
+  })
+  test('no read shows what a failed transaction left behind, and reads inside a write still work',()=>{
+    const {repo,control}=made(),reads:Record<string,()=>unknown>={library:()=>repo.readLibrary(),personas:()=>repo.readPersonas(),presets:()=>repo.readPresets(),
+      lorebooks:()=>repo.readLorebooks(),head:()=>repo.readMemoryHead('chat-0'),attempt:()=>repo.readAttemptBranch('turn-0-0'),overview:()=>repo.readOverview(),
+      story:()=>repo.readStory('chat-0'),references:()=>repo.readMemoryReferences('chat-0','r-chat-0',null)}
+    const before=Object.fromEntries(Object.entries(reads).map(([name,read])=>[name,JSON.stringify(read())]))
+    control.fails=(sql,moment)=>{if(moment==='before'&&/COMMIT|ROLLBACK/.test(sql))throw Error('disk I/O error')}
+    // Written, neither committed nor undone.
+    expect(()=>repo.writePersonas(state=>{state.personas.ghost={id:'ghost',current:'ghost-1',created:1,archived:false} as never
+      state.personaRevisions['ghost-1']={id:'ghost-1',persona:'ghost',number:1,prior:null,created:1,fields:{name:'Ghost',description:'',placement:'before-character'}} as never})).toThrow()
+    expect(()=>addTurn(repo,'chat-0',20)).toThrow()
+    for(const [name,read] of Object.entries(reads))expect(read,name).toThrow('database-unsafe')
+    control.fails=()=>{}
+    for(const [name,read] of Object.entries(reads))expect(JSON.stringify(read()),name).toBe(before[name])
+    repo.write(()=>{for(const name of ['library','personas','presets','head','attempt'])expect(JSON.stringify(reads[name]!()),name).toBe(before[name])})
+    repo.close()
+  })
+  test('only a commit that left nothing to undo is reported as unconfirmed',()=>{
+    const {repo,control}=made(),code=(run:()=>unknown)=>{try{run()}catch(error){return errorReply(error).body.code}return 'saved'}
+    const write=()=>repo.write(state=>{state.receipts['r'+Math.random()]={digest:'d',result:'r'}})
+    const fail=(part:RegExp,when:Moment,message:string)=>{control.fails=(sql,moment)=>{if(moment===when&&part.test(sql)){control.fails=()=>{};throw Error(message)}}}
+    // Still open, so undone for certain.
+    fail(/^COMMIT/,'before','SQLITE_BUSY: database is locked');expect(code(write)).toBe('database-busy')
+    fail(/^INSERT/,'before','SQLITE_FULL: database or disk is full');expect(code(write)).toBe('storage-full')
+    // Finished, although it said that it failed.
+    const count=Object.keys(repo.read().receipts).length
+    fail(/^COMMIT/,'after','SQLITE_IOERR_DELETE: disk I/O error');expect(code(write)).toBe('save-unconfirmed')
+    expect(Object.keys(repo.read().receipts)).toHaveLength(count+1)
+    expect(code(write)).toBe('saved')
+    repo.close()
+  })
+  test('a reply that the database could not save ends with the reason, and the chat keeps what it had',async()=>{
+    const connection=breakable(open()),repo=new SqlRepository(connection.database),{control}=connection
+    const chat=await worldHost(repo,new DesktopDocuments(join(process.env.TAVERN_TEST_ROOT!,randomUUID())))
+    expect(await chat.say('The ferry waits.')).toMatchObject({type:'end',status:'accepted'})
+    const texts=async()=>(await chat.view()).history.map(row=>row.text),before=await texts()
+    // The message of the owner is saved, then the disk is full.
+    let commits=0
+    control.fails=(sql,moment)=>{if(moment==='before'&&/^INSERT INTO candidates/.test(sql)&&++commits===1)throw Error('SQLITE_FULL: database or disk is full')}
+    expect(await chat.say('It leaves.')).toMatchObject({type:'end',status:'storage-full'})
+    expect(commits).toBe(1)
+    expect(await texts()).toEqual([...before,'Onward.'])
+    // Nothing can be undone any more, not even the attempt be closed.
+    let broken=false
+    control.fails=(sql,moment)=>{
+      if(moment==='before'&&/^INSERT INTO candidates/.test(sql))broken=true
+      if(broken&&moment==='before'&&/INSERT|COMMIT|ROLLBACK/.test(sql))throw Error('connection')
+    }
+    expect(await chat.say('It is gone.')).toMatchObject({type:'end',status:'database-unsafe'})
+    await expect(chat.view()).rejects.toThrow('database-unsafe')
+    control.fails=()=>{}
+    expect((await texts()).filter(text=>/leaves|gone/.test(text))).toEqual([])
+    expect(await chat.say('It is back.')).toMatchObject({type:'end',status:'accepted'})
+    repo.close()
   })
   test('a transaction that SQLite already undid does not hide the error or stop the next write',()=>{
     const {repo,control,checks}=made(),before=content(repo)

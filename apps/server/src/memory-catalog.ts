@@ -87,7 +87,10 @@ export class MemoryCatalog {
       this.countsVersion=undefined
       this.db=db
       return db
-    }catch(error){db.close();throw error}
+    }catch(error){
+      try{db.close()}catch{/* Closed after a failed rollback. */}
+      throw error
+    }
   }
   private requireSupported(db:SqlDatabase){
     if(db.prepare('PRAGMA user_version').get()?.user_version!==version||
@@ -103,7 +106,8 @@ export class MemoryCatalog {
       db.exec('COMMIT')
       return result
     }catch(error){
-      try{db.exec('ROLLBACK')}catch{/* The first error says what went wrong. */}
+      // The first error says what went wrong. A connection that may still be in the transaction is not used again.
+      try{db.exec('ROLLBACK')}catch{this.db=undefined;try{db.close()}catch{/* Nothing left to do. */}}
       throw error
     }
   }

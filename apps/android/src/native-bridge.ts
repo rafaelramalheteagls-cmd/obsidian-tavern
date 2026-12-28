@@ -19,7 +19,7 @@ export const saveFile=saver(plugin)
 /** Only the owner can pick a folder, so this too stays out of the worker's reach. */
 export const pickFolder=async()=>(await plugin.copiesPick()).folder??null
 const methods=new Set<NativeMethod>(['seal','open','resolve','request','cancel',
-  'copiesCheck','copiesKeep','copiesList','copiesBegin','copiesWrite','copiesEnd','copiesRead','copiesRemove'])
+  'copiesCheck','copiesKeep','copiesList','copiesBegin','copiesWrite','copiesEnd','copiesRead','copiesRemove','libraryTrace','libraryNote','libraryKeep'])
 
 /** System notifications with fixed texts, for the page only. */
 export const replyAlerts={arm:(ready:string,failed:string)=>plugin.alertArm({ready,failed}),end:(text?:string)=>plugin.alertEnd(text?{text}:{})}

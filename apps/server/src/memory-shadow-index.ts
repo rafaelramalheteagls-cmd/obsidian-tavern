@@ -79,7 +79,8 @@ export class ShadowIndex {
       db.prepare('DELETE FROM context WHERE branch NOT IN (SELECT branch FROM context ORDER BY sequence DESC, branch LIMIT ?)').run(maxBranches)
       db.exec('COMMIT')
     }catch(error){
-      try{db.exec('ROLLBACK')}catch{/* The first error says what went wrong. */}
+      // The first error says what went wrong. A connection that may still be in the transaction is not used again.
+      try{db.exec('ROLLBACK')}catch{try{this.close()}catch{/* Nothing left to do. */}}
       throw error
     }
   }

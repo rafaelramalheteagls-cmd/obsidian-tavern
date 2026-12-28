@@ -1,0 +1,13 @@
+.recovery{box-sizing:border-box;min-height:100dvh;margin:0;padding:max(32px,env(safe-area-inset-top)) 24px max(32px,env(safe-area-inset-bottom));
+  display:grid;align-content:center;justify-content:center;grid-template-columns:minmax(0,34rem);gap:14px;
+  background:#141519;color:#e9e6e1;font:16px/1.55 system-ui,sans-serif}
+body:has(.recovery){margin:0}
+.recovery h1{margin:0;font-size:1.45rem;line-height:1.25}
+.recovery h1:focus{outline:none!important}
+.recovery p{margin:0}
+.recovery code{display:block;margin-top:8px;overflow-wrap:anywhere;font-size:.85rem}
+.recovery summary{min-height:44px;display:list-item;align-content:center}
+.recoveryActions{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.recoveryActions button{min-height:48px;padding:10px 18px;border:1px solid #8d8a94;border-radius:10px;background:none;color:inherit;font:inherit}
+.recoveryActions .primary{background:#e0b36a;border-color:#e0b36a;color:#17151a}
+.recovery :focus-visible{outline:2px solid #fff;outline-offset:3px}

@@ -1,0 +1,7 @@
+.storageNotice{position:fixed;z-index:1000;inset-inline:12px;top:max(12px,env(safe-area-inset-top));margin-inline:auto;max-width:36rem;padding:16px;
+  display:grid;gap:8px;border:1px solid #e0b36a;border-radius:12px;background:#1d1e24;color:#e9e6e1;box-shadow:0 8px 32px #000a}
+.storageNotice p{margin:0}
+.storageNotice>div{display:flex;flex-wrap:wrap;gap:8px}
+.storageNotice button{min-height:44px;padding:10px 14px}
+.storageNotice .outline{color:inherit}
+.storageNotice .primary{color:#17151a}
