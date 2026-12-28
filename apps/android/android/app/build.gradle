@@ -7,6 +7,9 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// The version of the project, so that the app info of Android tells which one is installed.
+def projectVersion = new groovy.json.JsonSlurper().parse(file('../../../../package.json')).version
+
 android {
     namespace = "dev.obsidiantavern.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -14,7 +17,7 @@ android {
         applicationId "dev.obsidiantavern.app"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName projectVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

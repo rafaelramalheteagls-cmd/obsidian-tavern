@@ -72,7 +72,7 @@ test('shows complete and blocked compilations, dispatches the exact reviewed fix
     expect(refused).toBe(409)
     expect(app.view(first).history).toEqual([])
     await button('Send').click()
-    await expect(page.getByText('A synthetic ferry reply.',{exact:true})).toBeVisible()
+    await expect(page.getByRole('main').getByText('A synthetic ferry reply.',{exact:true})).toBeVisible()
     expect(calls.map(item=>item.content)).toEqual([reviewed.messages])
     expect(Object.values(repo.read().attempts)[0]?.compilation?.planDigest).toBe(reviewed.digest)
 
