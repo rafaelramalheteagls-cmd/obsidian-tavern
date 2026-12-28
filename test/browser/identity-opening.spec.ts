@@ -62,7 +62,7 @@ for(const bound of [false,true])for(const alternate of [false,true])test(
       expect(inspection.messages).toContainEqual(opening)
       await button('Close').click()
       await button('Send').click()
-      await expect(page.getByText('A synthetic ferry reply.',{exact:false})).toBeVisible()
+      await expect(page.getByRole('main').getByText('A synthetic ferry reply.',{exact:false})).toBeVisible()
       await expect.poll(()=>app.view(branch).history.length).toBe(2)
       expect(calls).toHaveLength(1)
       expect(calls[0]!.content).toContainEqual(opening)

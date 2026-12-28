@@ -266,7 +266,7 @@ test('OBS-002.1 Application Shell: Tavern standard, Studio switch, continuity, d
 
     liveStream.end(frame('and guides the ferry across.\n\n' + fullNexus + '\n\n' + closing) + end)
     await expect(button('Stop')).toHaveCount(0)
-    await expect(page.getByText('Mira lights the brass lamp and guides the ferry across.')).toBeVisible()
+    await expect(page.getByRole('main').getByText('Mira lights the brass lamp and guides the ferry across.')).toBeVisible()
 
     // Focus mode keeps ShellSwitch usable while hiding tool strip & drawers.
     await button('Focus mode').click()
