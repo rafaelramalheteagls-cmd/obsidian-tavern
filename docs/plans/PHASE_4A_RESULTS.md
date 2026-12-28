@@ -35,7 +35,7 @@ Modes: normal, regenerate, alternative, continue and impersonate were tried on b
 ## What it shows about the stories
 
 - All facts were in every request: half of these times (3,068 of 6,016) in the list, and otherwise through summaries or old passages.
-- In 21 of 40 moments where somebody is asked about a secret, it is in the request although nothing records that this person knows it. The list says who knows a fact. A summary does not.
+- In 21 of 40 moments where somebody is asked about a secret, it is in the request although nothing records that this person knows it. The list says who knows a fact. A summary does not. This counts only what the memory recorded. Against the answer key it is [every time](PHASE_4B_FEASIBILITY.md).
 - An average request had 3,865 tokens: messages 71%, summaries 17%, facts 8%, old passages 3%. Trackers, inside the messages, take 6%.
 
 ## Limits

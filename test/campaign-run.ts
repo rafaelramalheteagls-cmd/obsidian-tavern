@@ -23,7 +23,9 @@ export type MemoryRequest={kind:'passage'|'review'|'chapter';messages:readonly M
   answer?:Answer
   /** What the records say afterwards: the facts as first saved, and as the review left them. */
   stored?:StoryFact[];reviewed?:StoryFact[];summary?:string}
-export type Prompt={line:'main'|'branch';turn:number;messages:readonly Message[];facts:StoryFact[];summaries:string[];covered:number}
+export type Prompt={line:'main'|'branch';turn:number;messages:readonly Message[];facts:StoryFact[];summaries:string[]
+  /** How many messages each summary stands for. */
+  spans:number[];covered:number}
 export type Trace={campaign:Campaign;requests:MemoryRequest[];prompts:Prompt[]
   /** Facts at the end of each line, and those of the main line once more after the branch went on. */
   end:{main:StoryFact[];branch:StoryFact[];again:StoryFact[]}
@@ -53,7 +55,7 @@ export async function playCampaign(root:string,campaign:Campaign,answer:(request
   const respond=async(messages:Message[]):Promise<Answer>=>{
     const kind=kindOf(messages),{state,story,sent,summaries}=seen(),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
     if(!kind){
-      trace.prompts.push({line:now.line,turn:now.turn,messages,facts:factsAt(state,story,sent),summaries:summaries.map(row=>row.text),covered})
+      trace.prompts.push({line:now.line,turn:now.turn,messages,facts:factsAt(state,story,sent),summaries:summaries.map(row=>row.text),spans:summaries.map(row=>row.sources.length),covered})
       return {text:now.reply}
     }
     const last=trace.requests.at(-1),content=messages.at(-1)!.content

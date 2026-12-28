@@ -3,12 +3,14 @@ import {mkdirSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {expect,test} from 'vitest'
+import {expect,test,vi} from 'vitest'
 import {workspaceDefaults,type ContextExposureReport} from '../packages/contracts/src/index.ts'
 import type {Mode,Repository} from '../packages/core/src/index.ts'
 import {MemoryRepository,SqliteRepository} from '../packages/database/src/index.ts'
 import {SqlRepository} from '../packages/database/src/repository.ts'
 import {wasmDatabase,type WasmDb} from '../apps/android/src/worker/wasm-sql.ts'
+import {exposeFacts} from '../packages/memory-engine/src/index.ts'
+import {WorldShadow} from '../apps/server/src/world-shadow.ts'
 import {DesktopDocuments} from '../apps/server/src/desktop-documents.ts'
 import {at,worldHost} from './fixtures/world-host.ts'
 
@@ -159,4 +161,54 @@ test('looking changes no request and stores nothing, and its failure costs no re
     await chat.host.close()
   }
   expect(seen[1]).toEqual(seen[0])
+})
+test('a fact of one branch, or of another chat, is in no other report',async()=>{
+  const repo=new MemoryRepository(),chat=await open(repo)
+  await story(chat)
+  const {history}=await chat.view(),branch=await chat.act('fork',history[1]!.id)
+  await chat.say(at('Cellar')+'\nHelena digs up a coin.','normal',branch)
+  await chat.remember('NEW | secret | coin | Helena found a coin. | Helena | 2',branch,'Helena dug.')
+  await chat.say(at('Cellar')+'\nHelena digs on.','normal',branch)
+  await chat.say(at('Cellar')+'\nHelena rests.','normal',branch)
+  await chat.say(at('Quay'))
+  const [main,other]=[await chat.ready(),await chat.ready('normal',branch)],titles=(report:Ready)=>report.knowledge.facts.map(row=>row.title).sort()
+  expect([titles(main),titles(other)]).toEqual([['lantern','storm','tide'],['coin','lantern','storm','tide']])
+  expect(reached(other,'coin')).not.toEqual([])
+  expect(JSON.stringify(main)).not.toContain('coin')
+  const more=await chat.app.createSession('owner',{key:'second',title:'Second',characterRevision:repo.read().sessionConfigurations[(await chat.view()).session!.configuration.id]!.group![0]!.revision,presetFree:true})
+  expect(titles(await chat.ready('normal',more))).toEqual([])
+  await chat.host.close()
+})
+test('what the app cannot trace is called unknown, and goes to whoever answers',async()=>{
+  const repo=new MemoryRepository(),chat=await worldHost(repo,new DesktopDocuments(root()),true,{Ana:{description:'Ana hides anacard.'},Rui:{description:'Rui hides ruicard.'}})
+  const session=(await chat.view()).session!.id,now=async()=>({session,expectedConfiguration:(await chat.view()).session!.configuration.id})
+  await chat.say(at('Quay','Ana, Helena',[['Ana','Helena',70,70,'0','0','trackerword']])+'\nAna waits.')
+  await chat.call('POST','/workspace/preferences',{...workspaceDefaults,contextExposure:true})
+  await chat.call('POST','/sessions/persona',{...await now(),persona:chat.persona})
+  await chat.call('POST','/sessions/author-note',{...await now(),note:{text:'Only Ana knows noteword.',depth:1,role:'system',enabled:true}})
+  await chat.call('POST','/sessions/manual-memory',{guard:(await chat.view()).guard,...await now(),text:'Only Ana knows memoryword.',enabled:true})
+  const {guard,session:view}=await chat.view(),group=repo.read().sessionConfigurations[view!.configuration.id]!.group!
+  const words=['anacard','ruicard','noteword','memoryword','A traveler.','trackerword'],told:string[][]=[]
+  for(const {revision} of group){
+    const input=()=>({key:randomUUID(),mode:'normal',text:'Hello.',guard,configuration:view!.configuration.id,speaker:revision})
+    const text=JSON.stringify((await chat.call('POST','/inspect/preview',input())).messages),report=await chat.call<Ready>('POST','/inspect/exposure',input())
+    told.push(words.filter(word=>text.includes(word)))
+    const origins=Object.fromEntries(report.components.map(row=>[row.kind,row.origin]))
+    expect(origins).toMatchObject({character:'unknown',persona:'unknown',note:'unknown','manual-memory':'unknown',preset:'unknown',history:'exact',trackers:'exact'})
+    expect(report.sent).toEqual({})
+  }
+  // Ana, then Rui. Only the cards tell them apart.
+  expect(told).toEqual([['anacard','noteword','memoryword','A traveler.','trackerword'],['ruicard','noteword','memoryword','A traveler.','trackerword']])
+  await chat.host.close()
+})
+test('a message that a prompt rule changed is only a probable origin, and a chat that moved on gives no report',async()=>{
+  const chat=await open(undefined,false)
+  await story(chat)
+  const {story:id,history}=chat.app.view(chat.branch),state=chat.app.story(chat.branch),lantern=chat.app.facts(chat.branch).find(row=>row.title==='lantern')!.id,source=history[1]!.id
+  const by=(message:object)=>exposeFacts(state,id,history,{messages:[{id:source,at:3,...message}],summaries:[],facts:[],passages:[]}).facts[lantern]
+  expect(by({})).toEqual([{by:'message',certainty:'exact',place:2,at:3}])
+  expect(by({changed:true})).toEqual([{by:'message',certainty:'probable',place:2,at:3}])
+  const live=vi.spyOn(WorldShadow.prototype,'live').mockReturnValue(false)
+  try{expect(await chat.ask()).toEqual({status:'stale'})}finally{live.mockRestore()}
+  await chat.host.close()
 })
