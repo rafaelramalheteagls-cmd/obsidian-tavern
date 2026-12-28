@@ -256,7 +256,7 @@ export class MemoryWriter{
       let reviewed=visible
       if(summary&&visible.length>1){
         search.left--
-        reviewed=await this.reviewed(branch,search.owner,connection,sources.at(-1)!,summary.text,visible,signal).catch(error=>{
+        reviewed=await this.reviewed(branch,search.owner,connection,sources.at(-1)!,summary.text,shown,visible,signal).catch(error=>{
           // The list stays as it was, as after a new summary.
           if(!signal.aborted&&error instanceof Error&&unusable.has(error.message))return visible
           throw error
@@ -496,19 +496,19 @@ export class MemoryWriter{
     // Written without the hidden facts, a new one may be about the same matter. Showing them again must not list it twice.
     return read.facts?{...read,facts:sameFacts(facts.all,read.facts,facts.hidden)}:read
   }
-  private async reviewed(branch:string,owner:string,connection:Connected,last:string,summary:string,facts:StoryFact[],signal:AbortSignal){
+  private async reviewed(branch:string,owner:string,connection:Connected,last:string,summary:string,before:readonly StoryFact[],facts:StoryFact[],signal:AbortSignal){
     const {sent:history}=this.app.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1])),position=(source:string)=>places.get(source)??0
     const known=selectFacts(facts,summary,rows=>connection.counter.output(rows)<=requestSpace(connection)/3,20_000)
     const {text,finish}=await this.reply(owner,connection,reviewRequest(known,summary,position,connection.systemRole),signal)
     ensure(finish==='stop','unusable-review')
-    return readReview(text,{known,all:facts,summary,last,position})
+    return readReview(text,{known,all:facts,before,summary,last,position})
   }
   /** Looks for facts that the new summary proves wrong. Without a usable answer the list stays as it is. */
   private async review(branch:string,owner:string,connection:Connected,saved:string,job:Job,summary:string,facts:StoryFact[],signal:AbortSignal){
     if(facts.length<2)return
     let status='saved'
     try{
-      const reviewed=await this.reviewed(branch,owner,connection,job.sources.at(-1)!,summary,facts,signal),changes=changedFacts(job.facts!.all,reviewed)
+      const reviewed=await this.reviewed(branch,owner,connection,job.sources.at(-1)!,summary,job.facts!.all,facts,signal),changes=changedFacts(job.facts!.all,reviewed)
       if(changedFacts(facts,reviewed).length)status=this.app.correctFacts(branch,saved,{id:randomUUID(),changes})
     }catch(error){
       signal.throwIfAborted()

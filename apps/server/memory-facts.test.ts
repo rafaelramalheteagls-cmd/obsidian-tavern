@@ -224,6 +224,25 @@ test('a repeated title does not push the text into who knows it',()=>{
   expect(review('copper key | all | threw the copper key')).toEqual(key)
 })
 
+test('a review takes away a name that the newest passage added by mistake, and nobody else',()=>{
+  const text='Irene and Celia plan to marry.',plan=(knows:StoryFact['knows'],said=text)=>fact('plan','wedding plan',said,{kind:'secret',knows})
+  const review=(now:StoryFact,before:StoryFact[]|undefined,row:string)=>
+    readReview('CHANGE | F1 | '+row+' | Rita overheard everything',{known:[now],all:[now],...(before?{before}:{}),summary:'Rita overheard everything.',last:'m9',position:()=>1})[0]!.knows
+  const listed=plan(['Irene','Celia','Rita','Duarte (through Rita)'])
+  // New in this passage, or known before it by fewer people.
+  expect(review(listed,[],text+' | Irene, Celia, Rita')).toEqual(['Irene','Celia','Rita'])
+  expect(review(listed,[plan(['Irene','Celia'])],text+' | Irene, Celia, Rita')).toEqual(['Irene','Celia','Rita'])
+  // Whoever knew it before the passage still does, also when the review leaves them out.
+  expect(review(listed,[plan(['Irene','Celia'])],text+' | Rita')).toEqual(['Irene','Celia','Rita'])
+  expect(review(listed,[listed],text+' | Irene, Celia, Rita')).toEqual(listed.knows)
+  expect(review(listed,undefined,text+' | Irene, Celia, Rita')).toEqual(listed.knows)
+  expect([...review(listed,[plan('*')],text+' | Irene')].sort()).toEqual([...listed.knows].sort())
+  // A line that brings somebody new may just leave out the others.
+  expect(review(plan(['Irene','Celia']),[],text+' | Rita')).toEqual(['Irene','Celia','Rita'])
+  // Without a readable list nobody goes.
+  expect(review(listed,[],text+' | none')).toEqual(listed.knows)
+})
+
 test('requests stay within the limits of a message and put related facts first',()=>{
   const facts=Array.from({length:200},(_,index)=>fact('f'+index,'thing number '+index,'Somebody left it there. '.repeat(8)))
   facts[3]=fact('f3','copper key','Mira has the copper key.')
@@ -329,6 +348,20 @@ test('a failed review or an unreadable list costs neither the summary nor the fa
     await expect.poll(async()=>[(await h.status()).covered,(await h.status()).state],{timeout:15000}).toEqual([offer!.messages,'idle'])
     expect(h.reviews).toHaveLength(1)
     expect(h.facts().map(row=>row.title)).toEqual(['copper key','old friends'])
+  }finally{await h.close()}
+},40000)
+
+test('a saved memory loses only the name that its own passage listed by mistake',async()=>{
+  const h=await setup()
+  try{
+    h.answers.summary=(res,at)=>h.say(res,'SUMMARY:\nPart '+at+'. Mira moved the key.'+(at===1?'\n\nFACTS:\nNEW | object | copper key | Mira has the copper key. | Mira, Lia, Ari | 1\nNEW | bond | old friends | Mira and Ari are friends. | all | 2':''))
+    h.answers.review=res=>h.say(res,'CHANGE | F1 | Mira has the copper key. | Mira, Lia | Mira moved the key')
+    await h.send()
+    const {offer}=await h.status()
+    await h.toggle(true)
+    await expect.poll(async()=>[(await h.status()).covered,(await h.status()).state],{timeout:15000}).toEqual([offer!.messages,'idle'])
+    expect(h.reviews).toHaveLength(1)
+    expect(h.facts().find(row=>row.title==='copper key')!.knows).toEqual(['Mira','Lia'])
   }finally{await h.close()}
 },40000)
 
