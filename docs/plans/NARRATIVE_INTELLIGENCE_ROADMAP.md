@@ -110,6 +110,43 @@ Implemented in `memory-engine` (`knowledge.ts`), `apps/server/src/world-shadow.t
 - **Done when:** precision targets are met, summaries and facts are no worse than before, and backups pass in both directions with 0.1.12.
 - **Stop if:** summaries get worse. Then use a separate request that the owner starts.
 
+#### First step of phase 3 (2026-12-27): who knows a fact
+
+No new kind of record and no real provider call. It changes the instructions of the memory request and how its answer is read, for chats with automatic memory on.
+
+| Error of phase 2 | Change |
+| --- | --- |
+| Somebody who heard it is left out | The request points to the `Present` line that replies with trackers already carry |
+| A later discovery is not added | The request asks for it by name. While the text of a fact stays the same, nobody who knew it is dropped |
+| A new detail keeps the names of the old secret | The request asks for a fact of its own. Such a line no longer overwrites the shared secret when only some of its people know the detail |
+| A secret is repeated inside a public fact | The request asks to leave it out and list it apart |
+| Group names | The request asks for each person by name |
+
+- **Tested first with written answers only.** They prove how an answer is read.
+- **Cost:** the instructions are about 570 characters longer in each summary request and 110 in each review.
+- **Also fixed:** with many short messages and a model without a system role, the request could pass the limit of 32,000 characters for one message.
+- **Weak points:** a wrong name stays while the text of the fact is unchanged, unless the owner corrects it. A model that repeats a known secret under a longer title and with fewer names now makes a second fact.
+- **Next:** see the comparison below, then decide on version 4 records (decision 6).
+
+#### Old and new instructions with a real model (2026-12-27)
+
+The owner approved up to 40 requests with invented stories. All 40 were sent, through the app on the phone to `glm-5.3-flash`: 32 passages, 6 reviews and 2 failed answers, both with the old instructions (one ran into the length limit, one had reasoning only) and repeated. Two stories, each in English and Portuguese, two passages of 8 messages, two runs per version. The lists and summaries were read without knowing the version.
+
+| Measure | Old | New |
+| --- | --- | --- |
+| Secrets after passage 1 with the right names | 23 of 24 | 24 of 24 |
+| Secrets after passage 2 with the right names | 31 of 32 | 31 of 32 |
+| What went wrong | One run left out the silent witness, in both passages | One secret was written correctly, and our reader dropped the line |
+| Secrets known to everybody, or group names in the lists | 0 | 0 |
+| Main points kept by the summaries | 152 of 152 | 152 of 152 |
+
+- **Conclusion:** no proven difference. The errors of the long story hardly appeared in these short, clear passages, so this test cannot show whether the new instructions prevent them. It shows no harm to the summaries: small mistakes, such as a sentence given to the wrong person, appeared with both.
+- **Found in the reader, which treats both versions alike:** a `NEW` line without its message number is dropped (one answer in 32, with the new instructions). A fact with an amount in its title ("debt of 800 florins") is not updated when the amount changes: a second fact is added and the outdated one stays (4 of 16 final lists, 2 per version).
+- **Limits:** one model, short passages, and only 3 reviews per version.
+- **Both fixed the same day.** Read again with the fix, the 32 stored answers differ only in those 5 cases: the 4 outdated facts are gone and the dropped lines are kept. The old title stays on a fact whose amount changed. The request now also asks for titles without amounts, which was not tried with a real model.
+- **On the phone (2026-12-27):** in a separate test app, with stored answers of the comparison given back in place of the provider, the dropped secret and the changed debt were saved correctly and reached the next reply. The owner's app was then updated, with the chats identical before and after. No provider was contacted.
+- **Next:** longer passages, before spending more requests on wording.
+
 ### Phase 4: First prompt use
 
 - **Step A, no change in behavior:** move the choice of memory from `planner.ts` to `prompt-engine`, with identical prompts as proof.
@@ -211,7 +248,7 @@ Targets are starting points, not measurements. Phase 1 replaces them with a base
 | 4 | Retire the old Shadow pilot and catalog once covered | Yes, separately | After phase 1 |
 | 5 | Empty "who knows it" means *not stated* | **Approved 2026-12-27** | Phase 2 |
 | 6 | Version 4 records in schema 6 | Yes | Phase 3 |
-| 7 | Test calls to a real provider, with a limit you set | Decide then | Phases 3 and 4 |
+| 7 | Test calls to a real provider, with a limit you set | 40 requests approved and used 2026-12-27. More need a new yes | Phases 3 and 4 |
 | 8 | Group chats as the first use in prompts, including T02 | Yes, opt-in | Phase 4 |
 | 9 | Leaving out secrets nobody in the scene knows | Experiment only | Phase 4 |
 
