@@ -1,6 +1,6 @@
 # Phase 3: long campaigns
 
-**Status (2026-12-28): protocol ready, no real request sent. Each part of the run needs the owner's yes.**
+**Status (2026-12-28): pilot done, 33 requests. It misses one rule, by a mistake of the engine. The other parts wait. Each needs the owner's yes.**
 
 The question: in a long story, does the memory keep who knows what, and when it does not, where does the mistake begin? The instructions are the present ones, which [the last comparison](PHASE_3_EVERYBODY_COMPARISON.md) kept. Nothing in the app, its prompts or the Obsidian preset changes for this.
 
@@ -75,6 +75,39 @@ A refused key, quota or rate limit; 3 failures in a row; an answer of more than 
 ## After the answers
 
 The facts and chapters are read by hand. Only the words that find a matter (`about`, `now`) may be corrected, with a note here and for every answer at once. Who knows what may not change. Names in summaries are matched by nearness, so each one that seems lost is read.
+
+## Pilot, 2026-12-28
+
+33 requests, no failure, 72,426 tokens, about half of what was expected per request. The [answers](../../test/fixtures/campaign-answers.json) are stored and can be scored again for free.
+
+| | Lodge, English | Ship, Portuguese | Rule |
+| --- | --- | --- | --- |
+| Precision of the people | 95.3% | 100% | 95% |
+| Coverage of the people | 94.4% | 100% | 90% |
+| Private matters open to everybody | 0 of 43 | 0 of 36 | 0 |
+| Matters as they are now | 58 of 61 | 45 of 50 | 90% |
+| Outdated, or untrue | 0 | 0 | 5%, 0 |
+| Told in the summaries | 21 of 21 | 20 of 20 | 90% |
+| Kept in chapters: matters, names | 23 of 23, 43 of 43 | 15 of 15, 26 of 26 | 90% |
+| Known and in the prompt | 6 of 6 | 6 of 6 | 95% |
+| Mistakes of the engine, stages 1 to 4 | **1** | 0 | **0** |
+
+One run of two stories proves nothing yet, and 95.3% is close to the limit.
+
+**The mistake of the engine.** Rita told Duarte one secret and saw another. The model listed him for both: "Duarte (via Rita's unseen witnessing)". Its review corrected this with a good proof, but the app put him back. It does not let anybody forget a fact whose text stays the same (`stillKnown`), so a review can never take away a name listed by mistake. From then on the memory says that Duarte knows a secret nobody told him, and a later answer repeated it as a plain name.
+
+**The language, which no rule measures.** The Portuguese story got its whole memory in English: all 6 passages and both chapters. Only the titles of the facts are Portuguese. In the last comparison 2 of 16 Portuguese answers did the same. Here the first answer was in English, and each later request carried that memory along, so the others may have followed it. That is one story and a guess about the cause. The facts for a reply are chosen by words they share with the newest message, so this could hurt Portuguese stories whose memory no longer fits the prompt. In this one everything fitted.
+
+**Smaller mistakes of the model:** Tobias is not listed as knowing his own forged seal; a debt agreed before everybody names only four people; Bento's death and the ship's course are in the summaries but not in the facts.
+
+**Corrected in the measure after reading**, for every answer at once. Nobody was added to or taken from the key.
+
+- `about` of the lovers no longer finds a promise about Otto's sight, and `about` of the course needs somebody to sail there, not only the name of the port.
+- `now` of the rebuilt bridge no longer accepts "until it is rebuilt", and `now` of the escort accepts "called back".
+- A name with a remark in brackets counts as that person, because the prompt says so. This made the result worse, not better.
+- A chapter answers only for what happened before its end, and a line without its message number is read whole.
+
+**Next:** let a review take away a name that the same passage added, which needs no request, and then repeat the first story. The language needs a second look in the rest of the first run before any words are changed.
 
 ## Limits
 

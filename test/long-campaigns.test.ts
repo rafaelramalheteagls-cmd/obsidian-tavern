@@ -47,6 +47,12 @@ test('rumors and lies count only when they are told as true',()=>{
     expect(counts(reported),id).toBe(false)
   }
 })
+test('words that only look like a matter do not count',()=>{
+  const pass=longCampaigns[0]!,rebuilt=pass.turns.filter(turn=>turn.sets?.bridge).at(-1)!.sets!.bridge!.now
+  expect(rebuilt.test(fold('Nobody can cross until it is rebuilt.'))).toBe(false)
+  expect(rebuilt.test(fold('The bridge is rebuilt and can be crossed from tomorrow.'))).toBe(true)
+  expect(pass.about.bond!.test(fold('Celia made Otto a promise, and Irene overheard it.'))).toBe(false)
+})
 test('careful answers pass, and every stage of the memory is reached',()=>{
   const report=examine(careful)
   expect(report.findings.filter(row=>row.cause==='engine'||row.stage!=='extraction')).toEqual([])
@@ -86,6 +92,8 @@ test('a mistake that first appears after the answer belongs to the engine',()=>{
   expect(origins([wrong,right,right,right,right],key,campaign,new Set())).toEqual({found:[],repaired:['exposed sight: Rita']})
   // One that was there before is not counted again.
   expect(origins([wrong,wrong,wrong,wrong,wrong],key,campaign,new Set(['exposed sight: Rita'])).found).toEqual([])
+  // The prompt still says that Rita knows, whatever stands beside her name.
+  expect(of(right,right,right,right,[fact(['Celia','Otto','Rita (from the stairs)'])])).toEqual([{fault:'exposed sight: Rita',stage:'update',cause:'engine'}])
   // A remark beside a name is no person. The answer meant Irene, whatever the app makes of it.
   expect(literal('NEW | secret | sight of Otto | Otto is going blind. | Celia, Otto, Irene (overheard) | 2',[],[],'m2',campaign.cast)[0]!.knows).toEqual(['Irene','Celia','Otto'])
 })
