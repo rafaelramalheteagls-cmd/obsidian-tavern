@@ -85,14 +85,15 @@ export async function playCampaign(root:string,campaign:Campaign,answer:(request
     const profile={...defaults(randomUUID()),name:'Campaign',auth:'keyless' as const,base:'https://synthetic.example/v1',model:'synthetic',contextLimit:context,maxOutput:output}
     await api('connections',profile);await api('connections/select',profile.id)
     await api('sessions/automatic-memory',{session:app.view(main).story,branch:main,expectedConfiguration:app.view(main).configuration!.id,enabled:true})
+    const access=await read<{version:number;profileId:string}>('access')
     const play=async(turns:Campaign['turns'],start:number)=>{
       for(const [index,turn] of turns.entries()){
         if(index<start)continue
         now={...now,turn:index,reply:replyText(campaign,turn)}
-        const access=await read<{version:number;profileId:string}>('access'),view=app.view(now.branch),first=trace.requests.length
+        const view=app.view(now.branch),first=trace.requests.length
         const {text}=await api('live/direct',{version:access.version,profileId:access.profileId,command:{key:randomUUID(),guard:view.guard,mode:'normal',text:turn.user,configuration:view.configuration!.id}})
         if(!text.includes('"accepted"'))throw missing??Error('turn '+index+': '+text.slice(-300))
-        for(let status;;await new Promise(done=>setTimeout(done,5))){
+        for(let status;;await new Promise(done=>setTimeout(done,25))){
           status=await read<AutomaticMemoryStatus>('sessions/automatic-memory/'+now.branch)
           if(status.state==='writing')continue
           if(status.state==='failed')trace.failed=true
