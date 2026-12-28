@@ -65,8 +65,13 @@ export class WorldShadow{
         maybe:person.maybe.filter(item=>!people.some(other=>other.knows.some(row=>row.fact===item.fact)&&similarNames(other.name,person.name))),
         similar:names.filter(name=>name!==person.name&&similarNames(name,person.name))}))}
   }
+  /** Who knows what in a branch now, for the other views of the Inspector. */
+  async knownIn(branch:string){
+    const state=this.app.story(branch),own=await this.world(state,branch,undefined)
+    return {state,view:own.view,hidden:own.hidden,people:own.world.people.map(person=>person.name),knowledge:this.knowledge(state,own)}
+  }
   /** Whether a branch is still where it was read. Asks for one row where the database can. */
-  private live(guard:Guard){
+  live(guard:Guard){
     const now=this.repo.readMemoryHead?this.repo.readMemoryHead(guard.branch)?.guard:this.repo.read().branches[guard.branch]
     return !!now&&matches(now,guard)
   }

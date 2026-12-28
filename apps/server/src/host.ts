@@ -38,6 +38,7 @@ import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspec
 import {ShadowMemory} from './memory-shadow.ts'
 import {MemoryCatalog} from './memory-catalog.ts'
 import {WorldShadow} from './world-shadow.ts'
+import {ContextExposure} from './context-exposure.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 import {activeNote} from './author-note.ts'
 import {chatView} from './chat-view.ts'
@@ -133,6 +134,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   const permissions=new DisplayPermissions(documents)
   const app = new Narrative(repo, Date.now,false,autoRepair,permissions)
   const world=new WorldShadow(app,repo,()=>workspace?.worldShadow===true)
+  const exposure=new ContextExposure(repo,world,()=>workspace?.contextExposure===true)
   const models=dataRoot&&documents?new ModelLibrary(documents,app):undefined
   const chronicles=new ChronicleService(app,id=>!!assets?.has(id),id=>!!profiles?.catalog().profiles.some(p=>p.id===id))
   if(Object.values(initial.stories).some(story=>!initial.sessions[story.id]))
@@ -177,6 +179,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(next.memoryShadow===undefined&&workspace?.memoryShadow!==undefined)next.memoryShadow=workspace.memoryShadow
       if(next.memoryCatalog===undefined&&workspace?.memoryCatalog!==undefined)next.memoryCatalog=workspace.memoryCatalog
       if(next.worldShadow===undefined&&workspace?.worldShadow!==undefined)next.worldShadow=workspace.worldShadow
+      if(next.contextExposure===undefined&&workspace?.contextExposure!==undefined)next.contextExposure=workspace.contextExposure
       if(next.translateTo===undefined&&workspace?.translateTo!==undefined)next.translateTo=workspace.translateTo
       if(next.quickReplies===undefined&&workspace?.quickReplies)next.quickReplies=workspace.quickReplies
       if(next.writingBar===undefined&&workspace?.writingBar!==undefined)next.writingBar=workspace.writingBar
@@ -535,6 +538,15 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     await primeGeneration(regexSandbox,app,...input)
     const prepared=prepareGeneration(app,...input)
     return inspectArtifact(prepared.inspection,prepared.context,prepared.settings,target,'op-'+command.key)
+  })
+  /** A reading of its own: it prepares the request once more and sends, stores and changes nothing. */
+  routes.post('/inspect/exposure',async req=>{
+    const command=start.parse(req.body)
+    if(!exposure.on())return {status:'disabled'}
+    const {target,settings}=inspectionSettings()
+    const input=[req.session().owner,command,settings,target.connection?.id] as const
+    await primeGeneration(regexSandbox,app,...input)
+    return exposure.inspect(command.guard,prepareGeneration(app,...input),target)
   })
   routes.post('/inspect/activation',async req=>{
     const {target,settings}=inspectionSettings()

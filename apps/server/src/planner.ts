@@ -3,7 +3,7 @@ import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,t
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
 import {factsForReply,findPassages} from '@tavern/memory-engine'
-import { automaticMemoryId,factsId,passagesId,orchestrate,uncovered,type AutomaticMemoryInput,allocateBudget,guidanceId,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import { automaticMemoryId,factsId,passagesId,orchestrate,uncovered,type AutomaticMemoryInput,type MemoryOrigin,allocateBudget,guidanceId,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectGuidance,projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
@@ -22,7 +22,9 @@ export function promptSpace(plan:PromptPlan){
     history:ledger?ledger.costs.history:turns.reduce((sum,row)=>sum+(row.position===null?0:row.cost),0)}
 }
 
-export function plan(context:Context, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings):PromptPlan {
+export const plan=(...input:Parameters<typeof planWithOrigin>):PromptPlan=>planWithOrigin(...input).plan
+/** The same plan, and beside it where its memory comes from. The origin is no part of the plan, so it changes neither the request nor its digest. */
+export function planWithOrigin(context:Context, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings):{plan:PromptPlan;origin:MemoryOrigin} {
   settings=settings?.resolve?.(context)??settings
   const config=settings?.budgetConfig
   const limit=Math.min((settings?.contextLimit??contextLimit)-(settings?.output??output)-(settings?.margin??128)-(config?.reasoning??0),
