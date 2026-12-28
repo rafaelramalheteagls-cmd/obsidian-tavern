@@ -127,6 +127,45 @@ test('a fact that does not say who knows it is not known by everybody',()=>{
   expect(read('NEW | object | copper key | Mira has it. | '+Array.from({length:21},(_,index)=>'Person '+index).join(', ')+' | 1')!.facts![0]!.knows).toEqual(['?'])
 })
 
+test('nobody forgets a fact whose text stays the same',()=>{
+  const secret=fact('a','fatal secret','Mira will die.',{kind:'secret',knows:['Mira','Ari']})
+  const knows=(who:string,text='Mira will die.',old=secret)=>read('CHANGE | F1 | fatal secret | '+text+' | '+who+' | 2',[old])!.facts![0]!.knows
+  expect(knows('Lia')).toEqual(['Mira','Ari','Lia'])
+  expect(knows('ari, Lia')).toEqual(['Mira','Ari','Lia'])
+  expect(knows('all')).toBe('*')
+  // Older records say everybody also where nobody said who knows it.
+  expect(knows('Mira',undefined,{...secret,knows:'*'})).toEqual(['Mira'])
+  expect(knows('Mira',undefined,{...secret,knows:['?']})).toEqual(['Mira'])
+  // Somebody who was away does not know what is new.
+  expect(knows('Mira, Lia','Mira will die at dawn.')).toEqual(['Mira','Lia'])
+  // A record holds 20 names. The latest list counts when both do not fit.
+  const many=Array.from({length:20},(_,index)=>'Person '+index)
+  expect(knows('Lia',undefined,{...secret,knows:many})).toEqual(['Lia'])
+  const review=readReview('CHANGE | F1 | Mira will die. | Lia | Lia heard that Mira will die',{known:[secret],all:[secret],summary:'Lia heard that Mira will die.',last:'m9',position:()=>1})
+  expect(review[0]).toMatchObject({knows:['Mira','Ari','Lia'],source:'m9'})
+})
+
+test('a new detail that fewer people know does not replace the secret they share',()=>{
+  const shared=fact('a','hidden door','There is a hidden door in the cellar.',{kind:'secret',knows:['Mira','Ari']})
+  const add=(title:string,who:string,kind='secret',old=shared)=>read('NEW | '+kind+' | '+title+' | The hidden door leads to the vault. | '+who+' | 2',[old])!.facts!
+  expect(add('hidden door exit','Mira')).toEqual([shared,expect.objectContaining({id:'n1',title:'hidden door exit',knows:['Mira']})])
+  expect(add('hidden door exit','Mira','secret',{...shared,knows:'*'})).toHaveLength(2)
+  // The same matter written as a new one stays one fact.
+  expect(add('hidden door','Mira')).toHaveLength(1)
+  expect(add('hidden door exit','Mira, Ari')).toHaveLength(1)
+  expect(add('hidden door exit','Mira, Lia')).toHaveLength(1)
+  expect(add('hidden door exit','')).toHaveLength(1)
+  expect(add('hidden door exit','Mira','object',{...shared,kind:'object'})).toHaveLength(1)
+})
+
+test('the request says how to record who knows a fact',()=>{
+  const asked=factsRequest([{name:'Mira',text:'<obs_world>\nPresent: Mira; Ari\n</obs_world>\nMira whispers.'}],[],[],true)
+  // Where a reply lists who is there, the memory gets that list.
+  expect(asked[1]!.content).toContain('Present: Mira; Ari')
+  expect(asked[0]!.content).toContain('"Present"')
+  expect(asked[0]!.content).toContain('never a group')
+})
+
 test('a repeated title does not push the text into who knows it',()=>{
   const key=fact('key','copper key','Mira has the key.',{knows:['Mira']}),moved='Ari threw the copper key into the lake.'
   const changed=(row:string)=>read('CHANGE | F1 | '+row,[key])!.facts![0]
@@ -150,8 +189,10 @@ test('requests stay within the limits of a message and put related facts first',
   expect(known.at(-1)!.id).toBe('f199')
   expect(known.length).toBeLessThan(40)
   const passage=Array.from({length:80},()=>({name:'Mira',text:'x'.repeat(400)})),earlier=Array.from({length:8},()=>'m'.repeat(4000))
+  const short=Array.from({length:600},()=>({name:'Mira',text:'x'.repeat(60)}))
   for(const role of [true,false]){
-    expect(Math.max(...factsRequest(passage,earlier,known,role).map(row=>row.content.length))).toBeLessThan(32000)
+    for(const lines of [passage,short])for(const memory of [earlier,[]])
+      expect(Math.max(...factsRequest(lines,memory,known,role).map(row=>row.content.length))).toBeLessThan(32000)
     expect(Math.max(...reviewRequest(selectFacts(facts,story,()=>true,20000),'s'.repeat(8000),()=>1,role).map(row=>row.content.length))).toBeLessThan(32000)
   }
 })

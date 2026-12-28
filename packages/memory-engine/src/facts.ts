@@ -1,7 +1,7 @@
 import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,knowersStated,pathTo,unstatedKnowers,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
 import {joined,writtenNumbers} from './numbers.ts'
 import {fold,stems} from './passages.ts'
-import {contentUnits,parseSummary,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
+import {contentUnits,parseSummary,passageUnits,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
 
 const factsOf=(state:State,story:string)=>Object.values(state.memories)
   .filter((row):row is RangeFacts=>row.version===3&&row.kind==='facts'&&row.story===story)
@@ -183,13 +183,16 @@ const factsInstruction='You keep the memory of a long roleplay story. The user m
   'END | F-number | message number\n'+
   'NEW | kind | title | one complete sentence | who knows it | message number\n'+
   'Title: two to five words that name the matter and stay true when it changes, such as "silver ring" or "debt to Marta", never "ring stolen". Write it in the language of the passage.\n'+
-  'Who knows it: "all", or for a secret every name that knows it so far. Whoever was present when it was said or done knows it.\n'+
+  'Who knows it: "all" only when nobody would hide it. When it tells something kept from anybody, whatever its kind, write every person who knows it so far, each by name, never a group such as "the party". '+
+  'Whoever was there and could see or hear it knows it: check the "Present" line of the scene when there is one. Whoever was away, or was there but did not notice it, does not. '+
+  'A fact that "all" know must not tell a secret: leave the secret out of its sentence and give it a line of its own.\n'+
   'First go through the listed facts in order and write one line for every one of them: KEEP when it is still true as written, CHANGE when any part of it is no longer true '+
-  '(an object changed hands or place, a share or deadline changed, one more person learned a secret), END when it is over '+
+  '(an object changed hands or place, a share or deadline changed, somebody was told, read, overheard or found out a secret: add the name and keep the others), END when it is over '+
   '(a promise kept, a debt paid, a danger passed, a damage repaired, a prisoner freed, a secret everybody concerned knows).\n'+
   'What a character remembers, claims, guesses or jokes about does not change a fact: people forget, mistake and lie. When somebody tells a past event differently, KEEP the fact exactly as it is. '+
   'Only something that happens in the passage, or that the story itself shows to be true, changes it.\n'+
-  'CHANGE is only for the same matter: its sentence must still be about what the title names. Anything else is NEW, also when it is about the same person.\n'+
+  'CHANGE is only for the same matter: its sentence must still be about what the title names. Anything else is NEW, also when it is about the same person. '+
+  'So is a new detail of a secret that only some of those who know the secret learned: KEEP the secret and give the detail a title of its own.\n'+
   'Then add the NEW facts. Never write two facts about the same thing. If something changed more than once in the passage, give only how it ended. Each sentence must be understood alone, with names instead of pronouns.\n'+
   'Never list borrowed cups, meals, weather, jokes or what happened only once and has no effect. Say only what the passage says: never invent, guess or predict.\n\n'+
   'Keep the words SUMMARY, FACTS, KEEP, CHANGE, END, NEW and the kinds in English, never translated.'
@@ -205,6 +208,7 @@ const reviewInstruction='You check the list of facts of a long roleplay story ag
   'CHANGE | F-number | the whole sentence as it is now | known by | proof\n'+
   'END | F-number | proof\n'+
   'Proof: a few words copied exactly from the summary, or the F-number of the other fact.\n'+
+  'Known by: "all", or each person by name, never a group: who knew it and knows the change too, and who learned it.\n'+
   'Change only what the proof shows. A fact the summary does not mention is still true. If nothing is outdated, write only NONE.\n'+
   'Write in the language of the story, but keep CHANGE, END and NONE in English.'
 
@@ -248,9 +252,12 @@ export function factsForReply(rows:readonly FactRow[],scene:string,asked:string,
 }
 /** Asks for the summary of a passage and, in the same answer, for what it changed in the facts. */
 export function factsRequest(lines:readonly StoryLine[],earlier:readonly string[],facts:readonly StoryFact[],systemRole:boolean):Message[]{
-  const story='Passage:\n<passage>\n'+shortened(lines.map(({name,text},index)=>'['+(index+1)+'] '+name+': '+storyText(text))).join('\n\n')+'\n</passage>'
   const list=facts.length?'List of facts now:\n<facts>\n'+facts.map(listed).join('\n')+'\n</facts>\n\n':''
-  let known=earlier,left=contentUnits-(systemRole?0:2500)-story.length-list.length-60
+  // Without a system role the instruction shares the one message. Many short messages also add their separators.
+  const free=31_800-(systemRole?0:factsInstruction.length)-list.length
+  const story='Passage:\n<passage>\n'+shortened(lines.map(({name,text},index)=>'['+(index+1)+'] '+name+': '+storyText(text)),
+    Math.max(1000,Math.min(passageUnits,free-7*lines.length))).join('\n\n')+'\n</passage>'
+  let known=earlier,left=Math.min(contentUnits,free+list.length)-story.length-list.length-60
   for(let index=earlier.length;index--;){
     left-=earlier[index]!.length+2
     if(left<0){known=earlier.slice(index+1);break}
@@ -279,6 +286,19 @@ function knowers(value:string,before:StoryFact['knows']=[unstatedKnowers]):'*'|s
   if(/^(all|everyone|everybody|todos|todas|todo mundo)(?![\p{L}])/iu.test(text))return '*'
   const names=[...new Set(text.split(/\s*[,;]\s*|\s+(?:and|e|y|&)\s+/iu).map(name=>name.replace(/^(?:and|e|y)\s+/i,'').trim()).filter(name=>name&&name.length<=80))]
   return names.length&&names.length<=20?names:before
+}
+/** Who knows a fact now. Nobody forgets: while the text stays the same, those who knew it still do. */
+function stillKnown(old:StoryFact|undefined,text:string,knows:StoryFact['knows']):StoryFact['knows']{
+  if(!old||knows==='*'||old.knows==='*'||!knowersStated(old.knows)||!knowersStated(knows)||fold(old.text)!==fold(text))return knows
+  const names=new Map([...old.knows,...knows].reverse().map(name=>[fold(name),name])),all=[...names.values()].reverse()
+  return all.length<=20?all:knows
+}
+/** Whether a secret is known to only some of those who know `old`. It is then a detail of its own, which the others must not get. */
+function closer(kind:FactKind,knows:StoryFact['knows'],old:StoryFact){
+  if(kind!=='secret'||knows==='*'||!knowersStated(knows))return false
+  if(old.knows==='*')return true
+  const before=new Set(old.knows.map(fold))
+  return knows.length<before.size&&knows.every(name=>before.has(fold(name)))
 }
 /** Whether two titles name the same matter: 1 when one has every word of the other. */
 function likeness(a:string,b:string){
@@ -368,9 +388,9 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
     const number=Number(/\d+/.exec(row[5]!)?.[0]??0)
     // The titles show what the model mixed up: another matter written over a fact, or a known matter written as a new one.
     const same=old&&!other&&likeness(title,old.title)>.5?facts.get(old.id):
-      [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1)
+      [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1&&!closer(kind,knowers(row[4]!),fact))
     if(same&&retold(same,said))continue
-    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:knowers(row[4]!,same?.knows),
+    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:stillKnown(same,said,knowers(row[4]!,same?.knows)),
       source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
     facts.set(fact.id,fact)
   }
@@ -393,7 +413,7 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
     if(row.length===3)facts.delete(old.id)
     else{
       const extra=row.length===6,moved=extra||titled(row[2]!,row[3]!),said=row[moved?3:2]!
-      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:knowers(row[extra?4:3]!,old.knows),source:last,
+      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:stillKnown(old,said,knowers(row[extra?4:3]!,old.knows)),source:last,
         ...(old.unsure||foreign(said,words)?{unsure:true as const}:{})})
     }
   }

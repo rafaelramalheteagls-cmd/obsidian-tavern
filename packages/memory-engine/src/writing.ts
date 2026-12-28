@@ -27,7 +27,7 @@ export function summaryRanges(history:readonly Pick<Revision,'role'>[],costs:rea
 
 /** Providers get no message over 32,000 characters. These leave room for the instruction, and for what the memory already says. */
 export const contentUnits=29_000
-const passageUnits=22_000
+export const passageUnits=22_000
 
 const marker='SUMMARY:'
 /** What a summary must be, also when the same answer lists facts. */
@@ -45,9 +45,9 @@ const instruction='You keep the memory of a long roleplay story. The user messag
 export const storyText=(text:string)=>text.replace(/<obs_nexus>[\s\S]*?<\/obs_nexus>/gi,'').trim()||text.trim()
 export type StoryLine={name:string;text:string}
 /** A single turn can be longer than a request. Its longest messages lose their middle, so that the memory never gets stuck there. */
-export function shortened(texts:string[]):string[]{
-  let most=passageUnits
-  while(texts.reduce((sum,text)=>sum+Math.min(text.length,most)+2,0)>passageUnits+2*texts.length)most=Math.floor(most*.9)
+export function shortened(texts:string[],units=passageUnits):string[]{
+  let most=units
+  while(texts.reduce((sum,text)=>sum+Math.min(text.length,most)+2,0)>units+2*texts.length)most=Math.floor(most*.9)
   return texts.map(text=>text.length>most?(text.slice(0,most/2)+' […] '+text.slice(text.length-most/2)).replace(/\p{Surrogate}/gu,''):text)
 }
 export function summaryRequest(lines:readonly StoryLine[],earlier:readonly string[],systemRole:boolean):Message[]{

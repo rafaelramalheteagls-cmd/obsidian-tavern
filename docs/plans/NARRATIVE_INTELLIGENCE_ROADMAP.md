@@ -110,6 +110,24 @@ Implemented in `memory-engine` (`knowledge.ts`), `apps/server/src/world-shadow.t
 - **Done when:** precision targets are met, summaries and facts are no worse than before, and backups pass in both directions with 0.1.12.
 - **Stop if:** summaries get worse. Then use a separate request that the owner starts.
 
+#### First step of phase 3 (2026-12-27): who knows a fact
+
+No new kind of record and no real provider call. It changes the instructions of the memory request and how its answer is read, for chats with automatic memory on.
+
+| Error of phase 2 | Change |
+| --- | --- |
+| Somebody who heard it is left out | The request points to the `Present` line that replies with trackers already carry |
+| A later discovery is not added | The request asks for it by name. While the text of a fact stays the same, nobody who knew it is dropped |
+| A new detail keeps the names of the old secret | The request asks for a fact of its own. Such a line no longer overwrites the shared secret when only some of its people know the detail |
+| A secret is repeated inside a public fact | The request asks to leave it out and list it apart |
+| Group names | The request asks for each person by name |
+
+- **Tested with written answers only.** They prove how an answer is read. Whether a real model now lists people better is **not measured**, and neither is the effect on summaries.
+- **Cost:** the instructions are about 570 characters longer in each summary request and 110 in each review.
+- **Also fixed:** with many short messages and a model without a system role, the request could pass the limit of 32,000 characters for one message.
+- **Weak points:** a wrong name stays while the text of the fact is unchanged, unless the owner corrects it. A model that repeats a known secret under a longer title and with fewer names now makes a second fact.
+- **Next:** compare the old and new instructions on the same stories with a real provider (decision 7), then decide on version 4 records (decision 6).
+
 ### Phase 4: First prompt use
 
 - **Step A, no change in behavior:** move the choice of memory from `planner.ts` to `prompt-engine`, with identical prompts as proof.
