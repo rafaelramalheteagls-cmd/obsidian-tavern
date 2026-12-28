@@ -197,7 +197,7 @@ All four are in summaries. The list of facts, where each secret keeps its people
 **The same in both runs, by the model:**
 
 - A deed given to the wrong person in a summary.
-- The fact about the fallen bridge is ended when it is rebuilt, and no new one stays. All four lodge stories.
+- The fact about the fallen bridge is ended when it is rebuilt, and no new one stays. All four lodge stories. In three the model ends it at once. In the English one of run 2 it first writes the rebuilt bridge correctly (passage 72) and ends that fact in passage 80. The engine did what the answers said.
 - Tobias is missing among those who know his own forged seal. All four lodge stories.
 
 **The language.** The ship was remembered in Portuguese this time. One of four Portuguese stories came out in English.
