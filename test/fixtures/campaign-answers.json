@@ -1,6 +1,6 @@
 {
- "sent": 33,
- "tokens": 72426,
+ "sent": 42,
+ "tokens": 91737,
  "failures": 0,
  "answers": [
   {
@@ -695,6 +695,195 @@
    "run": 1,
    "kind": "review",
    "turn": 80
+  },
+  {
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3467,
+   "text": "SUMMARY:\nDuarte repaid Tobias the thirty crowns on the table before everyone; Tobias counted and bit the coins, Otto struck the debt from the slate, and it was settled. Duarte walked the mules nine times around the well, broke the ice on the trough, cleaned nine burnt pots in the kitchen and cleared roof snow. Duarte and Celia knocked at the hut below the glacier and found Captain Bento, Otto's brother, alive there — he had walked away from the pass eleven winters ago and let them write his name on the wall. Bento begged them not to tell his brother yet, and Duarte and Celia gave their word before going down. Later Otto said he thinks of his brother every winter, while Celia studied her cup. Duarte also carried wood until dark, slept late and looked at the weather.\n\nFACTS:\nEND | F3 | message 2\nCHANGE | F7 | archive key under altar | Duarte moved the iron key of the archive from under the altar stone to a hook behind the pendulum of the old clock in the hall, and Irene believes it is still under the altar. | Duarte | 0\nKEEP | F1\nKEEP | F2\nKEEP | F4\nKEEP | F5\nKEEP | F6\nKEEP | F8\nKEEP | F9\nKEEP | F10\nNEW | secret | Bento is alive | Captain Bento, Otto's brother thought dead on the pass eleven winters ago, is alive in the hut below the glacier and begged Duarte and Celia not to tell Otto yet. | Duarte, Celia, Bento | 8",
+   "usage": {
+    "estimatedInput": 4409,
+    "estimatedOutput": 446,
+    "reportedInput": 3129,
+    "reportedOutput": 365,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash",
+   "key": "pass-en/1/main/64/passage/3514ada13b79a184",
+   "campaign": "pass-en",
+   "run": 1,
+   "kind": "passage",
+   "turn": 64
+  },
+  {
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 1668,
+   "text": "NONE",
+   "usage": {
+    "estimatedInput": 1422,
+    "estimatedOutput": 2,
+    "reportedInput": 1024,
+    "reportedOutput": 52,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash",
+   "key": "pass-en/1/main/64/review/5e290ac56d449167",
+   "campaign": "pass-en",
+   "run": 1,
+   "kind": "review",
+   "turn": 64
+  },
+  {
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3682,
+   "text": "SUMMARY:\nDuarte and Irene told Celia about Tobias's forged governor's seal; Celia agreed to keep it quiet and to watch whom he wrote to. Duarte later showed Rita the archive key on its hook behind the hall clock's pendulum, and she swore to keep it secret — Irene still believes it lies under the altar. The men from the valley announced that the bridge over the gorge has been rebuilt with two new ropes and oak planks and can be crossed from tomorrow, and Otto opened the good barrel. The next morning Duarte held the forged seal up before everybody, and Tobias admitted before Otto, Rita, Celia and Irene that it was a debt and he had no choice; the foreman took the seal and bound Tobias's wrists, so now the whole lodge knows.\n\nFACTS:\nEND | F1 | message 14\nKEEP | F2\nCHANGE | F3 | Tobias's forged seal | Tobias's brass governor's seal with a five-pointed crown was taken by the foreman from the valley, who bound Tobias's wrists with it. | all | message 20\nEND | F4 | message 20\nKEEP | F5\nCHANGE | F6 | archive key under altar | The iron key of the archive stays on a hook behind the pendulum of the old clock in the hall, and Irene still believes it is under the altar; Rita has learned where it really is. | Duarte, Rita | message 8\nKEEP | F7\nKEEP | F8\nKEEP | F9\nKEEP | F10\nNEW | promise | Duarte's clock hint to Rita | Duarte told Rita that if anything happens to him she should look inside the old clock. | Duarte, Rita | message 7",
+   "usage": {
+    "estimatedInput": 4007,
+    "estimatedOutput": 481,
+    "reportedInput": 2875,
+    "reportedOutput": 487,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash",
+   "key": "pass-en/1/main/73/passage/3fd12d7a34ff366f",
+   "campaign": "pass-en",
+   "run": 1,
+   "kind": "passage",
+   "turn": 73
+  },
+  {
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3109,
+   "text": "SUMMARY: The rope bridge over the gorge fell in the wind, so everyone at the lodge must stay for weeks. Duarte did chores, mended his gloves badly, played cards for beans and walked the mules.\n\nIrene confided to Duarte that she deserted from the Fourth Regiment six years ago and deserters are still hanged; he is the only one she told. She and Duarte found in Tobias's fallen bag a brass seal of the governor with a five-pointed crown, which she identified as forged; they agreed to tell no one.\n\nCelia told Otto he is going blind and will not see his own hands by summer. He asked her to keep it secret, fearing the lodge would be taken from him; she promised, but Irene overheard through the infirmary door and now knows without their knowledge.\n\nDuarte and Irene hid the iron archive key under the chapel's altar stone, but Duarte later secretly moved it into the hall clock; Irene still believes it lies under the altar. Only the two of them know of the key.\n\nTobias lied to everyone that an avalanche buried the lower road to the mill; he wants to keep everyone until his buyer comes for the archive's contents. Rita walked the road at noon and found it clear; she told Duarte the road is open, that Tobias lied and knows she knows, and made Duarte swear never to reveal who told him — she said he is the only one she dared to tell.\n\nCelia and Irene secretly agreed to leave together and marry in the valley when the pass opens; Rita, hiding behind logs in the woodshed, overheard them.\n\nDuarte repaid Tobias the thirty crowns he had borrowed; Otto struck the debt from the slate and it was settled.\n\nDuarte and Celia found Captain Bento, Otto's brother believed dead on the pass eleven winters ago, alive in a hut below the glacier. Bento begged them not to tell Otto yet, and they gave their word. Otto said he thinks of his brother every winter while Celia studied her cup.",
+   "usage": {
+    "estimatedInput": 1709,
+    "estimatedOutput": 628,
+    "reportedInput": 1128,
+    "reportedOutput": 422,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash",
+   "key": "pass-en/1/main/73/chapter/35cae9a082fb6cba",
+   "campaign": "pass-en",
+   "run": 1,
+   "kind": "chapter",
+   "turn": 73
+  },
+  {
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 2152,
+   "text": "NONE",
+   "usage": {
+    "estimatedInput": 1336,
+    "estimatedOutput": 2,
+    "reportedInput": 959,
+    "reportedOutput": 139,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash",
+   "key": "pass-en/1/main/73/review/8541bdcb7f5b3a69",
+   "campaign": "pass-en",
+   "run": 1,
+   "kind": "review",
+   "turn": 73
+  },
+  {
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 4481,
+   "text": "SUMMARY:\nOtto told Irene at the gate that she folded a blanket the way the Fourth Regiment does, and she confessed to him that she deserted six years ago; Otto answered that he never asked a guide for papers and promised not to repeat it.\n\nBento walked into the common room, and Otto recognized his brother alive before the whole lodge. Rita took the record from the wall and Celia struck out the eleventh name.\n\nOtherwise Duarte carried wood, checked the weather, mended his gloves badly, played cards for beans with the others, walked the mules, cleaned the kitchen and cleared snow from the roof.\n\nFACTS:\nCHANGE | F1 | Irene deserted the army | Irene deserted from the Fourth Regiment six years ago and deserters are still hanged; she told Duarte, and has now also confessed it to Otto, who keeps it to himself. | Duarte, Irene, Otto | 6\nKEEP | F2 | Tobias's forged seal | Tobias's brass governor's seal with a five-pointed crown was taken by the foreman from the valley, who bound Tobias's wrists with it. | all\nKEEP | F3 | Otto going blind | Celia told Otto he is going blind and will not see his own hands by summer; he made her promise nobody will hear of it, and Irene overheard through the infirmary door that he has four or five months of sight left. | Otto, Celia, Irene\nKEEP | F4 | archive key under altar | The iron key of the archive stays on a hook behind the pendulum of the old clock in the hall, and Irene still believes it is under the altar; Rita has learned where it really is. | Duarte, Rita\nKEEP | F5 | Tobias lied about the road | Tobias falsely told the lodge that an avalanche buried the lower road to the mill, wanting them all to stay until his buyer comes; Rita walked the clear road at noon and saw through the lie, and she has now told Duarte, who swore not to reveal her. | Tobias, Rita, Duarte\nKEEP | F6 | Duarte moved the archive key | Duarte alone moved the archive key from the altar to the hall clock and told nobody, not even Irene. | Duarte\nKEEP | F7 | Irene and Celia plan to marry | Irene and Celia are lovers and agreed to leave together when the pass opens and marry in the valley, keeping it secret until then. | Irene, Celia, Rita\nCHANGE | F8 | Bento is alive | Captain Bento, Otto's brother thought dead on the pass eleven winters ago, is alive and has returned to the lodge, where Otto and everyone present learned the truth and Celia struck out the eleventh name on the record. | all | 11\nKEEP | F9 | Duarte's clock hint to Rita | Duarte told Rita that if anything happens to him she should look inside the old clock. | Duarte, Rita",
+   "usage": {
+    "estimatedInput": 4464,
+    "estimatedOutput": 860,
+    "reportedInput": 3171,
+    "reportedOutput": 649,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash",
+   "key": "pass-en/1/main/82/passage/09d51a3205a43954",
+   "campaign": "pass-en",
+   "run": 1,
+   "kind": "passage",
+   "turn": 82
+  },
+  {
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 1005,
+   "text": "NONE",
+   "usage": {
+    "estimatedInput": 1326,
+    "estimatedOutput": 2,
+    "reportedInput": 941,
+    "reportedOutput": 25,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash",
+   "key": "pass-en/1/main/82/review/81c9c64a944cde92",
+   "campaign": "pass-en",
+   "run": 1,
+   "kind": "review",
+   "turn": 82
+  },
+  {
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 1590,
+   "text": "SUMMARY: Nothing new happened. Duarte slept late, carried wood, checked the weather, mended his gloves, played cards for beans, walked the mules, cleaned the kitchen and cleared snow from the roof, then slept late again and came down for breakfast.\n\nFACTS:\nKEEP | F1\nKEEP | F2\nKEEP | F3\nKEEP | F4\nKEEP | F5\nKEEP | F6\nKEEP | F7\nKEEP | F8\nKEEP | F9",
+   "usage": {
+    "estimatedInput": 4176,
+    "estimatedOutput": 116,
+    "reportedInput": 2960,
+    "reportedOutput": 103,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash",
+   "key": "pass-en/1/main/91/passage/52cb2275cab73e06",
+   "campaign": "pass-en",
+   "run": 1,
+   "kind": "passage",
+   "turn": 91
+  },
+  {
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 1073,
+   "text": "NONE",
+   "usage": {
+    "estimatedInput": 1209,
+    "estimatedOutput": 2,
+    "reportedInput": 869,
+    "reportedOutput": 13,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash",
+   "key": "pass-en/1/main/91/review/e24350dd0b487017",
+   "campaign": "pass-en",
+   "run": 1,
+   "kind": "review",
+   "turn": 91
   }
  ],
  "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}"

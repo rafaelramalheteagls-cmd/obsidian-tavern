@@ -1,6 +1,6 @@
 # Phase 3: long campaigns
 
-**Status (2026-12-28): pilot done, 33 requests. It misses one rule, by a mistake of the engine. The other parts wait. Each needs the owner's yes.**
+**Status (2026-12-28): pilot done, 42 requests. It missed one rule by a mistake of the engine, which is fixed. With the fix it keeps every rule, one of them narrowly. The other parts wait. Each needs the owner's yes.**
 
 The question: in a long story, does the memory keep who knows what, and when it does not, where does the mistake begin? The instructions are the present ones, which [the last comparison](PHASE_3_EVERYBODY_COMPARISON.md) kept. Nothing in the app, its prompts or the Obsidian preset changes for this.
 
@@ -107,7 +107,29 @@ One run of two stories proves nothing yet, and 95.3% is close to the limit.
 - A name with a remark in brackets counts as that person, because the prompt says so. This made the result worse, not better.
 - A chapter answers only for what happened before its end, and a line without its message number is read whole.
 
-**Next:** let a review take away a name that the same passage added, which needs no request, and then repeat the first story. The language needs a second look in the rest of the first run before any words are changed.
+**Next, as decided then:** let a review take away a name that the same passage added, which needs no request, and then repeat the first story. Both are done, see below. The language needs a second look in the rest of the first run before any words are changed.
+
+### The lodge again, with the fix
+
+A review may now take away a name that its own passage added (PR 198). The first 8 answers of the lodge still fitted and were used again. After them the memory differs, so 9 new requests were sent. The pilot now has 42 requests and 91,737 tokens, within its limits of 55 and 300,000.
+
+| | Lodge before | Lodge now | Both stories now | Rule |
+| --- | --- | --- | --- | --- |
+| Precision of the people | 95.3% | 100% | 100% | 95% |
+| Coverage of the people | 94.4% | 95.1% | above 95% | 90% |
+| Matters as they are now | 58 of 61 | 55 of 61 | **100 of 111, 90.1%** | 90% |
+| Outdated, or untrue | 0 | 0 | 0 | 5%, 0 |
+| Kept in chapters: matters | 23 of 23 | 16 of 16 | 31 of 31 | 90% |
+| Mistakes of the engine, stages 1 to 4 | 1 | 0 | 0 | 0 |
+
+**Every rule is kept.** What that does not say:
+
+- The matters as they are now pass by one: with 99 of 111 the rule would be missed. Most of the missing ones were never written as a fact, or were ended without a new one. When the bridge was rebuilt, the model ended the old fact and wrote no other. The summaries do tell it.
+- Duarte is gone from the secret he was never told, which is the work of the fix. The other differences come from new answers of the model, not from the fix.
+- The branch of the lodge needed no memory of its own this time, so only the ship tested one written in a branch.
+- Read by hand and not found by the measure: one fact says that Rita now knows where the key is, and an older one beside it still says that Duarte "told nobody". Both stay in the memory. Two facts about one matter that disagree are a mistake no rule counts.
+
+The measure was not changed for this run.
 
 ## Limits
 
