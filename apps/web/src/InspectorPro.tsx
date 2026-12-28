@@ -1,5 +1,6 @@
 import {MemoryShadow} from './MemoryShadow.tsx'
 import {WorldView} from './WorldView.tsx'
+import {ExposureView} from './ExposureView.tsx'
 import {useEffect,useState} from 'react'
 import type {AttemptInspection,Inspection,Review,Start,View} from '@tavern/contracts'
 import {BudgetDetails} from './BudgetDetails.tsx'
@@ -19,10 +20,10 @@ function requestPath(p:{protocol?:string|undefined;model:string;streaming:boolea
   return '/chat/completions'
 }
 
-export default function InspectorPro({inspection,review,view,text,t,last,close,compile,activate,authorize,busy,locked,problem,initialAttempt,memoryShadow,memoryCatalog,worldShadow}:{
+export default function InspectorPro({inspection,review,view,text,t,last,close,compile,activate,authorize,busy,locked,problem,initialAttempt,memoryShadow,memoryCatalog,worldShadow,contextExposure}:{
   inspection:Inspection;review:Review|undefined;view:View;text:string;t:Translator;last:boolean;close:()=>void;
   compile:(mode:Start['mode'])=>void;activate:(mode:Start['mode'])=>void;authorize:()=>void;busy:boolean;locked:boolean;problem:string;
-  initialAttempt?:AttemptInspection|undefined;memoryShadow?:boolean;memoryCatalog?:boolean;worldShadow?:boolean
+  initialAttempt?:AttemptInspection|undefined;memoryShadow?:boolean;memoryCatalog?:boolean;worldShadow?:boolean;contextExposure?:boolean
 }){
   const [full,setFull]=useState(false),[search,setSearch]=useState(''),[status,setStatus]=useState('')
   const [section,setSection]=useState(initialAttempt?'history':'overview')
@@ -146,6 +147,7 @@ export default function InspectorPro({inspection,review,view,text,t,last,close,c
           {current.runtimeLore&&<RuntimeReport runtime={current.runtimeLore} t={t}/>}
           {current.manualMemory&&<MemoryProvenance memory={current.manualMemory} t={t}/>}
           {worldShadow&&!review&&!retained&&<WorldView key={'world'+JSON.stringify(view.guard)} view={view} t={t}/>}
+          {contextExposure&&!review&&!retained&&<ExposureView key={'exposure'+JSON.stringify([view.guard,current.mode,view.session?.configuration.id])} view={view} mode={current.mode as Start['mode']} text={text} t={t}/>}
           {memoryShadow&&!review&&!retained&&<MemoryShadow key={JSON.stringify([view.guard,view.session?.configuration.id])} view={view} t={t} catalog={memoryCatalog===true}/>}
           <Fingerprint label="SHA-256" value={current.digest} t={t} copy={copy}/>
           {historical?<p>{t('This is retained application evidence. Check attempt history for recorded transport or usage.',

@@ -54,13 +54,13 @@ export async function chatPayloads(group:boolean,plain=false):Promise<Record<str
   return seen
 }
 /** One of the long campaigns with its stored answers: every prompt of it, and every request of the memory. */
-export async function campaignPayloads(id:string,run:number,both=true){
+export async function campaignPayloads(id:string,run:number,both=true,look?:NonNullable<Parameters<typeof playCampaign>[3]>['look']){
   const rows=(JSON.parse(readFileSync(new URL('./fixtures/campaign-answers.json',import.meta.url),'utf8')) as {answers:Stored[]}).answers.filter(row=>row.campaign===id&&row.run===run)
   const hash=(messages:readonly Message[])=>createHash('sha256').update(JSON.stringify(messages)).digest('hex').slice(0,16)
   const trace=await playCampaign(mkdtempSync(join(tmpdir(),'payloads-')),longCampaigns.find(row=>row.id===id)!,request=>{
     const found=rows.find(row=>row.key===[id,run,request.line,request.turn,request.kind,hash(request.messages)].join('/'))
     if(!found)throw Error('another request than the stored one: '+[id,run,request.line,request.turn,request.kind].join('/'))
     return {text:found.text??'',finish:found.finish??'length'}
-  },{context:8000,branch:both})
+  },{context:8000,branch:both,...(look?{look}:{})})
   return {prompts:trace.prompts.length,requests:trace.requests.length,hash:digest([trace.prompts.map(row=>row.messages),trace.requests.map(row=>row.messages)])}
 }
