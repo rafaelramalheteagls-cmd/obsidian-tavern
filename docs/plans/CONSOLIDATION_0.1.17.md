@@ -49,6 +49,8 @@ At 20,000, search and import were left out to spare the memory of the phone; the
 
 **What still grows with the library:** the cold start (every record is checked), search, and importing even a small chat, which reads everything and stops the app for that time.
 
+**Whole suite, with the three branches together:** 1,292 unit and integration tests passed, 6 skipped. Of 258 browser tests, one is skipped and one failed once: `interface-rendering`, an isolated prototype that these changes do not touch. It passed in three repeats, and the cause of that failure was not recorded.
+
 ## 3. Test stories for who knows what
 
 `test/fixtures/epistemic-corpus.ts`: 12 kinds of story, each in English and Portuguese, with the truth after every passage, right answers and answers with one mistake: known by everybody, no evidence, names kept on a changed fact, the same fact reworded, a secret inside a public fact, a fact written twice, two people with one name, outdated knowledge, lies and suspicions, corrections, memories of the past, and a new persona. Isolation between branches has a test of its own through the app.
