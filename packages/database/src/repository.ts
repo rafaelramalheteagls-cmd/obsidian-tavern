@@ -8,7 +8,7 @@ import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writeP
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
 import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact} from '@tavern/core'
 import {checkReferences,references} from './references.ts'
-import {openConnection,transaction} from './transaction.ts'
+import {guardedRead,openConnection,transaction} from './transaction.ts'
 import {loadStory,loadTables,readAttemptBranch,readOverview,readStory,type Texts} from './story-reads.ts'
 import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
@@ -390,10 +390,10 @@ export class SqlRepository implements Repository {
     return transaction(this.db,'read',()=>load(this.db))
   }
   readStory(branch:string,receipts?:readonly string[]){return readStory(this.db,branch,receipts)}
-  readAttemptBranch(attempt:string){return readAttemptBranch(this.db,attempt)}
+  readAttemptBranch(attempt:string){return guardedRead(this.db,()=>readAttemptBranch(this.db,attempt))}
   readOverview(){return readOverview(this.db)}
   readMemoryWindow(branch:string,limit:number){return readMemoryWindow(this.db,branch,limit)}
-  readMemoryHead(branch:string){return readMemoryHead(this.db,branch)}
+  readMemoryHead(branch:string){return guardedRead(this.db,()=>readMemoryHead(this.db,branch))}
   readMemoryReferences(branch:string,cursor:string,stop:string|null){return readMemoryReferences(this.db,branch,cursor,stop)}
   write<T>(change: (s: State) => T): T {
     return this.change(texts=>loadTables(this.db,tables,texts),change)
@@ -477,7 +477,7 @@ export class SqlRepository implements Repository {
       return result
     })
   }
-  readLibrary(){return loadLibrary(this.db)}
+  readLibrary(){return guardedRead(this.db,()=>loadLibrary(this.db))}
   writeLibrary<T>(change:(draft:LibraryState)=>T):T {
     return this.writeAggregate(loadLibrary,(db,before,after)=>{
       for(const revision of Object.values(after.characterRevisions))
@@ -485,11 +485,11 @@ export class SqlRepository implements Repository {
       writeLibrary(db,before,after)
     },change)
   }
-  readPersonas(){return loadPersonas(this.db)}
+  readPersonas(){return guardedRead(this.db,()=>loadPersonas(this.db))}
   writePersonas<T>(change:(draft:PersonaState)=>T):T {
     return this.writeAggregate(loadPersonas,writePersonas,change)
   }
-  readPresets(){return loadPresets(this.db)}
+  readPresets(){return guardedRead(this.db,()=>loadPresets(this.db))}
   writePresets<T>(change:(draft:PresetState)=>T):T {
     return this.writeAggregate(loadPresets,writePresets,change)
   }
@@ -530,4 +530,5 @@ export function recover(repo: Repository) {
     }
   })
 }
+export {commitUnconfirmed} from './transaction.ts'
 export type { SqlDatabase, SqlRow, SqlStatement, SqlValue } from './sql.ts'

@@ -1,7 +1,6 @@
-import {openPool} from './open-pool.ts'
+import {leaveNote,openStorage,readTrace} from './open-storage.ts'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import {readJson} from '@tavern/compatibility'
-import {SqlRepository} from '@tavern/database/portable'
 import {streamInflate} from './stream-inflate.ts'
 import {UnconnectedGateway} from '@tavern/provider-gateway'
 import {CharacterAssets} from '@tavern/server/character-assets'
@@ -9,10 +8,9 @@ import {createHost,type HostSession} from '@tavern/server/host'
 import {findRoute} from '@tavern/server/host-dispatch'
 import {BinaryReply,StatusReply,type EventSink} from '@tavern/server/host-routes'
 import {errorReply} from '@tavern/server/http-errors'
-import type {HostAnswer,HostCall} from '../protocol.ts'
+import type {Choice,HostAnswer,HostCall} from '../protocol.ts'
 import {canvasCodec} from './canvas-codec.ts'
-import {SqlAssets,SqlDocuments,prepareFiles} from './files.ts'
-import {wasmDatabase,type WasmDb} from './wasm-sql.ts'
+import {SqlAssets} from './files.ts'
 import {workerSandbox} from './worker-sandbox.ts'
 import {sessionGrants} from './session-grants.ts'
 import {nativeRelay} from './native-client.ts'
@@ -31,21 +29,27 @@ declare const __BUNDLED_PRESET__:boolean
 // Keystore and provider requests go through the native plugin, which the page reaches for us.
 const relay=nativeRelay(post)
 
+let choose:((choice:Choice)=>void)|undefined
 async function start(){
   const sqlite3=await sqlite3InitModule()
-  const pool=await openPool(sqlite3)
-  const open=(file:string)=>wasmDatabase(new pool.OpfsSAHPoolDb(file) as unknown as WasmDb)
-  const files=open('/files.sqlite3')
-  prepareFiles(files)
-  const documents=new SqlDocuments(files)
+  const trace=await readTrace(relay.native)
+  const {files,documents,library,repo,fresh}=await openStorage(sqlite3,relay.native,trace,trouble=>new Promise<Choice>(resolve=>{
+    choose=resolve
+    post({kind:'trouble',trouble})
+  }))
+  // Android still lets the app into the folder of the copies; a library that starts again would not know.
+  if(fresh&&trace?.folders.length===1&&!documents.exists('automatic-backup.json'))
+    documents.write('automatic-backup.json',JSON.stringify({id:Array.from(crypto.getRandomValues(new Uint8Array(4)),byte=>byte.toString(16).padStart(2,'0')).join(''),
+      enabled:true,folder:trace.folders[0],last:null,problem:null}))
   const preset=__BUNDLED_PRESET__?await fetch('/obsidian-preset.json').then(reply=>reply.ok?reply.text():undefined).catch(()=>undefined):undefined
-  const host=createHost(new SqlRepository(open('/tavern.sqlite3')),{
+  const host=createHost(repo,{
     root:'android',documents,transport:nativeTransport(relay.native),vault:new KeystoreVault(files,relay.native),grants:sessionGrants(),
     regex:workerSandbox(()=>new Worker(new URL('./regex-worker.ts',import.meta.url),{type:'module'})),
     assets:new CharacterAssets(new SqlAssets(files),canvasCodec),inflateAsync:streamInflate,
     backups:new NativeBackupFolder(relay.native)
   },{gateway:new UnconnectedGateway(),welcome:true,bundledPreset:preset})
   if(!documents.exists('owner'))documents.create('owner',crypto.randomUUID())
+  await leaveNote(relay.native,library)
   let session=host.pair(documents.read('owner')!)
   return {host,session:()=>session,renew:()=>{session=host.renew(session)}}
 }
@@ -114,6 +118,7 @@ async function handle(call:Extract<HostCall,{kind:'request'}>,signal:AbortSignal
 
 onmessage=({data}:MessageEvent<HostCall>)=>{
   if(relay.receive(data))return
+  if(data.kind==='choice'){choose?.(data.choice);choose=undefined;return}
   if(data.kind==='abort'){running.get(data.id)?.abort();return}
   if(data.kind!=='request')return
   const controller=new AbortController()

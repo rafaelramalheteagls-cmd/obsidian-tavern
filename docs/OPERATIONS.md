@@ -93,6 +93,13 @@ Keep secrets out of names, model IDs and paths. These are visible metadata. Back
 
 **Restore a backup** shows what the file holds and asks before replacing everything in the app. The whole file is sent and checked first, and the library changes in one transaction: a damaged, incomplete or incompatible backup leaves the current data as it was. Model profiles already on the device stay, because its connections can use them. The welcome guide also offers the restore.
 
+**When the library does not open or save.** A notice at the top of the app says when the storage is busy or full, when the last action may not have been saved, when the database looks damaged, and when the app must restart. On Windows, restarting means closing and opening the app, not reloading the page. On the phone, a page in place of the app says what happened before anything is changed:
+
+- **In use** or **could not be read now**: close the app completely or restart the phone. No data was changed.
+- **Not found** or **cannot be opened safely**: do not uninstall the app or clear its data. Restart the phone first. **Start empty and open Backup** starts a new library and leaves the old files on the phone, but the app cannot repair or read them. Chats come back only from a backup or an automatic copy, up to the moment it was made.
+- **Settings and images are missing**: the chats open; connect the AI again. Images come back only from a backup.
+- **From a newer version**: install the newest version over this one.
+
 **Automatic copies.** While the app is open and no reply is in progress, it makes one copy a day when something changed, in the same format as a saved backup. On Windows the copies go to `Obsidian Tavern Backups` in your user folder. On the phone they stay inside the app, where uninstalling deletes them, until you choose a folder on the Android screen; the copies already made move there. If some cannot move, Backup says how many are still inside the app and offers **Try to move again**. **Settings → Backup** can turn them off, change the folder, copy now and restore from the list. Each file is read back and checked before it gets its name.
 
 - It keeps the newest copy of each of the last 7 days that have one, one for each of the 4 weeks before them, and the last 3 made before a restore. If the library suddenly shrinks to less than half, the fullest copy also stays. Only files made by this installation are removed.

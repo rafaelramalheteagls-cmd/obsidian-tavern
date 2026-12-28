@@ -1,5 +1,8 @@
 import type { Start,StreamItem,Approval,CardFieldProblem,Direct,Inspection } from '@tavern/contracts'
 
+/** Problems of the database itself, the milder first. StorageNotice tells them whatever the owner was doing. */
+export const storageCodes=['database-busy','storage-full','database-damaged','save-unconfirmed','database-unsafe'] as const
+const tellStorage=(code:unknown)=>{if((storageCodes as readonly unknown[]).includes(code))window.dispatchEvent(new CustomEvent('tavernstorage',{detail:code}))}
 let csrf=''
 const headers=()=>({'Content-Type':'application/json','X-CSRF':csrf})
 export class RequestError extends Error {
@@ -8,6 +11,7 @@ export class RequestError extends Error {
 async function checked(r:Response) {
   if(!r.ok) {
     const e=await r.json().catch(()=>null)
+    tellStorage(e?.code)
     throw new RequestError(e?.code??'failed',e?.inspection,e?.field)
   }
   return r
@@ -41,7 +45,7 @@ export async function stream(request:Start|Approval|Direct, receive:(item:Stream
     buffer=items.pop()!
     for(const line of items) {
       const event=JSON.parse(line) as StreamItem
-      if(event.type==='end') terminal=true
+      if(event.type==='end'){terminal=true;tellStorage(event.status)}
       receive(event)
     }
   }

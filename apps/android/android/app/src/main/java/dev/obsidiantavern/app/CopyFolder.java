@@ -68,6 +68,13 @@ class CopyFolder {
 
     void take(Uri uri) { files().takePersistableUriPermission(uri, ACCESS); }
 
+    /** The picked folders the app still has access to. */
+    List<String> held() {
+        List<String> found = new ArrayList<>();
+        for (UriPermission held : files().getPersistedUriPermissions()) if (held.isReadPermission()) found.add(held.getUri().toString());
+        return found;
+    }
+
     void keepOnly(String folder) {
         for (UriPermission held : files().getPersistedUriPermissions())
             if (!held.getUri().toString().equals(folder)) files().releasePersistableUriPermission(held.getUri(), ACCESS);

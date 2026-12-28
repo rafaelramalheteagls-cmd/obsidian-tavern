@@ -1,3 +1,4 @@
+import {StorageNotice} from './StorageNotice.tsx'
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
@@ -91,7 +92,7 @@ function App(){
   const [lastStudioRoute,setLastStudioRoute]=useState<StudioRoute>(()=>route==='chat'?'home':route)
   const mode=route==='chat'?'tavern':'studio'
   const [campaignId,setCampaignId]=useState<string>()
-  const [settingsSection,setSettingsSection]=useState<SettingsSection>()
+  const [settingsSection,setSettingsSection]=useState<SettingsSection|undefined>(()=>globalThis.tavernStart)
   // Back on a phone returns to the list of parts only when the owner came from it.
   const fromSettingsList=useRef(false)
   const [startProvider,setStartProvider]=useState<string>()
@@ -1745,7 +1746,7 @@ function App(){
       {route==='chat'&&<ChatExport key={view.guard.branch} t={tr} branch={view.guard.branch} title={current?.title??''} empty={!messages.length&&!view.character}/>}
       </>}
     </aside>
-    {prefs.welcome==='pending'&&<Welcome t={tr} language={language} setLanguage={setLanguage}
+    {prefs.welcome==='pending'&&!globalThis.tavernStart&&<Welcome t={tr} language={language} setLanguage={setLanguage}
       skip={()=>update('welcome','done')}
       choose={path=>{update('welcome','done');if(path==='import'){setStartMigration(true);navigate('characters')}
         else if(path==='backup'){showSettings('backup')}else void openExample()}}
@@ -1847,4 +1848,4 @@ function App(){
     </Modal>}
   </div>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<><App/><StorageNotice/></>)
