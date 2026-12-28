@@ -149,7 +149,11 @@ The owner approved up to 40 requests with invented stories. All 40 were sent, th
 - **Why it matters:** the memory sends its requests with the same limit and no control of reasoning. After such an answer it stops as failed, and a retry sends the same passage again.
 - **Also found:** a summary of the first messages, written in a branch, can hide the longer and older ones of the main chat, because the newest summary that starts at a message wins. Reproduced with `coveringSummaries`: 16 covered messages became 4. In the test story 4 of 84 messages are covered.
 - **Both fixed:** after an answer without text the memory goes on with half the passage, down to an eighth, and keeps that size until the app restarts or the connection changes. A search for facts stays within the requests the owner agreed to; automatic memory can send up to three more than offered before it gives up, and smaller passages need more requests. Summaries and fact records are now chosen by how many messages they cover, with what the owner changed first. Tested with a simulated provider only.
-- **Next:** repeat the comparison with the passage size the model can answer.
+- **Smaller passages alone did not help (2026-12-28).** With 6 to 8 messages each (8,000 to 11,000 characters), the first passage was answered and the second failed four times out of four with reasoning only. The run stopped itself after 6 requests.
+- **Low reasoning effort did.** The provider's documentation says this model always reasons and that `reasoning_effort` controls how much. With `low` set in the connection, 24 of 24 requests gave a usable answer, in 3 to 11 s instead of 20 to 53 s. The connection had been saved without this parameter, as the app does by default.
+- **Old and new instructions on the long story: still no proven difference.** One run of 12 passages per version, with checks at 6 points. The new version had 15 of 18 lists of who knows a secret right and the old 13 of 18, but each version made a single mistake that then stayed. The new one left out Luna, who read the secret name on a map. The old one listed "the gathered crowd" for a secret object, in a fact about a scene that a crowd did watch, so that one is debatable. No secret was open to everybody. The summaries kept 48 of 48 main points (new) and 47 of 48 (old).
+- **Limits:** one story, one model, one run per version, low effort only. The secrets were judged by a program from a key written before the answers, and the final lists were then read.
+- **Next:** let the app suggest a lower effort when a model spends its answer on reasoning. Then decide on version 4 records (decision 6).
 
 ### Phase 4: First prompt use
 
@@ -252,7 +256,7 @@ Targets are starting points, not measurements. Phase 1 replaces them with a base
 | 4 | Retire the old Shadow pilot and catalog once covered | Yes, separately | After phase 1 |
 | 5 | Empty "who knows it" means *not stated* | **Approved 2026-12-27** | Phase 2 |
 | 6 | Version 4 records in schema 6 | Yes | Phase 3 |
-| 7 | Test calls to a real provider, with a limit you set | 40 requests approved and used 2026-12-27. More need a new yes | Phases 3 and 4 |
+| 7 | Test calls to a real provider, with a limit you set | 40 requests approved and used 2026-12-27; 36 more used on 2026-12-27 and 28 for the long story. More need a new yes | Phases 3 and 4 |
 | 8 | Group chats as the first use in prompts, including T02 | Yes, opt-in | Phase 4 |
 | 9 | Leaving out secrets nobody in the scene knows | Experiment only | Phase 4 |
 
