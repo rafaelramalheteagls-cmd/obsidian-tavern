@@ -281,7 +281,7 @@ export const workspacePreferences=z.strictObject({
   // Reading messages aloud: the voice of each language, by the device's own name for it, and the speed.
   speech:z.strictObject({rate:z.number().min(.5).max(2).optional(),
     voices:z.strictObject({pt:z.string().min(1).max(300).optional(),en:z.string().min(1).max(300).optional()}).optional()}).optional(),
-  exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),worldShadow:z.boolean().optional(),
+  exposedReasoning:z.boolean().optional(),autoRepairNexus:z.boolean().optional(),memoryShadow:z.boolean().optional(),memoryCatalog:z.boolean().optional(),worldShadow:z.boolean().optional(),contextExposure:z.boolean().optional(),
   narrativeFont:z.enum(narrativeFonts).default('serif'),narrativeSize:z.enum(narrativeSizes).default('default'),
   narrativeSpacing:z.enum(narrativeSpacing).default('default'),showAvatars:z.boolean().default(true),showCampaignCovers:z.boolean().default(true),
   ompRendering:z.boolean().default(true),ompRaw:z.boolean().default(false),ompNexusOpen:z.boolean().default(false),
@@ -353,6 +353,29 @@ export type WorldShadowReport={status:'disabled'|'stale'}|{
   }
   knowledge:KnowledgeView
   against?:{branch:string;at:number;length:number};changes?:WorldChangeView[]
+}
+
+/** Where a fact reaches a request. `exact`: the fact itself, or the whole message it was noted in. `probable`: something made from that message, a part of it, or an older version. */
+export type FactExposureView={by:'facts'|'message'|'summary'|'passage';certainty:'exact'|'probable';place:number;noted?:true;earlier?:string;at?:number}
+export type ExposureComponent={
+  kind:'history'|'trackers'|'opening'|'summaries'|'facts'|'passages'|'manual-memory'|'lorebook'|'character'|'persona'|'preset'|'app'|'note'|'guidance'|'other'
+  items:number;tokens:number
+  /** Whether the app can point to the messages of the story this comes from. */
+  origin:'exact'|'probable'|'unknown'
+  /** Messages it has or stands for, from 1. */
+  places?:number[];names?:string[]
+  /** Counted in the messages already. */
+  inside?:true}
+/** What of the memory's facts is in the next request, and through which part. It says nothing about what a character learned. */
+export type ContextExposureReport={status:'disabled'|'stale'|'blocked'}|{
+  status:'ready';guard:{branch:string;head:string;epoch:number};mode:string;elapsedMs:number
+  /** Who answers, when that is one character. */
+  speaker?:string
+  knowledge:KnowledgeView
+  sent:Record<string,FactExposureView[]>
+  conflicts:{fact:string;summary:number;reason:'changed'|'owner'|'ended';text:string;place:number;later:boolean}[]
+  components:ExposureComponent[]
+  budget:{input:number;limit:number;contextLimit:number;output:number;margin:number;reasoning:number;overhead:number}
 }
 
 export const characterKind=z.enum(['character','world','ensemble','narrator'])

@@ -12,6 +12,14 @@ export type ContextSources<Fact>={history:readonly Line[];automaticMemory?:reado
 export type MemorySearch<Fact>={
   rank:(facts:readonly Fact[],scene:string,asked:string,place:(source:string)=>number)=>StoryFact[]
   find:(rows:readonly Pick<Revision,'text'>[],query:string,most:number)=>{index:number;text:string}[]}
+/** Where the memory in a prompt comes from. Empty when none was sent. */
+export type MemoryOrigin={summaries:readonly {id:string;sources:readonly string[]}[]
+  facts:readonly {id:string;source:string}[]
+  /** Parts of these messages. */
+  passages:readonly {source:string}[]}
+const noOrigin:MemoryOrigin={summaries:[],facts:[],passages:[]}
+/** What goes to the planner, and beside it the origin, which never does. */
+type Choice={memory:AutomaticMemoryInput;origin:MemoryOrigin}
 /** The messages cost `history`, and `cut` of them were left out. */
 export type PromptSpace={input:number;history:number;cut:number}
 export type ContextOptions<Fact,Plan>={
@@ -51,21 +59,23 @@ export const uncovered=<T extends {omitted?:true}>(sources:{automaticMemory?:rea
 const newestAsked=({history}:{history:readonly Line[]})=>history.findLast(row=>row.role==='user'&&!row.omitted)
 
 /** The summaries that fit their space: first those the owner always sends, then the newest. The messages of those left out stay out too: they are the oldest. */
-function summaryBlock({automaticMemory}:ContextSources<unknown>,space:number,estimator:TokenEstimator,leading:boolean):AutomaticMemoryInput{
+function summaryBlock({automaticMemory}:ContextSources<unknown>,space:number,estimator:TokenEstimator,leading:boolean):Choice{
   const sent=(automaticMemory??[]).filter(row=>row.use!=='never')
-  if(!sent.length)return {reason:'off'}
+  if(!sent.length)return {memory:{reason:'off'},origin:noOrigin}
   const dropped=new Set<typeof sent[number]>()
   for(const next of [...sent.filter(row=>!row.use),...sent.filter(row=>row.use)]){
-    const message=automaticMemoryMessage(sent.filter(row=>!dropped.has(row)).map(row=>row.text))
+    const rows=sent.filter(row=>!dropped.has(row)),message=automaticMemoryMessage(rows.map(row=>row.text))
     dropped.add(next)
-    if(message.content.length<=requestMessageUnits&&estimator.message(message)<=space)return {reason:'included',message,leading}
+    if(message.content.length<=requestMessageUnits&&estimator.message(message)<=space)
+      return {memory:{reason:'included',message,leading},origin:{...noOrigin,summaries:rows.map(({id,sources})=>({id,sources}))}}
   }
-  return {reason:'budget'}
+  return {memory:{reason:'budget'},origin:noOrigin}
 }
 
 /** What still matters from the whole story, also from summaries that no longer fit. */
-function withFacts<Fact>(sources:ContextSources<Fact>,summary:AutomaticMemoryInput,space:number,estimator:TokenEstimator,{rank}:MemorySearch<Fact>):AutomaticMemoryInput{
-  if(summary.reason!=='included'||!sources.facts?.length)return summary
+function withFacts<Fact>(sources:ContextSources<Fact>,choice:Choice,space:number,estimator:TokenEstimator,{rank}:MemorySearch<Fact>):Choice{
+  const {memory,origin}=choice
+  if(memory.reason!=='included'||!sources.facts?.length)return choice
   const places=new Map(sources.history.map((row,index)=>[row.id,index+1])),place=(source:string)=>places.get(source)??0
   const ranked=rank(sources.facts,sources.history.slice(-sceneMessages).map(row=>row.text).join('\n'),newestAsked(sources)?.text??'',place)
   const message=(count:number)=>factsMessage(ranked.slice(0,count).sort((a,b)=>place(a.source)-place(b.source))
@@ -76,12 +86,13 @@ function withFacts<Fact>(sources:ContextSources<Fact>,summary:AutomaticMemoryInp
     if(facts.content.length<=requestMessageUnits&&estimator.message(facts)<=space)least=count
     else most=count-1
   }
-  return least?{...summary,facts:message(least)}:summary
+  return least?{memory:{...memory,facts:message(least)},origin:{...origin,facts:ranked.slice(0,least).map(({id,source})=>({id,source}))}}:choice
 }
 
 /** Passages of the messages that summaries stand for, found by the words of the newest message. The owner's `never` holds for them too. */
-function withPassages<Fact>(sources:ContextSources<Fact>,summary:AutomaticMemoryInput,space:number,estimator:TokenEstimator,{find}:MemorySearch<Fact>):AutomaticMemoryInput{
-  if(summary.reason!=='included')return summary
+function withPassages<Fact>(sources:ContextSources<Fact>,choice:Choice,space:number,estimator:TokenEstimator,{find}:MemorySearch<Fact>):Choice{
+  const {memory,origin}=choice
+  if(memory.reason!=='included')return choice
   const newest=newestAsked(sources)
   let at=0
   const old=sources.automaticMemory!.flatMap(row=>{
@@ -95,31 +106,33 @@ function withPassages<Fact>(sources:ContextSources<Fact>,summary:AutomaticMemory
       const {message,number}=old[index]!
       return '[message '+number+', '+(message.role==='user'?'from the user':'from the story')+'] '+text
     }))
-    if(passages.content.length<=requestMessageUnits&&estimator.message(passages)<=space)return {...summary,passages}
+    if(passages.content.length<=requestMessageUnits&&estimator.message(passages)<=space)
+      return {memory:{...memory,passages},origin:{...origin,passages:found.map(({index})=>({source:old[index]!.message.id}))}}
   }
-  return summary
+  return choice
 }
 
 /** The plan with as much of the memory as fits, without costing the recent messages or the reply anything. */
-export function orchestrate<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,leading,search,build,space,eligible}:ContextOptions<Fact,Plan>):Plan{
-  if(!sources.automaticMemory?.length)return build()
+export function orchestrate<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,leading,search,build,space,eligible}:ContextOptions<Fact,Plan>):{plan:Plan;origin:MemoryOrigin}{
+  if(!sources.automaticMemory?.length)return {plan:build(),origin:noOrigin}
   // The same prompt without any memory shows what the instructions take.
   const bare=space(build({reason:'off'}))
   const room=limit-(bare.input-bare.history)
   const summary=summaryBlock(sources,summarySpace(limit,room),estimator,leading)
-  const result=build(summary)
+  const result=build(summary.memory)
   // Details take only what the messages leave free, facts before passages: no summary has the recent messages.
   // Where messages are left out anyway, because summaries are far behind, facts keep a small part.
   const {input,cut}=space(result),free=limit-input-detailMargin
   const facts=withFacts(sources,summary,Math.min(limit*factShare,cut?Math.max(free,room*factRoomShare):free),estimator,search)
-  const left=free-(facts.reason==='included'&&facts.facts?estimator.message(facts.facts):0)
+  const left=free-(facts.memory.reason==='included'&&facts.memory.facts?estimator.message(facts.memory.facts):0)
   const passages=withPassages(sources,facts,Math.min(limit*passageShare,left),estimator,search)
   for(const detailed of new Set([passages,facts]))if(detailed!==summary){
-    const richer=build(detailed)
-    if(eligible(richer)&&(cut||!space(richer).cut))return richer
+    const richer=build(detailed.memory)
+    if(eligible(richer)&&(cut||!space(richer).cut))return {plan:richer,origin:detailed.origin}
   }
-  if(summary.reason==='budget'||eligible(result))return result
+  const own={plan:result,origin:summary.origin}
+  if(summary.memory.reason==='budget'||eligible(result))return own
   // Memory never costs the owner a reply that would go out without it.
   const original=build({reason:'budget'})
-  return eligible(original)?original:result
+  return eligible(original)?{plan:original,origin:noOrigin}:own
 }
