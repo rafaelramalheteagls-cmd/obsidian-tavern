@@ -57,6 +57,11 @@ test('words that only look like a matter do not count',()=>{
   expect(untrue('Otto narrou o conto do lobo branco que teria matado três monges, jamais confirmado.')).toBe(false)
   expect(untrue('Um lobo branco matou três monges no marco de pedra.')).toBe(true)
   expect(untrue('A white wolf killed three monks at the cairn.')).toBe(true)
+  expect(untrue('Otto told of a white wolf that supposedly killed three monks.')).toBe(false)
+  // What Tobias says about his seal is not the debt of Duarte.
+  expect(pass.about.debt!.test(fold('Tobias admitted it was a debt.'))).toBe(false)
+  expect(pass.about.debt!.test(fold('Tobias confessou que era uma dívida.'))).toBe(false)
+  expect(pass.about.debt!.test(fold('Duarte still owes Tobias a debt.'))).toBe(true)
 })
 test('careful answers pass, and every stage of the memory is reached',()=>{
   const report=examine(careful)

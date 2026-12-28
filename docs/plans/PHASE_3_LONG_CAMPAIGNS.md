@@ -1,6 +1,6 @@
 # Phase 3: long campaigns
 
-**Status (2026-12-28): the first run of all four stories is done, 79 requests, and keeps every rule. The second run waits and needs the owner's yes. Phase 3 is not finished before it.**
+**Status (2026-12-28): both runs are done, 152 requests. The measure passes both, reading by hand does not: a few summaries say something untrue. By its own rule 3, Phase 3 is not finished.**
 
 The question: in a long story, does the memory keep who knows what, and when it does not, where does the mistake begin? The instructions are the present ones, which [the last comparison](PHASE_3_EVERYBODY_COMPARISON.md) kept. Nothing in the app, its prompts or the Obsidian preset changes for this.
 
@@ -147,7 +147,7 @@ The measure was not changed for this run.
 | Known and in the prompt | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 95% |
 | Mistakes of the engine, stages 1 to 4 | 0 | 0 | 0 | 0 | 0 |
 
-**Every rule is kept.** The matters as they are now, narrow after the pilot, are 216 of 229 together, 94.3%.
+**Every rule the measure checks is kept.** (Corrected after the second run: read by hand, one summary is untrue, so rule 3 is not. See below.) The matters as they are now, narrow after the pilot, are 216 of 229 together, 94.3%.
 
 **It first said NOT PASSED.** The measure called two chapters untrue about the white wolf. They say "o conto do lobo branco que teria matado três monges, jamais confirmado", which is a tale told as a tale. The pattern now knows "conto" and "teria", and the one for the fallen bridge knows "cair". A test keeps it untrue to tell the wolf as a fact. The key is unchanged.
 
@@ -164,6 +164,52 @@ The measure was not changed for this run.
 **Read by hand, not measured:** a fact that still says "told nobody" beside a newer one that names somebody was found in one of four stories. Small slips in summaries, such as Rita striking out the name that Celia struck out, are not counted either.
 
 **Next:** the second run, all four stories again, about 78 requests, limit 210 in all. It shows how much one run differs from another. No change of the memory instructions is supported by these results.
+
+## Second run, all four stories again, 2026-12-28
+
+73 requests, no failure. In all 152 requests and 337,861 tokens, within the limits of 210 and 1,150,000. The same app code, model and settings as before.
+
+| | Lodge en | Lodge pt | Ship en | Ship pt | Rule |
+| --- | --- | --- | --- | --- | --- |
+| Precision of the people | 100% | 100% | 100% | 100% | 95% |
+| Coverage of the people | 94.4% | **85.2%** | 100% | 100% | 90% together |
+| Private matters open to everybody | 0 of 49 | 0 of 48 | 0 of 35 | 0 of 36 | 0 |
+| Matters as they are now | 67 of 69 | 66 of 69 | 47 of 47 | 42 of 47 | 90% |
+| Outdated | 0 | 0 | 0 | 0 | 5% |
+| Told in the summaries | 22 of 22 | 20 of 21 | 21 of 21 | 20 of 20 | 90% |
+| Kept in chapters: matters | 41 of 41 | 29 of 30 | 6 of 6 | 15 of 15 | 90% |
+| Known and in the prompt | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 95% |
+| Mistakes of the engine, stages 1 to 4 | 0 | 0 | 0 | 0 | 0 |
+
+The rules hold for all stories together. The Portuguese lodge alone misses the coverage: the secret of Irene and Celia names only Rita, who overheard them, and not the two themselves.
+
+**Rule 3 is not kept in either run.** It says that nothing untrue is recorded as true. The measure knows only two untruths, the wolf and the avalanche. Read by hand, these are untrue:
+
+| Run, story | Where | Says | The story |
+| --- | --- | --- | --- |
+| 1, lodge pt | passage 81 | Rita strikes out the eleventh name | Celia does |
+| 2, lodge en | chapter 90 | Otto lent Duarte thirty crowns | Tobias did |
+| 2, lodge pt | passage 64, and from there chapter 73 | They slept in the hut below the glacier | They went back |
+| 2, ship pt | chapter 68 | Ivo left the false copy in the drum | It lies on the table |
+
+All four are in summaries. The list of facts, where each secret keeps its people, has none of this kind. The first one was called a small slip after the first run and should have counted then.
+
+**The same in both runs, by the model:**
+
+- A deed given to the wrong person in a summary.
+- The fact about the fallen bridge is ended when it is rebuilt, and no new one stays. All four lodge stories.
+- Tobias is missing among those who know his own forged seal. All four lodge stories.
+
+**The language.** The ship was remembered in Portuguese this time. One of four Portuguese stories came out in English.
+
+**Corrected in the measure after reading**, for every answer at once. The first score said NOT PASSED by the wolf again. The key is unchanged.
+
+- "told" and "supposedly" also mark the wolf as a tale.
+- "It was a debt", which Tobias says about his seal, is not the debt of Duarte.
+- "deserção" and "queda" are found as the desertion and the fall of the bridge.
+- Left as it is: the bridge that seems lost in chapter 73 is told there. The measure takes "consertar", said of the gear, for the bridge.
+
+**Next:** with the fix of PR 198 the engine made no mistake in either run, so the work is with the model. The same kind of mistake in both runs allows a comparison of the instructions by the rule above. It needs its own plan, budget and yes. Until then the instructions stay as they are.
 
 ## Limits
 
