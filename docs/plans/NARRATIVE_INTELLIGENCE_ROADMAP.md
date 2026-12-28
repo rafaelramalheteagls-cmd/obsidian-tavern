@@ -145,7 +145,10 @@ The owner approved up to 40 requests with invented stories. All 40 were sent, th
 - **Limits:** one model, short passages, and only 3 reviews per version.
 - **Both fixed the same day.** Read again with the fix, the 32 stored answers differ only in those 5 cases: the 4 outdated facts are gone and the dropped lines are kept. The old title stays on a fact whose amount changed. The request now also asks for titles without amounts, which was not tried with a real model.
 - **On the phone (2026-12-27):** in a separate test app, with stored answers of the comparison given back in place of the provider, the dropped secret and the changed debt were saved correctly and reached the next reply. The owner's app was then updated, with the chats identical before and after. No provider was contacted.
-- **Next:** longer passages, before spending more requests on wording.
+- **Longer passages (2026-12-27): no result about the wording.** A long synthetic test story was divided as the app does, in six passages of 18,000 to 22,000 characters. The run was stopped after 6 of 40 agreed requests, all for the first passage: one usable answer (old instructions), four that spent all 8,192 tokens on reasoning without any text, and one cut at that limit whose text the test did not keep. With the short passages, 38 of 40 were usable. One model, one evening, so the rate may differ on another day.
+- **Why it matters:** the memory sends its requests with the same limit and no control of reasoning. After such an answer it stops as failed, and a retry sends the same passage again.
+- **Also found:** a summary of the first messages, written in a branch, can hide the longer and older ones of the main chat, because the newest summary that starts at a message wins. Reproduced with `coveringSummaries`: 16 covered messages became 4. In the test story 4 of 84 messages are covered.
+- **Next:** ask again with a smaller passage after an answer without text, and choose the summaries that cover the most. Then repeat the comparison.
 
 ### Phase 4: First prompt use
 
