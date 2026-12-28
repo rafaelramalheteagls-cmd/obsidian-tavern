@@ -4,8 +4,8 @@ import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,cover
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
-import {automaticMemoryId,factsId,passagesId} from '@tavern/prompt-engine'
-import {promptSpace,summaryShare,summarySpace,type PromptPlan} from './planner.ts'
+import {automaticMemoryId,factsId,passagesId,summaryShare,summarySpace} from '@tavern/prompt-engine'
+import {promptSpace,type PromptPlan} from './planner.ts'
 import {randomUUID} from './web.ts'
 
 /**

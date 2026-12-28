@@ -222,3 +222,16 @@ node --import tsx scripts/run-campaigns.mts dry
 node --import tsx scripts/run-campaigns.mts phone answers.json pilot
 node --import tsx scripts/run-campaigns.mts score answers.json
 ```
+
+## What phase 3 still lacks
+
+On 2026-12-28 the owner paused the experiments with new words, after the [last comparison](PHASE_3_DEEDS_COMPARISON.md) proved nothing. The present words stay. The phase is **not finished**. Open:
+
+| Criterion | State |
+| --- | --- |
+| Nothing untrue recorded as true | Not met: 4 summaries in the two long runs give a deed to the wrong person or place |
+| A new state stays when an old one ends | The rebuilt bridge is missing at the end of all four lodge stories |
+| Everybody who knows a fact is listed | Tobias is missing at his own forged seal in all four lodge stories |
+| Proof of a gain over the memory before phase 3 | None |
+
+It goes on only with a new idea, not with more words of the same kind, and every real request needs its own yes.
