@@ -56,6 +56,21 @@ test('somebody who tells the past differently does not change who a person is',(
   expect(read('CHANGE | F3 | copper key | Ari has the copper key and claims that it was a gift. | all | 2',known)!.facts![2]).toMatchObject({id:'c',source:'m6'})
 })
 
+test('a person is corrected by what the story shows, also when the sentence names what it corrects',()=>{
+  const known=[fact('a','captain Duarte','Captain Duarte drowned with his ship.',{kind:'person'}),fact('b','capitão Duarte','O capitão Duarte se afogou com o navio.',{kind:'person'})]
+  const says=(row:number,said:string)=>read('CHANGE | F'+row+' | '+known[row-1]!.title+' | '+said+' | all | 2',known)!.facts![row-1]!.text===said
+  for(const said of ['Captain Duarte is alive and sits in the inn, which contradicts the list of the dead.','Captain Duarte survived the wreck, contradicting the earlier reports of his death.',
+    'Captain Duarte came home on foot. This contradicts the rumors.','Captain Duarte lives at the mill, contradicting the town records.'])expect(says(1,said),said).toBe(true)
+  for(const said of ['O capitão Duarte está vivo e está na estalagem, o que contradiz a lista dos mortos.','O capitão Duarte sobreviveu ao naufrágio, contradizendo as notícias da sua morte.',
+    'O capitão Duarte voltou a pé, contrariando os boatos.','O capitão Duarte mora no moinho, o que contradiz o registro da cidade.'])expect(says(2,said),said).toBe(true)
+  // Somebody's word, a memory, a guess. Nothing in the story shows it.
+  for(const said of ['Rui says Captain Duarte is alive, contradicting the list of the dead.','Captain Duarte is alive according to Rui, which contradicts the reports.',
+    'Captain Duarte may be alive, which contradicts the list of the dead.','Captain Duarte is rumored to be alive, contradicting the list.','Rui swears that Captain Duarte lives, contradicting the news.',
+    'Captain Duarte never sailed, contradicting her memory of the wreck.','Captain Duarte is alive, contradicting what Ana told.','Captain Duarte died in bed, contradicting the version of Ana.'])expect(says(1,said),said).toBe(false)
+  for(const said of ['Rui diz que o capitão Duarte está vivo, contradizendo a lista dos mortos.','Segundo Rui, o capitão Duarte está vivo, o que contradiz as notícias.',
+    'O capitão Duarte talvez esteja vivo, contrariando a lista dos mortos.','O capitão Duarte teria sobrevivido, o que contradiz os boatos.','Rui jura que o capitão Duarte vive, contrariando as notícias.',
+    'O capitão Duarte nunca navegou, contradizendo a memória de Ana.','O capitão Duarte está vivo, contradizendo o relato de Ana.','Parece que o capitão Duarte está vivo, o que contradiz a lista.'])expect(says(2,said),said).toBe(false)
+})
 test('another matter written under a copied title does not replace the fact',()=>{
   // Both happened in a long story with a real model.
   const known=[fact('a','Ilha da Ferradura','A Ilha da Ferradura fica a três horas de remo e tem uma vila nova.'),

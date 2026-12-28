@@ -98,9 +98,18 @@ What it does not do: a secret whose knowers are *not stated* goes to the model w
 Each is a small pull request, with the tables above before and after.
 
 1. **Reader: no secret for everybody.** Done, as described above.
-2. **Reader: accept a correction that says what it corrects**, and still refuse a mere claim. Needs more cases of both kinds first.
+2. **Reader: accept a correction that says what it corrects.** Done on 2026-12-28. A person's fact is corrected when the sentence contradicts something written or rumored, such as a list or a report, and has no sign of somebody's word, a memory or a guess. Tried with 8 corrections and 16 claims, half in each language, written by the same assistant as the rule. Right written answers went from 96% to 100% preserved and from 2 outdated facts to 0; answers with a mistake and the stored real answers did not change. When in doubt it still refuses, so the older fact stays.
 3. **Instructions: when to write `all`.** Only for what was said in public or what any stranger there would know. This is the largest error, and only a real model can show whether the words help. **Needs approval: up to 40 requests** on harder and longer invented stories, old against new, with the key written before.
 4. **After 3, decide on version 4 records** (decision 6).
+
+### Proposal for item 3, not in the app
+
+- **Present words:** 'Who knows it: "all" only when nobody would hide it.'
+- **Words to try:** 'Who knows it: "all" only when it was said or done in public, or any stranger in that place would know it. Otherwise write every person who was there and noticed it, or was told. If you are not sure, write the names.'
+- **Stories:** two new invented ones, each in English and Portuguese, longer than those of 2026-12-27 and in passages of about 10,000 characters. Each mixes public events with things said in private that nobody calls a secret, which is what went wrong in the story played on the phone. The key is written before the first request.
+- **Requests:** 2 versions × 2 stories × 2 languages × 2 runs × 2 passages = 32, and up to 8 for repeats: 40 at most, through the connection of the phone with low reasoning.
+- **Keep the new words only if** fewer private facts are open to everybody, precision and coverage of the names are no worse, and the summaries keep as much.
+- **Possible harm to look for:** public facts that now carry a list of names, so the model is told that the others do not know them.
 
 Outside of phase 3: warn when the phone storage is empty though the app was used before; import a chat without reading the whole library.
 

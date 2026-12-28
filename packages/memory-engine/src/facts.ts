@@ -340,7 +340,12 @@ function strayed({title,text}:StoryFact,said:string,facts:readonly StoryFact[]){
  * story showed it. Other kinds may change hands or terms in a sentence that also has a claim, so they are left to the AI.
  */
 const claim=/\b(?:contradict\w*|misremember\w*|(?:claim|insist|den(?:y|ie))(?:s|d|ed)? that|contradiz\w*|contrari(?:a|ando)|(?:alega|afirma|insiste|nega)(?:m|ndo)? que)\b/
-const retold=({kind,text}:StoryFact,said:string)=>kind==='person'&&claim.test(fold(said))&&!claim.test(fold(text))
+/** What was written or went around before, as opposed to what a character remembers. "Duarte is alive, which contradicts the list of the dead." */
+const corrects=/\b(?:contradict\w*|contradiz\w*|contrari(?:a|ando)) (?:\p{L}+ ){0,3}(?:list|record|report|news|rumou?r|lista|registro|relatorio|noticia|boato|rumor)(?:e?s)?\b/u
+/** Somebody's word for it, or only a chance. With any of these the sentence is no proof. */
+const hearsay=/\b(?:sa(?:y|id)\w*|tell\w*|told|claim\w*|sw(?:ear|ore)\w*|insist\w*|den(?:y|ie)\w*|believ\w*|think\w*|thought|(?:mis)?remember\w*|recall\w*|memor\w*|account|version|according|rumou?red|suppos\w*|alleg\w*|apparent\w*|seem\w*|appear\w*|suspect\w*|if|may|might|could|would|perhaps|maybe|possib\w*|probab\w*|di(?:z|zem|sse|sseram|zendo)|cont(?:a|am|ou|aram)|fal(?:a|am|ou)|jur(?:a|am|ou|ando)|afirm\w*|neg(?:a|am|ou|ando)|acredit\w*|ach(?:a|am|ou|ava)|pens(?:a|am|ou|ava)|lembr\w*|record\w*|versao|segundo|conforme|supost\w*|aparent\w*|parec\w*|suspeit\w*|desconfi\w*|se|talvez|pode\w*|teria\w*|seria\w*|possiv\w*|provav\w*)\b/
+const retold=({kind,text}:StoryFact,said:string)=>kind==='person'&&claim.test(fold(said))&&!claim.test(fold(text))&&
+  !(corrects.test(fold(said))&&!hearsay.test(fold(said).replace(/\b(?:records?|reports?|rumou?rs?|registros?)\b/g,'')))
 /** A title for a text that came without one of its own: how it begins. */
 function openingWords(text:string){
   // Five words with a meaning, so that a list of names does not fill the title.
