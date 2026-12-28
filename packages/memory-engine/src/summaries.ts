@@ -26,9 +26,38 @@ function rangeEnd(history:readonly Line[],sources:readonly string[],start:number
 }
 
 /**
- * The summaries that apply to this history, from its beginning and without gaps. The newest version of a range counts,
- * and where different ranges start at the same message, one the owner changed goes before the newest one. Any edit, alternative or rollback gives the history other messages, so a summary of
- * something that is no longer part of it is never chosen.
+ * The records to use where several overlap: those that together reach the highest `value`, and between equals the newest at
+ * the first place where they differ. A branch can divide the messages it shares in another way, and what it wrote about the
+ * first few of them must not hide what is known about more. `rows` come newest first; without `gaps` they follow each other from the first message.
+ */
+export function widest<T extends {from:number;to:number}>(rows:readonly T[],value:(row:T)=>readonly [number,number],gaps:boolean):T[]{
+  type Path={first?:T;next?:Path;sum:readonly [number,number]}
+  const starts=new Map<number,T[]>(),none:Path={sum:[0,0]},best=new Map<number,Path>()
+  for(const row of rows)starts.set(row.from,[...starts.get(row.from)??[],row])
+  const places=[...starts.keys()].sort((a,b)=>a-b)
+  /** The best path from this message on. With gaps it can begin at any later record. */
+  const from=(at:number)=>{
+    const place=gaps?places.find(start=>start>=at):at
+    return place===undefined?none:best.get(place)??none
+  }
+  for(const place of [...places].reverse()){
+    let path:Path|undefined
+    for(const row of starts.get(place)!){
+      const next=from(row.to),own=value(row),sum=[own[0]+next.sum[0],own[1]+next.sum[1]] as const
+      if(!path||sum[0]>path.sum[0]||sum[0]===path.sum[0]&&sum[1]>path.sum[1])path={first:row,next,sum}
+    }
+    const later=gaps?from(place+1):none
+    best.set(place,later.sum[0]>path!.sum[0]||later.sum[0]===path!.sum[0]&&later.sum[1]>path!.sum[1]?later:path!)
+  }
+  const chosen:T[]=[]
+  for(let path:Path|undefined=from(0);path?.first;path=path.next)chosen.push(path.first)
+  return chosen
+}
+
+/**
+ * The summaries that apply to this history, from its beginning and without gaps. The newest version of a range counts.
+ * Where different ranges overlap, those the owner changed go first, then those that cover the most messages. Any edit,
+ * alternative or rollback gives the history other messages, so a summary of something that is no longer part of it is never chosen.
  */
 export function coveringSummaries(state:State,story:string,history:readonly Line[]):RangeSummary[]{
   const newest=new Map<string,RangeSummary>()
@@ -36,21 +65,14 @@ export function coveringSummaries(state:State,story:string,history:readonly Line
     const range=row.sources.join()
     if(!newest.has(range))newest.set(range,row)
   }
-  const available=[...newest.values()].sort((a,b)=>Number(byOwner(b))-Number(byOwner(a)))
-  if(!available.length)return []
+  if(!newest.size)return []
   const users=history.flatMap((row,index)=>row.role==='user'?[index]:[])
   const limit=users.at(-verbatimTurns)??0
-  const chosen:RangeSummary[]=[]
-  for(let start=0;start<limit;){
-    const next=available.find(row=>{
-      const end=rangeEnd(history,row.sources,start)
-      return end>0&&end<=limit
-    })
-    if(!next)break
-    chosen.push(next)
-    start+=next.sources.length
-  }
-  return chosen
+  const places=new Map(history.map((row,index)=>[row.id,index])),fitting=[...newest.values()].flatMap(row=>{
+    const from=places.get(row.sources[0]!)??-1,to=from<0?-1:rangeEnd(history,row.sources,from)
+    return to>0&&to<=limit?[{row,from,to}]:[]
+  })
+  return widest(fitting,({row,from,to})=>[byOwner(row)?to-from:0,to-from],false).map(({row})=>row)
 }
 
 /** The summaries a chapter was made from, oldest first; empty for a summary of messages. */

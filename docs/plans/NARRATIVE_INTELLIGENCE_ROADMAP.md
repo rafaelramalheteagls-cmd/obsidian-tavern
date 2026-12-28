@@ -148,7 +148,8 @@ The owner approved up to 40 requests with invented stories. All 40 were sent, th
 - **Longer passages (2026-12-27): no result about the wording.** A long synthetic test story was divided as the app does, in six passages of 18,000 to 22,000 characters. The run was stopped after 6 of 40 agreed requests, all for the first passage: one usable answer (old instructions), four that spent all 8,192 tokens on reasoning without any text, and one cut at that limit whose text the test did not keep. With the short passages, 38 of 40 were usable. One model, one evening, so the rate may differ on another day.
 - **Why it matters:** the memory sends its requests with the same limit and no control of reasoning. After such an answer it stops as failed, and a retry sends the same passage again.
 - **Also found:** a summary of the first messages, written in a branch, can hide the longer and older ones of the main chat, because the newest summary that starts at a message wins. Reproduced with `coveringSummaries`: 16 covered messages became 4. In the test story 4 of 84 messages are covered.
-- **Next:** ask again with a smaller passage after an answer without text, and choose the summaries that cover the most. Then repeat the comparison.
+- **Both fixed:** after an answer without text the memory goes on with half the passage, down to an eighth, and keeps that size until the app restarts or the connection changes. A search for facts stays within the requests the owner agreed to; automatic memory can send up to three more than offered before it gives up, and smaller passages need more requests. Summaries and fact records are now chosen by how many messages they cover, with what the owner changed first. Tested with a simulated provider only.
+- **Next:** repeat the comparison with the passage size the model can answer.
 
 ### Phase 4: First prompt use
 
