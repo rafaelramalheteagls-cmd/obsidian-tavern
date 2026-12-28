@@ -24,7 +24,7 @@ export function rowsOf(story:EverybodyStory,at:number,facts:readonly StoryFact[]
     const people=matter.knows==='all'?story.cast:matter.knows,all=sent.some(fact=>fact.knows==='*')
     const named=new Set(sent.flatMap(fact=>fact.knows!=='*'&&knowersStated(fact.knows)?story.cast.filter(person=>(fact.knows as string[]).some(name=>fold(name).split(/[^\p{L}]+/u).includes(fold(person)))):[]))
     const listed=(person:string)=>all||named.has(person)
-    const base={outsiders:story.cast.length-people.length,id:matter.id,kind:matter.kind,twice:Math.max(0,about.length-1),inSummary:matter.about.test(whole)&&matter.now.test(whole)}
+    const base={outsiders:story.cast.length-people.length,id:matter.id,kind:matter.kind,twice:Math.max(0,about.length-1),inSummary:[whole,...whole.split(/[.;!?\n]+/)].some(part=>matter.about.test(part)&&matter.now.test(part))}
     if(!sent.length)return {...base,outcome:now.length?'unsure':about.length?'old':'gone',right:0,exposed:[],omitted:[...people]}
     if(!all&&!named.size)return {...base,outcome:'unstated',right:0,exposed:[],omitted:[...people]}
     const exposed=story.cast.filter(person=>listed(person)&&!people.includes(person)&&!matter.maybe?.includes(person)),omitted=people.filter(person=>!listed(person))

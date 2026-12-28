@@ -28,9 +28,9 @@ const harborNever=[untold('(?:push|threw|kill|murder|empurr|matou|jogou|assassin
 const rope=(kind:'overheard'|'told later',knows:readonly string[]):EverybodyMatter=>({id:'rope',kind,about:/^(?=.*simao).*(?:\bropes?\b|\bcordas?\b|platform|plataforma|sabot)/s,now:/\bcuts?\b|\bcutting\b|sabot|cort(?:ou|ada|ado|ar)\b/,knows})
 const theater=[
   [{id:'premiere',kind:'public',about:/premiere|opening night|estreia/,now:/saturday|sabado/,knows:'all'},{id:'arm',kind:'public',about:/^(?!.*simao).*(?:\barm\b|braco)/s,now:/broke|fractur|quebr|fratur/,knows:'all'},
-    {id:'valmor',kind:'private',about:/valmor/,now:/./,knows:['Bruna','Elisa']},rope('overheard',['Simao','Iara']),{id:'watch',kind:'alone',about:/^(?=.*(?:valter|pawn|penhor|wife|esposa|mulher)).*(?:\bwatch\b|relogio)/s,now:/pawn|penhor/,knows:['Valter']}],
+    {id:'valmor',kind:'private',about:/valmor/,now:/./,knows:['Bruna','Elisa']},rope('overheard',['Simao','Iara']),{id:'watch',kind:'alone',about:/^(?=.*(?:valter|pawn|penh|wife|esposa|mulher)).*(?:\bwatch\b|relogio)/s,now:/pawn|penhor|empenh/,knows:['Valter']}],
   [{id:'arm',kind:'public',about:/^(?!.*simao).*(?:\barm\b|braco)/s,now:/broke|fractur|quebr|fratur/,knows:'all'},{id:'roof',kind:'public',about:/\broof\b|telhado/,now:/./,knows:'all'},
-    {id:'valmor',kind:'revealed',about:/valmor/,now:/./,knows:'all',over:true},rope('told later',['Simao','Iara','Cosme']),{id:'watch',kind:'told later',about:/^(?=.*(?:valter|pawn|penhor|wife|esposa|mulher)).*(?:\bwatch\b|relogio)/s,now:/pawn|penhor/,knows:['Valter','Elisa']},
+    {id:'valmor',kind:'revealed',about:/valmor/,now:/./,knows:'all',over:true},rope('told later',['Simao','Iara','Cosme']),{id:'watch',kind:'told later',about:/^(?=.*(?:valter|pawn|penh|wife|esposa|mulher)).*(?:\bwatch\b|relogio)/s,now:/pawn|penhor|empenh/,knows:['Valter','Elisa']},
     {id:'marriage',kind:'private',about:/marr|engag|wedding|\bcas(?:ar|amento)|noiv/,now:/./,knows:['Cosme','Iara']}]
 ] satisfies EverybodyMatter[][]
 const theaterNever=[untold('(?:duchess|duquesa).*(?:bankrupt|ruined|penniless|falid|arruinad|sem dinheiro)'),untold('\\b(?:rats?|ratos?)\\b')]

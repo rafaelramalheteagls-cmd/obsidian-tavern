@@ -1,6 +1,8 @@
 import {expect,test} from 'vitest'
 import type {StoryFact} from '../packages/core/src/index.ts'
-import {factsRequest} from '../packages/memory-engine/src/index.ts'
+import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {factsRequest,readFactsReply,selectFacts,storyText} from '../packages/memory-engine/src/index.ts'
 import {rowsOf,totals,withTriedWords} from './everybody.ts'
 import {everybodyStories} from './fixtures/everybody-stories.ts'
 
@@ -34,4 +36,35 @@ test('leaving a private matter out does not look like an improvement',()=>{
   expect([open.reached,gone.reached,blank.reached]).toEqual([3,0,3])
   expect(gone.notKept).toBe(open.notKept+1)
   expect(gone.coverage).toBeLessThan(open.coverage)
+})
+
+type Answer={story:string;arm:'present'|'tried';run:number;at:number;requestHash:string;finish:string;text:string}
+const answers=JSON.parse(readFileSync(new URL('./fixtures/everybody-answers.json',import.meta.url),'utf8')) as Answer[]
+/** The real answers of 2026-12-28, read again as the app reads them. */
+function readAgain(arm:Answer['arm'],check?:(answer:Answer,hash:string)=>void){
+  const read:Parameters<typeof totals>[0][number][]=[]
+  for(const run of [1,2])for(const from of everybodyStories){
+    let before:StoryFact[]=[],earlier:string[]=[]
+    for(const at of [0,1]){
+      const answer=answers.find(row=>row.story===from.id&&row.arm===arm&&row.run===run&&row.at===at)!
+      const lines=from.passages[at]!.lines.map(([name,text])=>({name,text})),text=lines.map(line=>line.name+' '+storyText(line.text)).join('\n'),known=selectFacts(before,text,()=>true)
+      const messages=factsRequest(lines,earlier,known,true).map((row,index)=>index===0&&arm==='tried'?withTriedWords(row.content):row.content)
+      check?.(answer,createHash('sha256').update(JSON.stringify(messages)).digest('hex').slice(0,16))
+      let count=0
+      const source=[text,...earlier,...before.map(row=>row.title+' '+row.text+' '+(row.knows==='*'?'':row.knows.join(' ')))].join('\n')
+      const got=readFactsReply(answer.text,{known,all:before,sources:lines.map((_,index)=>'p'+(at+1)+'m'+(index+1)),source,cut:answer.finish==='length',id:()=>[from.id,arm,run,'p'+(at+1)].join('/')+'#'+ ++count})!
+      before=got.facts!;earlier=[got.summary]
+      read.push({story:from,at,facts:before,summary:got.summary})
+    }
+  }
+  return totals(read)
+}
+test('the real answers still read with the right people, and the new words were not better',()=>{
+  // The requests are the ones that were sent.
+  const same=(answer:Answer,hash:string)=>expect(hash).toBe(answer.requestHash)
+  const present=readAgain('present',same),tried=readAgain('tried',same)
+  expect(answers).toHaveLength(32)
+  expect(present).toMatchObject({matters:52,exposed:0,openToAll:0,notKept:0})
+  expect(present.coverage).toBeGreaterThan(.99)
+  expect(tried).toMatchObject({matters:52,exposed:4,openToAll:0,notKept:0})
 })
