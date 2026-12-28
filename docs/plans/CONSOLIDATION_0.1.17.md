@@ -99,10 +99,10 @@ Each is a small pull request, with the tables above before and after.
 
 1. **Reader: no secret for everybody.** Done, as described above.
 2. **Reader: accept a correction that says what it corrects.** Done on 2026-12-28. A person's fact is corrected when the sentence contradicts something written or rumored, such as a list or a report, and has no sign of somebody's word, a memory or a guess. Tried with 8 corrections and 16 claims, half in each language, written by the same assistant as the rule. Right written answers went from 96% to 100% preserved and from 2 outdated facts to 0; answers with a mistake and the stored real answers did not change. When in doubt it still refuses, so the older fact stays.
-3. **Instructions: when to write `all`.** Only for what was said in public or what any stranger there would know. This is the largest error, and only a real model can show whether the words help. **Needs approval: up to 40 requests** on harder and longer invented stories, old against new, with the key written before.
+3. **Instructions: when to write `all`.** Only for what was said in public or what any stranger there would know. This is the largest error, and only a real model can show whether the words help. **Compared on 2026-12-28 with 32 requests: the present words stay** ([results](PHASE_3_EVERYBODY_COMPARISON.md#results-2026-12-28)). In two short new stories they opened no private matter to everybody, so the error has to be looked for in long stories first.
 4. **After 3, decide on version 4 records** (decision 6).
 
-### Proposal for item 3, not in the app
+### Proposal for item 3, tried and not adopted
 
 - **Present words:** 'Who knows it: "all" only when nobody would hide it.'
 - **Words to try:** 'Who knows it: "all" only when it was said or done in public, or any stranger in that place would know it. Otherwise write every person who was there and noticed it, or was told. If you are not sure, write the names.'
