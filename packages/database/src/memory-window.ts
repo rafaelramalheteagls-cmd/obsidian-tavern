@@ -1,3 +1,4 @@
+import {transaction} from './transaction.ts'
 import type {SqlDatabase,SqlValue} from './sql.ts'
 import {emptyState,ensure,guardOf,type CharacterRevision,type MemoryWindow,type Revision,type State} from '@tavern/core'
 
@@ -26,8 +27,7 @@ export function readMemoryHead(db:SqlDatabase,branch:string){
 // with no schema change or scan of candidates belonging to other branches/sessions.
 export function readMemoryWindow(db:SqlDatabase,branch:string,limit:number):MemoryWindow{
   ensure(Number.isSafeInteger(limit)&&limit>0&&limit<=256,'invalid-memory-limit')
-  db.exec('BEGIN')
-  try{
+  return transaction(db,'read',()=>{
     const read=reader(db),state=emptyState(),path:Revision[]=[]
     const b=read('branches',branch)
     ensure(b,'unknown-branch')
@@ -69,16 +69,14 @@ export function readMemoryWindow(db:SqlDatabase,branch:string,limit:number):Memo
         state.candidates[a.id]={attempt:a.id,revision:candidate.revision,text:''}
       }
     }
-    db.exec('COMMIT')
     return {state,path:path.reverse(),...(character?{character}:{})}
-  }catch(error){db.exec('ROLLBACK');throw error}
+  })
 }
 
 // Metadata only: no narrative/candidate body is returned to the catalog. Each
 // page is taken from one canonical read transaction and has its own context check.
 export function readMemoryReferences(db:SqlDatabase, branch:string, cursor:string, stop:string|null){
-  db.exec('BEGIN')
-  try{
+  return transaction(db,'read',()=>{
     const head=readMemoryHead(db,branch)
     const configuration=db.prepare(`SELECT json_extract(data,'$.characterRevision') AS character,
       json_extract(data,'$.persona.revision') AS persona, json_extract(data,'$.session') AS session,
@@ -87,7 +85,6 @@ export function readMemoryReferences(db:SqlDatabase, branch:string, cursor:strin
     const binding=head&&configuration.get(head.configuration)
     const character=binding&&db.prepare("SELECT json_extract(data,'$.fields.kind') AS kind FROM characterRevisions WHERE id=?").get(binding.character??null)
     if(!head||!binding||binding.session!==head.story||binding.members!==null||character?.kind!=='character'){
-      db.exec('COMMIT')
       return
     }
     const revision=db.prepare(`SELECT id, story, parent, derived, attempt, json_extract(data,'$.kind') AS kind,
@@ -117,7 +114,6 @@ export function readMemoryReferences(db:SqlDatabase, branch:string, cursor:strin
       if(scope?.session===head.story&&scope.members===null&&scope.character===binding.character&&scope.persona===binding.persona)
         refs.push({revision:String(r.id),source:String(origin.id)})
     }
-    db.exec('COMMIT')
     return {head,refs,visited,next}
-  }catch(error){db.exec('ROLLBACK');throw error}
+  })
 }

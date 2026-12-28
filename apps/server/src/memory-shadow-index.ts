@@ -78,6 +78,9 @@ export class ShadowIndex {
       }
       db.prepare('DELETE FROM context WHERE branch NOT IN (SELECT branch FROM context ORDER BY sequence DESC, branch LIMIT ?)').run(maxBranches)
       db.exec('COMMIT')
-    }catch(error){db.exec('ROLLBACK');throw error}
+    }catch(error){
+      try{db.exec('ROLLBACK')}catch{/* The first error says what went wrong. */}
+      throw error
+    }
   }
 }

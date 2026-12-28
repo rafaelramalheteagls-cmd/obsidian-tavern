@@ -7,6 +7,8 @@ import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './per
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
 import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact} from '@tavern/core'
+import {checkReferences,references} from './references.ts'
+import {openConnection,transaction} from './transaction.ts'
 import {loadStory,loadTables,readAttemptBranch,readOverview,readStory,type Texts} from './story-reads.ts'
 import {readMemoryHead,readMemoryReferences,readMemoryWindow} from './memory-window.ts'
 
@@ -263,14 +265,6 @@ export class MemoryRepository implements Repository {
   close() {}
 }
 
-// JSON records retain typed domain payloads. Extracted foreign keys are checked
-// at commit so a root, revision, attempt and snapshot can reference one another.
-const references: Partial<Record<Table, Record<string, Table>>> = {
-  stories: { root: 'revisions' }, revisions: { story:'stories', parent:'revisions', derived:'revisions', attempt:'attempts' },
-  snapshots: { revision:'revisions' }, branches: { head:'revisions', story:'stories', fork:'revisions' },
-  attempts: { branch:'branches', base:'revisions', head:'revisions' }, candidates: { attempt:'attempts',revision:'revisions' },
-  jobs: { source:'revisions', branch:'branches' }
-}
 /**
  * Brings the stored records of an older schema to the current one, once every current table exists. A database
  * being opened and a backup being restored both pass here, so a schema change that converts data belongs here.
@@ -295,8 +289,7 @@ function migrate(db: SqlDatabase) {
   ensure(v === 0 || v === 1 || v === 2 || v === 3 || v === 4 || v === 5 || v === 6, 'unsupported-version')
   if (v === 6) return
   if(v===0)ensure(!db.prepare("SELECT name FROM sqlite_master WHERE type='table'").get(), 'unknown-database')
-  db.exec('BEGIN IMMEDIATE')
-  try {
+  transaction(db,'write',()=>{
     if(v!==0)verify(db,true)
     if(v===0){
       for (const t of tables.filter(t=>!workspaceTables.has(t))) {
@@ -314,8 +307,8 @@ function migrate(db: SqlDatabase) {
     if(v<5)migratePresets(db)
     migrateLorebooks(db)
     convertRecords(db,v)
-    db.exec('PRAGMA user_version=6; COMMIT')
-  } catch (error) { db.exec('ROLLBACK'); throw error }
+    db.exec('PRAGMA user_version=6')
+  })
 }
 function load(db: SqlDatabase,previous=false) {
   return loadTables(db,previous?tables.filter(t=>!workspaceTables.has(t)):tables)
@@ -379,41 +372,22 @@ export function verify(db: SqlDatabase,allowPrevious=false) {
       ensure(!campaign.defaultPersonaRevision||Object.hasOwn(personas.personaRevisions,campaign.defaultPersonaRevision),'invalid-campaign-persona')
   }
 }
-/**
- * Runs a transaction that checks all references itself before it commits. Records refer to later ones, and as long as one
- * is missing SQLite searches whole tables for every new row: minutes for a large backup or chat.
- */
-function withLateReferences<T>(db:SqlDatabase,run:()=>T):T{
-  db.exec('PRAGMA foreign_keys=OFF')
-  try{return run()}
-  finally{db.exec('PRAGMA foreign_keys=ON')}
-}
-/** Nothing is removed by a change, so only the rows it wrote can point to a record that does not exist. */
-function checkReferences(db:SqlDatabase,changes:readonly Change[]){
-  for(const {table,data} of changes){
-    const links=references[table]
-    if(!links)continue
-    const row=JSON.parse(data) as Record<string,unknown>
-    for(const [key,target] of Object.entries(links)){
-      const id=row[key]
-      ensure(id===undefined||id===null||typeof id==='string'&&!!db.prepare('SELECT 1 FROM '+target+' WHERE id=?').get(id),'integrity')
-    }
-  }
-}
 /** The SQLite repository over any synchronous SQLite connection. It takes ownership of `db`. */
 export class SqlRepository implements Repository {
   constructor(protected readonly db: SqlDatabase, private fault: Fault = noop, exclusive = false) {
     try {
       this.db.exec('PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF')
       if (exclusive) this.db.exec('PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE; COMMIT')
+      openConnection(this.db)
       migrate(this.db)
       verify(this.db)
-    } catch (error) { this.db.close(); throw error }
+    } catch (error) {
+      try { this.db.close() } catch {/* The first error says what went wrong. */}
+      throw error
+    }
   }
   read() {
-    this.db.exec('BEGIN')
-    try { const state = load(this.db); this.db.exec('COMMIT'); return state }
-    catch (error) { this.db.exec('ROLLBACK'); throw error }
+    return transaction(this.db,'read',()=>load(this.db))
   }
   readStory(branch:string,receipts?:readonly string[]){return readStory(this.db,branch,receipts)}
   readAttemptBranch(attempt:string){return readAttemptBranch(this.db,attempt)}
@@ -432,55 +406,47 @@ export class SqlRepository implements Repository {
     return this.change(texts=>loadStory(this.db,branch,receipts,texts),change)
   }
   private change<T>(load:(texts:Texts)=>State,change:(s:State)=>T):T{
-    return withLateReferences(this.db,()=>this.save(load,change))
+    const result = transaction(this.db,'write-late-references',()=>this.save(load,change))
+    this.fault('afterCommit')
+    return result
   }
   private save<T>(load:(texts:Texts)=>State,change:(s:State)=>T):T{
     const db = this.db
-    db.exec('BEGIN IMMEDIATE')
-    let result: T
-    try {
-      const texts:Texts = new Map(), state = load(texts)
-      result = change(state)
-      ensure(!(result instanceof Promise), 'async-transaction')
-      const {old,changes} = compare(texts,state)
-      validate(old,state)
-      const bindings=new Map<string,PresetRevision|undefined>()
-      validatePresetBindings(state,id=>{
-        if(!bindings.has(id)){
-          const row=db.prepare('SELECT data FROM presetRevisions WHERE id=?').get(id)
-          bindings.set(id,row?JSON.parse(String(row.data)) as PresetRevision:undefined)
-        }
-        return bindings.get(id)
-      })
-      for(const config of Object.values(state.sessionConfigurations))
-        if(!old.sessionConfigurations[config.id])validateLorebookPins(config.lorebooks,id=>lookupLorebook(db,id))
-      for (const t of tables) {
-        if (t === 'snapshots') this.fault('beforeSnapshot')
-        for (const {table,id,data,before} of changes) {
-          if (table !== t) continue
-          if (before === undefined) db.prepare('INSERT INTO '+t+'(id,data) VALUES (?,?)').run(id,data)
-          else {
-            const update = db.prepare('UPDATE '+t+' SET data=? WHERE id=? AND data=?').run(data,id,before)
-            ensure(update.changes === 1, 'stale')
-          }
+    const texts:Texts = new Map(), state = load(texts)
+    const result = change(state)
+    ensure(!(result instanceof Promise), 'async-transaction')
+    const {old,changes} = compare(texts,state)
+    validate(old,state)
+    const bindings=new Map<string,PresetRevision|undefined>()
+    validatePresetBindings(state,id=>{
+      if(!bindings.has(id)){
+        const row=db.prepare('SELECT data FROM presetRevisions WHERE id=?').get(id)
+        bindings.set(id,row?JSON.parse(String(row.data)) as PresetRevision:undefined)
+      }
+      return bindings.get(id)
+    })
+    for(const config of Object.values(state.sessionConfigurations))
+      if(!old.sessionConfigurations[config.id])validateLorebookPins(config.lorebooks,id=>lookupLorebook(db,id))
+    for (const t of tables) {
+      if (t === 'snapshots') this.fault('beforeSnapshot')
+      for (const {table,id,data,before} of changes) {
+        if (table !== t) continue
+        if (before === undefined) db.prepare('INSERT INTO '+t+'(id,data) VALUES (?,?)').run(id,data)
+        else {
+          const update = db.prepare('UPDATE '+t+' SET data=? WHERE id=? AND data=?').run(data,id,before)
+          ensure(update.changes === 1, 'stale')
         }
       }
-      checkReferences(db,changes)
-      this.fault('beforeCommit')
-      db.exec('COMMIT')
-    } catch (error) { db.exec('ROLLBACK'); throw error }
-    this.fault('afterCommit')
+    }
+    checkReferences(db,changes)
+    this.fault('beforeCommit')
     return result
   }
   readonly recordSchema=schemaVersion
   exportRecords(){
-    this.db.exec('BEGIN')
-    try{
-      const records=allTables.flatMap(table=>this.db.prepare('SELECT id,data FROM '+table+' ORDER BY rowid').all()
-        .map((row):BackupRecord=>({table,id:String(row.id),data:String(row.data)})))
-      this.db.exec('COMMIT')
-      return {schema:schemaVersion,records}
-    }catch(error){this.db.exec('ROLLBACK');throw error}
+    const records=transaction(this.db,'read',()=>allTables.flatMap(table=>this.db.prepare('SELECT id,data FROM '+table+' ORDER BY rowid').all()
+      .map((row):BackupRecord=>({table,id:String(row.id),data:String(row.data)}))))
+    return {schema:schemaVersion,records}
   }
   replaceRecords(records:readonly BackupRecord[],schema=schemaVersion){
     const db=this.db
@@ -488,17 +454,13 @@ export class SqlRepository implements Repository {
     const known=tablesOf(schema)
     ensure(records.every(record=>known.has(record.table)),'unknown-table')
     // Verify checks every reference before the commit.
-    withLateReferences(db,()=>{
-      db.exec('BEGIN IMMEDIATE')
-      try{
-        for(const table of allTables)db.exec('DELETE FROM '+table)
-        for(const {table,id,data} of records)db.prepare('INSERT INTO '+table+'(id,data) VALUES (?,?)').run(id,data)
-        convertRecords(db,schema)
-        // The same checks as opening a database: integrity, references, ancestry and bindings.
-        verify(db)
-        this.fault('beforeCommit')
-        db.exec('COMMIT')
-      }catch(error){db.exec('ROLLBACK');throw error}
+    transaction(db,'write-late-references',()=>{
+      for(const table of allTables)db.exec('DELETE FROM '+table)
+      for(const {table,id,data} of records)db.prepare('INSERT INTO '+table+'(id,data) VALUES (?,?)').run(id,data)
+      convertRecords(db,schema)
+      // The same checks as opening a database: integrity, references, ancestry and bindings.
+      verify(db)
+      this.fault('beforeCommit')
     })
   }
   removeItems(kind:LibraryKind,ids:readonly string[],context:{now:number;nextId:()=>string}){
@@ -507,15 +469,13 @@ export class SqlRepository implements Repository {
   removeSession(session:string){this.remove(db=>removeSession(db,allTables,session))}
   private remove<T>(change:(db:SqlDatabase)=>T):T{
     const db=this.db
-    db.exec('BEGIN IMMEDIATE')
-    try{
+    return transaction(db,'write',()=>{
       const result=change(db)
       // A missed reference would keep the database from opening again, so check everything before the commit.
       verify(db)
       this.fault('beforeCommit')
-      db.exec('COMMIT')
       return result
-    }catch(error){db.exec('ROLLBACK');throw error}
+    })
   }
   readLibrary(){return loadLibrary(this.db)}
   writeLibrary<T>(change:(draft:LibraryState)=>T):T {
@@ -534,12 +494,7 @@ export class SqlRepository implements Repository {
     return this.writeAggregate(loadPresets,writePresets,change)
   }
   readLorebooks(){
-    this.db.exec('BEGIN')
-    try{
-      const state=loadLorebooks(this.db)
-      this.db.exec('COMMIT')
-      return state
-    }catch(error){this.db.exec('ROLLBACK');throw error}
+    return transaction(this.db,'read',()=>loadLorebooks(this.db))
   }
   writeLorebooks<T>(change:(draft:LorebookState)=>T):T{
     return this.writeAggregate(loadLorebooks,writeLorebooks,change)
@@ -557,16 +512,14 @@ export class SqlRepository implements Repository {
   }
   private writeAggregate<S,T>(load:(db:SqlDatabase)=>S,save:(db:SqlDatabase,before:S,after:S)=>void,change:(draft:S)=>T):T {
     const db=this.db
-    db.exec('BEGIN IMMEDIATE')
-    try{
+    return transaction(db,'write',()=>{
       const previous=load(db)
       const draft=structuredClone(previous)
       const result=change(draft)
       ensure(!(result instanceof Promise),'async-transaction')
       save(db,previous,draft)
-      db.exec('COMMIT')
       return result
-    }catch(error){db.exec('ROLLBACK');throw error}
+    })
   }
   close() { this.db.close() }
 }
