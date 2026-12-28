@@ -37,7 +37,8 @@ export function faultsOf(facts:readonly StoryFact[],key:Key,campaign:Pick<Campai
     }
     const listed=new Set<string>(),shown=current.length?current:sent
     for(const fact of shown)for(const name of fact.knows==='*'?campaign.cast:knowersStated(fact.knows)?fact.knows:[]){
-      const person=personOf(name,campaign.cast)
+      // A remark beside a name, such as "Duarte (through Rita)", still tells the prompt that this person knows.
+      const person=personOf(name,campaign.cast)??personOf(name.replace(/\([^)]*\)/g,''),campaign.cast)
       if(person)listed.add(person);else faults.add('unclear '+id+': '+name)
     }
     const open=shown.some(fact=>fact.knows==='*'),blank=!open&&!shown.some(fact=>knowersStated(fact.knows))
@@ -70,7 +71,7 @@ function meant(field:string,cast:readonly string[]):StoryFact['knows']{
   return named.length||others.length?[...named,...others]:[unstatedKnowers]
 }
 /** The facts as the answer means them. Only the marks between the fields are read, so what differs afterwards was done by the app. */
-export function literal(answer:string,before:readonly StoryFact[],listed:readonly (StoryFact|undefined)[],source:string,cast:readonly string[]):StoryFact[]{
+export function literal(answer:string,before:readonly StoryFact[],listed:readonly (StoryFact|undefined)[],source:string,cast:readonly string[],review=false):StoryFact[]{
   const facts=new Map(before.map(fact=>[fact.id,fact]))
   let count=0
   for(const row of rowsOf(answer)){
@@ -79,7 +80,7 @@ export function literal(answer:string,before:readonly StoryFact[],listed:readonl
     if(word==='END'){if(old)facts.delete(old.id);continue}
     if(word!=='CHANGE'&&word!=='NEW'||word==='CHANGE'&&!old||row.length<4)continue
     // Title, sentence and who knows it. One of them may be missing: a list of names has no long parts.
-    const fields=row.slice(2,-1),names=(field:string)=>field.replace(/\([^)]*\)/g,'').split(/[,;]/).every(part=>part.trim().split(' ').length<=4)
+    const fields=row.slice(2,/^\D{0,12}\d+\D?$/.test(row.at(-1)!)||review?-1:undefined),names=(field:string)=>field.replace(/\([^)]*\)/g,'').split(/[,;]/).every(part=>part.trim().split(' ').length<=4)
     const [title,text,knows]=fields.length>2?fields:fields.length<2?[undefined,fields[0]]:names(fields[1]!)?[undefined,...fields]:fields
     const id=old?.id??'literal'+ ++count
     facts.set(id,{id,kind:old?.kind??'secret',title:title??old?.title??text!.slice(0,60),text:text!,knows:knows===undefined?old?.knows??[unstatedKnowers]:meant(knows,cast),source})
@@ -137,7 +138,7 @@ export function examine(trace:Trace):Report{
         // A chapter that is not shorter is thrown away, and nothing is lost.
         if(!request.summary)continue
         for(const id of Object.keys(campaign.about)){
-          const last=story[line].slice(0,request.turn+1).flatMap(turn=>turn.sets?.[id]?[turn.sets[id]!]:[]).reverse().find(change=>tells(parts,id,change,campaign).length)
+          const last=story[line].slice(0,request.to/2).flatMap(turn=>turn.sets?.[id]?[turn.sets[id]!]:[]).reverse().find(change=>tells(parts,id,change,campaign).length)
           if(!last||last.over)continue
           report.chapters.told++
           const kept=tells(request.summary,id,last,campaign),names=last.knows==='all'?[]:last.knows.filter(name=>tells(parts,id,last,campaign).some(row=>row.includes(fold(name))))
@@ -162,7 +163,7 @@ export function examine(trace:Trace):Report{
       }
       const review=requests[index+1]?.kind==='review'?requests[index+1]:undefined
       const meantFacts=literal(answer,request.before,listed,sources.at(-1)!,campaign.cast)
-      const reviewed=review?literal(review.answer?.text??'',request.stored,listedFacts(review,request.stored),sources.at(-1)!,campaign.cast):request.stored
+      const reviewed=review?literal(review.answer?.text??'',request.stored,listedFacts(review,request.stored),sources.at(-1)!,campaign.cast,true):request.stored
       const {found,repaired:mended}=origins([meantFacts,read?.facts??request.before,request.stored,reviewed,request.reviewed!],key,campaign,old)
       for(const {fault,stage,cause} of found){
         // The model can not update a fact that the request left out.
