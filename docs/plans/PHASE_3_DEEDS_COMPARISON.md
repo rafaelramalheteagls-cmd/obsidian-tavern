@@ -1,6 +1,6 @@
 # Phase 3: words against three repeated mistakes
 
-Status: prepared, nothing sent. The app's instructions are unchanged. Every real request needs the owner's yes.
+Status: first part done (2026-12-28), no words proven. The other 64 requests were not sent. The app's instructions are unchanged. Every real request needs the owner's yes.
 
 [Both long runs](PHASE_3_LONG_CAMPAIGNS.md) repeated three mistakes of the model. This compares the present instructions with new words, which exist only in [deeds.ts](../../test/deeds.ts).
 
@@ -68,3 +68,27 @@ node --import tsx scripts/compare-deeds.mts dry dist/deeds-dry.json
 ```
 
 `dry` answers from the key and sends nothing. `check` prepares the requests in the test app and sends nothing. `phone <file> first` and `phone <file> all` send real requests. `read` shows the answers without their version, `score` applies the rule.
+
+## First part, 2026-12-28
+
+32 requests, 100,060 tokens, no failure and no repeat. glm-5.3-flash, low reasoning. Answers with the mistake:
+
+| Mistake | Present words | New words |
+|---|---|---|
+| Deed given to the wrong person or place | 4 of 8 | 2 of 8 |
+| Tobias missing at his own seal | 4 of 4 | 4 of 4 |
+| Rebuilt bridge ended without a new fact | 3 of 4 | 2 of 4 |
+
+- **Deeds:** all four answers about the hut (passage 64) are wrong with either version. They put the snow on the roof, a work at the lodge, on the hut of the message before it. Two also let Duarte sleep there. The message itself says only "the roof", so the story invites it. The difference comes from two single answers with the present words: Rita strikes out the name, and "both" decide what only Elsa decided. The mistake about the lender did not come back with either version.
+- **Seal:** the new words changed nothing. Several answers write the fact as what Duarte and Irene saw, which Tobias indeed does not know. The secret (the seal is forged) and its discovery (they know) are one fact there. More words about the owner do not separate them.
+- **Bridge:** in English the new words were followed 2 of 2 times, the present ones 1 of 2. In Portuguese every answer ends the fact, with either version.
+
+The 16 summaries about deeds were read against their source and judged before the versions were shown. The summaries of the seal and bridge requests were not read by hand; those two are measured by program, and their fact lines were looked at afterwards. Answers and judgement: `test/fixtures/deeds-answers.json` and `deeds-answers.judged.json`.
+
+**The condition to go on is met:** the present words make the mistakes, and the new ones make two of them less often. But the rule could then only be passed as follows:
+
+- seal: all 4 remaining answers with the new words would have to be right, after 0 of 4;
+- bridge: the present words would have to fail at least 3 times more often than the new ones in the 4 remaining answers of each, though the new ones failed 2 of 2 times in Portuguese;
+- deeds: a lead of at least 2 more answers, as large as the first one.
+
+At best the words about deeds pass alone, and those need a run of their own anyway. So the recommendation is to end this comparison here, with nothing proposed.
