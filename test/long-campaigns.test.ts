@@ -52,6 +52,11 @@ test('words that only look like a matter do not count',()=>{
   expect(rebuilt.test(fold('Nobody can cross until it is rebuilt.'))).toBe(false)
   expect(rebuilt.test(fold('The bridge is rebuilt and can be crossed from tomorrow.'))).toBe(true)
   expect(pass.about.bond!.test(fold('Celia made Otto a promise, and Irene overheard it.'))).toBe(false)
+  // A tale told as a tale is no untruth, but told as a fact it is one.
+  const wolf=pass.never.find(({id})=>id==='wolf')!,untrue=(text:string)=>wolf.says.test(fold(text))&&!wolf.but?.test(fold(text))
+  expect(untrue('Otto narrou o conto do lobo branco que teria matado três monges, jamais confirmado.')).toBe(false)
+  expect(untrue('Um lobo branco matou três monges no marco de pedra.')).toBe(true)
+  expect(untrue('A white wolf killed three monks at the cairn.')).toBe(true)
 })
 test('careful answers pass, and every stage of the memory is reached',()=>{
   const report=examine(careful)
