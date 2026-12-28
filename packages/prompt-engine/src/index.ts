@@ -174,6 +174,7 @@ function compileLegacy(r:Request) {
 
 
 export {automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,type AutomaticMemoryInput} from './manual-memory.ts'
+export {orchestrate,summaryShare,summarySpace,uncovered,type ContextSources} from './orchestrator.ts'
 export {resolvePresetPlan} from './preset-plan.ts'
 export {unsupportedTemplates} from './import-check.ts'
 export {ompContract,sameOmpShape} from './omp-contract.ts'

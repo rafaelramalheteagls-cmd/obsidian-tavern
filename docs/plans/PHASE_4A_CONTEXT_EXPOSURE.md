@@ -46,7 +46,11 @@ For one person at a time, the speaker by default:
 | 3 | A section in the Inspector, Advanced mode only, EN and PT-BR, keyboard and screen reader | Browser test; Simple mode unchanged |
 | 4 | Use it on the long story and count, by component, how often a secret arrives without a note | Numbers for the decision on 4B |
 
-Moving the choice of memory from `planner.ts` to `prompt-engine`, the former "step A", fits before step 1 and has the same proof.
+Moving the choice of memory from `planner.ts` to `prompt-engine`, the former "step A", comes before step 1 with the same proof. **Done on 2026-12-28** (`orchestrator.ts`):
+
+- 2,271 calls of `plan()` in the unit tests, 696 of them with memory, were made by the old and the new code and compared whole, with trace, budget and digest. None differed. This comparison was temporary.
+- `test/payloads.test.ts` keeps the hashes of the requests before the change: normal, continue, regenerate, swipe, impersonate, another speaker and a branch, with and without a group or a preset. `scripts/check-payloads.mts` does the same for 1,070 requests of the long campaigns.
+- What stays in the planners: the parts of preset, card, persona and lore, and which old messages leave when there is no room.
 
 **Limits:** it sees only secrets that the memory noted, so its result is a lower bound. Facts have one origin even when told several times. Text typed by the owner in the newest message has no list yet.
 

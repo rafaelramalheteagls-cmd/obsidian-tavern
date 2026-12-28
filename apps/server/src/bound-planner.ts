@@ -4,7 +4,7 @@ import {ensure,fallback,type BudgetConfig,type BudgetLedger,type EffectiveModel,
 import {project} from '@tavern/character-engine'
 import {activate,loreSearchLineLimit} from '@tavern/lore-engine'
 import {namedLine} from '@tavern/chat-engine'
-import {compileBound,exampleDialogues,requestMessageUnits,type AutomaticMemoryInput,type ContextProjection} from '@tavern/prompt-engine'
+import {compileBound,exampleDialogues,requestMessageUnits,uncovered,type AutomaticMemoryInput,type ContextProjection} from '@tavern/prompt-engine'
 import {projectRequest,wireParameters} from '@tavern/provider-gateway'
 import {hash,type Narrative} from './index.ts'
 import {manualMemoryMetadata} from '@tavern/core'
@@ -12,14 +12,6 @@ import {promptRegex,type PromptRegex} from './prompt-regex.ts'
 import {withCardRegex} from './card-regex.ts'
 import {projectGuidance,projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
-
-/** How many of the oldest messages the summaries stand for. They always start at the beginning. */
-const coveredMessages=(context:Pick<Inputs,'automaticMemory'>)=>
-  context.automaticMemory?.reduce((sum,row)=>sum+row.sources.length,0)??0
-
-/** The history to send: without the messages the owner left out and those that summaries stand for, unless there was no room for any summary. */
-export const uncovered=<T extends {omitted?:true}>(context:Pick<Inputs,'automaticMemory'>,history:T[],summary?:AutomaticMemoryInput)=>
-  (!summary||summary.reason==='budget'?history:history.slice(coveredMessages(context))).filter(row=>!row.omitted)
 
 export type PlanSettings={
   readonly contextLimit:number;readonly output:number;readonly estimator:TokenEstimator

@@ -1,0 +1,102 @@
+{
+ "alone": {
+  "first": "8ed6f4543a0039d88526",
+  "second": "c7abf7082500da70556b",
+  "third": "bf395365aa63dba8c08a",
+  "fourth": "ae4b0f2a3d04167ee07d",
+  "continue": "nothing sent: compilation-blocked",
+  "regenerate": "ae4b0f2a3d04167ee07d",
+  "alternative": "ae4b0f2a3d04167ee07d",
+  "impersonate": "646072f228e3fdfd6420",
+  "prose": "c337618c7672ff866a1d",
+  "continue the prose": "d4475d7bfc0fe1e5a7ed",
+  "after them": "d0eada1e394e40c4065a",
+  "branch": "d0eada1e394e40c4065a"
+ },
+ "group": {
+  "first": "3257e56e3b2b8063304b",
+  "second": "ae51c88f0e2486c389e3",
+  "third": "7168a7342f63bc141982",
+  "fourth": "0d89570949f10c0d1451",
+  "continue": "nothing sent: compilation-blocked",
+  "regenerate": "0d89570949f10c0d1451",
+  "alternative": "0d89570949f10c0d1451",
+  "impersonate": "46d955645bbdcaadd100",
+  "prose": "a1a1059208a332aa4701",
+  "continue the prose": "d1812b9e935f528e1709",
+  "after them": "5703ca555492217f6910",
+  "other speaker": "397f8b3a5153ffa85da3",
+  "branch": "3e5756c8c2dfa965b51c"
+ },
+ "plain": {
+  "first": "32beec8b5ea67091d831",
+  "second": "3f3e56719b5b49af473c",
+  "third": "5d3e584661bf7c43ef6f",
+  "fourth": "0f72ebe5fb3ee5904d24",
+  "continue": "fdf0f15b3f1d21c74e3e",
+  "regenerate": "0f72ebe5fb3ee5904d24",
+  "alternative": "0f72ebe5fb3ee5904d24",
+  "impersonate": "c83a440b4d87c904e5bc",
+  "prose": "8ef01c0def7e86976362",
+  "continue the prose": "78e13f0051b0a17709e7",
+  "after them": "2a4ba402bc183498b712",
+  "branch": "2a4ba402bc183498b712"
+ },
+ "plainGroup": {
+  "first": "47d1f7e5f5cb3d33c3da",
+  "second": "051cb316eeaf2d911345",
+  "third": "81b15f6c22c880650a98",
+  "fourth": "77e49bccd6e5981a1e5e",
+  "continue": "6e11ba831e1b41ff732f",
+  "regenerate": "77e49bccd6e5981a1e5e",
+  "alternative": "77e49bccd6e5981a1e5e",
+  "impersonate": "fa36d37b6766ed25584f",
+  "prose": "723b3de7932a299369b7",
+  "continue the prose": "c28e366ed50b1028821d",
+  "after them": "56d44cf2733db1f2243c",
+  "other speaker": "07b31459e411b62c8721",
+  "branch": "08d64c57e613f2ce917f"
+ },
+ "campaigns": {
+  "pass-en/1": {
+   "prompts": 110,
+   "requests": 18,
+   "hash": "19aa2f1290d9713f44f8"
+  },
+  "pass-en/2": {
+   "prompts": 110,
+   "requests": 24,
+   "hash": "c80ad357b5bea13edece"
+  },
+  "pass-pt/1": {
+   "prompts": 110,
+   "requests": 20,
+   "hash": "540322a4b56bfa729b56"
+  },
+  "pass-pt/2": {
+   "prompts": 110,
+   "requests": 22,
+   "hash": "90788c59b94d48d0f62a"
+  },
+  "voyage-en/1": {
+   "prompts": 122,
+   "requests": 17,
+   "hash": "6307d212cc0b2f612134"
+  },
+  "voyage-en/2": {
+   "prompts": 122,
+   "requests": 13,
+   "hash": "2b7eba8bdf3242ee1b4f"
+  },
+  "voyage-pt/1": {
+   "prompts": 122,
+   "requests": 14,
+   "hash": "82e787de89aef77eeec5"
+  },
+  "voyage-pt/2": {
+   "prompts": 122,
+   "requests": 14,
+   "hash": "d18bf29c55b5c8c8a472"
+  }
+ }
+}
