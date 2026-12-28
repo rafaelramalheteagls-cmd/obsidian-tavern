@@ -471,6 +471,17 @@ test.each(['automatic','search'])('a matter hidden from the AI and written again
   }finally{await h.close()}
 },40000)
 
+test('a branch that divides the shared messages in another way does not hide the facts of the first one',()=>{
+  const history=Array.from({length:12},(_,index)=>({id:'m'+index})),record=(id:string,from:number,to:number,created:number)=>({id,version:3 as const,kind:'facts' as const,story:'s',created,
+    sources:history.slice(from,to).map(row=>row.id),changes:[{set:fact(id,id+' map','Mira has the map of '+id+'.',{source:'m'+(to-1)})}]})
+  const known=(...rows:ReturnType<typeof record>[])=>factsAt({memories:Object.fromEntries(rows.map(row=>[row.id,row]))} as unknown as Parameters<typeof factsAt>[0],'s',history).map(row=>row.id)
+  const first=record('first',0,8,1),late=record('late',10,12,2),branch=record('branch',0,4,3)
+  expect(known(first,late,branch)).toEqual(['first','late'])
+  expect(known(late,branch)).toEqual(['branch','late'])
+  // A corrected version of the same messages still wins.
+  expect(known(first,record('corrected',0,8,4),late)).toEqual(['corrected','late'])
+})
+
 test('a fact that hidden messages changed or ended is as it was before them',async()=>{
   const h=await visibilityChat()
   try{
@@ -642,6 +653,25 @@ test('a search can be stopped and continued, and gives up only the passage nobod
     await h.search(refused.requests)
     await expect.poll(async()=>(await h.look()).state,{timeout:15000}).toBe('idle')
     expect(await h.look()).toMatchObject({messages:0,requests:0})
+  }finally{await h.close()}
+},40000)
+
+test('a search reads smaller passages after an answer without text, within the requests the owner agreed to',async()=>{
+  const h=await oldChat(true)
+  try{
+    const first=await h.look(),passage=(at:number)=>h.summaries[at]!.messages[1]!.content.split('<passage>')[1]!.match(/Letter \d+/g)!.length
+    h.answers.summary=(res,at)=>passage(at-1)>6?h.say(res,'','length'):h.say(res,h.list('NEW | object | map '+at+' of the harbor | Zoltan has map number '+at+'. | all | 1'))
+    await h.search(first.requests)
+    await expect.poll(async()=>(await h.look()).state,{timeout:15000}).toBe('failed')
+    expect(h.sent()).toBeLessThanOrEqual(first.requests)
+    const rest=await h.look()
+    expect(rest.messages).toBeGreaterThan(0)
+    expect(rest.messages).toBeLessThan(first.messages)
+    const spent=h.sent()
+    await h.search(rest.requests)
+    await expect.poll(async()=>(await h.look()).state,{timeout:15000}).toBe('idle')
+    expect(await h.look()).toMatchObject({messages:0,requests:0})
+    expect(h.sent()-spent).toBeLessThanOrEqual(rest.requests)
   }finally{await h.close()}
 },40000)
 

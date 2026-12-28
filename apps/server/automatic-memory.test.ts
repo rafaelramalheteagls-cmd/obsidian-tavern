@@ -263,6 +263,23 @@ test('branches share only the summaries of the messages they share',()=>{
   expect(app.summarize(other,{id:'late',sources:ids.slice(4,8),text:'Late.',origin:'model'})).toBe('stale')
 })
 
+test('a branch that divides the shared messages in another way does not hide the summaries of the first one',()=>{
+  const {app,branch,ids,add,text,play}=setup()
+  add(0,8,'First eight.','eight');add(8,12,'The next four.')
+  const other=app.execute(owner,{op:'fork',key:'fork',guard:app.view(branch).guard,target:ids[5]!})
+  play(other,'Other',6)
+  expect(app.summarize(other,{id:'short',sources:ids.slice(0,4),text:'Only four.',origin:'model'})).toBe('published')
+  expect(text(other)).toContain('Only four.')
+  expect(text(branch)).toContain('First eight.')
+  expect(text(branch)).toContain('The next four.')
+  expect(text(branch)).not.toContain('Only four.')
+  // What the owner hides on one branch stays hidden on the other, even if less is summarized then.
+  expect(app.reviseSummary(other,{replaces:'short',text:'Only four.',use:'never'})).toBe('published')
+  expect(text(branch)).not.toContain('First eight.')
+  expect(text(branch)).not.toContain('Letter 0.')
+  expect(text(branch)).toContain('Letter 8.')
+})
+
 test('editing a message drops the summary that covers it and keeps the earlier one',()=>{
   const {app,branch,ids,add,text,play}=setup()
   add(0,4,'Before the edit.')

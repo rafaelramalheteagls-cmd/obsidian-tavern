@@ -1,4 +1,4 @@
-import {openDelays,retrying} from './retry.ts'
+import {openPool} from './open-pool.ts'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import {readJson} from '@tavern/compatibility'
 import {SqlRepository} from '@tavern/database/portable'
@@ -33,12 +33,7 @@ const relay=nativeRelay(post)
 
 async function start(){
   const sqlite3=await sqlite3InitModule()
-  // A failed install is cached by the library, so each retry asks it to start over
-  // (supported by the library, missing from its type declarations).
-  const pool=await retrying(tries=>{
-    const options:{name:string;forceReinitIfPreviouslyFailed:boolean}={name:'tavern',forceReinitIfPreviouslyFailed:tries>0}
-    return sqlite3.installOpfsSAHPoolVfs(options)
-  },openDelays)
+  const pool=await openPool(sqlite3)
   const open=(file:string)=>wasmDatabase(new pool.OpfsSAHPoolDb(file) as unknown as WasmDb)
   const files=open('/files.sqlite3')
   prepareFiles(files)

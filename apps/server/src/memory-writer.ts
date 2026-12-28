@@ -28,6 +28,8 @@ const replyLimit=64*1024
 const limitRest=60_000,longestRest=300_000,limitTries=3
 /** The AI answered, but with nothing usable: a refusal, for example. Unlike a lost connection this says nothing about the next request. */
 const unusable=new Set(['unusable-summary','unusable-review','unusable-draft','empty','reasoning-only'])
+/** How small a passage may get, as a share of the usual one, for a model that spends its whole answer on reasoning. */
+const smallestShare=1/8
 
 type Job={sources:string[];messages:ReturnType<typeof summaryRequest>;from?:number
   /** The facts sent, all visible facts before ranking, the text they may come from, and the facts only hidden messages have. */
@@ -49,7 +51,9 @@ export function expectedChapters(summaries:number,limit:number){
 /** Facts the owner asked for in messages that were summarized without them. It ends with the app, never costs more than agreed, and what was read stays. */
 type Search={owner:string;left:number;failed?:true
   /** First messages of passages whose answer could not be used. The rest goes on without them. */
-  skipped:Set<string>}
+  skipped:Set<string>
+  /** Passages got smaller on the way, so the requests the owner agreed to may not reach the end. */
+  shrunk?:true}
 type Connected=ReturnType<typeof auxiliaryConnection>
 /** Stands for a message the owner keeps from the AI, so that the others keep their places. */
 const leftOut='[…]'
@@ -87,6 +91,8 @@ export class MemoryWriter{
   /** Joins that did not make the memory shorter. Asking again would cost the owner a request at every reply. */
   private useless=new Set<string>()
   private searches=new Map<string,Search>()
+  /** The size of a passage as a share of the usual one. It stays small once needed, so that every passage does not fail first. */
+  private share=1
   private restUntil=0
   private wake:(()=>void)|undefined
   private running:{branch:string;controller:AbortController;local:boolean;search?:Search;chapter?:boolean}|undefined
@@ -147,10 +153,11 @@ export class MemoryWriter{
       const local=!work.connection.profile.base.startsWith('https:')
       if(local&&this.replying())return
       const controller=new AbortController(),run=this.running={branch,controller,local,chapter:!!job.parts}
+      const asked=job
       void this.write(branch,pressure.owner,work.connection,job,controller.signal).then(()=>'saved',error=>{
         if(controller.signal.aborted)return 'cancelled'
         const current=this.pressures.get(branch)
-        if(current)current.failed=true
+        if(current&&(asked.parts||!this.shrink(error,asked.sources.length,()=>this.due(branch,current).next?.sources.length)))current.failed=true
         return error instanceof Error&&/^[a-z-]{1,40}$/.test(error.message)?error.message:'failed'
       }).then(status=>{
         this.record({operation:'summary',event:'terminal',status})
@@ -160,6 +167,26 @@ export class MemoryWriter{
       return
     }
     this.continueSearch()
+  }
+  /**
+   * After an answer without text, makes the next passages smaller: the model had no room left after its reasoning, which some
+   * providers do not even mention. The same passage again would most likely end the same way. False for another failure, or
+   * when no smaller passage is left; later tries then start small, with one request. `next` is how many messages it would have.
+   */
+  private shrink(error:unknown,messages:number,next:()=>number|undefined){
+    if(!(error instanceof Error)||!['reasoning-only','empty'].includes(error.message))return false
+    try{
+      while(this.share>smallestShare){
+        this.share/=2
+        if((next()??messages)<messages)return true
+      }
+    }catch{/* The connection or the chat is gone. */}
+    return false
+  }
+  /** Splits messages into passages that fit in one request. */
+  private ranges(connection:Connected,history:Line[],lines:StoryLine[],costs:number[],covered:number,target:number,limit?:number){
+    const chunk=Math.min(requestTokens,Math.floor(requestSpace(connection)/2))
+    return summaryRanges(history,costs,covered,target,chunk*this.share,lines.map(line=>lineSize(line)/this.share),limit)
   }
   /** The next request of a search. New summaries go first: they also say what these facts turned into. */
   private continueSearch(){
@@ -172,7 +199,7 @@ export class MemoryWriter{
         step=work.steps.find(step=>step.due&&!search.skipped.has(work.history[step.from]!.id))
       }catch{search.failed=true;continue}
       if(!step||search.left<(step.record?1:2)){
-        if(search.skipped.size)search.failed=true
+        if(search.skipped.size||step&&search.shrunk)search.failed=true
         else this.searches.delete(branch)
         continue
       }
@@ -186,7 +213,12 @@ export class MemoryWriter{
           return 'cancelled'
         }
         const status=error instanceof Error&&/^[a-z-]{1,40}$/.test(error.message)?error.message:'failed'
-        if(unusable.has(status))search.skipped.add(this.app.view(branch).history[next.from]?.id??'')
+        const size=()=>{
+          const again=this.factWork(branch,connection!).steps.find(step=>step.from===next.from&&!step.record)
+          return again&&again.to-again.from
+        }
+        if(!next.record&&this.shrink(error,next.to-next.from,size))search.shrunk=true
+        else if(unusable.has(status))search.skipped.add(this.app.view(branch).history[next.from]?.id??'')
         else search.failed=true
         return status
       }).then(status=>{
@@ -205,10 +237,9 @@ export class MemoryWriter{
     const hidden=withheld(summaries,history)
     const work=factSteps(state,story,history,covered,hiddenSources(summaries))
     if(!work.length||!split)return {state,story,history,summaries,hidden,steps:work}
-    const lines=this.lines(state,history),costs=lines.map(line=>lineCost(line,connection.counter)),sizes=lines.map(lineSize)
-    const chunk=Math.min(requestTokens,Math.floor(requestSpace(connection)/2))
+    const lines=this.lines(state,history),costs=lines.map(line=>lineCost(line,connection.counter))
     return {state,story,history,summaries,hidden,steps:work.flatMap(step=>step.record?[step]:
-      summaryRanges(history,costs.slice(0,step.to),step.from,0,chunk,sizes,step.to).map(range=>({...step,...range})))}
+      this.ranges(connection,history,lines,costs.slice(0,step.to),step.from,0,step.to).map(range=>({...step,...range})))}
   }
   private async addFacts(branch:string,search:Search,connection:Connected,{from,to,record}:FactStep,signal:AbortSignal){
     const {state,story,history,summaries,hidden}=this.factWork(branch,connection),path=history.slice(0,from)
@@ -315,7 +346,7 @@ export class MemoryWriter{
     this.running=undefined
   }
   /** Stops and forgets what is due: the connection, the library or the owner's access changed. */
-  close(){this.cancel();this.pressures.clear();this.searches.clear()}
+  close(){this.cancel();this.pressures.clear();this.searches.clear();this.share=1}
 
   status(branch:string,owner:string):AutomaticMemoryStatus{
     const state=this.app.story(branch),{configuration,sent:history,story}=this.app.view(branch,state),enabled=configuration?.automaticMemory??null
@@ -378,10 +409,9 @@ export class MemoryWriter{
     const connection=this.permitted(owner),state=this.app.story(branch),{configuration,sent:history,story}=this.app.view(branch,state)
     const lines=this.lines(state,history)
     // The reply needs room too, and so does what the memory already says.
-    const space=requestSpace(connection)
     const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
     const costs=lines.map(line=>lineCost(line,connection.counter)),waiting=costs.slice(covered).reduce((sum,cost)=>sum+cost,0)
-    const ranges=summaryRanges(history,costs,covered,room*keptShare/scale,Math.min(requestTokens,Math.floor(space/2)),lines.map(lineSize))
+    const ranges=this.ranges(connection,history,lines,costs,covered,room*keptShare/scale)
     const next=ranges[0]
     return {connection,ranges,waiting,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),

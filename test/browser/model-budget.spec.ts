@@ -119,7 +119,7 @@ test('configures pinned model revisions and inspects strict, history and unsuppo
     await shot('07-desktop-history-reductions',dialog.locator('.budgetRemoved'))
     await closePrompt()
     await button('Send').click()
-    await expect(page.getByText('Mira checks the copper tower and rings the bell.')).toBeVisible()
+    await expect(page.getByRole('main').getByText('Mira checks the copper tower and rings the bell.')).toBeVisible()
     expect(calls).toHaveLength(1)
     const frozen=repo.read().attempts[story.view(branch).history.at(-1)!.attempt!]!.modelPlan
     expect(frozen?.budget.removed.length).toBeGreaterThan(0)

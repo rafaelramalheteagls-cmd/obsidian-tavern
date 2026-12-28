@@ -1,6 +1,7 @@
 import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,knowersStated,pathTo,unstatedKnowers,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
 import {isNumber,joined,writtenNumbers} from './numbers.ts'
 import {fold,stems} from './passages.ts'
+import {widest} from './summaries.ts'
 import {contentUnits,parseSummary,passageUnits,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
 
 const factsOf=(state:State,story:string)=>Object.values(state.memories)
@@ -8,16 +9,13 @@ const factsOf=(state:State,story:string)=>Object.values(state.memories)
 
 /** The records that apply to this history with the place of their first message, oldest first. Unlike summaries they may have gaps: older messages can lack them. */
 function placed(state:State,story:string,history:readonly Pick<Revision,'id'>[]):{row:RangeFacts;from:number}[]{
-  const starts=new Map<string,RangeFacts[]>()
-  for(const row of factsOf(state,story).sort((a,b)=>b.created-a.created||(a.id<b.id?-1:1)))
-    starts.set(row.sources[0]!,[...starts.get(row.sources[0]!)??[],row])
-  const found:{row:RangeFacts;from:number}[]=[]
-  for(let at=0;starts.size&&at<history.length;){
-    const next=starts.get(history[at]!.id)?.find(row=>row.sources.every((id,index)=>history[at+index]?.id===id))
-    if(next)found.push({row:next,from:at})
-    at+=next?.sources.length??1
-  }
-  return found
+  const rows=factsOf(state,story)
+  if(!rows.length)return []
+  const places=new Map(history.map((row,index)=>[row.id,index]))
+  return widest(rows.sort((a,b)=>b.created-a.created||(a.id<b.id?-1:1)).flatMap(row=>{
+    const from=places.get(row.sources[0]!)??-1
+    return from>=0&&row.sources.every((id,index)=>history[from+index]?.id===id)?[{row,from,to:from+row.sources.length}]:[]
+  }),({from,to})=>[to-from,0],true)
 }
 const applying=(...input:Parameters<typeof placed>)=>placed(...input).map(({row})=>row)
 /**

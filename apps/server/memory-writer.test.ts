@@ -191,6 +191,43 @@ test('a refusal or a cut answer is never saved, does not repeat by itself and ca
   }finally{await h.close()}
 },30000)
 
+/** An answer that used up its length on reasoning. */
+const onlyReasoning=(res:ServerResponse)=>{
+  res.setHeader('Content-Type','text/event-stream')
+  res.end('data: '+JSON.stringify({choices:[{index:0,delta:{reasoning_content:'Let me think.'},finish_reason:'length'}]})+'\n\ndata: [DONE]\n\n')
+}
+test('after an answer with only reasoning the memory goes on with smaller passages, but never without end',async()=>{
+  const h=await setup(),good=h.answers.summary,letters=(at:number)=>h.summaries[at]!.messages[1]!.content.split('</passage>')[0]!.match(/Letter \d+/g)!.length
+  try{
+    // A model that has room for an answer only when the passage is short.
+    h.answers.summary=(res,at)=>letters(at-1)>4?onlyReasoning(res):good(res,at)
+    await h.say()
+    const {offer}=await h.status()
+    await h.toggle(true)
+    await expect.poll(async()=>[(await h.status()).covered,(await h.status()).state],{timeout:15000}).toEqual([offer!.messages,'idle'])
+    const sizes=h.summaries.map((_,at)=>letters(at)),failed=sizes.filter(size=>size>4)
+    expect(failed.length).toBeGreaterThan(0)
+    expect(failed.length).toBeLessThanOrEqual(3)
+    // Once it is known what the model can do, no later passage fails first.
+    expect(sizes.slice(0,failed.length)).toEqual(failed)
+    expect(failed.every((size,at)=>!at||size<failed[at-1]!)).toBe(true)
+  }finally{await h.close()}
+  const never=await setup()
+  try{
+    never.answers.summary=onlyReasoning
+    await never.say()
+    await never.toggle(true)
+    await expect.poll(async()=>(await never.status()).state,{timeout:15000}).toBe('failed')
+    expect(never.summaries.length).toBeGreaterThan(1)
+    expect(never.summaries.length).toBeLessThanOrEqual(4)
+    expect(never.saved()).toEqual([])
+    // The next try does not go through every size again.
+    const spent=never.summaries.length
+    await never.api('sessions/automatic-memory/retry',{branch:never.branch})
+    await expect.poll(async()=>[never.summaries.length,(await never.status()).state]).toEqual([spent+1,'failed'])
+  }finally{await never.close()}
+},40000)
+
 test('a message on a local server goes ahead of the summary, which starts over afterwards',async()=>{
   const h=await setup(),good=h.answers.summary,held:ServerResponse[]=[]
   try{
