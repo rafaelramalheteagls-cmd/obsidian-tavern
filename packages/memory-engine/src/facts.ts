@@ -298,6 +298,16 @@ function stillKnown(old:StoryFact|undefined,text:string,knows:StoryFact['knows']
   const names=new Map([...old.knows,...knows].reverse().map(name=>[fold(name),name])),all=[...names.values()].reverse()
   return all.length<=20?all:knows
 }
+/**
+ * Who knows a fact after a review. It may take away a name that the newest passage added by mistake, but nobody who knew the
+ * fact `before` that passage. A list that also brings a new name was written to add it, and may just leave out the others.
+ */
+function reviewedKnowers(old:StoryFact,before:StoryFact|undefined,text:string,knows:StoryFact['knows']):StoryFact['knows']{
+  const all=stillKnown(old,text,knows)
+  if(knows==='*'||old.knows==='*'||!knowersStated(knows)||!knowersStated(old.knows)||fold(old.text)!==fold(text)||before?.knows==='*')return all
+  const had=new Set(old.knows.map(fold)),stay=new Set([...knows,...before?.knows??[]].map(fold))
+  return knows.every(name=>had.has(fold(name)))?old.knows.filter(name=>stay.has(fold(name))):all
+}
 /** Whether a secret is known to only some of those who know `old`. It is then a detail of its own, which the others must not get. */
 function closer(kind:FactKind,knows:StoryFact['knows'],old:StoryFact){
   if(kind!=='secret'||knows==='*'||!knowersStated(knows))return false
@@ -419,7 +429,9 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
 }
 
 /** The facts after a review. A correction counts only with its proof: words of the summary, or another fact at least as new. */
-export function readReview(reply:string,{known,all,summary,last,position}:{known:readonly StoryFact[];all:readonly StoryFact[];summary:string
+export function readReview(reply:string,{known,all,before=all,summary,last,position}:{known:readonly StoryFact[];all:readonly StoryFact[];summary:string
+  /** The facts before the newest passage. Whoever knew one of them still does. */
+  before?:readonly StoryFact[]
   /** The newest message the summary covers. */
   last:string;position:(source:string)=>number}):StoryFact[]{
   const text=reply.replace(/^\s*<(think|thinking)>[\s\S]*?<\/\1>/i,'')
@@ -434,7 +446,7 @@ export function readReview(reply:string,{known,all,summary,last,position}:{known
     if(row.length===3)facts.delete(old.id)
     else{
       const extra=row.length===6,moved=extra||titled(row[2]!,row[3]!),said=row[moved?3:2]!
-      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:stillKnown(old,said,knowers(row[extra?4:3]!,old.knows)),source:last,
+      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:reviewedKnowers(old,before.find(fact=>fact.id===old.id),said,knowers(row[extra?4:3]!,old.knows)),source:last,
         ...(old.unsure||foreign(said,words)?{unsure:true as const}:{})})
     }
   }
