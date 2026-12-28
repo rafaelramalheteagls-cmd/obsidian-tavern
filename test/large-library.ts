@@ -1,5 +1,5 @@
 import {accept,begin,create,finish} from '../packages/chat-engine/src/index.ts'
-import {adoptChronicle,guardOf,type Repository} from '../packages/core/src/index.ts'
+import {adoptChronicle,guardOf,type Repository,type State} from '../packages/core/src/index.ts'
 import type {SqlDatabase,SqlRow} from '../packages/database/src/sql.ts'
 import {reduceTurn} from '../packages/world-engine/src/index.ts'
 
@@ -20,18 +20,19 @@ export function countedDatabase(db:SqlDatabase){
 }
 
 const words='The lantern swings over the wet stones while the ferry waits for its last passenger. '
+const steps=(branch:string,i:number,lines:number,id='turn-'+branch.slice(5)+'-'+i)=>[
+  (state:State)=>begin(state,guardOf(state.branches[branch]!),'normal',id,'owner',i,i+' '+words.repeat(Math.ceil(lines/8)),reduceTurn),
+  (state:State)=>finish(state,id,'owner',i+' '+words.repeat(lines),'stop',false),
+  (state:State)=>accept(state,id,'owner',false,i,reduceTurn)]
+/** One more message and its reply, saved in three writes as the app does. */
+export const addTurn=(repo:Repository,branch:string,i:number,lines=1)=>{for(const step of steps(branch,i,lines))repo.write(state=>void step(state))}
 /** `chats` chats named chat-0, chat-1… with `size` messages each. A reply has 85 characters per `lines`, stored twice. */
 export function fillLibrary(repo:Repository,chats:number,size:number,lines=1){
   repo.write(state=>{
     for(let chat=0;chat<chats;chat++){
       const id='chat-'+chat
       adoptChronicle(state,state.stories[create(state,id,'Synthetic '+chat,chat)]!)
-      for(let i=0;i<size/2;i++){
-        const turn='turn-'+chat+'-'+i
-        begin(state,guardOf(state.branches[id]!),'normal',turn,'owner',i,i+' '+words.repeat(Math.ceil(lines/8)),reduceTurn)
-        finish(state,turn,'owner',i+' '+words.repeat(lines),'stop',false)
-        accept(state,turn,'owner',false,i,reduceTurn)
-      }
+      for(let i=0;i<size/2;i++)for(const step of steps(id,i,lines))step(state)
     }
   })
 }
