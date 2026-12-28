@@ -1,5 +1,6 @@
 import type {SqlDatabase,SqlValue} from './sql.ts'
 import {emptyState,type State} from '@tavern/core'
+import {transaction} from './transaction.ts'
 
 type Table=keyof State
 /** The stored text of the rows a write read, by table and id. */
@@ -25,11 +26,6 @@ export function loadTables(db:SqlDatabase,tables:readonly Table[],texts?:Texts):
   return Object.assign(emptyState(),Object.fromEntries(tables.map(table=>[table,records(table)])))
 }
 
-function transaction<T>(db:SqlDatabase,read:()=>T):T{
-  db.exec('BEGIN')
-  try{const result=read();db.exec('COMMIT');return result}
-  catch(error){db.exec('ROLLBACK');throw error}
-}
 // Readers depend on the order in which rows were written, as in a read of the whole table.
 const ordered=' ORDER BY rowid'
 const inStory=' WHERE branch IN (SELECT id FROM branches WHERE story=?)'+ordered
@@ -58,7 +54,7 @@ export function loadStory(db:SqlDatabase,branch:string,receipts:readonly string[
     "(SELECT story FROM revisions WHERE id=json_extract(memories.data,'$.sources[0]')))=?"+ordered,story)
   return state
 }
-export const readStory=(db:SqlDatabase,branch:string,receipts:readonly string[]=[])=>transaction(db,()=>loadStory(db,branch,receipts))
+export const readStory=(db:SqlDatabase,branch:string,receipts:readonly string[]=[])=>transaction(db,'read',()=>loadStory(db,branch,receipts))
 
 /** The branch an attempt belongs to. */
 export function readAttemptBranch(db:SqlDatabase,attempt:string){
@@ -68,7 +64,7 @@ export function readAttemptBranch(db:SqlDatabase,attempt:string){
 
 /** What lists of chats show: every chat, session and campaign, and of the messages only the newest one of each branch. */
 export function readOverview(db:SqlDatabase):State{
-  return transaction(db,()=>({
+  return transaction(db,'read',()=>({
     ...loadTables(db,['stories','branches','campaigns','sessions','sessionConfigurations']),
     revisions:reader(db)('revisions',' WHERE id IN (SELECT head FROM branches)'+ordered)
   }))

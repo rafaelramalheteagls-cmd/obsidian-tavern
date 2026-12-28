@@ -101,16 +101,21 @@ test('an app killed while it saves keeps every saved message and can go on',asyn
       const {openPool}=await import('${origin}/src/worker/open-pool.ts')
       const {wasmDatabase}=await import('${origin}/src/worker/wasm-sql.ts')
       const {SqlRepository,recover}=await import('${origin}${root}packages/database/src/repository.ts')
-      const {addTurn,fillLibrary}=await import('${origin}${root}test/large-library.ts')
+      const {addTurn,damagedMessages,fillLibrary,pathOf}=await import('${origin}${root}test/large-library.ts')
+      const {fork}=await import('${origin}${root}packages/chat-engine/src/index.ts')
+      const {guardOf}=await import('${origin}${root}packages/core/src/index.ts')
       const raw=new (await openPool(await init())).OpfsSAHPoolDb('/tavern.sqlite3')
       const integrity=raw.selectValue('pragma integrity_check'),repo=new SqlRepository(wasmDatabase(raw))
-      if(!repo.read().branches['chat-0'])fillLibrary(repo,1,2,50)
-      const state=repo.read();let count=0
-      for(let id=state.branches['chat-0'].head;state.revisions[id].parent;id=state.revisions[id].parent)count++
+      if(!repo.read().branches['chat-0']){
+        fillLibrary(repo,2,2,50)
+        repo.write(state=>void fork(state,guardOf(state.branches['chat-0']),state.branches['chat-0'].head,'fork-0','Other'))
+      }
+      const state=repo.read(),count=pathOf(state,'chat-0').length-1
+      const orphans=raw.selectValues('pragma foreign_key_check').length,damaged=damagedMessages(state,50),others=[pathOf(state,'fork-0').length-1,pathOf(state,'chat-1').length-1]
       // As the app does when it starts.
       recover(repo)
       const waiting=Object.values(repo.read().attempts).filter(row=>row.status==='running').length
-      const opened={integrity,count,revisions:Object.keys(state.revisions).length,waiting}`
+      const opened={integrity,orphans,damaged,others,count,revisions:Object.keys(state.revisions).length,waiting}`
     const start=(cut:number)=>new Promise<any>((resolve,reject)=>{
       // A browser ends a worker only between two tasks, so the death is made here: after `cut` changes nothing more
       // reaches the files, wherever the save was. Then the worker goes.
@@ -130,7 +135,7 @@ test('an app killed while it saves keeps every saved message and can go on',asyn
       worker.onerror=event=>reject(new Error(event.message))
       worker.onmessage=({data})=>{worker.terminate();resolve(data)}
     })
-    const rounds:{integrity:string;count:number;revisions:number;waiting:number;before:number}[]=[]
+    const rounds:{integrity:string;orphans:number;damaged:string[];others:number[];count:number;revisions:number;waiting:number;before:number}[]=[]
     let before=2
     for(const cut of cuts){
       const {saved,...row}=await start(cut)
@@ -140,12 +145,76 @@ test('an app killed while it saves keeps every saved message and can go on',asyn
   },[origin,root,cuts] as const)
   for(const row of rounds){
     expect(row.integrity).toBe('ok')
+    expect(row.orphans).toBe(0)
+    // Word for word, and the other branch and chat are as they were.
+    expect(row.damaged).toEqual([])
+    expect(row.others).toEqual([2,2])
     // Whatever was saved before the cut is there, and at most the turn it fell in.
     expect(row.count).toBeGreaterThanOrEqual(row.before)
     expect(row.count).toBeLessThanOrEqual(row.before+2)
-    expect(row.revisions).toBe(row.count+1)
+    expect(row.revisions).toBe(row.count+1+3)
     expect(row.waiting).toBe(0)
   }
   // The cuts reached past the first turn, and the story went on after each of them.
   expect(rounds.at(-1)!.count).toBeGreaterThan(20)
+})
+
+test('an app killed while it restores a backup has the old library or the whole new one',async({page})=>{
+  test.setTimeout(120_000)
+  await blank(page)
+  const root='/@fs/'+fileURLToPath(new URL('../../',import.meta.url)).replaceAll('\\','/').replace(/^\//,'')
+  const rounds=await page.evaluate(async([origin,root])=>{
+    // Each start looks at what the one before left, puts the first library back, and dies after `cut` changes of the files.
+    const start=(cut:number)=>new Promise<any>((resolve,reject)=>{
+      const worker=new Worker(URL.createObjectURL(new Blob([`
+        const {default:init}=await import('${origin}/test-sqlite')
+        const {openPool}=await import('${origin}/src/worker/open-pool.ts')
+        const {wasmDatabase}=await import('${origin}/src/worker/wasm-sql.ts')
+        const {SqlRepository}=await import('${origin}${root}packages/database/src/repository.ts')
+        const {damagedMessages,fillLibrary}=await import('${origin}${root}test/large-library.ts')
+        const sqlite=await init(),pool=await openPool(sqlite)
+        const make=chats=>{const repo=new SqlRepository(wasmDatabase(new sqlite.oo1.DB(':memory:')));fillLibrary(repo,chats,20,50);return repo.exportRecords().records}
+        const first=make(2),second=make(3),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+        const raw=new pool.OpfsSAHPoolDb('/tavern.sqlite3')
+        // The phone writes pages to the file before the commit when its cache is full.
+        raw.exec('pragma cache_size=5')
+        const integrity=raw.selectValue('pragma integrity_check'),repo=new SqlRepository(wasmDatabase(raw)),found=repo.exportRecords().records
+        const opened={integrity,orphans:raw.selectValues('pragma foreign_key_check').length,damaged:damagedMessages(repo.read(),50),
+          found:same(found,first)?'old':same(found,second)?'new':found.length?'mixed':'empty'}
+        repo.replaceRecords(first)
+        let left=${cut},dead=false,changes=0
+        const files=FileSystemSyncAccessHandle.prototype
+        for(const name of ['write','truncate','flush']){
+          const real=files[name]
+          files[name]=function(...args){
+            if(dead||left--<=0){dead=true;return name==='write'?args[0].byteLength:undefined}
+            changes++
+            return real.apply(this,args)
+          }
+        }
+        try{repo.replaceRecords(second)}catch(error){if(!dead)throw error}
+        postMessage({...opened,changes,dead})`],{type:'text/javascript'})),{type:'module'})
+      worker.onerror=event=>reject(new Error(event.message))
+      worker.onmessage=({data})=>{worker.terminate();resolve(data)}
+    })
+    // The first start has nothing to look at, and tells how many changes a whole restore takes.
+    const whole=await start(1e9),rounds:any[]=[]
+    const total=whole.changes,cuts=[...Array.from({length:30},(_,index)=>Math.floor(total*index/30)),...Array.from({length:8},(_,index)=>total-8+index)]
+    let previous={cut:1e9,dead:false}
+    for(const cut of [...cuts,0]){
+      const row=await start(cut)
+      rounds.push({...row,previous,total});previous={cut,dead:row.dead}
+    }
+    return rounds
+  },[origin,root] as const)
+  const outcomes=new Set<string>()
+  for(const row of rounds){
+    expect(row).toMatchObject({integrity:'ok',orphans:0,damaged:[]})
+    expect(row.found,JSON.stringify(row.previous)).toMatch(/^(old|new)$/)
+    if(!row.previous.dead)expect(row.found).toBe('new')
+    outcomes.add(row.previous.dead+' '+row.found)
+  }
+  expect(rounds[0].total).toBeGreaterThan(100)
+  expect(outcomes).toContain('true old')
+  console.log('restore cuts',rounds[0].total,JSON.stringify(rounds.map(row=>row.previous.cut+(row.found==='old'?'o':'n'))))
 })

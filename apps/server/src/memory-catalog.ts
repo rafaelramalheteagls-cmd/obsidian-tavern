@@ -102,7 +102,10 @@ export class MemoryCatalog {
       const result=fn()
       db.exec('COMMIT')
       return result
-    }catch(error){db.exec('ROLLBACK');throw error}
+    }catch(error){
+      try{db.exec('ROLLBACK')}catch{/* The first error says what went wrong. */}
+      throw error
+    }
   }
   private refreshCounts(db:SqlDatabase){
     const current=Number(db.prepare('PRAGMA data_version').get()?.data_version)
