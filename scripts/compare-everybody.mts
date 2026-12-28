@@ -1,5 +1,6 @@
 // The comparison of docs/plans/PHASE_3_EVERYBODY_COMPARISON.md. Only invented stories.
-// Usage: node --import tsx scripts/compare-everybody.mts dry|phone|score|read <results.json>
+// Usage: node --import tsx scripts/compare-everybody.mts dry|check|phone|score|read <results.json>
+// `check` prepares and compares every first request in the app and sends nothing.
 // `phone` sends REAL requests through the test app, by devtools on port 9333. At most 40 in all: the file counts them, also over restarts.
 import {createHash,randomUUID} from 'node:crypto'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
@@ -59,7 +60,7 @@ async function phone():Promise<{ask:Ask;close:()=>Promise<void>}>{
     const {profiles,selected}=await call('connections'),profile=profiles.find((row:any)=>row.id===selected)
     if(!profile)throw Error('no connection')
     // Without its key, name and address.
-    const {id:_id,name:_name,credentialRef:_ref,provisioned:_provisioned,...rest}=profile
+    const {id:_id,name:_name,base:_base,credentialRef:_ref,provisioned:_provisioned,...rest}=profile
     return JSON.stringify(rest)
   }
   const ask:Ask=async(arm,messages,sending)=>{
@@ -120,6 +121,13 @@ if(mode==='dry'||mode==='phone'){
     }
   }finally{await to.close()}
   console.log('sent',state.sent,'tokens',state.tokens)
+}
+if(mode==='check'){
+  const to=await phone()
+  for(const story of everybodyStories)for(const arm of ['present','tried'] as const)
+    try{await to.ask(arm,factsRequest(story.passages[0]!.lines.map(([name,text])=>({name,text})),[],[],true).map((row,index)=>index===0&&arm==='tried'?{...row,content:withTriedWords(row.content)}:row),()=>{throw Error('ready')})}
+    catch(error){console.log(story.id,arm,(error as Error).message)}
+  await to.close()
 }
 const read=state.results.filter(row=>row.read).map(row=>({...row,summary:row.read!.summary,facts:row.read!.facts,source:everybodyStories.find(story=>story.id===row.story)!}))
 if(mode==='read')for(const [index,row] of read.map(row=>({row,order:createHash('md5').update(row.key).digest('hex')})).sort((a,b)=>a.order<b.order?-1:1).entries()){
