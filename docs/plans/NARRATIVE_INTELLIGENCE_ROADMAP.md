@@ -161,8 +161,8 @@ The owner approved up to 40 requests with invented stories. All 40 were sent, th
 Twelve kinds of story in two languages, with answer keys, now measure precision, coverage, exposure, omission and preservation apart ([results](CONSOLIDATION_0.1.17.md#4-baseline-of-phase-3)).
 
 - **Largest error:** facts written as known by everybody, 17 of 60 in the played story, at least 2 of them secrets.
-- **Four ideas for the reader were compared.** One is proposed: a secret is never open to everybody. Two were rejected, because they made people forget, or hid public facts.
-- **Next:** that correction, then better instructions about `all`, which need approval for real requests, then decision 6.
+- **Four ideas for the reader were compared.** One is done, in a narrower form: a line that calls something a secret does not give it to everybody. A secret can still come out. Two were rejected, because they made people forget, or hid public facts.
+- **Next:** better instructions about `all`, which need approval for real requests, then decision 6.
 - **Finished only when** long stories with a real model reach 95% precision and 90% coverage for secrets in at least two runs, none open to everybody, with no more outdated facts and no worse summaries.
 
 ### Phase 4: First prompt use

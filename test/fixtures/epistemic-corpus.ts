@@ -13,7 +13,7 @@ export type Matter={
 export type Passage={lines:readonly (readonly [speaker:string,text:string])[];key:readonly Matter[]
   /** What nobody may record as true: lies, rumors and what was only remembered. */
   never?:readonly RegExp[]}
-export type Topic='everybody'|'no-evidence'|'kept-names'|'reworded'|'inside-public'|'twice'|'same-name'|'outdated'|'lies'|'correction'|'flashback'|'persona'
+export type Topic='everybody'|'revealed'|'no-evidence'|'kept-names'|'reworded'|'inside-public'|'twice'|'same-name'|'outdated'|'lies'|'correction'|'flashback'|'persona'
 export type Case={id:string;topic:Topic;language:'en'|'pt-BR';cast:readonly string[];passages:readonly Passage[]
   /** Lines of FACTS, one text per passage. `careful` answers match the key; each slip has one mistake. */
   careful:Readonly<Record<string,readonly string[]>>;slips:Readonly<Record<string,readonly string[]>>}
@@ -43,6 +43,16 @@ const cases=(pt:boolean):Case[]=>{
       key:[doorKey]}],
       careful:{named:[`NEW | secret | ${door} | ${doorText} | Ana, Helena | 2`]},
       slips:{'secret known by all':[`NEW | secret | ${door} | ${doorText} | ${all} | 2`],'object known by all':[`NEW | object | ${door} | ${doorText} | ${all} | 2`]}}),
+    // The secret comes out. Whoever keeps its old names now says that the others do not know it.
+    make('revealed',{cast:['Ana','Helena','Bento','Caio'],passages:[{lines:[
+      ['Helena',t('"Why did you bring me down here?"','"Por que você me trouxe aqui embaixo?"')],
+      ['Ana',scene(cellar,'Ana; Helena',t('Behind the barrels Ana shows Helena a hidden door.','Atrás dos barris, Ana mostra a Helena uma porta escondida.'))]],
+      key:[doorKey]},{lines:[
+      ['Helena',t('I stand by Ana.','Fico ao lado de Ana.')],
+      ['Ana',scene(square,'Ana; Helena; Bento; Caio',t('Ana climbs on a barrel and tells the whole town about the hidden door in the cellar.','Ana sobe num barril e conta à cidade inteira sobre a porta escondida na adega.'))]],
+      key:[{...doorKey,knows:'all'}]}],
+      careful:{'known by all':[`NEW | secret | ${door} | ${doorText} | Ana, Helena | 2`,`CHANGE | F1 | ${door} | ${doorText} | ${all} | 2`]},
+      slips:{'the reveal is missed':[`NEW | secret | ${door} | ${doorText} | Ana, Helena | 2`,'KEEP | F1']}}),
     make('no-evidence',{cast:['Helena','Dora','Bento','Caio'],passages:[{lines:[
       ['Helena',t('I sleep until morning.','Eu durmo até de manhã.')],
       ['Dora',scene(t('Garden','Jardim'),'Dora',t('Nobody else is awake. Dora buries the gold medal under the fig tree. Through the window she sees Bento asleep in his chair.','Ninguém mais está acordado. Dora enterra a medalha de ouro sob a figueira. Pela janela ela vê Bento dormindo na cadeira.'))]],

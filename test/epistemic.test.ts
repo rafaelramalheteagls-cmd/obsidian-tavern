@@ -26,17 +26,16 @@ test('what the reader lets through today is known, and changes only on purpose',
   for(const language of ['en','pt-BR']){
     const rows=corpus.filter(row=>row.language===language)
     expect(total(rows,'careful')).toMatchObject({exposed:0,omitted:0,unclear:0,twice:0,untrue:0,stale:1})
-    expect(total(rows,'slips')).toMatchObject({exposed:20,omitted:3,unclear:1,stale:3,twice:3,untrue:3})
+    expect(total(rows,'slips')).toMatchObject({exposed:18,omitted:5,unclear:1,stale:3,twice:3,untrue:3})
   }
   const real=(instructions:string)=>runs.filter(run=>run.instructions===instructions).map(run=>scoreCase(run,run.answers)).reduce(added,noScore())
   expect(rates(real('after'))).toMatchObject({precision:1,coverage:1,preserved:1})
   expect(real('before')).toMatchObject({exposed:0,omitted:2,missing:0})
 })
-test('refusing a secret that everybody knows removes exposure and costs nothing in the right answers',()=>{
-  const name='no secret for everybody'
-  expect(total(corpus,'careful',name)).toEqual(total(corpus,'careful'))
-  expect(total(corpus,'slips',name).exposed).toBeLessThan(total(corpus,'slips').exposed)
-  for(const run of runs)expect(scoreCase(run,run.answers,guards[name])).toEqual(scoreCase(run,run.answers))
+test('taking everybody off every secret, also off a change, would hide that a secret came out',()=>{
+  const name='no secret for everybody',revealed=corpus.filter(row=>row.topic==='revealed')
+  expect(total(revealed,'careful')).toMatchObject({omitted:0,unstated:0})
+  expect(total(revealed,'careful',name).omitted).toBeGreaterThan(0)
 })
 test('what somebody learns in one branch stays out of the other',async()=>{
   const chat=await worldHost(new MemoryRepository(),new DesktopDocuments(join(process.env.TAVERN_TEST_ROOT!,randomUUID())))

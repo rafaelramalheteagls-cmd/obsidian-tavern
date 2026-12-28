@@ -35,7 +35,6 @@ export function score(facts:readonly StoryFact[],key:readonly Matter[],cast:read
     if(!mine.length)result.missing++
     result.stale+=mine.filter(fact=>matter.old?.test(said(fact))&&!matter.now.test(said(fact))).length
     result.twice+=Math.max(0,mine.length-1)
-    if(matter.knows==='all')continue
     const listed=new Set<string>()
     for(const fact of sent){
       if(fact.knows==='*'){for(const person of cast)listed.add(person);continue}
@@ -43,6 +42,11 @@ export function score(facts:readonly StoryFact[],key:readonly Matter[],cast:read
       for(const name of fact.knows){const person=personOf(name,cast);if(person)listed.add(person);else result.unclear++}
     }
     const blank=!sent.some(fact=>fact.knows==='*'||knowersStated(fact.knows))
+    if(matter.knows==='all'){
+      // Names on what everybody knows say that the others do not.
+      if(sent.length&&!blank)result.omitted+=cast.filter(person=>!listed.has(person)).length
+      continue
+    }
     for(const person of cast){
       const knows=matter.knows.includes(person)
       if(knows)result[listed.has(person)?'right':!sent.length?'lost':blank?'unstated':'omitted']++
@@ -91,7 +95,7 @@ export const guards:Record<string,Guard>={
     const old=known(before.find(row=>row.id===fact.id)),names=fact.knows.filter(name=>old.has(fold(name))||mentions(name,lines))
     return names.length===fact.knows.length?fact:{...fact,knows:names.length?names:unstated}
   }),
-  /** A secret that everybody knows is a contradiction: what was known before stays, or nobody is named. */
+  /** The reader does this for a line that itself says secret. Here also for a change, which may be the secret coming out. */
   'no secret for everybody':(before,after)=>after.map(fact=>{
     if(before.includes(fact)||fact.kind!=='secret'||fact.knows!=='*')return fact
     const old=before.find(row=>row.id===fact.id)
