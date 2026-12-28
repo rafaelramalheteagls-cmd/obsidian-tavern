@@ -117,7 +117,10 @@ const test=browserTest.extend<{fixture:Fixture}>({
         if(path==='/api/access'&&req.method()==='POST')activations.push(req.postDataJSON().consent)
         if(/^\/api\/(live\/(send|direct|models)|connections\/test|generate$)/.test(path))providerActions.push(path)
       })
+      // A test that reloads at once would cancel the pairing, and its link works only once.
+      const paired=page.waitForResponse(res=>new URL(res.url()).pathname==='/api/pair')
       await page.goto(host.link)
+      await paired
       await use({profile,other,profiles,story,branch,pinned,models,library,calls,hold:()=>{held=true},
         writes,activations,providerActions,outside})
     }finally{
