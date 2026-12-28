@@ -6,14 +6,19 @@ import {fold} from '../packages/memory-engine/src/passages.ts'
 import {carefulAnswer,type Slip} from './campaign-answers.ts'
 import {playCampaign,type Trace} from './campaign-run.ts'
 import {examine,literal,origins,verdict} from './campaign-trace.ts'
-import {forkedTurns,keyAt,longCampaigns,type Change} from './fixtures/long-campaigns.ts'
+import {forkedTurns,keyAt,longCampaigns,type Campaign,type Change,type Turn} from './fixtures/long-campaigns.ts'
 
-const play=(id:string,slips:Slip[]=[])=>{
-  const campaign=longCampaigns.find(row=>row.id===id)!
-  return playCampaign(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'campaign-')),campaign,request=>carefulAnswer(campaign,request,slips),{context:8000})
+/** Half of the quiet turns, and less room. Every turn goes through the whole app, and other tests run beside this one. The full stories run with scripts/run-campaigns.mts. */
+function shorter(campaign:Campaign):Campaign{
+  const half=(turns:readonly Turn[])=>{let quiet=0;return turns.filter(turn=>turn.sets||turn.probe||quiet++%2)}
+  return {...campaign,turns:half(campaign.turns),branch:{at:half(campaign.turns.slice(0,campaign.branch.at)).length,turns:half(campaign.branch.turns)}}
+}
+const play=(slips:Slip[]=[],branch=true)=>{
+  const campaign=shorter(longCampaigns.find(row=>row.id==='pass-en')!)
+  return playCampaign(mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'campaign-')),campaign,request=>carefulAnswer(campaign,request,slips),{context:7000,branch})
 }
 let careful:Trace
-beforeAll(async()=>{careful=await play('pass-en')},60_000)
+beforeAll(async()=>{careful=await play()},60_000)
 
 test('the key says what the story says, in both languages',()=>{
   for(const campaign of longCampaigns){
@@ -46,7 +51,7 @@ test('careful answers pass, and every stage of the memory is reached',()=>{
   const report=examine(careful)
   expect(report.findings.filter(row=>row.cause==='engine'||row.stage!=='extraction')).toEqual([])
   expect(verdict([report]).passed).toBe(true)
-  expect(report.requests.passage).toBeGreaterThan(5)
+  expect(report.requests.passage).toBeGreaterThan(4)
   expect(report.requests.chapter).toBeGreaterThan(1)
   expect(report.probes).toEqual({asked:6,known:6,shown:6})
   expect(careful.requests.some(row=>row.line==='branch')).toBe(true)
@@ -63,7 +68,7 @@ test('a mistake in an answer is found at the stage of that answer, as one of the
       return row&&proof&&!row[3]!.includes('Tobias')?`CHANGE | F${row[1]} | ${row[2]} | ${row[3]}, Tobias | ${proof[1]}`:text
     }},
     {at:'chapter',edit:text=>text.split('\n').map(row=>row.replace(/[^.]*(?:desert|Regiment)[^.]*\./gi,'')).join('\n')}]
-  const {findings}=examine(await play('pass-en',slips)),of=(fault:string)=>findings.filter(row=>row.fault===fault).map(row=>row.stage+' '+row.cause)
+  const {findings}=examine(await play(slips,false)),of=(fault:string)=>findings.filter(row=>row.fault===fault).map(row=>row.stage+' '+row.cause)
   expect(of('open to all sight')).toEqual(['extraction model'])
   expect(of('exposed key: Tobias')[0]).toBe('update model')
   expect(of('lost in the chapter desert')[0]).toBe('consolidation model')
