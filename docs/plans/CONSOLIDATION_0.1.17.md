@@ -79,16 +79,25 @@ The long real story had 15 of 18 lists right with the present instructions and 1
 
 | Idea | Exposed (from 40) | Harm to right answers | On real answers | Verdict |
 | --- | --- | --- | --- | --- |
-| A new or changed secret for `all` keeps its former names, or *not stated* | 32 | None | No effect in the stored ones. Would meet 2 facts of the played stories | **Propose** |
+| A new or changed secret for `all` keeps its former names, or *not stated* | 32 | None | No effect in the stored ones. Would meet 2 facts of the played stories | **Done, but narrower**: see below |
 | Drop a new name that the passage never mentions | 34 | None | Never with the present instructions, once with the old | Wait for evidence |
 | Drop who is not mentioned where a fact changes | 36 | 2 people forget what they know | Changed 2 lists: one right, one wrong | Reject |
 | Hold a public fact that repeats a secret | 36 | None, but loses the public part | Never | Reject |
+
+**Correction of the first idea (same day).** The stories had no secret that comes out, so its harm did not show. With such a story added, the idea as compared kept the old names where everybody had just heard it (4 people left out), and the request would have said that the others do not know. The reader now does less: only a line that itself says `secret` and `all` keeps the former names, or *not stated*. A `CHANGE` to `all` still opens a secret.
+
+| Written answers with one mistake, 13 kinds of story | Before | Now |
+| --- | --- | --- |
+| Exposed | 40 | 36 |
+| Harm to right answers | None | None |
+
+What it does not do: a secret whose knowers are *not stated* goes to the model without a note, as one for `all` does. The gain there is an honest list, which a later answer can fill in. Secrets already stored stay as they are, and a secret written as another kind still passes, which is most of the 17 facts above.
 
 ## 5. Proposed corrections, in this order
 
 Each is a small pull request, with the tables above before and after.
 
-1. **Reader: no secret for everybody.** As in the first row. Existing facts stay as they are.
+1. **Reader: no secret for everybody.** Done, as described above.
 2. **Reader: accept a correction that says what it corrects**, and still refuse a mere claim. Needs more cases of both kinds first.
 3. **Instructions: when to write `all`.** Only for what was said in public or what any stranger there would know. This is the largest error, and only a real model can show whether the words help. **Needs approval: up to 40 requests** on harder and longer invented stories, old against new, with the key written before.
 4. **After 3, decide on version 4 records** (decision 6).

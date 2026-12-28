@@ -285,6 +285,13 @@ function knowers(value:string,before:StoryFact['knows']=[unstatedKnowers]):'*'|s
   const names=[...new Set(text.split(/\s*[,;]\s*|\s+(?:and|e|y|&)\s+/iu).map(name=>name.replace(/^(?:and|e|y)\s+/i,'').trim()).filter(name=>name&&name.length<=80))]
   return names.length&&names.length<=20?names:before
 }
+/**
+ * A line that calls something a secret and gives it to everybody contradicts itself. What was known before stays, or nobody is named.
+ * A known secret that a CHANGE gives to everybody is another matter: the story may have revealed it.
+ */
+function secretKnowers(line:FactKind|undefined,knows:StoryFact['knows'],old?:StoryFact):StoryFact['knows']{
+  return line==='secret'&&knows==='*'?old?.knows??[unstatedKnowers]:knows
+}
 /** Who knows a fact now. Nobody forgets: while the text stays the same, those who knew it still do. */
 function stillKnown(old:StoryFact|undefined,text:string,knows:StoryFact['knows']):StoryFact['knows']{
   if(!old||knows==='*'||old.knows==='*'||!knowersStated(old.knows)||!knowersStated(knows)||fold(old.text)!==fold(text))return knows
@@ -399,7 +406,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
     const same=old&&!other&&likeness(title,old.title)>.5?facts.get(old.id):
       [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1&&!closer(kind,knowers(row[4]!),fact))
     if(same&&retold(same,said))continue
-    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:stillKnown(same,said,knowers(row[4]!,same?.knows)),
+    const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:stillKnown(same,said,secretKnowers(old?undefined:kind,knowers(row[4]!,same?.knows),same)),
       source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
     facts.set(fact.id,fact)
   }

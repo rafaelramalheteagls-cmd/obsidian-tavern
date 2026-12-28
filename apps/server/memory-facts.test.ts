@@ -246,6 +246,20 @@ async function setup(output=2048,online=false){
   return {...chat,root,api,status,toggle,send:say,records,facts}
 }
 
+test('a line that calls something a secret does not give it to everybody, and a secret can still come out',()=>{
+  const door='hidden door | A hidden door is behind the barrels.',held=fact('a','hidden door','A hidden door is behind the barrels.',{kind:'secret',knows:['Mira','Ari']})
+  const knows=(row:string,known:StoryFact[]=[])=>read(row,known,{source:'Mira Ari Lia hidden door barrels'})!.facts!.map(({knows})=>knows)
+  for(const row of ['NEW | secret | '+door+' | all | 1','NEW | segredo | '+door+' | todos | 1']){
+    expect(knows(row)).toEqual([['?']])
+    expect(knows(row,[held])).toEqual([['Mira','Ari']])
+    // What the memory or the owner already opened to everybody stays open.
+    expect(knows(row,[{...held,knows:'*'}])).toEqual(['*'])
+  }
+  expect(knows('NEW | object | '+door+' | all | 1')).toEqual(['*'])
+  expect(knows('CHANGE | F1 | '+door+' | all | 1',[held])).toEqual(['*'])
+  // A later answer can still name who knows it.
+  expect(knows('CHANGE | F1 | '+door+' | Mira, Lia | 1',[{...held,knows:['?']}])).toEqual([['Mira','Lia']])
+})
 test('facts are saved with each summary, reviewed, and follow the branch',async()=>{
   const h=await setup()
   let saved:{first:RangeFacts;history:{id:string}[];facts:StoryFact[]}
