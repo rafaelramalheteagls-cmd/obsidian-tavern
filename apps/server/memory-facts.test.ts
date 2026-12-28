@@ -77,6 +77,34 @@ test('another matter written under a copied title does not replace the fact',()=
   expect(review('F1 | O barco chegou de remo à Ilha da Ferradura.')[0]).toMatchObject({id:'a',source:'m9'})
 })
 
+test('a new amount updates the fact whose title has the old one',()=>{
+  // All happened in a comparison with a real model.
+  const debt=fact('a','dívida de oitocentos florins','A quinta deve oitocentos florins à cooperativa e, sem pagamento até sábado, dia catorze, a colheita vai a leilão.',{kind:'threat'})
+  const reward=fact('b','300 crowns reward','The council promised 300 crowns to whoever repairs the bell tower before the Feast of Lanterns, nine days from Day 2.',{kind:'promise'})
+  const known=[debt,reward,fact('c','torn page','Tomas has the page.')]
+  const change=(row:string)=>read('CHANGE | '+row+' | all | 2',known)!.facts!
+  for(const text of ['A quinta deve novecentos florins à cooperativa, com juros, e o leilão da colheita foi antecipado para quinta-feira, dia doze, ao meio-dia.','A quinta deve 900 florins à cooperativa.'])
+    expect(change('F1 | '+debt.title+' | '+text)).toEqual([expect.objectContaining({id:'a',title:debt.title,text}),known[1],known[2]])
+  const raised='The council raised the reward to 400 crowns, and the tower must stand in five days because the Feast of Lanterns was moved three days sooner.'
+  expect(change('F2 | '+reward.title+' | '+raised)).toEqual([debt,expect.objectContaining({id:'b',text:raised}),known[2]])
+  expect(readReview('CHANGE | F2 | '+raised+' | all | proof: "raised the reward"',{known,all:known,summary:'The council raised the reward to 400 crowns.',last:'m9',position:()=>1})[1]).toMatchObject({text:raised,source:'m9'})
+  const only=fact('d','debt of 800','Ari owes Tomas 800 coins since the harvest.')
+  expect(read('CHANGE | F1 | debt of 800 | Ari now owes Tomas 900 coins. | all | 2',[only])!.facts).toHaveLength(1)
+  // Another matter with another amount still leaves the fact alone.
+  expect(change('F2 | '+reward.title+' | Marta stole 40 crowns from the smith.')).toHaveLength(4)
+  expect(change('F1 | '+debt.title+' | Lucio achou noventa moedas no poço velho.')).toHaveLength(4)
+})
+
+test('a new fact without its message number or without who knows it is kept',()=>{
+  expect(read('NEW | secret | iron ruins the bell | One touch of iron cracks the silver bell. | Odile, Isolde')!.facts)
+    .toEqual([expect.objectContaining({kind:'secret',title:'iron ruins the bell',knows:['Odile','Isolde'],source:'m7'})])
+  expect(read('NEW | secret | iron ruins the bell | One touch of iron cracks the silver bell. | 2')!.facts![0]).toMatchObject({knows:['?'],source:'m6'})
+  expect(read('NOVO | segredo | ferro racha o sino | O ferro racha o sino de prata. | Odile')!.facts![0]).toMatchObject({kind:'secret',knows:['Odile']})
+  // Without a title, who knows it would become the text.
+  expect(read('NEW | secret | One touch of iron cracks the silver bell. | Odile, Isolde | 2')!.facts).toEqual([])
+  expect(read('NEW | secret | iron ruins the bell | One touch of iron cracks',[],{cut:true})!.facts).toEqual([])
+})
+
 test('translated words of the format still count, but a refusal never becomes memory',()=>{
   const options={known:[] as StoryFact[],all:[] as StoryFact[],sources:['m5'],source:story,cut:false,id:()=>'n1'}
   expect(readFactsReply('RESUMO:\nMira escondeu a chave.\n\nFATOS:\nNOVO | objeto | chave de cobre | A chave está no relógio. | todos | 1',options))

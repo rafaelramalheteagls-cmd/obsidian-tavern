@@ -143,7 +143,8 @@ The owner approved up to 40 requests with invented stories. All 40 were sent, th
 - **Conclusion:** no proven difference. The errors of the long story hardly appeared in these short, clear passages, so this test cannot show whether the new instructions prevent them. It shows no harm to the summaries: small mistakes, such as a sentence given to the wrong person, appeared with both.
 - **Found in the reader, which treats both versions alike:** a `NEW` line without its message number is dropped (one answer in 32, with the new instructions). A fact with an amount in its title ("debt of 800 florins") is not updated when the amount changes: a second fact is added and the outdated one stays (4 of 16 final lists, 2 per version).
 - **Limits:** one model, short passages, and only 3 reviews per version.
-- **Next:** fix both in the reader, then test on longer passages before spending more requests on wording.
+- **Both fixed the same day.** Read again with the fix, the 32 stored answers differ only in those 5 cases: the 4 outdated facts are gone and the dropped lines are kept. The old title stays on a fact whose amount changed. The request now also asks for titles without amounts, which was not tried with a real model.
+- **Next:** longer passages, before spending more requests on wording.
 
 ### Phase 4: First prompt use
 

@@ -1,5 +1,5 @@
 import {ensure,factChangeLimit,factKinds,factTextLimit,factTitleLimit,knowersStated,pathTo,unstatedKnowers,validFacts,validOwnerFact,type FactChange,type FactChoice,type FactKind,type Message,type OwnerFact,type RangeFacts,type RangeSummary,type Revision,type State,type StoryFact} from '@tavern/core'
-import {joined,writtenNumbers} from './numbers.ts'
+import {isNumber,joined,writtenNumbers} from './numbers.ts'
 import {fold,stems} from './passages.ts'
 import {contentUnits,parseSummary,passageUnits,shortened,storyText,summaryRules,type StoryLine} from './writing.ts'
 
@@ -182,7 +182,7 @@ const factsInstruction='You keep the memory of a long roleplay story. The user m
   'CHANGE | F-number | its title, unchanged | the whole sentence as it is now | who knows it | message number\n'+
   'END | F-number | message number\n'+
   'NEW | kind | title | one complete sentence | who knows it | message number\n'+
-  'Title: two to five words that name the matter and stay true when it changes, such as "silver ring" or "debt to Marta", never "ring stolen". Write it in the language of the passage.\n'+
+  'Title: two to five words that name the matter and stay true when it changes, such as "silver ring" or "debt to Marta", never "ring stolen" or "debt of 800 coins". Write it in the language of the passage.\n'+
   'Who knows it: "all" only when nobody would hide it. When it tells something kept from anybody, whatever its kind, write every person who knows it so far, each by name, never a group such as "the party". '+
   'Whoever was there and could see or hear it knows it: check the "Present" line of the scene when there is one. Whoever was away, or was there but did not notice it, does not. '+
   'A fact that "all" know must not tell a secret: leave the secret out of its sentence and give it a line of its own.\n'+
@@ -323,7 +323,11 @@ function strayed({title,text}:StoryFact,said:string,facts:readonly StoryFact[]){
   const weight=(words:string[])=>words.reduce((sum,word)=>sum+Math.log((rows.length+1)/Math.max(1,rows.filter(row=>row.has(word)).length)),0)
   // "Ari has it" names nothing else.
   if(after.size<3)return false
-  const named=[...new Set(stems(title))].filter(word=>before.has(word))
+  const words=(text:string,number:boolean)=>text.split(/[^\p{L}\p{M}\p{N}]+/u).filter(word=>word&&isNumber(word)===number).join(' ')
+  // The amount in a title can change with the matter still the same. Then the rest must say so, also outside the title.
+  const changed=stems(words(title,true)).some(word=>before.has(word)&&!after.has(word))
+  if(changed&&[...new Set(stems(words(text,false)))].filter(word=>after.has(word)).length<2)return true
+  const named=[...new Set(stems(changed?words(title,false):title))].filter(word=>before.has(word))
   return weight(named.filter(word=>after.has(word)))<weight(named)/2
 }
 /**
@@ -345,6 +349,9 @@ const fit=(title:string,text:string)=>!!title&&title.length<=factTitleLimit&&!!t
 const titled=(one:string,other:string)=>one.length<=factTitleLimit&&other.length>one.length&&
   other.replace(/\([^)]*\)/g,'').split(/[,;]/).some(name=>name.trim().split(' ').length>4)
 
+/** The last field of a line, such as "2" or "message 2". */
+const messageNumber=/^\D{0,12}\d+\D?$/
+
 /**
  * The summary in an answer and, when it can be read, the facts after it. Models translate the words of the format, so the
  * shape of a line counts as well. What cannot be read is left out: a fact without a line stays as it was.
@@ -362,7 +369,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
   const at=heading.exec(body)??/^[ \t*•-]*[^|\n]{2,12}\|[^|\n]+(?:\||$)/mu.exec(body)
   const list=at?fieldsOf(body.slice(at.index)):[]
   if(cut)list.pop()
-  const usable=list.some(row=>row.length===6&&(kindOf(row[1]!)||target(row,known))||row.length<4&&target(row,known))
+  const usable=list.some(row=>(row.length===6||row.length===5)&&(kindOf(row[1]!)||target(row,known))||row.length<4&&target(row,known))
   // A translated heading counts only with facts after it. Otherwise this may be a refusal, which must never become memory.
   const summary=usable&&first?body.slice(0,at!.index).trim():parseSummary(at?text.slice(0,text.length-body.length+at.index):text)
   if(!summary)return undefined
@@ -375,9 +382,13 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
       if(word==='END'||!english&&row.length===3){facts.delete(old.id);continue}
     }
     let unsaid=false
+    if(!old&&row.length===5&&kindOf(row[1]!)&&titled(row[2]!,row[3]!)){
+      if(messageNumber.test(row[4]!))row.splice(4,0,'')
+      else row.push('')
+    }
     if(word==='CHANGE'&&old&&row.length===5){
       if(!titled(row[2]!,row[3]!))row.splice(2,0,old.title)
-      else if(/^\D{0,12}\d+\D?$/.test(row[4]!)){unsaid=true;row.splice(4,0,'')}
+      else if(messageNumber.test(row[4]!)){unsaid=true;row.splice(4,0,'')}
       else row.push('')
     }
     if(row.length!==6||english&&(word==='CHANGE')!==!!old)continue

@@ -8,6 +8,9 @@ list('um/uma dois/duas tres quatro cinco seis sete oito nove dez onze doze treze
 list('vinte trinta quarenta cinquenta sessenta setenta oitenta noventa',20,10)
 list('cem/cento duzentos/duzentas trezentos/trezentas quatrocentos/quatrocentas quinhentos/quinhentas seiscentos/seiscentas setecentos/setecentas oitocentos/oitocentas novecentos/novecentas',100,100)
 
+/** Whether a word is a number, in digits or in words. */
+export const isNumber=(word:string)=>/\p{N}/u.test(word)||values.has(fold(word))||/^(?:hundred|thousand|mil)$/.test(fold(word))
+
 /** "12,000" and "12.000" are the number 12000. */
 export const joined=(text:string)=>text.replace(/(?<=\p{N})[.,](?=\p{N}{3}(?!\p{N}))/gu,'')
 
