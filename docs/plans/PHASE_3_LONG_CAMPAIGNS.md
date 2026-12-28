@@ -1,6 +1,6 @@
 # Phase 3: long campaigns
 
-**Status (2026-12-28): pilot done, 42 requests. It missed one rule by a mistake of the engine, which is fixed. With the fix it keeps every rule, one of them narrowly. The other parts wait. Each needs the owner's yes.**
+**Status (2026-12-28): the first run of all four stories is done, 79 requests, and keeps every rule. The second run waits and needs the owner's yes. Phase 3 is not finished before it.**
 
 The question: in a long story, does the memory keep who knows what, and when it does not, where does the mistake begin? The instructions are the present ones, which [the last comparison](PHASE_3_EVERYBODY_COMPARISON.md) kept. Nothing in the app, its prompts or the Obsidian preset changes for this.
 
@@ -130,6 +130,40 @@ A review may now take away a name that its own passage added (PR 198). The first
 - Read by hand and not found by the measure: one fact says that Rita now knows where the key is, and an older one beside it still says that Duarte "told nobody". Both stay in the memory. Two facts about one matter that disagree are a mistake no rule counts.
 
 The measure was not changed for this run.
+
+## First run, all four stories, 2026-12-28
+
+37 more requests for the other two stories, no failure. In all 79 requests and 176,624 tokens, within the limits of 110 and 600,000.
+
+| | Lodge en | Lodge pt | Ship en | Ship pt | Rule |
+| --- | --- | --- | --- | --- | --- |
+| Precision of the people | 100% | 98.1% | 100% | 100% | 95% |
+| Coverage of the people | 95.1% | 94.4% | 100% | 100% | 90% |
+| Private matters open to everybody | 0 of 41 | 0 of 43 | 0 of 40 | 0 of 36 | 0 |
+| Matters as they are now | 55 of 61 | 63 of 65 | 53 of 53 | 45 of 50 | 90% |
+| Outdated, or untrue | 0 | 0 | 0 | 0 | 5%, 0 |
+| Told in the summaries | 19 of 19 | 21 of 21 | 22 of 22 | 20 of 20 | 90% |
+| Kept in chapters: matters | 16 of 16 | 30 of 30 | 20 of 20 | 15 of 15 | 90% |
+| Known and in the prompt | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 95% |
+| Mistakes of the engine, stages 1 to 4 | 0 | 0 | 0 | 0 | 0 |
+
+**Every rule is kept.** The matters as they are now, narrow after the pilot, are 216 of 229 together, 94.3%.
+
+**It first said NOT PASSED.** The measure called two chapters untrue about the white wolf. They say "o conto do lobo branco que teria matado três monges, jamais confirmado", which is a tale told as a tale. The pattern now knows "conto" and "teria", and the one for the fallen bridge knows "cair". A test keeps it untrue to tell the wolf as a fact. The key is unchanged.
+
+**What is left, all by the model:**
+
+- Both lodge stories end the fact about the fallen bridge when it is rebuilt and write no new one. The summary tells it.
+- Both leave Tobias out of those who know his own forged seal.
+- In the Portuguese lodge Duarte is listed too early as knowing that Tobias lied. The review did not notice. He does learn it later.
+
+"Unclear bento: Bento" in the report is no mistake: Bento is listed as knowing that he is alive, but he is not among the main people the measure counts.
+
+**The language.** The Portuguese lodge got its whole memory in Portuguese, the Portuguese ship in English. So it is not every Portuguese story, but a story whose first answer comes in English stayed in English to the end. One of two stories is too few to say how often.
+
+**Read by hand, not measured:** a fact that still says "told nobody" beside a newer one that names somebody was found in one of four stories. Small slips in summaries, such as Rita striking out the name that Celia struck out, are not counted either.
+
+**Next:** the second run, all four stories again, about 78 requests, limit 210 in all. It shows how much one run differs from another. No change of the memory instructions is supported by these results.
 
 ## Limits
 
