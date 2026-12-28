@@ -15,7 +15,7 @@ import {reply,type Pair} from './world-stories.ts'
 const blank={kind:'character' as const,description:'Keeps the quay.',personality:'',scenario:'',firstMessage:'',alternateGreetings:[],exampleDialogue:'',
   systemPrompt:'',postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',lorebook:null,extensions:{},avatar:null,cover:null}
 /** A chat over the shared host with scripted replies that carry trackers. Works on any repository. */
-export async function worldHost(repo:Repository,documents:DocumentStore,group=false){
+export async function worldHost(repo:Repository,documents:DocumentStore,group=false,own:Record<string,Partial<Record<keyof typeof blank,unknown>>>={}){
   const requests:Message[][]=[]
   let answer=''
   const gateway:Gateway={capabilities:{model:'synthetic-model',contextLimit:64_000,maxOutput:512,streaming:false,maxChoices:1},responseTokens:256,
@@ -27,7 +27,7 @@ export async function worldHost(repo:Repository,documents:DocumentStore,group=fa
       yield {version:1,id:request.id,seq:3,type:'completed'}
     }}
   const cards=new CharacterLibraryService(repo as ConstructorParameters<typeof CharacterLibraryService>[0],()=>false),app=new Narrative(repo,Date.now)
-  const card=(name:string)=>cards.save({fields:{...blank,name},tags:[],collections:[]}).revision.id
+  const card=(name:string)=>cards.save({fields:{...blank,...own[name],name},tags:[],collections:[]}).revision.id
   const ana=card('Ana'),rui=card('Rui')
   const people=new PersonaService(repo as ConstructorParameters<typeof PersonaService>[0],()=>false)
   const persona=people.save({fields:{name:'Helena',avatar:null,description:'A traveler.',background:'',appearance:'',personality:'',privateNotes:''},tags:[]}).persona.id
@@ -45,10 +45,10 @@ export async function worldHost(repo:Repository,documents:DocumentStore,group=fa
       new ChronicleService(app,()=>false,()=>false).saveAutomaticMemory({session:session!.id,branch:guard.branch,expectedConfiguration:session!.configuration.id,enabled})
     },
     /** What the memory saves after the last two messages, from an answer with these lines. */
-    async remember(lines:string,at=branch){
+    async remember(lines:string,at=branch,summary='It rained.'){
       const {story,history}=app.view(at),state=repo.read(),sources=history.slice(-2).map(row=>row.id),known=factsAt(state,story,history)
       const read=readFactsReply('SUMMARY:\nIt rained.\n\nFACTS:\n'+lines,{known,all:known,sources,source:history.map(row=>row.text).join('\n')+lines,cut:false,id:randomUUID})
-      if(app.summarize(at,{id:randomUUID(),sources,text:'It rained.',origin:'model'},{id:randomUUID(),changes:changedFacts(known,read!.facts!)})!=='published')throw Error('stale')
+      if(app.summarize(at,{id:randomUUID(),sources,text:summary,origin:'model'},{id:randomUUID(),changes:changedFacts(known,read!.facts!)})!=='published')throw Error('stale')
     },
     shadow:(on:boolean)=>call('POST','/workspace/preferences',{...workspaceDefaults,worldShadow:on}),
     world:(input:object={})=>call<WorldShadowReport>('POST','/inspect/world',{branch,...input}),
