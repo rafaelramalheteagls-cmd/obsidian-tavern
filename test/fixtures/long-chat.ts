@@ -25,6 +25,8 @@ export async function longChat(root:string,turns=14,page=false,online=false,inst
     translation:(res:ServerResponse,_at:number)=>say(res,'TRANSLATION:\n*Mira* escondeu a "chave".')
   }
   const provider=createServer(async(req,res)=>{
+    // One connection for each request, as the app does. A kept one may close just as a busy test sends the next request.
+    res.setHeader('Connection','close')
     let raw=''
     for await(const part of req)raw+=part
     const body=JSON.parse(raw) as Body
