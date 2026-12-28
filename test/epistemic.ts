@@ -17,9 +17,9 @@ export type Score={
 export const noScore=():Score=>({right:0,exposed:0,omitted:0,lost:0,unstated:0,unclear:0,matters:0,current:0,missing:0,stale:0,twice:0,untrue:0})
 export const added=(a:Score,b:Score):Score=>Object.fromEntries(Object.entries(a).map(([key,value])=>[key,value+b[key as keyof Score]])) as Score
 
-const plain=(text:string)=>fold(text).replace(/[^\p{L}\p{N}\s-]+/gu,' ').trim()
+export const plain=(text:string)=>fold(text).replace(/[^\p{L}\p{N}\s-]+/gu,' ').trim()
 /** The one person of the cast that a name can mean. */
-function personOf(name:string,cast:readonly string[]){
+export function personOf(name:string,cast:readonly string[]){
   const words=plain(name).split(/\s+/),exact=cast.find(person=>plain(person)===words.join(' '))
   if(exact)return exact
   const matching=cast.filter(person=>{const own=plain(person).split(/\s+/);return words.every(word=>own.includes(word))||own.every(word=>words.includes(word))})
