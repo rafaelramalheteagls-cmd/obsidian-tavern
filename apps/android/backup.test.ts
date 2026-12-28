@@ -25,6 +25,7 @@ import {starterFields,starters} from '../web/src/starters.ts'
 import {wasmDatabase,type WasmDb} from './src/worker/wasm-sql.ts'
 import {SqlAssets,SqlDocuments,prepareFiles} from './src/worker/files.ts'
 import {saver} from './src/save-file.ts'
+import {at,worldHost} from '../../test/fixtures/world-host.ts'
 import {NativeBackupFolder} from './src/worker/backup-folder.ts'
 import type {Native} from './src/worker/native-client.ts'
 import type {BackupFolder} from '../server/src/platform.ts'
@@ -108,6 +109,40 @@ test.each([['windows','android'],['android','windows'],['windows','windows']] as
   expect(await target.call('GET','/chats/'+branch)).toMatchObject({guard:{branch}})
   expect(await target.call('GET','/workspace/preferences')).toMatchObject({language:'pt-BR',welcome:'done'})
   expect(target.documents.read('connections.json')).toBe('{"synthetic":"Local only"}')
+})
+
+test.each([['windows','android'],['android','windows']] as const)(
+  'a story with branches, memories, facts and choices of the owner is the same after a backup from %s to %s and back',async(from,to)=>{
+  const source=device(from),target=device(to),chat=await worldHost(source.repo,source.documents)
+  await chat.memory(true)
+  await chat.say(at('Quay'))
+  await chat.remember('NEW | secret | hidden door | A hidden door is behind the barrels. | Ana, Helena | 2\nNEW | object | old rope | A rope lies there. |  | 2')
+  const fork=await chat.act('fork',(await chat.view()).guard.head)
+  await chat.say(at('Cellar','Ana, Bento'))
+  await chat.remember('CHANGE | F1 | hidden door | The hidden door is open now. | Ana, Bento | 2\nEND | F2 | 2')
+  await chat.say(at('Attic'),'alternative')
+  await chat.say(at('Tower','Ana, Caio'),'normal',fork)
+  await chat.remember('CHANGE | F1 | hidden door | A hidden door is behind the barrels. | Ana, Helena, Caio | 2',fork)
+  const [door]=chat.app.facts(fork)
+  chat.app.chooseFact(fork,{fact:door!.id,seen:door!.seen,choice:{title:door!.title,text:'The door is behind the third barrel.',knows:['Ana']}})
+  await chat.act('hide',(await chat.view(fork)).history[1]!.id,fork)
+  const view=async({call,repo}:Device)=>Promise.all([chat.branch,fork].map(async branch=>[(await call<any>('GET','/chats/'+branch)).history,new Narrative(repo,Date.now).facts(branch)]))
+  const before=contents(source.repo),shown=await view(source),kinds=(rows:string[])=>new Set(rows.map(row=>row.split(' ')[0]))
+  expect(kinds(before)).toContain('memories')
+  console.log(JSON.stringify(shown[1]![1]).slice(0,1500));  expect(JSON.stringify(shown)).toContain('third barrel')
+  source.use()
+  const {file}=await createBackup(progress)
+  target.use()
+  await restoreBackup(await openBackup(file),progress)
+  expect(contents(target.repo)).toEqual(before)
+  expect(await view(target)).toEqual(shown)
+  // The copy is as good as the first: it goes back, and the story goes on there.
+  const again=(await createBackup(progress)).file
+  source.use()
+  await restoreBackup(await openBackup(again),progress)
+  expect(contents(source.repo)).toEqual(before)
+  await chat.say(at('Harbor'),'normal',fork)
+  expect((await chat.view(fork)).history.at(-1)!.text).toContain('Harbor')
 })
 
 test('a damaged, incomplete, foreign or newer backup changes nothing',async()=>{
