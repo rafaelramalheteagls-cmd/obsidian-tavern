@@ -570,14 +570,16 @@ test('a refused message keeps memory from sending more, and a retry goes ahead o
   try{
     await h.say()
     const {offer}=await h.status(),reply=h.answers.reply
-    h.answers.reply=res=>{res.statusCode=429;res.setHeader('Retry-After','3');res.end('{}')}
+    h.answers.reply=res=>{res.statusCode=429;res.setHeader('Retry-After','8');res.end('{}')}
     expect(await (await h.send('And now?')).text()).toContain('rate-limit')
-    const refused=Date.now()
+    const refused=Date.now(),summary=h.answers.summary,times:number[]=[]
+    h.answers.summary=(res,at)=>{times.push(Date.now());summary(res,at)}
     await h.toggle(true)
     h.answers.reply=reply
     await h.say('Again?')
+    // Long enough for a slow machine to get here before the wait ends.
     expect(h.summaries).toHaveLength(0)
-    await expect.poll(async()=>(await h.status()).covered,{timeout:9000}).toBeGreaterThanOrEqual(offer!.messages)
-    expect(Date.now()-refused).toBeGreaterThan(1900)
+    await expect.poll(async()=>(await h.status()).covered,{timeout:20000}).toBeGreaterThanOrEqual(offer!.messages)
+    expect(times[0]!-refused).toBeGreaterThan(6900)
   }finally{await h.close()}
-},30000)
+},45000)
