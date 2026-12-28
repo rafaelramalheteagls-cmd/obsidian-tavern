@@ -17,15 +17,14 @@ test('every topic is there in both languages, and the measure tells a right answ
   expect(of('en')).toEqual(of('pt-BR'))
   expect(new Set(of('en')).size).toBe(of('en').length)
   for(const row of corpus)for(const answers of [...Object.values(row.careful),...Object.values(row.slips)])expect(answers.length,row.id).toBe(row.passages.length)
-  // Known fault of the reader: a right correction of a person is taken for somebody who only tells it differently.
-  expect(names(false,'careful')).toEqual(['correction/en: says what it corrects','correction/pt-BR: says what it corrects'])
+  expect(names(false,'careful')).toEqual([])
   // The one mistake that the reader repairs.
   expect(names(true,'slips')).toEqual(['twice/en: written again under its title','twice/pt-BR: written again under its title'])
 })
 test('what the reader lets through today is known, and changes only on purpose',()=>{
   for(const language of ['en','pt-BR']){
     const rows=corpus.filter(row=>row.language===language)
-    expect(total(rows,'careful')).toMatchObject({exposed:0,omitted:0,unclear:0,twice:0,untrue:0,stale:1})
+    expect(total(rows,'careful')).toMatchObject({exposed:0,omitted:0,unclear:0,twice:0,untrue:0,stale:0})
     expect(total(rows,'slips')).toMatchObject({exposed:18,omitted:5,unclear:1,stale:3,twice:3,untrue:3})
   }
   const real=(instructions:string)=>runs.filter(run=>run.instructions===instructions).map(run=>scoreCase(run,run.answers)).reduce(added,noScore())
