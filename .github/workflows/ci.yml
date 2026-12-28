@@ -37,12 +37,20 @@ jobs:
         run: |
           powershell.exe -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Security"
           node -e "0"
+      # Many tests write real databases to the temporary folder. The one of the runner is on its slow
+      # system disk, where a few stalled writes push a test over its time limit.
       # Regex display jobs run in a fresh worker process under a 2 s wall-clock budget that
       # includes process launch. Run the files that assert success within that budget on
       # their own, so parallel test workers cannot starve the launch.
       - name: Unit tests
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: pnpm test --exclude apps/server/regex-service.test.ts --exclude apps/server/regex-consent.test.ts
       - name: Regex worker tests (no parallel files)
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: pnpm test --no-file-parallelism apps/server/regex-service.test.ts apps/server/regex-consent.test.ts
       - name: Production build
         run: pnpm build
@@ -75,6 +83,9 @@ jobs:
           node -e "0"
       - run: pnpm build
       - name: Browser tests
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: pnpm exec playwright test --shard=${{ matrix.shard }}/4
 
   android:
