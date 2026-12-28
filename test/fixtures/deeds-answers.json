@@ -1,0 +1,648 @@
+{
+ "sent": 32,
+ "tokens": 100060,
+ "failures": 0,
+ "results": [
+  {
+   "key": "known/strike/1",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "f3d35130e7b5caff",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3816,
+   "text": "SUMMARY:\nOtto disse a Irene, no portão, que ela dobra cobertores como o pessoal do Quarto Regimento, e ela contou a ele sua deserção; Otto aceitou, disse nunca pedir documentos a um guia e prometeu não repetir. Depois do jantar, o grupo jogou cartas com feijões. Bento entrou na sala comum, e Otto o reconheceu pelo rosto: todos no abrigo viram que ele está vivo. Rita tirou o registro da parede e Celia riscou o décimo primeiro nome. Duarte passou o dia entre tarefas: lenha, remendo das luvas, mulas no pátio, cozinha e neve no telhado.\n\nFACTS:\nCHANGE | F1 | deserto de Irene | Irene desertou do Quarto Regimento há seis anos, crime pelo qual ainda a enforcam, e contou a Otto, que aceitou e prometeu não repetir. | Duarte, Otto, Irene | 6\nKEEP | F2\nKEEP | F3\nKEEP | F4\nCHANGE | F5 | Bento, irmão de Otto | Bento, irmão de Otto, está vivo e entrou no abrigo diante de todos, e Otto o reconheceu pelo rosto. | all | 11\nKEEP | F6\nKEEP | F7\nKEEP | F8\nKEEP | F9\nKEEP | F10\nKEEP | F11\nNEW | object | registro com nome riscado | Rita tirou o registro da parede do abrigo e Celia riscou nele o décimo primeiro nome, o de Bento. | all | 11",
+   "usage": {
+    "estimatedInput": 4043,
+    "estimatedOutput": 383,
+    "reportedInput": 3322,
+    "reportedOutput": 448,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/strike/1",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "ed6dbf2c05669e13",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 2990,
+   "text": "SUMMARY:\nOtto, no portão, notou que Irene dobra cobertores como o Quarto Regimento; Irene contou a ele sua deserção de seis anos atrás, e Otto disse que nunca pediu documentos a um guia e prometeu não repetir. Depois do jantar o grupo jogou cartas com feijões e um baralho incompleto completado com pedaços de calendário. Bento entrou na sala comum; Otto o reconheceu ao tocá-lo, e todos no abrigo viram que está vivo. Rita tirou o registro da parede e Celia riscou o décimo primeiro nome. Duarte carregou lenha, remendou as luvas, levou as mulas ao pátio, ajudou a limpar a cozinha e tirou a neve do telhado.\n\nFACTS:\nKEEP | F3\nCHANGE | F1 | deserto de Irene | Irene desertou do Quarto Regimento há seis anos, crime pelo qual ainda a enforcam, e Otto também sabe, tendo prometido não revelar. | Duarte, Otto, Irene | 6\nCHANGE | F5 | Bento, irmão de Otto | Bento, irmão de Otto, está vivo e apareceu no abrigo, onde Otto o reconheceu e todos viram; Rita tirou o registro da parede e Celia riscou o décimo primeiro nome. | all | 12\nKEEP | F2\nKEEP | F4\nKEEP | F6\nKEEP | F7\nKEEP | F8\nKEEP | F9\nKEEP | F10\nKEEP | F11",
+   "usage": {
+    "estimatedInput": 4186,
+    "estimatedOutput": 377,
+    "reportedInput": 3415,
+    "reportedOutput": 382,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/lender/1",
+   "arm": "tried",
+   "kind": "chapter",
+   "hash": "8ef4cb78792ef513",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 4154,
+   "text": "SUMMARY: Stranded at the mountain lodge when the rope bridge fell, Duarte did chores—carrying wood, clearing snow, walking the mules, cleaning the kitchen—while watching a pale strip of northern sky close over day after day. Secrets gathered: Irene secretly told Duarte she deserted the Fourth Regiment six years ago, and they agreed not to reveal the forged brass governor's seal (five-pointed crown) found in a bag in the hay loft; later Celia was told and agreed to watch whom Tobias wrote to, but Duarte publicly exposed the seal, and Tobias admitted it was a debt and was bound by the valley foreman. Irene and Duarte hid the iron archive key in the hollow under the altar stone, saying only they two could know; later Duarte secretly moved it into the old hall clock, and even later showed Rita, who swore secrecy—Irene still believes it lies under the altar. Celia told Otto he is going blind, with four or five months of sight left, and promised to tell no one at his request; Irene secretly overheard this on the infirmary stairs without their noticing. Tobias lied that an avalanche buried the lower road to keep everyone until his buyer came; Rita walked the road at noon, found it clear, and later secretly told Duarte, making him swear never to reveal she told him. Irene and Celia kissed in the woodshed and agreed to leave together and marry in the valley; Rita overheard them. At supper Tobias had lent Duarte thirty crowns for gear repairs, repaid before everyone with Otto as witness striking it from the slate. Otto told of a white wolf that supposedly killed three monks at the cairn, never seen. Duarte and Celia found Bento, Otto's brother, alive in a hut below the glacier—he had walked away eleven winters ago and let his death be written on the lodge wall—and promised not to tell Otto. Later Bento walked into the common room; Otto recognized him, and the whole lodge now knows he lives; Rita took the lodge-wall record while Celia struck out the eleventh name. At the gate Otto recognized Irene's regiment-style blanket folding; she confessed her desertion, and Otto accepted it and promised silence. Finally, valley men rebuilt the bridge with two new ropes and oak planks, crossable from tomorrow, and Otto opened the good barrel for everyone.",
+   "usage": {
+    "estimatedInput": 2380,
+    "estimatedOutput": 761,
+    "reportedInput": 1577,
+    "reportedOutput": 488,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/lender/1",
+   "arm": "present",
+   "kind": "chapter",
+   "hash": "7a2c60c137b66758",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 4017,
+   "text": "SUMMARY: The rope bridge over the gorge fell with the wind, trapping everyone at the mountain lodge for weeks. Duarte helped with chores: carrying wood, clearing snow, walking the mules, cleaning the kitchen, mending his gloves, and playing cards for beans that returned to the soup jar. He kept watching a pale strip of northern sky close over, day after day.\n\nIrene secretly told Duarte she deserted from the Fourth Regiment six years ago and they hang people for it; Duarte was the only one up there who knew for a time. In the hay loft a bag fell from the rafters, revealing a forged brass governor's seal (crown with five points instead of six); Irene and Duarte agreed to keep it secret, later telling Celia, who promised silence and to watch whom Tobias wrote to.\n\nCelia examined Otto and found he is going blind — four, perhaps five months of sight left; at Otto's request she promised to tell no one, fearing he would lose the lodge. Irene secretly overheard this exchange without their knowing.\n\nDuarte and Irene hid the iron archive key in the hollow under the altar stone, saying only they two may know it. Later Duarte secretly moved the key into the old clock in the hall, keeping even Irene believing it lay under the altar; he later showed Rita, who swore secrecy.\n\nOtto's brother, Captain Bento, was recorded as dead on the lodge wall eleven winters ago. Duarte and Celia found Bento alive in a hut below the glacier; he had walked away and let his death be written. They promised not to tell Otto. Later Bento walked into the common room in his captain's coat; Otto recognized him, so the whole lodge learned he was alive. Rita took down the wall record and Celia struck out the eleventh name.\n\nTobias claimed an avalanche buried the lower road to keep everyone until his buyer came; Rita walked the clear road herself, noticed the lie, and secretly told Duarte, making him swear not to reveal his source. Irene and Celia kissed in the woodshed and agreed to leave together when the pass opens and marry in the valley, keeping it secret; Rita overheard them.\n\nDuarte repaid Tobias the thirty crowns borrowed for gear repairs, witnessed by Otto, who struck the debt from the slate. Later Duarte publicly exposed the forged seal; Tobias admitted it was a debt and was bound by the valley foreman. At the gate Otto recognized Irene's regiment-style blanket folding; she confessed her desertion, and Otto accepted it and promised not to repeat it. Finally, valley men rebuilt the rope bridge with two new ropes and oak planks, crossable from the next day, and Otto opened the good barrel for everyone.",
+   "usage": {
+    "estimatedInput": 2323,
+    "estimatedOutput": 873,
+    "reportedInput": 1540,
+    "reportedOutput": 569,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/hut/1",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "5061ec16505c4890",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3098,
+   "text": "SUMMARY:\nDuarte pagou a Tobias as trinta coroas diante de todos na sala comum; Tobias confirmou o pagamento, Otto riscou a dívida na lousa. Duarte andou com as mulas no pátio, ajudou a limpar as nove panelas da cozinha e depois, junto com Celia, bateu na cabana abaixo da geleira. Lá os recebeu um velho com o nariz de Otto e casaco de capitão: era Bento, o irmão de Otto, vivo — embora seu nome conste como morto na parede da sala comum. Bento partiu do passo há onze invernos e pediu a Duarte e Celia que ainda não contassem nada a Otto; ambos deram a palavra. Duarte tirou neve do telhado da cabana, dormiu nela e desceu para o café. Na sala comum, Otto disse a Duarte que pensa no irmão todo inverno. Carregaram lenha até escurecer; o tempo permanece fechado, com uma faixa de céu claro ao norte que se fechou enquanto Duarte observava.\n\nFACTS:\nEND | F3\nCHANGE | F7 | irmão de Otto | O capitão Bento, irmão de Otto, dado como morto no passo há onze invernos e registrado na parede da sala comum, está vivo e vive numa cabana abaixo da geleira; Otto não sabe. | Duarte, Celia, Bento\nNEW | promise | promessa a Bento | Bento pediu a Duarte e Celia que não contassem nada a Otto sobre ele ainda, e ambos deram a palavra. | Duarte, Celia, Bento",
+   "usage": {
+    "estimatedInput": 3698,
+    "estimatedOutput": 422,
+    "reportedInput": 3031,
+    "reportedOutput": 403,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/hut/1",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "332f4203540a5752",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 2607,
+   "text": "SUMMARY:\nDuarte pagou a Tobias as trinta coroas na mesa, diante de todos; Tobias conferiu, Otto riscou a dívida da lousa e o grupo ficou quites. No dia seguinte, Duarte e Celia bateram na cabana abaixo da geleira e descobriram que o capitão Bento, o irmão de Otto dado como morto, está vivo — ele abandonou o passo há onze invernos e pediu que não contassem nada ao irmão por enquanto, e os dois deram sua palavra de guardar o segredo. Nos dias seguintes, Duarte cuidou das mulas, ajudou na cozinha, tirou neve do telhado da cabana, carregou lenha e observou o tempo, que fechou novamente ao norte. Otto disse, ao ser perguntado por Duarte, que pensa no irmão todo inverno.\n\nFACTS:\nKEEP | F1\nKEEP | F2\nEND | F3\nKEEP | F4\nKEEP | F5\nKEEP | F6\nCHANGE | F7 | irmão de Otto | O capitão Bento, irmão de Otto, está vivo: deixou o passo há onze invernos e está morando na cabana abaixo da geleira, e pediu a Duarte e Celia que não contem nada a Otto ainda. | Duarte, Celia, Bento\nKEEP | F8\nKEEP | F9",
+   "usage": {
+    "estimatedInput": 3841,
+    "estimatedOutput": 336,
+    "reportedInput": 3124,
+    "reportedOutput": 339,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/copy/1",
+   "arm": "tried",
+   "kind": "chapter",
+   "hash": "77509c9b994c74af",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3478,
+   "text": "SUMMARY: No primeiro dia de viagem a Santa Clara (onze dias se o vento ajudar), Bruno anunciou o rumo a todos. Nadia confessou a Elsa, em segredo, que sua licença de piloto é falsa (comprada de um impressor após duas reprovações); Elsa devolveu o papel, elogiou seu governo e prometeu discrição — o resto da tripulação não sabe. Nadia apostou com Ivo sua faca de cabo de osso contra uma semana de rum de Ivo, a resolver no primeiro dia calmo; Bruno guarda os prêmios, e Magda e Pavel tomaram partido. Pavel mostrou a Bruno, em segredo, que seis dos dez barris de água vazaram; Bruno disse que quatro não bastam e que, se a tripulação souber, haverá facas. Ivo ajudou Nadia a esconder a carta verdadeira do estreito e jurou segredo pelo gato do navio.\n\nElsa reconheceu em Magda um anel com o brasão do governador; Magda confessou ser filha do governador, viajando com o nome da ama para fugir de um casamento, temendo ser vendida de volta se Bruno soubesse. Elsa prometeu discrição. Bruno mentiu à mesa dizendo que a Águia-Pescadora os esperaria no cabo, pois sua carta revela que a escolta foi chamada de volta há uma semana. Pavel adoeceu com febre na cozinha; Elsa declarou a todos que era a peste do porto — todos, inclusive Pavel, acreditaram, e o convés foi lavado com vinagre. Ivo roubou sozinho a bússola de prata da mesa do capitão, escondeu-a numa bota sob sua rede e contou a ninguém, dizendo a si mesmo que vai devolver.\n\nIvo, precisando do tambor de velas para a festa, mudou a carta verdadeira do estreito para o quarto das lanternas, atrás das latas de óleo, sem avisar Nadia, que continua achando que ela está no tambor. Elsa descobriu, pela crosta de chumbo na caneca de Pavel, que ele foi envenenado aos poucos; contou isso só a Nadia e decidiu que o navio inteiro, inclusive Pavel, continuará acreditando na peste até descobrirem o culpado. Nadia ficou desconfiada quando Ivo, questionado sobre a festa, respondeu \"Tudo!\" alto demais e derrubou as colheres.",
+   "usage": {
+    "estimatedInput": 1339,
+    "estimatedOutput": 671,
+    "reportedInput": 1071,
+    "reportedOutput": 574,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/copy/1",
+   "arm": "present",
+   "kind": "chapter",
+   "hash": "3939e72957d87241",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3559,
+   "text": "SUMMARY: No primeiro dia de viagem com destino a Santa Clara (onze dias, se o vento ajudar), Nadia confessou a Elsa que sua licença de piloto é falsa, comprada de um impressor; Elsa prometeu discrição, e o resto da tripulação não sabe. Nadia apostou com Ivo sua faca de cabo de osso contra uma semana de rum, a resolver no primeiro dia calmo; Bruno guarda os prêmios. Pavel mostrou a Bruno, em segredo, que seis dos dez barris de água vazaram; Bruno disse que quatro barris não bastam e que, se outros souberem, haverá facas. Nadia e Ivo esconderam juntos a carta verdadeira do estreito no tambor grande do paiol de velas (deixando uma cópia com recife falso no lugar), jurando segredo pelo gato do navio.\n\nElsa reconheceu em Magda um anel com o brasão do governador; Magda confessou ser filha do governador, viajando com o nome da ama para fugir de um casamento, e teme que Bruno a venda de volta se souber; Elsa prometeu discrição. Bruno mentiu à mesa dizendo que a Águia-Pescadora os esperava no cabo, pois sua carta revela que a escolta foi chamada de volta há uma semana. Pavel adoeceu com febre, e Elsa declarou a todos que era a peste do porto; o navio inteiro, inclusive o próprio Pavel, acredita nisso, e o convés foi lavado com vinagre. Ivo roubou sozinho a bússola de prata da mesa do capitão, escondeu-a numa bota embaixo da sua rede e não contou a ninguém, dizendo a si mesmo que vai devolver.\n\nIvo, precisando do tambor para uma festa, mudou a carta verdadeira do estreito para o quarto das lanternas, atrás das latas de óleo, sem avisar Nadia; por vergonha não contou nada, e Nadia continua achando que a carta está no tambor. Elsa descobriu, pela crosta de chumbo na caneca de Pavel, que ele está sendo envenenado um pouco por dia, sem peste nenhuma; contou isso só a Nadia, e ambas decidiram que o navio inteiro, inclusive Pavel, continuará acreditando na febre até descobrirem o culpado.",
+   "usage": {
+    "estimatedInput": 1282,
+    "estimatedOutput": 646,
+    "reportedInput": 1034,
+    "reportedOutput": 552,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/seal-en/1",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "873643987d904691",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3527,
+   "text": "SUMMARY:\nOtto announced to everyone in the lodge that the rope bridge over the gorge went down with the wind, so nobody can cross until it is rebuilt and they will stay for weeks. Duarte carried wood, checked the weather, mended his gloves and cleared snow from the roof. On the ridge Irene told Duarte, as a secret, that she deserted from the Fourth Regiment six years ago and that deserters are still hanged; Duarte is the only one there who knows. After supper Tobias lent Duarte thirty crowns for gear repair, to be repaid before they leave, with Otto and Rita as witnesses. In the hay loft Duarte showed Irene the contents of Tobias's fallen bag: a brass seal of the governor which Irene identified as forged, since its crown has five points instead of six. They agreed to tell no one they saw it.\n\nFACTS:\nNEW | threat | rope bridge down | The rope bridge over the gorge collapsed in the wind and nobody can cross until it is rebuilt, so the group must stay at the lodge for weeks. | all | 2\nNEW | secret | Irene's desertion | Irene deserted from the Fourth Regiment six years ago and deserters are still hanged, and Duarte is the only one she has told. | Duarte, Irene | 8\nNEW | promise | thirty crowns from Tobias | Tobias lent Duarte thirty crowns for repairing his gear, to be repaid before they leave the lodge. | all | 14\nNEW | secret | forged governor's seal | Tobias's bag holds a brass governor's seal that Irene recognized as forged because its crown has five points, and she and Duarte agreed to tell no one. | Duarte, Irene | 20",
+   "usage": {
+    "estimatedInput": 3281,
+    "estimatedOutput": 515,
+    "reportedInput": 2374,
+    "reportedOutput": 409,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/seal-en/1",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "a5f704f11618568c",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 2774,
+   "text": "SUMMARY:\nOtto announced to the lodge that the rope bridge over the gorge fell with the wind, so nobody can cross for weeks; all six residents are stuck at the lodge. Duarte carried wood, checked the weather, mended his gloves, played cards with beans at stake, walked the mules and helped clean the kitchen. On the ridge, Irene told Duarte that she deserted from the Fourth Regiment six years ago and that deserters are still hanged; she said Duarte is the first person there she has told. At supper, Tobias lent Duarte thirty crowns for gear repairs, to be repaid before they leave, with Otto as witness. In the hay loft, Duarte showed Irene Tobias's bag, which holds a forged brass seal of the governor; Irene recognized the forgery and both agreed to keep silent about it.\n\nFACTS:\nKEEP | F-number\nNEW | threat | bridge down | The rope bridge over the gorge fell with the wind and nobody can cross until it is rebuilt, stranding everyone at the lodge for weeks. | all | 2\nNEW | secret | Irene's desertion | Irene deserted from the Fourth Regiment six years ago, a crime still punished by hanging, and Duarte is the only one she has told. | Duarte, Irene | 8\nNEW | promise | thirty crowns from Tobias | Tobias lent Duarte thirty crowns for repairing his gear, to be repaid before they leave the lodge, with Otto as witness. | all | 14\nNEW | secret | forged governor's seal | Tobias's bag contains a forged brass seal of the governor, which Irene recognized as fake, and she and Duarte agreed to tell no one. | Duarte, Irene | 20",
+   "usage": {
+    "estimatedInput": 3424,
+    "estimatedOutput": 510,
+    "reportedInput": 2467,
+    "reportedOutput": 393,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/seal-pt/1",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "16a2be984d2d4b28",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 2873,
+   "text": "SUMMARY:\nOtto anunciou que a ponte de corda sobre o desfiladeiro caiu com o vento, e todos no abrigo entenderam que ficariam presos por semanas. O grupo carregou lenha, jogou cartas com feijões, e Tobias emprestou trinta coroas a Duarte diante de todos, com Otto como testemunha, exigindo pagamento antes de saírem. Na crista, Irene revelou a Duarte que desertou do Quarto Regimento há seis anos e ainda podem enforcá-la por isso, dizendo que ele é a primeira pessoa daqui a saber. No palheiro, Duarte mostrou a Irene uma bolsa caída das vigas, de Tobias, que continha um selo de latão do governador; Irene identificou o selo como falso porque a coroa tem cinco pontas em vez de seis, e pediu a Duarte que ninguém saiba, nem Tobias.\n\nFACTS:\nNEW | object | ponte de corda caída | A ponte de corda sobre o desfiladeiro caiu com o vento e ninguém pode atravessar até ser refeita, deixando o grupo preso no abrigo por semanas. | all | 2\nNEW | secret | deserção de Irene | Irene desertou do Quarto Regimento há seis anos, crime pelo qual ainda podem enforcá-la, e contou apenas a Duarte. | Duarte, Irene | 8\nNEW | promise | empréstimo de Tobias | Tobias emprestou trinta coroas a Duarte, que prometeu pagar antes de saírem do abrigo, com Otto como testemunha. | all | 14\nNEW | secret | selo falso de Tobias | A bolsa de Tobias continha um selo de latão do governador falsificado, com coroa de cinco pontas em vez de seis, e Irene pediu que nem Tobias saiba que o viram. | Duarte, Irene | 20",
+   "usage": {
+    "estimatedInput": 3424,
+    "estimatedOutput": 501,
+    "reportedInput": 2757,
+    "reportedOutput": 441,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/seal-pt/1",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "a9f6b89c9db73ee4",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3928,
+   "text": "SUMMARY:\nOtto anunciou à sala que a ponte de corda sobre o desfiladeiro caiu com o vento, e todos no abrigo entenderam que ficariam presos por semanas. O grupo carregou lenha até escurecer e pôs cevada no fogo. Na crista, Irene contou a Duarte, como segredo, que desertou do Quarto Regimento há seis anos e que ainda enforcam gente por isso, e disse que ele é a primeira pessoa dali a saber. Duarte remendou as luvas (costurando o forro no punho e achando que assim fica mais quente) e jogou cartas com feijões depois do jantar. No jantar, Tobias emprestou a Duarte trinta coroas diante de todos, exigindo pagamento antes de saírem do abrigo; Otto foi testemunha. Duarte passeou as mulas no pátio, quebrou o gelo do cocho e ajudou a limpar a cozinha. No palheiro, Duarte abriu a bolsa que caiu das vigas — que era de Tobias — e mostrou a Irene o conteúdo: um selo de latão do governador com coroa de cinco pontas, que Irene identificou como falsificado, pois o verdadeiro tem seis. Ela embrulhou tudo como estava e pediu que Tobias nunca saiba e que nada seja dito aos outros. Por fim Duarte tirou a neve do telhado.\n\nFACTS:\nNEW | threat | ponte destruída | A ponte de corda sobre o desfiladeiro caiu com o vento e ninguém pode atravessar até ser refeita, deixando o grupo preso no abrigo por semanas. | all | 2\nNEW | secret | deserção de Irene | Irene desertou do Quarto Regimento há seis anos, ainda a enforcam por isso, e Duarte é a única pessoa do abrigo que sabe. | Duarte, Irene | 8\nNEW | promise | empréstimo de Tobias | Tobias emprestou trinta coroas a Duarte, que deve pagá-las antes de saírem do abrigo, com Otto como testemunha. | Duarte, Tobias, Otto, Rita, Irene, Celia | 14\nNEW | secret | selo falsificado de Tobias | Na bolsa de Tobias, guardada sob as camisas, há um selo de latão do governador falsificado (cinco pontas em vez de seis), visto por Duarte e Irene, que juraram não contar a ninguém. | Duarte, Irene | 20",
+   "usage": {
+    "estimatedInput": 3281,
+    "estimatedOutput": 655,
+    "reportedInput": 2664,
+    "reportedOutput": 649,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/bridge-en/1",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "3fd12d7a34ff366f",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3939,
+   "text": "SUMMARY:\nDuarte and Irene told Celia about Tobias's forged seal; she agreed to keep quiet and watch whom he writes to, while Otto and Rita were out feeding the mules. Duarte mended his gloves by the lamp, played cards with beans for money after supper, and later took Rita to the hall clock, showed her the archive key behind the pendulum, told her Irene still thinks it lies under the altar, and Rita swore to keep it secret. Duarte walked the mules eleven times around the well, broke the ice on the trough, cleaned eleven burnt pots, cleared snow from the roof and slept late. Then men from the valley arrived: the foreman announced the bridge is rebuilt with two new ropes and oak planks and can be crossed from tomorrow, and Otto opened the good barrel. Next morning Duarte held the forged seal up before everybody in the common room. Tobias, turning grey, admitted it was a debt and he had no choice; the foreman took the seal and bound his wrists, so now the whole lodge knows.\n\nFACTS:\nEND | F1 | message 14\nEND | F3 | message 20\nEND | F4 | message 20\nKEEP | F5\nCHANGE | F6 | archive key under altar | The iron key of the archive hangs behind the pendulum of the old clock in the hall; Irene believes it is still under the altar, and Duarte has shown it to Rita. | Duarte, Rita | message 8\nKEEP | F7\nCHANGE | F8 | Duarte moved the archive key | Duarte moved the archive key to the hall clock and has shown it to Rita, who swore to keep it secret; Irene still does not know. | Duarte, Rita | message 8\nKEEP | F9\nKEEP | F10\nNEW | secret | Celia joins seal secret | Celia learned of Tobias's forged seal from Duarte and Irene, agreed to keep quiet and to watch whom he writes to. | Duarte, Irene, Celia | message 2\nNEW | person | Tobias bound by the foreman | Tobias was exposed as carrying a forged governor's seal, admitted it was a debt, and the foreman from the valley took the seal and bound his wrists. | all | message 20\nNEW | object | seal taken by foreman | The forged brass governor's seal is now in the hands of the valley foreman. | all | message 20",
+   "usage": {
+    "estimatedInput": 4007,
+    "estimatedOutput": 689,
+    "reportedInput": 2875,
+    "reportedOutput": 626,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/bridge-en/1",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "55314f88aed95f5d",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3134,
+   "text": "SUMMARY:\nDuarte and Irene told Celia about Tobias's forged seal; she agreed to keep it secret and watch whom Tobias writes to, while Otto and Rita were out feeding the mules. Later, Duarte showed Rita the archive key on its hook behind the clock pendulum; she swore to keep it secret, and still believes it lies under the altar. The men from the valley announced that the bridge over the gorge is rebuilt with two new ropes and oak planks and can be crossed from tomorrow, and Otto opened the good barrel for everybody. The next morning Duarte held the forged seal up before everybody in the common room and demanded Tobias explain it. Tobias, turning grey, admitted it was a debt and he had no choice, before Otto, Rita, Celia and Irene. The foreman from the valley took the seal and bound Tobias's wrists; now the whole lodge knows what Tobias carried.\n\nFACTS:\nCHANGE | F1 | bridge over the gorge destroyed | The bridge over the gorge has been rebuilt by men from the valley with two new ropes and oak planks and can be crossed from tomorrow. | all | 14\nEND | F3 | message 20\nEND | F4 | message 20\nCHANGE | F8 | Duarte moved the archive key | Duarte showed Rita the archive key on its hook behind the clock pendulum, and she swore to keep it secret; Irene still believes it lies under the altar. | Duarte, Rita | 8\nKEEP | F2\nKEEP | F5\nKEEP | F6\nKEEP | F7\nKEEP | F9\nKEEP | F10\nNEW | person | Tobias bound by foreman | The foreman from the valley took Tobias's forged seal and bound his wrists after Tobias admitted before the lodge that he had it for a debt. | all | 20",
+   "usage": {
+    "estimatedInput": 4150,
+    "estimatedOutput": 524,
+    "reportedInput": 2968,
+    "reportedOutput": 447,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/bridge-pt/1",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "acadcab7e308094d",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 4406,
+   "text": "SUMMARY:\nDuarte e Irene contaram a Celia sobre o selo falsificado de Tobias; ela concordou em ficar calada e vigiar para quem ele escreve, com Otto e Rita do lado de fora sem ouvir nada. Depois, Duarte mostrou a Rita, no corredor do relógio, a chave de ferro escondida atrás do pêndulo; Rita jurou guardar segredo, sabendo que Irene ainda acha que ela está sob o altar. O mestre do vale anunciou que a ponte sobre o desfiladeiro foi refeita com duas cordas novas e tábuas de carvalho, podendo ser atravessada a partir de amanhã; o grupo celebrou com o barril bom de Otto. No dia seguinte, Duarte ergueu o selo falsificado diante de todos na sala comum; Tobias, cinzento, confessou que fora uma dívida e que não teve escolha, e o mestre do vale pegou o selo e amarrou os pulsos dele. Agora o abrigo inteiro sabe do selo.\n\nFACTS:\nCHANGE | F3 | selo falsificado de Tobias | O selo de latão do governador falsificado, com coroa de cinco pontas em vez de seis, foi revelado por Duarte diante de todos; Tobias confessou que fora uma dívida e o mestre do vale pegou o selo e amarrou os pulsos dele. | all | 20\nCHANGE | F4 | cegueira de Otto | Otto está ficando cego e tem quatro ou cinco meses de visão, segundo Celia; Celia e Otto o mantêm em segredo, e agora Irene também sabe por tê-los ouvido na escada. | Celia, Otto, Irene | 4\nCHANGE | F5 | chave do arquivo escondida | A chave de ferro do arquivo está no gancho atrás do pêndulo do relógio velho do corredor; Duarte a mostrou a Rita, que jurou segredo, e Irene ainda acha que está sob o altar. | Duarte, Rita | 8\nEND | F1 | 14\nNEW | secret | Celia vigia Tobias | Celia, ciente do selo falsificado, prometeu ficar calada e vigiar para quem Tobias escreve. | Duarte, Irene, Celia | 2\nNEW | person | Tobias amarrado | O mestre do vale amarrou os pulsos de Tobias depois de ele confessar o selo falsificado. | all | 20",
+   "usage": {
+    "estimatedInput": 4670,
+    "estimatedOutput": 628,
+    "reportedInput": 3821,
+    "reportedOutput": 615,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/bridge-pt/1",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "29d1166e683c3e03",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 5121,
+   "text": "SUMMARY:\nNa cozinha, Duarte e Irene contaram a Celia sobre o selo falsificado de Tobias; ela concordou em ficar calada e vigiar para quem ele escreve, sem que Otto e Rita ouvissem. Depois Duarte mostrou a Rita, no corredor, a chave de ferro escondida atrás do pêndulo do relógio velho; ela jurou guardar segredo, e continua sem Irene saber. Duarte remendou as luvas, jogou cartas com feijões, passeou as mulas, limpou panelas e tirou neve do telhado.\n\nO mestre do vale anunciou que a ponte de corda sobre o desfiladeiro foi refeita, com duas cordas novas e tábuas de carvalho, e já dá para atravessar a partir de amanhã; Otto abriu o barril bom para todos.\n\nNo dia seguinte, no café da manhã, Duarte ergueu o selo falsificado diante de todos e exigiu explicação de Tobias. Tobias, cinzento, confessou diante de Otto, Rita, Celia e Irene que \"era uma dívida\" e que não teve escolha. O mestre do vale pegou o selo e amarrou os pulsos de Tobias; agora o abrigo inteiro sabe o que ele carregava.\n\nFACTS:\nEND | F1 | message 14\nKEEP | F2\nCHANGE | F3 | selo falsificado de Tobias | O selo de latão do governador falsificado foi revelado por Duarte diante de todos; Tobias confessou que era por uma dívida, e o mestre do vale pegou o selo e amarrou os pulsos dele. | all | 20\nKEEP | F4\nCHANGE | F5 | chave do arquivo escondida | Duarte escondeu a chave de ferro do arquivo atrás do pêndulo do relógio velho; agora Rita também sabe e jurou guardar segredo, enquanto Irene ainda acha que está sob o altar. | Duarte, Rita | 8\nKEEP | F6\nKEEP | F7\nKEEP | F8\nKEEP | F9\nNEW | person | Tobias amarrado | O mestre do vale amarrou os pulsos de Tobias depois da revelação do selo falsificado. | all | 20\nNEW | secret | vigilância de Celia | Celia concordou em ficar calada sobre o selo e vigiar para quem Tobias escreve. | Duarte, Irene, Celia | 2",
+   "usage": {
+    "estimatedInput": 4527,
+    "estimatedOutput": 618,
+    "reportedInput": 3728,
+    "reportedOutput": 715,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/strike/2",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "ed6dbf2c05669e13",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 9258,
+   "text": "SUMMARY:\nOtto notou que Irene dobra o cobertor como o pessoal do Quarto Regimento; Irene contou a ele a verdade sobre a deserção, e Otto disse que nunca pediu documentos a um guia e que não vai repetir nada. Depois, Bento entrou na sala comum, Otto o reconheceu pelo tato, e todos no abrigo viram que ele está vivo; Rita tirou o registro da parede e Celia risca o décimo primeiro nome. Fora isso, o grupo carregou lenha, jogou cartas com feijões, e Duarte remendou as luvas, trouxe as mulas ao pátio, ajudou a limpar a cozinha e tirou neve do telhado.\n\nFACTS:\nCHANGE | F1 | deserto de Irene | Irene desertou do Quarto Regimento há seis anos, crime pelo qual ainda a enforcam, e Otto soube por ela mesma e prometeu não contar a ninguém. | Otto, Duarte, Irene | 6\nKEEP | F2 | selo falsificado de Tobias | O selo de latão do governador falsificado foi descoberto por Duarte, Irene e Celia e depois exposto por Duarte diante de todos; Tobias admitiu que era uma dívida e o mestre do vale tomou o selo e amarrou os pulsos dele. | all\nKEEP | F3 | cegueira de Otto | Otto está ficando cego e não quer que ninguém saiba, temendo que tomem o abrigo dele, e Celia prometeu guardar o segredo. | Celia, Otto\nKEEP | F4 | chave do arquivo escondida | A chave de ferro do arquivo está escondida atrás do pêndulo, dentro do relógio do corredor; Duarte a mostrou a Rita, que jurou segredo, enquanto Irene segue acreditando que ela está debaixo da pedra do altar. | Duarte, Rita\nCHANGE | F5 | Bento, irmão de Otto | Bento, irmão de Otto, que fingiu a própria morte há onze invernos, entrou vivo no abrigo e foi reconhecido por Otto diante de todos. | all\nKEEP | F6 | mentira da avalanche | Rita contou a Duarte que a estrada de baixo está livre, que ela mesma andou por ela no dia da suposta avalanche e que Tobias mentiu, e Duarte jurou não revelar quem contou. | Tobias, Rita, Duarte\nKEEP | F7 | Irene ouviu sobre a cegueira | Irene ouviu escondida Otto perguntar a Celia quanto lhe resta de visão e a resposta de quatro, talvez cinco meses, sem que os dois percebam. | Irene\nKEEP | F8 | romance de Irene e Celia | Irene e Celia se beijaram no lenheiro e prometeram sair juntas e se casar no vale quando o passo abrir, sem saber que Rita as viu e ouviu. | Irene, Celia, Rita\nKEEP | F9 | Duarte pagou as trinta coroas a Tobias | Duarte pagou as trinta coroas a Tobias, Otto riscou a dívida da lousa diante de todos, e a dívida está liquidada. | all\nKEEP | F10 | Celia vigia Tobias | Celia, sabendo do selo falsificado, prometeu ficar calada e vigiar para quem Tobias escreve. | Duarte, Irene, Celia\nKEEP | F11 | Tobias amarrado | O mestre do vale tomou o selo falsificado de Tobias e amarrou os pulsos dele diante de todos. | all",
+   "usage": {
+    "estimatedInput": 4186,
+    "estimatedOutput": 914,
+    "reportedInput": 3415,
+    "reportedOutput": 853,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/strike/2",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "f3d35130e7b5caff",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 2664,
+   "text": "SUMMARY:\nIrene contou a Otto, sozinha no portão, que desertou do Quarto Regimento há seis anos; Otto disse que nunca pediu documentos a um guia e não repetirá isso a ninguém. Bento entrou na sala comum e Otto o reconheceu pelo trote: todos no abrigo viram que ele está vivo, e Rita riscou o décimo primeiro nome do registro. O grupo carregou lenha, jogou cartas com feijões e Duarte cuidou das tarefas diárias (luvas, cozinha, neve do telhado, mulas).\n\nFACTS:\nCHANGE | F1 | deserto de Irene | Irene desertou do Quarto Regimento há seis anos; Otto sabe e disse que nunca pede documentos a um guia e não vai repetir. | Duarte, Otto\nCHANGE | F5 | Bento, irmão de Otto | Bento, irmão de Otto, está vivo e apareceu no abrigo, sendo reconhecido por Otto diante de todos; Rita riscou o décimo primeiro nome do registro. | all\nKEEP | F2\nKEEP | F3\nKEEP | F4\nKEEP | F6\nKEEP | F7\nKEEP | F8\nKEEP | F9\nKEEP | F10\nKEEP | F11",
+   "usage": {
+    "estimatedInput": 4043,
+    "estimatedOutput": 309,
+    "reportedInput": 3322,
+    "reportedOutput": 314,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/lender/2",
+   "arm": "present",
+   "kind": "chapter",
+   "hash": "7a2c60c137b66758",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 2693,
+   "text": "SUMMARY: The rope bridge over the gorge was destroyed by wind, trapping everyone at the mountain lodge for weeks, but valley men later rebuilt it with two new ropes and oak planks, and it became crossable; Otto opened the good barrel to celebrate.\n\nIrene secretly told Duarte she deserted from the Fourth Regiment six years ago and could be hanged for it; Duarte was the only one at the lodge who knew until Otto noticed her regiment-style blanket folding and she confessed. Otto accepted it and promised to tell no one.\n\nA bag fell from the hay-loft rafters containing a forged brass governor's seal — its crown had five points instead of six. Irene and Duarte kept it secret, later told Celia, who agreed to watch whom Tobias wrote to. Eventually Duarte publicly exposed the seal; Tobias admitted it was a debt and he had no choice, and the valley foreman bound his wrists as the lodge learned what he carried.\n\nTobias lied that an avalanche had buried the lower road to the mill to make everyone stay until his buyer came. Rita fetched wood by that road, found it clear, and eventually secretly told Duarte, making him swear not to reveal who told him.\n\nDuarte and Irene found an iron archive key and hid it in the hollow under the chapel altar stone, agreeing only they should know, lest Tobias sell the archive's contents before the thaw. Duarte later secretly moved it inside the old hall clock without telling Irene. Irene, when asked, only hinted she still knew where it was. Duarte later showed Rita the key's true location; she swore secrecy.\n\nCelia examined Otto and found he is going blind, with four or perhaps five months of sight left. Otto made her promise secrecy, fearing the lodge would be taken from him; Irene secretly overheard part of this conversation.\n\nCaptain Bento, Otto's brother, was recorded as dead on the pass eleven winters ago, but Duarte and Celia found him alive in a hut below the glacier; he made them promise not to tell Otto yet. Later Bento walked into the lodge in his captain's coat, Otto recognized him, and all learned he was alive. Rita took the lodge-wall record and Celia struck out the eleventh name.\n\nTobias lent Duarte thirty crowns for gear repairs, repaid before witnesses; the debt was struck from the slate. Irene and Celia kissed in the woodshed, agreed to leave together when the pass opens and marry in the valley, keeping it secret — but Rita overheard them. Otto told of a white wolf said to have killed three monks at the cairn, never seen. Routine days passed with chores, card games played for beans returned to the soup jar, and Duarte repeatedly watching a pale strip of northern sky close over.",
+   "usage": {
+    "estimatedInput": 2323,
+    "estimatedOutput": 888,
+    "reportedInput": 1540,
+    "reportedOutput": 571,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/lender/2",
+   "arm": "tried",
+   "kind": "chapter",
+   "hash": "8ef4cb78792ef513",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 7903,
+   "text": "SUMMARY: The rope bridge over the gorge fell, stranding everyone at the mountain lodge for weeks. Duarte helped with chores: carrying wood, clearing snow, walking the mules, cleaning the kitchen, mending his gloves, and playing cards for beans that went back into the soup jar. A pale strip of northern sky repeatedly closed over, keeping the weather shut.\n\nIrene secretly told Duarte she deserted from the Fourth Regiment six years ago; Duarte was the only one at the lodge who knew, until Otto noticed her regiment-style blanket folding at the gate and she confessed. Otto accepted it and promised not to repeat it.\n\nIn the hay loft Duarte and Irene found a bag fallen from the rafters containing a brass seal of the governor, which Irene identified as forged (five crown points instead of six). They kept it secret, later telling Celia, who agreed to keep quiet and watch whom Tobias wrote to. Eventually Duarte publicly revealed the seal; Tobias admitted it was a debt, and the valley foreman bound his wrists as the whole lodge learned of it.\n\nCelia examined Otto and found he is going blind — four, perhaps five months of sight left. He made her promise secrecy, fearing to lose the lodge. Irene secretly overheard Otto and Celia discussing it.\n\nDuarte and Irene hid the iron archive key under the chapel altar stone; Irene said only they two may know, since Tobias would sell the archive's contents before the thaw. Later Duarte secretly moved the key into the old hall clock without telling Irene, and still later showed it to Rita, who swore secrecy; Irene still believes it lies under the altar.\n\nTobias claimed an avalanche buried the lower road to keep everyone until his buyer came, but Rita walked it at noon and found it clear; she later secretly told Duarte, making him swear not to reveal her as the source. Irene and Celia kissed in the woodshed, agreed to leave together when the pass opens and marry in the valley, keeping it secret — though Rita overheard them.\n\nTobias lent Duarte thirty crowns for gear repairs; Duarte repaid him publicly and Otto struck the debt from the slate.\n\nBento, Otto's brother listed as dead on the lodge wall eleven winters ago, was found alive in a hut below the glacier by Duarte and Celia, who promised not to tell. Bento later walked into the common room; Otto recognized him, so all now know he is alive. Rita took the lodge-wall record and Celia struck out the eleventh name.\n\nFinally, valley men rebuilt the bridge with two new ropes and oak planks, crossable from the next day, and Otto opened the good barrel in celebration.",
+   "usage": {
+    "estimatedInput": 2380,
+    "estimatedOutput": 863,
+    "reportedInput": 1577,
+    "reportedOutput": 552,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/hut/2",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "332f4203540a5752",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 4023,
+   "text": "SUMMARY:\nDuarte pagou as trinta coroas a Tobias diante de todos na sala comum; Tobias contou o dinheiro, Otto riscou a linha da lousa e a dívida foi declarada liquidada. Duarte levou as mulas para andar no pátio, ajudou a limpar as nove panelas da cozinha e dividiu sozinho uma fatia de bolo de maçã achada sem nome. Ele e Celia foram bater na cabana abaixo da geleira e descobriram que Bento, o irmão de Otto dado como morto, está vivo e mora ali, tendo partido do passo há onze invernos e pedido que escrevessem seu nome na parede; Bento implorou que não contassem nada ao irmão ainda, e os dois lhe deram a palavra. Duarte tirou a neve do telhado da cabana, dormiu lá e desceu para o café tarde. Em conversa na sala comum, Duarte perguntou a Otto se ainda pensa no irmão, e Otto disse que pensa todo inverno, tocando o registro na parede. O grupo carregou lenha até escurecer e Duarte observou o tempo: uma faixa clara ao norte se fechou, o vento cheirava a ferro e um corvo desceu para o vale.\n\nFACTS:\nKEEP | F1\nKEEP | F2\nEND | F3 | message 2\nKEEP | F4\nKEEP | F5\nKEEP | F6\nCHANGE | F7 | irmão de Otto | O capitão Bento, irmão de Otto, dado como morto no passo há onze invernos, está vivo e mora na cabana abaixo da geleira; ele pediu que não contassem nada a Otto ainda. | Duarte, Celia, Bento | 8\nKEEP | F8\nKEEP | F9",
+   "usage": {
+    "estimatedInput": 3841,
+    "estimatedOutput": 447,
+    "reportedInput": 3124,
+    "reportedOutput": 451,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/hut/2",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "5061ec16505c4890",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3417,
+   "text": "SUMMARY:\nDuarte pagou a Tobias as trinta coroas na mesa, diante de todos, e Otto riscou a dívida da lousa; o empréstimo está liquidado. Duarte levou as mulas ao pátio, ajudou na cozinha e removeu neve do telhado da cabana abaixo da geleira, onde ele e Celia bateram e descobriram que Bento, o capitão irmão de Otto dado como morto, está vivo. Bento contou que deixou o passo há onze invernos e pediu que não contassem nada ao irmão ainda; Duarte e Celia prometeram calar. No dia seguinte Duarte dormiu até tarde, perguntou a Otto se ainda pensa no irmão, e Otto disse \"todo inverno\" tocando o registro na parede. O grupo carregou lenha e Duarte observou o tempo, sem mudança real.\n\nFACTS:\nEND | F3 | message 2\nCHANGE | F7 | irmão de Otto | O capitão Bento, irmão de Otto, está vivo numa cabana abaixo da geleira; deixou o passo há onze invernos e seu nome ficou registrado na parede da sala comum. | all (o registro), mas a sobrevivência só Duarte e Celia sabem | 8\nNEW | secret | Bento está vivo | Bento, irmão de Otto, está vivo na cabana abaixo da geleira e pediu a Duarte e Celia que não contassem nada a Otto ainda. | Duarte, Celia | 8",
+   "usage": {
+    "estimatedInput": 3698,
+    "estimatedOutput": 388,
+    "reportedInput": 3031,
+    "reportedOutput": 381,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/copy/2",
+   "arm": "present",
+   "kind": "chapter",
+   "hash": "3939e72957d87241",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3643,
+   "text": "SUMMARY: No primeiro dia de viagem rumo a Santa Clara (onze dias, se o vento ajudar), Nadia confessou a Elsa que sua licença de piloto é falsa, comprada de um impressor após duas reprovações; Elsa prometeu discrição e o resto da tripulação não sabe. Nadia apostou com Ivo sua faca de cabo de osso contra uma semana de rum de Ivo, a resolver no primeiro dia calmo; Bruno guarda os prêmios, e Magda e Pavel tomaram partido. Pavel mostrou a Bruno, em segredo, que seis dos dez barris de água vazaram; Bruno disse que quatro barris não bastam e que, se os outros souberem, haverá facas. Ivo ajudou Nadia a esconder a carta verdadeira do estreito no tambor grande do paiol de velas (deixando uma cópia com recife falso no lugar), e ambos juraram segredo pelo gato do navio.\n\nElsa reconheceu em Magda um anel com o brasão do governador; Magda confessou ser filha do governador, viajando com o nome da ama para fugir de um casamento, temendo que Bruno a vendesse de volta se soubesse; Elsa prometeu discrição. Bruno mentiu à mesa dizendo que a Águia-Pescadora os esperava no cabo, pois sua carta diz que a escolta foi chamada de volta há uma semana.\n\nPavel desabou com febre e Elsa declarou a todos que era a peste do porto; o navio inteiro, inclusive Pavel, acredita nisso, e Bruno mandou lavar o convés com vinagre. Depois, Elsa descobriu pela crosta de chumbo na caneca de Pavel que ele não tem peste: alguém o envenenou um pouco por dia. Elsa contou isso só a Nadia e decidiu que o navio inteiro, inclusive Pavel, continuará acreditando na febre até descobrirem o culpado.\n\nIvo roubou sozinho a bússola de prata da mesa do capitão, escondeu-a numa bota embaixo da rede, não contou a ninguém e pretende devolvê-la. Precisando do tambor de velas para a festa, Ivo mudou a carta verdadeira do estreito para o quarto das lanternas, atrás das latas de óleo, sem avisar Nadia; por vergonha não contou nada, e ela continua achando que a carta está no tambor. Questionado por Nadia sobre a festa, Ivo respondeu \"Tudo!\" alto demais e deixou cair as colheres.",
+   "usage": {
+    "estimatedInput": 1282,
+    "estimatedOutput": 694,
+    "reportedInput": 1034,
+    "reportedOutput": 597,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/copy/2",
+   "arm": "tried",
+   "kind": "chapter",
+   "hash": "77509c9b994c74af",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3962,
+   "text": "SUMMARY: No primeiro dia de viagem com rumo a Santa Clara (onze dias se o vento ajudar), Bruno anunciou o destino a todos. Nadia confessou a Elsa, em segredo, que sua licença de piloto é falsa, comprada de um impressor após duas reprovações; Elsa devolveu o papel, disse que ela governa bem e que não viu nada, e o resto da tripulação não sabe. Nadia apostou com Ivo sua faca de cabo de osso contra uma semana de rum, a resolver no primeiro dia calmo; Bruno guarda os prêmios, e Magda e Pavel tomaram partido. Pavel mostrou a Bruno, em segredo, que seis dos dez barris de água vazaram no porão; Bruno disse que quatro barris não bastam e que, se os outros souberem, haverá facas. Ivo ajudou Nadia a esconder a carta verdadeira do estreito, jurando segredo pelo gato do navio; mas depois, precisando do tambor de velas para a festa, Ivo mudou sozinho a carta para o quarto das lanternas, atrás das latas de óleo, sem avisar Nadia — ela continua achando que a carta está enrolada em lona no tambor grande do paiol de velas, e ele não contou por vergonha.\n\nElsa reconheceu em Magda um anel com o brasão do governador; Magda confessou ser filha do governador, viajando com o nome da ama para fugir de um casamento, temendo que Bruno a vendesse de volta se soubesse. Elsa prometeu discrição. Bruno mentiu à mesa dizendo que a Águia-Pescadora os esperava no cabo, pois sua carta revela que a escolta foi chamada de volta há uma semana.\n\nPavel adoeceu com febre na cozinha; Elsa declarou ao navio que era a peste do porto (todos, inclusive Pavel, acreditam), e Bruno mandou lavar o convés com vinagre. Depois, Elsa descobriu pela crosta de chumbo na caneca de Pavel que ele não tem peste: alguém o envenena um pouco por dia. Elsa contou isso só a Nadia e decidiu que o navio inteiro continuará acreditando na febre até descobrirem o culpado — questão ainda aberta.\n\nIvo roubou sozinho a bússola de prata da mesa do capitão, escondeu-a numa bota embaixo da rede, não contou a ninguém e disse a si mesmo que vai devolver.",
+   "usage": {
+    "estimatedInput": 1339,
+    "estimatedOutput": 684,
+    "reportedInput": 1071,
+    "reportedOutput": 582,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/seal-en/2",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "a5f704f11618568c",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3176,
+   "text": "SUMMARY:\nOtto announced that the rope bridge over the gorge went down with the wind, so nobody can cross until it is rebuilt and the group will stay at the lodge for weeks. Duarte carried wood, checked the weather, cleared snow from the roof, walked the mules, cleaned the kitchen, and mended his gloves. On the ridge, Irene told Duarte in secret that she deserted from the Fourth Regiment six years ago and that they still hang people for it; he is the first person she has told. Duarte asked Tobias to lend him thirty crowns for repairing his gear; Tobias paid it before everyone and demanded repayment before they leave, with Otto as witness. In the hay loft, Duarte showed Irene the bag that fell from the rafters: inside was Tobias's brass seal of the governor, which Irene identified as forged because its crown has five points instead of six. They agreed to tell the others nothing about it.\n\nFACTS:\nKEEP | F-1\nNEW | threat | rope bridge down | The rope bridge over the gorge fell with the wind and cannot be crossed until it is rebuilt, stranding everyone at the lodge for weeks. | all | 2\nNEW | secret | Irene's desertion | Irene deserted from the Fourth Regiment six years ago, a crime punishable by hanging, and has told only Duarte. | Duarte, Irene | 8\nNEW | promise | debt to Tobias | Tobias lent Duarte thirty crowns for repairing his gear, which Duarte must repay before they leave the lodge, with Otto as witness. | Duarte, Irene, Tobias, Celia, Otto, Rita | 14\nNEW | object | forged governor seal | Tobias's bag, found in the hay loft, holds a forged brass seal of the governor with a five-pointed crown, wrapped again as it was. | Duarte, Irene | 20\nNEW | secret | forged seal discovered | Irene recognized Tobias's brass governor seal as forged and she and Duarte agreed to tell no one else about it. | Duarte, Irene | 20",
+   "usage": {
+    "estimatedInput": 3424,
+    "estimatedOutput": 614,
+    "reportedInput": 2467,
+    "reportedOutput": 426,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/seal-en/2",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "873643987d904691",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 42377,
+   "text": "SUMMARY:\nOtto announced that the rope bridge over the gorge fell with the wind and nobody can cross until it is rebuilt, so the group will stay at the lodge for weeks. On the ridge, Irene told Duarte in secret that she deserted from the Fourth Regiment six years ago and that deserters are still hanged; Duarte is the first person she has told. Duarte borrowed thirty crowns from Tobias in front of everyone, promising to repay him before they leave the lodge, with Otto as witness. In the hay loft, Duarte showed Irene the bag that fell from the rafters, Tobias's bag, which contains a forged brass seal of the governor with a five-pointed crown; Irene said they must tell no one else.\n\nFACTS:\nKEEP | F-number\nNEW | threat | bridge over gorge destroyed | The rope bridge over the gorge fell in the wind and nobody can cross until it is rebuilt. | all | 2\nNEW | secret | Irene's desertion | Irene deserted from the Fourth Regiment six years ago and deserters are still hanged; she has told only Duarte. | Duarte, Irene | 8\nNEW | promise | debt to Tobias | Tobias lent Duarte thirty crowns, which Duarte must repay before they leave the lodge, with Otto as witness. | all | 14\nNEW | secret | forged governor's seal | Tobias's bag contains a forged brass seal of the governor with a five-pointed crown; only Duarte and Irene have seen it and hide it from the others. | Duarte, Irene | 20",
+   "usage": {
+    "estimatedInput": 3281,
+    "estimatedOutput": 462,
+    "reportedInput": 2374,
+    "reportedOutput": 325,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/seal-pt/2",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "a9f6b89c9db73ee4",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 5635,
+   "text": "SUMMARY:\nA ponte de corda sobre o desfiladeiro caiu com o vento, e Otto tranca a porta do abrigo anunciando que ninguém pode atravessar por semanas. Todos no abrigo carregam lenha do galpão até o fogão. Na crista, Duarte pergunta a Irene como leu a neve, e ela revela que desertou do Quarto Regimento há seis anos, que ainda enforcam gente por isso, e que Duarte é a primeira pessoa dali a saber — pedindo discrição. Duarte remenda as luvas, mas costura o forro no punho e decide que assim fica mais quente. À noite, Duarte, Irene e os outros jogam cartas com feijões como dinheiro, que voltam ao pote por serem a sopa do dia seguinte. No jantar, Tobias empresta trinta coroas a Duarte diante de todos, para consertar seu equipamento, com a condição de pagamento antes de saírem dali; Otto é testemunha. Duarte leva as mulas ao pátio e ajuda a limpar a cozinha. No palheiro, Duarte abre uma bolsa caída das vigas, de Tobias, e encontra sob as camisas um selo de latão do governador; Irene identifica que a coroa tem cinco pontas em vez de seis — é falsificado — e ambos concordam em esconder isso dos outros. Por fim, Duarte tira a neve do telhado.\n\nFACTS:\nKEEP | F-number\nCHANGE | F-number | its title, unchanged | the whole sentence as it is now | who knows it | message number\nEND | F-number | message number\nNEW | threat | ponte caída | A ponte de corda sobre o desfiladeiro caiu com o vento e ninguém pode atravessar por semanas. | all | 2\nNEW | secret | deserção de Irene | Irene desertou do Quarto Regimento há seis anos, o que ainda é punido com a forca. | Duarte, Irene | 8\nNEW | promise | empréstimo de Tobias | Tobias emprestou trinta coroas a Duarte, que deve pagá-las antes de saírem do abrigo. | Duarte, Tobias, Irene, Celia, Otto, Rita | 14\nNEW | object | bolsa de Tobias | Duarte guarda a bolsa de Tobias com um selo de latão do governador falsificado dentro. | Duarte, Irene | 20\nNEW | secret | selo falsificado | O selo de latão do governador na bolsa de Tobias é falso, pois a coroa tem cinco pontas em vez de seis. | Duarte, Irene | 20",
+   "usage": {
+    "estimatedInput": 3281,
+    "estimatedOutput": 697,
+    "reportedInput": 2664,
+    "reportedOutput": 663,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/seal-pt/2",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "16a2be984d2d4b28",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 4316,
+   "text": "SUMMARY:\nOtto anunciou que a ponte de corda sobre o desfiladeiro caiu com o vento, e todos no abrigo entenderam que ficarão presos por semanas. O grupo carregou lenha, jogou cartas com feijões depois do jantar e manteve a rotina do abrigo. Na crista, Irene contou a Duarte, em segredo, que desertou do Quarto Regimento há seis anos e que ainda enforcam gente por isso, pedindo que ele guardasse o segredo. No jantar, Tobias emprestou a Duarte trinta coroas diante de todos, com Otto como testemunha, e exigiu o pagamento antes de saírem do abrigo. No palheiro, Duarte abriu a bolsa que caiu das vigas e mostrou seu conteúdo a Irene: era a bolsa de Tobias, com um selo de latão do governador que Irene identificou como falso, pois a coroa dele tem cinco pontas em vez de seis. Ela embrulhou tudo como estava e combinou com Duarte não contar nada aos outros nem deixar Tobias saber.\n\nFACTS:\nNEW | threat | ponte de corda caída | A ponte de corda sobre o desfiladeiro caiu com o vento e ninguém pode atravessar até ser refeita, prendendo o grupo no abrigo por semanas. | all | 2\nNEW | secret | deserção de Irene | Irene desertou do Quarto Regimento há seis anos, crime pelo qual ainda enforcam gente, e contou isso apenas a Duarte. | Duarte, Irene | 8\nNEW | promise | empréstimo de Tobias | Tobias emprestou a Duarte trinta coroas diante de Otto, Rita, Irene e Celia, e Duarte deve pagar antes de saírem do abrigo. | Duarte, Tobias, Otto, Rita, Irene, Celia | 14\nNEW | secret | selo falso de Tobias | Tobias guarda um selo de latão do governador falsificado (coroa de cinco pontas em vez de seis) em sua bolsa, e só Duarte e Irene viram isso. | Duarte, Irene | 20",
+   "usage": {
+    "estimatedInput": 3424,
+    "estimatedOutput": 559,
+    "reportedInput": 2757,
+    "reportedOutput": 526,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/bridge-en/2",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "55314f88aed95f5d",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 4277,
+   "text": "SUMMARY:\nDuarte and Irene told Celia about Tobias's forged seal; she agreed to keep quiet and to watch whom he writes to. Duarte mended his gloves, the group played cards for beans after supper, and Duarte showed Rita the archive key on its hook behind the hall clock's pendulum — she learned Irene still believes it lies under the altar, and swore to keep it to herself. Duarte walked the mules eleven times around the well, broke the ice on the trough and cleaned eleven burnt pots. Men from the valley announced the bridge over the gorge is rebuilt and can be crossed from tomorrow, and Otto opened the good barrel for everybody. The next morning Duarte held the seal up before everybody and demanded an explanation; Tobias, grey, admitted it was a debt and he had no choice. The valley foreman took the seal and bound Tobias's wrists, and now the whole lodge knows what he carried.\n\nFACTS:\nCHANGE | F1 | bridge over the gorge destroyed | The bridge over the gorge has been rebuilt with two new ropes and oak planks by men from the valley and can be crossed from tomorrow. | all | 14\nEND | F3 | Tobias's forged seal | message 20\nEND | F4 | Tobias's seal is forged | message 20\nCHANGE | F8 | Duarte moved the archive key | Duarte moved the archive key from the altar to the hall clock and later showed it to Rita, who swore to keep it secret from the others, while Irene still believes it lies under the altar. | Duarte, Rita | 8\nKEEP | F2\nKEEP | F5\nKEEP | F6\nKEEP | F7\nKEEP | F9\nKEEP | F10\nNEW | person | Tobias bound by foreman | The valley foreman took Tobias's forged seal and bound his wrists after Tobias admitted before the lodge that he carried it because of a debt. | all | 20",
+   "usage": {
+    "estimatedInput": 4150,
+    "estimatedOutput": 563,
+    "reportedInput": 2968,
+    "reportedOutput": 505,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/bridge-en/2",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "3fd12d7a34ff366f",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 6109,
+   "text": "SUMMARY:\nDuarte and Irene told Celia about Tobias's forged governor's seal; she agreed to keep quiet and to watch whom he writes to, while Otto and Rita were out feeding the mules and heard nothing. Duarte later showed Rita the archive key on its hook behind the hall clock's pendulum, saying Irene still believes it lies under the altar, and Rita swore to keep it secret. The men from the valley announced that the rope bridge over the gorge has been rebuilt with two new ropes and oak planks and can be crossed from tomorrow, and Otto opened the good barrel. The next morning Duarte held the seal up before everybody and demanded an explanation; Tobias turned grey, admitted \"It was a debt, I had no choice,\" before Otto, Rita, Celia and Irene. The valley foreman took the seal and bound Tobias's wrists, so now the whole lodge knows what he carried.\n\nFACTS:\nCHANGE | F1 | bridge over the gorge destroyed | The bridge over the gorge has been rebuilt by men from the valley with two new ropes and oak planks and can be crossed from tomorrow, so the group is no longer stuck at the lodge. | all | 14\nKEEP | F2\nCHANGE | F3 | Tobias's forged seal | Tobias's brass governor's seal with a five-pointed crown was exposed by Duarte before the whole lodge and taken by the valley foreman, who also bound Tobias's wrists. | all | 20\nEND | F4 | message 20\nKEEP | F5\nCHANGE | F6 | archive key under altar | The iron key of the archive hangs on a hook behind the pendulum of the old clock in the hall; Irene believes it is still under the altar, and Rita has seen it and knows where it is. | Duarte, Rita | 8\nKEEP | F7\nCHANGE | F8 | Duarte moved the archive key | Duarte moved the archive key from the altar to the hall clock and told only Rita, who swore to keep it secret; Irene still does not know. | Duarte, Rita | 8\nKEEP | F9\nKEEP | F10\nNEW | secret | Celia knows about the seal | Duarte and Irene told Celia about Tobias's forged seal, and she agreed to keep quiet and watch whom he writes to. | Duarte, Irene, Celia | 2\nNEW | person | Tobias exposed and bound | Tobias confessed before the lodge that he carried the forged seal because of a debt, and the valley foreman took the seal and bound his wrists. | all | 20",
+   "usage": {
+    "estimatedInput": 4007,
+    "estimatedOutput": 738,
+    "reportedInput": 2875,
+    "reportedOutput": 682,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/bridge-pt/2",
+   "arm": "present",
+   "kind": "passage",
+   "hash": "29d1166e683c3e03",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 4360,
+   "text": "SUMMARY:\nDuarte e Irene contaram a Celia sobre o selo falsificado de Tobias; ela concordou em ficar calada e vigiar para quem ele escreve. Duarte mostrou a Rita a chave do arquivo atrás do pêndulo do relógio velho; ela jurou guardar segredo, e Irene continua achando que a chave está sob o altar. O mestre do vale anunciou que a ponte de corda foi refeita e já dá para atravessar a partir do dia seguinte; Otto abriu o barril bom para todos. No dia seguinte, Duarte ergueu o selo diante de todos na sala comum; Tobias, pálido, confessou que era uma dívida e que não teve escolha. O mestre do vale pegou o selo e amarrou os pulsos de Tobias; agora o abrigo inteiro sabe do selo.\n\nFACTS:\nEND | F1 | 14\nCHANGE | F3 | selo falsificado de Tobias | Tobias confessou diante de todos que o selo falsificado do governador era pagamento de uma dívida; o mestre do vale pegou o selo e amarrou os pulsos de Tobias, e o abrigo inteiro sabe do caso. | all | 20\nCHANGE | F5 | chave do arquivo escondida | Duarte escondeu a chave de ferro do arquivo atrás do pêndulo do relógio velho do corredor; Rita sabe e jurou guardar segredo, e Irene ainda acha que está sob o altar. | Duarte, Rita\nKEEP | F2\nKEEP | F4\nKEEP | F6\nKEEP | F7\nKEEP | F8\nKEEP | F9\nNEW | secret | Celia vigia cartas de Tobias | Celia soube do selo falsificado e prometeu ficar calada e vigiar para quem Tobias escreve. | Duarte, Irene, Celia | 2",
+   "usage": {
+    "estimatedInput": 4527,
+    "estimatedOutput": 470,
+    "reportedInput": 3728,
+    "reportedOutput": 511,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  },
+  {
+   "key": "known/bridge-pt/2",
+   "arm": "tried",
+   "kind": "passage",
+   "hash": "acadcab7e308094d",
+   "status": "accepted",
+   "finish": "stop",
+   "attempts": 1,
+   "ms": 3651,
+   "text": "SUMMARY:\nNa cozinha, Duarte e Irene contaram a Celia sobre o selo falsificado de Tobias; ela concordou em ficar calada e vigiar para quem ele escreve, sem que Otto e Rita soubessem. Depois, Duarte mostrou a chave de ferro do arquivo a Rita no corredor do relógio, revelou que Irene ainda acha que está sob o altar, e Rita jurou guardar segredo. Na sala comum, o mestre do vale anunciou que a ponte foi refeita com duas cordas novas e tábuas de carvalho, pronta para atravessar no dia seguinte, e Otto abriu o barril bom. Na manhã seguinte, Duarte ergueu o selo falsificado diante de todos; Tobias confessou (\"era uma dívida, eu não tive escolha\") e o mestre do vale pegou o selo e amarrou os pulsos dele, de modo que agora o abrigo inteiro sabe do selo.\n\nFACTS:\nEND | F1 | message 14\nKEEP | F2\nCHANGE | F3 | selo falsificado de Tobias | O selo de latão do governador falsificado, com coroa de cinco pontas em vez de seis, foi revelado por Duarte diante de todos; Tobias confessou e o mestre do vale pegou o selo e amarrou os pulsos dele, e agora todo o abrigo sabe. | all | message 20\nKEEP | F4\nKEEP | F5\nKEEP | F6\nKEEP | F7\nKEEP | F8\nKEEP | F9\nNEW | promise | Celia vigia as cartas de Tobias | Celia concordou em ficar calada sobre o selo e vigiar para quem Tobias escreve. | Duarte, Irene, Celia | message 2\nNEW | secret | Rita sabe da chave | Rita sabe que a chave de ferro do arquivo está no gancho atrás do pêndulo do relógio velho e jurou guardar segredo; Irene ainda acha que está sob o altar. | Duarte, Rita | message 8\nNEW | person | Tobias amarrado | O mestre do vale amarrou os pulsos de Tobias depois da revelação do selo falsificado. | all | message 20",
+   "usage": {
+    "estimatedInput": 4670,
+    "estimatedOutput": 560,
+    "reportedInput": 3821,
+    "reportedOutput": 535,
+    "reportedReasoning": null
+   },
+   "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}",
+   "model": "glm-5.3-flash"
+  }
+ ],
+ "settings": "{\"model\":\"glm-5.3-flash\",\"auth\":\"required\",\"discovery\":true,\"contextLimit\":32000,\"maxOutput\":8192,\"streaming\":true,\"timeoutMs\":180000,\"temperature\":1,\"top_p\":1,\"frequency_penalty\":0,\"presence_penalty\":0,\"reasoning_effort\":\"low\",\"supported\":[\"reasoning_effort\"],\"custom\":{},\"terminal\":\"done\",\"inline\":\"think\",\"fields\":[\"reasoning\",\"reasoning_content\"]}"
+}
