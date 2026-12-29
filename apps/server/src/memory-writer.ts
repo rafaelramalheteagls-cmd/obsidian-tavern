@@ -1,6 +1,6 @@
 import {ensure,fallback,omittedIds,type Line,summaryTextLimit,type RangeSummary,type Revision,type State,type StoryFact,type TokenEstimator} from '@tavern/core'
 import type {AutomaticMemoryStatus,MemoryFactSearch,MemorySummaryView} from '@tavern/contracts'
-import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,coveringSummaries,factsAt,factsRequest,factSteps,hiddenSources,originalParts,joinLater,sameFacts,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,coveringSummaries,factsAt,factsRequest,factEnds,factSteps,hiddenSources,originalParts,joinLater,sameFacts,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
@@ -264,7 +264,7 @@ export class MemoryWriter{
       }
       // A fact left out of the request is not a fact the review ended.
       const updated=replayed(facts,changedFacts(visible,reviewed))
-      ensure(this.app.correctFacts(branch,record.id,{id:randomUUID(),changes:changedFacts(before,updated)})==='published','stale')
+      ensure(this.app.correctFacts(branch,record.id,{id:randomUUID(),changes:changedFacts(before,updated,factEnds(record.changes))})==='published','stale')
       return
     }
     // Before a chapter it is the summaries inside it that tell what happened until here.
@@ -277,9 +277,9 @@ export class MemoryWriter{
     const read=await this.askFacts(search.owner,connection,job,job.facts,signal)
     ensure(read.facts,'unusable-summary')
     const latest=this.app.story(branch),now=this.app.view(branch,latest),facts=joinLater(latest,story,now.history,to,[...before,...shown],read.facts),id=randomUUID()
-    ensure(this.app.addFacts(branch,{id,sources,changes:changedFacts(job.facts.all,facts)})==='published','stale')
+    ensure(this.app.addFacts(branch,{id,sources,changes:changedFacts(job.facts.all,facts,read.ended)})==='published','stale')
     if(facts.length>1)search.left--
-    await this.review(branch,search.owner,connection,id,job,read.summary,facts,signal)
+    await this.review(branch,search.owner,connection,id,job,read.summary,facts,read.ended,signal)
   }
   /** What a search would do now, or how far it is. */
   searchStatus(branch:string,owner:string):MemoryFactSearch{
@@ -504,11 +504,11 @@ export class MemoryWriter{
     return readReview(text,{known,all:facts,before,summary,last,position})
   }
   /** Looks for facts that the new summary proves wrong. Without a usable answer the list stays as it is. */
-  private async review(branch:string,owner:string,connection:Connected,saved:string,job:Job,summary:string,facts:StoryFact[],signal:AbortSignal){
+  private async review(branch:string,owner:string,connection:Connected,saved:string,job:Job,summary:string,facts:StoryFact[],ended:ReadonlyMap<string,string>|undefined,signal:AbortSignal){
     if(facts.length<2)return
     let status='saved'
     try{
-      const reviewed=await this.reviewed(branch,owner,connection,job.sources.at(-1)!,summary,job.facts!.all,facts,signal),changes=changedFacts(job.facts!.all,reviewed)
+      const reviewed=await this.reviewed(branch,owner,connection,job.sources.at(-1)!,summary,job.facts!.all,facts,signal),changes=changedFacts(job.facts!.all,reviewed,ended)
       if(changedFacts(facts,reviewed).length)status=this.app.correctFacts(branch,saved,{id:randomUUID(),changes})
     }catch(error){
       signal.throwIfAborted()
@@ -533,11 +533,11 @@ export class MemoryWriter{
       if(at<0||job.parts.some((id,index)=>ids[at+index]!==id))return
     }
     // A changed branch simply has no use for it; the next round reads the story as it is then.
-    const id=randomUUID(),facts=read?.facts&&{id:randomUUID(),changes:changedFacts(job.facts!.all,read.facts)}
+    const id=randomUUID(),facts=read?.facts&&{id:randomUUID(),changes:changedFacts(job.facts!.all,read.facts,read.ended)}
     // A saved summary that the story does not use would be asked for again without end.
     if(this.app.summarize(branch,{id,sources:job.sources,text,origin:'model'},facts)==='published'){
       ensure(current().includes(id),'unusable-summary')
-      if(facts)await this.review(branch,owner,connection,facts.id,job,text,read.facts!,signal)
+      if(facts)await this.review(branch,owner,connection,facts.id,job,text,read.facts!,read.ended,signal)
     }else{
       const pressure=this.pressures.get(branch)
       if(pressure)pressure.refused=jobKey(job)

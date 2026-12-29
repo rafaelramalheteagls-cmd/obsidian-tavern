@@ -164,9 +164,9 @@ describe.each(Object.keys(open))('story world on the %s database',platform=>{
       (row.owner?'owner ':'')+row.kind+' '+('from' in row&&row.from!==row.place?row.from+'-':'')+row.place+('people' in row?' '+row.people:''))])
     const turns=['NEW | threat | rope bridge | The rope bridge is down. | all | 2\nNEW | secret | hidden door | There is a hidden door. | Ana | 2',
       'CHANGE | F1 | rope bridge | The rope bridge is rebuilt. | all | 2\nCHANGE | F2 | hidden door | There is a hidden door. | Ana, Rui | 2',
-      'END | F1 | 2\nKEEP | F2']
+      'END | F1 | 1\nKEEP | F2']
     for(const [index,answer] of turns.entries()){await chat.say(at('Quay '+index));await chat.remember(answer)}
-    const bridge=['rope bridge','The rope bridge is rebuilt.',true,'new 2','changed 4','ended 5-6'],door=['hidden door','There is a hidden door.',false,'new 2','known 4 Rui']
+    const bridge=['rope bridge','The rope bridge is rebuilt.',true,'new 2','changed 4','ended 5'],door=['hidden door','There is a hidden door.',false,'new 2','known 4 Rui']
     expect(await lines()).toEqual([bridge,door])
     // Looking back, nothing later shows.
     expect(await lines({at:4})).toEqual([['rope bridge','The rope bridge is rebuilt.',false,'new 2','changed 4'],door])
@@ -174,8 +174,12 @@ describe.each(Object.keys(open))('story world on the %s database',platform=>{
     const {history}=await chat.view(),other=await chat.act('fork',history[3]!.id)
     expect(await lines({branch:other})).toEqual(await lines({at:4}))
     await chat.act('hide',history[3]!.id)
-    expect(await lines()).toEqual([['rope bridge','The rope bridge is down.',true,'new 2','ended 5-6']])
+    expect(await lines()).toEqual([['rope bridge','The rope bridge is down.',true,'new 2','ended 5']])
     await chat.act('unhide',history[3]!.id)
+    // The message of the end is hidden: the fact is still over, as before, but only the passage can be named.
+    await chat.act('hide',history[4]!.id)
+    expect((await lines())[0]).toEqual(['rope bridge','The rope bridge is rebuilt.',true,'new 2','changed 4','ended 5-6'])
+    await chat.act('unhide',history[4]!.id)
     const secret=chat.app.facts(chat.branch).find(row=>row.title==='hidden door')!,choose=(choice:Parameters<typeof chat.app.chooseFact>[1]['choice'])=>chat.app.chooseFact(chat.branch,{fact:secret.id,seen:secret.seen,choice})
     choose({title:'hidden door',text:'The door is behind the shelf.',knows:['Ana']})
     expect((await lines())[1]).toEqual(['hidden door','The door is behind the shelf.',false,'new 2','known 4 Rui','owner changed 4'])
