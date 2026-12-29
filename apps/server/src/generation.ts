@@ -24,6 +24,7 @@ export async function generate(app:Narrative,gateway:Gateway,owner:string,id:str
     }
     if(draft.manualMemory?.reason==='included')ensure(prepared&&draft.manualMemoryPlan?.digest===compiled.digest&&
       draft.manualMemoryPlan.payload===memoryPayload(compiled),'stale')
+    if(draft.worldPlan)ensure(prepared&&draft.worldPlan.digest===compiled.digest,'stale')
     const model='modelPlan' in compiled?compiled.modelPlan:undefined
     if(model)ensure(prepared&&draft.modelPlan?.digest===compiled.digest&&draft.configuration?.id===model.configuration&&
       gateway.capabilities.model===model.effective.settings.model&&compiled.budget.contextLimit<=gateway.capabilities.contextLimit&&

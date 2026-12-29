@@ -9,7 +9,7 @@ import {projectGuidance,projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
-type Context=ReturnType<Narrative['context']>
+type Context=ReturnType<Narrative['context']>&{world?:WorldTelling}
 /** What a prompt says about its space: the messages cost `history`, and `cut` of them were left out. */
 export function promptSpace(plan:PromptPlan){
   const ledger='ledger' in plan?plan.ledger:undefined,turns=plan.trace.filter(row=>row.id.startsWith('turn/'))
@@ -27,10 +27,19 @@ function removedMessages(plan:PromptPlan):string[]{
   const rows='ledger' in plan&&plan.ledger?plan.ledger.removed.filter(row=>row.category==='history'):plan.trace.filter(row=>row.id.startsWith('turn/')&&row.reason==='budget')
   return rows.map(row=>row.id.replace(/^turn\//,''))
 }
+/** The messages whose trackers a rule of the preset took out or rewrote. What they said has to be told again. */
+function changedMessages(history:Context['history'],plan:PromptPlan):string[]{
+  const gone=new Set(removedMessages(plan)),text=plan.messages.map(row=>row.content).join('\n')
+  return history.flatMap(row=>{
+    if(row.role!=='assistant'||row.omitted||gone.has(row.id))return []
+    const at=row.text.indexOf('<obs_'),end=row.text.lastIndexOf('</obs_')
+    return at<0||end<at||text.includes(row.text.slice(at,end))?[]:[row.id]
+  })
+}
 
 export const plan=(...input:Parameters<typeof planWithOrigin>):PromptPlan=>planWithOrigin(...input).plan
-/** The same plan, and beside it where its memory comes from. `world` may tell the state of the story; nothing in the app passes one yet. The origin is no part of the plan, so it changes neither the request nor its digest. */
-export function planWithOrigin(context:Context, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings,world?:WorldTelling):{plan:PromptPlan;origin:MemoryOrigin} {
+/** The same plan, and beside it where its memory comes from. `context.world` tells the state of the story, where the chat asks for it. The origin is no part of the plan, so it changes neither the request nor its digest. */
+export function planWithOrigin(context:Context, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings,world=context.world):{plan:PromptPlan;origin:MemoryOrigin} {
   settings=settings?.resolve?.(context)??settings
   const config=settings?.budgetConfig
   const limit=Math.min((settings?.contextLimit??contextLimit)-(settings?.output??output)-(settings?.margin??128)-(config?.reasoning??0),
@@ -38,7 +47,7 @@ export function planWithOrigin(context:Context, contextLimit=8192,output=512,est
   return orchestrate(context,{limit,estimator:settings?.estimator??estimator,leading:config?.projection.system==='leading-only',
     search:{rank:factsForReply,find:findPassages},
     build:memory=>planWith(context,contextLimit,output,estimator,settings,memory),space:promptSpace,eligible:row=>row.dispatchEligible,
-    ...(world?{world,removed:removedMessages}:{})})
+    ...(world?{world,removed:removedMessages,changed:(row:PromptPlan)=>changedMessages(context.history,row)}:{})})
 }
 
 /** Plans a prompt. The app's own trimming keeps the two latest exchanges, or only the last one when both do not fit. */

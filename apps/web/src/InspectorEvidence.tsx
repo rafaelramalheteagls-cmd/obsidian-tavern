@@ -197,6 +197,8 @@ export function History({view,t,copy,choose,show,initial,viewedDigest}:{view:Vie
         <div><dt>{t('Provider / model','Provedor / modelo')}</dt><dd>{value.context.provider} · {value.context.model||'—'}</dd></div>
         <div><dt>{t('Session configuration','Configuração da sessão')}</dt><dd><code>{value.context.configuration??'—'}</code></dd></div>
       </dl>
+      {value.told&&<details><summary>{t('State of the story that was sent','Estado da história que foi enviado')} ({value.told.length})</summary>
+        <ul>{value.told.map(row=><li key={row.text} dir="auto">{row.text}</li>)}</ul></details>}
       {value.runtimeLore&&<RuntimeReport runtime={value.runtimeLore} t={t}/>}
       {value.manualMemory&&<MemoryProvenance memory={value.manualMemory} t={t}/>}
       {value.digest&&<Fingerprint label="SHA-256" value={value.digest} t={t} copy={copy}/>}

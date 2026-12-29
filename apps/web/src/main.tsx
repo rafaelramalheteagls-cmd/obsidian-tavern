@@ -54,6 +54,7 @@ import {removeChat} from './removal.ts'
 import {LorebookChoicePanel} from './LorebookChoices.tsx'
 import {ThinkingAdvice,withLowReasoning} from './ThinkingHint.tsx'
 import {MemoryNotice,MemoryPanel,useAutomaticMemory} from './AutomaticMemory.tsx'
+import {StoryStatePanel} from './StoryState.tsx'
 import {GroupBar,GroupPanel,withoutName} from './GroupChat.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
 import './palette.css'
@@ -1772,6 +1773,10 @@ function App(){
           acknowledge={receipt=>acceptNote(view.guard.branch,receipt)} reload={()=>refresh(view.guard.branch)}/></Suspense>}
       {route==='chat'&&view.session&&detailsDrawer&&<MemoryPanel key={'memory-'+view.guard.branch} memory={automaticMemory} branch={view.guard.branch} advanced={advanced} t={tr} openMessage={showMessage}
         blocked={archived||generationLocked||viewStatus!=='ready'||!!review}/>}
+      {route==='chat'&&view.session&&detailsDrawer&&<StoryStatePanel key={'state-'+view.guard.branch} session={view.session.id} branch={view.guard.branch}
+        configuration={view.session.configuration.id} enabled={view.worldState===true} t={tr} blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate}
+        acknowledge={({configuration,enabled})=>acceptConfiguration(view.guard.branch,configuration,({worldState:_state,...current})=>enabled?{...current,worldState:true}:current)}
+        reload={()=>refresh(view.guard.branch)}/>}
       {route==='chat'&&view.session&&(detailsDrawer||memoryDirty.current||memorySaving)&&
         <Suspense fallback={null}><ManualMemory key={view.guard.branch} view={{...view,session:view.session}}
           branch={current&&(branchName(current)||t.main)||view.guard.branch} t={tr} hidden={!detailsDrawer}

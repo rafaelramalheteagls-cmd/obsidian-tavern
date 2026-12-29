@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, snapshot, type Repository, type State } from '@tavern/core'
-import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact} from '@tavern/core'
+import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact,validWorldPlan} from '@tavern/core'
 import {checkReferences,references} from './references.ts'
 import {guardedRead,openConnection,transaction} from './transaction.ts'
 import {loadStory,loadTables,readAttemptBranch,readOverview,readStory,type Texts} from './story-reads.ts'
@@ -80,6 +80,7 @@ function validate(old: State, s: State, importing=false) {
     if(!old.sessionConfigurations[id]&&config.authorNote!==undefined)ensure(validAuthorNote(config.authorNote),'invalid-author-note')
     if(!old.sessionConfigurations[id]&&config.scenario!==undefined)ensure(validChatScenario(config.scenario),'invalid-text')
     if(!old.sessionConfigurations[id]&&config.automaticMemory!==undefined)ensure(typeof config.automaticMemory==='boolean','invalid-automatic-memory')
+    if(!old.sessionConfigurations[id]&&config.worldState!==undefined)ensure(typeof config.worldState==='boolean','invalid-world-state')
     if(!old.sessionConfigurations[id]&&config.group!==undefined)ensure(config.characterRevision&&validGroup(config.group),'invalid-group')
     if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){
       const memory=config.manualMemory
@@ -171,7 +172,9 @@ function validate(old: State, s: State, importing=false) {
         /^[a-f0-9]{64}$/.test(memory.digest)&&/^[a-f0-9]{64}$/.test(memory.payload)&&
         (!a.compilation||a.compilation.planDigest===memory.digest)&&(!a.modelPlan||a.modelPlan.digest===memory.digest),'invalid-attempt-configuration')
     }
-    if(prior)ensure(prior.configuration===a.configuration&&encode(prior.lorePlan)===encode(a.lorePlan)&&encode(prior.manualMemoryPlan)===encode(a.manualMemoryPlan)&&encode(prior.compilation)===encode(a.compilation)&&
+    if(a.worldPlan!==undefined&&!prior)ensure(a.configuration&&validWorldPlan(a.worldPlan)&&a.worldPlan.lines.every(row=>row.sources.every(id=>s.revisions[id]?.story===b.story))&&
+      (!a.compilation||a.compilation.planDigest===a.worldPlan.digest)&&(!a.modelPlan||a.modelPlan.digest===a.worldPlan.digest),'invalid-attempt-configuration')
+    if(prior)ensure(encode(prior.worldPlan)===encode(a.worldPlan)&&prior.configuration===a.configuration&&encode(prior.lorePlan)===encode(a.lorePlan)&&encode(prior.manualMemoryPlan)===encode(a.manualMemoryPlan)&&encode(prior.compilation)===encode(a.compilation)&&
       encode(prior.modelPlan)===encode(a.modelPlan),'immutable-attempt-configuration')
     if (prior && ['accepted','cancelled','failed','discarded','stale','interrupted'].includes(prior.status)) {
       ensure(encode(prior) === encode(a) && encode(old.candidates[id]) === encode(s.candidates[id]), 'terminal-attempt')

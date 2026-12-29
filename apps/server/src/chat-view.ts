@@ -87,7 +87,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     state.attempts[lastAttempt]?.status==='accepted'&&missingNexusPlan(tail.text,prior)
   const ompContinue=tail&&current?.sequence?(prior&&!sameOmpShape(prior,current)?'ambiguous':
     classifyOmpContinuation(tail.text,current)):undefined
-  return {...(info?{session:{...info,...(openingSpeaker?{openingSpeaker}:{})}}:{}),
+  return {...(v.configuration?.worldState?{worldState:true as const}:{}),...(info?{session:{...info,...(openingSpeaker?{openingSpeaker}:{})}}:{}),
     ...(opening===null?{openingIssue:'message-limit' as const}:{}),
     ...(memory?{manualMemory:memory}:{}),...(group?{group}:{}),...(v.configuration?.authorNote?{authorNote:v.configuration.authorNote}:{}),...(v.configuration?.scenario!==undefined?{scenario:v.configuration.scenario}:{}),
     ...(state.sessions[v.story]?.background?{background:state.sessions[v.story]!.background!}:{}),

@@ -17,12 +17,13 @@ export type MemoryOrigin={summaries:readonly {id:string;sources:readonly string[
   facts:readonly {id:string;source:string}[]
   /** Parts of these messages. */
   passages:readonly {source:string}[]
-  /** The messages that said what is told of the world. Absent when nothing is. */
-  world?:readonly {source:string}[]}
+  /** What is told of the world, with the messages that said it. Absent when nothing is. */
+  world?:readonly ToldOfWorld[]}
+export type ToldOfWorld={readonly text:string;readonly sources:readonly string[]}
 /** What a source of the world is asked: what no message sent says any more, in at most this much room, the most useful first. */
 export type WorldNeed={sent:ReadonlySet<string>;room:number;cost:(texts:readonly string[])=>number}
-/** Each line with the message it comes from. This package does not know who keeps the world. */
-export type WorldTelling=(need:WorldNeed)=>readonly {text:string;source:string}[]
+/** Each line with the messages it comes from. This package does not know who keeps the world. */
+export type WorldTelling=(need:WorldNeed)=>readonly ToldOfWorld[]
 const noOrigin:MemoryOrigin={summaries:[],facts:[],passages:[]}
 /** What goes to the planner, and beside it the origin, which never does. */
 type Choice={memory:AutomaticMemoryInput;origin:MemoryOrigin}
@@ -39,7 +40,9 @@ export type ContextOptions<Fact,Plan>={
   eligible:(plan:Plan)=>boolean
   world?:WorldTelling
   /** Messages the plan left out for lack of space. Needed with `world`. */
-  removed?:(plan:Plan)=>readonly string[]}
+  removed?:(plan:Plan)=>readonly string[]
+  /** Messages that go out, but no longer with what they say of the world. */
+  changed?:(plan:Plan)=>readonly string[]}
 
 /** Summaries take at most this share of the prompt, so that recent messages keep most of it. */
 export const summaryShare=.25
@@ -129,7 +132,7 @@ export function orchestrate<Fact,Plan>(sources:ContextSources<Fact>,options:Cont
   const {memory,...chosen}=withMemory(sources,options)
   return options.world&&options.removed?tellWorld(sources,options,{memory,...chosen}):chosen
 }
-function tellWorld<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,leading,build,space,eligible,world,removed}:ContextOptions<Fact,Plan>,
+function tellWorld<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,leading,build,space,eligible,world,removed,changed}:ContextOptions<Fact,Plan>,
   chosen:{plan:Plan;origin:MemoryOrigin;memory:AutomaticMemoryInput|undefined}){
   const own={plan:chosen.plan,origin:chosen.origin},{input,cut}=space(chosen.plan)
   // A request that cannot go out is not helped by more text.
@@ -139,14 +142,15 @@ function tellWorld<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,lead
   const room=Math.min(limit*worldShare,worldTokens,limit*factShare-facts,cut?Infinity:limit-input-detailMargin)
   if(room<=0)return own
   const cost=(texts:readonly string[])=>estimator.message(worldStateMessage(texts)),history=uncovered(sources,[...sources.history],chosen.memory)
+  const altered=changed?.(chosen.plan)??[]
   let left=removed!(chosen.plan)
   for(let tries=0;tries<3;tries++){
-    const gone=new Set(left),lines=[...world!({sent:new Set(history.flatMap(row=>gone.has(row.id)?[]:[row.id])),room,cost})]
+    const gone=new Set([...left,...altered]),lines=[...world!({sent:new Set(history.flatMap(row=>gone.has(row.id)?[]:[row.id])),room,cost})]
     while(lines.length&&(cost(lines.map(row=>row.text))>room||worldStateMessage(lines.map(row=>row.text)).content.length>requestMessageUnits))lines.pop()
     if(!lines.length)return own
     const plan=build({...chosen.memory??{reason:'off' as const},leading,world:worldStateMessage(lines.map(row=>row.text))}),now=removed!(plan)
     if(!eligible(plan)||!cut&&now.length)return own
-    if(now.length===left.length)return {plan,origin:{...chosen.origin,world:lines.map(({source})=>({source}))}}
+    if(now.length===left.length)return {plan,origin:{...chosen.origin,world:lines}}
     // What the message that gave way said has to be asked for too.
     left=now
   }

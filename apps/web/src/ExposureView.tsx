@@ -107,7 +107,7 @@ function Source({place,view,t}:{place:number;view:View;t:Translator}){
 const certainty=(value:ExposureComponent['origin'],t:Translator)=>value==='exact'?t('exact','exata'):value==='probable'?t('probable','provável'):t('unknown','desconhecida')
 function partName(kind:ExposureComponent['kind'],t:Translator){
   return {history:t('Messages','Mensagens'),trackers:'Trackers',opening:t('First message','Primeira mensagem'),summaries:t('Summaries and chapters','Resumos e capítulos'),facts:t('List of facts','Lista de fatos'),
-    passages:t('Parts of old messages','Trechos de mensagens antigas'),'manual-memory':t('Manual memory','Memória manual'),lorebook:'Lorebooks',character:t('Character card','Ficha do personagem'),persona:'Persona',
+    passages:t('Parts of old messages','Trechos de mensagens antigas'),world:t('State of the story','Estado da história'),'manual-memory':t('Manual memory','Memória manual'),lorebook:'Lorebooks',character:t('Character card','Ficha do personagem'),persona:'Persona',
     preset:'Preset',app:t('Instructions of the app','Instruções do app'),note:t("Author's note",'Nota do autor'),guidance:t('Guidance','Orientação'),other:t('Other','Outros')}[kind]
 }
 /** 1, 2, 3, 7 → "1–3, 7". */

@@ -1,6 +1,6 @@
 # World Engine: from a view to an active engine
 
-**Status: approved by the owner on 2026-12-29.** Steps 1 and 2 are built: the rules are in [active.ts](../../packages/world-engine/src/active.ts) with [tests](../../packages/world-engine/active.test.ts), and [the engine](../../apps/server/src/world-engine.ts) follows the open chats. What a prompt would be told is still a [prototype](../../test/active-world.ts). No request was made to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
+**Status: approved by the owner on 2026-12-29.** Steps 1 to 3 are built: the rules are in [active.ts](../../packages/world-engine/src/active.ts) with [tests](../../packages/world-engine/active.test.ts), and [the engine](../../apps/server/src/world-engine.ts) follows the open chats. [What a prompt is told](../../packages/world-engine/src/telling.ts) is experimental and off, with a switch in each chat. No request was made to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
 
 It replaces the order of steps 4 to 6 of the [Phase 5 plan](PHASE_5_WORLD_STATE.md). The audit, the invariants and the storage tests there still hold.
 
@@ -74,22 +74,22 @@ type Transition={
 
 | | Examples | Applied when | Otherwise |
 | --- | --- | --- | --- |
-| **First value** | Ivo is at the pier | Always, unless the name is shared | Waits |
-| **Moves all the time** | Place, condition, activity, availability, objective, progress | Always: the newest reply counts | |
+| **First value** | Ivo is at the pier | Always, unless the name is shared or the text says it did not happen | Waits |
+| **Moves all the time** | Place, condition, activity, availability, objective, progress | The newest reply counts, unless the text says it did not happen | Waits |
 | **Numbers of a relationship** | Affinity, trust | The old number and the stated step give the new one, and the step is at most 20, the limit of the preset | Waits |
-| **Lasts** | Owner, role, rank, bond, quantity | The text of the reply names those concerned | Waits |
-| **Ends** | Paid, completed, dead, lost, 0 | The text names it | Waits |
+| **Lasts** | Owner, role, rank, bond, quantity | A sentence of the story tells that it happened | Waits |
+| **Ends** | Paid, completed, dead, lost, 0 | A sentence of the story tells it | Waits |
 | **After its end** | A paid debt that is open again | Never at once | Waits |
 | **Two values in one reply** | Ivo at the mill and at the inn | Never | Waits |
 | **A name that two cards share** | Two Ivos | Never | Waits |
-| **The same thing with two owners in one reply** | Ana's rope and Rui's rope | As two things from then on. None of them changes hands by itself | |
+| **The same thing with two owners in one reply** | Ana's rope and Rui's rope | As two things, if nothing was known of it or the text tells how the other one got theirs | Waits, with everything else that is said of it |
 
 **How a doubt ends, without the player**
 - A later reply is back at the known value: the doubt was a slip and is dropped.
-- A later reply says the new value again **and its text names those concerned**: applied.
+- A later reply says the new value again **and its text tells it**: applied.
 - Neither: it goes on waiting. It is never applied because of time or repetition alone.
 
-**The second witness is weak on purpose.** It asks whether the text names the lantern and Rui, not whether it says that he got it. It stops what stands in a tracker alone. It does not stop a tracker that misreads a scene where both are named. Only an experiment can tell how often that happens. A unique thing that a tracker lists by mistake with two owners also becomes two things.
+**What counts as told** (since step 3, [evidence.ts](../../packages/world-engine/src/evidence.ts)). Names in the text prove nothing. A sentence has to have the plain form of a narrated event, in English or Portuguese: who does it comes first, then the verb, then the thing. Speech, questions, refusals, wishes, attempts, conditions, dreams and reports do not count, and neither does what is only lent, held out or handed over to look at. It works with fixed words and forms, so it misses much. What it misses waits.
 
 **Not in the prototype:** the scene (place and people present), which `projectWorld` already follows, facts of the memory, and the owner's corrections.
 
@@ -195,9 +195,51 @@ With 1,000 messages the phone takes 0.15 to 0.17 s. While it reads, small reques
 
 It reads what the app has just read for the page, so it asks the database for nothing. The last 64 replies can be taken back; a branch from further back is read from zero.
 
-It runs only with **Story world in the Inspector** on, which is off by default, because nothing uses the state before step 3. The switch for each chat comes with that step.
+It runs for chats that turned on the state of the story (step 3), and for all chats while **Story world in the Inspector** is on. Both are off by default.
 
-**Step 2 as built:** `orchestrate` can be given a source for the world. It names the messages that go out word for word and the room, and gets lines with their messages back. Where old messages are left out anyway, one more may give way, and then it asks again. Nothing in the app passes such a source yet. Step 3 also has to count a message as not sent when a rule of the preset changed it, because its trackers may be gone.
+**Step 3 as built:** a switch in the details of each chat, off by default, saved with the settings of that chat. It does not need the Inspector or its setting.
+
+- **Before a request** the app waits until the world of the chat is read, 1.5 s at most. Later, or after an error, the request goes out without it.
+- **What is told** follows the rules above. Notes are never told, because they can hold what only one character knows. Thoughts are never read.
+- **Kept with each reply:** the lines that were sent, the messages that said them, and the version of the rules. The Inspector shows them, and the exposure view counts them.
+- **Completing trackers and writing for the player** go without it.
+- It is no protection of secrets. In a group every speaker gets the same lines, from trackers the same model wrote.
+
+**How often it is right.** With `scripts/measure-world-evidence.mts` and `scripts/measure-world-told.mts`, on invented replies in two languages. In each of them a tracker claims a change, and more than half of the claims are false on purpose. Real trackers are wrong less often, so these numbers are for comparing rules, not a forecast.
+
+| 34 changes no rule was written for, 19 of them false | Names were enough | Now |
+| --- | ---: | ---: |
+| Applied | 34 | 13 |
+| Right among them (precision) | 15 (44%) | 9 (69%) |
+| True changes that were applied (coverage) | 15 of 15 | 9 of 15 |
+| False ones stopped | 0 of 19 | 15 of 19 |
+| Wrong in a request long after, if the tracker repeats its mistake for ever | 19 | 4 |
+| Wrong in a request long after, if the tracker sees its mistake in the next reply | Not measured | 0 |
+
+The rules were changed three times, each time because a set of new sentences failed (first runs: 71%, 81% and 46% precision). On those 136 changes only one mistake is left, which shows how well rules learn their own examples and nothing more. The table is the first run of the fourth set, and no rule was changed after it. **The goal of 95% is not reached.** The four mistakes: a report read aloud after a sentence that says so, two things given on or hung up again in the next words, and "a coin" taken for the lucky one.
+
+In 112 stored texts (48 answers of a real model, the rest invented stories) 681 claims nobody made were tried. None was taken.
+
+| Ten requests at the end of a story of 60 replies, ten things with owners | Full lists in every reply, as the preset asks | Only what changed |
+| --- | ---: | ---: |
+| Owners that the request no longer has, without the state | 0 of 100 | 79 of 100 |
+| Told again (recovered) | 0 | 79 |
+| Told although still visible | 0 | 0 |
+| Told wrong | 0 | 0 |
+| Tokens more in each request | 0 | 218 |
+
+**So with the preset as it is, step 3 adds nothing while the model keeps to the full lists.** It helps where a model lists only what changed, or drops a line. That is what step 6 and a native preset need.
+
+| Cost on the owner's computer, 5,000 messages | Before | Now |
+| --- | ---: | ---: |
+| First reading, in the background | 0.6 s | 0.9 s |
+| One more reply | 3 ms | 4 ms |
+| Kept in memory | 1.1 MB | 2.5 MB |
+| Asking for the lines, 60 replies | | 1 ms |
+
+The phone was not measured again. By the same proportion it would take 1.1 to 1.2 s for the first reading of 5,000 messages, a little over the budget of 1 s, in the background.
+
+**Step 2 as built:** `orchestrate` can be given a source for the world. It names the messages that go out word for word and the room, and gets lines with their messages back. Where old messages are left out anyway, one more may give way, and then it asks again. Since step 3 a message also counts as not sent when a rule of the preset changed its trackers.
 
 ## The owner's part
 
@@ -285,6 +327,8 @@ If step 4 does not reach the goals, the state stays out of the prompt, and steps
 ## Running it
 
 ```
-pnpm exec vitest run packages/world-engine test/world-engine.test.ts
+pnpm exec vitest run packages/world-engine test/world-engine.test.ts test/world-told.test.ts
+node --import tsx scripts/measure-world-evidence.mts
+node --expose-gc --import tsx scripts/measure-world-told.mts
 node --expose-gc --import tsx scripts/measure-world-engine.mts
 ```

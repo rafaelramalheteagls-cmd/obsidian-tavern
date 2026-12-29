@@ -66,8 +66,8 @@ function Active({active:{counts,held,waiting,recent,quiet,unsaid},t}:{active:Act
     'not-done':t('the text speaks of it, but not as something that happened','o texto fala disso, mas não como algo que aconteceu'),
     'after-its-end':t('it was over already','já tinha terminado'),'shared-name':t('more than one card or persona has this name','mais de uma ficha ou persona tem este nome')}
   return <section className="timelineView" aria-label={t('Kept up to date by itself','Atualizado sozinho')}><h4>{t('Kept up to date by itself','Atualizado sozinho')}</h4>
-    <p>{t('The app follows the replies you accept. What is clear counts at once. What is in doubt waits for a later reply, and you do not have to do anything. None of this is sent to the AI yet.',
-      'O app acompanha as respostas que você aceita. O que está claro vale na hora. O que está em dúvida espera uma resposta posterior, e você não precisa fazer nada. Nada disto é enviado à IA ainda.')}</p>
+    <p>{t('The app follows the replies you accept. What is clear counts at once. What is in doubt waits for a later reply, and you do not have to do anything. The AI gets part of it only in chats where you turned on the state of the story.',
+      'O app acompanha as respostas que você aceita. O que está claro vale na hora. O que está em dúvida espera uma resposta posterior, e você não precisa fazer nada. A IA só recebe parte disto nas conversas em que você ligou o estado da história.')}</p>
     <ul>
       <li>{t('Values kept','Valores guardados')}: <strong>{held}</strong></li>
       <li>{t('Changes taken','Mudanças aceitas')}: <strong>{counts.applied}</strong></li>

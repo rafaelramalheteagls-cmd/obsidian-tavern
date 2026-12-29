@@ -11,7 +11,7 @@ import {CharacterDrafts} from './character-draft.ts'
 import {Translations} from './translate.ts'
 import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
-import { automaticMemorySave,memoryFactSave,memoryFactSearch,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
+import { worldStateSave,automaticMemorySave,memoryFactSave,memoryFactSearch,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
   type AttemptInspection,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,overviewState,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
@@ -132,8 +132,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   const catalogMemoryEnabled=()=>workspace?.memoryShadow===true&&workspace?.memoryCatalog===true
   const memoryCatalog=indexes?new MemoryCatalog(repo,indexes,catalogMemoryEnabled):undefined
   const permissions=new DisplayPermissions(documents)
-  const app = new Narrative(repo, Date.now,false,autoRepair,permissions)
   const worldEngine=new WorldEngine(repo,()=>workspace?.worldShadow===true)
+  const app = new Narrative(repo, Date.now,false,autoRepair,permissions,worldEngine)
   const world=new WorldShadow(app,repo,worldEngine,()=>workspace?.worldShadow===true)
   const exposure=new ContextExposure(repo,world,()=>workspace?.contextExposure===true)
   const models=dataRoot&&documents?new ModelLibrary(documents,app):undefined
@@ -358,6 +358,13 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     lastPlans.clear()
     return result
   })
+  routes.post('/sessions/world-state',async req=>{
+    const result=chronicles.saveWorldState(req.body),{branch}=worldStateSave.parse(req.body),state=app.story(branch)
+    lastPlans.delete(req.session().owner)
+    // The reading starts now, so that the next request finds it done.
+    worldEngine.follow(state,app.view(branch,state))
+    return result
+  })
   routes.post('/sessions/resume',async req=>chronicles.resume(req.body))
   routes.get('/sessions/automatic-memory/:branch',async req=>memoryWriter?.status(id.parse(req.params.branch!),req.session().owner)??null)
   if(memoryWriter){
@@ -498,7 +505,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const {target,settings}=inspectionSettings()
     const memory=resolveManualMemory(state,v.configuration,b,v.guard.head,'normal')
     const scene=app.nextScene(v,state)
-    const context={guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
+    const world=worldEngine.telling(state,v,v.sent)
+    const context={...(world?{world}:{}),guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
       preset:v.preset,operation:'normal' as const,mode:'normal' as const,compilation:undefined,
       ...(memory?{manualMemory:memory}:{}),
       ...app.summaries(state,v.configuration,v.sent),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false}
@@ -529,6 +537,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   })
   /** Previews of the current branch plan without a command. */
   async function primed<T>(branch:string,plan:()=>T){
+    await worldEngine.ready(app,branch)
     if(branchUsesPromptRegex(app,branch))await primePromptRegex(regexSandbox,plan)
     return plan()
   }
@@ -584,13 +593,16 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const catalog=profiles?.catalog()
     const selected=catalog?.profiles.find(p=>p.id===catalog.selected)
     const manualMemory=resolveManualMemory(state,v.configuration,v.guard.branch,v.guard.head,'normal')
-    if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration)&&!v.configuration?.group)return null
+    if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration)&&!v.configuration?.worldState&&!v.configuration?.group)return null
     const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
     const scene=app.nextScene(v,state)
-    return (await primed(v.guard.branch,()=>plan({guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
+    return (await primed(v.guard.branch,()=>{
+      const world=worldEngine.telling(state,v,v.sent)
+      return plan({...(world?{world}:{}),guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
       preset:v.preset,operation:'normal',mode:'normal',compilation:undefined,
       ...(manualMemory?{manualMemory}:{}),...app.summaries(state,v.configuration,v.sent),memories:retrieve(state,v.guard.head,'guide'),base:v.guard.head,prefix:'',resumed:false},
-      settings.contextLimit,settings.output,settings.estimator,settings))).budget
+      settings.contextLimit,settings.output,settings.estimator,settings)
+    })).budget
   })
   routes.post('/candidate',async req=>{
     const {key,attempt,decision}=resolveCandidate.parse(req.body)
@@ -675,7 +687,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const resume=approved?.chat?.resume
     const story=state.branches[command.guard.branch]?.story
     const configuration=story?state.sessions[story]?.configuration:undefined
-    if(prior&&(state.attempts[attempt]?.compilation||state.attempts[attempt]?.modelPlan||state.attempts[attempt]?.lorePlan||state.attempts[attempt]?.manualMemoryPlan)){
+    if(prior&&(state.attempts[attempt]?.compilation||state.attempts[attempt]?.modelPlan||state.attempts[attempt]?.lorePlan||state.attempts[attempt]?.manualMemoryPlan||state.attempts[attempt]?.worldPlan)){
       ensure(state.attempts[attempt]?.owner===owner,'key-conflict')
       return new StatusReply(409,{code:'duplicate'})
     }
@@ -684,7 +696,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     const characterRevision=sessionConfiguration?sessionConfiguration.characterRevision:story?state.stories[story]?.characterRevision:null
     const enabledMemory=manualMemoryAt(state,sessionConfiguration,command.guard.branch)?.enabled
     const prepared=approved?.prepared??(()=>{
-      if(prior||!command.inspectionDigest&&!characterRevision&&!sessionConfiguration?.preset&&!sessionConfiguration?.model&&!enabledMemory&&!sessionConfiguration?.loreConsent)return undefined
+      if(prior||!command.inspectionDigest&&!characterRevision&&!sessionConfiguration?.preset&&!sessionConfiguration?.model&&!enabledMemory&&!sessionConfiguration?.worldState&&!sessionConfiguration?.loreConsent)return undefined
       const staged=prepareGeneration(app,owner,command,modelSettings(gatewaySettings(gateway),models,undefined,tokenizers))
       return {...staged,inspection:inspectArtifact(staged.inspection,staged.context,staged.settings,{gateway},attempt)}
     })()

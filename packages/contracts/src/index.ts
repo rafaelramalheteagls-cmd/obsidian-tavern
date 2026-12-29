@@ -71,6 +71,8 @@ export const stop = z.strictObject({ attempt:id })
 export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?:PersonaSpeaker|null;
   openingIssue?:'message-limit'
   manualMemory?:ManualMemoryView
+  /** Requests of this chat are told how things stand in the story. */
+  worldState?:true
   authorNote?:AuthorNote
   /** The scenario of this chat, in place of the one of the cards. */
   scenario?:string
@@ -385,7 +387,7 @@ export type WorldShadowReport={status:'disabled'|'stale'}|{
 /** Where a fact reaches a request. `exact`: the fact itself, or the whole message it was noted in. `probable`: something made from that message, a part of it, or an older version. */
 export type FactExposureView={by:'facts'|'message'|'summary'|'passage';certainty:'exact'|'probable';place:number;noted?:true;earlier?:string;at?:number}
 export type ExposureComponent={
-  kind:'history'|'trackers'|'opening'|'summaries'|'facts'|'passages'|'manual-memory'|'lorebook'|'character'|'persona'|'preset'|'app'|'note'|'guidance'|'other'
+  kind:'history'|'trackers'|'opening'|'summaries'|'facts'|'passages'|'world'|'manual-memory'|'lorebook'|'character'|'persona'|'preset'|'app'|'note'|'guidance'|'other'
   items:number;tokens:number
   /** Whether the app can point to the messages of the story this comes from. */
   origin:'exact'|'probable'|'unknown'
@@ -559,6 +561,8 @@ export const chatScenarioLimit=16_000
 /** Null goes back to the scenario of the cards. */
 export const chatScenarioSave=z.strictObject({session:id,expectedConfiguration:id,scenario:z.string().trim().min(1).max(chatScenarioLimit).nullable()})
 export const authorNoteSave=z.strictObject({session:id,expectedConfiguration:id,note:authorNote.nullable()})
+export const worldStateSave=z.strictObject({session:id,branch:id,expectedConfiguration:id,enabled:z.boolean()})
+export type WorldStateReceipt={configuration:SessionVersion;enabled:boolean}
 export const automaticMemorySave=z.strictObject({session:id,branch:id,expectedConfiguration:id,enabled:z.boolean()})
 export const memorySummaryLimit=8000
 /** `auto` sends the summary while it fits, `always` before the others, and `never` leaves it out with its messages. */

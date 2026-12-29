@@ -1,7 +1,8 @@
 import {loreSources} from './runtime-lore.ts'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
 import { sha256Hex,withHistoryTrim,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
-import type {Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
+import type {WorldSource} from './world-engine.ts'
+import type {WorldPlan,Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
@@ -17,9 +18,9 @@ export type SceneLine=Line & {said?:{name:string;text:string}}
 export type Command = { key:string } & (
   | { op:'create'; title:string; characterRevision?:string;opening?:Opening;group?:GroupMember[]; persona?:PersonaBinding|null;presetFree?:true|undefined;
       workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string;explicitNoPersona?:true} }
-  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;guidance?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
+  | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;guidance?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan;worldPlan?:WorldPlan }
   | { op:'accept'|'acceptPartial'|'discard'; attempt:string }
-  | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan }
+  | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan;worldPlan?:WorldPlan }
   | { op:'editPartial'; attempt:string; text:string }
   | { op:'fork'|'rollback'|'select'|'repair-nexus'|'hide'|'unhide'|'remove'|'restore'; guard:Guard; target:string }
   | { op:'edit'; guard:Guard; target:string; text:string }
@@ -30,7 +31,9 @@ export const hash = (value:unknown) => sha256Hex(JSON.stringify(value))
 export class Narrative {
   constructor(readonly repo:Repository, private clock:()=>number, private retainPartials=false,private autoRepair=()=>false,
     /** Which cards the owner allows to run their own regex rules. Nothing is allowed until the host says so. */
-    readonly cardPermissions:{hasCard(key:string):boolean}={hasCard:()=>false}) {}
+    readonly cardPermissions:{hasCard(key:string):boolean}={hasCard:()=>false},
+    /** Keeps the world of the stories. Without one, or while it fails, requests go out as before. */
+    readonly worlds?:WorldSource) {}
   now(){return this.clock()}
   /** The records of the story of this branch. */
   story(branch:string,receipts?:readonly string[]){return storyState(this.repo,branch,receipts)}
@@ -145,6 +148,7 @@ export class Narrative {
         }
         if(c.lorePlan)s.attempts[id]!.lorePlan=c.lorePlan
         if(c.manualMemoryPlan)s.attempts[id]!.manualMemoryPlan=c.manualMemoryPlan
+        if(c.worldPlan)s.attempts[id]!.worldPlan=c.worldPlan
         return result
       }
       case 'accept': case 'acceptPartial': {
@@ -165,6 +169,7 @@ export class Narrative {
         const result=chat.resume(s,c.attempt,owner,id,at)
         if(c.lorePlan)s.attempts[id]!.lorePlan=c.lorePlan
         if(c.manualMemoryPlan)s.attempts[id]!.manualMemoryPlan=c.manualMemoryPlan
+        if(c.worldPlan)s.attempts[id]!.worldPlan=c.worldPlan
         if(c.compilation)s.attempts[id]!.compilation=c.compilation
         if(c.modelPlan)s.attempts[id]!.modelPlan=c.modelPlan
         return result
@@ -229,7 +234,7 @@ export class Narrative {
     const manualMemory=resolveManualMemory(s,configuration,attempt.branch,input.base,input.mode,attempt.completeTrackers)
     const scan=attempt.mode==='continue'&&attempt.target?[...input.history,s.revisions[attempt.target]!]:input.history
     const runtime=loreSources(this.repo,s,configuration,story.id,scan,attempt.mode==='impersonate'||attempt.completeTrackers)
-    return {...input,history:scene.history,...(attempt.guidance?{guidance:attempt.guidance}:{}),...(scene.group?{group:scene.group}:{}),...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
+    return {...input,history:scene.history,...(attempt.guidance?{guidance:attempt.guidance}:{}),...(scene.group?{group:scene.group}:{}),...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}),...(attempt.worldPlan?{worldPlan:attempt.worldPlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
       ...(manualMemory?{manualMemory}:{}),...(attempt.manualMemoryPlan?{manualMemoryPlan:attempt.manualMemoryPlan}:{}),
       configuration,story:story.id,operation:attempt.mode,compilation:attempt.compilation,preset:this.presetFor(configuration),...this.allowedCardRegex(configuration), character:this.characterForStory(story.id,s,configuration),
       persona:this.personaForStory(configuration?configuration.persona:story.persona), resumed:!!attempt.resumedFrom, guard:guardOf(attempt), coins:s.snapshots[input.base]!.coins,

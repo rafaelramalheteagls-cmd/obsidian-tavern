@@ -1,5 +1,5 @@
 import {randomUUID} from './web.ts'
-import {automaticMemorySave,type AutomaticMemoryReceipt,sessionPersona,groupSave,authorNoteSave,chatScenarioSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
+import {worldStateSave,type WorldStateReceipt,automaticMemorySave,type AutomaticMemoryReceipt,sessionPersona,groupSave,authorNoteSave,chatScenarioSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
 import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
@@ -323,6 +323,21 @@ export class ChronicleService {
       state.sessionConfigurations[id]=config
       session.configuration=id
       return {configuration:sessionVersion(config)}
+    })
+  }
+  /** Whether the requests of this chat are told how things stand in the story. */
+  saveWorldState(input:unknown):WorldStateReceipt{
+    const {session:key,branch,expectedConfiguration,enabled}=worldStateSave.parse(input)
+    return this.repo.write(state=>{
+      const session=state.sessions[key]
+      ensure(session?.configuration===expectedConfiguration&&state.branches[branch]?.story===session.id,'stale')
+      ensure(!state.campaigns[session.campaign]!.archived,'campaign-archived')
+      this.requireIdle(state,session.id)
+      const id=this.nextId()
+      const config={...nextConfiguration(state.sessionConfigurations[session.configuration]!,id,this.now()),worldState:enabled}
+      state.sessionConfigurations[id]=config
+      session.configuration=id
+      return {configuration:sessionVersion(config),enabled}
     })
   }
   saveMemory(input:unknown):ManualMemoryReceipt{
