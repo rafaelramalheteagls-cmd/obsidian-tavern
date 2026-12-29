@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import type {FactTimelineView,KnowledgeView,View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
+import type {FactTimelineView,KnowledgeView,StatedWorldView,View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
@@ -44,9 +44,43 @@ export function WorldView({view,t}:{view:View;t:Translator}){
     {problem&&<p role="alert">{problem==='stale'?t('The chat changed. Close the Inspector and open it again.','A conversa mudou. Feche o Inspector e abra de novo.'):
       t('The world could not be read.','Não foi possível ler o mundo.')}</p>}
     {report&&<World report={report} t={t}/>}
+    {report&&<Stated stated={report.stated} t={t}/>}
     {report&&<Timeline timeline={report.timeline} t={t}/>}
     {report&&<Knowledge knowledge={report.knowledge} t={t}/>}
   </details>
+}
+
+/** People, items and quests as the trackers last described them. */
+function Stated({stated:{entities,damaged,limited},t}:{stated:StatedWorldView;t:Translator}){
+  if(!entities.length&&!damaged)return null
+  type Entity=StatedWorldView['entities'][number];type Value=Entity['values'][number]
+  const message=(place:number)=>t('message','mensagem')+' '+place
+  const attributes:Record<string,string>={role:t('role','papel'),rank:t('rank','posto'),level:t('level','nível'),condition:t('condition','condição'),hp:'HP',mp:'MP',stamina:t('stamina','vigor'),xp:'XP',
+    quantity:t('quantity','quantidade'),category:t('category','categoria'),rarity:t('rarity','raridade'),notes:t('notes','notas'),state:t('state','estado'),objective:t('objective','objetivo'),
+    progress:t('progress','progresso'),reward:t('reward','recompensa'),location:t('place','lugar'),activity:t('activity','atividade'),availability:t('availability','disponibilidade')}
+  const trackers:Record<string,string>={T04:'Status',T05:t('Inventory','Inventário'),T06:t('Quests','Missões'),T12:t('Party','Grupo'),T15:'NPCs'}
+  const said=({text,or}:Value['now']['value'])=>[text,...or??[]].join(' / ')
+  const source=(row:Value['now'],last=row.place)=>message(row.place)+(last>row.place?t(', again in ',', de novo na ')+last:'')+(row.edited?' · '+t('edited by you','editada por você'):'')
+  const value=(row:Value)=><li key={row.by+row.attribute}>{attributes[row.attribute]??row.attribute}: <strong>{said(row.now.value)}</strong><small> · {trackers[row.by]??row.by} · {source(row.now,row.last)}</small>
+    {!!row.now.value.or&&<><br/><em>{t('One reply said both. Neither counts more.','Uma resposta disse os dois. Nenhum vale mais.')}</em></>}
+    {row.differs&&<><br/><em>{t('Another tracker of that message says something else, or says it in other words.','Outro tracker dessa mensagem diz outra coisa, ou diz com outras palavras.')}</em></>}
+    {!!row.before.length&&<details><summary>{t(`Before (${row.changes})`,`Antes (${row.changes})`)}</summary><ul>{[...row.before].reverse().map((old,index)=><li key={index}>{said(old.value)}<small> · {source(old)}</small></li>)}</ul></details>}</li>
+  const doubtful=(row:Entity)=>row.values.some(item=>item.now.value.or||item.differs)
+  const group=(label:string,kind:Entity['kind'])=>{
+    const rows=entities.filter(row=>row.kind===kind).sort((a,b)=>b.last-a.last)
+    return !!rows.length&&<details><summary>{label} ({rows.length})</summary>{rows.map(row=><details key={row.id}>
+      <summary><strong>{row.name}</strong>{row.kind==='item'&&' · '+t('owner: ','dono: ')+(row.owner??t('not stated','não informado'))}<small> · {t('last in ','por último na ')}{message(row.last)}{doubtful(row)?' · '+t('does not add up','não bate'):''}</small></summary>
+      {row.shared&&<p>{t('More than one card or persona has this name. This may be about any of them.','Mais de uma ficha ou persona tem este nome. Isto pode ser sobre qualquer uma.')}</p>}
+      {row.others&&<p>{t('Also listed with the owner ','Também listado com o dono ')}{row.others.map(owner=>owner||t('not stated','não informado')).join(', ')}{t('. It may be another one, or it changed hands.','. Pode ser outro igual, ou mudou de dono.')}</p>}
+      {row.values.length?<ul>{row.values.map(value)}</ul>:<p>{t('Only the name was stated.','Só o nome foi informado.')}</p>}</details>)}</details>
+  }
+  return <section className="timelineView" aria-label={t('Stated by the trackers','Declarado pelos trackers')}><h4>{t('Stated by the trackers','Declarado pelos trackers')}</h4>
+    <p>{t('What the trackers of people, items and quests last said. You have not confirmed any of it. What a reply leaves out stays here: that is no sign that it is gone. An owner may not be who carries the item.',
+      'O que os trackers de pessoas, itens e missões disseram por último. Você não confirmou nada disto. O que uma resposta deixa de citar continua aqui: isso não indica que acabou. O dono pode não ser quem carrega o item.')}</p>
+    {!!damaged&&<p>{t(`${damaged} damaged blocks were left out.`,damaged===1?'1 bloco danificado ficou de fora.':`${damaged} blocos danificados ficaram de fora.`)}</p>}
+    {group(t('People','Pessoas'),'person')}{group(t('Items','Itens'),'item')}{group(t('Quests','Missões'),'quest')}
+    {limited&&<p>{t('There are more than this list can hold. The rest is not shown.','Há mais do que cabe nesta lista. O restante não aparece.')}</p>}
+  </section>
 }
 
 /** What the memory changed in its facts, and those it holds to be over. */

@@ -49,7 +49,7 @@ export async function worldHost(repo:Repository,documents:DocumentStore,group=fa
     async remember(lines:string,at=branch,summary='It rained.'){
       const {story,history}=app.view(at),state=repo.read(),sources=history.slice(-2).map(row=>row.id),known=factsAt(state,story,history)
       const read=readFactsReply('SUMMARY:\nIt rained.\n\nFACTS:\n'+lines,{known,all:known,sources,source:history.map(row=>row.text).join('\n')+lines,cut:false,id:randomUUID})
-      if(app.summarize(at,{id:randomUUID(),sources,text:summary,origin:'model'},{id:randomUUID(),changes:changedFacts(known,read!.facts!)})!=='published')throw Error('stale')
+      if(app.summarize(at,{id:randomUUID(),sources,text:summary,origin:'model'},{id:randomUUID(),changes:changedFacts(known,read!.facts!,read!.ended)})!=='published')throw Error('stale')
     },
     shadow:(on:boolean)=>call('POST','/workspace/preferences',{...workspaceDefaults,worldShadow:on}),
     world:(input:object={})=>call<WorldShadowReport>('POST','/inspect/world',{branch,...input}),

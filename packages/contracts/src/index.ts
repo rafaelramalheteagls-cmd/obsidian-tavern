@@ -344,8 +344,18 @@ export type FactTimelineView={id:string;kind:MemoryFactView['kind'];title:string
   events:({place:number;owner?:true}&(
     |{kind:'new'|'changed';title:string;text:string}
     |{kind:'known';people:string[]|'everybody'}
-    /** It was over somewhere from message `from` to `place`. */
+    /** It was over somewhere from message `from` to `place`. They are the same when the memory named the message. */
     |{kind:'ended';from:number}))[]}[]
+export type StatedTextView={text:string;or?:string[]}
+/** What the trackers of people, items and quests last said. They said it: the owner has confirmed none of it. */
+export type StatedWorldView={entities:{id:string;kind:'person'|'item'|'quest';name:string;owner?:string;first:number;last:number
+  /** Two cards or personas have this name. */
+  shared?:true
+  /** Owners of items with the same name. An empty one was not stated. */
+  others?:string[]
+  values:{attribute:string;by:string;now:WorldSource<StatedTextView>;last:number;before:WorldSource<StatedTextView>[];changes:number;differs?:true}[]}[]
+  /** Blocks that could not be read. */
+  damaged:number;limited?:true}
 export type WorldShadowReport={status:'disabled'|'stale'}|{
   status:'ready';guard:{branch:string;head:string;epoch:number};length:number;at:number;elapsedMs:number;branches:{id:string;name:string}[]
   /** Replies by what could be read from them. */
@@ -358,6 +368,7 @@ export type WorldShadowReport={status:'disabled'|'stale'}|{
       conflicts:{kind:'values'|'change';message:string;place:number;values:WorldRelationValue[]}[]}[]
     limited?:true
   }
+  stated:StatedWorldView
   knowledge:KnowledgeView
   timeline:FactTimelineView
   against?:{branch:string;at:number;length:number};changes?:WorldChangeView[]

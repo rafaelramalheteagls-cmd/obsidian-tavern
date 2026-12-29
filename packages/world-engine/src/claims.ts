@@ -7,8 +7,15 @@ export type SceneClaim={span:OmpSpan;date?:string;time?:string;location?:string
   present?:Listed[]}
 export type RelationClaim={span:OmpSpan;from:string;to:string;affinity?:number;trust?:number;affinityChange?:number;trustChange?:number
   bond?:string;dynamic?:string;reason?:string}
+/** The trackers of people (T04 status, T12 party, T15 others), items (T05) and quests (T06). */
+export type StateTracker='T04'|'T05'|'T06'|'T12'|'T15'
+/** What one record says about somebody or something. A field that is unknown or missing is not in `values`. */
+export type StateClaim={span:OmpSpan;by:StateTracker;kind:'person'|'item'|'quest';name:string;owner?:string;values:Record<string,string>}
 /** `none`: no trackers to read. `partial`: some blocks were damaged and left out. `unreadable`: all of them were. */
-export type WorldClaims={status:'read'|'partial'|'none'|'unreadable';scenes:SceneClaim[];relations:RelationClaim[]}
+export type WorldClaims={status:'read'|'partial'|'none'|'unreadable';scenes:SceneClaim[];relations:RelationClaim[]
+  states:StateClaim[]
+  /** Blocks of people, items and quests that could not be read. `status` is about scenes and relationships alone. */
+  damagedStates:number}
 
 const plain=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 /** Two names are the same only when they match without case, accents and spacing. Anything looser is for the owner to decide. */
@@ -63,7 +70,10 @@ export function listedPeople(value:string):Listed[]|undefined{
 const reader=(record:OmpRecord)=>(name:string)=>stated(record.fields.find(field=>field.name===name)?.value)
 // Every field carries its own name, so its place in the block does not change what it says. A relationship can also lack
 // a field; a scene cannot, because new people would then stand in an old place.
-const harmless={'obs-T01':['field-order'],'obs-T03':['field-order','missing-field']}
+const harmless:Record<string,readonly string[]>={'obs-T01':['field-order'],'obs-T03':['field-order','missing-field']}
+const stateIssues=['field-order','missing-field','duplicate-record','tracker-order']
+const stateNames:Record<string,readonly [StateTracker,StateClaim['kind'],string]>={'obs-T04':['T04','person','Name'],'obs-T05':['T05','item','Item'],
+  'obs-T06':['T06','quest','Title'],'obs-T12':['T12','person','Name'],'obs-T15':['T15','person','Name']}
 const number=(value:string|undefined)=>value===undefined?undefined:Number(value)
 const given=<T extends object>(value:T)=>Object.fromEntries(Object.entries(value).filter(([,item])=>item!==undefined)) as {[K in keyof T]:Exclude<T[K],undefined>}
 
@@ -72,21 +82,36 @@ const given=<T extends object>(value:T)=>Object.fromEntries(Object.entries(value
  * missing footer does not lose the scene. Without a contract nothing is read: the text may only look like a tracker.
  */
 export function readWorld(text:string,contract:OmpContract|undefined):WorldClaims{
-  const scenes:SceneClaim[]=[],relations:RelationClaim[]=[]
-  if(!contract||!/<obs_(?:world|relation|nexus)/.test(text))return {status:'none',scenes,relations}
+  const scenes:SceneClaim[]=[],relations:RelationClaim[]=[],states:StateClaim[]=[]
+  if(!contract||!/<obs_(?:world|relation|nexus|status|inventory|quest|party|npc)/.test(text))return {status:'none',scenes,relations,states,damagedStates:0}
   const parsed=parseOmp(text,contract)
-  const readable=(id:keyof typeof harmless,{start,end}:OmpSpan)=>{
+  const readable=(harmless:readonly string[],{start,end}:OmpSpan)=>{
     const issues=parsed.diagnostics.filter(row=>row.span.start>=start&&row.span.end<=end)
-    return issues.length>0&&issues.every(row=>harmless[id].includes(row.code))
+    return issues.length>0&&issues.every(row=>harmless.includes(row.code))
   }
-  let damaged=false
+  let damaged=false,damagedStates=0
   const visit=(node:OmpElement)=>{
     // A block that never ends is not in the list. Its footer says that something is missing.
     if(node.kind==='nexus'){damaged||=node.invalid;node.elements.forEach(visit);return}
     if(node.kind==='malformed'||node.kind==='pending'){damaged=true;return}
     if(node.kind!=='tracker'||!contract.trackers.includes(node.schema.id))return
+    const state=stateNames[node.schema.id]
+    if(state){
+      if(node.invalid&&!readable(stateIssues,node.span)){damagedStates++;return}
+      const [by,kind,title]=state
+      for(const record of node.records){
+        const value=reader(record),name=value(title),owner=kind==='item'?value('Owner'):undefined
+        // "Item: None" says that nothing is listed, not that something is gone.
+        if(!name||nobody.test(plain(name)))continue
+        states.push({span:record.span,by,kind,name:name.slice(0,120),...(owner?{owner:owner.slice(0,120)}:{}),values:Object.fromEntries(record.fields.flatMap(field=>{
+          const text=field.name===title||field.name==='Owner'?undefined:stated(field.value)
+          return text?[[field.name.toLowerCase(),text.slice(0,500)]]:[]
+        }))})
+      }
+      return
+    }
     if(node.schema.id!=='obs-T01'&&node.schema.id!=='obs-T03')return
-    if(node.invalid&&!readable(node.schema.id,node.span)){damaged=true;return}
+    if(node.invalid&&!readable(harmless[node.schema.id]!,node.span)){damaged=true;return}
     for(const record of node.records){
       const value=reader(record)
       if(node.schema.id==='obs-T01'){
@@ -106,5 +131,5 @@ export function readWorld(text:string,contract:OmpContract|undefined):WorldClaim
   }
   parsed.elements.forEach(visit)
   const found=scenes.length+relations.length>0
-  return {status:damaged?found?'partial':'unreadable':found?'read':'none',scenes,relations}
+  return {status:damaged?found?'partial':'unreadable':found?'read':'none',scenes,relations,states,damagedStates}
 }

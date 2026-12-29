@@ -6,7 +6,7 @@ import type {Access,AutomaticMemoryStatus,MemoryFactSearch,MemoryFactView} from 
 import type {ServerResponse} from 'node:http'
 import type {RangeFacts,StoryFact} from '@tavern/core'
 import {SqliteRepository} from '@tavern/database'
-import {changedFacts,factsAt,factsRequest,readFactsReply,readReview,reviewRequest,selectFacts} from '@tavern/memory-engine'
+import {changedFacts,factEnds,factsAt,replayed,factsRequest,readFactsReply,readReview,reviewRequest,selectFacts} from '@tavern/memory-engine'
 import {Narrative} from './src/index.ts'
 import {longChat} from '../../test/fixtures/long-chat.ts'
 
@@ -28,6 +28,24 @@ test('an answer gives the summary and what changed in the facts',()=>{
   // Without a line a fact stays, and a number that is no message counts as the last one.
   expect(read('NEW | person | lost hand | Ari lost a hand. | all | 99',known)!.facts!.map(row=>[row.id,row.source])).toEqual([['a','m1'],['b','m1'],['c','m1'],['n1','m7']])
   expect(read('CHANGE | F1 | Lia has the copper key. | all | 1',known)!.facts![0]).toMatchObject({id:'a',title:'copper key',text:'Lia has the copper key.'})
+})
+
+test('an end keeps the message that the answer names, in a form every release reads as the end it is',()=>{
+  const debt:StoryFact={id:'a',kind:'promise',title:'debt to Ada',text:'Mira owes Ada six coins.',knows:'*',source:'m1'},key:StoryFact={id:'b',kind:'object',title:'copper key',text:'Mira has the copper key.',knows:'*',source:'m2'}
+  const known=[debt,key],ends=(list:string)=>{const got=read(list,known)!;return changedFacts(known,got.facts!,got.ended)}
+  const marked=ends('END | F1 | 2\nKEEP | F2')
+  expect(marked).toEqual([{set:{...debt,source:'m6'}},{end:'a'}])
+  expect(ends('END | F1 | message 2')).toEqual(marked)
+  // The replay of installed apps gives the same list with it and without.
+  expect(replayed(known,marked)).toEqual(replayed(known,[{end:'a'}]))
+  expect(factEnds(marked)).toEqual(new Map([['a','m6']]))
+  // No number, or one that is not in the passage: nothing is made up.
+  for(const line of ['END | F1','END | F1 | 9','END | F1 | 0','END | F1 | it was paid'])expect(ends(line)).toEqual([{end:'a'}])
+  // A change to another fact, or of the same one without an end after it, is not such a mark.
+  expect(factEnds([{set:debt},{end:'b'},{set:key}])).toEqual(new Map())
+  // The changes come first when a record is full.
+  const many=Array.from({length:150},(_,index)=>({...debt,id:'d'+index})),full=changedFacts(many,[],new Map(many.map(fact=>[fact.id,'m5'])))
+  expect(full).toHaveLength(200);expect(full.filter(change=>'end' in change)).toHaveLength(150)
 })
 
 test('titles keep two matters apart and one matter together',()=>{

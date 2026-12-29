@@ -2,7 +2,7 @@ import {ensure,matches,omittedIds,type CharacterRevision,type Guard,type Reposit
 import {worldShadowRequest,type KnowledgeView,type WorldShadowReport} from '@tavern/contracts'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
 import {factTimeline,projectKnowledge} from '@tavern/memory-engine'
-import {compareWorlds,nameKey,projectWorld,readWorld,similarNames,type KnownPerson,type WorldMessage,type WorldState} from '@tavern/world-engine'
+import {compareWorlds,nameKey,projectStates,projectWorld,readWorld,similarNames,type KnownPerson,type WorldMessage,type WorldState} from '@tavern/world-engine'
 import {contractReader} from './omp-history.ts'
 import type {Narrative} from './index.ts'
 
@@ -86,8 +86,10 @@ export class WorldShadow{
     if(!this.live(own.guard)||other&&!this.live(other.guard))return {status:'stale'}
     const {guard,length,replies,world}=own
     await pause()
+    const shared=new Set(world.people.filter(person=>person.shared).flatMap(person=>person.names.map(nameKey)))
+    const stated={...projectStates(own.messages,name=>shared.has(nameKey(name))),damaged:own.messages.reduce((sum,row)=>sum+row.claims.damagedStates,0)}
     const knowledge=this.knowledge(state,own),timeline=factTimeline(state,own.story,own.view.history,{hidden:own.hidden,end:own.at})
-    return {status:'ready',guard,length,at:own.at,replies,world,knowledge,timeline,elapsedMs:performance.now()-started,
+    return {status:'ready',guard,length,at:own.at,replies,world,stated,knowledge,timeline,elapsedMs:performance.now()-started,
       branches:Object.values(state.branches).filter(row=>row.story===own.story).map(row=>({id:row.branch,name:row.label??row.name})),
       ...(other?{against:{branch:other.guard.branch,at:other.at,length:other.length},changes:compareWorlds(other.world,world)}:{})}
   }

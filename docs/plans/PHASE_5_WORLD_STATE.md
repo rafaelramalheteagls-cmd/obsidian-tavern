@@ -1,6 +1,6 @@
 # Phase 5.0: world state, audit and plan
 
-**Status: proposal, 2026-12-28.** Nothing here is in the app. No provider was called, no campaign or preset was changed, and no storage was added. A small [prototype](../../test/world-ledger.ts) in the test folder tries the rules; the app does not import it. Made and reviewed by the same assistant, so not independently reviewed.
+**Status: direction approved by the owner on 2026-12-28.** Steps 1 to 3 are merged and in no installer yet. The others are not built. Version 4 records have [a review of their own](PHASE_5_VERSION_4_REVIEW.md), which the owner has to approve before step 4 starts, and the old pilot goes only once its useful parts are replaced. When this was written nothing here was in the app. No provider was called, no campaign or preset was changed, and no storage was added. A small [prototype](../../test/world-ledger.ts) in the test folder tries the rules; the app does not import it. Made and reviewed by the same assistant, so not independently reviewed.
 
 Decided by the owner: phase 4A and its feasibility study are finished, 4B is postponed ([leak test](PHASE_4B_LEAK_TEST.md)), and phase 3 stays open and paused.
 
@@ -176,7 +176,8 @@ Measured with `scripts/measure-world-state.mts` on the owner's Windows computer,
 | Records, MB (chat: 27 MB at 5,000) | 0.02 | 0.09 | 0.45 | 5% of the chat |
 | A copy of the state with every reply instead, MB | 2 | 30 | **586** | Rejected |
 
-- The phone was not measured. In phase 1 it took about twice as long as the desktop. It is measured in the first step.
+- **Measured on a Galaxy A56 on 2026-12-28**, a fictional chat of 5,000 messages with 7 trackers in each reply, 250 records of the memory and 400 facts that changed: the whole story world, with the timeline and steps 2 and 3, is read in 0.53 to 0.78 s (desktop 0.41 to 0.45 s). Opened from the screen it shows after 1.5 s, and a list of 375 facts opens in 0.09 s.
+- **Found there, and older than this phase:** the chat itself draws all 5,000 messages at once, about 880,000 elements of the page. The story world adds 15,000.
 - Requests to the AI: none. Tokens: none. Time added to a reply: none, since nothing runs while one is written.
 
 ## Risks
@@ -209,10 +210,10 @@ Each is useful alone, off by default, and may be the last.
 
 | | PR | Stores | Changes requests | Done when |
 | --- | --- | --- | --- | --- |
-| 1 | **Timeline of facts** in the Inspector: what changed, from which message, what ended and its last text | No | No | All 19 ends and 70 changes of the campaigns show, on both platforms |
-| 2 | **Message of an end:** decide how to keep the number the answer already gives | To be decided there | No | Old backups still open |
-| 3 | **More trackers:** T05, T06, T04, T12 and T15 when on, with the rules of this plan moved into `world-engine` | No | No | Left out is not lost, owner is not holder, two holders conflict |
-| 4 | **Decisions of the owner:** same person, not the same, confirm, reject, undo | **Version 4** | No | Backups pass in both directions with the last release, also on the phone |
+| 1, merged | **Timeline of facts** in the Inspector: what changed, from which message, what ended and its last text | No | No | All 19 ends and 70 changes of the campaigns show, on both platforms |
+| 2, merged | **Message of an end:** the fact is written once more right before its end, with that message as its source. Version 3 already allows this, and 0.1.12, 0.1.17 and 0.1.18 read the same facts from it | The number, inside version 3 | No | Replaying the campaigns, 12 of 19 ends name their message. The check after a summary found the other 7 and names none |
+| 3, merged | **More trackers:** T05, T06, T04, T12 and T15 when on, in `world-engine` | No | No | Left out is not lost, two values in one reply are both shown. T05 names an owner and not a holder, so another owner is another entry with a note, not a conflict |
+| 4 | **Decisions of the owner:** same person, confirm, correct, reject, undo ([review](PHASE_5_VERSION_4_REVIEW.md)) | **Version 4** | No | Backups pass in both directions with the last release, also on the phone |
 | 5 | **Retire the old pilot** and its index | Removes an index file | No | The new view covers it |
 | 6 | **Extraction experiment** for changes with fields | Only if it helps | A separate one, asked for by the owner | At least 95% right, and summaries no worse |
 
