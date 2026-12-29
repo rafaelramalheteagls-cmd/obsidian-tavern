@@ -19,10 +19,20 @@ export interface CredentialVault{
 export interface GrantStore{
   /** False when grants cannot be kept across restarts on this platform. */
   readonly durable:boolean
-  /** The saved grant, or null when none; throws when it cannot be read or was altered. */
-  load():Uint8Array|null
+  /**
+   * The saved grant, or null when none. Rejects with 'grant-timeout' when the system was too slow, and otherwise when it
+   * cannot be read or was altered.
+   */
+  load():Promise<Uint8Array|null>
+  /**
+   * Returns at once and writes later; only the newest one is kept. The earlier grant is gone right away, so that a crash
+   * in between forgets a grant and never brings back one with more left.
+   */
   save(data:Uint8Array):void
+  /** Gone when it returns. A write that is still under way does not bring it back. */
   clear():void
+  /** When nothing is being written any more. Never rejects. */
+  settled():Promise<void>
 }
 
 /** Small named documents in the data folder (preferences, connections, markers). Names are plain file names. */

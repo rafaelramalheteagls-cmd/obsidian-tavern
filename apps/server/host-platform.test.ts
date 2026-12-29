@@ -16,9 +16,10 @@ import {nodeTransport} from '@tavern/provider-gateway/node'
 // In-memory platform services, shaped like the ones the Android host will inject.
 function memoryGrants():GrantStore&{data:Uint8Array|null;tampered:boolean}{
   return {durable:true,data:null,tampered:false,
-    load(){if(this.tampered)throw Error('tampered');return this.data},
+    async load(){if(this.tampered)throw Error('tampered');return this.data},
     save(data){this.data=new Uint8Array(data)},
-    clear(){this.data=null}}
+    clear(){this.data=null},
+    async settled(){}}
 }
 function memoryVault():CredentialVault&{keys:Map<string,string>}{
   const id=(p:Connection)=>p.id+'\n'+p.base
@@ -51,35 +52,35 @@ function setup(){
   return {profile,grants,vault,fresh,input}
 }
 
-test('a remembered grant is kept in the injected store and restored on the next pairing',()=>{
+test('a remembered grant is kept in the injected store and restored on the next pairing',async()=>{
   const {grants,fresh,input,profile}=setup()
   const first=fresh()
-  first.pair('one')
+  await first.pair('one')
   const scope=first.activate('one',input)
   expect(grants.data).not.toBeNull()
   first.reserve('one',profile.id,'normal',100)
   const restored=fresh()
-  restored.pair('two')
+  await restored.pair('two')
   expect(restored.status('two')).toEqual({...scope,remaining:2,available:1100})
 })
 
-test('an unreadable grant store fails closed',()=>{
+test('an unreadable grant store fails closed',async()=>{
   const {grants,fresh,input}=setup()
   const first=fresh()
-  first.pair('one')
+  await first.pair('one')
   first.activate('one',input)
   grants.tampered=true
   const restored=fresh()
-  restored.pair('two')
+  await restored.pair('two')
   expect(restored.describe('two').reason).toBe('expired')
   expect(grants.data).toBeNull()
 })
 
-test('a non-durable grant store never keeps a remembered grant',()=>{
+test('a non-durable grant store never keeps a remembered grant',async()=>{
   const {grants,fresh,input}=setup()
   Object.defineProperty(grants,'durable',{value:false})
   const access=fresh()
-  access.pair('one')
+  await access.pair('one')
   access.activate('one',input)
   expect(grants.data).toBeNull()
 })
@@ -97,12 +98,12 @@ test('connections, provisioning and access markers live in the injected document
   // A stored key binds the destination until it is deleted.
   expect(()=>profiles.save({...profile,base:'https://other.example.invalid/v1'})).toThrow('delete-credential-first')
   const access=new OwnerAccess(dir,profiles,()=>1,memoryGrants())
-  access.pair('one')
+  await access.pair('one')
   access.revoke()
   expect(documents.files.has('live-access.paused')).toBe(true)
   documents.files.set('owner-validation.lock','reserved')
   const restricted=new OwnerAccess(dir,profiles,()=>1,memoryGrants())
-  restricted.pair('two')
+  await restricted.pair('two')
   expect(restricted.describe('two').reason).toBe('restricted')
   // Nothing reached the data folder.
   expect(readdirSync(dir)).toEqual([])

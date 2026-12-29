@@ -18,6 +18,9 @@ export class OwnerAccess {
   // Holds no secret. While present, a restart never brings back unlimited standing access on its own:
   // it records an explicit disconnect, or owner-chosen limits that must not widen after a restart.
   private restricted:boolean
+  /** A remembered grant is being read. Until then nothing is allowed: the default could allow more than the owner chose. */
+  private loading=false
+  private paired:Promise<void>=Promise.resolve()
   constructor(private root:string,private profiles:Profiles,private now:()=>number,
     private grants:GrantStore,private vault:CredentialVault=profiles.vault) {
     if(this.documents.exists(pauseFile)){this.paused=true;this.reason='revoked'}
@@ -32,14 +35,30 @@ export class OwnerAccess {
     const cipher=p.provisioned?this.vault.fingerprint(p):null
     return hash([this.root,p,cipher])
   }
-  // Called only on a fresh successful pairing. Never adopt a running session's grant.
-  pair(owner:string){
+  /** Called only on a fresh successful pairing. Never adopt a running session's grant. Resolves when a remembered grant was read. */
+  pair(owner:string):Promise<void>{
     ensure(!this.owner,'forbidden')
     this.owner=owner
-    if(this.restricted||!this.grants.durable)return
+    if(this.restricted||!this.grants.durable)return this.paired
+    this.loading=true
+    return this.paired=this.restore(owner).catch(()=>{this.loading=false})
+  }
+  private async restore(owner:string){
+    let data:Uint8Array|null
+    try{data=await this.grants.load()}
+    catch(error){
+      // Revoked or replaced in the meantime.
+      if(!this.loading)return
+      this.loading=false
+      // A slow computer says nothing against the grant. It stays for the next start, and this session goes without.
+      if(error instanceof Error&&error.message==='grant-timeout')this.reason='expired'
+      else this.revoke('expired')
+      return
+    }
+    if(!this.loading)return
+    this.loading=false
+    if(!data)return
     try {
-      const data=this.grants.load()
-      if(!data)return
       const saved=JSON.parse(new TextDecoder().decode(data))
       const scope=accessScope.parse(saved.scope)
       ensure(scope.remember===true,'forbidden')
@@ -47,7 +66,10 @@ export class OwnerAccess {
       this.status(owner)
     }catch{this.revoke('expired')}
   }
+  /** When the remembered grant is read and the newest one is written. */
+  async settled(){await this.paired;await this.grants.settled()}
   revoke(reason:AccessReason='revoked'){
+    this.loading=false
     // Ending owner-chosen limits pauses access instead of silently widening it to the unlimited default.
     if(reason==='revoked'||this.current&&!this.current.standing&&limitedScope(this.current.scope))this.pause(true)
     this.current=undefined
@@ -60,6 +82,7 @@ export class OwnerAccess {
   }
   status(owner:string):Access|null {
     ensure(owner===this.owner && !!owner,'forbidden')
+    if(this.loading)return null
     const record=this.current
     if(!record)return this.standing()
     const p=this.selected()

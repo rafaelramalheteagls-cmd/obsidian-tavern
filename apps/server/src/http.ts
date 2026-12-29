@@ -74,6 +74,7 @@ export async function openLocal(repo:Repository, gateway:Gateway = new FakeGatew
     code=''
     const token=secret()
     paired.set(token,{session:host.pair(hash(token),Date.now()+sessionMs),csrf:secret()})
+    await host.ready()
     res.header('set-cookie','ot='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200')
     onPaired?.()
     return {paired:true}

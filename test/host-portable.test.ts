@@ -70,7 +70,7 @@ test('the shared host composition imports only Web-safe code',()=>{
 test('the walk flags Node code, so a pass above means something',()=>{
   const {files,problems}=graph(resolve(root,'apps/server/src/http.ts'))
   expect(problems.some(problem=>problem.endsWith(': node:url'))).toBe(true)
-  expect(problems.some(problem=>problem.includes('desktop-grant-store.ts: node:child_process'))).toBe(true)
+  expect(problems.some(problem=>problem.includes('vault.ts: node:child_process'))).toBe(true)
   expect(problems.some(problem=>problem.endsWith(': Buffer'))).toBe(true)
   expect(files).toContain('apps/server/src/host.ts')
 })
