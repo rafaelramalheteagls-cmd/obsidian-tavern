@@ -6,7 +6,7 @@ import {fold} from './passages.ts'
 export type FactEvent={place:number;owner?:true}&(
   |{kind:'new'|'changed';title:string;text:string}
   |{kind:'known';people:string[]|'everybody'}
-  /** The memory only says that it was over somewhere in the messages it read, from `from` on. */
+  /** From `from` to `place`: the messages the memory had read, or the one it named. */
   |{kind:'ended';from:number})
 export type FactTimeline={id:string;kind:StoryFact['kind'];title:string
   /** The last text, also of a fact that is over. */
@@ -20,10 +20,10 @@ export type FactTimeline={id:string;kind:StoryFact['kind'];title:string
 export function factTimeline(state:State,story:string,history:readonly Pick<Revision,'id'>[],{hidden=new Set(),end=history.length}:{hidden?:ReadonlySet<string>;end?:number}={}):FactTimeline[]{
   const places=new Map(history.map((row,index)=>[row.id,index+1])),place=(id:string)=>places.get(id)??0
   const written=new Map<string,{fact:StoryFact;over:boolean;events:FactEvent[]}>()
-  for(const {row,change} of visibleChanges(state,story,history,hidden,end)){
+  for(const {row,change,at:named} of visibleChanges(state,story,history,hidden,end)){
     if('end' in change){
       const old=written.get(change.end)
-      if(old&&!old.over){old.over=true;old.events.push({kind:'ended',from:place(row.sources[0]!),place:place(row.sources.at(-1)!)})}
+      if(old&&!old.over){old.over=true;old.events.push({kind:'ended',from:place(named??row.sources[0]!),place:place(named??row.sources.at(-1)!)})}
       continue
     }
     const fact=change.set,old=written.get(fact.id),at=place(fact.source)

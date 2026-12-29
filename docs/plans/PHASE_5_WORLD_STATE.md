@@ -1,6 +1,6 @@
 # Phase 5.0: world state, audit and plan
 
-**Status: proposal, 2026-12-28.** Nothing here is in the app. No provider was called, no campaign or preset was changed, and no storage was added. A small [prototype](../../test/world-ledger.ts) in the test folder tries the rules; the app does not import it. Made and reviewed by the same assistant, so not independently reviewed.
+**Status: direction approved by the owner on 2026-12-28.** Step 1 is in the app, the others are not until their row says so. Version 4 records need a review of their own before step 4 starts, and the old pilot goes only once its useful parts are replaced. When this was written nothing here was in the app. No provider was called, no campaign or preset was changed, and no storage was added. A small [prototype](../../test/world-ledger.ts) in the test folder tries the rules; the app does not import it. Made and reviewed by the same assistant, so not independently reviewed.
 
 Decided by the owner: phase 4A and its feasibility study are finished, 4B is postponed ([leak test](PHASE_4B_LEAK_TEST.md)), and phase 3 stays open and paused.
 
@@ -210,7 +210,7 @@ Each is useful alone, off by default, and may be the last.
 | | PR | Stores | Changes requests | Done when |
 | --- | --- | --- | --- | --- |
 | 1 | **Timeline of facts** in the Inspector: what changed, from which message, what ended and its last text | No | No | All 19 ends and 70 changes of the campaigns show, on both platforms |
-| 2 | **Message of an end:** decide how to keep the number the answer already gives | To be decided there | No | Old backups still open |
+| 2 | **Message of an end:** the fact is written once more right before its end, with that message as its source. Version 3 already allows this, and 0.1.12, 0.1.17 and 0.1.18 read the same facts from it | The number, inside version 3 | No | Replaying the campaigns, 12 of 19 ends name their message. The check after a summary found the other 7 and names none |
 | 3 | **More trackers:** T05, T06, T04, T12 and T15 when on, with the rules of this plan moved into `world-engine` | No | No | Left out is not lost, owner is not holder, two holders conflict |
 | 4 | **Decisions of the owner:** same person, not the same, confirm, reject, undo | **Version 4** | No | Backups pass in both directions with the last release, also on the phone |
 | 5 | **Retire the old pilot** and its index | Removes an index file | No | The new view covers it |

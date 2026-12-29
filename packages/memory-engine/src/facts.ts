@@ -64,7 +64,7 @@ export function sameFacts(before:readonly StoryFact[],facts:readonly StoryFact[]
 /** Facts read late take the identity that later messages already gave the same matter. */
 export function joinLater(state:State,story:string,history:readonly Pick<Revision,'id'>[],to:number,before:readonly StoryFact[],facts:readonly StoryFact[]):StoryFact[]{
   const taken=new Set([...before,...facts].map(fact=>fact.id)),later=new Map<string,StoryFact>()
-  for(const {row,from} of placed(state,story,history))if(from>=to)for(const change of row.changes)
+  for(const {row,from} of placed(state,story,history))if(from>=to)for(const change of plainChanges(row.changes))
     if('set' in change&&!taken.has(change.set.id)&&!later.has(change.set.id))later.set(change.set.id,change.set)
   return sameFacts(before,facts,[...later.values()])
 }
@@ -81,12 +81,35 @@ export type FactRow={fact:StoryFact
   owner:boolean;pinned:boolean;ended:boolean
   /** What the AI wrote after the owner's text: another text, or that it is over. */
   proposal?:StoryFact|'ended'}
-/** What the records change in the facts, in order. `hidden` messages count as never read, and so do those after the first `end`. */
-export function visibleChanges(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>,end=history.length):{row:RangeFacts;change:FactChange}[]{
+/**
+ * Where a record says that facts ended. An end has no room for its message, and one more field would make installed apps
+ * refuse the data. So the fact is written once more right before its end, as it was, with that message as its source:
+ * every version reads the pair as the plain end it is.
+ */
+export function factEnds(changes:readonly FactChange[]):Map<string,string>{
+  return new Map(changes.flatMap((change,index)=>'set' in change&&namesEnd(changes,index)?[[change.set.id,change.set.source] as const]:[]))
+}
+function namesEnd(changes:readonly FactChange[],index:number):boolean{
+  const change=changes[index]!,next=changes[index+1]
+  return 'set' in change&&!!next&&'end' in next&&next.end===change.set.id
+}
+/** The changes without those extra lines. */
+const plainChanges=(changes:readonly FactChange[])=>changes.filter((_,index)=>!namesEnd(changes,index))
+/**
+ * What the records change in the facts, in order. `hidden` messages count as never read, and so do those after the first
+ * `end`. `at` is the message an end names, unless the owner hides it.
+ */
+export function visibleChanges(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>,end=history.length):{row:RangeFacts;change:FactChange;at?:string}[]{
   const places=new Map(history.map((row,index)=>[row.id,index])),late=(id:string)=>places.get(id)!>=end
-  // An end does not say which message it comes from, so it counts from the last one, unless the owner hides all of them.
-  return applying(state,story,history).flatMap(row=>row.changes.filter(change=>'set' in change?!hidden.has(change.set.source)&&!late(change.set.source):
-    !row.sources.every(id=>hidden.has(id))&&!late(row.sources.at(-1)!)).map(change=>({row,change})))
+  return applying(state,story,history).flatMap(row=>{
+    const ends=factEnds(row.changes)
+    return plainChanges(row.changes).flatMap((change):ReturnType<typeof visibleChanges>=>{
+      if('set' in change)return hidden.has(change.set.source)||late(change.set.source)?[]:[{row,change}]
+      // An end without its message counts from the last one read, unless the owner hides all of them.
+      const named=ends.get(change.end),at=named!==undefined&&!hidden.has(named)?named:undefined
+      return row.sources.every(id=>hidden.has(id))||late(at??row.sources.at(-1)!)?[]:[{row,change,...(at===undefined?{}:{at})}]
+    })
+  })
 }
 /**
  * Every fact at the end of this history, also those the owner ended. `hidden` messages count as never read: a fact they
@@ -136,10 +159,15 @@ export function chooseFact(state:State,branch:string,{id,fact,seen,choice}:{id:s
   state.memories[id]=row
   return 'published'
 }
-/** The changes that turn one list of facts into another. */
-export function changedFacts(before:readonly StoryFact[],after:readonly StoryFact[]):FactChange[]{
-  const old=new Set(before),left=new Set(after.map(fact=>fact.id))
-  return [...before.filter(fact=>!left.has(fact.id)).map(fact=>({end:fact.id})),...after.filter(fact=>!old.has(fact)).map(set=>({set}))]
+/** The changes that turn one list of facts into another. `ended` has the messages where facts ended, as far as they are known. */
+export function changedFacts(before:readonly StoryFact[],after:readonly StoryFact[],ended:ReadonlyMap<string,string>=new Map()):FactChange[]{
+  const old=new Set(before),left=new Set(after.map(fact=>fact.id)),over=before.filter(fact=>!left.has(fact.id)),sets=after.filter(fact=>!old.has(fact)).map(set=>({set}))
+  // Where an end was is worth less than the changes themselves.
+  let room=factChangeLimit-over.length-sets.length
+  return [...over.flatMap((fact):FactChange[]=>{
+    const source=ended.get(fact.id)
+    return source===undefined||room--<=0?[{end:fact.id}]:[{set:{...fact,source}},{end:fact.id}]
+  }),...sets]
 }
 
 /** Saves what a run of messages changed, while the branch still contains every one of them. */
@@ -382,7 +410,9 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
   /** What names and numbers may come from. */
   source:string
   /** The answer reached its length limit, so its last line may be incomplete. */
-  cut:boolean;id:()=>string}):{summary:string;facts:StoryFact[]|undefined}|undefined{
+  cut:boolean;id:()=>string}):{summary:string;facts:StoryFact[]|undefined
+  /** The message of each end that names one of the passage. */
+  ended?:Map<string,string>}|undefined{
   const text=reply.replace(/^\s*<(think|thinking)>[\s\S]*?<\/\1>/i,'')
   const heading=/^[ \t#*]*(?:FACTS|\p{Lu}{4,12}(?=[ \t*]*:))[ \t*]*:?[ \t*]*$/mu
   const first=/^[\s#*]*\p{Lu}{4,12}[ \t*]*:[ \t*]*/u.exec(text),body=first?text.slice(first[0].length):text
@@ -394,12 +424,17 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
   const summary=usable&&first?body.slice(0,at!.index).trim():parseSummary(at?text.slice(0,text.length-body.length+at.index):text)
   if(!summary)return undefined
   if(!at)return {summary,facts:undefined}
-  const facts=new Map(all.map(fact=>[fact.id,fact])),words=sourceWords(source)
+  const facts=new Map(all.map(fact=>[fact.id,fact])),words=sourceWords(source),ended=new Map<string,string>()
   for(const row of list.slice(0,factChangeLimit)){
     const word=row[0]!.toUpperCase(),old=target(row,known),english=/^(KEEP|CHANGE|END|NEW)$/.test(word)
     if(/^F\d+$/.test(row[1]??'')){
       if(!old||!facts.has(old.id)||word==='KEEP')continue
-      if(word==='END'||!english&&row.length===3){facts.delete(old.id);continue}
+      if(word==='END'||!english&&row.length===3){
+        const at=row.length===3&&messageNumber.test(row[2]!)?sources[Number(/\d+/.exec(row[2]!)![0])-1]:undefined
+        if(at!==undefined)ended.set(old.id,at)
+        facts.delete(old.id)
+        continue
+      }
     }
     let unsaid=false
     if(!old&&row.length===5&&kindOf(row[1]!)&&titled(row[2]!,row[3]!)){
@@ -425,7 +460,7 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
       source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
     facts.set(fact.id,fact)
   }
-  return {summary,facts:[...facts.values()]}
+  return {summary,facts:[...facts.values()],...(ended.size?{ended}:{})}
 }
 
 /** The facts after a review. A correction counts only with its proof: words of the summary, or another fact at least as new. */

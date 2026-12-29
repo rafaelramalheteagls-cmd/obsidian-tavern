@@ -344,7 +344,7 @@ export type FactTimelineView={id:string;kind:MemoryFactView['kind'];title:string
   events:({place:number;owner?:true}&(
     |{kind:'new'|'changed';title:string;text:string}
     |{kind:'known';people:string[]|'everybody'}
-    /** It was over somewhere from message `from` to `place`. */
+    /** It was over somewhere from message `from` to `place`. They are the same when the memory named the message. */
     |{kind:'ended';from:number}))[]}[]
 export type WorldShadowReport={status:'disabled'|'stale'}|{
   status:'ready';guard:{branch:string;head:string;epoch:number};length:number;at:number;elapsedMs:number;branches:{id:string;name:string}[]
