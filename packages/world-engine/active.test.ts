@@ -41,7 +41,7 @@ it('does not take an owner or an end that only the tracker tells, and takes it o
   const waiting=world([start,slip,slip,slip])
   expect(at(waiting,'Lantern','owner')).toMatchObject({value:'Ana',waits:{value:'Rui',place:4,why:'not-in-text'}})
   expect(at(world([start,slip,start]),'Lantern','owner')?.waits).toBeUndefined()
-  expect(at(world([start,slip,{prose:'Rui lifts his lantern.',records:[item('Rui','Lantern')]}]),'Lantern','owner')).toMatchObject({value:'Rui',since:6})
+  expect(at(world([start,slip,{prose:'Rui takes the lantern.',records:[item('Rui','Lantern')]}]),'Lantern','owner')).toMatchObject({value:'Rui',since:6})
   const lost=world([start,{prose:'It rains.',records:[item('Ana','Lantern','0')]}])
   expect(at(lost,'Lantern','quantity')).toMatchObject({value:'1',waits:{value:'0'}})
 })
@@ -70,7 +70,7 @@ it('keeps two values of one reply, and a name that two cards share, apart from t
   expect(at(world([{prose:'Ivo is here.',records:[npc('Ivo','Pier')]}],['Ivo']),'Ivo','location')).toMatchObject({waits:{why:'shared-name'}})
 })
 it('knows that two people can have the same kind of thing',()=>{
-  const state=world([{prose:'Ana has a rope.',records:[item('Ana','Rope','1','Worn')]},{prose:'Rain.',records:[item('Ana','Rope','1','Worn'),item('Rui','Rope','3')]},{prose:'Rain.',records:[item('Rui','Rope','3')]}])
+  const state=world([{prose:'Ana has a rope.',records:[item('Ana','Rope','1','Worn')]},{prose:'Rui buys a rope.',records:[item('Ana','Rope','1','Worn'),item('Rui','Rope','3')]},{prose:'Rain.',records:[item('Rui','Rope','3')]}])
   expect(things(state).map(row=>[row.entity,row.attribute,row.value,row.waits])).toEqual([
     ['item:rope@ana','condition','Worn',undefined],['item:rope@ana','owner','Ana',undefined],['item:rope@ana','quantity','1',undefined],
     ['item:rope@rui','condition','Good',undefined],['item:rope@rui','owner','Rui',undefined],['item:rope@rui','quantity','3',undefined]])
@@ -146,4 +146,58 @@ it('tells a prompt only what matters and can no longer be read there',()=>{
   expect(tell(state,{...need,room:20})).toEqual(['[message 2] Ivo: condition Well; location Pier'])
   const doubt=world([{prose:'Ana holds the lantern.',records:[item('Ana','Lantern')]},{prose:'Rain.',records:[item('Rui','Lantern')]}])
   expect(tell(doubt,{...need,asked:'The lantern?'}).join()).not.toMatch(/Rui|owner/)
+})
+
+// What the text of a story proves. The tracker claims the change in every one of these.
+type Case=[prose:string,happened:boolean]
+const owned=(rows:Case[])=>rows.map(([prose,happened])=>[prose,at(world([{prose:'Ana lights the blue lantern.',records:[item('Ana','Blue lantern')]},
+  {prose,records:[item('Rui','Blue lantern')]}]),'Blue lantern','owner'),happened] as const)
+const check=(rows:Case[])=>{for(const [prose,slot,happened] of owned(rows))
+  expect([prose,slot?.value,slot?.waits?.value],prose).toEqual([prose,happened?'Rui':'Ana',happened?undefined:'Rui'])}
+it.each<[string,Case[]]>([
+  ['done',[['Ana hands the lantern to Rui.',true],['Rui takes the blue lantern from her hand.',true],['Ana entrega a Rui o blue lantern.',true],['She looks at him. Then Ana gives Rui the lantern, and he nods.',true]]],
+  ['refused',[['Ana does not give Rui the lantern.',false],["Ana won't hand Rui the lantern.",false],['Rui refuses to take the lantern.',false],['Ana never gave the lantern to Rui.',false],['Ana não dá o blue lantern a Rui.',false],['Ana se recusa a entregar o blue lantern a Rui.',false]]],
+  ['intended',[['Rui wants to take the lantern.',false],['Ana will give Rui the lantern tomorrow.',false],['Ana promises Rui that he gets the lantern.',false],['Ana decides to give Rui the lantern.',false],['Rui quer pegar o blue lantern.',false],['Ana vai entregar o blue lantern a Rui.',false]]],
+  ['failed',[['Rui tries to take the lantern, and she steps back.',false],['Rui almost takes the lantern.',false],['Rui fails to take the lantern.',false],['Rui tenta pegar o blue lantern.',false],['Rui quase pega o blue lantern.',false]]],
+  ['supposed',[['If Ana gives Rui the lantern, the guard will see it.',false],['Perhaps Rui took the lantern.',false],['Rui dreams that Ana gives him the lantern.',false],['Talvez Rui pegou o blue lantern.',false],['Ana imagina que Rui pegou o blue lantern.',false],['Does Ana give Rui the lantern?',false]]],
+  ['hearsay',[['The guard says that Rui took the lantern.',false],['"Rui took the lantern," says the guard.',false],['“Ana gave Rui the lantern.”',false],['— Rui pegou o blue lantern — diz o guarda.',false],['According to the porter, Rui bought the lantern.',false],['Dizem que Rui roubou o blue lantern.',false]]],
+  ['not finished',[['Ana offers Rui the lantern.',false],['Ana holds out the lantern to Rui.',false],['Ana is about to give Rui the lantern.',false],['Ana lends Rui the lantern.',false],['Ana gives Rui the lantern. He gives the lantern back.',false],['Ana gives Rui the lantern. She takes it back.',false],['Ana empresta o blue lantern a Rui.',false]]],
+  ['only named',[['Ana and Rui stand beside the lantern.',false],['Rui looks at the lantern while Ana gives the boy a coin.',false],['Rui takes the lantern oil.',false],['Rui gives Ana the lantern.',false],['Rui takes the lantern case to the boat.',false],['Rui watches as the boy takes the lantern.',false],["Ana gives Rui's brother the lantern.",false],['Ana gives the boy the lantern and Rui nods.',false],['Ana entrega o blue lantern ao irmão de Rui.',false]]]
+])('an owner changes only where the text tells it: %s',(_,rows)=>check(rows))
+it('an end has to be told as well',()=>{
+  const run=(prose:string,records:Turn['records'],start:Turn['records'])=>world([{prose:'It begins.',records:start!},{prose,records:records!}])
+  const dead=(prose:string)=>at(run(prose,[npc('Ivo','Pier','Dead')],[npc('Ivo','Pier')]),'Ivo','condition')?.value
+  expect(dead('Ivo dies on the stones.')).toBe('Dead');expect(dead('Rui kills Ivo.')).toBe('Dead');expect(dead('Ivo morreu.')).toBe('Dead')
+  for(const prose of ['Ivo nearly dies.','Ivo kills the wolf.','Rui wants to kill Ivo.','They say that Ivo died.','Ivo stands beside the dead wolf and Rui.','Ivo watches as Rui dies.',"Rui kills Ivo's wolf.",'Ivo buries the dead man.','"Ivo is dead!"','Ivo quase morreu.','Rui tenta matar Ivo.'])expect([prose,dead(prose)]).toEqual([prose,'Well'])
+  const debt=(prose:string)=>at(run(prose,[quest('The debt','Paid')],[quest('The debt','Active')]),'The debt','state')?.value
+  expect(debt('Ana pays the debt.')).toBe('Paid')
+  for(const prose of ['Ana promises to pay the debt.','Ana can not pay the debt.','If she paid the debt, she would be free.','Ana thinks of the debt.'])expect([prose,debt(prose)]).toEqual([prose,'Active'])
+})
+it('does not take a change that the text denies, even of what moves all the time or is new',()=>{
+  expect(at(world([{prose:'Ivo is here.',records:[npc('Ivo','Pier')]},{prose:'Ivo wants to go to the mill.',records:[npc('Ivo','Mill')]}]),'Ivo','location')).toMatchObject({value:'Pier',waits:{value:'Mill',why:'not-done'}})
+  expect(at(world([{prose:'Ana offers Rui the lantern.',records:[item('Rui','Lantern')]}]),'Lantern','owner')).toMatchObject({waits:{value:'Rui',why:'not-done'}})
+  expect(at(world([{prose:'Ana offers Rui the lantern.',records:[item('Rui','Lantern')]}]),'Lantern','owner')?.value).toBeUndefined()
+})
+it('one thing does not become two because a tracker lists it twice',()=>{
+  const state=world([{prose:'Ana lifts the crown.',records:[item('Ana','Crown','1','Whole')]},{prose:'Rui looks at the crown.',records:[item('Ana','Crown','1','Whole'),item('Rui','Crown','1','Bent')]},{prose:'Rain.',records:[item('Rui','Crown','1','Bent')]}])
+  expect([...state.several]).toEqual([])
+  expect(at(state,'Crown','owner')).toMatchObject({value:'Ana',waits:{value:'Rui'}})
+  // Nor does it take on the state of the other one.
+  expect(at(state,'Crown','condition')).toMatchObject({value:'Whole',waits:{value:'Bent'}})
+})
+it('a change that is contradicted later stays open until the text settles it',()=>{
+  const give:Turn={prose:'Ana gives Rui the lantern.',records:[item('Rui','Lantern')]},deny:Turn={prose:'Rui looks at the lantern.',records:[item('Ana','Lantern')]}
+  const state=world([{prose:'Ana lights it.',records:[item('Ana','Lantern')]},give,deny,deny])
+  expect(at(state,'Lantern','owner')).toMatchObject({value:'Rui',waits:{value:'Ana'}})
+  expect(saidBefore(state,99).some(row=>row.attribute==='owner'&&row.name==='Lantern')).toBe(false)
+})
+it('two names that share a word are not taken for each other',()=>{
+  const turn=(prose:string)=>at(world([{prose:'Ana lights it.',records:[item('Ana','Lantern'),npc('Maria Lima','Pier'),npc('Maria Souza','Pier')]},{prose,records:[item('Maria Lima','Lantern')]}]),'Lantern','owner')?.value
+  expect(turn('Maria takes the lantern.')).toBe('Ana')
+  expect(turn('Souza takes the lantern.')).toBe('Ana')
+  expect(turn('Maria Lima takes the lantern.')).toBe('Maria Lima')
+})
+it('thoughts never become part of the state',()=>{
+  const state=world([{prose:'Ivo waits. <obs_nexus>\n<obs_mind>\nIvo: I stole the seal\n</obs_mind>\n</obs_nexus>',records:[npc('Ivo','Pier')]}])
+  expect(JSON.stringify(activeSlots(state))).not.toContain('seal')
 })

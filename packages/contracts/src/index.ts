@@ -358,7 +358,7 @@ export type StatedWorldView={entities:{id:string;kind:'person'|'item'|'quest';na
   damaged:number;limited?:true}
 /** What the world engine holds by itself: values it applied, and those in doubt that wait for a later reply. */
 export type ActiveWorldView={counts:{applied:number;waited:number;settled:number;dropped:number};held:number
-  waiting:{name:string;attribute:string;value?:string;maybe:string;place:number;why:'two-values'|'number'|'not-in-text'|'after-its-end'|'shared-name'}[]
+  waiting:{name:string;attribute:string;value?:string;maybe:string;place:number;why:'two-values'|'number'|'not-in-text'|'not-done'|'after-its-end'|'shared-name'}[]
   recent:{name:string;attribute:string;from:string;to:string;place:number}[]
   /** How many values that still hold no reply of the last so many messages repeats. A request that has only those does not say them. */
   quiet:{messages:number;values:number}[]

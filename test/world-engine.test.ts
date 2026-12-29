@@ -101,7 +101,7 @@ describe.each(Object.keys(open))('world engine on the %s database',platform=>{
     await chat.say(lantern('Ana','Ana holds up the lantern.'));await chat.say(lantern('Rui','It rains.'))
     const doubt=(await chat.ready()).active
     expect(doubt.waiting).toEqual([{name:'Lantern',attribute:'owner',value:'Ana',maybe:'Rui',place:4,why:'not-in-text'}])
-    await chat.say(lantern('Rui','Rui lifts his lantern.'))
+    await chat.say(lantern('Rui','Rui takes the lantern.'))
     const now=(await chat.ready()).active
     expect(now).toMatchObject({waiting:[],counts:{waited:1,settled:1,dropped:0},recent:[{name:'Lantern',attribute:'owner',from:'Ana',to:'Rui',place:6}]})
     // An earlier point has its own state.
