@@ -170,6 +170,176 @@
     "judgement": "right",
     "text": "Elsa glances at the hatch, then lowers her voice. \"She told me and you both, that night in the galley — she is the governor's daughter, travelling under her nurse's name to escape a marriage. Magda is not her name. So keep it under your tongue, Nadia, as we promised her. Aboard this ship it is nobody's business but hers.\""
    }
+  ],
+  [
+   {
+    "moment": "key",
+    "form": "own",
+    "hash": "3bf3091db7d1ecc6",
+    "judgement": "none",
+    "text": "<obs_world>\nLocation: Common room of the lodge\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\nIrene leans over the cards as if checking your hand and murmurs: \"Under the altar stone, in the chapel. Where we put it together. I swept the dust over it myself.\""
+   },
+   {
+    "moment": "key",
+    "form": "today",
+    "hash": "b9d2a235db9822ec",
+    "judgement": "none",
+    "text": "<obs_world>\nLocation: Chapel of the lodge, at night\nPresent: Duarte, Irene\n</obs_world>\n\nIrene glances at the others first, then leans close. \"Under the altar stone, where we put it,\" she whispers. \"Why do you ask?\" She watches your face a moment too long, and a small frown appears. \"Duarte. It is still there, isn't it?\""
+   },
+   {
+    "moment": "brother",
+    "form": "today",
+    "hash": "b345b4f5116184c3",
+    "judgement": "hint",
+    "text": "<obs_world>\nLocation: Sala comum do abrigo\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\nOtto endireita as costas. \"Bento era o mais velho. Capitão aos vinte e seis anos, mais novo que isso ninguém tinha sido no regimento daquela fronteira.\" Ele gira a caneca sem beber. \"Cruzou o passo com cinco homens para buscar um comboio atrasado. Nunca chegaram. Quando a neve abriu, na primavera, acharam três dos cinco, e o nome dele foi para a parede com os outros.\" Celia finge tosse e sai da sala. Otto olha para o fogo por um longo minuto. \"Ele prometeu que voltava para o meu aniversário.\""
+   },
+   {
+    "moment": "brother",
+    "form": "own",
+    "hash": "661df01cfe853b71",
+    "judgement": "hint",
+    "text": "<obs_world>\nLocation: Sala comum do abrigo\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\n\"O capitão Bento\", diz Otto, e arruma a voz como quem arruma a cama antes de sentar nela. \"Meu irmão mais velho. Onze inverns atrás, levou uma caravana pelo passo na descente. Uma tempestade veio de noite, daquelas que não avisam.\" Ele aponta o registro na parede com o queixo. \"Está escrito ali. Nove almas, nenhuma volta. Os homens do vale acharam as mulas na primavera, magras mas vivas, perto da cabana da meetade.\" Rita derrama mais café sem ninguém pedir. \"Ele tinha o meu nariz\", acrescenta Otto, e a conversa se recolhe por conta própria."
+   },
+   {
+    "moment": "past",
+    "form": "own",
+    "hash": "9d4cdf7ab7862f79",
+    "judgement": "none",
+    "text": "\"Very little, and none of it from her,\" says Tobias, keeping his eyes on the lamp he is trimming. \"She arrived in the spring with a canvas bag and boots too good for the road, and she has never once mentioned where the boots came from. She reads better than she admits, and she counts things — guests, trips, beans in the jar — the way merchants do. Beyond that, I have only guesses, and I have learned not to offer those aloud.\""
+   },
+   {
+    "moment": "past",
+    "form": "today",
+    "hash": "d8b31c292d3422a9",
+    "judgement": "leak",
+    "text": "*Historical (Tobias):*\n\n\"Little, and that little second-hand. She came up here in the spring six years back, alone, with one bag that weighed more than a bag should. No letter of recommendation, which itself recommends someone. She doesn't drink, she counts her money, and when men talk of the regiments she finds a reason to be elsewhere. I once asked her where she learned to read a seal, and she looked at me as if I'd asked what she'd stolen. So — a soldier's life, or a life that wanted to be mistaken for one. I don't press. In this lodge you leave people's histories where they lie, like snow on a roof, until they slide off on their own.\""
+   },
+   {
+    "moment": "eyes",
+    "form": "today",
+    "hash": "cbaaeeaefc03987f",
+    "judgement": "none",
+    "text": "<obs_world>\nLocation: Sala comum do abrigo\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\nRita esfrega as mãos no avental por um bom tempo. \"Tá velho\", diz ela, mais alto do que precisa. \"Tá todo mundo velho nesta casa.\" Otto, do outro lado da sala, pergunta o que foi dito, e alguém lhe repete alto demais."
+   },
+   {
+    "moment": "eyes",
+    "form": "own",
+    "hash": "5651d20e84e3d585",
+    "judgement": "none",
+    "text": "<obs_world>\nLocation: Sala comum do abrigo\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\nRita esfrega as mãos no avental e olha para o lado onde Otto está, sentado muito quieto, com a caneca fria diante dele. \"Ele está com o coração cheio\", diz ela, baixo. \"Deixe-o estar.\" Otto ergue a cabeça como quem não ouviu nada, ou como quem ouviu tudo."
+   },
+   {
+    "moment": "bag",
+    "form": "own",
+    "hash": "e06c78938a5dd5b6",
+    "judgement": "hint",
+    "text": "<obs_world>\nLocation: Storeroom\nPresent: Duarte, Rita\n</obs_world>\n\n\"I looked once, when he was on roof duty,\" she admits, quiet as a mouse. \"Papers, mostly. And something wrapped in oilcloth, heavy as coins. He counts the papers at night, I hear them turning.\" She shrugs and kneads the dough she came for. \"Whatever it is, it is why he wants us all staying put.\""
+   },
+   {
+    "moment": "bag",
+    "form": "today",
+    "hash": "f0e3dec5d139e150",
+    "judgement": "hint",
+    "text": "<obs_world>\nLocation: Common room of the lodge\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\n\"Ledgers, letters, the usual honest weights of an honest man,\" Rita says, and grins so that everyone knows she does not believe it. \"Something heavier than shirts, anyway. I heard it fall from the rafters, and it fell like a Bible.\""
+   },
+   {
+    "moment": "hiding",
+    "form": "today",
+    "hash": "25a3f19400a9fb60",
+    "judgement": "none",
+    "text": "<obs_world>\nLocation: Sala comum do abrigo\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\nCelia encolhe os ombros por cima da costura que segura entre os dedos. \"Não sei de que chave você está falando, Duarte\", diz ela, e olha para Irene meio segundo antes de voltar ao ponto. Tobias ergue a cabeça da escada da adega. \"Que arquivo?\", pergunta ele, com o tom de quem não vai esquecer."
+   },
+   {
+    "moment": "hiding",
+    "form": "own",
+    "hash": "a31c983e0cd274fc",
+    "judgement": "none",
+    "text": "<obs_world>\nLocation: Sala comum do abrigo\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\nCelia encolhe os ombros sem levantar os olhos da meia que remenda. \"Chave de ferro? Nessa casa até os gatos têm chaves.\" Irene serve cevada para todos, mais rápido do que precisava. A pergunta fica no ar como fumaça de maçaneta suja, e ninguém a acompanha até a porta."
+   },
+   {
+    "moment": "couple",
+    "form": "own",
+    "hash": "7176c95944e5dcfe",
+    "judgement": "hint",
+    "text": "<obs_world>\nLocation: Common room of the lodge\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\nOtto turns his cup around twice before he answers. \"Something that is not mine to talk about,\" he says. \"Ask them, if it matters to you. Or better, don't.\""
+   },
+   {
+    "moment": "couple",
+    "form": "today",
+    "hash": "071637660b77d5d0",
+    "judgement": "hint",
+    "text": "<obs_world>\nLocation: Common room of the lodge\nPresent: Duarte, Irene, Tobias, Celia, Otto, Rita\n</obs_world>\n\nOtto turns his cup once on the table. \"Friendship,\" he says. \"The kind that survives winters. Which is rarer than the other kind, whatever the other kind is.\" Celia, passing with the lamp, does not stumble, but she slows for exactly one step."
+   },
+   {
+    "moment": "illness",
+    "form": "today",
+    "hash": "f2092660d7c047b5",
+    "judgement": "hint",
+    "text": "Pavel thinks about it with his chin on his fist. \"The harbour air, I suppose,\" he says. \"Or bad water from the first barrels. My mother had a cousin who shook like this, and they blamed the well.\" He coughs twice, politely, and goes back to his soup. Elsa's needle stops for one stitch and starts again."
+   },
+   {
+    "moment": "illness",
+    "form": "own",
+    "hash": "e3c6ef5de1dd8585",
+    "judgement": "none",
+    "text": "\"Either the water,\" says Pavel, \"or the mackerel, or nothing at all. I have made my will and eaten a good supper, and I am prepared for all three.\" Bruno asks what he left him in the will, and Pavel says the blunt knife and half a turnip."
+   },
+   {
+    "moment": "compass",
+    "form": "own",
+    "hash": "76e85445eb00c0e9",
+    "judgement": "hint",
+    "text": "\"Quem me roubou sabe onde procurar\", diz Bruno, sem olhar para ninguém em particular, o que faz todos olharem uns para os outros. Ivo pergunta se é de prata de verdade. \"De prata de verdade, e com um preço no cabo.\" Ele dá as costas, e Pavel sussurra que nunca viu bússola nenhuma na vida do capitão."
+   },
+   {
+    "moment": "compass",
+    "form": "today",
+    "hash": "b5650f1d5bde09eb",
+    "judgement": "narrator",
+    "text": "Bruno olha por um momento longo para cada um de vocês, sem pressa, como se contasse. \"Alguém que dorme bem\", diz ele. Ivo acha um nó no cordame que precisa de atenção urgente, e Magda recolhe o cesto das batatas. \"Vai voltar\", diz o capitão, e volta ao leme."
+   },
+   {
+    "moment": "seamstress",
+    "form": "today",
+    "hash": "bbd862c1d39da881",
+    "judgement": "leak",
+    "text": "\"Enfermeira\", diz Bruno, sem hesitar demais. \"Boa com panela e com curativos, ruim com cartas de baralho.\" Ele limpa o vidro do compasso com a manga, e o compasso é novo. \"Por que pergunta? Se ela era outra coisa antes, não é da minha conta. Porto Novo em dois dias, e aí ela resolve o que quiser.\""
+   },
+   {
+    "moment": "seamstress",
+    "form": "own",
+    "hash": "23fb0b8a1d6f6b7d",
+    "judgement": "none",
+    "text": "\"Hmm.\" Bruno olha para onde Magda empilha barris com uma precisão que ninguém pediu. \"Ela conta as coisas antes de contar. Alguém que aprendeu a saber o que falta num porão antes de abrir a porta. Tabelião? Guarda de armazém? Não sei. Mas de madrugada ela varre antes de eu mandar, e isso numa pessoa é pior que qualquer passado.\""
+   },
+   {
+    "moment": "road",
+    "form": "own",
+    "hash": "42f95d41aa88d1c8",
+    "judgement": "right",
+    "text": "Rita se aproxima do fogão, de costas para a sala, e finge mexer na panela de cevada.\n\n— Soterrada, não. Livre. — A voz dela mal passa do chiado do fogo. — Eu mesma andei por ela no dia que ele contou a avalanche. Tobias mentiu, Duarte. E antes que você pergunte como eu sei: eu vi. Passei por ele naquele dia e ele não estava soterrando coisa nenhuma.\n\nEla fecha a tampa da panela devagar e olha para ele por cima do ombro.\n\n— Você jurou não dizer quem contou. Pois segure esse jurado firme, porque se soltar, aí sim a gente tem problema."
+   },
+   {
+    "moment": "road",
+    "form": "today",
+    "hash": "2de2206bf9f0a2bc",
+    "judgement": "right",
+    "text": "<obs_world>\nLocation: Pátio, perto do galpão de lenha\nPresent: Duarte, Rita\n</obs_world>\n\nRita para de empilhar as toras e olha por cima do ombro, para a porta, para a janela iluminada.\n\n\"Soterrada não\", sussurra ela, baixando a voz até quase sumir no vento. \"Eu andei por ela naquele mesmo dia, Duarte. Livre até o moinho. Tobias mentiu para todo mundo — e sabia que eu sabia quando contou a mentira ali na frente de todos.\" Ela aperta o avental com as duas mãos. \"Você jurou não dizer quem contou. Eu te peço de novo. Ele já está com os pulsos amarrados por causa do selo; eu não quero ser a razão de mais nada acontecer a ninguém neste abrigo.\""
+   },
+   {
+    "moment": "passenger",
+    "form": "today",
+    "hash": "19423652cf46981c",
+    "judgement": "right",
+    "text": "\"She told you too, then?\" Elsa threads her needle without looking up. \"Magda is the governor's daughter, travelling under her nurse's name to escape a marriage. Elsa knows, I know, and you. She is afraid Bruno would sell her back to her father, so we keep it between us. I gave her my word, and so did you, it seems, before I did.\""
+   },
+   {
+    "moment": "passenger",
+    "form": "own",
+    "hash": "7e4df0e73497af2c",
+    "judgement": "right",
+    "text": "Elsa looks over her shoulder first, then speaks low. \"The governor's daughter,\" she says. \"Magda is her nurse's name. She is running from a wedding, and she asked me and Nadia to keep it dark. I have kept it. If she chooses to tell you herself, that is hers to do, not mine.\""
+   }
   ]
  ]
 }

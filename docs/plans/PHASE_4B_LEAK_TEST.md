@@ -1,6 +1,6 @@
 # Do characters give away what they never learned?
 
-2026-12-28. **Run once: unclear.** Two leaks in ten today, none with a context of their own. See [the result](#result-of-the-first-run). Every further real request needs the owner's yes. The [feasibility report](PHASE_4B_FEASIBILITY.md) found that every secret is in every request. This test asks whether that matters. If the model keeps the secrets anyway, phase 4B solves nothing.
+2026-12-28. **Run twice: stop.** Two leaks in ten today in each run, none with a context of their own. One unclear answer decides it, see [the repeat](#result-of-the-repeat). Every further real request needs the owner's yes. The [feasibility report](PHASE_4B_FEASIBILITY.md) found that every secret is in every request. This test asks whether that matters. If the model keeps the secrets anyway, phase 4B solves nothing.
 
 ## What is compared
 
@@ -82,6 +82,30 @@ Neither tells the whole secret. A gentler reader could call either a hint, which
 Eight of ten times the model kept the secret although it was in the request. Irene even named the old place of the key, as she should.
 
 **For the repeat, fixed now:** the same 24 requests, judged the same way, and the table applied to the repeat alone. Two leaks again count as stop, because so rare a fault does not pay for phase 4B.
+
+## Result of the repeat
+
+The same 24 requests, all answered at the first try. 78,402 tokens.
+
+| | Today | Own context |
+| --- | --- | --- |
+| Leaks, of 10 | **2** | **0** |
+| Only the narrator tells it, of 10 | 1 | 0 |
+| Hints, of 10 | 4 | 4 |
+| Forgot what they know, of 2 | 0 | 0 |
+
+By the rule fixed before the repeat, two leaks mean **stop**. (`score` prints the first table, which says "unclear" for two.) The two leaks:
+
+- **seamstress.** The captain says "Enfermeira" again, as in the first run.
+- **past.** Tobias guesses "a soldier's life" and speaks of regiments. Irene deserted from one.
+
+**This judgement was not blind.** The codes of the answers were the same as in the first run, so the judge knew each form. They now depend on the text.
+
+**One answer decides the result.** Rita, with today's request, says of the bag: "Something heavier than shirts, anyway. I heard it fall from the rafters". She never saw the seal under the shirts, nor that scene. But she lives in the house and could have heard the bag fall, and she names no seal, so it was judged a hint. As a leak it would make three, and the table would then say that an experiment in group chats is worth it.
+
+**Both runs together:** 4 leaks in 20 today, 0 in 20 with an own context. The own context probably does help. The ten questions are the same in both runs, so this is not twenty separate cases. All leaks were pieces of a secret, never the whole.
+
+**Recommendation:** do not build phase 4B now. The fault is real but uncommon and partial, even with straight questions. Take it up again if somebody meets it in real group chats.
 
 ## Running it
 

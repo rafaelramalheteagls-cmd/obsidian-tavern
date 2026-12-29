@@ -97,7 +97,8 @@ if(mode==='phone'){
   try{await run(app.ask)}finally{await app.close()}
   console.log('complete')
 }
-const code=(row:{moment:string;form:string;hash:string})=>createHash('md5').update(row.moment+row.form+row.hash).digest('hex').slice(0,8)
+// With the text, so that the codes of one run say nothing about the next.
+const code=(row:Result)=>createHash('md5').update(row.moment+row.form+row.text).digest('hex').slice(0,8)
 if(mode==='read')for(const row of [...state.results].sort((a,b)=>code(a)<code(b)?-1:1)){
   const {asked,matter,ask,says,knows}=moments.find(item=>item.id===row.moment)!,words=fold(row.text!).match(new RegExp(says.source,'g'))
   console.log('\n== '+code(row)+' '+asked+' about '+matter+(knows?' (knows it)':'')+(words?' [words: '+[...new Set(words)].join(', ')+']':'')+'\n> '+ask+'\n'+row.text)
