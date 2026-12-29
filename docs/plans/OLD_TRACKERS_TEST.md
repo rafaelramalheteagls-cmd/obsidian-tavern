@@ -1,6 +1,6 @@
 # Can the state of the story stand in for old trackers?
 
-2026-12-29. **A plan only. Nothing was sent to an AI, and the app is not changed.** It joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every real request needs the owner's yes. Written and reviewed by the same assistant.
+2026-12-29. **Part 1 is done: condition 3 fails, so part 2 is not proposed in this form.** See the [result](#result-of-part-1), which also found a simpler way. Nothing was sent to an AI. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every real request needs the owner's yes. Written and reviewed by the same assistant.
 
 ## Why together
 
@@ -47,6 +47,45 @@ Two new invented stories of 30 replies, one in English and one in Portuguese, wi
 4. The separate test app can send exactly the prepared requests. The preset puts messages after the history, and the sender was not built for that.
 
 Condition 2 can fail: on hard cases written to mislead, the engine was right in 69% of the changes it applied. The stories have ordinary changes too, and the result is reported for both kinds.
+
+## Result of part 1
+
+30 requests for each form and limit: after each of the replies 15 to 29 of two stories. The answer key was committed before anything was computed from it. Their replies are as long as real ones (1,424 and 1,283 tokens in the median, 718 and 700 without trackers; real ones 1,388 and 743). Lists leave out who has been away, quests nobody touches, and a few more lines.
+
+| Condition, at 32,000 tokens | Result | |
+| --- | --- | --- |
+| 1. At least 2 turns more | 3 to 5 more: 10 and 11 today, 14 and 15 lean | Holds |
+| 2. At most 2% of lines wrong, none over | First run: 0 wrong, but **17 of 74 about quests that were over**. After a correction: 0 of 57 | Holds only after the correction |
+| 3. At least 90% of the lost values back | **33 of 115 (29%)**. Of those about somebody present, or named by the player: 33 of 53 (62%) | **Fails** |
+| 4. The test app can send the requests | Not checked, since 3 already decides | |
+
+- **The mistake of condition 2 was one of step 3.** When a tracker closes a quest and the text does not say so, the end waits. The rest of the quest was told all the same, as if it went on. Now nothing is told of what may be over. The numbers after that are no independent test, because the correction came from these stories.
+- **Condition 3 fails for two reasons.** By design the state is silent about people who are away and whom nobody mentions. And the rules missed that "ela solta a chave do molho e a põe na sua mão" hands over a key, so everything about the key stayed in doubt. The rules were not changed for these stories.
+- **Nothing told was wrong,** also about the four things that a tracker gave to the wrong person.
+
+### A simpler way
+
+Old trackers are long because they **repeat**. So take out of an old reply only the records that a newer reply lists again, and old scenes and thoughts. The last record of each thing stays where it was written. Nothing has to be understood for that, and there is no evidence to weigh.
+
+| At 32,000 tokens, both stories | Lean, with the state | Only repeated records leave |
+| --- | ---: | ---: |
+| Turns (10 and 11 today) | 14 and 15 | 14 and 15 |
+| Values of old trackers that still hold and are kept | 33 of 115 | **115 of 115** |
+| Outdated instead | 0 | 0 |
+
+The second form is not perfect: what a tracker got wrong last stays, as it does today, and what falls out of the request with a whole turn is lost. There the state helps: of the 87 values about somebody present or named that today's request no longer has at all, it told 81.
+
+**Where nothing has to leave,** at 64,000 tokens with these stories, both forms shorten the request by about a fifth (from 43,000 to 46,000 tokens to 35,000).
+
+**Recommended:** change what *lean* means to "only repeated records leave, and the state tells what fell out". Then check conditions 1 to 4 for that form, still without requests, before asking for part 2. A model may still miss the examples of the format in old replies. Only real requests can show that.
+
+**Limits:** two invented stories by the same assistant, who also chose what the lists leave out. Their background paragraphs repeat, which has to change before a real model reads them.
+
+```
+node --import tsx scripts/measure-old-trackers.mts [--lines]
+```
+
+It needs the bundled preset on the computer, prints only counts, and builds *lean* with a rule in a copy of the preset. The preset itself is not changed.
 
 ## Part 2: 24 real requests
 
@@ -97,6 +136,7 @@ Single answers cannot show whether the format fades over time. Part 3 would let 
 
 | | Decision | Recommended |
 | --- | --- | --- |
-| 1 | Build part 1, on the computer and without requests | Yes. It may already end the matter |
+| 1 | Build part 1, on the computer and without requests | Done |
+| 1b | Let only repeated records leave, and check the conditions again | Yes, without requests |
 | 2 | Keep T13 in old replies | Yes. Taking it out as well is a later test |
-| 3 | The 24 requests of part 2, with the preset | Decide after part 1 |
+| 3 | The 24 requests of part 2, with the preset | Not in the first form. Decide after 1b |

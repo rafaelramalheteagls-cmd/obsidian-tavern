@@ -1,5 +1,5 @@
 import {nameKey} from './claims.ts'
-import {activeSlots,type ActiveSlot,type ActiveWorld} from './active.ts'
+import {activeSlots,mayBeOver,type ActiveSlot,type ActiveWorld} from './active.ts'
 
 export type TellingNeed={
   /** Whether the message at this place goes into the prompt word for word. What it says needs no second telling. */
@@ -17,7 +17,7 @@ const longest=400
 
 /**
  * What matters now and can no longer be read in the messages sent, the most useful first. Nothing that waits, nothing that is
- * over, and nothing of a thing whose owner is in doubt.
+ * over or may be, and nothing of a thing whose owner is in doubt.
  */
 export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:TellingNeed):ToldLine[]{
   if(room<=0)return []
@@ -26,7 +26,7 @@ export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:Telli
   const here=new Set([...players,...(all.find(row=>row.kind==='scene'&&row.attribute==='present')?.value??'').split('; ').filter(Boolean).map(nameKey)])
   const about=(name:string)=>here.has(nameKey(name))||named(name)
   const owners=new Map(slots.filter(row=>row.attribute==='owner').map(row=>[row.entity,row]))
-  const closed=new Set(slots.filter(row=>row.over&&row.attribute!=='condition'||row.kind==='item'&&row.over).map(row=>row.entity))
+  const closed=new Set(slots.filter(row=>mayBeOver(row)||row.over&&row.attribute!=='condition'||row.kind==='item'&&row.over).map(row=>row.entity))
   const rank=(slot:ActiveSlot):number|undefined=>{
     const owner=owners.get(slot.entity)
     if(closed.has(slot.entity)||owner?.waits)return
