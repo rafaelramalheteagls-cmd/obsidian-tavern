@@ -10,7 +10,7 @@ import {Narrative} from '../../apps/server/src/index.ts'
 import {PresetLibrary} from '../../apps/server/src/presets.ts'
 import {openLocal} from '../../apps/server/src/http.ts'
 import {ompPreset} from '../fixtures/omp.ts'
-import {worldStories} from '../fixtures/world-stories.ts'
+import {withRecords,worldStories} from '../fixtures/world-stories.ts'
 import {restrictNetwork} from '../network.ts'
 import {openSettingsPart,openWorkspaceNavigation} from './navigation.ts'
 
@@ -26,7 +26,10 @@ for(const [language,mobile] of [['en',false],['pt-BR',true]] as const)test.descr
     const branch=app.createSession('fixture',{key:'world',title:'Marias',characterRevision:card.revision.id,presetFree:true}),presets=new PresetLibrary(repo),preset=ompPreset()
     presets.save('Trackers',preset)
     presets.bindSession(branch,app.view(branch).configuration!.id,{preset:preset.preset,revision:preset.id,order:preset.orders[0]!.id,strategy:'native'})
-    app.execute('fixture',{op:'import',key:'story',guard:app.view(branch).guard,turns:story.turns.slice(0,3).flatMap((turn,index)=>[
+    const lantern=t('Copper lantern','Lanterna de cobre'),mill=t('Mill','Moinho'),pier=t('Pier','Cais')
+    const stated=[['obs_inventory',[['Owner','Rui'],['Item',lantern],['Quantity','1'],['Condition',t('Dented','Amassada')],['Notes','Unknown']]],
+      ['obs_npc',[['Name','Ivo'],['Location',mill]]],['obs_npc',[['Name','Ivo'],['Location',pier]]]] as const
+    app.execute('fixture',{op:'import',key:'story',guard:app.view(branch).guard,turns:story.turns.slice(0,3).map((turn,index)=>index===1?{...turn,reply:withRecords(turn.reply,...stated)}:turn).flatMap((turn,index)=>[
       {role:'user' as const,texts:['...'],selected:0,at:index*2},{role:'assistant' as const,texts:[turn.reply],selected:0,at:index*2+1}])})
     const {configuration,history}=app.view(branch),you=story.persona,secret=t('The old mill has a hidden door.','O moinho velho tem uma porta escondida.'),now=t('The hidden door of the old mill is locked.','A porta escondida do moinho velho está trancada.')
     new ChronicleService(app,()=>false,()=>false).saveAutomaticMemory({session:configuration!.session,branch,expectedConfiguration:configuration!.id,enabled:true})
@@ -61,6 +64,18 @@ for(const [language,mobile] of [['en',false],['pt-BR',true]] as const)test.descr
       await expect(world).toContainText(t('Place: Mill','Lugar: Moinho'))
       await expect(world).toContainText('Maria Lima → Rui')
       await expect(world).toContainText(t('may be the same as Maria Lima, Maria Souza','pode ser a mesma pessoa que Maria Lima, Maria Souza'))
+      const trackers=world.getByRole('region',{name:t('Stated by the trackers','Declarado pelos trackers')})
+      await trackers.getByText(t('Items (1)','Itens (1)'),{exact:true}).click()
+      await trackers.locator('summary').filter({hasText:lantern}).click()
+      // The last reply no longer lists it.
+      await expect(trackers).toContainText(t('quantity: 1 · Inventory · message 4','quantidade: 1 · Inventário · mensagem 4'))
+      await trackers.getByText(t('People (1)','Pessoas (1)'),{exact:true}).click()
+      await trackers.locator('summary').filter({hasText:'Ivo'}).click()
+      await expect(trackers).toContainText(mill+' / '+pier)
+      await expect(trackers).toContainText(t('One reply said both','Uma resposta disse os dois'))
+      expect(await trackers.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)
+      await trackers.scrollIntoViewIfNeeded()
+      await page.screenshot({path:'test-results/story-world/'+language+'-trackers.png'})
       const changed=world.getByRole('region',{name:t('What changed','O que mudou')})
       await changed.getByText(t('Over (1)','Terminaram (1)'),{exact:true}).click()
       await changed.locator('summary').filter({hasText:t('Six coins are owed to Rui.','Há seis moedas devidas a Rui.')}).click()

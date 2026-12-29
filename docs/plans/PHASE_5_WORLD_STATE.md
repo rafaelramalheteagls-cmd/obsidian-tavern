@@ -176,7 +176,8 @@ Measured with `scripts/measure-world-state.mts` on the owner's Windows computer,
 | Records, MB (chat: 27 MB at 5,000) | 0.02 | 0.09 | 0.45 | 5% of the chat |
 | A copy of the state with every reply instead, MB | 2 | 30 | **586** | Rejected |
 
-- The phone was not measured. In phase 1 it took about twice as long as the desktop. It is measured in the first step.
+- **Measured on a Galaxy A56 on 2026-12-28**, a fictional chat of 5,000 messages with 7 trackers in each reply, 250 records of the memory and 400 facts that changed: the whole story world, with the timeline and steps 2 and 3, is read in 0.53 to 0.78 s (desktop 0.41 to 0.45 s). Opened from the screen it shows after 1.5 s, and a list of 375 facts opens in 0.09 s.
+- **Found there, and older than this phase:** the chat itself draws all 5,000 messages at once, about 880,000 elements of the page. The story world adds 15,000.
 - Requests to the AI: none. Tokens: none. Time added to a reply: none, since nothing runs while one is written.
 
 ## Risks
