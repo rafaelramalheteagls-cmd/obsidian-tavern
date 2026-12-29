@@ -1,15 +1,16 @@
 import {ompTrackers} from '@tavern/core'
 import {nameKey,type StateClaim,type StateTracker} from './claims.ts'
+import {evidenceIn,type Claimed} from './evidence.ts'
 import type {WorldMessage} from './world.ts'
 
 /** Part of what a kept state depends on: another version reads the messages again. */
-export const activeRules=1
+export const activeRules=2
 /** An accepted reply. `prose` is its text without trackers. `cut`: it was accepted before its end, so its trackers prove nothing. */
 export type ActiveReply=WorldMessage&{prose:string;cut?:true}
 /** Names that two cards or personas share, and those of the player, whom a text calls "you". As `nameKey` writes them. */
 export type ActiveNames={shared:ReadonlySet<string>;players:ReadonlySet<string>}
 export type ActiveKind=StateClaim['kind']|'pair'|'scene'
-export type WaitReason='two-values'|'number'|'not-in-text'|'after-its-end'|'shared-name'
+export type WaitReason='two-values'|'number'|'not-in-text'|'not-done'|'after-its-end'|'shared-name'
 export type ActiveSlot={entity:string;kind:ActiveKind;name:string;attribute:string
   /** Without one there is only something waiting. `since`: the message that set it. `told`: the newest that said so. */
   value?:string;since?:number;told?:number;source?:string;edited?:true
@@ -43,6 +44,12 @@ export const proseOf=(text:string)=>text.replace(trackerBlock,' ')
 const moving=new Set(['location','condition','activity','availability','objective','progress','notes','hp','mp','stamina','xp'])
 const ending=/^(?:completed?|failed|closed|abandoned|paid|dead|lost|destroyed|used up|0|conclu[ií]d[oa]|complet(?:a|o|ad[oa])|falhou|fracassad[oa]|encerrad[oa]|abandonad[oa]|pag[oa]|mort[oa]|perdid[oa]|destru[ií]d[oa])$/iu
 const endable=new Set(['state','condition','quantity'])
+const failing=/^(?:failed|abandoned|lost|falhou|fracassad[oa]|abandonad[oa]|perdid[oa])$/iu
+/** What the text would have to tell for this change. */
+const claimOf=({kind,name,attribute,about}:Said,value:string,ends:boolean):Claimed=>
+  attribute==='owner'?{kind:'owner',item:name,to:value}:
+  ends?{kind:'end',name,how:kind==='quest'?failing.test(value.trim())?'failed':'done':kind==='item'?'gone':'dead'}:
+  {kind:'value',name:about[0]!,value}
 /** The largest step the preset allows for a relationship. */
 const largestStep=20
 const wordsOf=(text:string):string[]=>nameKey(text).match(/[\p{L}\p{N}]{3,}/gu)??[]
@@ -94,8 +101,9 @@ function said({claims}:ActiveReply,several:ReadonlySet<string>):Said[]{
 
 /**
  * Takes in the next reply of a path. Clear changes are applied; those in doubt wait beside the value until a later reply
- * settles them. A tracker that repeats itself settles nothing, because a model copies its last one with its mistakes: the
- * text of the story has to name those concerned. What a reply leaves out stays as it was, and one that was cut says nothing.
+ * settles them. What lasts or ends changes only where a sentence of the story tells that it happened: that the names are in
+ * the text proves nothing, and neither does a tracker that repeats itself, because a model copies its last one with its
+ * mistakes. What a reply leaves out stays as it was, and one that was cut says nothing.
  */
 export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:ActiveNames):void{
   const {slots,several}=world,counts={...world.counts},step:Step={slots:[],several:[],counts:world.counts,limited:world.limited,log:[]},touched=new Set<string>()
@@ -107,15 +115,26 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
   if(!reply.cut){
     const owners=new Map<string,Set<string>>()
     for(const {kind,name,owner} of reply.claims.states)if(kind==='item'&&owner)owners.set(nameKey(name),(owners.get(nameKey(name))??new Set()).add(nameKey(owner)))
+    const people=():string[]=>known??=[...new Set([...players,...reply.claims.scenes.flatMap(scene=>scene.present?.map(person=>person.name)??[]),
+      ...reply.claims.states.flatMap(row=>row.kind==='person'?[row.name]:row.owner?[row.owner]:[]),
+      ...[...slots.values()].flatMap(slot=>slot.kind==='person'?[slot.name]:slot.attribute==='owner'&&slot.value?[slot.value]:[])])]
+    let known:string[]|undefined
+    const tells=evidenceIn(reply.prose,{players,names:people})
     for(const [item,who] of owners)if(who.size>1&&!several.has(item)){
+      // One thing does not become two because a tracker lists it twice. The text has to tell how the other one got theirs.
+      const first=slots.get('item:'+item+'\nowner')?.value
+      if(first!==undefined&&![...who].every(name=>name===nameKey(first)||tells({kind:'owner',item,to:name})==='told'))continue
       several.add(item);step.several.push(item)
       // What was known belongs to the one who had it until now.
       const before='item:'+item,entity=before+'@'+nameKey(slots.get(before+'\nowner')?.value??'')
       for(const [key,slot] of [...slots])if(slot.entity===before){put(key,undefined);put(entity+'\n'+slot.attribute,{...slot,entity})}
     }
     const names=naming(reply.prose),{place,id:message}=reply
-    for(const {entity,kind,name,attribute,values,about,witnesses,step:change} of said(reply,several)){
-      const key=entity+'\n'+attribute,value=values[0]!,old=slots.get(key),scene=kind==='scene'
+    // What a record says of a thing whose owner is in doubt may be about another such thing.
+    const doubted=new Map<string,WaitReason>()
+    for(const row of said(reply,several)){
+      const {entity,kind,name,attribute,values,about,witnesses,step:change}=row
+      const key=entity+'\n'+attribute,old=slots.get(key),scene=kind==='scene',value=values.find(value=>nameKey(value)!==nameKey(old?.value??''))??values[0]!
       if(!old&&slots.size>=activeLimits.slots){world.limited=true;continue}
       if(values.length===1&&old?.value!==undefined&&nameKey(old.value)===nameKey(value)){
         // The story is back at what was known: whatever waited was a slip.
@@ -125,24 +144,28 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
         continue
       }
       const before=old?.value,waited=old?.waits
-      const ends=endable.has(attribute)&&ending.test(value.trim()),witness=witnesses.every(row=>players.has(nameKey(row))||names(row))
+      const ends=endable.has(attribute)&&ending.test(value.trim()),shares=about.some(name=>shared.has(nameKey(name)))
       const follows=(from:string)=>!!change&&Math.abs(change.by)<=largestStep&&Math.min(100,Math.max(0,Number(from)+change.by))===change.to
-      const why:WaitReason|undefined=scene?undefined:values.length>1?'two-values':about.some(row=>shared.has(nameKey(row)))?'shared-name':
-        before===undefined?undefined:old!.over?'after-its-end':
-        change?follows(before)?undefined:'number':
-        (ends||!moving.has(attribute))&&!witness?'not-in-text':undefined
-      const settles=!!waited&&witness&&why!=='two-values'&&why!=='shared-name'&&(nameKey(waited.value)===nameKey(value)||follows(waited.value))
+      const number=kind==='pair'&&attribute!=='bond',proof=scene||number||values.length>1||shares?undefined:tells(claimOf(row,value,ends))
+      // What is new, or changes all the time, is taken unless the text says it did not happen. The rest has to be told.
+      const enough=proof==='told'||proof==='silent'&&(before===undefined||moving.has(attribute)&&!ends)
+      const why:WaitReason|undefined=scene?undefined:values.length>1?'two-values':shares?'shared-name':
+        before!==undefined&&old!.over?'after-its-end':
+        number?before===undefined||change&&follows(before)?undefined:'number':
+        enough?doubted.get(entity):proof==='denied'?'not-done':'not-in-text'
+      if(why&&attribute==='owner')doubted.set(entity,why)
+      const again=!!waited&&nameKey(waited.value)===nameKey(value)
+      const settles=!!waited&&why!=='two-values'&&why!=='shared-name'&&(number?witnesses.every(name=>players.has(nameKey(name))||names(name))&&(again||follows(waited.value)):again&&proof==='told')
       const applied=!why||settles
       step.log.push({id:[message,entity,attribute].join('\n'),entity,kind,name,attribute,...(before===undefined?{}:{from:before}),to:value,message,place,
         result:applied?'applied':'waits',...(applied?{}:{why:why!}),...(ends?{ends:true as const}:{})})
       if(!applied){
-        const same=waited&&nameKey(waited.value)===nameKey(value)
-        if(!same)counts.waited++
-        put(key,{...old??{entity,kind,name,attribute},waits:same?waited:{value,place,message,why:why!}})
+        if(!again)counts.waited++
+        put(key,{...old??{entity,kind,name,attribute},waits:again?waited!:{value,place,message,why:why!}})
         continue
       }
       if(!scene)counts.applied++
-      if(waited)counts[settles?'settled':'dropped']++
+      if(waited)counts[again||settles?'settled':'dropped']++
       put(key,{entity,kind,name:old?.name??name,attribute,value,since:place,told:place,source:message,...(reply.edited?{edited:true as const}:{}),...(ends?{over:true as const}:{})})
     }
   }

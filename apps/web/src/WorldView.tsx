@@ -62,7 +62,8 @@ function Active({active:{counts,held,waiting,recent,quiet,unsaid},t}:{active:Act
   const names=attributeNames(t),what=(row:{name:string;attribute:string})=><><strong>{row.name}</strong>, {names[row.attribute]??row.attribute}</>
   const message=(place:number)=><small> · {t('message','mensagem')} {place}</small>
   const reasons:Record<ActiveWorldView['waiting'][number]['why'],string>={'two-values':t('one reply said both','uma resposta disse os dois'),
-    number:t('the change it wrote does not lead to its number','a mudança escrita não leva ao número'),'not-in-text':t('only the tracker says so, not the text','só o tracker diz isso, não o texto'),
+    number:t('the change it wrote does not lead to its number','a mudança escrita não leva ao número'),'not-in-text':t('only the tracker says so, the text does not tell it','só o tracker diz isso, o texto não conta'),
+    'not-done':t('the text speaks of it, but not as something that happened','o texto fala disso, mas não como algo que aconteceu'),
     'after-its-end':t('it was over already','já tinha terminado'),'shared-name':t('more than one card or persona has this name','mais de uma ficha ou persona tem este nome')}
   return <section className="timelineView" aria-label={t('Kept up to date by itself','Atualizado sozinho')}><h4>{t('Kept up to date by itself','Atualizado sozinho')}</h4>
     <p>{t('The app follows the replies you accept. What is clear counts at once. What is in doubt waits for a later reply, and you do not have to do anything. None of this is sent to the AI yet.',
