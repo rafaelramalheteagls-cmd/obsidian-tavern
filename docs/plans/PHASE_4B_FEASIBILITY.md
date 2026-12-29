@@ -104,7 +104,7 @@ Leaving the narrator with everything has a price: D is one more request for each
 
 Before any code of phase 4B:
 
-1. **Test whether there is a problem.** Send the moments where somebody is asked about a secret as they are today and as D would send them, and count the replies that give it away. 12 moments in both forms are 24 requests, about 77,000 tokens plus the replies. This needs the owner's yes.
+1. **Test whether there is a problem.** Send the moments where somebody is asked about a secret as they are today and as D would send them, and count the replies that give it away. 12 moments in both forms are 24 requests, about 77,000 tokens plus the replies. This needs the owner's yes. [Run twice](PHASE_4B_LEAK_TEST.md): 2 leaks in 10 today each time, 0 with a separate context. Its rule says stop, with one unclear answer.
 2. **Stop if today's requests rarely give anything away.** Then phase 4B solves nothing that a player would notice.
 3. If they do, and D helps, build D as an option for group chats: off by default, only with trackers, and with today's request wherever the list of who is present cannot be read.
 4. Until then the Inspector is enough to answer "why did they know that?".

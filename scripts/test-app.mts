@@ -5,9 +5,11 @@ import {randomUUID} from 'node:crypto'
 
 type Usage={reportedInput:number|null;reportedOutput:number|null;reportedReasoning:number|null}|undefined
 export type AppAnswer={status:string;finish?:string|null;attempts?:number|undefined;ms:number;text:string|null;usage?:Usage;settings?:string;model?:string|undefined}
-/** `kind` names the instruction, which is the first message. `sending` runs right before the request leaves. */
-export type AskApp=(kind:string,messages:readonly {content:string}[],sending:()=>void)=>Promise<AppAnswer>
-export async function testApp(label:string):Promise<{ask:AskApp;close:()=>Promise<void>}>{
+/** `kind` names the instructions: the messages of the system, which are the same for one kind. The others are the chat, and the last is of the user. `sending` runs right before the request leaves. */
+export type AskApp=(kind:string,messages:readonly {role?:string;content:string}[],sending:()=>void)=>Promise<AppAnswer>
+export type CallApp=(path:string,body?:unknown,raw?:boolean)=>Promise<any>
+/** The app of the phone. */
+async function phone():Promise<{call:CallApp;close:()=>void}>{
   const pages=await (await fetch('http://127.0.0.1:9333/json')).json() as {type:string;url:string;webSocketDebuggerUrl:string}[]
   const page=pages.find(row=>row.type==='page'&&row.url.startsWith('https://localhost'))
   if(!page)throw Error('the test app is not open')
@@ -22,12 +24,18 @@ export async function testApp(label:string):Promise<{ask:AskApp;close:()=>Promis
     if(!value?.ok)throw Error(path+' '+(value?value.status+' '+value.text.slice(0,200):'no answer'))
     return path==='live/direct'||!value.text?value.text:JSON.parse(value.text)
   }
+  return {call,close:()=>socket.close()}
+}
+/** `app` is only for a rehearsal without the phone. */
+export async function testApp(label:string,app?:{call:CallApp;close:()=>void}):Promise<{ask:AskApp;close:()=>Promise<void>}>{
+  const {call,close}=app??await phone()
   // Only a library without any chat of an owner is used.
   const strangers=(await call('chats') as {title:string}[]).filter(row=>!row.title.startsWith(label))
   if(strangers.length)throw Error('this app has other chats')
   const presets:Partial<Record<string,{preset:string;revision:string}>>={}
-  const preset=async(kind:string,instruction:string)=>presets[kind]??=await (async()=>{
-    const rows=[{identifier:'main',name:'Main',role:'system',content:instruction},{identifier:'chatHistory',name:'History',marker:true}]
+  const preset=async(kind:string,before:readonly string[],after:readonly string[])=>presets[kind]??=await (async()=>{
+    const rows=[...before.map((content,index)=>({identifier:index?'before'+index:'main',name:'Before '+index,role:'system',content})),{identifier:'chatHistory',name:'History',marker:true},
+      ...after.map((content,index)=>({identifier:'after'+index,name:'After '+index,role:'system',content,injection_position:1,injection_depth:1,injection_order:100+index}))]
     const text=JSON.stringify({prompts:rows,prompt_order:[100000,100001].map(character_id=>({character_id,order:rows.map(({identifier})=>({identifier,enabled:true}))}))})
     const {ticket}=await call('engine/import',text,true),head=await call('engine/confirm',{name:label+' '+kind,ticket})
     return {preset:head.base?.preset??head.preset,revision:head.base?.revision??head.revision}
@@ -40,15 +48,22 @@ export async function testApp(label:string):Promise<{ask:AskApp;close:()=>Promis
     return JSON.stringify(rest)
   }
   const ask:AskApp=async(kind,messages,sending)=>{
-    const base=await preset(kind,messages[0]!.content),chat=[{user_name:'User',character_name:'Character',create_date:'2026-12-28',chat_metadata:{}},{name:'User',is_user:true,send_date:'2026-12-28',mes:messages[1]!.content}]
+    // One system message and one of the user need no roles.
+    const roles=messages.map((row,index)=>row.role??(index?'user':'system')),start=roles.findIndex(role=>role!=='system'),of=(system:boolean,from:number)=>messages.filter((_,index)=>index>=from&&(roles[index]==='system')===system)
+    if(roles.at(-1)!=='user'||roles.slice(start).join(' ').replace(/ system/g,'').includes('user user'))throw Error('the chat does not end with the user, or has two in a row')
+    const spoken=messages.flatMap((row,index)=>roles[index]==='system'?[]:[{content:row.content,user:roles[index]==='user'}])
+    const base=await preset(kind,messages.slice(0,start).map(row=>row.content),of(true,start).map(row=>row.content)),chat=[{user_name:'User',character_name:'Character',create_date:'2026-12-28',chat_metadata:{}},
+      ...spoken.map(row=>({name:row.user?'User':'Character',is_user:row.user,send_date:'2026-12-28',mes:row.content}))]
     // Imported, because a passage is longer than a message that can be typed.
     const made=await call('sessions/import/sillytavern',{key:randomUUID(),title:label,characterRevision:null,personaRevision:null,text:chat.map(row=>JSON.stringify(row)).join('\n')}),branch=made.branch??made.guard?.branch
     let view=await call('chats/'+branch)
     await call('engine/bind',{kind:'session',target:branch,expected:view.session.configuration.id,binding:{...base,order:'100001',strategy:'native'}})
     view=await call('chats/'+branch)
-    const access=await call('access'),command={key:randomUUID(),guard:view.guard,mode:'normal',text:'',retryTurn:view.history[0].id,configuration:view.session.configuration.id}
-    const seen=await call('inspect/preview',command),texts=(seen.messages??seen.plan?.messages??seen.inspection?.messages??[]).map((row:any)=>row.content)
-    if(JSON.stringify(texts)!==JSON.stringify(messages.map(row=>row.content)))throw Error('the request would not be exact')
+    const access=await call('access'),command={key:randomUUID(),guard:view.guard,mode:'normal',text:'',retryTurn:view.history.at(-1).id,configuration:view.session.configuration.id}
+    const seen=await call('inspect/preview',command),texts=(seen.messages??seen.plan?.messages??seen.inspection?.messages??[]).map((row:any)=>[row.role,row.content])
+    // The memory of the app would send requests of its own.
+    if(view.session.configuration.automaticMemory||view.automaticMemory)throw Error('automatic memory is on')
+    if(JSON.stringify(texts)!==JSON.stringify(messages.map((row,index)=>[roles[index],row.content])))throw Error('the request would not be exact')
     const now=await settings()
     if(!/"reasoning_effort":"low"/.test(now))throw Error('low reasoning is not set')
     sending()
@@ -58,5 +73,5 @@ export async function testApp(label:string):Promise<{ask:AskApp;close:()=>Promis
     const find=(value:any):any=>value&&typeof value==='object'?'reportedInput' in value?value:Object.values(value).map(find).find(Boolean):undefined
     return {status:end.status,finish:end.transport?.finishReason,attempts:end.transport?.attempts,ms,text:last?.role==='assistant'?last.text:end.transport?.finishReason==='length'&&partial?partial:null,usage:find(detail),settings:now,model:end.transport?.returnedModel}
   }
-  return {ask,close:async()=>{socket.close()}}
+  return {ask,close:async()=>close()}
 }
