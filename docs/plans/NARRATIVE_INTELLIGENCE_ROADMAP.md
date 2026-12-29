@@ -177,7 +177,7 @@ Step A depends on no other phase and can be done at any time.
 
 ### Phases 5 and 6
 
-Phase 5 has its own [audit and plan](PHASE_5_WORLD_STATE.md) since 2026-12-28. Where it differs from this document, the plan counts.
+Phase 5 has its own [audit and plan](PHASE_5_WORLD_STATE.md) since 2026-12-28. Where it differs from this document, the plan counts. On 2026-12-29 the owner corrected its direction: an engine that works by itself, with the Inspector only for looking inside. See the [proposed plan](WORLD_ENGINE_ACTIVE.md).
 
 These match items 2, 4 and 5 of "Beyond SillyTavern" in the product roadmap. Timeline, factions, conditions and world events follow only if the first three systems are used. Their detailed scope waits for the results of phases 1 to 4.
 
