@@ -146,22 +146,24 @@ The rows are written by hand, so this shows what the app can check. It does **no
 - That sentence also loses one right return in each language.
 - Paths are lists of messages here. Real records and branches were tried in P1.1.
 
-## Step 5: a real test, not authorized yet
+## Step 5: a real test, prepared and not sent
+
+**Status (2026-12-29):** the passages, their key, the sender and the judge are ready. Sending still needs the owner's yes.
 
 **Question:** does the present model fill in these lines correctly, and do summary and facts stay as good?
 
 **Two ways, side by side:** the memory request of today, and the same request with the new part. Same model and settings as before: `glm-5.3-flash`, low reasoning, in the separate test app, with invented stories. The owner enters the key.
 
-**Stories:** six new passages in each language, none of them used before, with about four events each and as many traps: offers, refusals, lies, dreams, plans, borrowed things, secrets. One passage has no event. They and their answer key are committed before the first request. Two more passages in each language are for development only.
+**Stories:** [six new passages](../../test/fixtures/observation-stories.ts), each told in English and Portuguese, with 20 events and 19 traps in each language: offers, refusals, lies, dreams, plans, borrowed things, secrets. One passage has no event. Two more passages are for development only. All of them and their key are committed before the first request.
 
 | | Requests | Tokens |
 | --- | --- | --- |
-| Development: does the model follow the form? 4 passages, only the new way | 4 | about 16,000 |
-| Test: 12 passages, 2 ways, 2 runs | 48 | about 187,000 |
-| **Expected** | **52** | **about 203,000** |
+| Development: does the model follow the form? 4 passages, only the new way | 4 | about 10,000 |
+| Test: 12 passages, 2 ways, 2 runs | 48 | about 130,000 |
+| **Expected** | **52** | **about 140,000** |
 | **Never more than, repeats included** | **60** | **260,000** |
 
-This uses the average of the 63 stored requests (3,113 in, 468 out), about 243 tokens for the instruction and up to 150 for the events. The instruction may change after the four development requests and never after that.
+The prepared requests have about 107,000 tokens by the app's estimate, and an answer about 600. The passages are shorter than those of the campaigns, so this is less than first planned. The limits stay. The instruction may change after the four development requests and never after that.
 
 | Measure | Must hold in the new way |
 | --- | --- |
@@ -178,8 +180,19 @@ This uses the average of the 63 stored requests (3,113 in, 468 out), about 243 t
 
 - **If the four development answers do not follow the form,** the test stops there.
 - **If a rule fails,** the notes are not built in. It does not follow that a preset of our own is needed.
-- **If all hold,** the next step is a plan for a hidden trial in the app, not a prompt change. About 48 used rows without a mistake still allow a true error rate of up to 7%.
+- **If all hold,** the next step is a plan for a hidden trial in the app, not a prompt change. Even 68 used rows without a mistake, the most that can be expected, would still allow a true error rate of up to 5%.
 - Only one model is tested. Others need their own test.
+
+### What is ready
+
+- **The new request** is the one of the app with "three parts" for "two parts", and the new instruction at its end. Passage and known facts are the same, and which way goes first takes turns.
+- **The ceiling:** an answer that is always right covers 17 of 20 events in each language. The other three are lost to the engine's present words, such as "lies by the mirror" read as a lie. So a coverage of 85% would be perfect here.
+- **The judge** finds false changes, coverage, references, secrets and state by the key. Facts, summaries and rows about things outside the key are judged by hand, without the new part and without the name of the way. The reader is the assistant that wrote the stories, so this is not independent.
+- **The sender** stops at 60 requests or 260,000 tokens, after three failures in a row, when a setting changes, or when the provider refuses. It does not start the test unless all four development answers follow the form.
+- **Rehearsed** with a local copy of the app and a provider that only repeats a word: exactly the 52 prepared requests left, and no other.
+- **Not done:** the separate test app has to be on the phone again, and the owner types the key there. Then `check` shows every request on the phone without sending it.
+
+`node --import tsx scripts/observations-test.mts prepare|rehearse|check|develop|phone|form|read|score dist/observations/results.json`
 
 ## Repeat it
 
