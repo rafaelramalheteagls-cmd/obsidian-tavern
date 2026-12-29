@@ -19,7 +19,7 @@ An arrow in the dependency column means a permitted **direct internal import**. 
 | `packages/character-engine` | Resolve versioned card, greeting, persona, participant identities and speaker facts | `core` |
 | `packages/lore-engine` | Select scan sources, evaluate activations with bounded recursion, produce placement blocks and proposed timer changes | `core` |
 | `packages/memory-engine` | Validate source lineage, rank allowed memories, plan invalidations and summary jobs | `core` |
-| `packages/world-engine` | Validate typed deltas, reduce a base snapshot, enforce actor knowledge and compute a state digest | `core` |
+| `packages/world-engine` | Validate typed deltas, reduce a base snapshot, enforce actor knowledge and compute a state digest. Keeps the state of the story from [observations](architecture/EVIDENCE_BOUNDARY.md), whatever preset they come from | `core` |
 | `packages/prompt-engine` | Resolve ordered modules over supplied projections, evaluate safe macros, place blocks, budget and trace. `orchestrator.ts` chooses the summaries, facts and old passages; ranking and search come from the caller | `core` |
 | `packages/provider-gateway` | Implement generation and counting ports, adapter registry, capability validation, rate queue and normalized events. Receive restricted transport and secret resolver from host. | `core` |
 | `packages/compatibility` | Decode foreign data into staged domain values and diagnostics, preserve provenance, project exports. Receive bounded bytes from host. | `core` |

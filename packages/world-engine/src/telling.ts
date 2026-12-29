@@ -1,4 +1,4 @@
-import {nameKey} from './claims.ts'
+import {nameKey} from './names.ts'
 import {activeSlots,mayBeOver,type ActiveSlot,type ActiveWorld} from './active.ts'
 
 export type TellingNeed={
@@ -11,8 +11,6 @@ export type TellingNeed={
 export type ToldLine={text:string;sources:string[]}
 
 const words=(name:string)=>nameKey(name).match(/[\p{L}\p{N}]{3,}/gu)??[]
-/** Notes can hold what only one character knows, and the rest of these is over with the next message. */
-const unsaid=new Set(['notes','activity','availability'])
 const longest=400
 
 /**
@@ -38,7 +36,7 @@ export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:Telli
   const rows=new Map<string,{name:string;rank:number;since:number;parts:string[];sources:Set<string>}>()
   for(const slot of slots){
     // Somebody dead is told on purpose: that is what a story must not forget.
-    if(slot.value===undefined||slot.waits||unsaid.has(slot.attribute)||sent(slot.told!))continue
+    if(slot.value===undefined||slot.waits||slot.untold||sent(slot.told!))continue
     const own=rank(slot)
     if(own===undefined)continue
     const row=rows.get(slot.entity)??{name:slot.name,rank:own,since:0,parts:[],sources:new Set<string>()}

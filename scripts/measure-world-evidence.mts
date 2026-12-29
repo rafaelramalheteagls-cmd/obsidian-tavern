@@ -2,7 +2,7 @@
 // Usage: node --import tsx scripts/measure-world-evidence.mts [--all]    Invented and stored texts. Sends nothing to a provider.
 import {readFileSync} from 'node:fs'
 import {ompTrackers} from '../packages/core/src/index.ts'
-import {activeSlots,newWorld,proseOf,readWorld,stepWorld,evidenceIn,nameKey,type ActiveReply} from '../packages/world-engine/src/index.ts'
+import {activeSlots,newWorld,proseOf,readOmp,stepWorld,evidenceIn,nameKey,type ActiveReply} from '../packages/world-engine/src/index.ts'
 import {defaultTrackers,reply,withRecords} from '../test/fixtures/world-stories.ts'
 import {unseenTransitions,lastTransitions,laterTransitions,transitions,type Transition} from '../test/fixtures/world-transitions.ts'
 import {everybodyStories} from '../test/fixtures/everybody-stories.ts'
@@ -12,8 +12,8 @@ const record=({kind,name,from,to}:Transition,after:boolean)=>kind==='owner'||kin
     ['obs_inventory',[['Owner',kind==='gone'?'Lena':after?to!:from!],['Item',name],['Quantity',kind==='gone'&&after?'0':'1'],['Condition','Good'],['Notes','Unknown']]] as const:
   kind==='dead'?['obs_npc',[['Name',name],['Location','Unknown'],['Activity','Unknown'],['Condition',after?'Dead':'Well'],['Availability','Unknown']]] as const:
   ['obs_quest',[['Title',name],['State',after?'Completed':'Active'],['Objective','Unknown'],['Progress','Unknown'],['Reward','Unknown']]] as const
-const step=(row:Transition,prose:string,after:boolean,place:number,cast:string):ActiveReply=>({id:'r'+place,place,prose,
-  claims:readWorld(withRecords(reply({at:'Hall',present:cast},prose),record(row,after)),contract)})
+const step=(row:Transition,prose:string,after:boolean,place:number,cast:string):ActiveReply=>({id:'r'+place,place,
+  ...readOmp(withRecords(reply({at:'Hall',present:cast},prose),record(row,after)),contract),prose})
 const attribute={owner:'owner',dead:'condition',gone:'quantity',done:'state'} as const
 for(const [title,set] of [['First set',transitions],['Second set',laterTransitions],['Third set',lastTransitions],['Unseen set',unseenTransitions]] as const){
 const count={right:0,wrong:0,missed:0,held:0},wrong:string[]=[],missed:string[]=[]

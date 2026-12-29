@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {ompTrackers} from '@tavern/core'
-import {activeLimits,activeSlots,copyWorld,nameKey,newWorld,proseOf,readWorld,recentTransitions,saidBefore,stepWorld,tellState,undoWorld,type ActiveReply,type ActiveWorld} from './src/index.ts'
+import {activeLimits,activeSlots,copyWorld,nameKey,newWorld,proseOf,readOmp,recentTransitions,saidBefore,stepWorld,tellState,undoWorld,type ActiveReply,type ActiveWorld} from './src/index.ts'
 import {defaultTrackers,reply,withRecords,type Pair} from '../../test/fixtures/world-stories.ts'
 import type {FieldRows} from '../../test/fixtures/omp.ts'
 
@@ -11,8 +11,8 @@ type Turn={id?:string;prose:string;pairs?:Pair[];records?:(readonly [string,Fiel
 const item=(owner:string,name:string,quantity='1',condition='Good')=>['obs_inventory',[['Owner',owner],['Item',name],['Quantity',quantity],['Condition',condition],['Notes','Unknown']]] as const
 const quest=(title:string,state:string)=>['obs_quest',[['Title',title],['State',state],['Objective','Unknown'],['Progress','Unknown'],['Reward','Unknown']]] as const
 const npc=(name:string,location:string,condition='Well')=>['obs_npc',[['Name',name],['Location',location],['Activity','Unknown'],['Condition',condition],['Availability','Unknown']]] as const
-const path=(turns:Turn[]):ActiveReply[]=>turns.map(({id,prose,pairs=[],records=[],cut},index)=>({id:id??'r'+(index+1),place:2*index+2,prose,...(cut?{cut}:{}),
-  claims:readWorld(withRecords(reply({at:'Quay',present:'Ana, Rui'},prose,pairs),...records),contract)}))
+const path=(turns:Turn[]):ActiveReply[]=>turns.map(({id,prose,pairs=[],records=[],cut},index)=>({id:id??'r'+(index+1),place:2*index+2,...(cut?{cut}:{}),
+  ...readOmp(withRecords(reply({at:'Quay',present:'Ana, Rui'},prose,pairs),...records),contract),prose}))
 const names=(shared:string[]=[],player='')=>({shared:new Set(shared.map(nameKey)),players:new Set(player?[nameKey(player)]:[])})
 const advance=(replies:readonly ActiveReply[],own=names())=>{const state=newWorld();for(const row of replies)stepWorld(state,row,own);return state}
 const world=(turns:Turn[],shared?:string[])=>advance(path(turns),names(shared))

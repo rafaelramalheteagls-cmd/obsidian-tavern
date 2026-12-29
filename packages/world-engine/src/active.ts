@@ -1,25 +1,26 @@
-import {ompTrackers} from '@tavern/core'
-import {nameKey,type StateClaim,type StateTracker} from './claims.ts'
 import {evidenceIn,type Claimed} from './evidence.ts'
-import type {WorldMessage} from './world.ts'
+import {nameKey} from './names.ts'
+import type {ActiveReply,EndKind,Observation,Subject} from './observations.ts'
 
 /** Part of what a kept state depends on: another version reads the messages again. */
 export const activeRules=2
-/** An accepted reply. `prose` is its text without trackers. `cut`: it was accepted before its end, so its trackers prove nothing. */
-export type ActiveReply=WorldMessage&{prose:string;cut?:true}
 /** Names that two cards or personas share, and those of the player, whom a text calls "you". As `nameKey` writes them. */
 export type ActiveNames={shared:ReadonlySet<string>;players:ReadonlySet<string>}
-export type ActiveKind=StateClaim['kind']|'pair'|'scene'
+export type ActiveKind=Subject['kind']
 export type WaitReason='two-values'|'number'|'not-in-text'|'not-done'|'after-its-end'|'shared-name'
 export type ActiveSlot={entity:string;kind:ActiveKind;name:string;attribute:string
   /** Without one there is only something waiting. `since`: the message that set it. `told`: the newest that said so. */
   value?:string;since?:number;told?:number;source?:string;edited?:true
   /** Paid, completed, dead, used up. */
   over?:true
+  /** Never for a prompt: over with the next message, or perhaps not for everybody to know. */
+  untold?:true
   /** Another value that may be the right one. Meanwhile neither of them is sure. */
-  waits?:{value:string;place:number;message:string;why:WaitReason}}
+  waits?:{value:string;place:number;message:string;why:WaitReason;ends?:true}}
 export type WorldTransition={id:string;entity:string;kind:ActiveKind;name:string;attribute:string;from?:string;to:string
-  message:string;place:number;result:'applied'|'waits';why?:WaitReason;ends?:true}
+  message:string;place:number;result:'applied'|'waits';why?:WaitReason;ends?:true
+  /** The source that said it and its version, where in the message, and what the message was written with. */
+  origin:{by:string;span:Observation['span'];configuration?:string}}
 /** Of everything but the scene, which changes with nearly every reply. `settled`: something that waited was taken, `dropped`: it was a slip. */
 export type ActiveCounts={applied:number;waited:number;settled:number;dropped:number}
 type Step={slots:[key:string,before:ActiveSlot|undefined][];several:string[];counts:ActiveCounts;limited:boolean;log:WorldTransition[]}
@@ -35,68 +36,40 @@ export const activeLimits={slots:2000,steps:64}
 export const newWorld=():ActiveWorld=>({slots:new Map(),several:new Set(),counts:{applied:0,waited:0,settled:0,dropped:0},limited:false,steps:[]})
 export const copyWorld=(world:ActiveWorld):ActiveWorld=>({...world,slots:new Map(world.slots),several:new Set(world.several),steps:[...world.steps]})
 
-const tags=ompTrackers.flatMap(schema=>schema.id==='obs-T01'?[schema.tag,schema.tag+'_end']:[schema.tag])
-const trackerBlock=new RegExp('<(obs_nexus|'+tags.join('|')+')>[\\s\\S]*?(?:</\\1>|$)','g')
-/** The text of the story, without the trackers and thoughts. A block that never ends takes the rest with it. */
-export const proseOf=(text:string)=>text.replace(trackerBlock,' ')
-
-/** Changes all the time, so the newest reply counts. */
-const moving=new Set(['location','condition','activity','availability','objective','progress','notes','hp','mp','stamina','xp'])
-const ending=/^(?:completed?|failed|closed|abandoned|paid|dead|lost|destroyed|used up|0|conclu[ií]d[oa]|complet(?:a|o|ad[oa])|falhou|fracassad[oa]|encerrad[oa]|abandonad[oa]|pag[oa]|mort[oa]|perdid[oa]|destru[ií]d[oa])$/iu
-const endable=new Set(['state','condition','quantity'])
-/** Whether it may be over: a tracker says so, and the text has not told it. */
-export const mayBeOver=({attribute,waits}:ActiveSlot)=>!!waits&&endable.has(attribute)&&ending.test(waits.value.trim())
-const failing=/^(?:failed|abandoned|lost|falhou|fracassad[oa]|abandonad[oa]|perdid[oa])$/iu
+/** Whether it may be over: a source says so, and the text has not told it. */
+export const mayBeOver=({waits}:ActiveSlot)=>!!waits?.ends
 /** What the text would have to tell for this change. */
-const claimOf=({kind,name,attribute,about}:Said,value:string,ends:boolean):Claimed=>
-  attribute==='owner'?{kind:'owner',item:name,to:value}:
-  ends?{kind:'end',name,how:kind==='quest'?failing.test(value.trim())?'failed':'done':kind==='item'?'gone':'dead'}:
-  {kind:'value',name:about[0]!,value}
-/** The largest step the preset allows for a relationship. */
-const largestStep=20
+const claimOf=({name,attribute,about}:Said,value:string,ends:EndKind|undefined):Claimed=>
+  attribute==='owner'?{kind:'owner',item:name,to:value}:ends?{kind:'end',name,how:ends}:{kind:'value',name:about[0]!,value}
 const wordsOf=(text:string):string[]=>nameKey(text).match(/[\p{L}\p{N}]{3,}/gu)??[]
 /** Whether a text names somebody or something, by any longer word of the name. */
 const naming=(text:string)=>{
   let words:Set<string>|undefined
   return (name:string)=>{words??=new Set(wordsOf(text));return wordsOf(name).some(word=>words!.has(word))}
 }
-/** Two of these trackers can speak of one person in one reply, in other words. The first one here counts. */
-const trackerOrder:readonly StateTracker[]=['T04','T15','T12','T05','T06']
-
-type Said={entity:string;kind:ActiveKind;name:string;attribute:string;values:string[]
-  /** Everybody it is about, and those the text has to name. */
-  about:string[];witnesses:string[];step?:{by:number;to:number}}
-function said({claims}:ActiveReply,several:ReadonlySet<string>):Said[]{
-  const rows=new Map<string,Said&{by?:StateTracker}>()
-  const add=(row:Omit<Said,'values'>&{by?:StateTracker},value:string)=>{
-    const key=row.entity+'\n'+row.attribute,old=rows.get(key)
-    if(old?.by&&row.by&&old.by!==row.by){
-      if(trackerOrder.indexOf(old.by)<trackerOrder.indexOf(row.by))return
-      rows.delete(key)
+type Said={entity:string;kind:ActiveKind;name:string;attribute:string;values:{text:string;ends?:EndKind}[]
+  /** Everybody it is about. The first one is who or what it is said of. */
+  about:string[];first:Observation}
+function subjectOf(subject:Subject,several:ReadonlySet<string>):Pick<Said,'entity'|'name'|'about'>{
+  if(subject.kind==='scene')return {entity:'scene',name:'',about:[]}
+  if(subject.kind==='pair')return {entity:'pair:'+nameKey(subject.from)+'\t'+nameKey(subject.to),name:subject.from+' → '+subject.to,about:[subject.from,subject.to]}
+  const {kind,name,owner}=subject,key=nameKey(name)
+  return {entity:kind+':'+key+(kind==='item'&&several.has(key)?'@'+nameKey(owner??''):''),name,about:[name,...owner?[owner]:[]]}
+}
+/** What one reply says of each value, in the order of its source. */
+function said(observations:readonly Observation[],several:ReadonlySet<string>):Said[]{
+  const rows=new Map<string,Said>()
+  for(const now of observations){
+    // Said, believed or wanted: not what happened.
+    if(now.modality!=='fact')continue
+    const {subject,attribute,value,ends,rank}=now,own=subjectOf(subject,several),key=own.entity+'\n'+attribute
+    let row=rows.get(key)
+    if(row&&row.first.source===now.source&&row.first.rank!==undefined&&rank!==undefined&&row.first.rank!==rank){
+      if(row.first.rank<rank)continue
+      rows.delete(key);row=undefined
     }
-    const now=rows.get(key)??{...row,values:[]}
-    if(!now.values.some(other=>nameKey(other)===nameKey(value)))now.values.push(value)
-    rows.set(key,now)
-  }
-  // The newest scene of a reply is where it ends.
-  for(const [attribute,of] of [['location',row=>row.location],['date',row=>row.date],['time',row=>row.time],
-    ['present',row=>row.present?.map(person=>person.name).join('; ')]] as const satisfies readonly (readonly [string,(row:typeof claims.scenes[number])=>string|undefined])[]){
-    const value=claims.scenes.map(of).findLast(value=>value!==undefined)
-    if(value!==undefined)add({entity:'scene',kind:'scene',name:'',attribute,about:[],witnesses:[]},value)
-  }
-  for(const {kind,by,name,owner,values} of claims.states){
-    const key=nameKey(name),entity=kind+':'+key+(kind==='item'&&several.has(key)?'@'+nameKey(owner??''):'')
-    const about=[name,...owner?[owner]:[]]
-    if(owner)add({entity,kind,by,name,attribute:'owner',about,witnesses:about},owner)
-    for(const [field,value] of Object.entries(values))
-      // A role in a party is not a role in life.
-      add({entity,kind,by,name,attribute:by==='T12'&&field==='role'?'party role':field,about,witnesses:[name]},value)
-  }
-  for(const {from,to,affinity,trust,affinityChange,trustChange,bond} of claims.relations){
-    const name=from+' → '+to,row={entity:'pair:'+nameKey(from)+'\t'+nameKey(to),kind:'pair' as const,name,about:[from,to],witnesses:[from]}
-    for(const [attribute,value,change] of [['affinity',affinity,affinityChange],['trust',trust,trustChange]] as const)
-      if(value!==undefined)add({...row,attribute,...(change===undefined?{}:{step:{by:change,to:value}})},String(value))
-    if(bond)add({...row,attribute:'bond'},bond)
+    if(!row)rows.set(key,row={...own,kind:subject.kind,attribute,values:[],first:now})
+    if(!row.values.some(other=>nameKey(other.text)===nameKey(value)))row.values.push({text:value,...(ends?{ends}:{})})
   }
   return [...rows.values()]
 }
@@ -104,7 +77,7 @@ function said({claims}:ActiveReply,several:ReadonlySet<string>):Said[]{
 /**
  * Takes in the next reply of a path. Clear changes are applied; those in doubt wait beside the value until a later reply
  * settles them. What lasts or ends changes only where a sentence of the story tells that it happened: that the names are in
- * the text proves nothing, and neither does a tracker that repeats itself, because a model copies its last one with its
+ * the text proves nothing, and neither does a source that repeats itself, because a model copies its last answer with its
  * mistakes. What a reply leaves out stays as it was, and one that was cut says nothing.
  */
 export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:ActiveNames):void{
@@ -116,14 +89,14 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
   }
   if(!reply.cut){
     const owners=new Map<string,Set<string>>()
-    for(const {kind,name,owner} of reply.claims.states)if(kind==='item'&&owner)owners.set(nameKey(name),(owners.get(nameKey(name))??new Set()).add(nameKey(owner)))
-    const people=():string[]=>known??=[...new Set([...players,...reply.claims.scenes.flatMap(scene=>scene.present?.map(person=>person.name)??[]),
-      ...reply.claims.states.flatMap(row=>row.kind==='person'?[row.name]:row.owner?[row.owner]:[]),
+    for(const {subject,attribute,value,modality} of reply.observations)if(subject.kind==='item'&&attribute==='owner'&&modality==='fact')
+      owners.set(nameKey(subject.name),(owners.get(nameKey(subject.name))??new Set()).add(nameKey(value)))
+    const people=():string[]=>known??=[...new Set([...players,...reply.people,
       ...[...slots.values()].flatMap(slot=>slot.kind==='person'?[slot.name]:slot.attribute==='owner'&&slot.value?[slot.value]:[])])]
     let known:string[]|undefined
     const tells=evidenceIn(reply.prose,{players,names:people})
     for(const [item,who] of owners)if(who.size>1&&!several.has(item)){
-      // One thing does not become two because a tracker lists it twice. The text has to tell how the other one got theirs.
+      // One thing does not become two because a source lists it twice. The text has to tell how the other one got theirs.
       const first=slots.get('item:'+item+'\nowner')?.value
       if(first!==undefined&&![...who].every(name=>name===nameKey(first)||tells({kind:'owner',item,to:name})==='told'))continue
       several.add(item);step.several.push(item)
@@ -134,9 +107,9 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
     const names=naming(reply.prose),{place,id:message}=reply
     // What a record says of a thing whose owner is in doubt may be about another such thing.
     const doubted=new Map<string,WaitReason>()
-    for(const row of said(reply,several)){
-      const {entity,kind,name,attribute,values,about,witnesses,step:change}=row
-      const key=entity+'\n'+attribute,old=slots.get(key),scene=kind==='scene',value=values.find(value=>nameKey(value)!==nameKey(old?.value??''))??values[0]!
+    for(const row of said(reply.observations,several)){
+      const {entity,kind,name,attribute,values,about,first:{source,number,time,audience,span}}=row
+      const key=entity+'\n'+attribute,old=slots.get(key),scene=kind==='scene',{text:value,ends}=values.find(({text})=>nameKey(text)!==nameKey(old?.value??''))??values[0]!
       if(!old&&slots.size>=activeLimits.slots){world.limited=true;continue}
       if(values.length===1&&old?.value!==undefined&&nameKey(old.value)===nameKey(value)){
         // The story is back at what was known: whatever waited was a slip.
@@ -146,29 +119,31 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
         continue
       }
       const before=old?.value,waited=old?.waits
-      const ends=endable.has(attribute)&&ending.test(value.trim()),shares=about.some(name=>shared.has(nameKey(name)))
-      const follows=(from:string)=>!!change&&Math.abs(change.by)<=largestStep&&Math.min(100,Math.max(0,Number(from)+change.by))===change.to
-      const number=kind==='pair'&&attribute!=='bond',proof=scene||number||values.length>1||shares?undefined:tells(claimOf(row,value,ends))
+      const shares=about.some(name=>shared.has(nameKey(name))),{scale,change}=number??{}
+      const follows=(from:string)=>!!scale&&change!==undefined&&Math.abs(change)<=scale.step&&Math.min(scale.most,Math.max(scale.least,Number(from)+change))===Number(value)
+      const keeper=source.authority==='keeper',proof=scene||number||values.length>1||shares?undefined:tells(claimOf(row,value,ends))
       // What is new, or changes all the time, is taken unless the text says it did not happen. The rest has to be told.
-      const enough=proof==='told'||proof==='silent'&&(before===undefined||moving.has(attribute)&&!ends)
-      const why:WaitReason|undefined=scene?undefined:values.length>1?'two-values':shares?'shared-name':
+      const enough=proof==='told'||keeper&&proof==='silent'&&(before===undefined||time!=='lasting'&&!ends)
+      const why:WaitReason|undefined=scene?keeper?undefined:'not-in-text':values.length>1?'two-values':shares?'shared-name':
         before!==undefined&&old!.over?'after-its-end':
-        number?before===undefined||change&&follows(before)?undefined:'number':
+        number?keeper&&(before===undefined||follows(before))?undefined:'number':
         enough?doubted.get(entity):proof==='denied'?'not-done':'not-in-text'
       if(why&&attribute==='owner')doubted.set(entity,why)
       const again=!!waited&&nameKey(waited.value)===nameKey(value)
-      const settles=!!waited&&why!=='two-values'&&why!=='shared-name'&&(number?witnesses.every(name=>players.has(nameKey(name))||names(name))&&(again||follows(waited.value)):again&&proof==='told')
+      const settles=!!waited&&why!=='two-values'&&why!=='shared-name'&&(number?keeper&&(players.has(nameKey(about[0]!))||names(about[0]!))&&(again||follows(waited.value)):again&&proof==='told')
       const applied=!why||settles
       step.log.push({id:[message,entity,attribute].join('\n'),entity,kind,name,attribute,...(before===undefined?{}:{from:before}),to:value,message,place,
-        result:applied?'applied':'waits',...(applied?{}:{why:why!}),...(ends?{ends:true as const}:{})})
+        result:applied?'applied':'waits',...(applied?{}:{why:why!}),...(ends?{ends:true as const}:{}),
+        origin:{by:source.id+'/'+source.version,span,...(reply.configuration===undefined?{}:{configuration:reply.configuration})}})
       if(!applied){
         if(!again)counts.waited++
-        put(key,{...old??{entity,kind,name,attribute},waits:again?waited!:{value,place,message,why:why!}})
+        put(key,{...old??{entity,kind,name,attribute},waits:again?waited!:{value,place,message,why:why!,...(ends?{ends:true as const}:{})}})
         continue
       }
       if(!scene)counts.applied++
       if(waited)counts[again||settles?'settled':'dropped']++
-      put(key,{entity,kind,name:old?.name??name,attribute,value,since:place,told:place,source:message,...(reply.edited?{edited:true as const}:{}),...(ends?{over:true as const}:{})})
+      put(key,{entity,kind,name:old?.name??name,attribute,value,since:place,told:place,source:message,...(reply.edited?{edited:true as const}:{}),...(ends?{over:true as const}:{}),
+        ...(time==='passing'||audience?{untold:true as const}:{})})
     }
   }
   world.counts=counts

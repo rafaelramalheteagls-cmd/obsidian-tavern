@@ -1,5 +1,8 @@
 import { ensure, snapshot, type Snapshot } from '@tavern/core'
+export {looseKey,nameKey} from './names.ts'
+export * from './observations.ts'
 export * from './claims.ts'
+export * from './omp-source.ts'
 export * from './world.ts'
 export * from './states.ts'
 export * from './active.ts'

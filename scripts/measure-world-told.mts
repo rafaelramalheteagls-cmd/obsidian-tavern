@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {nextConfiguration,ompTrackers,withHistoryTrim} from '../packages/core/src/index.ts'
 import {SqliteRepository} from '../packages/database/src/index.ts'
-import {activeSlots,nameKey,newWorld,readWorld,stepWorld,tellState} from '../packages/world-engine/src/index.ts'
+import {activeSlots,nameKey,newWorld,readOmp,stepWorld,tellState} from '../packages/world-engine/src/index.ts'
 import {WorldEngine} from '../apps/server/src/world-engine.ts'
 import type {DocumentStore} from '../apps/server/src/platform.ts'
 import {worldHost} from '../test/fixtures/world-host.ts'
@@ -24,7 +24,7 @@ const rows=(set:readonly Transition[],later:'copies'|'corrects',oldRule:boolean)
   const count={right:0,wrong:0,silent:0,waiting:0}
   for(const row of set){
     const world=newWorld(),[before,after]=values(row) as [string,string],truth=row.happened?after:before
-    const step=(prose:string,value:string,place:number)=>stepWorld(world,{id:'r'+place,place,prose,claims:readWorld(withRecords(reply({at:'Hall',present:cast||'Lena'},prose),record(row,value)),contract)},none)
+    const step=(prose:string,value:string,place:number)=>stepWorld(world,{id:'r'+place,place,...readOmp(withRecords(reply({at:'Hall',present:cast||'Lena'},prose),record(row,value)),contract),prose},none)
     step('It begins.',before,2);step(row.text,after,4)
     // The model goes on listing what its last tracker said, or sees its mistake in the next reply.
     for(let place=6;place<=26;place+=2)step('It rains.',row.happened||later==='copies'?after:before,place)
