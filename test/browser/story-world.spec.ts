@@ -33,7 +33,9 @@ for(const [language,mobile] of [['en',false],['pt-BR',true]] as const)test.descr
     const door=(text:string,knows:string[],at:number)=>({set:{id:'door',kind:'secret' as const,title:t('hidden door','porta escondida'),text,knows,source:history[at]!.id}})
     app.summarize(branch,{id:'s1',sources:history.slice(0,2).map(row=>row.id),text:'...',origin:'model'},{id:'f1',changes:[door(secret,[story.character,you],1)]})
     app.summarize(branch,{id:'s2',sources:history.slice(2,4).map(row=>row.id),text:'...',origin:'model'},{id:'f2',changes:[door(now,[story.character],3),
-      {set:{id:'coin',kind:'object',title:t('pierced coin','moeda furada'),text:t('A pierced coin lies under the table.','Há uma moeda furada sob a mesa.'),knows:['?'],source:history[3]!.id}}]})
+      {set:{id:'coin',kind:'object',title:t('pierced coin','moeda furada'),text:t('A pierced coin lies under the table.','Há uma moeda furada sob a mesa.'),knows:['?'],source:history[3]!.id}},
+      {set:{id:'debt',kind:'promise',title:t('debt to Rui','dívida com Rui'),text:t('Six coins are owed to Rui.','Há seis moedas devidas a Rui.'),knows:'*',source:history[3]!.id}}]})
+    app.summarize(branch,{id:'s3',sources:history.slice(4,6).map(row=>row.id),text:'...',origin:'model'},{id:'f3',changes:[{end:'debt'}]})
     writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language,interfaceMode:'advanced'}))
     const host=await openLocal(repo,undefined,true,root),errors:string[]=[]
     page.on('pageerror',error=>errors.push(error.message))
@@ -59,6 +61,16 @@ for(const [language,mobile] of [['en',false],['pt-BR',true]] as const)test.descr
       await expect(world).toContainText(t('Place: Mill','Lugar: Moinho'))
       await expect(world).toContainText('Maria Lima → Rui')
       await expect(world).toContainText(t('may be the same as Maria Lima, Maria Souza','pode ser a mesma pessoa que Maria Lima, Maria Souza'))
+      const changed=world.getByRole('region',{name:t('What changed','O que mudou')})
+      await changed.getByText(t('Over (1)','Terminaram (1)'),{exact:true}).click()
+      await changed.locator('summary').filter({hasText:t('Six coins are owed to Rui.','Há seis moedas devidas a Rui.')}).click()
+      await expect(changed).toContainText(t('Over · somewhere in messages 5 to 6','Terminou · entre as mensagens 5 e 6'))
+      await changed.getByText(t('Changed (1)','Mudaram (1)'),{exact:true}).click()
+      await changed.locator('summary').filter({hasText:now}).click()
+      await expect(changed).toContainText(secret+' · '+t('message 2','mensagem 2'))
+      expect(await changed.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)
+      await changed.scrollIntoViewIfNeeded()
+      await page.screenshot({path:'test-results/story-world/'+language+'-changed.png'})
       const known=world.getByRole('region',{name:t('Who knows what','Quem sabe o quê')})
       await known.getByText(new RegExp('^'+story.character+' .1 ')).click()
       await expect(known).toContainText(now+' · '+t('since message 2','desde a mensagem 2'))

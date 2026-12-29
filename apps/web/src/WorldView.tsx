@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import type {KnowledgeView,View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
+import type {FactTimelineView,KnowledgeView,View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
@@ -44,8 +44,30 @@ export function WorldView({view,t}:{view:View;t:Translator}){
     {problem&&<p role="alert">{problem==='stale'?t('The chat changed. Close the Inspector and open it again.','A conversa mudou. Feche o Inspector e abra de novo.'):
       t('The world could not be read.','Não foi possível ler o mundo.')}</p>}
     {report&&<World report={report} t={t}/>}
+    {report&&<Timeline timeline={report.timeline} t={t}/>}
     {report&&<Knowledge knowledge={report.knowledge} t={t}/>}
   </details>
+}
+
+/** What the memory changed in its facts, and those it holds to be over. */
+function Timeline({timeline,t}:{timeline:FactTimelineView;t:Translator}){
+  if(!timeline.length)return null
+  type Fact=FactTimelineView[number]
+  const message=(place:number)=>t('message','mensagem')+' '+place
+  const event=(fact:Fact,index:number)=>{
+    const row=fact.events[index]!,by=row.owner?' · '+t('by you','por você'):''
+    if(row.kind==='ended')return <><em>{t('Over','Terminou')}</em><small> · {row.from===row.place?message(row.place):t(`somewhere in messages ${row.from} to ${row.place}`,`entre as mensagens ${row.from} e ${row.place}`)}{by}</small></>
+    if(row.kind==='known')return <><em>{t('Now known by','Agora também sabe')}</em>: {row.people==='everybody'?t('everybody','todos'):row.people.join(', ')}<small> · {message(row.place)}</small></>
+    return <>{row.text}<small> · {message(row.place)}{by}</small></>
+  }
+  const group=(label:string,rows:Fact[])=>!!rows.length&&<details><summary>{label} ({rows.length})</summary>{rows.map(fact=><details key={fact.id}>
+    <summary><strong>{fact.title}</strong>: {fact.text}</summary><ol>{fact.events.map((_,index)=><li key={index}>{event(fact,index)}</li>)}</ol></details>)}</details>
+  return <section className="timelineView" aria-label={t('What changed','O que mudou')}><h4>{t('What changed','O que mudou')}</h4>
+    <p>{t('The facts of the automatic memory that changed or are over, the latest first. The memory can be wrong, and it does not always say how something ended.',
+      'Os fatos da memória automática que mudaram ou terminaram, do mais recente ao mais antigo. A memória pode errar e nem sempre diz como algo terminou.')}</p>
+    {group(t('Over','Terminaram'),timeline.filter(row=>row.over))}
+    {group(t('Changed','Mudaram'),timeline.filter(row=>!row.over))}
+  </section>
 }
 
 /** Who is recorded as knowing each fact, by person. */

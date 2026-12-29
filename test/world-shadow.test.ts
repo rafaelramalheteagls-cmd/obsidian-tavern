@@ -157,6 +157,35 @@ describe.each(Object.keys(open))('story world on the %s database',platform=>{
     expect((await chat.ready({at:2})).knowledge.facts[0]).toMatchObject({owner:false})
   })
 
+  test('what changed in the facts, and what is over, follows branches, hidden messages and the owner',async()=>{
+    const chat=await start(platform)
+    await chat.shadow(true);await chat.memory(true)
+    const lines=async(input={})=>(await chat.ready(input)).timeline.map(({title,text,over,events})=>[title,text,over,...events.map(row=>
+      (row.owner?'owner ':'')+row.kind+' '+('from' in row&&row.from!==row.place?row.from+'-':'')+row.place+('people' in row?' '+row.people:''))])
+    const turns=['NEW | threat | rope bridge | The rope bridge is down. | all | 2\nNEW | secret | hidden door | There is a hidden door. | Ana | 2',
+      'CHANGE | F1 | rope bridge | The rope bridge is rebuilt. | all | 2\nCHANGE | F2 | hidden door | There is a hidden door. | Ana, Rui | 2',
+      'END | F1 | 2\nKEEP | F2']
+    for(const [index,answer] of turns.entries()){await chat.say(at('Quay '+index));await chat.remember(answer)}
+    const bridge=['rope bridge','The rope bridge is rebuilt.',true,'new 2','changed 4','ended 5-6'],door=['hidden door','There is a hidden door.',false,'new 2','known 4 Rui']
+    expect(await lines()).toEqual([bridge,door])
+    // Looking back, nothing later shows.
+    expect(await lines({at:4})).toEqual([['rope bridge','The rope bridge is rebuilt.',false,'new 2','changed 4'],door])
+    expect(await lines({at:2})).toEqual([])
+    const {history}=await chat.view(),other=await chat.act('fork',history[3]!.id)
+    expect(await lines({branch:other})).toEqual(await lines({at:4}))
+    await chat.act('hide',history[3]!.id)
+    expect(await lines()).toEqual([['rope bridge','The rope bridge is down.',true,'new 2','ended 5-6']])
+    await chat.act('unhide',history[3]!.id)
+    const secret=chat.app.facts(chat.branch).find(row=>row.title==='hidden door')!,choose=(choice:Parameters<typeof chat.app.chooseFact>[1]['choice'])=>chat.app.chooseFact(chat.branch,{fact:secret.id,seen:secret.seen,choice})
+    choose({title:'hidden door',text:'The door is behind the shelf.',knows:['Ana']})
+    expect((await lines())[1]).toEqual(['hidden door','The door is behind the shelf.',false,'new 2','known 4 Rui','owner changed 4'])
+    // What the owner corrected does not come back when their correction is hidden.
+    await chat.act('hide',history[3]!.id);expect(JSON.stringify(await lines())).not.toContain('door')
+    await chat.act('unhide',history[3]!.id)
+    choose('end');expect((await lines()).find(row=>row[0]==='hidden door')).toEqual(['hidden door','The door is behind the shelf.',true,'new 2','known 4 Rui','owner changed 4','owner ended 4'])
+    choose('restore');expect((await lines()).find(row=>row[0]==='hidden door')![2]).toBe(false)
+  })
+
   test('one look reads its story once and never the whole library, also when it compares, and notices a chat that moved on',async()=>{
     const chat=await start(platform)
     await chat.shadow(true)

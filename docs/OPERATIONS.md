@@ -248,6 +248,8 @@ An empty root initializes schema version 6. Older versions are migrated in one t
 
 Off by default. In Advanced mode, turn it on in **Settings → Workspace**; it then appears in the Inspector's overview, on Windows and Android. It shows the place, the people and the relationships that the World and Relationship trackers of a chat describe, with the message each came from, at any message, and what changed since another message or branch.
 
+It also lists who knows each fact of the automatic memory and, under **What changed**, how those facts changed and which are over, with their messages. A fact that is over keeps its last text there. The memory often does not say how it ended, only between which messages.
+
 It reads the replies again each time it is opened. It changes no prompt, makes no request and saves nothing. A chat whose preset has no such trackers shows only the names of its cards and personas. Messages you hid or removed do not count. Names that look alike are pointed out, never joined. Trackers can be wrong, and being listed in a scene does not prove that somebody is there.
 
 ### Shadow memory catalog (experimental)
