@@ -81,7 +81,7 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
       const id=row.dataset.displayId!
       if(change.isIntersecting&&change.intersectionRatio>0){
         intersecting.set(id,row)
-      }else{
+      }else if(!intersecting.has(id)||intersecting.get(id)===row){
         intersecting.delete(id)
         selected.delete(id)
         if(active?.id===id)active.controller.abort()
@@ -98,8 +98,10 @@ export function displayWindow(feed:HTMLElement,guard:View['guard'],decision:Auth
   }
   const observer=new IntersectionObserver(seen,{root:feed,threshold:[0,0.000001]})
   const early=new IntersectionObserver(seen,{root:feed,rootMargin:ahead+'px 0px',threshold:[0,0.000001]})
-  feed.querySelectorAll<HTMLElement>('[data-display-id]').forEach(row=>(steady(row)?early:observer).observe(row))
+  const watch=()=>feed.querySelectorAll<HTMLElement>('[data-display-id]').forEach(row=>(steady(row)?early:observer).observe(row))
+  watch()
   return {
+    watch,
     toggle(id:string){
       const entry=shown.get(id)
       if(!entry||!current(selected.get(id)))return

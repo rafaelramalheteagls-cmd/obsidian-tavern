@@ -1,4 +1,4 @@
-import {Fragment,useMemo} from 'react'
+import {Fragment,memo,useMemo} from 'react'
 import type {WorkspacePreferences} from '@tavern/contracts'
 import {inventoryNotes,nexusEvidence,parseOmp,type OmpContract,type OmpElement,type OmpField,type OmpRecord,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import {nexusMessage} from './AttemptDetails.tsx'
@@ -126,8 +126,9 @@ function Nexus({node,prefs,text,t}:{node:Extract<OmpElement,{kind:'nexus'}>;pref
       <Unparsed key={group.span.start} text={text.slice(group.span.start,group.span.end)} t={t}/>)}
   </details>
 }
-/** `translation` takes the place of the prose: a text for each part of it, or one for all. Structured blocks stay as they are. */
-export default function OmpResponse({text,contract,streaming,projection,prefs,t,translation}:{
+/** `translation` takes the place of the prose: a text for each part of it, or one for all. Structured blocks stay as they are.
+ * Drawn again only when something of its own changes: a chat has many of them, with hundreds of elements each. */
+export default memo(function OmpResponse({text,contract,streaming,projection,prefs,t,translation}:{
   text:string;contract:OmpContract;streaming?:boolean;projection?:ParsedOmpResponse|undefined;prefs:WorkspacePreferences;t:Translator;translation?:readonly string[]|undefined
 }){
   const parsed=useMemo(()=>streaming?projection:parseOmp(text,contract),[streaming,projection,text,contract])
@@ -188,4 +189,4 @@ export default function OmpResponse({text,contract,streaming,projection,prefs,t,
       </li>)}</ul>
     </details>}
   </div>
-}
+})

@@ -1,6 +1,7 @@
 import {StorageNotice} from './StorageNotice.tsx'
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
 import {messageTextLimit,personaTitle,projectNames} from '@tavern/contracts'
 import {OmpStream,placeTranslation,translatableParts,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
@@ -35,6 +36,7 @@ import {ChatScenario} from './ChatScenario.tsx'
 import {GuideReply} from './GuideReply.tsx'
 import {QuickReplies,WritingBar} from './WritingBar.tsx'
 import {useSwipes} from './swipes.ts'
+import {around,latest,newer,older,overgrown,useChatSpan,type Span} from './chat-span.ts'
 import {PersonaFace,PersonaPicker} from './PersonaPicker.tsx'
 import {CharacterSheet,type ChatCharacter} from './CharacterSheet.tsx'
 import {createExample} from './example.ts'
@@ -341,6 +343,8 @@ function App(){
   const feed=useRef<HTMLDivElement>(null)
   const current=chats.find(c=>c.branch===view?.guard.branch)
   const tail=view?.history.at(-1)
+  const count=view?.history.length??0
+  const {start:firstRow,end:lastRow,move:moveSpan}=useChatSpan(view?.guard.branch,count)
   const continuationStatus=continueNote(view?.ompContinue,tr)
   const continuationBlocked=view?.ompContinue==='ambiguous'||view?.ompContinue==='structurally-complete'
   const choices=view?.alternatives??[]
@@ -361,9 +365,41 @@ function App(){
       'Descartar as edições não salvas da memória?')))&&(!noteDirty.current||window.confirm(tr('Discard unsaved author’s note edits?',
       'Descartar as edições não salvas da nota do autor?')))
   }
-  function rememberChatScroll(el:HTMLDivElement){
+  function rememberChatScroll(el:HTMLDivElement,end=lastRow){
     if(view)chatScroll.current={branch:view.guard.branch,top:el.scrollTop,
-      follow:el.scrollHeight-el.scrollTop-el.clientHeight<120}
+      follow:end===Infinity&&el.scrollHeight-el.scrollTop-el.clientHeight<120}
+  }
+  /** Draws an earlier or later part of the chat. What the reader sees stays where it is. */
+  function moveThrough(turn:typeof older|typeof newer){
+    const el=feed.current
+    if(!el||!view)return
+    const rows=[...el.querySelectorAll<HTMLElement>('.row[data-message]:not([data-message=opening])')]
+    const stays=(span:Span)=>rows.filter((_,index)=>firstRow+index>=span.start&&firstRow+index<span.end)
+    const span=(keep:boolean)=>turn({start:firstRow,end:lastRow},count,keep)
+    let next=span(false),kept=stays(next)
+    // A message with the focus or with selected text is not taken away.
+    if(getSelection()?.isCollapsed===false||rows.some(row=>row.contains(document.activeElement)&&!kept.includes(row))){next=span(true);kept=stays(next)}
+    const top=el.getBoundingClientRect().top
+    const still=kept.find(row=>row.getBoundingClientRect().bottom>top)??kept.at(-1),before=still?.getBoundingClientRect().top??0
+    flushSync(()=>moveSpan(next))
+    if(still)el.scrollTop+=still.getBoundingClientRect().top-before
+    rememberChatScroll(el,next.end)
+  }
+  function scrolled(el:HTMLDivElement){
+    rememberChatScroll(el)
+    if(firstRow>0&&el.scrollTop<1200)moveThrough(older)
+    else if(lastRow<count&&el.scrollHeight-el.scrollTop-el.clientHeight<1200)moveThrough(newer)
+  }
+  /** The buttons at both ends, for the keyboard and screen readers. The focus goes on from the message at that end. */
+  function showMore(where:'older'|'newer'|'latest'){
+    const el=feed.current,next=where==='older'?view?.history[firstRow-1]:where==='newer'?view?.history[lastRow]:tail
+    if(!el||!view||!next)return
+    if(where==='latest'){
+      chatScroll.current={branch:view.guard.branch,top:0,follow:true}
+      flushSync(()=>moveSpan(latest(count)))
+    }else moveThrough(where==='older'?older:newer)
+    const row=el.querySelector<HTMLElement>('[data-message="'+CSS.escape(next.id)+'"]')
+    if(row){row.tabIndex=-1;row.focus({preventScroll:where==='latest'})}
   }
   function navigate(next:Route,confirmed=false){
     if(reviewing||sync.current==='selecting'||presetWorkNow.current!=='idle'||
@@ -561,6 +597,12 @@ function App(){
     element.style.height=element.scrollHeight+'px'
   }
   useLayoutEffect(fitComposer,[text,route])
+  /** Draws the part of the chat with the message to go to, when it is another part. */
+  function drawTarget(){
+    if(jumpTo.current===undefined||!view)return
+    const target=jumpTo.current===null?0:view.history.findIndex(item=>item.id===jumpTo.current)
+    if(target>=0&&(target<firstRow||target>=lastRow))moveSpan(around(target,count))
+  }
   function restoreFeed(el:HTMLDivElement,branch:string){
     if(jumpTo.current!==undefined){
       const row=el.querySelector<HTMLElement>('[data-message="'+CSS.escape(jumpTo.current??'opening')+'"]')
@@ -585,8 +627,11 @@ function App(){
   useLayoutEffect(()=>{
     const el=feed.current
     const branch=view?.guard.branch
-    if(route==='chat'&&el&&branch)restoreFeed(el,branch)
-  },[view,preview,ompPreview,pending,continuing,route,text])
+    if(route!=='chat'||!el||!branch)return
+    if(chatScroll.current?.follow&&overgrown({start:firstRow,end:lastRow},count))moveSpan(latest(count))
+    drawTarget()
+    restoreFeed(el,branch)
+  },[view,preview,ompPreview,pending,continuing,route,text,firstRow,lastRow])
   useLayoutEffect(()=>{
     const el=feed.current
     const branch=view?.guard.branch
@@ -612,7 +657,7 @@ function App(){
   // Once the panel is gone, which keeps the focus from the chat.
   useEffect(()=>{
     const el=feed.current,branch=view?.guard.branch
-    if(!detailsDrawer&&jumpTo.current!==undefined&&el&&branch)restoreFeed(el,branch)
+    if(!detailsDrawer&&jumpTo.current!==undefined&&el&&branch){drawTarget();restoreFeed(el,branch)}
   },[detailsDrawer])
   function closeDrawer(){
     const toggle=drawerTrigger.current??document.querySelector<HTMLButtonElement>(menu?'.navToggle':'.detailsToggle')
@@ -945,7 +990,7 @@ function App(){
   const canRegenerate=allowed('regenerate'),canAlternate=allowed('alternative'),canContinue=allowed('continue')
   const regenerateDenied=denied('regenerate'),alternativeDenied=denied('alternative'),continueDenied=denied('continue')
   const displayReady=route==='chat'&&viewStatus==='ready'&&!generationLocked&&!blocked
-  const {display,row:displayRow,controls,granted,...permission}=useLocalDisplay(view,displayReady,feed,tr)
+  const {display,row:displayRow,controls,granted,...permission}=useLocalDisplay(view,displayReady,feed,tr,firstRow+' '+lastRow)
   const {project,present,settings,active}=useChatPanels(view,displayReady&&!changingRevision&&dialog!=='edit',feed,language,
     JSON.stringify(applied(prefs)),JSON.stringify([prefs.narrative,prefs.narrativeFont,prefs.narrativeSize,prefs.narrativeSpacing]),permission,tr)
   useLayoutEffect(()=>{
@@ -970,10 +1015,12 @@ function App(){
   const face=(kind:string,content:ReactNode,card:ChatCharacter|undefined)=>card?
     <button type="button" className={'avatar '+kind} title={tr('See card','Ver ficha')} aria-label={tr('Card of ','Ficha de ')+card.name}
       onClick={()=>{setSheet(card);setDialog('character')}}>{content}</button>:<span className={'avatar '+kind}>{content}</span>
+  // Only a reply that goes on inside its message changes the rows while it arrives.
+  const continued=continuing?preview:'',continuedOmp=continuing?ompPreview:undefined
   const historyRows=useMemo(()=>{
     if(!view||route!=='chat')return null
     const choices=view.alternatives
-    return view.history.map((m,i)=>{const translated=m.id===continuing&&run?undefined:translations.texts(m.id)
+    return view.history.slice(firstRow,lastRow).map((m,at)=>{const i=firstRow+at,translated=m.id===continuing&&run?undefined:translations.texts(m.id)
       const place=translated&&((text:string)=>placeTranslation(text,translatableParts(m.text,m.omp),translated))
       const look=displayRow(m.id);return <article className="row" key={m.id} data-message={m.id} data-hidden={m.hidden}>
       {face(m.role,m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
@@ -1002,14 +1049,14 @@ function App(){
         expanded={messageMenu===m.id} toggle={open=>setMessageMenu(open?m.id:undefined)}/>
       {m.hidden&&<div className="hiddenNote"><span>{tr('Hidden from the AI','Escondida da IA')}{m.summarized&&' · '+tr('a memory summary still tells what it says','um resumo da memória ainda conta o que ela diz')}</span>
         <button type="button" className="outline" disabled={generationLocked} onClick={()=>void messageOperations.current.action('unhide',m.id)}>{tr('Show to the AI','Mostrar para a IA')}</button></div>}
-      {m.id===continuing&&run&&ompPreview?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
-        <OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/></div>:
+      {m.id===continuing&&run&&continuedOmp?<div className="continuation" aria-label={tr('Streaming continuation','Continuação em andamento')}>
+        <OmpResponse text={continuedOmp.text} contract={continuedOmp.contract} projection={continuedOmp.parsed} streaming prefs={prefs} t={tr}/></div>:
         m.omp?present(m,view.history.length-i-1,<OmpResponse text={m.text} contract={m.omp} prefs={prefs} t={tr} translation={translated}/>,
           place&&look.text!==undefined?{...look,text:place(look.text)}:look,!!translated):
         translated?display(m.id,<NarrativeText text={translated.join('\n\n')}/>,
           (fallback,text)=>text===undefined?fallback:project(m,view.history.length-i-1,fallback,text),place):
-        display(m.id,<NarrativeText text={m.text} append={m.id===continuing&&run&&preview?
-          <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{preview}</span>:null}/>,
+        display(m.id,<NarrativeText text={m.text} append={m.id===continuing&&run&&continued?
+          <span className="continuation writing" aria-label={tr('Streaming continuation','Continuação em andamento')}>{continued}</span>:null}/>,
           (fallback,text)=>project(m,view.history.length-i-1,fallback,text))}
       <TranslationNote translations={translations} message={m.id} t={tr}/>
       {aloud.error(m.id)&&<p className="translationNote" role="alert">{aloud.error(m.id)}</p>}
@@ -1040,7 +1087,7 @@ function App(){
         hidden={view.ompContinue==='structurally-complete'&&!view.repairCategory}>{view.repairCategory?
         tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
       </div></article>})
-  },[translations,aloud,translatedTo,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,ompPreview,preview,prefs,language,index,
+  },[translations,aloud,translatedTo,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,continuedOmp,continued,firstRow,lastRow,prefs,language,index,
     canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,continuationBlocked,reportMessageAction])
   function branchName(item:ChatItem){
     return item.branch===item.session?undefined:({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]??item.branchName
@@ -1533,8 +1580,10 @@ function App(){
           <Icon name="gear"/><span>{tr('Settings','Configurações')}</span>
         </button>
       </nav>}
-      <div className="feed" data-panels={active} ref={feed} onScroll={e=>rememberChatScroll(e.currentTarget)}>
+      <div className="feed" data-panels={active} ref={feed} onScroll={e=>scrolled(e.currentTarget)}>
         <div className="inner">
+          {firstRow>0?<div className="chatEdge"><button type="button" className="outline" onClick={()=>showMore('older')}>
+            {tr('Show older messages','Mostrar mensagens anteriores')} · {firstRow.toLocaleString(language)}</button></div>:<>
           <section className={'scene'+(showIntro?'':' compact')+(character?.cover?' covered':'')}>
             {character?.cover&&<img className="sceneCover" src={assetUrl(character.cover)} alt=""/>}
             <div>{!character&&!managedOpening&&<div className="eyebrow">{t.scene}</div>}
@@ -1551,8 +1600,11 @@ function App(){
             <NarrativeText text={translations.texts(null)?.join('\n\n')??greeting}/><TranslationNote translations={translations} message={null} t={tr}/>
             {showIntro&&!character&&!managedOpening&&<div className="suggest"><button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.lantern):void send('normal',t.lantern)}>{t.ask}<Icon name="arrow"/></button>
               <button disabled={generationLocked} onClick={()=>remote||unconnected?setText(t.step):void send('normal',t.step)}>{t.board}<Icon name="arrow"/></button></div>}
-          </div></article>}
+          </div></article>}</>}
           {historyRows}
+          {lastRow<count?<div className="chatEdge">
+            <button type="button" className="outline" onClick={()=>showMore('newer')}>{tr('Show newer messages','Mostrar mensagens mais novas')} · {(count-lastRow).toLocaleString(language)}</button>
+            <button type="button" className="outline" onClick={()=>showMore('latest')}>{tr('Go to the latest message','Ir para a última mensagem')}</button></div>:<>
           {view.candidate&&!run&&<section className="candidate">
             <div className="eyebrow">{view.candidate.partial?tr('Partial response','Resposta parcial'):tr('Proposed response','Resposta proposta')}{view.candidate.speaker&&' · '+view.candidate.speaker}</div>
             {view.candidate.omp?<OmpResponse text={view.candidate.text} contract={view.candidate.omp} prefs={prefs} t={tr}/>:
@@ -1567,7 +1619,7 @@ function App(){
           {exposed&&<details className="exposed"><summary>{tr('Provider-exposed reasoning · temporary','Raciocínio fornecido · temporário')}</summary><p>{exposed}</p></details>}
           {!!run&&!drafting&&!continuing&&<article className="row" aria-busy="true"><span className="avatar">{voice?voice.avatar?<img className="avatarImage" src={assetUrl(voice.avatar)} alt=""/>:[...voice.name][0]:portrait}</span><div><h3>{voice?.name??speaker}</h3>
             {ompPreview?.text?<OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/>:
-              <NarrativeText text={(voice?withoutName(preview,voice.name):preview)||(remote?labels[phase]:undefined)||t.working} streaming className="writing"/>}</div></article>}
+              <NarrativeText text={(voice?withoutName(preview,voice.name):preview)||(remote?labels[phase]:undefined)||t.working} streaming className="writing"/>}</div></article>}</>}
         </div>
       </div>
       <footer className="inner">

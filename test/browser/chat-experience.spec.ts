@@ -1064,6 +1064,20 @@ test('long chat bounds mounted panels and retains composer focus while scrolling
   await expect(latest(page)).toContainText('<script>unsafe()</script>')
   await expect(feed(page).locator('script')).toHaveCount(0)
   await input(page).focus()
+  // The top of what is drawn brings an earlier part of the chat, without moving what is read.
+  const older=page.getByRole('button',{name:/^Show older messages/})
+  await expect(older).toHaveCount(1)
+  for(let turn=0;turn<20&&await older.count();turn++){
+    const moved=await feed(page).evaluate(async el=>{
+      const row=el.querySelector('[data-message]')!
+      el.scrollTop=0
+      const top=row.getBoundingClientRect().top
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      return row.getBoundingClientRect().top-top
+    })
+    expect(Math.abs(moved)).toBeLessThan(3)
+  }
+  await expect(older).toHaveCount(0)
   await position(page,0)
   await expect(islands.locator('div').filter({hasText:'Signal 0'})).toBeVisible()
   expect(await islands.count()).toBeLessThanOrEqual(12)

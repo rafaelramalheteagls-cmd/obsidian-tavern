@@ -15,7 +15,7 @@ export const lastingScope=(t:(en:string,pt:string)=>string)=>
     'Permitir sempre vale para regex, HTML e CSS em todas as conversas com este preset, mesmo depois de editá-lo ou reabrir o aplicativo. Scripts e arquivos externos continuam bloqueados. Estilos podem ocultar texto: confira em Mostrar original.')
 
 export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObject<HTMLDivElement|null>,
-  t:(en:string,pt:string)=>string){
+  t:(en:string,pt:string)=>string,drawn:string){
   const [panel,set]=useState<Panel>({})
   const [rows,publish]=useState<Results>(new Map())
   const [expanded,expand]=useState(false)
@@ -118,6 +118,9 @@ export function useLocalDisplay(view:View|undefined,enabled:boolean,feed:RefObje
       document.removeEventListener('visibilitychange',check)
     }
   },[available,guard?.branch,guard?.head,guard?.epoch,session?.id,session?.campaign,config?.id,feed])
+
+  // Messages drawn later, as the reader goes through a long chat, are new to the scheduler.
+  useLayoutEffect(()=>scheduler.current?.watch(),[drawn])
 
   async function change(action:'grant'|'revoke',allow:{lasting?:true;card?:true}={}){
     if(!decision||document.hidden)return
