@@ -1,6 +1,6 @@
 # Narrative intelligence roadmap
 
-**Status (2026-12-28): phases 1 and 2 merged. Phase 3 is open and paused: its first step is merged and shows no proven gain. Phase 4A done on 2026-12-28 ([results](PHASE_4A_RESULTS.md)), 4B not started.** Its [feasibility](PHASE_4B_FEASIBILITY.md) was measured first. [What phase 3 still lacks](PHASE_3_LONG_CAMPAIGNS.md#what-phase-3-still-lacks). The [protocol for long campaigns](PHASE_3_LONG_CAMPAIGNS.md) has its pilot done; the other parts wait. See the [consolidation of 0.1.17](CONSOLIDATION_0.1.17.md). The owner approved decisions 1 to 3 on 2026-12-24. On 2026-12-26 they waived the independent review and asked for the review below instead. On 2026-12-27 they started phase 2 and approved decision 5. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged. The [comparison of new words](PHASE_3_DEEDS_COMPARISON.md) against the three repeated mistakes had its first 32 requests on 2026-12-28 and proved nothing; the words stay.
+**Status (2026-12-28): phases 1 and 2 merged. Phase 3 is open and paused: its first step is merged and shows no proven gain. Phase 4A done on 2026-12-28 ([results](PHASE_4A_RESULTS.md)), 4B postponed by the owner after its [feasibility](PHASE_4B_FEASIBILITY.md) study and [leak test](PHASE_4B_LEAK_TEST.md). Phase 5 is [planned](PHASE_5_WORLD_STATE.md), not started.** [What phase 3 still lacks](PHASE_3_LONG_CAMPAIGNS.md#what-phase-3-still-lacks). The [protocol for long campaigns](PHASE_3_LONG_CAMPAIGNS.md) has its pilot done; the other parts wait. See the [consolidation of 0.1.17](CONSOLIDATION_0.1.17.md). The owner approved decisions 1 to 3 on 2026-12-24. On 2026-12-26 they waived the independent review and asked for the review below instead. On 2026-12-27 they started phase 2 and approved decision 5. The other decisions and phases are open. The main [product roadmap](../ROADMAP.md) is unchanged. The [comparison of new words](PHASE_3_DEEDS_COMPARISON.md) against the three repeated mistakes had its first 32 requests on 2026-12-28 and proved nothing; the words stay.
 
 Background: [architecture and audit](../architecture/NARRATIVE_INTELLIGENCE.md), [World Engine](../research/WORLD_ENGINE_RESEARCH.md), [Epistemic Engine](../research/EPISTEMIC_ENGINE_RESEARCH.md).
 
@@ -176,6 +176,8 @@ Twelve kinds of story in two languages, with answer keys, now measure precision,
 Step A depends on no other phase and can be done at any time.
 
 ### Phases 5 and 6
+
+Phase 5 has its own [audit and plan](PHASE_5_WORLD_STATE.md) since 2026-12-28. Where it differs from this document, the plan counts.
 
 These match items 2, 4 and 5 of "Beyond SillyTavern" in the product roadmap. Timeline, factions, conditions and world events follow only if the first three systems are used. Their detailed scope waits for the results of phases 1 to 4.
 

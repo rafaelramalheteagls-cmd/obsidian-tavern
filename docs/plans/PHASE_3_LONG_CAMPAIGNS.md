@@ -232,6 +232,7 @@ On 2026-12-28 the owner paused the experiments with new words, after the [last c
 | Nothing untrue recorded as true | Not met: 4 summaries in the two long runs give a deed to the wrong person or place |
 | A new state stays when an old one ends | The rebuilt bridge is missing at the end of all four lodge stories |
 | Everybody who knows a fact is listed | Tobias is missing at his own forged seal in all four lodge stories |
+| No two facts that contradict each other | Not measured. Found by hand on 2026-12-28: the English ship of run 2 ends with two courses, Santa Clara and Porto Novo, although the table says outdated 0 |
 | Proof of a gain over the memory before phase 3 | None |
 
 It goes on only with a new idea, not with more words of the same kind, and every real request needs its own yes.
