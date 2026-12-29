@@ -3,7 +3,7 @@ import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,t
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
 import {factsForReply,findPassages} from '@tavern/memory-engine'
-import { automaticMemoryId,factsId,passagesId,orchestrate,uncovered,type AutomaticMemoryInput,type MemoryOrigin,allocateBudget,guidanceId,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import { automaticMemoryId,factsId,passagesId,worldStateId,orchestrate,type WorldTelling,uncovered,type AutomaticMemoryInput,type MemoryOrigin,allocateBudget,guidanceId,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectGuidance,projectNote} from './author-note.ts'
 import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
@@ -22,16 +22,23 @@ export function promptSpace(plan:PromptPlan){
     history:ledger?ledger.costs.history:turns.reduce((sum,row)=>sum+(row.position===null?0:row.cost),0)}
 }
 
+/** The messages left out of a prompt for lack of space. */
+function removedMessages(plan:PromptPlan):string[]{
+  const rows='ledger' in plan&&plan.ledger?plan.ledger.removed.filter(row=>row.category==='history'):plan.trace.filter(row=>row.id.startsWith('turn/')&&row.reason==='budget')
+  return rows.map(row=>row.id.replace(/^turn\//,''))
+}
+
 export const plan=(...input:Parameters<typeof planWithOrigin>):PromptPlan=>planWithOrigin(...input).plan
-/** The same plan, and beside it where its memory comes from. The origin is no part of the plan, so it changes neither the request nor its digest. */
-export function planWithOrigin(context:Context, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings):{plan:PromptPlan;origin:MemoryOrigin} {
+/** The same plan, and beside it where its memory comes from. `world` may tell the state of the story; nothing in the app passes one yet. The origin is no part of the plan, so it changes neither the request nor its digest. */
+export function planWithOrigin(context:Context, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings,world?:WorldTelling):{plan:PromptPlan;origin:MemoryOrigin} {
   settings=settings?.resolve?.(context)??settings
   const config=settings?.budgetConfig
   const limit=Math.min((settings?.contextLimit??contextLimit)-(settings?.output??output)-(settings?.margin??128)-(config?.reasoning??0),
     settings?.inputCeiling??Infinity)
   return orchestrate(context,{limit,estimator:settings?.estimator??estimator,leading:config?.projection.system==='leading-only',
     search:{rank:factsForReply,find:findPassages},
-    build:memory=>planWith(context,contextLimit,output,estimator,settings,memory),space:promptSpace,eligible:row=>row.dispatchEligible})
+    build:memory=>planWith(context,contextLimit,output,estimator,settings,memory),space:promptSpace,eligible:row=>row.dispatchEligible,
+    ...(world?{world,removed:removedMessages}:{})})
 }
 
 /** Plans a prompt. The app's own trimming keeps the two latest exchanges, or only the last one when both do not fit. */
@@ -173,7 +180,7 @@ function planKeeping(context:Context,contextLimit:number,output:number,estimator
       if(id==='locked-prefix')return {id,category:'history',locked:true}
       if(id===authorNoteId||id===guidanceId)return {id,category:'modules'}
       if(id==='identity')return {id,category:'character'}
-      if(id==='world'||id===manualMemoryId||id===automaticMemoryId||id===factsId||id===passagesId||id.startsWith('memory/'))return {id,category:'state'}
+      if(id==='world'||id===manualMemoryId||id===automaticMemoryId||id===factsId||id===passagesId||id===worldStateId||id.startsWith('memory/'))return {id,category:'state'}
       if(id.startsWith('lore/'))return {id,category:'lorebook',optional:'lorebook'}
       if(id.startsWith('persona/'))return {id,category:'persona'}
       if(id.startsWith('card/')||id==='session/opening')return {id,category:'character',

@@ -297,7 +297,7 @@ export function compileBound(request:Request):BoundResult {
   const summary=request.automaticMemory
   const summaryAt=summary&&(summary.reason==='included'&&summary.leading?0:Math.min(summary.after,history.length))
   const old=recalled(summary)
-  const oldAt=summary?.reason==='included'&&summary.leading?summaryAt:history.at(-1)?.role==='user'?history.length-1:history.length
+  const oldAt=summary?.leading?0:history.at(-1)?.role==='user'?history.length-1:history.length
   function emitMemory(name:string,reason:string,message?:Message){
     let id=name
     while(definitions.has(id))id+='/context'

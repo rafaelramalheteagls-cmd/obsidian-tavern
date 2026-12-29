@@ -1,6 +1,6 @@
 # World Engine: from a view to an active engine
 
-**Status: approved by the owner on 2026-12-29.** Step 1 is built: the rules are in [active.ts](../../packages/world-engine/src/active.ts) with [tests](../../packages/world-engine/active.test.ts), and [the engine](../../apps/server/src/world-engine.ts) follows the open chats. What a prompt would be told is still a [prototype](../../test/active-world.ts). No request was made to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
+**Status: approved by the owner on 2026-12-29.** Steps 1 and 2 are built: the rules are in [active.ts](../../packages/world-engine/src/active.ts) with [tests](../../packages/world-engine/active.test.ts), and [the engine](../../apps/server/src/world-engine.ts) follows the open chats. What a prompt would be told is still a [prototype](../../test/active-world.ts). No request was made to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
 
 It replaces the order of steps 4 to 6 of the [Phase 5 plan](PHASE_5_WORLD_STATE.md). The audit, the invariants and the storage tests there still hold.
 
@@ -195,6 +195,8 @@ One set of shared packages serves Windows and Android, as today. No new table, d
 It reads what the app has just read for the page, so it asks the database for nothing. The last 64 replies can be taken back; a branch from further back is read from zero. **The phone is not measured yet.**
 
 It runs only with **Story world in the Inspector** on, which is off by default, because nothing uses the state before step 3. The switch for each chat comes with that step.
+
+**Step 2 as built:** `orchestrate` can be given a source for the world. It names the messages that go out word for word and the room, and gets lines with their messages back. Where old messages are left out anyway, one more may give way, and then it asks again. Nothing in the app passes such a source yet. Step 3 also has to count a message as not sent when a rule of the preset changed it, because its trackers may be gone.
 
 ## The owner's part
 

@@ -121,14 +121,14 @@ function compileLegacy(r:Request) {
   if(summary?.reason==='included'){
     add({role:summary.message.role,content:summary.message.content,id:automaticMemoryId,place:'before',index:r.order.length,depth:0,order:0,priority:0,required:true})
     if(summary.leading)units.unshift(units.pop()!)
-    const newest=!r.prefix&&r.history.at(-1)?.role==='user'
-    recalled(summary).forEach(([id,message],index)=>{
-      add({role:message.role,content:message.content,id,place:summary.leading?'before':'depth',
-        index:r.order.length+1+index,depth:Number(newest),order:0,priority:0,required:true})
-      if(summary.leading)units.splice(1+index,0,units.pop()!)
-    })
   }
   else if(summary)trace.set(automaticMemoryId,{id:automaticMemoryId,reason:summary.reason,cost:0,position:null,depth:null})
+  const newest=!r.prefix&&r.history.at(-1)?.role==='user',summarized=Number(summary?.reason==='included')
+  recalled(summary).forEach(([id,message],index)=>{
+    add({role:message.role,content:message.content,id,place:summary!.leading?'before':'depth',
+      index:r.order.length+1+index,depth:Number(newest),order:0,priority:0,required:true})
+    if(summary!.leading)units.splice(summarized+index,0,units.pop()!)
+  })
 
   let cost = counter.input(units)
   const omitted = new Set<string>()
@@ -173,8 +173,8 @@ function compileLegacy(r:Request) {
 }
 
 
-export {automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,type AutomaticMemoryInput} from './manual-memory.ts'
-export {orchestrate,summaryShare,summarySpace,uncovered,type ContextSources,type MemoryOrigin} from './orchestrator.ts'
+export {automaticMemoryId,automaticMemoryMessage,factsId,factsMessage,passagesId,passagesMessage,worldStateId,worldStateMessage,type AutomaticMemoryInput} from './manual-memory.ts'
+export {orchestrate,summaryShare,summarySpace,uncovered,type ContextSources,type MemoryOrigin,type WorldNeed,type WorldTelling} from './orchestrator.ts'
 export {resolvePresetPlan} from './preset-plan.ts'
 export {unsupportedTemplates} from './import-check.ts'
 export {ompContract,sameOmpShape} from './omp-contract.ts'
