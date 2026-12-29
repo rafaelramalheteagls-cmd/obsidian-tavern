@@ -183,16 +183,17 @@ The phone took 0.5 to 0.8 s for a chat of 5,000 messages in the Inspector. The a
 
 One set of shared packages serves Windows and Android, as today. No new table, dependency or service.
 
-**Step 1 as built,** 5,000 messages with eight items, two people and two relationships in every reply, on the owner's computer (`scripts/measure-world-engine.mts`):
+**Step 1 as built,** 5,000 messages with eight items, two people and two relationships in every reply. On the owner's computer with `scripts/measure-world-engine.mts`, and on the owner's phone (Galaxy A56) in a separate test app with invented chats:
 
-| | |
-| --- | --- |
-| First reading, in the background | 1.1 s, never holding up the app for more than 23 ms |
-| One more reply | 9 ms |
-| Back by one message | 16 ms |
-| Kept in memory | 1.2 MB |
+| | Computer | Phone |
+| --- | --- | --- |
+| First reading, in the background | 0.6 s | 0.7 to 0.8 s |
+| One more reply | 3 ms | 8 ms |
+| Kept in memory | 1.1 MB | Not measured |
 
-It reads what the app has just read for the page, so it asks the database for nothing. The last 64 replies can be taken back; a branch from further back is read from zero. **The phone is not measured yet.**
+With 1,000 messages the phone takes 0.15 to 0.17 s. While it reads, small requests of the app take up to 5 ms, against 3 ms at rest, and opening the chat takes as long as with the engine off (0.22 to 0.27 s). The first version took 1.6 s there, over the budget of 1 s. A third of that was the shortest wait a browser allows between two slices, and most of the rest was working out the same names again.
+
+It reads what the app has just read for the page, so it asks the database for nothing. The last 64 replies can be taken back; a branch from further back is read from zero.
 
 It runs only with **Story world in the Inspector** on, which is off by default, because nothing uses the state before step 3. The switch for each chat comes with that step.
 
