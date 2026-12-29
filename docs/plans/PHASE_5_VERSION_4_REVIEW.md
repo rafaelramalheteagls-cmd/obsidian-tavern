@@ -50,7 +50,7 @@ A record has about 230 bytes. It holds **no ID of a card or persona**: the app k
 3. **Confirmed and corrected are told apart** by whether the tracker had said it. Both are shown apart from what is only stated.
 4. **What was called wrong stays wrong,** and the view says when a later reply repeats it.
 5. **Names are joined while reading.** The data keeps every name as written, so a wrong join leaves no trace once it is taken back. Two names that point at each other join nothing.
-6. **Another writing of a name is another name** until the owner says so. Only capitals, accents and spaces do not count.
+6. **Another writing of a name is another name** until the owner says so. Only capitals and spaces do not count. Accents do: "avó" and "avô" are two people.
 
 ## What happens to a decision
 
