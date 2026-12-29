@@ -24,7 +24,7 @@ A reader turns the sentence of a fact into an observation of a `witness`. The en
 ## Cases
 
 - **Development:** 15 cases in each language. The reader may be written with them.
-- **Holdout:** 58 in each language, 29 of which happened. Run once, when the reader is finished.
+- **Holdout:** 58 in each language, 31 of which happened. Run once, when the reader is finished.
 - **Stored:** the facts that a real model wrote for the invented campaigns, with the messages they name. I had seen many of these sentences before, so they count as a check on real wording, not as a holdout.
 - **Conflicts:** 23 situations in each language in which narrative, tracker, fact and owner disagree. Several rules are compared.
 - **Time:** late facts, edits, other answers, branches, hidden messages and a change of preset, through the real app.

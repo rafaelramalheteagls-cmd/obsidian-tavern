@@ -29,6 +29,8 @@ export type Prompt={line:'main'|'branch';turn:number;messages:readonly Message[]
 export type Trace={campaign:Campaign;requests:MemoryRequest[];prompts:Prompt[]
   /** Facts at the end of each line, and those of the main line once more after the branch went on. */
   end:{main:StoryFact[];branch:StoryFact[];again:StoryFact[]}
+  /** The messages by the ID that a fact names, of both lines. */
+  texts:Map<string,string>
   /** The memory gave up somewhere. The rest of the story then has none. */
   failed:boolean}
 /** Thrown by `answer` when there is none yet: the run ends there and can be started again once it exists. */
@@ -48,7 +50,7 @@ export async function playCampaign(root:string,campaign:Campaign,answer:(request
     systemPrompt:'',postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',lorebook:null,extensions:{},avatar:null,cover:null},tags:[],collections:[]}).revision.id
   const persona=people.save({fields:{name:campaign.player,avatar:null,description:'',background:'',appearance:'',personality:'',privateNotes:''},tags:[]}).persona.id
   const main=app.createSession('synthetic',{key:'campaign',title:campaign.id,characterRevision:card,presetFree:true},{sessionOverride:persona})
-  const trace:Trace={campaign,requests:[],prompts:[],end:{main:[],branch:[],again:[]},failed:false}
+  const trace:Trace={campaign,requests:[],prompts:[],end:{main:[],branch:[],again:[]},texts:new Map(),failed:false}
   let now={branch:main,line:'main' as 'main'|'branch',turn:0,reply:''},missing:unknown
   const history=()=>app.view(now.branch).history
   const seen=()=>{const state=app.story(now.branch),{story,sent}=app.view(now.branch,state);return {state,story,sent,summaries:coveringSummaries(state,story,sent)}}
@@ -114,6 +116,7 @@ export async function playCampaign(root:string,campaign:Campaign,answer:(request
     /** Looks up what the records made of the answers since `first`. */
     const settle=(first:number)=>{
       const {state,story}=seen(),rows=Object.values(state.memories).filter(row=>'story' in row&&row.story===story),path=history()
+      for(const {id,text} of path)trace.texts.set(id,text)
       for(const request of trace.requests.slice(first)){
         if(request.kind==='chapter'){
           const text=parseSummary(request.answer!.text)
