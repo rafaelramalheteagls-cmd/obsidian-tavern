@@ -103,8 +103,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   const lorebooks=LorebookStudio.open(repo)
   const cards=assets&&library?new CardTransfer(library,assets,usedAsset,Date.now,lorebooks,platform.inflate,platform.inflateAsync):null
   const engine=repo.readPresets&&repo.writePresets?new EngineManager(repo,Date.now,regexSandbox):null
-  recover(repo)
-  const initial=repo.read()
+  const initial=recover(repo)
   const workspacePath=documents?'workspace-preferences.json':undefined
   function loadWorkspace(){
     try{

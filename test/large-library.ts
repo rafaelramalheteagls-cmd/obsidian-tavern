@@ -27,10 +27,10 @@ const steps=(branch:string,i:number,lines:number,id='turn-'+branch.slice(5)+'-'+
   (state:State)=>accept(state,id,'owner',false,i,reduceTurn)]
 /** One more message and its reply, saved in three writes as the app does. */
 export const addTurn=(repo:Repository,branch:string,i:number,lines=1)=>{for(const step of steps(branch,i,lines))repo.write(state=>void step(state))}
-/** `chats` chats named chat-0, chat-1… with `size` messages each. A reply has 85 characters per `lines`, stored twice. */
-export function fillLibrary(repo:Repository,chats:number,size:number,lines=1){
+/** `chats` chats named chat-0, chat-1… (or from `first`) with `size` messages each. A reply has 85 characters per `lines`, stored twice. */
+export function fillLibrary(repo:Repository,chats:number,size:number,lines=1,first=0){
   repo.write(state=>{
-    for(let chat=0;chat<chats;chat++){
+    for(let chat=first;chat<first+chats;chat++){
       const id='chat-'+chat
       adoptChronicle(state,state.stories[create(state,id,'Synthetic '+chat,chat)]!)
       for(let i=0;i<size/2;i++)for(const step of steps(id,i,lines))step(state)
