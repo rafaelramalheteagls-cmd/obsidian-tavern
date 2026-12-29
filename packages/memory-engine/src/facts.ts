@@ -64,7 +64,7 @@ export function sameFacts(before:readonly StoryFact[],facts:readonly StoryFact[]
 /** Facts read late take the identity that later messages already gave the same matter. */
 export function joinLater(state:State,story:string,history:readonly Pick<Revision,'id'>[],to:number,before:readonly StoryFact[],facts:readonly StoryFact[]):StoryFact[]{
   const taken=new Set([...before,...facts].map(fact=>fact.id)),later=new Map<string,StoryFact>()
-  for(const {row,from} of placed(state,story,history))if(from>=to)for(const change of plainChanges(row.changes))
+  for(const {row,from} of placed(state,story,history))if(from>=to)for(const change of factChanges(row))
     if('set' in change&&!taken.has(change.set.id)&&!later.has(change.set.id))later.set(change.set.id,change.set)
   return sameFacts(before,facts,[...later.values()])
 }
@@ -93,18 +93,67 @@ function namesEnd(changes:readonly FactChange[],index:number):boolean{
   const change=changes[index]!,next=changes[index+1]
   return 'set' in change&&!!next&&'end' in next&&next.end===change.set.id
 }
-/** The changes without those extra lines. */
-const plainChanges=(changes:readonly FactChange[])=>changes.filter((_,index)=>!namesEnd(changes,index))
+/** Two lines that differ in nothing but their message. */
+const copied=(one:FactChange|undefined,other:FactChange|undefined)=>!!one&&!!other&&'set' in one&&'set' in other&&one.set.id===other.set.id&&
+  JSON.stringify({...one.set,source:''})===JSON.stringify({...other.set,source:''})
+/**
+ * How a record says that nobody named the message of a fact: the line is there more than once in a row. The last copy has the
+ * last message it can come from. The ones before it name the messages it cannot come from, because the owner hid them when the
+ * passage was read, or that last one again when there are none. Installed apps read the same fact, with that last message.
+ */
+function storedChanges(changes:readonly FactChange[],sources:readonly string[]):FactChange[]{
+  let room=factChangeLimit-changes.length
+  return changes.flatMap((change):FactChange[]=>{
+    if(!('set' in change)||!change.set.among)return [change]
+    const {among,...set}=change.set,may=new Set(among),not=sources.filter(id=>!may.has(id))
+    // Without room for all of them it may come from any message. A full record keeps the fact and loses only the mark.
+    const before=not.length&&not.length<=room?not:room>0?[set.source]:[]
+    room-=before.length
+    return [...before,set.source].map(source=>({set:{...set,source}}))
+  })
+}
+/** The changes of a record as they are meant: without the lines that only name an end, and with `among` where the message was not named. */
+export function factChanges({changes,sources}:Pick<RangeFacts,'changes'|'sources'>):FactChange[]{
+  const plain=changes.filter((_,index)=>!namesEnd(changes,index)),not=new Set<string>()
+  let copies=0
+  return plain.flatMap((change,index):FactChange[]=>{
+    if(!('set' in change))return [change]
+    if(copied(change,plain[index+1])){copies++;not.add(change.set.source);return []}
+    const among=copies?sources.filter(id=>id===change.set.source||!not.has(id)):[]
+    copies=0;not.clear()
+    return [among.length>1?{set:{...change.set,among}}:change]
+  })
+}
+/** The messages a fact may come from: one, unless nobody said which. */
+const origins=({source,among}:StoryFact)=>among??[source]
+/**
+ * The messages behind a text of the owner: those of the version it was written about. `history` is the path of the branch.
+ */
+export function correctedFrom(state:State,story:string,history:readonly Pick<Revision,'id'>[]):(row:OwnerFact)=>readonly string[]{
+  let versions:Map<string,readonly string[]>|undefined
+  return ({fact,sources})=>{
+    versions??=new Map(applying(state,story,history).flatMap(factChanges).flatMap(change=>'set' in change&&change.set.among?[[change.set.id+' '+change.set.source,change.set.among] as const]:[]))
+    return versions.get(fact+' '+sources[0]!)??sources
+  }
+}
 /**
  * What the records change in the facts, in order. `hidden` messages count as never read, and so do those after the first
- * `end`. `at` is the message an end names, unless the owner hides it.
+ * `end`. `at` is the message an end names, unless the owner hides it. A fact that may come from a hidden message goes with
+ * it: what the owner keeps from the AI must not reach it because nobody said where a fact was read.
  */
-export function visibleChanges(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>,end=history.length):{row:RangeFacts;change:FactChange;at?:string}[]{
+export const visibleChanges=(...input:Parameters<typeof changesOf>):VisibleChange[]=>changesOf(...input).filter(row=>!row.doubt)
+type VisibleChange={row:RangeFacts;change:FactChange;at?:string}
+/** The same with `doubt` on a fact that left only because it may come from a hidden message: another one can still have told it. */
+function changesOf(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>,end=history.length):(VisibleChange&{doubt?:true})[]{
   const places=new Map(history.map((row,index)=>[row.id,index])),late=(id:string)=>places.get(id)!>=end
   return applying(state,story,history).flatMap(row=>{
     const ends=factEnds(row.changes)
-    return plainChanges(row.changes).flatMap((change):ReturnType<typeof visibleChanges>=>{
-      if('set' in change)return hidden.has(change.set.source)||late(change.set.source)?[]:[{row,change}]
+    return factChanges(row).flatMap((change):ReturnType<typeof changesOf>=>{
+      if('set' in change){
+        const from=origins(change.set)
+        if(late(change.set.source)||from.every(id=>hidden.has(id)))return []
+        return [{row,change,...(from.some(id=>hidden.has(id))?{doubt:true as const}:{})}]
+      }
       // An end without its message counts from the last one read, unless the owner hides all of them.
       const named=ends.get(change.end),at=named!==undefined&&!hidden.has(named)?named:undefined
       return row.sources.every(id=>hidden.has(id))||late(at??row.sources.at(-1)!)?[]:[{row,change,...(at===undefined?{}:{at})}]
@@ -113,30 +162,35 @@ export function visibleChanges(state:State,story:string,history:readonly Pick<Re
 }
 /**
  * Every fact at the end of this history, also those the owner ended. `hidden` messages count as never read: a fact they
- * changed or ended is as it was before them.
+ * changed or ended is as it was before them. Where a change only may come from one of them, nobody can tell whether the
+ * version before it still holds, so the fact is left out until a later change.
  */
 export function factRows(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>=new Set(),end=history.length):FactRow[]{
-  const written=new Map<string,{fact:StoryFact;live:boolean;seen:string}>()
-  for(const {row,change} of visibleChanges(state,story,history,hidden,end)){
+  const written=new Map<string,{fact:StoryFact;live:boolean;seen:string;doubt?:true}>()
+  for(const {row,change,doubt} of changesOf(state,story,history,hidden,end)){
     const id='end' in change?change.end:change.set.id,old=written.get(id)
-    if('set' in change)written.set(id,{fact:change.set,live:true,seen:change.set.source})
-    else if(old)written.set(id,{...old,live:false,seen:row.sources.at(-1)!})
+    if(doubt){if(old)old.doubt=true}
+    else if('set' in change)written.set(id,{fact:change.set,live:true,seen:change.set.source})
+    else if(old)written.set(id,{fact:old.fact,live:false,seen:row.sources.at(-1)!})
   }
   const path=new Map(history.slice(0,end).map((row,index)=>[row.id,index])),choices=new Map<string,OwnerFact[]>()
   if(written.size)for(const row of Object.values(state.memories))if(row.version===3&&row.kind==='fact-choice'&&row.story===story&&path.has(row.sources[0]!))
     choices.set(row.fact,[...choices.get(row.fact)??[],row])
-  return [...written].flatMap(([id,{fact,live,seen}])=>{
+  const from=correctedFrom(state,story,history),off=(row:OwnerFact)=>from(row).some(id=>hidden.has(id))
+  return [...written].flatMap(([id,{fact,live,seen,doubt}])=>{
     const own=(choices.get(id)??[]).sort((a,b)=>b.created-a.created),pick=(...kinds:FactChoice[])=>own.find(row=>typeof row.choice==='string'&&kinds.includes(row.choice))
-    let text=own.find(row=>typeof row.choice==='object'||row.choice==='release'&&!hidden.has(row.sources[0]!))
-    if(text&&hidden.has(text.sources[0]!)){
+    let text=own.find(row=>typeof row.choice==='object'||row.choice==='release'&&!off(row))
+    if(text&&off(text)){
       // The owner's text is hidden too. An older one of the AI, which it corrected, must not take its place.
       if(path.get(text.sources[0]!)!>path.get(seen)!)return []
       text=undefined
     }
     const mine=typeof text?.choice==='object'?text.choice:undefined
-    if(!live&&!mine)return []
-    const proposal=!mine||text!.sources[0]===seen?undefined:live?fact:'ended' as const
-    return [{fact:mine?{id,kind:fact.kind,...mine,source:text!.sources[0]!}:fact,seen,owner:!!mine,pinned:pick('pin','unpin')?.choice==='pin',
+    // The owner's text stands on its own.
+    if((!live||doubt)&&!mine)return []
+    const proposal=!mine||doubt||text!.sources[0]===seen?undefined:live?fact:'ended' as const
+    const among=mine&&from(text!)
+    return [{fact:mine?{id,kind:fact.kind,...mine,source:text!.sources[0]!,...(among!.length>1?{among:among!}:{})}:fact,seen,owner:!!mine,pinned:pick('pin','unpin')?.choice==='pin',
       ended:pick('end','restore')?.choice==='end',...(proposal?{proposal}:{})}]
   })
 }
@@ -152,7 +206,7 @@ export function chooseFact(state:State,branch:string,{id,fact,seen,choice}:{id:s
   if(!old||old.seen!==seen)return 'stale'
   const own=Object.values(state.memories).filter((row):row is OwnerFact=>row.version===3&&row.kind==='fact-choice'&&row.story===target.story)
   // A pin holds from where the fact begins, so that going back a little does not lose it.
-  const born=applying(state,target.story,history).flatMap(row=>row.changes).find(change=>'set' in change&&change.set.id===fact) as {set:StoryFact}|undefined
+  const born=applying(state,target.story,history).flatMap(factChanges).find(change=>'set' in change&&change.set.id===fact) as {set:StoryFact}|undefined
   const row:OwnerFact={id,version:3,kind:'fact-choice',story:target.story,sources:[choice==='pin'||choice==='unpin'?born!.set.source:seen],fact,choice,
     created:own.reduce((latest,other)=>Math.max(latest,other.created+1),at)}
   ensure(!Object.hasOwn(state.memories,id)&&validOwnerFact(state,row),'invalid-facts')
@@ -166,7 +220,9 @@ export function changedFacts(before:readonly StoryFact[],after:readonly StoryFac
   let room=factChangeLimit-over.length-sets.length
   return [...over.flatMap((fact):FactChange[]=>{
     const source=ended.get(fact.id)
-    return source===undefined||room--<=0?[{end:fact.id}]:[{set:{...fact,source}},{end:fact.id}]
+    if(source===undefined||room--<=0)return [{end:fact.id}]
+    const {among:_,...line}=fact
+    return [{set:{...line,source}},{end:fact.id}]
   }),...sets]
 }
 
@@ -180,7 +236,7 @@ export function publishFacts(state:State,branch:string,facts:Pick<RangeFacts,'id
   if(start<0||!facts.sources.every((id,index)=>history[start+index]?.id===id))return 'stale'
   // Strictly later than the others, so that a corrected list wins even within the same millisecond.
   const created=factsOf(state,target.story).reduce((latest,row)=>Math.max(latest,row.created+1),at)
-  const row:RangeFacts={id:facts.id,version:3,kind:'facts',story:target.story,sources:[...facts.sources],changes:facts.changes,created}
+  const row:RangeFacts={id:facts.id,version:3,kind:'facts',story:target.story,sources:[...facts.sources],changes:storedChanges(facts.changes,facts.sources),created}
   ensure(validFacts(state,row),'invalid-facts')
   state.memories[row.id]=row
   return 'published'
@@ -265,7 +321,7 @@ const askedWeight=6
 /**
  * The facts for a reply, in the order in which they should give way when space is short: pinned ones, then those that share
  * words with the scene, above all with the newest message of the user (`asked`), then the newest. A fact with a name or
- * number nobody confirmed waits for the owner.
+ * number nobody confirmed waits for the owner. One whose message nobody named counts as the last it can come from.
  */
 export function factsForReply(rows:readonly FactRow[],scene:string,asked:string,place:(source:string)=>number):StoryFact[]{
   const usable=rows.filter(row=>!row.ended&&!row.fact.unsure),story=new Set(stems(storyText(scene))),question=new Set(stems(storyText(asked)))
@@ -404,9 +460,10 @@ const messageNumber=/^\D{0,12}\d+\D?$/
  * The summary in an answer and, when it can be read, the facts after it. Models translate the words of the format, so the
  * shape of a line counts as well. What cannot be read is left out: a fact without a line stays as it was.
  *
- * `known` are the facts that were sent, `all` every visible fact so far, `sources` the messages of the passage.
+ * `known` are the facts that were sent, `all` every visible fact so far, `sources` the messages of the passage, and `read`
+ * those the AI could read in it. A fact without the number of one of the messages may come from any that was read.
  */
-export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{known:readonly StoryFact[];all:readonly StoryFact[];sources:readonly string[]
+export function readFactsReply(reply:string,{known,all,sources,read=sources,source,cut,id}:{known:readonly StoryFact[];all:readonly StoryFact[];sources:readonly string[];read?:readonly string[]
   /** What names and numbers may come from. */
   source:string
   /** The answer reached its length limit, so its last line may be incomplete. */
@@ -451,24 +508,27 @@ export function readFactsReply(reply:string,{known,all,sources,source,cut,id}:{k
     // The title was copied, but another matter was written under it. Both stay, and a review can end the first.
     const other=!!old&&likeness(row[2]!,old.title)>.5&&strayed(facts.get(old.id)!,said,all),title=other?openingWords(said):row[2]!
     if(!kind||!fit(title,said))continue
-    const number=Number(/\d+/.exec(row[5]!)?.[0]??0)
+    const named=sources[Number(/\d+/.exec(row[5]!)?.[0]??0)-1]
     // The titles show what the model mixed up: another matter written over a fact, or a known matter written as a new one.
     const same=old&&!other&&likeness(title,old.title)>.5?facts.get(old.id):
       [...facts.values()].find(fact=>fold(fact.title)===fold(title)||fact.kind===kind&&likeness(title,fact.title)===1&&!closer(kind,knowers(row[4]!),fact))
     if(same&&retold(same,said))continue
     const fact:StoryFact={id:same?.id??id(),kind:same?.kind??kind,title:same?.title??title,text:said,knows:unsaid?old!.knows:stillKnown(same,said,secretKnowers(old?undefined:kind,knowers(row[4]!,same?.knows),same)),
-      source:sources[number-1]??sources.at(-1)!,...(foreign(said,words)?{unsure:true as const}:{})}
+      ...(named===undefined?unplaced(read.length?read:sources):{source:named}),...(foreign(said,words)?{unsure:true as const}:{})}
     facts.set(fact.id,fact)
   }
   return {summary,facts:[...facts.values()],...(ended.size?{ended}:{})}
 }
 
-/** The facts after a review. A correction counts only with its proof: words of the summary, or another fact at least as new. */
-export function readReview(reply:string,{known,all,before=all,summary,last,position}:{known:readonly StoryFact[];all:readonly StoryFact[];summary:string
+/** Where a fact comes from when nobody said which of these messages it was. With one message there is no doubt. */
+const unplaced=(read:readonly string[]):Pick<StoryFact,'source'|'among'>=>({source:read.at(-1)!,...(read.length>1?{among:read}:{})})
+
+/** The facts after a review. A correction counts only with its proof: words of the summary, or another fact that is surely at least as new. */
+export function readReview(reply:string,{known,all,before=all,summary,read,position}:{known:readonly StoryFact[];all:readonly StoryFact[];summary:string
   /** The facts before the newest passage. Whoever knew one of them still does. */
   before?:readonly StoryFact[]
-  /** The newest message the summary covers. */
-  last:string;position:(source:string)=>number}):StoryFact[]{
+  /** The messages the summary was made from. It does not say which of them a correction comes from. */
+  read:readonly string[];position:(source:string)=>number}):StoryFact[]{
   const text=reply.replace(/^\s*<(think|thinking)>[\s\S]*?<\/\1>/i,'')
   const plain=(value:string)=>fold(value).replace(/[^\p{L}\p{N}]+/gu,' ').trim(),story=plain(summary)
   const facts=new Map(all.map(fact=>[fact.id,fact])),words=sourceWords(summary+' '+all.map(fact=>fact.title+' '+fact.text+' '+knownBy(fact)).join(' '))
@@ -476,12 +536,12 @@ export function readReview(reply:string,{known,all,before=all,summary,last,posit
     const old=target(row,known)
     if(!old||!facts.has(old.id)||![3,5,6].includes(row.length))continue
     const proof=row.at(-1)!.replace(/^proof:?\s*/i,''),number=/^F(\d+)$/.exec(proof)?.[1],other=number?known[Number(number)-1]:undefined
-    const proven=number?!!other&&other!==old&&facts.has(other.id)&&position(other.source)>=position(old.source):plain(proof).length>8&&story.includes(plain(proof))
+    const proven=number?!!other&&other!==old&&facts.has(other.id)&&position(origins(other)[0]!)>=position(old.source):plain(proof).length>8&&story.includes(plain(proof))
     if(!proven)continue
     if(row.length===3)facts.delete(old.id)
     else{
       const extra=row.length===6,moved=extra||titled(row[2]!,row[3]!),said=row[moved?3:2]!
-      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:reviewedKnowers(old,before.find(fact=>fact.id===old.id),said,knowers(row[extra?4:3]!,old.knows)),source:last,
+      if(fit(old.title,said)&&!strayed(old,said,all)&&!retold(old,said))facts.set(old.id,{id:old.id,kind:old.kind,title:old.title,text:said,knows:moved&&!extra?old.knows:reviewedKnowers(old,before.find(fact=>fact.id===old.id),said,knowers(row[extra?4:3]!,old.knows)),...unplaced(read),
         ...(old.unsure||foreign(said,words)?{unsure:true as const}:{})})
     }
   }

@@ -25,7 +25,7 @@ test('an answer gives the summary and what changed in the facts',()=>{
     {...known[0]!,text:'The copper key is in the harbor clock.',knows:['Mira','Lia'],source:'m6'},known[2],
     {id:'n1',kind:'secret',title:'hidden door',text:'Mira found a door.',knows:['Mira','Lia'],source:'m7'}])
   expect(changedFacts(known,result.facts!)).toEqual([{end:'b'},{set:result.facts![0]},{set:result.facts![2]}])
-  // Without a line a fact stays, and a number that is no message counts as the last one.
+  // Without a line a fact stays, and a number that is no message names none of them: the last one stands for all.
   expect(read('NEW | person | lost hand | Ari lost a hand. | all | 99',known)!.facts!.map(row=>[row.id,row.source])).toEqual([['a','m1'],['b','m1'],['c','m1'],['n1','m7']])
   expect(read('CHANGE | F1 | Lia has the copper key. | all | 1',known)!.facts![0]).toMatchObject({id:'a',title:'copper key',text:'Lia has the copper key.'})
 })
@@ -67,7 +67,7 @@ test('somebody who tells the past differently does not change who a person is',(
   expect(read("CHANGE | F1 | Helena's death | "+wrong+' | all | 2',known)!.facts).toEqual(known)
   expect(read("NEW | person | Helena's death | "+wrong+' | all | 2',known)!.facts).toEqual(known)
   expect(read('CHANGE | F2 | morte de Caio | Caio não morreu no naufrágio, e Bento afirma que o viu vivo. | all | 2',known)!.facts).toEqual(known)
-  const review=(row:string)=>readReview('CHANGE | '+row+' | all | proof: "nobody was counting"',{known,all:known,summary:'Tomas said nobody was counting.',last:'m9',position:()=>1})
+  const review=(row:string)=>readReview('CHANGE | '+row+' | all | proof: "nobody was counting"',{known,all:known,summary:'Tomas said nobody was counting.',read:['m9'],position:()=>1})
   expect(review('F1 | '+wrong)).toEqual(known)
   // What the story shows still counts, and an object changes hands even in a sentence with a claim.
   expect(read('CHANGE | F2 | morte de Caio | Caio sobreviveu ao naufrágio do Maré Alta e voltou para casa. | all | 2',known)!.facts![1]).toMatchObject({id:'b',source:'m6'})
@@ -105,7 +105,7 @@ test('another matter written under a copied title does not replace the fact',()=
   for(const row of ['F3 | caderno vermelho de Helena | Helena arrancou as páginas do caderno e as prendeu na parede do poço.',
     'F1 | Ilha da Ferradura | A Ferradura foi abandonada depois do vento grande.','F6 | moedas de Bento | Helena pagou as moedas, e as contas estão quites.'])
     expect(change(row),row).toHaveLength(6)
-  const review=(row:string)=>readReview('CHANGE | '+row+' | all | proof: "o barco chegou de remo"',{known,all:known,summary:'De madrugada o barco chegou de remo à ilha.',last:'m9',position:()=>1})
+  const review=(row:string)=>readReview('CHANGE | '+row+' | all | proof: "o barco chegou de remo"',{known,all:known,summary:'De madrugada o barco chegou de remo à ilha.',read:['m9'],position:()=>1})
   expect(review('F1 | O barco chegou de remo ao norte da ilha sem nome.')).toEqual(known)
   expect(review('F1 | O barco chegou de remo à Ilha da Ferradura.')[0]).toMatchObject({id:'a',source:'m9'})
 })
@@ -120,7 +120,7 @@ test('a new amount updates the fact whose title has the old one',()=>{
     expect(change('F1 | '+debt.title+' | '+text)).toEqual([expect.objectContaining({id:'a',title:debt.title,text}),known[1],known[2]])
   const raised='The council raised the reward to 400 crowns, and the tower must stand in five days because the Feast of Lanterns was moved three days sooner.'
   expect(change('F2 | '+reward.title+' | '+raised)).toEqual([debt,expect.objectContaining({id:'b',text:raised}),known[2]])
-  expect(readReview('CHANGE | F2 | '+raised+' | all | proof: "raised the reward"',{known,all:known,summary:'The council raised the reward to 400 crowns.',last:'m9',position:()=>1})[1]).toMatchObject({text:raised,source:'m9'})
+  expect(readReview('CHANGE | F2 | '+raised+' | all | proof: "raised the reward"',{known,all:known,summary:'The council raised the reward to 400 crowns.',read:['m9'],position:()=>1})[1]).toMatchObject({text:raised,source:'m9'})
   const only=fact('d','debt of 800','Ari owes Tomas 800 coins since the harvest.')
   expect(read('CHANGE | F1 | debt of 800 | Ari now owes Tomas 900 coins. | all | 2',[only])!.facts).toHaveLength(1)
   // Another matter with another amount still leaves the fact alone.
@@ -169,7 +169,7 @@ test('a number that the story writes in words is not an invented one',()=>{
 test('a review changes only what it proves',()=>{
   const known=[fact('a','fatal secret','Mira will die.',{kind:'secret',knows:['Mira','Ari']}),fact('b','torn page','Tomas has the page.',{source:'m2'}),fact('c','page','Lia has the page.',{source:'m4'}),fact('d','map','Lia guards the map.')]
   const position=(id:string)=>Number(id.slice(1)),summary='Ari told Lia that Mira will die. They went on.'
-  const review=(reply:string)=>readReview(reply,{known,all:known,summary,last:'m9',position})
+  const review=(reply:string)=>readReview(reply,{known,all:known,summary,read:['m9'],position})
   expect(review('CHANGE | F1 | Mira will die, and Lia knows. | Mira, Ari and Lia | proof: "told Lia that Mira will die"\nEND | F2 | F3'))
     .toEqual([{...known[0]!,text:'Mira will die, and Lia knows.',knows:['Mira','Ari','Lia'],source:'m9'},known[2],known[3]])
   for(const reply of ['NONE','NENHUM','END | F4 | the map burned','END | F4 | Lia','END | F3 | F2','END | F4 | F4','END | F9 | They went on'])expect(review(reply),reply).toEqual(known)
@@ -202,7 +202,7 @@ test('nobody forgets a fact whose text stays the same',()=>{
   // A record holds 20 names. The latest list counts when both do not fit.
   const many=Array.from({length:20},(_,index)=>'Person '+index)
   expect(knows('Lia',undefined,{...secret,knows:many})).toEqual(['Lia'])
-  const review=readReview('CHANGE | F1 | Mira will die. | Lia | Lia heard that Mira will die',{known:[secret],all:[secret],summary:'Lia heard that Mira will die.',last:'m9',position:()=>1})
+  const review=readReview('CHANGE | F1 | Mira will die. | Lia | Lia heard that Mira will die',{known:[secret],all:[secret],summary:'Lia heard that Mira will die.',read:['m9'],position:()=>1})
   expect(review[0]).toMatchObject({knows:['Mira','Ari','Lia'],source:'m9'})
 })
 
@@ -234,7 +234,7 @@ test('a repeated title does not push the text into who knows it',()=>{
   expect(changed('copper key | '+moved+' | Ari, Mira')).toMatchObject({text:moved,knows:['Ari','Mira'],source:'m7'})
   expect(changed('Ari has it. | Ari, Mira (who saw it from the old tower, at night) | 2')).toMatchObject({text:'Ari has it.',source:'m6'})
   expect(changed('copper key | copper key | all | 2')).toEqual(key)
-  const review=(row:string)=>readReview('CHANGE | F1 | '+row,{known:[key],all:[key],summary:moved,last:'m9',position:()=>1})[0]
+  const review=(row:string)=>readReview('CHANGE | F1 | '+row,{known:[key],all:[key],summary:moved,read:['m9'],position:()=>1})[0]
   expect(review('copper key | '+moved+' | threw the copper key')).toMatchObject({text:moved,knows:['Mira'],source:'m9'})
   expect(review('copper key of Ari | '+moved+' | threw the copper key')).toMatchObject({title:'copper key',text:moved,knows:['Mira']})
   expect(review('copper key | '+moved+' | Ari | threw the copper key')).toMatchObject({text:moved,knows:['Ari']})
@@ -245,7 +245,7 @@ test('a repeated title does not push the text into who knows it',()=>{
 test('a review takes away a name that the newest passage added by mistake, and nobody else',()=>{
   const text='Irene and Celia plan to marry.',plan=(knows:StoryFact['knows'],said=text)=>fact('plan','wedding plan',said,{kind:'secret',knows})
   const review=(now:StoryFact,before:StoryFact[]|undefined,row:string)=>
-    readReview('CHANGE | F1 | '+row+' | Rita overheard everything',{known:[now],all:[now],...(before?{before}:{}),summary:'Rita overheard everything.',last:'m9',position:()=>1})[0]!.knows
+    readReview('CHANGE | F1 | '+row+' | Rita overheard everything',{known:[now],all:[now],...(before?{before}:{}),summary:'Rita overheard everything.',read:['m9'],position:()=>1})[0]!.knows
   const listed=plan(['Irene','Celia','Rita','Duarte (through Rita)'])
   // New in this passage, or known before it by fewer people.
   expect(review(listed,[],text+' | Irene, Celia, Rita')).toEqual(['Irene','Celia','Rita'])
@@ -415,6 +415,21 @@ test('a review that arrives after the owner turned memory off changes nothing',a
     expect(app.correctFacts(h.branch,record.id,{id:'late',changes:[]})).toBe('stale')
     expect(app.correctFacts(h.branch,'unknown',{id:'late',changes:[]})).toBe('stale')
     expect(h.records()).toHaveLength(1)
+  }finally{await h.close()}
+},40000)
+
+test('an answer without message numbers is saved as not stated, and requests stay as they were',async()=>{
+  const h=await setup()
+  try{
+    h.answers.summary=(res,at)=>h.say(res,'SUMMARY:\nPart '+at+'.\n\nFACTS:\n'+(at===1?
+      'NEW | object | copper key | Mira has the copper key. | all\nNEW | object | old map | Lia guards the map. | all | 1':'KEEP | F1\nKEEP | F2'))
+    h.answers.review=res=>h.say(res,'NONE')
+    await h.send();await h.toggle(true)
+    await expect.poll(async()=>(await h.status()).state,{timeout:15000}).toBe('idle')
+    const rows=await (await h.api('sessions/automatic-memory/'+h.branch+'/facts')).json() as MemoryFactView[],last=h.records()[0]!.sources.length
+    expect(rows.map(row=>[row.title,row.from,row.message])).toEqual([['copper key',1,last],['old map',undefined,1]])
+    await h.send('More.')
+    expect(JSON.stringify(h.replies.at(-1))).toContain('[message '+last+'] Mira has the copper key.')
   }finally{await h.close()}
 },40000)
 

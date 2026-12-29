@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import type {ContextExposureReport,ExposureComponent,FactExposureView,Start,View} from '@tavern/contracts'
 import {api} from './api.ts'
+import {notedIn} from './noted.ts'
 import type {Translator} from './workspace.tsx'
 
 type Ready=Extract<ContextExposureReport,{status:'ready'}>
@@ -78,7 +79,7 @@ function Exposure({report,view,person,choose,t}:{report:Ready;view:View;person:s
       <p>{t('These summaries were made from messages with an earlier version. Read them to see if they still tell it.','Estes resumos foram feitos de mensagens com uma versão anterior. Leia para ver se ainda contam assim.')}</p>
       <ul>{conflicts.map((item,index)=><li key={index}>{t('Summary','Resumo')} {item.summary}: {item.text}<br/><small>{item.reason==='ended'?t('You or the memory ended this fact.','Você ou a memória encerrou este fato.'):
         (item.reason==='owner'?t('You corrected it: ','Você corrigiu: '):t('Now: ','Agora: '))+(titles.get(item.fact)?.text??'')}
-        {item.later&&' · '+t('the new version is in this request too','a versão nova também está neste pedido')}</small><Source place={item.place} view={view} t={t}/></li>)}</ul></section>}
+        {item.later&&' · '+t('the new version is in this request too','a versão nova também está neste pedido')}</small><Source {...item} view={view} t={t}/></li>)}</ul></section>}
     <section aria-label={t('What fills this request','O que ocupa este pedido')}><h4>{t('What fills this request','O que ocupa este pedido')}</h4>
       <p>{count(budget.input)} {t('of','de')} {count(budget.limit)} {t('tokens, an estimate.','tokens, uma estimativa.')}</p>
       <table><thead><tr><th scope="col">{t('Part','Parte')}</th><th scope="col">Tokens</th><th scope="col">%</th><th scope="col">{t('Where it comes from','De onde vem')}</th></tr></thead>
@@ -95,12 +96,14 @@ function Exposure({report,view,person,choose,t}:{report:Ready;view:View;person:s
 function Ways({ways,view,t}:{ways:readonly FactExposureView[];view:View;t:Translator}){
   const name=(way:FactExposureView)=>way.by==='facts'?t('List of facts','Lista de fatos')+(way.noted?t(', with who knows it',', com quem sabe'):''):
     way.by==='message'?t('Message in full','Mensagem inteira'):way.by==='summary'?t('Summary','Resumo')+' '+way.at+t(' may tell it',' pode contar'):t('Part of an old message','Trecho de mensagem antiga')
-  return <>{[...new Set(ways.map(way=>way.place))].map(place=><div className="exposureWays" key={place}>
-    <small>{ways.filter(way=>way.place===place).map((way,index)=><span key={index}>{name(way)} · {certainty(way.certainty,t)}{way.earlier!==undefined&&<> · {t('earlier version: ','versão anterior: ')}{way.earlier}</>}</span>)}</small>
-    <Source place={place} view={view} t={t}/></div>)}</>
+  return <>{[...new Map(ways.map(way=>[way.place+' '+way.from,way])).values()].map(({place,from})=><div className="exposureWays" key={place+' '+from}>
+    <small>{ways.filter(way=>way.place===place&&way.from===from).map((way,index)=><span key={index}>{name(way)} · {certainty(way.certainty,t)}{way.earlier!==undefined&&<> · {t('earlier version: ','versão anterior: ')}{way.earlier}</>}</span>)}</small>
+    <Source place={place} {...(from===undefined?{}:{from})} view={view} t={t}/></div>)}</>
 }
-function Source({place,view,t}:{place:number;view:View;t:Translator}){
+function Source({place,from,view,t}:{place:number;from?:number;view:View;t:Translator}){
   const message=view.history[place-1]
+  // Nobody said which message it was, so there is none to show.
+  if(from!==undefined)return <small>{notedIn({place,from},t)}</small>
   if(!message)return null
   return <details className="exposureSource"><summary>{t('Message','Mensagem')} {place}</summary><p dir="auto">{message.text}</p></details>
 }

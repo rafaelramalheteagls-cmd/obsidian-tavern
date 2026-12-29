@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import type {ActiveWorldView,FactTimelineView,KnowledgeView,StatedWorldView,View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
 import {api} from './api.ts'
+import {notedIn} from './noted.ts'
 import type {Translator} from './workspace.tsx'
 
 type Ready=Extract<WorldShadowReport,{status:'ready'}>
@@ -115,12 +116,11 @@ function Stated({stated:{entities,damaged,limited},t}:{stated:StatedWorldView;t:
 function Timeline({timeline,t}:{timeline:FactTimelineView;t:Translator}){
   if(!timeline.length)return null
   type Fact=FactTimelineView[number]
-  const message=(place:number)=>t('message','mensagem')+' '+place
   const event=(fact:Fact,index:number)=>{
     const row=fact.events[index]!,by=row.owner?' · '+t('by you','por você'):''
-    if(row.kind==='ended')return <><em>{t('Over','Terminou')}</em><small> · {row.from===row.place?message(row.place):t(`somewhere in messages ${row.from} to ${row.place}`,`entre as mensagens ${row.from} e ${row.place}`)}{by}</small></>
-    if(row.kind==='known')return <><em>{t('Now known by','Agora também sabe')}</em>: {row.people==='everybody'?t('everybody','todos'):row.people.join(', ')}<small> · {message(row.place)}</small></>
-    return <>{row.text}<small> · {message(row.place)}{by}</small></>
+    if(row.kind==='ended')return <><em>{t('Over','Terminou')}</em><small> · {notedIn(row.from===row.place?{place:row.place}:row,t)}{by}</small></>
+    if(row.kind==='known')return <><em>{t('Now known by','Agora também sabe')}</em>: {row.people==='everybody'?t('everybody','todos'):row.people.join(', ')}<small> · {notedIn(row,t)}</small></>
+    return <>{row.text}<small> · {notedIn(row,t)}{by}</small></>
   }
   const group=(label:string,rows:Fact[])=>!!rows.length&&<details><summary>{label} ({rows.length})</summary>{rows.map(fact=><details key={fact.id}>
     <summary><strong>{fact.title}</strong>: {fact.text}</summary><ol>{fact.events.map((_,index)=><li key={index}>{event(fact,index)}</li>)}</ol></details>)}</details>
@@ -135,11 +135,10 @@ function Timeline({timeline,t}:{timeline:FactTimelineView;t:Translator}){
 /** Who is recorded as knowing each fact, by person. */
 function Knowledge({knowledge:{memory,facts,people},t}:{knowledge:KnowledgeView;t:Translator}){
   const byId=new Map(facts.map(fact=>[fact.id,fact])),fact=(id:string)=>byId.get(id)!
-  const message=(place:number)=>t('message','mensagem')+' '+place
   const now=(item:{fact:string;text?:string})=>item.text&&<><br/>{t('Now: ','Agora: ')}{fact(item.fact).text}</>
   const everybody=facts.filter(row=>row.known==='everybody'),unstated=facts.filter(row=>row.known==='unstated')
   const secrets=(count:number)=>count===1?t('1 fact','1 fato'):t(`${count} facts`,`${count} fatos`)
-  const group=(label:string,rows:KnowledgeView['facts'])=>!!rows.length&&<details><summary>{label} ({rows.length})</summary><ul>{rows.map(row=><li key={row.id}>{row.text}<small> · {message(row.place)}</small></li>)}</ul></details>
+  const group=(label:string,rows:KnowledgeView['facts'])=>!!rows.length&&<details><summary>{label} ({rows.length})</summary><ul>{rows.map(row=><li key={row.id}>{row.text}<small> · {notedIn(row,t)}</small></li>)}</ul></details>
   return <section className="knowledgeView" aria-label={t('Who knows what','Quem sabe o quê')}><h4>{t('Who knows what','Quem sabe o quê')}</h4>
     {!facts.length?<p>{memory?t('The automatic memory has no facts up to here.','A memória automática não tem fatos até aqui.'):
       t('This comes from the facts of the automatic memory, which is off in this chat.','Isto vem dos fatos da memória automática, que está desligada nesta conversa.')}</p>:<>
@@ -149,9 +148,9 @@ function Knowledge({knowledge:{memory,facts,people},t}:{knowledge:KnowledgeView;
         <summary><strong>{row.name}</strong> ({secrets(row.knows.length)})</summary>
         {!!row.similar.length&&<p>{t('May be the same as','Pode ser a mesma pessoa que')} {row.similar.join(', ')}</p>}
         <ul>
-          {row.knows.map(item=><li key={'k'+item.fact}>{fact(item.fact).text}<small> · {item.owner?t('written by you','escrito por você'):t('since','desde a')+' '+message(item.place)}{fact(item.fact).unsure?' · '+t('waits for you to confirm the fact','espera você confirmar o fato'):''}</small></li>)}
-          {row.before.map(item=><li key={'b'+item.fact}><em>{t('Knew an earlier version','Sabia uma versão anterior')}</em>: {item.text??fact(item.fact).text}<small> · {message(item.place)}</small>{now(item)}</li>)}
-          {row.maybe.map(item=><li key={'m'+item.fact}><em>{t('Was in the scene, but not recorded as knowing','Estava na cena, mas não consta que saiba')}</em>: {item.text??fact(item.fact).text}<small> · {message(item.place)}</small>{now(item)}</li>)}
+          {row.knows.map(item=><li key={'k'+item.fact}>{fact(item.fact).text}<small> · {item.owner?t('written by you','escrito por você'):item.from===undefined?t('since','desde a')+' '+notedIn(item,t):t('learned it ','soube ')+notedIn(item,t)}{fact(item.fact).unsure?' · '+t('waits for you to confirm the fact','espera você confirmar o fato'):''}</small></li>)}
+          {row.before.map(item=><li key={'b'+item.fact}><em>{t('Knew an earlier version','Sabia uma versão anterior')}</em>: {item.text??fact(item.fact).text}<small> · {notedIn(item,t)}</small>{now(item)}</li>)}
+          {row.maybe.map(item=><li key={'m'+item.fact}><em>{t('Was in the scene, but not recorded as knowing','Estava na cena, mas não consta que saiba')}</em>: {item.text??fact(item.fact).text}<small> · {notedIn(item,t)}</small>{now(item)}</li>)}
         </ul></details>)}
       {group(t('Everybody, or not said in older records','Todos, ou não dito em registros antigos'),everybody)}
       {group(t('Who knows it: not stated','Quem sabe: não informado'),unstated)}
