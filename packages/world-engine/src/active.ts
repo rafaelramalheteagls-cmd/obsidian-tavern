@@ -44,6 +44,8 @@ export const proseOf=(text:string)=>text.replace(trackerBlock,' ')
 const moving=new Set(['location','condition','activity','availability','objective','progress','notes','hp','mp','stamina','xp'])
 const ending=/^(?:completed?|failed|closed|abandoned|paid|dead|lost|destroyed|used up|0|conclu[ií]d[oa]|complet(?:a|o|ad[oa])|falhou|fracassad[oa]|encerrad[oa]|abandonad[oa]|pag[oa]|mort[oa]|perdid[oa]|destru[ií]d[oa])$/iu
 const endable=new Set(['state','condition','quantity'])
+/** Whether it may be over: a tracker says so, and the text has not told it. */
+export const mayBeOver=({attribute,waits}:ActiveSlot)=>!!waits&&endable.has(attribute)&&ending.test(waits.value.trim())
 const failing=/^(?:failed|abandoned|lost|falhou|fracassad[oa]|abandonad[oa]|perdid[oa])$/iu
 /** What the text would have to tell for this change. */
 const claimOf=({kind,name,attribute,about}:Said,value:string,ends:boolean):Claimed=>

@@ -146,6 +146,10 @@ it('tells a prompt only what matters and can no longer be read there',()=>{
   expect(tell(state,{...need,room:20})).toEqual(['[message 2] Ivo: condition Well; location Pier'])
   const doubt=world([{prose:'Ana holds the lantern.',records:[item('Ana','Lantern')]},{prose:'Rain.',records:[item('Rui','Lantern')]}])
   expect(tell(doubt,{...need,asked:'The lantern?'}).join()).not.toMatch(/Rui|owner/)
+  // A tracker says it is over and the text does not. Whether it still holds is in doubt, so nothing of it is told.
+  const over=world([{prose:'They look for the ferry.',records:[quest('Find the ferry','Active')]},{prose:'Rain.',records:[quest('Find the ferry','Completed')]}])
+  expect(at(over,'Find the ferry','state')).toMatchObject({value:'Active',waits:{value:'Completed'}})
+  expect(tell(over,{...need,asked:'The ferry?'})).toEqual([])
   // Each line names every message that set one of its values.
   expect(tellState(state,need)[1]).toMatchObject({sources:['r1']})
   // Notes may hold what only one of them knows.
