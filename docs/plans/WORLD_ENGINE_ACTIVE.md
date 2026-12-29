@@ -265,7 +265,7 @@ Each is one small PR, or two, and may be the last. Requests stay the same byte f
 | 7 | **Corrections** by the owner, from the message | Only what is told | Backups pass in both directions, as reviewed |
 | 8 | **More sources:** T10 and T11, then debts and promises from the memory request | An experiment | Precision of at least 95% |
 
-**If almost nothing is lost,** step 3 is built together with step 6, and step 4 compares today's prompt with one that has the state in place of old trackers. The state alone would then prove nothing. This is the case with the preset as it is, so there is a [plan for that test](OLD_TRACKERS_TEST.md). Its first part, without requests, says that the state alone cannot replace old trackers, and that leaving out only repeated records loses nothing. Both together meet its four conditions.
+**If almost nothing is lost,** step 3 is built together with step 6, and step 4 compares today's prompt with one that has the state in place of old trackers. The state alone would then prove nothing. This is the case with the preset as it is, so there is a [plan for that test](OLD_TRACKERS_TEST.md). Its first part, without requests, says that the state alone cannot replace old trackers, and that leaving out only repeated records loses nothing. Both together meet its four conditions. Its 24 real requests were unclear, because the test texts had a fault, so old trackers stay for now.
 
 **The count needs long stories with trackers.** Those in the test folder are invented, and invented replies drop only what their writer chose. The engine can show the count in the Inspector for the owner's own chats, on their device, as numbers without text. Whether to look and to share the numbers is up to the owner.
 

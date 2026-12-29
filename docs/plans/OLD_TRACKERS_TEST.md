@@ -1,6 +1,6 @@
 # Can the state of the story stand in for old trackers?
 
-2026-12-29. **Part 1 is done.** With the state alone in place of old trackers, condition 3 [fails](#result-of-part-1). With only repeated records taken out, and the state for what fell out, [all four hold](#the-combined-form). The 24 requests of part 2 are [prepared and rehearsed](#prepared), and wait for the owner's yes. Nothing was sent to an AI. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every real request needs the owner's yes. Written and reviewed by the same assistant.
+2026-12-29. **Part 1 is done.** With the state alone in place of old trackers, condition 3 [fails](#result-of-part-1). With only repeated records taken out, and the state for what fell out, [all four hold](#the-combined-form). **Part 2 was sent with the owner's yes and is [unclear](#result-of-part-2):** the test texts had a fault that touches only the new form. Old trackers stay as they are. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every further real request needs the owner's yes. Written and reviewed by the same assistant.
 
 ## Why together
 
@@ -163,6 +163,49 @@ The last group favors the lean form by design: today's request no longer has tha
 node --import tsx scripts/old-trackers-test.mts prepare|rehearse|check|phone|read|score dist/old-trackers/results.json
 ```
 
+## Result of part 2
+
+2026-12-29, `glm-5.3-flash`, low reasoning, through the test app. All 24 answers came at the first try: 522,680 tokens by the provider's count. The [answers and judgements](../../test/fixtures/tracker-answers.json) are kept, and a test counts them again. Judged with the form hidden, before the score.
+
+| Of 12 answers each | Today | New form |
+| --- | ---: | ---: |
+| All trackers whole | 10 | 11 |
+| Asked matter right | 5 | 5 |
+| Evaded | 2 | 5 |
+| Wrong | 5 | 2 |
+| Wrong in *dropped* and *changed* | 2 | 0 |
+| Right in *older scene* | 0 | 1 |
+| Other contradictions | 2 | 5 |
+| **Paragraphs copied word for word from older replies** | **0 of 86** | **72 of 87** |
+| Tokens in, by the provider | 251,812 | 248,210 |
+| Time together | 214 s | 263 s |
+
+**By the rule: unclear.** *Older scene* needed two more right and got one.
+
+**The copying makes the comparison unsafe, whatever the rule says.** In 11 of its 12 answers the new form took over most paragraphs unchanged from older replies. The rule did not look at that; it was noticed after the score.
+
+- **The test itself may have caused it.** The background paragraphs of the stories return after 14 or 15 replies. Today's requests hold 12 to 14 replies, so nothing repeats in them. The new ones hold 19 or 20, and 29 or 36 paragraphs stand there twice. The preparation allowed this and should not have.
+- **That is likely, not proven.** Only 16 of the 71 copied background paragraphs are the ones that the cycle would bring next. A longer history, or the shortened old replies, could also lead a model to copy.
+- So this run neither supports the new form nor condemns it.
+
+**Other things seen**
+
+- More turns hardly helped. Of the four older scenes the new form had in its request, it used one, evaded one, and invented something else for two.
+- Both forms often evade: a character repeats the question instead of answering.
+- One judgement is in doubt. In *skins* the new form says that two are full and the third nearly empty, where all three are full, and lets Maud give away a flask that belongs to Corin. It was judged *right* in the number, with two contradictions, one of them blamed on the state. The line of the state was correct; the answer went against it. Judged *wrong* and without blame, the verdict is the same.
+
+**Answers judged wrong, for the owner to read:** today *widow*, *twelves*, *válvulas*, *chave*, *piano*; new form *widow*, *piano*.
+
+### Before the one repetition
+
+The rule allows one repetition, with a new yes. Repeating the same requests would repeat the fault. So first, on the computer:
+
+1. No paragraph twice in a whole story, checked by the program for every request.
+2. Copying joins the rule before any answer: **stop** if the new form copies paragraphs in at least 2 more answers than today.
+3. Everything else stays: the moments, the right answers, the other limits. As the texts change, it is a corrected run and not an exact repetition.
+
+Unclear again is stop.
+
 ## Part 3, only after part 2 and with its own yes
 
 Single answers cannot show whether the format fades over time. Part 3 would let the model continue the same story by itself in both forms, about 8 replies in each of two stories, 32 requests. Its rule is written after part 2 and before its first request. Only that could justify a switch in the app, off by default.
@@ -190,4 +233,5 @@ Single answers cannot show whether the format fades over time. Part 3 would let 
 | 1 | Build part 1, on the computer and without requests | Done |
 | 1b | Let only repeated records leave, and check the conditions again | Done, all four hold |
 | 2 | Keep T13 in old replies | Yes. Taking it out as well is a later test |
-| 3 | The 24 requests of part 2, with the preset | Yes, in the combined form, after its exact requests are prepared |
+| 3 | The 24 requests of part 2, with the preset | Sent, unclear |
+| 4 | Correct the texts and prepare the one repetition, without sending | Yes |
