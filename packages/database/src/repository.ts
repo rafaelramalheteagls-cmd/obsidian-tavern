@@ -5,7 +5,7 @@ import {emptyLorebooks,type LibraryKind,type BackupRecord,type LorebookState} fr
 import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library.ts'
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
-import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, pathTo, snapshot, type Repository, type State } from '@tavern/core'
+import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, snapshot, type Repository, type State } from '@tavern/core'
 import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact} from '@tavern/core'
 import {checkReferences,references} from './references.ts'
 import {guardedRead,openConnection,transaction} from './transaction.ts'
@@ -28,6 +28,26 @@ export type Fault = (stage: 'beforeSnapshot' | 'beforeCommit' | 'afterCommit') =
 const noop: Fault = () => {}
 const encode = (value: unknown) => JSON.stringify(value)
 
+/**
+ * The first message of the line that leads to a message, with the checks of `pathTo`: every parent exists and no line runs
+ * in a circle. It remembers the lines it has followed, so that all messages of a long chat cost one walk and not one each.
+ */
+function firstMessages(s:State){
+  const known=new Map<string,string>()
+  return (tip:string)=>{
+    const walked=new Set<string>()
+    let id=tip,first=known.get(id)
+    while(first===undefined){
+      const item=s.revisions[id]
+      ensure(item&&!walked.has(id),'invalid-lineage')
+      walked.add(id)
+      if(item.parent===null)first=item.id
+      else{id=item.parent;first=known.get(id)}
+    }
+    for(const step of walked)known.set(step,first)
+    return first
+  }
+}
 function validate(old: State, s: State, importing=false) {
   for (const table of tables) {
     for (const [key, value] of Object.entries(old[table])) {
@@ -70,6 +90,7 @@ function validate(old: State, s: State, importing=false) {
         'invalid-manual-memory')
     }
   }
+  const firstMessage = firstMessages(s)
   for (const [id, r] of Object.entries(s.revisions)) {
     const snap = s.snapshots[id]
     ensure(r.id === id && snap && encode(snapshot(id, snap.coins)) === encode(snap), 'invalid-snapshot')
@@ -79,7 +100,7 @@ function validate(old: State, s: State, importing=false) {
       const prior = s.revisions[r.derived]
       ensure(prior && prior.slot === r.slot && prior.parent === r.parent && prior.story === r.story, 'invalid-derivation')
     }
-    if (!old.revisions[id]) ensure(pathTo(s,id)[0]?.id === s.stories[r.story]?.root, 'invalid-path')
+    if (!old.revisions[id]) ensure(firstMessage(id) === s.stories[r.story]?.root, 'invalid-path')
     if (r.attempt) ensure(s.candidates[r.attempt]?.revision === id && s.attempts[r.attempt]?.status === 'accepted', 'invalid-publication')
   }
   ensure(Object.keys(s.snapshots).length === Object.keys(s.revisions).length, 'orphan-snapshot')
@@ -523,12 +544,17 @@ export class SqlRepository implements Repository {
   }
   close() { this.db.close() }
 }
-export function recover(repo: Repository) {
+/** Ends the replies that were still running when the app stopped. Gives what is stored afterwards. */
+export function recover(repo: Repository):State {
+  const state = repo.read()
+  // A write reads, compares and checks the whole library again: only when there is something to change.
+  if (!Object.values(state.attempts).some(attempt => attempt.status === 'running')) return state
   repo.write(s => {
     for (const a of Object.values(s.attempts)) {
       if (a.status === 'running') { a.status = 'interrupted'; a.reason = 'restart'; a.prefix = '' }
     }
   })
+  return repo.read()
 }
 export {commitUnconfirmed} from './transaction.ts'
 export type { SqlDatabase, SqlRow, SqlStatement, SqlValue } from './sql.ts'

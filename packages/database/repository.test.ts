@@ -189,3 +189,46 @@ test('a write to one story keeps the validation, undoes failures and cannot reac
   expect(after.branches.other).toEqual(before.branches.other)
   repo.close()
 })
+test('a library whose messages run in a circle does not open and is not restored', () => {
+  const path = file(), repo = new SqliteRepository(path)
+  repo.write(seed)
+  // root, then one, two and three in a line, and four beside three.
+  repo.write(s => {
+    for (const [id,parent] of [['one','root'],['two','one'],['three','two'],['four','two']] as const) {
+      s.revisions[id] = {...s.revisions.root!,id,parent,slot:id}
+      s.snapshots[id] = snapshot(id,1)
+    }
+  })
+  const {records} = repo.exportRecords(), before = repo.read()
+  const moved = (parents:Record<string,string>) => records.map(row => row.table === 'revisions' && parents[row.id]
+    ? {...row,data:JSON.stringify({...JSON.parse(row.data) as object,parent:parents[row.id]})} : row)
+  for (const circle of [{one:'one'},{one:'two'},{one:'three'},{three:'four',four:'three'}]) {
+    expect(() => repo.replaceRecords(moved(circle)),JSON.stringify(circle)).toThrow('invalid-lineage')
+    expect(repo.read()).toEqual(before)
+    const damaged = file(), db = new DatabaseSync(damaged)
+    repo.backup(damaged+'.copy')
+    db.close()
+    const copy = new DatabaseSync(damaged+'.copy')
+    for (const [id,parent] of Object.entries(circle)) copy.prepare("UPDATE revisions SET data=json_set(data,'$.parent',?) WHERE id=?").run(parent,id)
+    copy.close()
+    expect(() => new SqliteRepository(damaged+'.copy'),JSON.stringify(circle)).toThrow('invalid-lineage')
+  }
+  // Another shape without a circle is still fine.
+  repo.replaceRecords(moved({three:'root',four:'three'}))
+  expect(repo.read().revisions.four?.parent).toBe('three')
+  repo.close()
+})
+test('starting again writes only when a reply was interrupted', () => {
+  const path = file(), ran:string[] = [], db = portable(path)
+  const repo = new SqlRepository({...db,exec(sql){ran.push(sql);db.exec(sql)}})
+  repo.write(seed)
+  ran.length = 0
+  const state = recover(repo)
+  expect(state.attempts.run).toMatchObject({status:'interrupted',reason:'restart',prefix:''})
+  expect(state).toEqual(repo.read())
+  expect(ran.filter(sql => sql === 'BEGIN IMMEDIATE')).toHaveLength(1)
+  ran.length = 0
+  expect(recover(repo)).toEqual(state)
+  expect(ran).toEqual(['BEGIN','COMMIT'])
+  repo.close()
+})
