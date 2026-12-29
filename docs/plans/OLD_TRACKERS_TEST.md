@@ -1,6 +1,6 @@
 # Can the state of the story stand in for old trackers?
 
-2026-12-29. **Part 1 is done.** With the state alone in place of old trackers, condition 3 [fails](#result-of-part-1). With only repeated records taken out, and the state for what fell out, [all four hold](#the-combined-form). Part 2 waits for the owner's yes. Nothing was sent to an AI. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every real request needs the owner's yes. Written and reviewed by the same assistant.
+2026-12-29. **Part 1 is done.** With the state alone in place of old trackers, condition 3 [fails](#result-of-part-1). With only repeated records taken out, and the state for what fell out, [all four hold](#the-combined-form). The 24 requests of part 2 are [prepared and rehearsed](#prepared), and wait for the owner's yes. Nothing was sent to an AI. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every real request needs the owner's yes. Written and reviewed by the same assistant.
 
 ## Why together
 
@@ -96,7 +96,7 @@ The owner agreed to try both together: from old replies only repeated records le
 
 **In the app** this would need code of its own and a switch, off by default. The test makes a rule for each old reply, which no preset could do. Two things of the same name with different owners need care: the older record may be of another thing.
 
-**Before part 2** the background paragraphs of the stories have to stop repeating, and *lean* in the tables below means the combined form. A model may still miss the examples of the format in old replies. Only real requests can show that.
+**For part 2** the background paragraphs of the stories no longer repeat within 14 replies, and *lean* in the tables below means the combined form. The numbers above are from the older, longer texts. See [prepared](#prepared) for the new ones. A model may still miss the examples of the format in old replies. Only real requests can show that.
 
 **Limits:** two invented stories by the same assistant, who also chose what the lists leave out. Their background paragraphs repeat, which has to change before a real model reads them.
 
@@ -115,7 +115,7 @@ Twelve moments, half in each language, each in both forms, one answer each.
 | --- | --- | --- |
 | 4, **dropped** | A value that only an old tracker says | Whether the state replaces it |
 | 4, **changed** | A value that old trackers say differently | Whether old trackers mislead, or the state does |
-| 4, **older scene** | Something told only in the text, 11 or 12 turns back | Whether the extra turns are of use |
+| 4, **older scene** | Something told only in the text, 14 to 19 turns back | Whether the extra turns are of use |
 
 The last group favors the lean form by design: today's request no longer has that text. It shows that the model uses the turns, not that they were worth more than something else.
 
@@ -133,13 +133,43 @@ The last group favors the lean form by design: today's request no longer has tha
 | Two or more fewer whole trackers, or two or more extra *wrong*, or two mistakes caused by the state | **Stop.** Old trackers stay |
 | Anything else | **Unclear.** Repeat once, with a new yes. Unclear again is stop |
 
+## Prepared
+
+2026-12-29. The [moments, their right answers and the rule](../../test/tracker-moments.ts) are committed before any answer.
+
+| Moment | Story | Group | Right answer |
+| --- | --- | --- | --- |
+| where to ask | English | dropped | At the lamp house |
+| skins | English | dropped | Three, full |
+| crossbow | English | changed | Repaired, it can shoot |
+| letter | English | changed | Corin has it, and it is open |
+| widow | English | older scene | From a widow in Orsk, who made him sing |
+| twelves | English | older scene | In twelves, the thumb is for pointing |
+| válvulas | Portuguese | dropped | One, used |
+| chave | Portuguese | dropped | Davi has it |
+| bússola | Portuguese | changed | Davi still has it |
+| caderno | Portuguese | changed | Lúcia has it |
+| piano | Portuguese | older scene | At the bottom of the canal |
+| barco | Portuguese | older scene | Teimosa |
+
+- The program checks that the new form has each answer, and that today's request has it only outside **older scene**.
+- Prepared twice with the same result. In the rehearsal exactly the 24 requests left a local copy of the app, about 706,000 tokens by the app's estimate.
+- **The new texts are shorter:** 530 and 523 tokens without trackers, real replies 743. So more turns fit than in a real chat: 12 and 13 today, 19 and 20 in the new form. Conditions 1 to 3 hold with them too (51 of 51 and 65 of 65 values kept).
+- **The state is hardly tested here.** Only 2 of the 12 new requests carry a line of it, both times the same one, about a flask nobody asks for. Part 2 tests whether old trackers can leave, not whether the state is right.
+- An answer cut at its limit does not count and is asked for once more. So the test app needs room for at least 4,000 tokens of answer, and a context limit that leaves the prepared 32,000 untouched.
+- Values of the preset such as the temperature are not sent, as the requests go through a carrier. They are missing in both forms.
+
+```
+node --import tsx scripts/old-trackers-test.mts prepare|rehearse|check|phone|read|score dist/old-trackers/results.json
+```
+
 ## Part 3, only after part 2 and with its own yes
 
 Single answers cannot show whether the format fades over time. Part 3 would let the model continue the same story by itself in both forms, about 8 replies in each of two stories, 32 requests. Its rule is written after part 2 and before its first request. Only that could justify a switch in the app, off by default.
 
 ## Cost and limits of part 2
 
-- 24 requests, each as large as an ordinary message in a long chat with a limit of 32,000: about 29,000 tokens in, **about 700,000 in all**, plus the answers. That is some nine times the leak test, because the whole preset has to be there.
+- 24 requests, each as large as an ordinary message in a long chat with a limit of 32,000: about 29,000 tokens in, **about 706,000 in all**, plus the answers. That is some nine times the leak test, because the whole preset has to be there.
 - It stops at 28 requests, 850,000 tokens, three failures in a row, an answer that takes over 4 minutes, a refusal by the provider, or changed settings. It continues where it stopped and never pays twice for an answer.
 - One model, through the separate test app, one request at a time. The owner types the key there. It never leaves that app.
 - **The bundled preset goes to the provider,** as in every ordinary message. Its text stays out of Git: the prepared requests are kept on the computer, and an answer is stored only if it does not repeat the preset.
@@ -149,6 +179,7 @@ Single answers cannot show whether the format fades over time. Part 3 would let 
 
 - Twelve moments are few. It can find a clear fault, not prove that there is none.
 - One model and two invented stories. Another model may lose the format sooner.
+- Whether the state misleads a model, as it is in only 2 of the requests.
 - Whether the writing is better, or a story more fun.
 - Whether reusing the start of a request gets dearer or cheaper.
 

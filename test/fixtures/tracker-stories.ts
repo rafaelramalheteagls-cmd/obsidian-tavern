@@ -1,4 +1,5 @@
 import {ompBlock} from './omp.ts'
+import {saltBackground,tideBackground} from './tracker-backgrounds.ts'
 
 // Two invented stories of 30 replies for docs/plans/OLD_TRACKERS_TEST.md, with an answer key that never looks at the engine.
 // The texts were written before any state was computed from them. Once a real answer exists they may not change.
@@ -250,7 +251,7 @@ const tide:TrackerStory={id:'tide',language:'pt-BR',player:'Davi',cast:['Lúcia'
   {at:'Trem, último vagão',time:'Tarde',present:['Davi','Rafael'],user:'Conto a ele tudo o que aconteceu na pensão.',
     prose:'Ele ri do rádio, do sal, do degrau. Quando você fala de Lúcia, ele para de rir e pergunta se ela está bem. Você diz que ela mentiu por ele muito direito. Um barco, ele repete. Só conhece um homem que faria isso sem perguntar, e que rema de costas para a ilha. Vocês descem na próxima estação. Rafael deixou a barba crescer por causa de uma aposta com o barbeiro, e está ganhando.',
     goals:{'Tirar Rafael do país':{objective:'Pedir a Matias',progress:'Descem na próxima estação'}},bonds:{Rafael:{affinity:87,trust:76}},fact:'Rafael quer pedir a Matias que o leve de barco.'}]}
-export const trackerStories:readonly TrackerStory[]=[salt,tide]
+export const trackerStories:readonly TrackerStory[]=[{...salt,texture:[...salt.texture,...saltBackground]},{...tide,texture:[...tide.texture,...tideBackground]}]
 
 /** What is true after each reply. */
 export function truths({rows}:TrackerStory):Truth[]{
@@ -278,7 +279,7 @@ const feelings={en:[['Watchful','There is more to this one than the boots.','See
 const weather={en:['Dry wind','Still air','Heat haze','High cloud'],'pt-BR':['Garoa','Vento sul','Neblina','Céu baixo']} as const
 /** Lines about somebody who has been away this long are left out of the lists, and quests nobody touched for longer. */
 const away=2,untouched=6
-/** Each reply as a model could write it: a text about as long as real ones, and the trackers with their slips and gaps. */
+/** Each reply as a model could write it: a text somewhat shorter than real ones, without a paragraph twice in 14 replies, and the trackers with their slips and gaps. */
 export function writtenReplies(story:TrackerStory){
   const {rows,player,texture,language}=story,all=truths(story),wrong=new Map<string,Thing>(),dropped=new Set<string>(),pt=language==='pt-BR'
   return rows.map((row,index)=>{
@@ -304,10 +305,10 @@ export function writtenReplies(story:TrackerStory){
     const goals=[...truth.goals].filter(([name])=>index-Math.max(...['state','objective','progress'].map(field=>truth.since.get(['quest',name,field].join('\n'))!))<=untouched)
       .map(([name,{state,objective,progress}])=>ompBlock('obs_quest',[['Title',name],['State',state],['Objective',objective],['Progress',progress],['Reward',pt?'Nenhuma':'None']]))
     const memory=ompBlock('obs_memory',[['Fact',row.fact!],['Source',pt?'Esta resposta':'This reply'],['Relevance',pt?'Pode pesar mais adiante.':'May matter later on.']])
-    const more=Array.from({length:10},(_,at)=>texture[(index*10+at)%texture.length]!)
+    const more=Array.from({length:7},(_,at)=>texture[(index*7+at)%texture.length]!)
     const none=(tag:string)=>[ompBlock(tag,[['State','None']])]
     const nexus=['<obs_nexus>',...(minds.length?['<obs_internal>',...minds,'</obs_internal>']:none('obs_internal')),...(pairs.length?pairs:none('obs_relation')),
       ...(things.length?things:none('obs_inventory')),...(goals.length?goals:none('obs_quest')),memory,'</obs_nexus>'].join('\n')
-    return [world('obs_world'),...more.slice(0,4),row.prose,...more.slice(4),nexus].join('\n\n')
+    return [world('obs_world'),...more.slice(0,3),row.prose,...more.slice(3),nexus].join('\n\n')
   })
 }
