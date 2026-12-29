@@ -73,3 +73,11 @@ test('long chats keep the newest values and a limited list',()=>{
   const crowd=projectStates(messages(...Array.from({length:6},(_,part)=>Array.from({length:100},(_,index)=>npc('Guard '+(part*100+index),'Gate')))))
   expect(crowd.entities).toHaveLength(stateLimits.entities);expect(crowd.limited).toBe(true)
 })
+
+test('accents tell two people, items and values apart, and other ways to write the same letters do not',()=>{
+  expect(short([npc('Avó','Cozinha')],[npc('Avô','Pomar')]).map(row=>row.name)).toEqual(['Avó','Avô'])
+  expect(short([item('Ana','Maçã')],[item('Ana','Maca')]).map(row=>row.name)).toEqual(['Maçã','Maca'])
+  expect(short([npc('Jose\u0301','Quay')],[npc(' JOSÉ','Quay')]).map(row=>row.name)).toEqual(['Jose\u0301'])
+  // What was in the kitchen is not what the orchard says of somebody else.
+  expect(projectStates(messages([npc('Avó','Cozinha')],[npc('Avô','Pomar')])).entities.map(row=>row.values[0]!.changes)).toEqual([0,0])
+})

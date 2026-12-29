@@ -70,7 +70,7 @@ test('presence keeps what the reply adds and cuts no name by guessing',()=>{
 })
 
 test('names that look alike are suggested, never joined',()=>{
-  for(const [a,b] of [['Rowan','Rowan Reed'],['Andorinha','Andorinho'],['Hent at the east landing','Hent crossing the river'],['Mario','Maria']])expect(similarNames(a!,b!)).toBe(true)
+  for(const [a,b] of [['Rowan','Rowan Reed'],['Andorinha','Andorinho'],['Hent at the east landing','Hent crossing the river'],['Mario','Maria'],['José','Jose'],['avó','avô']])expect(similarNames(a!,b!)).toBe(true)
   for(const [a,b] of [['Ana','Eva'],['Maria Lima','Maria Souza'],['Bo','Bob'],['Ana Lima','Rui Lima']])expect(similarNames(a!,b!)).toBe(false)
   const world=projectWorld(messages([reply({at:'Quay',present:'Mario, Maria'},'Rain.')]),[])
   expect(world.people.map(person=>person.name)).toEqual(['Mario','Maria'])

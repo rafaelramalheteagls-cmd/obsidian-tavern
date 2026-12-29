@@ -1,4 +1,4 @@
-import {nameKey,type RelationClaim,type WorldClaims} from './claims.ts'
+import {looseKey,nameKey,type RelationClaim,type WorldClaims} from './claims.ts'
 
 /** A person the app already knows by a card or a persona. One `ref` with two names is one person who was renamed. */
 export type KnownPerson={ref:string;kind:'character'|'persona';name:string}
@@ -24,7 +24,7 @@ export type WorldState={
   limited?:true}
 export const worldLimits={people:300,relations:300}
 
-const words=(name:string):string[]=>nameKey(name).match(/[\p{L}\p{N}]+/gu)??[]
+const words=(name:string):string[]=>looseKey(name).match(/[\p{L}\p{N}]+/gu)??[]
 function oneLetter(a:string,b:string){
   if(Math.abs(a.length-b.length)>1||Math.min(a.length,b.length)<5)return false
   let start=0,end=0
@@ -37,7 +37,7 @@ const lead=(name:string)=>/^(\p{Lu}[\p{L}\p{M}\p{N}'’-]{2,}(?:\s+\p{Lu}[\p{L}\
 /** Worth asking the owner about: one name has every word of the other, they begin with the same name, or they differ by one letter. */
 export function similarNames(a:string,b:string){
   const first=lead(a),second=lead(b)
-  if((first||second)&&nameKey(first??a)===nameKey(second??b))return true
+  if(looseKey(first??a)===looseKey(second??b))return true
   const left=words(a),right=words(b),[few,many]=left.length<=right.length?[left,right]:[right,left]
   if(few.some(word=>word.length>=3)&&few.every(word=>many.includes(word)))return true
   return left.length===right.length&&left.filter((word,index)=>word!==right[index]).length===1&&

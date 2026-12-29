@@ -18,8 +18,10 @@ export type WorldClaims={status:'read'|'partial'|'none'|'unreadable';scenes:Scen
   damagedStates:number}
 
 const plain=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
-/** Two names are the same only when they match without case, accents and spacing. Anything looser is for the owner to decide. */
-export const nameKey=(name:string)=>plain(name).replace(/\s+/g,' ').trim()
+/** Two names are the same only when they match without case and spacing. Accents count: "avó" and "avô" are two people. Anything looser is for the owner to decide. */
+export const nameKey=(name:string)=>name.normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim()
+/** For names that look alike: without accents too. */
+export const looseKey=(name:string)=>plain(name).replace(/\s+/g,' ').trim()
 const unstated=/^(?:unknown|inactive|unclear|not stated|n\/a|\?+|-+|desconhecid[oa]s?|inativ[oa]|nao informado|indefinid[oa])$/
 const nobody=/^(?:none|nobody|no one|ninguem|nenhum|nenhuma)$/
 const stated=(value:string|undefined)=>{

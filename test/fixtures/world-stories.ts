@@ -38,7 +38,9 @@ const marias=(pt:boolean):WorldStory=>{
     {reply:reply({at:'Unknown',present:'Unknown'},pt?'A chuva para.':'The rain stops.'),
       expected:{location:mill,present:['Maria',you],people:[lima,you,souza,'Maria',guard],similar:[[lima,'Maria'],[souza,'Maria']],pair:[lima,you,52,51]}},
     {reply:reply({at:mill,present:pt?'Mária Lima e Rui':'Maria Lima and Rui'},pt?'Ficam a sós.':'They are alone.',[[lima,you,'Unknown',55,'Unknown','+4']]),
-      expected:{location:mill,present:[lima,you],people:[lima,you,souza,'Maria',guard],similar:[[lima,'Maria'],[souza,'Maria']],pair:[lima,you,52,55]}}
+      // An accent more is another name. It is pointed out, and joined by the owner alone.
+      expected:pt?{location:mill,present:['Mária Lima',you],people:[lima,you,souza,'Maria',guard,'Mária Lima'],similar:[[lima,'Maria'],[lima,'Mária Lima'],[souza,'Maria'],['Maria','Mária Lima']],pair:[lima,you,52,55]}:
+        {location:mill,present:[lima,you],people:[lima,you,souza,'Maria',guard],similar:[[lima,'Maria'],[souza,'Maria']],pair:[lima,you,52,55]}}
   ]}
 }
 export const worldStories:WorldStory[]=[marias(false),marias(true)]
