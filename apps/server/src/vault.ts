@@ -13,6 +13,16 @@ const timeout=30000
 // Outside Windows there is no DPAPI. Like SillyTavern's secrets.json, the key is kept in an
 // owner-only file (mode 0600) in the data folder and never sent to the browser.
 const plainPrefix=Buffer.from('tavern-local-v1:')
+/** Runs a script of the app in Windows PowerShell. The host goes on meanwhile. */
+export function runPowershell(command:string,input:string):Promise<Buffer>{
+  return new Promise((done,fail)=>{
+    const child=execFile(powershell,['-NoProfile','-NonInteractive','-Command',command],
+      {windowsHide:true,timeout,encoding:'buffer',maxBuffer:65536},(error,output)=>error?fail(error):done(output))
+    // A process that ends early closes its input; its exit already reports the failure.
+    child.stdin!.on('error',()=>{})
+    child.stdin!.end(input)
+  })
+}
 async function dpapi(action:'Protect'|'Unprotect',data:Buffer,p:Connection):Promise<Buffer>{
   if(process.platform!=='win32'){
     if(action==='Protect')return Buffer.concat([plainPrefix,Buffer.from(data.toString('base64'))])
@@ -32,13 +42,7 @@ async function dpapi(action:'Protect'|'Unprotect',data:Buffer,p:Connection):Prom
       [Array]::Clear($data,0,$data.Length)
       if ($result) { [Array]::Clear($result,0,$result.Length) }
     }`
-  return new Promise((done,fail)=>{
-    const child=execFile(powershell,['-NoProfile','-NonInteractive','-Command',command],
-      {windowsHide:true,timeout,encoding:'buffer',maxBuffer:65536},(error,output)=>error?fail(error):done(output))
-    // A process that ends early closes its input; its exit already reports the failure.
-    child.stdin!.on('error',()=>{})
-    child.stdin!.end(input)
-  })
+  return runPowershell(command,input)
 }
 
 // The host accepts new input but never exposes an unlock operation to the browser.

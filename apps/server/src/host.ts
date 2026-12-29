@@ -854,10 +854,13 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     tables,
     /** Opens the first owner session; `owner` is derived from the pairing secret. */
     pair(owner:string,expires=Infinity){
-      access?.pair(owner)
+      // What the owner may do is known when `ready` resolves. Until then nothing is allowed.
+      void access?.pair(owner)
       adoptPending(owner)
       return openSession(owner,expires)
     },
+    /** After pairing: resolves when a remembered grant was read. */
+    ready:async()=>{await access?.settled()},
     /** Replaces a session, ending its reviews, grammar run and display work. */
     renew(old:HostSession,expires=Infinity){
       live?.clear()
@@ -890,6 +893,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       for(const s of sessions)s.display.close()
       await automatic?.close()
       await drain?.()
+      // A grant that is not written in time is asked for again.
+      let late:ReturnType<typeof setTimeout>|undefined
+      await Promise.race([access?.settled(),new Promise(done=>{late=setTimeout(done,5000)})])
+      clearTimeout(late)
       lastPlans.clear()
       sessions.clear()
       shadow?.close()

@@ -198,7 +198,7 @@ test('a blocked live compilation does not consume a request or token reservation
     auth:'keyless' as const,model:'synthetic-model'}
   profiles.save(profile);profiles.select(profile.id)
   const access=desktopAccess(root,profiles,()=>1000)
-  access.pair('owner')
+  await access.pair('owner')
   const scope=access.activate('owner',{profile,provisioned:false,consent:'confirmed-free',
     settings:{operations:['normal'],requests:2,tokens:4000,minutes:10,remember:false,billing:'free',transient:false}})
   const calls:{content:readonly Message[]}[]=[]
