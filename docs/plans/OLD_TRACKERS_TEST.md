@@ -1,6 +1,6 @@
 # Can the state of the story stand in for old trackers?
 
-2026-12-29. **Part 1 is done.** With the state alone in place of old trackers, condition 3 [fails](#result-of-part-1). With only repeated records taken out, and the state for what fell out, [all four hold](#the-combined-form). **Part 2 was sent with the owner's yes and is [unclear](#result-of-part-2):** the test texts had a fault that touches only the new form. Old trackers stay as they are. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every further real request needs the owner's yes. Written and reviewed by the same assistant.
+2026-12-29. **Part 1 is done.** With the state alone in place of old trackers, condition 3 [fails](#result-of-part-1). With only repeated records taken out, and the state for what fell out, [all four hold](#the-combined-form). **Part 2 was sent with the owner's yes and is [unclear](#result-of-part-2):** the test texts had a fault that touches only the new form. The one repetition, with corrected texts, is [prepared](#the-one-repetition-prepared) and waits for the owner's yes. Old trackers stay as they are. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every further real request needs the owner's yes. Written and reviewed by the same assistant.
 
 ## Why together
 
@@ -196,15 +196,22 @@ node --import tsx scripts/old-trackers-test.mts prepare|rehearse|check|phone|rea
 
 **Answers judged wrong, for the owner to read:** today *widow*, *twelves*, *válvulas*, *chave*, *piano*; new form *widow*, *piano*.
 
-### Before the one repetition
+### The one repetition, prepared
 
-The rule allows one repetition, with a new yes. Repeating the same requests would repeat the fault. So first, on the computer:
+2026-12-29. The rule allows one repetition, with a new yes. The same requests would have repeated the fault, so this was corrected first, before any new answer:
 
-1. No paragraph twice in a whole story, checked by the program for every request.
-2. Copying joins the rule before any answer: **stop** if the new form copies paragraphs in at least 2 more answers than today.
-3. Everything else stays: the moments, the right answers, the other limits. As the texts change, it is a corrected run and not an exact repetition.
+- **No paragraph stands twice in a whole story.** 106 and 108 new background paragraphs were written. The program refuses to prepare a request in which one repeats. All 24 have none.
+- **Copying joins the rule:** *stop* if the new form copies at least one paragraph in 2 or more answers more than today. By this rule the first run would have been *stop*.
+- The moments, right answers, order, and other limits are the same. As the texts changed, this is a corrected run and not an exact repetition.
+- Prepared twice with the same result. In the rehearsal exactly the 24 requests left a local copy of the app, about 703,000 tokens by the app's estimate; the first run was estimated at 706,000 and took 522,680 by the provider's count.
+- Conditions 1 to 3 still hold: 12 and 13 turns today, 19 and 20 in the new form, 51 of 51 and 65 of 65 values kept, no wrong line.
+- The state is again in only 3 of the 12 new requests.
 
-Unclear again is stop.
+**Unclear again is stop.** If the new form still copies, repeated texts are not the reason, and the idea ends as well.
+
+```
+node --import tsx scripts/old-trackers-test.mts prepare|rehearse|check|phone|read|score dist/old-trackers/second.json
+```
 
 ## Part 3, only after part 2 and with its own yes
 
@@ -234,4 +241,5 @@ Single answers cannot show whether the format fades over time. Part 3 would let 
 | 1b | Let only repeated records leave, and check the conditions again | Done, all four hold |
 | 2 | Keep T13 in old replies | Yes. Taking it out as well is a later test |
 | 3 | The 24 requests of part 2, with the preset | Sent, unclear |
-| 4 | Correct the texts and prepare the one repetition, without sending | Yes |
+| 4 | Correct the texts and prepare the one repetition, without sending | Done |
+| 5 | Send the 24 corrected requests | Yes. Its result decides, whatever it is |

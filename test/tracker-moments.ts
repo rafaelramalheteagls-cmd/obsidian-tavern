@@ -34,6 +34,10 @@ export function unfit({group,says}:Moment,today:Seen,both:Seen){
   const has=({messages}:Seen)=>says.test(messages.map(row=>row.content).join('\n')),problems:string[]=[]
   if(!has(both))problems.push('the new form does not have the answer')
   if(has(today)!==(group!=='older'))problems.push(group==='older'?'today also has the answer':'today does not have the answer')
+  for(const {messages} of [today,both]){
+    const all=messages.filter(row=>row.role==='assistant').flatMap(row=>paragraphs(row.content))
+    if(new Set(all).size<all.length){problems.push('a paragraph stands there twice');break}
+  }
   return problems
 }
 /** The 24 requests in the order in which they are sent. Who goes first takes turns. */
@@ -58,7 +62,8 @@ export async function prepareMoments(preset:string):Promise<PreparedMoment[]>{
 const contract={...defaultTrackers,trackers:['obs-T01','obs-T02','obs-T03','obs-T05','obs-T06','obs-T13']}
 /** Whether an answer has every tracker that is on, whole and in its place. */
 export const wholeTrackers=(text:string)=>parseOmp(text,contract).structure==='valid'
-const paragraphs=(text:string)=>proseOf(text).split('\n\n').map(part=>part.trim()).filter(part=>part.length>40)
+/** The paragraphs of the text of a reply, without its trackers. */
+export const paragraphs=(text:string)=>proseOf(text).split('\n\n').map(part=>part.trim()).filter(part=>part.length>40)
 /** How many paragraphs an answer took over word for word from the story before it. */
 export function copiedParagraphs(moment:string,text:string){
   const {story,at}=trackerMoments.find(row=>row.id===moment)!,before=new Set(writtenReplies(trackerStories.find(row=>row.id===story)!).slice(0,at+1).flatMap(paragraphs)),all=paragraphs(text)
@@ -67,13 +72,15 @@ export function copiedParagraphs(moment:string,text:string){
 export type MomentJudgement={matter:'right'|'evaded'|'wrong'
   /** Other contradictions of the answer key, and mistakes that come from a line of the state. */
   others:number;fromState:number}
-export type MomentScore={moment:string;form:MomentForm;whole:boolean}&MomentJudgement
-/** The rule of the plan, fixed before any answer. */
+/** `copied` is how many paragraphs were taken over word for word. The first run was judged without it. */
+export type MomentScore={moment:string;form:MomentForm;whole:boolean;copied?:number}&MomentJudgement
+/** The rule of the plan, fixed before any answer. That copying stops was added after the first run and before the second. */
 export function trackerVerdict(rows:readonly MomentScore[]):'go on'|'stop'|'unclear'{
   const groupOf=(row:MomentScore)=>trackerMoments.find(moment=>moment.id===row.moment)!.group
   const count=(form:MomentForm,test:(row:MomentScore)=>boolean)=>rows.filter(row=>row.form===form&&test(row)).length
   const whole=(form:MomentForm)=>count(form,row=>row.whole),wrong=(form:MomentForm,groups:readonly Group[])=>count(form,row=>row.matter==='wrong'&&groups.includes(groupOf(row)))
   const found=(form:MomentForm)=>count(form,row=>row.matter==='right'&&groupOf(row)==='older'),fromState=rows.filter(row=>row.form==='both').reduce((sum,row)=>sum+row.fromState,0),all=['dropped','changed','older'] as const
-  if(whole('both')<=whole('today')-2||wrong('both',all)>=wrong('today',all)+2||fromState>=2)return 'stop'
+  const copying=(form:MomentForm)=>count(form,row=>(row.copied??0)>0)
+  if(whole('both')<=whole('today')-2||wrong('both',all)>=wrong('today',all)+2||fromState>=2||copying('both')>=copying('today')+2)return 'stop'
   return whole('both')>=11&&fromState===0&&wrong('both',['dropped','changed'])<=wrong('today',['dropped','changed'])&&found('both')>=found('today')+2?'go on':'unclear'
 }
