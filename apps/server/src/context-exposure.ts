@@ -1,7 +1,7 @@
 import type {ContextExposureReport,ExposureComponent} from '@tavern/contracts'
 import {fallback,matches,type Guard,type Repository} from '@tavern/core'
 import {exposeFacts} from '@tavern/memory-engine'
-import {authorNoteId,automaticMemoryId,factsId,guidanceId,manualMemoryId,passagesId} from '@tavern/prompt-engine'
+import {authorNoteId,automaticMemoryId,factsId,guidanceId,manualMemoryId,passagesId,worldStateId} from '@tavern/prompt-engine'
 import {inspectArtifact,type InspectionTarget} from './inspection-artifact.ts'
 import {planWithOrigin} from './planner.ts'
 import type {prepareGeneration} from './prepare-generation.ts'
@@ -12,14 +12,14 @@ const tracker=/<(obs_[a-z0-9_]+)>[\s\S]*?<\/\1>/gi
 /** The part of the app a block of the request comes from. */
 function kindOf(id:string,category:string,preset:boolean):Kind{
   if(category==='history')return id.startsWith('opening/')?'opening':'history'
-  if(category==='state')return id===automaticMemoryId?'summaries':id===factsId?'facts':id===passagesId?'passages':id===manualMemoryId||id.startsWith('memory/')?'manual-memory':'app'
+  if(category==='state')return id===automaticMemoryId?'summaries':id===factsId?'facts':id===passagesId?'passages':id===worldStateId?'world':id===manualMemoryId||id.startsWith('memory/')?'manual-memory':'app'
   if(category==='lorebook'||category==='persona')return category
   if(category==='character')return id==='session/opening'||id==='card/firstMessage'?'opening':'character'
   if(id===authorNoteId)return 'note'
   if(id===guidanceId)return 'guidance'
   return category==='modules'||category==='protocol'?preset?'preset':'app':'other'
 }
-const originOf=(kind:Kind):ExposureComponent['origin']=>['history','trackers','opening','facts','passages'].includes(kind)?'exact':kind==='summaries'?'probable':'unknown'
+const originOf=(kind:Kind):ExposureComponent['origin']=>['history','trackers','opening','facts','passages','world'].includes(kind)?'exact':kind==='summaries'?'probable':'unknown'
 
 /**
  * Which facts of the memory are in the next request, and through which part of it, for the Inspector alone. Nothing is stored, sent or put in a
@@ -69,6 +69,7 @@ export class ContextExposure{
     details('summaries',origin.summaries.length,origin.summaries.flatMap(row=>row.sources))
     details('facts',origin.facts.length,origin.facts.map(row=>row.source))
     details('passages',origin.passages.length,origin.passages.map(row=>row.source))
+    if(origin.world)details('world',origin.world.length,origin.world.flatMap(row=>row.sources))
     const lore=components.get('lorebook')
     if(lore&&'runtimeLore' in plan&&plan.runtimeLore){
       const books=this.repo.readLorebooks?.().lorebookRevisions

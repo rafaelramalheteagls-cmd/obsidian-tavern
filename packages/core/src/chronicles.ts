@@ -32,6 +32,8 @@ export type SessionConfiguration={
   scenario?:string
   /** Whether old messages of this chat are summarized. Absent until the owner answers the offer. */
   automaticMemory?:boolean
+  /** Whether requests of this chat are told how things stand in the story. Experimental, off when absent. */
+  worldState?:boolean
   /** Who takes part in a group chat, in reply order. `characterRevision` stays the character of the opening. */
   group?:GroupMember[]
 }

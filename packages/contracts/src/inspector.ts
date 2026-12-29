@@ -71,6 +71,8 @@ export type AttemptTransport={
   responseLimit?:'body-bytes'|'sse-frame'|'sse-events'|'content-length'
 }
 export type AttemptInspection={
+  /** What this request was told of the state of the story, with the messages that said it. */
+  told?:{text:string;sources:string[]}[]
   attempt:AttemptChoice;context:InspectorContext;binding?:NonNullable<Inspection['binding']>;
   runtimeLore?:NonNullable<Inspection['runtimeLore']>
   manualMemory?:NonNullable<Inspection['manualMemory']>;

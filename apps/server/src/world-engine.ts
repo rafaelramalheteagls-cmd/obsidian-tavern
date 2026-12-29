@@ -1,10 +1,19 @@
-import {omittedIds,type CharacterRevision,type Repository,type Revision,type State} from '@tavern/core'
+import {omittedIds,worldPlanLines,type CharacterRevision,type Repository,type Revision,type State} from '@tavern/core'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
-import {activeRules,copyWorld,nameKey,newWorld,proseOf,readWorld,stepWorld,undoWorld,type ActiveNames,type ActiveWorld,type KnownPerson} from '@tavern/world-engine'
+import type {WorldTelling} from '@tavern/prompt-engine'
+import {tellState,activeRules,copyWorld,nameKey,newWorld,proseOf,readWorld,stepWorld,undoWorld,type ActiveNames,type ActiveWorld,type KnownPerson} from '@tavern/world-engine'
 import {contractReader} from './omp-history.ts'
 import type {Narrative} from './index.ts'
 
 type ChatView=ReturnType<Narrative['view']>
+/** What requests ask of whoever keeps the worlds. Neither may fail or hold a request up for long. */
+export type WorldSource={
+  /** Resolves when the world of this chat is read, or after a short while without it. */
+  ready:(app:Narrative,branch:string)=>Promise<void>
+  /** What tells a request with this history how things stand, at once. Nothing where the chat did not ask for it or its world is not read. */
+  telling:(state:State,view:ChatView,history:readonly Pick<Revision,'id'|'role'|'text'>[])=>WorldTelling|undefined}
+/** The longest a request waits for a world that was not read yet, and how many replies it may read by itself. */
+const patience=1500,fewReplies=8
 /** Work goes on in slices of this many milliseconds, so that a reply being written does not wait for a long chat. */
 const slice=8
 export const pause=()=>new Promise<void>(resolve=>{
@@ -62,24 +71,30 @@ const keptChats=4
  * nothing, sends nothing and asks nobody. The state is a function of the path, so a swipe, an edit or a branch only means other
  * replies. What is kept here can be thrown away at any time.
  */
-export class WorldEngine{
+export class WorldEngine implements WorldSource{
   private kept=new Map<string,Kept>()
   private waiting=new Map<string,{state:State;view:ChatView}>()
+  /** Branches last seen in a chat that asks for its world. The others cost a request nothing, not even a look. */
+  private asking=new Set<string>()
   private queue:Promise<unknown>=Promise.resolve()
   private closed=false
   /** What was read and what failed, for the Inspector and the tests. */
   readonly work={replies:0,fromZero:0,failed:0}
-  constructor(private repo:Repository,private enabled:()=>boolean){}
+  /** `watched`: the owner looks at the worlds of all chats in the Inspector. Otherwise only chats that ask for it are read. */
+  constructor(private repo:Repository,private watched:()=>boolean){}
+  private enabled({configuration}:ChatView){return configuration?.worldState===true||this.watched()}
   /** The chat was just read. Returns at once; only the newest reading of a branch is worked on. */
   follow(state:State,view:ChatView){
     if(this.closed)return
-    if(!this.enabled()){this.clear();return}
-    const branch=view.guard.branch,queued=this.waiting.has(branch)
+    const branch=view.guard.branch
+    if(view.configuration?.worldState===true)this.asking.add(branch);else this.asking.delete(branch)
+    if(!this.enabled(view)){this.waiting.delete(branch);this.kept.delete(branch);return}
+    const queued=this.waiting.has(branch)
     this.waiting.set(branch,{state,view})
     if(!queued)this.enqueue(async()=>{
       const next=this.waiting.get(branch)
       this.waiting.delete(branch)
-      if(next&&this.enabled())await this.advance(next.state,next.view)
+      if(next&&this.enabled(next.view))await this.advance(next.state,next.view)
     }).catch(()=>{
       // A chat goes on without its world. The next reading starts over.
       this.work.failed++;this.kept.delete(branch)
@@ -89,10 +104,40 @@ export class WorldEngine{
   read(state:State,view:ChatView,end=view.history.length):Promise<ActiveWorld>{
     return this.enqueue(async()=>copyWorld(end>=view.history.length?await this.advance(state,view):(await this.replay(state,view,end)).world))
   }
+  async ready(app:Narrative,branch:string){
+    if(!this.asking.has(branch))return
+    let timer:ReturnType<typeof setTimeout>|undefined
+    try{
+      const state=app.story(branch)
+      if(!Object.hasOwn(state.branches,branch))return
+      const view=app.view(branch,state)
+      if(view.configuration?.worldState!==true||this.missing(state,view,view.history).left<=fewReplies)return
+      this.follow(state,view)
+      await Promise.race([this.settled(),new Promise<void>(resolve=>{timer=setTimeout(resolve,patience)})])
+    }catch{this.work.failed++}finally{clearTimeout(timer)}
+  }
+  telling(state:State,view:ChatView,history:readonly Pick<Revision,'id'|'role'|'text'>[]):WorldTelling|undefined{
+    if(view.configuration?.worldState!==true)return
+    try{
+      const {left,replies,start,names,read}=this.missing(state,view,history)
+      if(left>fewReplies)return
+      const world=start?.world??newWorld()
+      for(const row of replies.slice(replies.length-left))read(world,row)
+      const places=history.map(row=>row.id),asked=history.findLast(row=>row.role==='user')?.text??''
+      return ({sent,room,cost})=>{
+        try{return tellState(world,{sent:place=>sent.has(places[place-1]??''),asked,players:names.players,room,cost}).slice(0,worldPlanLines)}
+        catch{this.work.failed++;return []}
+      }
+    }catch{
+      // A request goes out without the world rather than not at all.
+      this.work.failed++
+      return undefined
+    }
+  }
   /** When everything handed over so far has been read. */
   async settled(){await this.queue}
   clear(){this.kept.clear();this.waiting.clear()}
-  close(){this.closed=true;this.clear()}
+  close(){this.closed=true;this.asking.clear();this.clear()}
   private enqueue<T>(job:()=>Promise<T>):Promise<T>{
     const run=this.queue.then(pause).then(job)
     this.queue=run.catch(()=>undefined)
@@ -102,24 +147,33 @@ export class WorldEngine{
     const {branch}=view.guard,own=await this.replay(state,view,view.history.length)
     // The newest last, so that the first one is the longest unused.
     this.kept.delete(branch)
-    if(!this.closed&&this.enabled())this.kept.set(branch,own)
+    if(!this.closed&&this.enabled(view))this.kept.set(branch,own)
     while(this.kept.size>keptChats)this.kept.delete(this.kept.keys().next().value!)
     return own.world
   }
-  private async replay(state:State,view:ChatView,end:number):Promise<Kept>{
+  /** The replies of a path, the kept world that has most of them, and how to read one more. */
+  private missing(state:State,view:ChatView,history:readonly Pick<Revision,'id'|'role'>[]){
     const {story,guard:{branch}}=view,names=namesOf(knownPeople(this.repo,state,view)),presets=this.repo.readPresets?.()
     // The preset of the chat says how edited and imported replies are read.
     const basis=JSON.stringify([activeRules,[...names.shared].sort(),[...names.players].sort(),view.configuration?.preset??null])
-    const hidden=new Set(omittedIds(view.sent)),replies=view.history.slice(0,end).flatMap((message,index)=>
-      message.role==='assistant'&&!hidden.has(message.id)?[{message,place:index+1}]:[])
+    const hidden=new Set(omittedIds(view.sent)),known=new Map(view.history.map(row=>[row.id,row]))
+    const replies=history.flatMap(({id,role},index)=>{
+      const message=role==='assistant'&&!hidden.has(id)?known.get(id):undefined
+      return message?[{message,place:index+1}]:[]
+    })
     const start=this.closest({story,basis,branch},replies.map(row=>row.message.id))
-    if(!start)this.work.fromZero++
-    const world=start?.world??newWorld(),from=start?.common??0,contractOf=contractReader(state,view,presets)
-    await inSlices(replies.slice(from),({message,place})=>{
+    const contractOf=contractReader(state,view,presets)
+    const read=(world:ActiveWorld,{message,place}:typeof replies[number])=>{
       this.work.replies++
       stepWorld(world,{id:message.id,place,claims:readWorld(message.text,contractOf(message).omp),prose:proseOf(message.text),
         ...(message.kind==='edit'?{edited:true as const}:{}),...(cutShort(state,message)?{cut:true as const}:{})},names)
-    })
+    }
+    return {story,basis,names,replies,start,read,left:replies.length-(start?.common??0)}
+  }
+  private async replay(state:State,view:ChatView,end:number):Promise<Kept>{
+    const {story,basis,replies,start,read,left}=this.missing(state,view,view.history.slice(0,end)),world=start?.world??newWorld()
+    if(!start)this.work.fromZero++
+    await inSlices(replies.slice(replies.length-left),row=>read(world,row))
     return {story,basis,path:replies.map(row=>row.message.id),world}
   }
   /** The kept state that shares most with this path, taken back to where they part. Always a copy: a failure halfway leaves the kept one whole. */

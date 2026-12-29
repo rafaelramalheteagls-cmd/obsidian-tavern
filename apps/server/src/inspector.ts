@@ -226,8 +226,8 @@ export class InspectorHistory{
       localRepair&&attempt.compilation?.binding.strategy==='native'?response?.slice(attempt.prefix.length):undefined)
     const parsed=omp&&response!==undefined?parseOmp(response,omp):undefined
     const structure=retained?.structure??(parsed?{structure:parsed.structure,diagnostics:parsed.diagnostics,uncertainty:parsed.uncertainty}:undefined)
-    const digest=model?.digest??plan?.planDigest??attempt.lorePlan?.digest??attempt.manualMemoryPlan?.digest
-    return {attempt:choice,context,...(sameBranch&&owner===attempt.owner&&attempt.lorePlan?{runtimeLore:attempt.lorePlan.runtime}:{}),
+    const digest=model?.digest??plan?.planDigest??attempt.lorePlan?.digest??attempt.manualMemoryPlan?.digest??attempt.worldPlan?.digest
+    return {attempt:choice,context,...(sameBranch&&attempt.worldPlan?{told:attempt.worldPlan.lines}:{}),...(sameBranch&&owner===attempt.owner&&attempt.lorePlan?{runtimeLore:attempt.lorePlan.runtime}:{}),
       ...(sameBranch?manualMemoryMetadata(memory):{}),...(plan?{binding:plan.binding}:{}),...(digest?{digest}:{}),
       ...(model?{modelRevision:model.profile.revision,budget:model.budget,effectiveModel:model.effective}:{}),
       ...(omp?{omp}:{}),...(structure?{structure}:{}),...(recovery?{recovery}:{}),...(visible!==undefined?{visibleResponse:visible}:{}),

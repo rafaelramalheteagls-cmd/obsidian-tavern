@@ -1,7 +1,6 @@
 import {expect,it} from 'vitest'
 import {ompTrackers} from '@tavern/core'
-import {activeLimits,activeSlots,copyWorld,nameKey,newWorld,proseOf,readWorld,recentTransitions,saidBefore,stepWorld,undoWorld,type ActiveReply,type ActiveWorld} from './src/index.ts'
-import {tell} from '../../test/active-world.ts'
+import {activeLimits,activeSlots,copyWorld,nameKey,newWorld,proseOf,readWorld,recentTransitions,saidBefore,stepWorld,tellState,undoWorld,type ActiveReply,type ActiveWorld} from './src/index.ts'
 import {defaultTrackers,reply,withRecords,type Pair} from '../../test/fixtures/world-stories.ts'
 import type {FieldRows} from '../../test/fixtures/omp.ts'
 
@@ -139,13 +138,20 @@ it('tells a prompt only what matters and can no longer be read there',()=>{
     {prose:'Ana holds the lantern. Ivo is at the pier.',records:[item('Ana','Lantern'),npc('Ivo','Pier'),npc('Olga','Tower'),quest('Find the ferry','Active'),quest('Old debt','Active')]},
     {prose:'The old debt is paid.',records:[quest('Old debt','Completed')]},
     {prose:'Rain.'},{prose:'Rui takes the lantern?',records:[npc('Rui','Quay')]}])
-  const need={visible:7,present:['Ana','Rui'],asked:'Where is Ivo?',room:200,cost:(text:string)=>Math.ceil(text.length/3)}
+  const need={sent:(place:number)=>place>=7,players:new Set<string>(),asked:'Where is Ivo?',room:200,cost:(texts:readonly string[])=>Math.ceil(texts.join('\n').length/3)}
+  const tell=(...input:Parameters<typeof tellState>)=>tellState(...input).map(row=>row.text)
   expect(tell(state,need)).toEqual(['[message 2] Ivo: condition Well; location Pier','[message 2] Lantern: condition Good; owner Ana; quantity 1','[message 2] Find the ferry: state Active'])
   // Everything is still in the messages that go out: nothing is added, and the request stays as it is.
-  expect(tell(state,{...need,visible:1})).toEqual([])
+  expect(tell(state,{...need,sent:()=>true})).toEqual([])
   expect(tell(state,{...need,room:20})).toEqual(['[message 2] Ivo: condition Well; location Pier'])
   const doubt=world([{prose:'Ana holds the lantern.',records:[item('Ana','Lantern')]},{prose:'Rain.',records:[item('Rui','Lantern')]}])
   expect(tell(doubt,{...need,asked:'The lantern?'}).join()).not.toMatch(/Rui|owner/)
+  // Each line names every message that set one of its values.
+  expect(tellState(state,need)[1]).toMatchObject({sources:['r1']})
+  // Notes may hold what only one of them knows.
+  const secret=world([{prose:'Ana holds the lantern.',records:[['obs_inventory',[['Owner','Ana'],['Item','Lantern'],['Quantity','1'],['Condition','Good'],['Notes','Only Ana knows that it is stolen']]]]}])
+  expect(tell(secret,{...need,asked:'The lantern?'}).join()).toMatch(/^\[message 2\] Lantern: [^]*owner Ana[^]*$/)
+  expect(tell(secret,{...need,asked:'The lantern?'}).join()).not.toContain('stolen')
 })
 
 // What the text of a story proves. The tracker claims the change in every one of these.

@@ -60,10 +60,20 @@ export type Attempt = Guard & {
   completeTrackers?:true; trackerRecoveryRaw?:string; trackerRecoveryRewrapped?:true
   lorePlan?:import('./lorebooks.ts').LoreProvenance
   manualMemoryPlan?:ManualMemoryPlan
+  /** What this request was told of the world, and by which messages. Absent when nothing was. */
+  worldPlan?:WorldPlan
   /** Group chats: the character revision that writes this reply. */
   speaker?:string
   /** What the owner asked of this version of the reply. */
   guidance?:string
+}
+/** `rules`: the version of the rules the world was read with. */
+export type WorldPlan={digest:string;rules:number;lines:{text:string;sources:string[]}[]}
+export const worldPlanLines=200
+export const validWorldPlan=(plan:unknown):plan is WorldPlan=>{
+  const {digest,rules,lines}=(plan??{}) as Partial<WorldPlan>
+  return typeof digest==='string'&&/^[a-f0-9]{64}$/.test(digest)&&Number.isSafeInteger(rules)&&Array.isArray(lines)&&lines.length>0&&lines.length<=worldPlanLines&&
+    lines.every(row=>row&&typeof row.text==='string'&&row.text.length<=1000&&Array.isArray(row.sources)&&row.sources.length>0&&row.sources.every(id=>typeof id==='string'))
 }
 export type Candidate = { attempt: string; text: string; revision: string | null }
 export type Job = Guard & { id: string; source: string; status: 'pending' | 'published' | 'stale' }

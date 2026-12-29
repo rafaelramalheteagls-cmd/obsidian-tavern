@@ -42,12 +42,12 @@ describe.each([[true,false],[true,true],[false,false],[false,true]])('own module
   test('what it says goes right before the newest message and changes nothing else',async()=>{
     const {history,build,close}=await chat(plain,memory),before=build(64_000)
     let asked:Parameters<WorldTelling>[0]|undefined
-    const after=build(64_000,need=>{asked=need;return [{text:line,source:history[1]!.id}]}),messages=texts(after)
+    const after=build(64_000,need=>{asked=need;return [{text:line,sources:[history[1]!.id]}]}),messages=texts(after)
     const place=messages.findIndex(text=>text.includes(line))
     expect(place).toBeGreaterThan(-1)
     expect(messages.lastIndexOf('Onward.')).toBe(place+1)
     expect(messages.filter((_,index)=>index!==place)).toEqual(texts(before))
-    expect(after.origin).toEqual({...before.origin,world:[{source:history[1]!.id}]})
+    expect(after.origin).toEqual({...before.origin,world:[{text:line,sources:[history[1]!.id]}]})
     // It is asked only for what the messages in the request do not say.
     expect([...asked!.sent]).toEqual(history.filter(row=>row.role==='assistant'?texts(before).some(text=>text.includes(row.text)):asked!.sent.has(row.id)).map(row=>row.id))
     if(memory)expect(asked!.sent.has(history[1]!.id)).toBe(false)
@@ -60,7 +60,7 @@ test.each([true,false])('when messages are left out, it is asked about exactly t
   let told=0,shorter=0
   for(let limit=6000;limit<16_000;limit+=230){
     const before=build(limit);let sent:ReadonlySet<string>=new Set()
-    const after=build(limit,need=>{sent=need.sent;return Array.from({length:30},(_,i)=>({text:line+' '+i,source:history[1]!.id}))})
+    const after=build(limit,need=>{sent=need.sent;return Array.from({length:30},(_,i)=>({text:line+' '+i,sources:[history[1]!.id]}))})
     const eligible=(result:typeof before)=>!('dispatchEligible' in result.plan)||result.plan.dispatchEligible
     expect(eligible(after)).toBe(eligible(before))
     if(!after.origin.world){expect(after).toEqual(before);continue}
