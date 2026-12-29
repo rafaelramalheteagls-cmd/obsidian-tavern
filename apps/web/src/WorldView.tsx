@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import type {FactTimelineView,KnowledgeView,StatedWorldView,View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
+import type {ActiveWorldView,FactTimelineView,KnowledgeView,StatedWorldView,View,WorldChangeView,WorldRelationValue,WorldShadowReport,WorldSource} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
@@ -44,10 +44,39 @@ export function WorldView({view,t}:{view:View;t:Translator}){
     {problem&&<p role="alert">{problem==='stale'?t('The chat changed. Close the Inspector and open it again.','A conversa mudou. Feche o Inspector e abra de novo.'):
       t('The world could not be read.','Não foi possível ler o mundo.')}</p>}
     {report&&<World report={report} t={t}/>}
+    {report&&<Active active={report.active} t={t}/>}
     {report&&<Stated stated={report.stated} t={t}/>}
     {report&&<Timeline timeline={report.timeline} t={t}/>}
     {report&&<Knowledge knowledge={report.knowledge} t={t}/>}
   </details>
+}
+
+const attributeNames=(t:Translator):Record<string,string>=>({role:t('role','papel'),rank:t('rank','posto'),level:t('level','nível'),condition:t('condition','condição'),hp:'HP',mp:'MP',stamina:t('stamina','vigor'),xp:'XP',
+  quantity:t('quantity','quantidade'),category:t('category','categoria'),rarity:t('rarity','raridade'),notes:t('notes','notas'),state:t('state','estado'),objective:t('objective','objetivo'),
+  progress:t('progress','progresso'),reward:t('reward','recompensa'),location:t('place','lugar'),activity:t('activity','atividade'),availability:t('availability','disponibilidade'),
+  owner:t('owner','dono'),'party role':t('role in the party','papel no grupo'),affinity:t('affinity','afinidade'),trust:t('trust','confiança'),bond:t('bond','vínculo')})
+
+/** What the world engine keeps by itself. Only for looking: nothing here waits for the owner. */
+function Active({active:{counts,held,waiting,recent,quiet,unsaid},t}:{active:ActiveWorldView;t:Translator}){
+  if(!held&&!waiting.length)return null
+  const names=attributeNames(t),what=(row:{name:string;attribute:string})=><><strong>{row.name}</strong>, {names[row.attribute]??row.attribute}</>
+  const message=(place:number)=><small> · {t('message','mensagem')} {place}</small>
+  const reasons:Record<ActiveWorldView['waiting'][number]['why'],string>={'two-values':t('one reply said both','uma resposta disse os dois'),
+    number:t('the change it wrote does not lead to its number','a mudança escrita não leva ao número'),'not-in-text':t('only the tracker says so, not the text','só o tracker diz isso, não o texto'),
+    'after-its-end':t('it was over already','já tinha terminado'),'shared-name':t('more than one card or persona has this name','mais de uma ficha ou persona tem este nome')}
+  return <section className="timelineView" aria-label={t('Kept up to date by itself','Atualizado sozinho')}><h4>{t('Kept up to date by itself','Atualizado sozinho')}</h4>
+    <p>{t('The app follows the replies you accept. What is clear counts at once. What is in doubt waits for a later reply, and you do not have to do anything. None of this is sent to the AI yet.',
+      'O app acompanha as respostas que você aceita. O que está claro vale na hora. O que está em dúvida espera uma resposta posterior, e você não precisa fazer nada. Nada disto é enviado à IA ainda.')}</p>
+    <ul>
+      <li>{t('Values kept','Valores guardados')}: <strong>{held}</strong></li>
+      <li>{t('Changes taken','Mudanças aceitas')}: <strong>{counts.applied}</strong></li>
+      <li>{t('Doubts','Dúvidas')}: <strong>{counts.waited}</strong> · {t('confirmed later','confirmadas depois')}: {counts.settled} · {t('turned out to be slips','eram enganos')}: {counts.dropped} · {t('still waiting','ainda esperando')}: {waiting.length}</li>
+      {quiet.map(row=><li key={row.messages}>{t(`Not repeated in the last ${row.messages} messages`,`Não repetidos nas últimas ${row.messages} mensagens`)}: <strong>{row.values}</strong></li>)}
+    </ul>
+    {!!waiting.length&&<details><summary>{t('Still in doubt','Ainda em dúvida')} ({waiting.length})</summary><ul>{waiting.map(row=><li key={row.name+row.attribute+row.place+row.maybe}>{what(row)}: {row.value??t('not known','não se sabe')} → {row.maybe}? {reasons[row.why]}{message(row.place)}</li>)}</ul></details>}
+    {!!recent.length&&<details><summary>{t('Latest changes','Últimas mudanças')} ({recent.length})</summary><ul>{recent.map(row=><li key={row.name+row.attribute+row.place}>{what(row)}: {row.from} → {row.to}{message(row.place)}</li>)}</ul></details>}
+    {!!unsaid.length&&<details><summary>{t('Kept, but not repeated lately','Guardados, mas não repetidos ultimamente')} ({unsaid.length})</summary><ul>{unsaid.map(row=><li key={row.name+row.attribute+row.value}>{what(row)}: {row.value}{message(row.place)}</li>)}</ul></details>}
+  </section>
 }
 
 /** People, items and quests as the trackers last described them. */
@@ -55,9 +84,7 @@ function Stated({stated:{entities,damaged,limited},t}:{stated:StatedWorldView;t:
   if(!entities.length&&!damaged)return null
   type Entity=StatedWorldView['entities'][number];type Value=Entity['values'][number]
   const message=(place:number)=>t('message','mensagem')+' '+place
-  const attributes:Record<string,string>={role:t('role','papel'),rank:t('rank','posto'),level:t('level','nível'),condition:t('condition','condição'),hp:'HP',mp:'MP',stamina:t('stamina','vigor'),xp:'XP',
-    quantity:t('quantity','quantidade'),category:t('category','categoria'),rarity:t('rarity','raridade'),notes:t('notes','notas'),state:t('state','estado'),objective:t('objective','objetivo'),
-    progress:t('progress','progresso'),reward:t('reward','recompensa'),location:t('place','lugar'),activity:t('activity','atividade'),availability:t('availability','disponibilidade')}
+  const attributes=attributeNames(t)
   const trackers:Record<string,string>={T04:'Status',T05:t('Inventory','Inventário'),T06:t('Quests','Missões'),T12:t('Party','Grupo'),T15:'NPCs'}
   const said=({text,or}:Value['now']['value'])=>[text,...or??[]].join(' / ')
   const source=(row:Value['now'],last=row.place)=>message(row.place)+(last>row.place?t(', again in ',', de novo na ')+last:'')+(row.edited?' · '+t('edited by you','editada por você'):'')

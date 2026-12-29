@@ -1,5 +1,5 @@
 import {id,type View} from '@tavern/contracts'
-import {bindingMatches,matches,missingNexusPlan,personaLabel,classifyOmpContinuation,rewrapNexusContinuity,type Repository} from '@tavern/core'
+import {bindingMatches,matches,missingNexusPlan,personaLabel,classifyOmpContinuation,rewrapNexusContinuity,type Repository,type State} from '@tavern/core'
 import {speakerOf,retryableTurn,waitingMembers} from '@tavern/chat-engine'
 import {coveringSummaries} from '@tavern/memory-engine'
 import {project} from '@tavern/character-engine'
@@ -13,8 +13,10 @@ import {contractReader,historicalOmp,ompSource} from './omp-history.ts'
 import type {Narrative} from './index.ts'
 
 // Builds the client view of one branch for its owner.
-export function chatView(app:Narrative,repo:Repository,branch:string,owner:string):View{
+/** `seen` gets what was read, for work in the background that needs the same. */
+export function chatView(app:Narrative,repo:Repository,branch:string,owner:string,seen?:(state:State,view:ReturnType<Narrative['view']>)=>void):View{
   const state=app.story(id.parse(branch)),v=app.view(branch,state)
+  seen?.(state,v)
   const a=Object.values(state.attempts).filter(a=>a.owner===owner && matches(a,v.guard) &&
     (a.status==='partial'||a.status==='ready') && a.mode!=='impersonate').sort((a,b)=>b.created-a.created)[0]
   const presets=repo.readPresets?.()
