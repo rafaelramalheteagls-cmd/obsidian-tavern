@@ -1,5 +1,7 @@
 import {expect,it} from 'vitest'
 import {parseOmp} from '../packages/core/src/index.ts'
+import {changedMessages} from '../apps/server/src/planner.ts'
+import {ompBlock} from './fixtures/omp.ts'
 import {trackerStories,truths,writtenReplies} from './fixtures/tracker-stories.ts'
 import {defaultTrackers} from './fixtures/world-stories.ts'
 import {fullReplies,holding,keyOf,listed,sameValue,withoutReplaced} from './tracker-requests.ts'
@@ -19,4 +21,18 @@ it.each(trackerStories.map(story=>[story.id,story] as const))('leaves out of old
   // The lists of the stories do leave something out that still holds.
   const newest=last(replies.slice(-fullReplies))
   expect(holding(truths(story).at(-1)!).filter(row=>!sameValue(newest.get(keyOf(row))??'',row.value)).length).toBeGreaterThan(5)
+})
+
+it('tells again what a rule of the preset took out, but not what a newer message still lists',()=>{
+  const record=(owner:string,name:string,condition:string)=>ompBlock('obs_inventory',[['Owner',owner],['Item',name],['Condition',condition]])
+  const row=(id:string,...records:string[])=>({id,role:'assistant',text:['Rain.',...records].join('\n')})
+  const changed=(rows:{id:string;role:string;text:string}[],sent:string[])=>changedMessages(rows as never,{messages:sent.map(content=>({content})),trace:[]} as never)
+  const lamp=record('Ana','Lamp','Good'),rope=record('Ana','Rope','Good'),wet=record('Ana','Rope','Wet'),other=record('Rui','Rope','Good'),rows=[row('a',lamp,rope),row('b',wet)]
+  expect(changed(rows,rows.map(item=>item.text))).toEqual([])
+  expect(changed(rows,['Rain.\n'+lamp,rows[1]!.text])).toEqual([])
+  expect(changed(rows,['Rain.\n'+rope,rows[1]!.text])).toEqual(['a'])
+  // Neither of the two is left, so both have to be told.
+  expect(changed(rows,['Rain.\n'+lamp,'Rain.'])).toEqual(['b','a'])
+  // The rope of somebody else is another rope.
+  expect(changed([row('a',other),row('b',wet)],['Rain.',rows[1]!.text])).toEqual(['a'])
 })

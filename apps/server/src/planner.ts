@@ -1,5 +1,6 @@
 import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
-import { fallback,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
+import {nameKey} from '@tavern/world-engine'
+import { fallback,ompTrackers,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
 import {factsForReply,findPassages} from '@tavern/memory-engine'
@@ -27,13 +28,22 @@ function removedMessages(plan:PromptPlan):string[]{
   const rows='ledger' in plan&&plan.ledger?plan.ledger.removed.filter(row=>row.category==='history'):plan.trace.filter(row=>row.id.startsWith('turn/')&&row.reason==='budget')
   return rows.map(row=>row.id.replace(/^turn\//,''))
 }
-/** The messages whose trackers a rule of the preset took out or rewrote. What they said has to be told again. */
-function changedMessages(history:Context['history'],plan:PromptPlan):string[]{
-  const gone=new Set(removedMessages(plan)),text=plan.messages.map(row=>row.content).join('\n')
-  return history.flatMap(row=>{
+const recordKinds=new Map<string,readonly string[]>(ompTrackers.flatMap(schema=>'identity' in schema&&schema.identity?[[schema.tag,schema.identity]]:[]))
+const recordBlock=new RegExp('<('+[...recordKinds.keys()].join('|')+')>\\r?\\n([\\s\\S]*?)</\\1>','g')
+/**
+ * The messages that lost a record to a rule of the preset. What they said has to be told again. A record that a newer message
+ * still lists is no loss: then the newer one counts.
+ */
+export function changedMessages(history:Context['history'],plan:PromptPlan):string[]{
+  const gone=new Set(removedMessages(plan)),text=plan.messages.map(row=>row.content).join('\n'),listed=new Set<string>()
+  return history.toReversed().flatMap(row=>{
     if(row.role!=='assistant'||row.omitted||gone.has(row.id))return []
-    const at=row.text.indexOf('<obs_'),end=row.text.lastIndexOf('</obs_')
-    return at<0||end<at||text.includes(row.text.slice(at,end))?[]:[row.id]
+    const at=row.text.indexOf('<obs_'),end=row.text.lastIndexOf('</obs_'),whole=at<0||end<at||text.includes(row.text.slice(at,end))
+    const records=[...row.text.matchAll(recordBlock)].map(([block,tag,body])=>({
+      key:[tag,...recordKinds.get(tag!)!.map(field=>nameKey(new RegExp('^'+field+':(.*)$','m').exec(body!)?.[1]??''))].join('\n'),kept:whole||text.includes(block)}))
+    const lost=records.some(record=>!record.kept&&!listed.has(record.key))||!whole&&!records.length
+    for(const record of records)if(record.kept)listed.add(record.key)
+    return lost?[row.id]:[]
   })
 }
 
