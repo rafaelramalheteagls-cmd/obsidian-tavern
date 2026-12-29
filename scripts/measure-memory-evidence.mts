@@ -1,5 +1,6 @@
 // How well facts of the memory and the messages they name tell what changed. See docs/plans/P1_1_MEMORY_EVIDENCE.md.
 // Usage: node --import tsx scripts/measure-memory-evidence.mts [--holdout] [--stored] [--conflicts]    Sends nothing.
+// --few-names repeats the first run, which did not tell the engine everybody in the story.
 import {readFileSync,mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -7,7 +8,7 @@ import {createHash} from 'node:crypto'
 import {activeSlots,evidenceIn,nameKey,newWorld,saidBefore,stepWorld,type ActiveReply,type Observation,type ObservationSource} from '../packages/world-engine/src/index.ts'
 import type {Message} from '../packages/core/src/index.ts'
 import {storyText} from '../packages/memory-engine/src/index.ts'
-import {factCases,campaignTruth,conflicts,type FactCase} from '../test/fixtures/memory-facts.ts'
+import {factCases,factCast,campaignTruth,conflicts,type FactCase} from '../test/fixtures/memory-facts.ts'
 import {longCampaigns} from '../test/fixtures/long-campaigns.ts'
 import {playCampaign} from '../test/campaign-run.ts'
 import {memoryObservations,memorySource} from '../test/memory-facts-reader.ts'
@@ -32,7 +33,7 @@ const perfect=(row:FactCase):Observation[]=>{
   return [{...seen,...(row.secret?{audience:'doubtful' as const}:{})}]
 }
 function judge(row:FactCase,way:Way='reader'){
-  const world=newWorld(),had=holds(row),people=[...new Set([row.from,...row.truth?.kind==='owner'?[row.truth.to]:[],...row.text.match(/(?<=\p{L}[,"]? )\p{Lu}\p{Ll}{2,}/gu)??[]])]
+  const world=newWorld(),had=holds(row),people=!process.argv.includes('--few-names')?factCast:[...new Set([row.from,...row.truth?.kind==='owner'?[row.truth.to]:[],...row.text.match(/(?<=\p{L}[,"]? )\p{Lu}\p{Ll}{2,}/gu)??[]])]
   stepWorld(world,reply(2,'',[say(before,had.subject,had.attribute,had.value),...had.subject.kind==='item'?[say(before,had.subject,'quantity','1')]:[]],people),none)
   const read=way==='perfect'?perfect(row):memoryObservations({text:row.fact,knows:row.knows},[row.name],way==='trusting');stepWorld(world,reply(4,row.text,read,people),none)
   const slots=activeSlots(world),changed=slots.filter(slot=>slot.since===4),waits=slots.filter(slot=>slot.waits)
@@ -69,13 +70,21 @@ if(process.argv.includes('--stored')){
   // The memory of the invented campaigns, as a real model wrote it. Each new or changed fact with the message it names.
   type Row={campaign:string;run:number;key:string;text?:string;finish?:string}
   const rows=(JSON.parse(readFileSync('test/fixtures/campaign-answers.json','utf8')) as {answers:Row[]}).answers,hash=(messages:readonly Message[])=>createHash('sha256').update(JSON.stringify(messages)).digest('hex').slice(0,16)
-  const total={en:{facts:0,read:0,applied:[] as string[],waits:0},'pt-BR':{facts:0,read:0,applied:[] as string[],waits:0}}
+  const total={en:{facts:0,read:0,applied:[] as string[],waits:0,named:{'that message':0,'the other half of the turn':0,'another message':0}},'pt-BR':{facts:0,read:0,applied:[] as string[],waits:0,named:{'that message':0,'the other half of the turn':0,'another message':0}}}
   await Promise.all(longCampaigns.flatMap(campaign=>[1,2].map(async run=>{
     const trace=await playCampaign(mkdtempSync(join(tmpdir(),'evidence-')),campaign,request=>{
       const found=rows.find(row=>row.key===[campaign.id,run,request.line,request.turn,request.kind,hash(request.messages)].join('/'))
       if(!found)throw Error('No stored answer');return {text:found.text??'',finish:found.finish??'length'}},{context:8000,branch:true})
     const sum=total[campaign.language]
-    for(const request of trace.requests)for(const fact of request.reviewed??request.stored??[]){
+    // Does the message that a fact names speak of the same matter at all? By the words that the campaign gives for each matter.
+    const flat=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),turns=[...campaign.turns,...campaign.branch.turns]
+    for(const request of trace.requests)if(request.kind==='passage')for(const fact of request.stored??[]){
+      if(request.before.some(old=>old.id===fact.id&&old.text===fact.text))continue
+      const matters=Object.values(campaign.about).filter(about=>about.test(flat(fact.title+'. '+fact.text)));if(!matters.length)continue
+      const named=storyText(trace.texts.get(fact.source)??''),turn=turns.find(turn=>storyText(turn.reply)===named||turn.user===named),speaks=(text:string)=>matters.some(about=>about.test(flat(text)))
+      sum.named[speaks(named)?'that message':turn&&speaks(turn.user+'\n'+turn.reply)?'the other half of the turn':'another message']++
+    }
+    for(const request of trace.requests)if(request.kind==='passage')for(const fact of new Map([...request.stored??[],...request.reviewed??[]].map(fact=>[fact.id+fact.text,fact])).values()){
       if(request.before.some(old=>old.id===fact.id&&old.text===fact.text))continue
       sum.facts++
       const read=memoryObservations(fact).filter(row=>row.modality==='fact')
@@ -86,11 +95,11 @@ if(process.argv.includes('--stored')){
         const name=(row.subject as {name:string}).name,claim=row.attribute==='owner'?{kind:'owner',item:name,to:row.value} as const:{kind:'end',name,how:row.ends!} as const
         const truth=campaignTruth.find(one=>campaign.id.startsWith(one.campaign)&&one.thing.test(name)&&one.to.test(row.value)&&one.then.test(prose))
         if(tells(claim)==='told')sum.applied.push(`${truth?'right':'FALSE'} ${campaign.id}: ${name} ${row.attribute} ${row.value} | ${fact.text}`)
-        else{sum.waits++;console.log(`   waits ${truth?'(happened)':'(not so)'} ${campaign.id}: ${name} | ${row.attribute} ${row.value} | ${fact.text.slice(0,110)}`)}
+        else{sum.waits++;console.log(`   waits ${truth?'(in the list of truths)':'(not in the list)'} ${campaign.id}: ${name} | ${row.attribute} ${row.value} | ${fact.text.slice(0,110)}`)}
       }
     }
   })))
-  for(const [language,{facts,read,applied,waits}] of Object.entries(total))console.log(`\n== Stored, ${language}: ${facts} facts, ${read} read as a change, ${waits} waiting, ${applied.length} applied\n   `+applied.join('\n   '))
+  for(const [language,{facts,read,applied,waits,named}] of Object.entries(total))console.log(`\n== Stored, ${language}: ${facts} facts, ${read} read as a change, ${waits} waiting, ${applied.length} applied. What the fact is about is told in ${JSON.stringify(named)}\n   `+applied.join('\n   '))
 }
 
 if(process.argv.includes('--conflicts')){

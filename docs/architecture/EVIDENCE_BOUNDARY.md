@@ -69,7 +69,18 @@ A test reads the files of the engine and fails if one of them names a tracker ag
 
 - **A reply the app generated** is read by the preset it was written with, for ever. Changing the preset does not read it again in another way. Tested with four changes in a row.
 - **An edited reply** is read like the reply it came from.
-- **An imported reply** has no record of its preset. It is read by the preset the chat has now, as before. So changing the preset of an imported chat can hide its trackers or make them readable. The state is never invented, but it can come and go. Keeping the preset at import would fix it, and needs a decision, as it changes how old chats are shown.
+- **An imported reply** has no record of its preset. It is read by the preset the chat has now, as before. So changing the preset of an imported chat can hide its trackers or make them readable. The state is never invented, but it can come and go. A possible fix is below.
+
+### A future fix for imported replies
+
+Not built, and import works as before. An imported reply could keep its own small note of **how to read it**, not the preset itself:
+
+1. **At import,** if the file or the chosen preset has a known contract, save its version and list of trackers once for the import, and let each reply point to it. Both are data the app already uses for its own replies.
+2. **When nothing is known,** save "unknown". Such replies go on being read by the preset of the chat, as today, and the Inspector can say so.
+3. **Older chats** stay "unknown". Guessing from the text would be a guess kept for ever. The owner could choose a preset for them once, by hand.
+4. **An edit** keeps the note of the reply it came from.
+
+It needs a new optional field in the stored data, so also a check of backup, restore and older versions of the app, and a decision whether the display follows the note too.
 
 ## How it was checked
 
@@ -85,7 +96,7 @@ A test reads the files of the engine and fails if one of them names a tracker ag
 | App on an Android emulator, 0.1.20 against this version, chats of 40, 1,000 and 200 messages | Same report of the story world |
 | Speed, 5,000 messages from zero | 394 ms before, 395 ms after |
 
-All tests: 1,513 passed, 6 skipped. The random comparison needed the old code, so it was run once and is not in the repository.
+All tests: 1,513 passed, 6 skipped. The random comparison can be repeated with `node --import tsx scripts/compare-world-engine.mts`: it takes the old engine from the history of the repository, uses the same seeds and gives the same totals, in under a minute. It is not part of the automatic checks, as those load the repository without its history, and it stops being useful once the engine is meant to behave differently.
 
 ## Limits
 
@@ -96,4 +107,4 @@ All tests: 1,513 passed, 6 skipped. The random comparison needed the old code, s
 - The rules for the text know English and Portuguese only, and [miss or mistake some changes](../plans/WORLD_ENGINE_ACTIVE.md).
 - Two sources that disagree in one reply leave a doubt. Which one should count is a question for P1.
 
-Next: [facts of the memory as a source](../plans/P1_MEMORY_FACTS_SOURCE.md), a proposal.
+Next: facts of the memory as a source were [measured and not confirmed](../plans/P1_1_MEMORY_EVIDENCE.md).

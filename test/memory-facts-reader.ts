@@ -69,6 +69,6 @@ export function memoryObservations(fact:Fact,known:readonly string[]=[],trusting
     return fits.length===1?fits[0]!:name
   }
   return changesIn(fact.text,trusting).map(({modality,name,to,ends})=>({source:memorySource,modality,span:{start:0,end:0},
-    subject:ends==='dead'?{kind:'person',name:same(name)}:{kind:'item',name:same(name)},attribute:ends==='dead'?'condition':ends?'quantity':'owner',
+    subject:ends==='dead'?{kind:'person',name:same(name)}:{kind:'item',name:same(name),...(to?{owner:to}:{})},attribute:ends==='dead'?'condition':ends?'quantity':'owner',
     value:ends==='dead'?'dead':ends?'0':to!,time:'lasting',...(ends?{ends}:{}),...(fact.knows==='*'?{}:{audience:'doubtful' as const})}))
 }

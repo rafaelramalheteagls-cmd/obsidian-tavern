@@ -1,6 +1,6 @@
 # P1: facts of the memory as a source of the world engine
 
-**Status: proposal of 2026-12-29. Nothing of it is built, and it needs approval.** It builds on the [evidence boundary](../architecture/EVIDENCE_BOUNDARY.md).
+**Status: proposal of 2026-12-29, measured the same day and [not confirmed](P1_1_MEMORY_EVIDENCE.md). Not to be built in this form.** Point 5 below, trackers first, is replaced by the order of sources found there. It builds on the [evidence boundary](../architecture/EVIDENCE_BOUNDARY.md).
 
 ## Recommendation
 

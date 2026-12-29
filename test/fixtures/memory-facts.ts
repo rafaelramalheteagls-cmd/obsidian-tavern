@@ -167,6 +167,10 @@ export const factCases:FactCase[]=[
     ['chave de prata','No sonho, Marta deu a Edric a chave de prata.','Marta sonha. Ela dá a chave de prata a Edric, e ele vira um pássaro. Quando acorda, a chave está debaixo do travesseiro.'])
 ]
 
+/** Everybody in the cases, with and without a title. The engine has to know who is a person. */
+export const factCast=['Marta','Edric','Oskar','Lena','Tomas','Clara','Harald','Magda','Bruno','Pip','Rhea','Captain Rhea','Capitã Rhea','Ivo','Nadia','Davi','Livia','Noemi','Grandmother','Bertram','Wilma','Ana',
+  'Lady Ansel','Tobias','Rita','Pavel','Elsa','Father Anselm','Padre Anselmo','Old Hedda','Velha Hedda','Hedda']
+
 /**
  * What truly changed in the invented campaigns of long-campaigns.ts, for the facts a real model wrote about them
  * (campaign-answers.json). `then`: words of the message in which it happens.
