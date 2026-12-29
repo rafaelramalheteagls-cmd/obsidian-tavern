@@ -9,6 +9,7 @@ Long chats, and three experimental views that are off by default. No change of t
 **Long chats**
 - Only the part of a chat around the reader is drawn. On the owner's phone, a chat of 5,000 messages opens in 2.7 seconds instead of 15.2, and writing in it no longer lags (#214).
 - **Go to the latest message** stays in view while the end of the chat is not drawn (#214).
+- The app starts faster when a chat is very long: on a PC, 1 second instead of 8 with a chat of 10,000 messages. All checks of the library are still made (#218).
 
 **In the Inspector, off by default** (Advanced mode, **Settings → Workspace**)
 - **What changed:** how the facts of the automatic memory changed and which are over, with their messages (#210). New ends name their message when the AI said which (#211).
@@ -25,7 +26,6 @@ Long chats, and three experimental views that are off by default. No change of t
 **Known limits**
 - The browser's own Ctrl+F finds only the messages that are drawn. The app's search finds all of them. Home and End go to the end of the drawn part.
 - A short pause when more messages are drawn while scrolling.
-- Starting the app checks the whole library, and a very long chat makes this slow: about 9 seconds on the owner's phone when one chat has 10,000 messages, 3 seconds with 5,000 and 1.5 seconds with 1,000. Changing chats after that takes less than a second. This is not new in this version.
 - The views show what the trackers and the memory say, which can be wrong. Nothing in them can be corrected yet.
 - Exporting one chat leaves out its summaries and facts. A full backup has them.
 - The Windows installer is not signed, so SmartScreen can warn. The APK is signed with the development certificate of the earlier builds.
