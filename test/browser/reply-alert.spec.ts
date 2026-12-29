@@ -47,10 +47,9 @@ for(const phone of [false,true])test.describe(phone?'phone':'computer',()=>{
           Object.defineProperty(document,'hidden',{get:()=>probe.elsewhere})
         }else{
           document.hasFocus=()=>!probe.elsewhere
-          // The first note tells which sound it is.
+          // The first note tells which sound it is. Not by time: one sound may follow another within a tenth of a second.
           const start=OscillatorNode.prototype.start
-          let last=0
-          OscillatorNode.prototype.start=function(at){if(Date.now()-last>150)probe.alerts.push(String(this.frequency.value));last=Date.now();start.call(this,at)}
+          OscillatorNode.prototype.start=function(at){if([587,440].includes(this.frequency.value))probe.alerts.push(String(this.frequency.value));start.call(this,at)}
         }
       },[language,single,phone] as const)
       await page.goto(host.link)

@@ -53,6 +53,35 @@ Measured on the desktop on 2026-12-26 with 20 synthetic chats, 6,000 messages an
 | Open it from Campaigns, the extra write | 1 -> 0 | 412 -> 21 ms, 133 -> 9 MB | 389 -> 19 ms, 131 -> 13 MB |
 | Send a message (about 895 ms are the scripted reply) | 7 -> 0 | 2637 -> 1061 ms, 260 -> 46 MB | 2784 -> 1006 ms, 299 -> 65 MB |
 
+## Drawing long chats
+
+The whole history reaches the page, but only a part of it is drawn (`apps/web/src/chat-span.ts`): the newest 40 messages at first, 8 more whenever the reader gets near an end, and at most 100, unless a message on the far side has the focus or text is selected. The reader's message stays where it is while a part is added or removed. Going to a message draws the part around it. Buttons at both ends do the same for the keyboard and screen readers. While the newest message is not drawn, a button that stays in view leads back to it. Code that looks for a message in the page must expect that it is not there.
+
+Measured on the desktop on 2026-12-28 at phone size with the processor slowed four times, synthetic replies with seven trackers (`node --import tsx scripts/benchmark-chat.mts`). One run each.
+
+| | 200 messages | 1,000 messages | 5,000 messages |
+|---|---|---|---|
+| Open the chat | 2.9 -> 1.5 s | 12.1 -> 1.7 s | 155 -> 2.5 s |
+| Elements in the page | 39,997 -> 8,223 | 198,797 -> 8,223 | not measured -> 8,223 |
+| A key in the message field, median | 37 -> 27 ms | 107 -> 33 ms | not measured -> 41 ms |
+| Page blocked while a reply arrives | 3.1 -> 0.8 s | 13.2 -> 0.9 s | not measured -> 1.4 s |
+| Scrolling, median frame | 17 -> 17 ms | 50 -> 17 ms | not measured -> 17 ms |
+| Scrolling, slowest frame | 50 -> 233 ms | 67 -> 233 ms | not measured -> 317 ms |
+
+The slowest frame is worse: it is the moment when more messages are drawn.
+
+Measured on a Galaxy A56 on the same day, in the app itself, with imported synthetic chats and touch gestures. One run each, except opening the 200 messages after the change (three runs, 2.3 to 2.5 s).
+
+| | 200 messages | 1,000 messages | 5,000 messages |
+|---|---|---|---|
+| Open the app at the chat | 2.8 -> 2.4 s | 4.8 -> 2.5 s | 15.2 -> 2.7 s |
+| Elements in the page | 38,122 -> 7,881 | 189,322 -> 7,881 | 945,322 -> 7,881 |
+| A key in the message field, median | 43 -> 21 ms | 130 -> 22 ms | 588 -> 20 ms |
+| Scrolling, median frame | 8 -> 8 ms | 8 -> 8 ms | 17 -> 8 ms |
+| Scrolling, slowest frame | 75 -> 50 ms | 25 -> 42 ms | 117 -> 42 ms |
+
+Fast flings and slow drags through 63 loads, up and down, never turned back or stopped at one. The slowest frame there took 83 ms.
+
 ## Deployment, interfaces and failure boundaries
 
 - **Web.** Serve static assets and a versioned API at the same loopback origin. A one-use local bootstrap establishes a short-lived session. Check Host and Origin, CSRF and session on mutations. Stream a bounded response to a generation command and accept an independent idempotent cancel command. Read views by branch and epoch. Return a conflict with current revision IDs on stale input. Do not silently replay a generation.
