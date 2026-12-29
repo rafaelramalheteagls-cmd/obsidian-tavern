@@ -2,6 +2,29 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## 0.1.20 (2026-12-29)
+
+The app can follow the state of a story by itself. Experimental and off by default. No change of the database format, of the preset, or of what is sent to the AI while it is off. Chats of 0.1.19 open as they are.
+
+**State of the story, per chat**
+- A switch in the details of a chat: **Remind the AI of the state of the story**. The app follows what the trackers say of relationships, items and quests, and reminds the AI in a few lines of what the messages sent no longer say. It makes no extra request, and there is nothing to confirm (#223).
+- Something that lasts or ends, such as a new owner, a paid debt or a death, counts only when the text of a reply tells it. What is in doubt is not told (#222).
+- Nothing is told of a quest or an item that may be over (#225).
+
+**In the Inspector, off by default**
+- **Story world** now keeps the state up to date by itself while you play, and shows what was applied and what is in doubt (#220).
+
+**Not visible in the app**
+- A test with a real model of leaving old trackers out of the request. The model remembered more, but left out trackers in 3 of 12 answers, so trackers stay in the request as before (#224 to #230).
+
+**Known limits**
+- With a preset that repeats full lists in every reply, as the Obsidian preset does, the switch adds almost nothing. It helps when the AI lists only what changed or drops a line.
+- The state comes from the trackers and can be wrong. Without trackers for items or quests there is nothing to follow about them.
+- Not tried with a real model in long play, and the speed of the switch was measured on the computer only.
+- The limits of 0.1.19 on long chats, exports and unsigned files still hold.
+
+Update as described under 0.1.18.
+
 ## 0.1.19 (2026-12-29)
 
 Long chats, and three experimental views that are off by default. No change of the database format, of backups, of the preset or of what is sent to the AI. Chats of 0.1.18 open as they are.

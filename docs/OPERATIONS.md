@@ -256,6 +256,12 @@ Names count as the same only without regard to capitals and spaces: "avó" and "
 
 It reads the replies again each time it is opened. It changes no prompt, makes no request and saves nothing. A chat whose preset has no such trackers shows only the names of its cards and personas. Messages you hid or removed do not count. Names that look alike are pointed out, never joined. Trackers can be wrong, and being listed in a scene does not prove that somebody is there.
 
+### State of the story, per chat (experimental)
+
+Off by default. In the details of a chat, under **State of the story**, turn on **Remind the AI of the state of the story**. Neither Advanced mode nor the Inspector is needed. The app then follows relationships, items and quests from the trackers of the accepted replies, and adds a few lines to a request about what still holds and the messages sent no longer say. It makes no request of its own and asks nothing.
+
+A lasting change, such as a new owner, counts only when the text of a reply tells it. What is in doubt, or may be over, is left out. If the reading is not ready in 1.5 seconds, the request goes out without it. With full lists of trackers in every reply there is seldom anything to add. The trackers can be wrong, and so can the state.
+
 ### What the AI is told, in the Inspector (experimental)
 
 Off by default, in the same place: **Settings → Workspace**, in Advanced mode. For the next request it lists which facts of the automatic memory are in it, through which part (the list of facts, a summary or the messages), and who is recorded as knowing each. **Who replies** chooses the character. It also points to summaries that may be out of date and shows what fills the request.
