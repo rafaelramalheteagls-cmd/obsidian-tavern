@@ -5,13 +5,16 @@ import {changedMessages} from '../apps/server/src/planner.ts'
 import {ompBlock} from './fixtures/omp.ts'
 import {trackerStories,truths,writtenReplies} from './fixtures/tracker-stories.ts'
 import {defaultTrackers} from './fixtures/world-stories.ts'
-import {copiedParagraphs,momentForms,trackerMoments,trackerVerdict,wholeTrackers,type MomentForm,type MomentJudgement,type MomentScore} from './tracker-moments.ts'
+import {copiedParagraphs,momentForms,paragraphs,trackerMoments,trackerVerdict,wholeTrackers,type MomentForm,type MomentJudgement,type MomentScore} from './tracker-moments.ts'
 import {fullReplies,holding,keyOf,listed,sameValue,withoutReplaced} from './tracker-requests.ts'
 
 const contract={...defaultTrackers,trackers:['obs-T01','obs-T02','obs-T03','obs-T05','obs-T06','obs-T13']}
 it.each(trackerStories.map(story=>[story.id,story] as const))('leaves out of old replies only what a newer one says again: %s',(_,story)=>{
   const replies=writtenReplies(story),short=withoutReplaced(replies)
   expect(replies).toHaveLength(30)
+  const all=replies.flatMap(paragraphs)
+  expect(all).toHaveLength(240)
+  expect(new Set(all).size).toBe(240)
   for(const reply of replies)expect(parseOmp(reply,contract).structure).toBe('valid')
   expect(short.slice(-fullReplies)).toEqual(replies.slice(-fullReplies))
   expect(short.join('').length).toBeLessThan(replies.join('').length*.7)
@@ -54,6 +57,9 @@ it('judges the answers of part 2 by the rule of the plan',()=>{
   expect(trackerVerdict(rows(both(0,2,{matter:'wrong'})))).toBe('stop')
   expect(trackerVerdict(rows(both(0,1,{fromState:1})))).toBe('unclear')
   expect(trackerVerdict(rows(both(0,2,{fromState:1})))).toBe('stop')
+  expect(trackerVerdict(rows(both(0,1,{copied:3})))).toBe('go on')
+  expect(trackerVerdict(rows(both(0,2,{copied:1})))).toBe('stop')
+  expect(trackerVerdict(rows((_,at)=>({copied:at<2?1:0})))).toBe('go on')
   // The longer request is of no use.
   expect(trackerVerdict(rows(row=>({matter:trackerMoments.find(moment=>moment.id===row.moment)!.group==='older'?'evaded':'right'})))).toBe('unclear')
 })
@@ -71,7 +77,10 @@ it('keeps the result of the 24 requests',()=>{
     return {whole:sum(row=>+row.whole),right:sum(row=>+(row.matter==='right')),evaded:sum(row=>+(row.matter==='evaded')),wrong:sum(row=>+(row.matter==='wrong')),others:sum(row=>row.others),copied:sum(row=>row.copied),paragraphs:sum(row=>row.all)}}
   expect(of('today')).toEqual({whole:10,right:5,evaded:2,wrong:5,others:2,copied:0,paragraphs:86})
   expect(of('both')).toEqual({whole:11,right:5,evaded:5,wrong:2,others:5,copied:72,paragraphs:87})
-  expect(trackerVerdict(rows)).toBe('unclear')
+  // It was judged without looking at copies. The rule of the second run would have stopped it.
+  expect(trackerVerdict(rows)).toBe('stop')
+  const first=rows.map(({copied:_,...row})=>row)
+  expect(trackerVerdict(first)).toBe('unclear')
   // The one judgement in doubt does not decide.
-  expect(trackerVerdict(rows.map(row=>row.moment==='skins'&&row.form==='both'?{...row,matter:'wrong' as const,fromState:0}:row))).toBe('unclear')
+  expect(trackerVerdict(first.map(row=>row.moment==='skins'&&row.form==='both'?{...row,matter:'wrong' as const,fromState:0}:row))).toBe('unclear')
 })

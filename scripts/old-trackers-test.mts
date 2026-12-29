@@ -78,7 +78,7 @@ if(mode==='read')for(const row of [...state.results].sort((a,b)=>code(a)<code(b)
 }
 if(mode==='score'){
   const judged=JSON.parse(readFileSync(beside('judged'),'utf8')) as Record<string,MomentJudgement>
-  const rows=state.results.map(row=>({moment:row.moment,form:row.form,whole:wholeTrackers(row.text!),...judged[code(row)]!}))
+  const rows=state.results.map(row=>({moment:row.moment,form:row.form,whole:wholeTrackers(row.text!),copied:copiedParagraphs(row.moment,row.text!).copied,...judged[code(row)]!}))
   if(rows.length!==requests.length||rows.some(row=>!row.matter))throw Error('not all answers are there and judged')
-  console.table(rows.map((row,index)=>{const {copied,all}=copiedParagraphs(row.moment,state.results[index]!.text!);return {...row,copied:copied+' of '+all}}));console.log(trackerVerdict(rows),state.sent,'requests',state.tokens,'tokens')
+  console.table(rows);console.log(trackerVerdict(rows),state.sent,'requests',state.tokens,'tokens')
 }
