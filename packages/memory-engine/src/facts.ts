@@ -141,12 +141,19 @@ export function correctedFrom(state:State,story:string,history:readonly Pick<Rev
  * `end`. `at` is the message an end names, unless the owner hides it. A fact that may come from a hidden message goes with
  * it: what the owner keeps from the AI must not reach it because nobody said where a fact was read.
  */
-export function visibleChanges(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>,end=history.length):{row:RangeFacts;change:FactChange;at?:string}[]{
+export const visibleChanges=(...input:Parameters<typeof changesOf>):VisibleChange[]=>changesOf(...input).filter(row=>!row.doubt)
+type VisibleChange={row:RangeFacts;change:FactChange;at?:string}
+/** The same with `doubt` on a fact that left only because it may come from a hidden message: another one can still have told it. */
+function changesOf(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>,end=history.length):(VisibleChange&{doubt?:true})[]{
   const places=new Map(history.map((row,index)=>[row.id,index])),late=(id:string)=>places.get(id)!>=end
   return applying(state,story,history).flatMap(row=>{
     const ends=factEnds(row.changes)
-    return factChanges(row).flatMap((change):ReturnType<typeof visibleChanges>=>{
-      if('set' in change)return origins(change.set).some(id=>hidden.has(id))||late(change.set.source)?[]:[{row,change}]
+    return factChanges(row).flatMap((change):ReturnType<typeof changesOf>=>{
+      if('set' in change){
+        const from=origins(change.set)
+        if(late(change.set.source)||from.every(id=>hidden.has(id)))return []
+        return [{row,change,...(from.some(id=>hidden.has(id))?{doubt:true as const}:{})}]
+      }
       // An end without its message counts from the last one read, unless the owner hides all of them.
       const named=ends.get(change.end),at=named!==undefined&&!hidden.has(named)?named:undefined
       return row.sources.every(id=>hidden.has(id))||late(at??row.sources.at(-1)!)?[]:[{row,change,...(at===undefined?{}:{at})}]
@@ -155,20 +162,22 @@ export function visibleChanges(state:State,story:string,history:readonly Pick<Re
 }
 /**
  * Every fact at the end of this history, also those the owner ended. `hidden` messages count as never read: a fact they
- * changed or ended is as it was before them.
+ * changed or ended is as it was before them. Where a change only may come from one of them, nobody can tell whether the
+ * version before it still holds, so the fact is left out until a later change.
  */
 export function factRows(state:State,story:string,history:readonly Pick<Revision,'id'>[],hidden:ReadonlySet<string>=new Set(),end=history.length):FactRow[]{
-  const written=new Map<string,{fact:StoryFact;live:boolean;seen:string}>()
-  for(const {row,change} of visibleChanges(state,story,history,hidden,end)){
+  const written=new Map<string,{fact:StoryFact;live:boolean;seen:string;doubt?:true}>()
+  for(const {row,change,doubt} of changesOf(state,story,history,hidden,end)){
     const id='end' in change?change.end:change.set.id,old=written.get(id)
-    if('set' in change)written.set(id,{fact:change.set,live:true,seen:change.set.source})
-    else if(old)written.set(id,{...old,live:false,seen:row.sources.at(-1)!})
+    if(doubt){if(old)old.doubt=true}
+    else if('set' in change)written.set(id,{fact:change.set,live:true,seen:change.set.source})
+    else if(old)written.set(id,{fact:old.fact,live:false,seen:row.sources.at(-1)!})
   }
   const path=new Map(history.slice(0,end).map((row,index)=>[row.id,index])),choices=new Map<string,OwnerFact[]>()
   if(written.size)for(const row of Object.values(state.memories))if(row.version===3&&row.kind==='fact-choice'&&row.story===story&&path.has(row.sources[0]!))
     choices.set(row.fact,[...choices.get(row.fact)??[],row])
   const from=correctedFrom(state,story,history),off=(row:OwnerFact)=>from(row).some(id=>hidden.has(id))
-  return [...written].flatMap(([id,{fact,live,seen}])=>{
+  return [...written].flatMap(([id,{fact,live,seen,doubt}])=>{
     const own=(choices.get(id)??[]).sort((a,b)=>b.created-a.created),pick=(...kinds:FactChoice[])=>own.find(row=>typeof row.choice==='string'&&kinds.includes(row.choice))
     let text=own.find(row=>typeof row.choice==='object'||row.choice==='release'&&!off(row))
     if(text&&off(text)){
@@ -177,8 +186,9 @@ export function factRows(state:State,story:string,history:readonly Pick<Revision
       text=undefined
     }
     const mine=typeof text?.choice==='object'?text.choice:undefined
-    if(!live&&!mine)return []
-    const proposal=!mine||text!.sources[0]===seen?undefined:live?fact:'ended' as const
+    // The owner's text stands on its own.
+    if((!live||doubt)&&!mine)return []
+    const proposal=!mine||doubt||text!.sources[0]===seen?undefined:live?fact:'ended' as const
     const among=mine&&from(text!)
     return [{fact:mine?{id,kind:fact.kind,...mine,source:text!.sources[0]!,...(among!.length>1?{among:among!}:{})}:fact,seen,owner:!!mine,pinned:pick('pin','unpin')?.choice==='pin',
       ended:pick('end','restore')?.choice==='end',...(proposal?{proposal}:{})}]

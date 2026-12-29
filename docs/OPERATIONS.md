@@ -118,7 +118,7 @@ The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images
 - **Versions of the last reply.** Drag a finger sideways over it, or press the left and right arrow keys while the message field is empty. This never asks the AI for a new version.
 - **Hide from the AI** (menu of a message) keeps a message on the screen, dimmed, and leaves it out of requests, lore matching and new summaries. **Show to the AI** undoes it.
 - **Delete message** takes out only that message. **Details → Bring back** returns the deleted messages of the branch. Deleting the newest message moves the chat back, and the old end stays in the list as “Recovery”. The text stays in the database until the chat is deleted.
-- Facts recorded from a hidden or deleted message leave the prompt too. So do those of its passage for which the memory did not say the message, shown as “somewhere in messages 1 to 8”; showing the message again brings them back. A summary that already tells what it says does not change; the app warns about it, and the summary can be edited in Memory.
+- Facts recorded from a hidden or deleted message leave the prompt too. So do those of its passage for which the memory did not say the message, shown as “somewhere in messages 1 to 8”. An earlier version does not take the place of such a fact, because nobody can tell whether it still holds. Showing the message again brings them back. A summary that already tells what it says does not change; the app warns about it, and the summary can be edited in Memory.
 - **Show the time of each message**, with the reading options in Settings, is off by default.
 
 ## Search messages and export a chat

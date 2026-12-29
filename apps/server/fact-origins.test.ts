@@ -99,15 +99,45 @@ test('the text of the owner about such a fact goes with it, and an older version
   const h=chat(),texts=()=>h.app.facts(h.branch).map(row=>row.text)
   h.save(0,4,[{set:key({source:h.ids[1]!})}])
   h.save(4,8,[{set:key({text:'Ari has the copper key.',source:h.ids[7]!,among:h.ids.slice(4,8)})}])
-  h.act('hide',5)
-  expect(texts()).toEqual(['Mira has the copper key.'])
-  h.act('unhide',5)
   expect(h.app.chooseFact(h.branch,{fact:'key',seen:h.ids[7]!,choice:{title:'copper key',text:'Lia has the copper key.',knows:'*'}})).toBe('published')
   expect(h.app.facts(h.branch)).toMatchObject([{text:'Lia has the copper key.',owner:true,from:5,message:8,proposal:null}])
   h.act('hide',5)
   expect(texts()).toEqual([])
   h.act('hide',7);h.act('unhide',5);h.act('unhide',7)
   expect(texts()).toEqual(['Lia has the copper key.'])
+})
+
+test('an older version does not come back as true when the newer one may come from a hidden message',()=>{
+  const h=chat(),texts=(target=h.branch)=>h.app.facts(target).map(row=>row.text),mira='Mira has the copper key.',ari='Ari has the copper key.'
+  h.save(0,4,[{set:key({source:h.ids[1]!})}])
+  h.save(4,8,[{set:key({text:ari,source:h.ids[7]!,among:h.ids.slice(4,8)})}])
+  const timeline=()=>{
+    const state=h.repo.read(),{story,history,sent}=h.app.view(h.branch)
+    return factTimeline(state,story,history,{hidden:new Set(omittedIds(sent))})
+  }
+  h.act('hide',5)
+  expect(texts()).toEqual([])
+  expect(timeline()).toEqual([])
+  h.act('unhide',5)
+  expect(texts()).toEqual([ari])
+  // With the whole passage hidden nobody read the change, so what came before it holds.
+  for(const at of [4,5,6,7])h.act('hide',at)
+  expect(texts()).toEqual([mira])
+  for(const at of [4,6,7])h.act('unhide',at)
+  expect(texts()).toEqual([])
+  // A later message that tells it again settles it.
+  h.save(8,12,[{set:key({text:'Lia has the copper key.',source:h.ids[9]!})}])
+  expect(texts()).toEqual(['Lia has the copper key.'])
+})
+
+test('the text of the owner stays when the AI wrote another one that may come from a hidden message',()=>{
+  const h=chat(),own='Mira wears the copper key.'
+  h.save(0,4,[{set:key({source:h.ids[1]!})}])
+  expect(h.app.chooseFact(h.branch,{fact:'key',seen:h.ids[1]!,choice:{title:'copper key',text:own,knows:'*'}})).toBe('published')
+  h.save(4,8,[{set:key({text:'Ari has the copper key.',source:h.ids[7]!,among:h.ids.slice(4,8)})}])
+  expect(h.app.facts(h.branch)).toMatchObject([{text:own,proposal:{text:'Ari has the copper key.'}}])
+  h.act('hide',5)
+  expect(h.app.facts(h.branch)).toMatchObject([{text:own,owner:true,proposal:null}])
 })
 
 test('branches and edits keep the doubt where the whole passage is still there',()=>{
