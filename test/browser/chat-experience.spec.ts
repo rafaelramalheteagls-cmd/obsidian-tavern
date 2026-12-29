@@ -1065,18 +1065,29 @@ test('long chat bounds mounted panels and retains composer focus while scrolling
   await expect(feed(page).locator('script')).toHaveCount(0)
   await input(page).focus()
   // The top of what is drawn brings an earlier part of the chat, without moving what is read.
+  // Measured right before and after each part is drawn: a panel that appears later moves what is below it.
   const older=page.getByRole('button',{name:/^Show older messages/})
   await expect(older).toHaveCount(1)
-  for(let turn=0;turn<20&&await older.count();turn++){
-    const moved=await feed(page).evaluate(async el=>{
-      const row=el.querySelector('[data-message]')!
-      el.scrollTop=0
-      const top=row.getBoundingClientRect().top
+  const moves=await feed(page).evaluate(async el=>{
+    const inner=el.querySelector('.inner')!,moves:number[]=[]
+    let row:Element|undefined,top=0
+    const before=()=>{
+      const edge=el.getBoundingClientRect().top
+      row=[...el.querySelectorAll('[data-message]')].find(item=>item.getBoundingClientRect().bottom>edge)
+      top=row?.getBoundingClientRect().top??0
+    }
+    window.addEventListener('scroll',before,true)
+    const drawn=new MutationObserver(()=>{moves.push(row!.isConnected?Math.abs(row!.getBoundingClientRect().top-top):NaN)})
+    drawn.observe(inner,{childList:true})
+    for(let turn=0;turn<40&&el.querySelector('.chatEdge');turn++){
+      el.scrollTop=el.scrollTop?0:1
       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
-      return row.getBoundingClientRect().top-top
-    })
-    expect(Math.abs(moved)).toBeLessThan(3)
-  }
+    }
+    window.removeEventListener('scroll',before,true);drawn.disconnect()
+    return moves
+  })
+  expect(moves.length).toBeGreaterThan(2)
+  for(const moved of moves)expect(moved).toBeLessThan(3)
   await expect(older).toHaveCount(0)
   await position(page,0)
   await expect(islands.locator('div').filter({hasText:'Signal 0'})).toBeVisible()
