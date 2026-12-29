@@ -9,7 +9,7 @@ Long chats, and three experimental views that are off by default. No change of t
 **Long chats**
 - Only the part of a chat around the reader is drawn. On the owner's phone, a chat of 5,000 messages opens in 2.7 seconds instead of 15.2, and writing in it no longer lags (#214).
 - **Go to the latest message** stays in view while the end of the chat is not drawn (#214).
-- The app starts faster when a chat is very long: on a PC, 1 second instead of 8 with a chat of 10,000 messages. All checks of the library are still made (#218).
+- The app starts faster when a chat is very long: with 17,000 messages, 10,000 of them in one chat, 2.6 seconds instead of 9.7 on the owner's phone, and 1 instead of 8 on a PC. All checks of the library are still made (#218).
 
 **In the Inspector, off by default** (Advanced mode, **Settings → Workspace**)
 - **What changed:** how the facts of the automatic memory changed and which are over, with their messages (#210). New ends name their message when the AI said which (#211).
