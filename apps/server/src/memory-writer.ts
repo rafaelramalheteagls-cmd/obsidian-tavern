@@ -4,7 +4,7 @@ import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,cover
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
-import {automaticMemoryId,factsId,passagesId,summaryShare,summarySpace} from '@tavern/prompt-engine'
+import {automaticMemoryId,factsId,passagesId,worldStateId,summaryShare,summarySpace} from '@tavern/prompt-engine'
 import {promptSpace,type PromptPlan} from './planner.ts'
 import {randomUUID} from './web.ts'
 
@@ -79,7 +79,7 @@ const memoryCost=(plan:PromptPlan,...ids:string[])=>plan.trace.reduce((sum,row)=
 export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=fallback,share=nearlyFull):number|undefined{
   const {limit,input,history,cut}=promptSpace(plan)
   // Facts and passages give way to messages, so the space they take is free.
-  const room=Math.max(0,limit-(input-history-memoryCost(plan,factsId,passagesId)))
+  const room=Math.max(0,limit-(input-history-memoryCost(plan,factsId,passagesId,worldStateId)))
   return cut||history+counter.output(reply)>=room*share?room:undefined
 }
 
@@ -113,7 +113,7 @@ export class MemoryWriter{
     const {limit,input,history,removed}=promptSpace(plan),summaries=memoryCost(plan,automaticMemoryId)
     // Without pressure from the messages the summaries can still fill their own space.
     if(room===undefined&&!summaries){this.pressures.delete(branch);return}
-    const space=summarySpace(limit,limit-(input-history-memoryCost(plan,automaticMemoryId,factsId,passagesId)))
+    const space=summarySpace(limit,limit-(input-history-memoryCost(plan,automaticMemoryId,factsId,passagesId,worldStateId)))
     this.pressures.set(branch,{owner,room:room??Infinity,limit:space/summaryShare,scale:this.scale(branch,history+removed,counter)})
   }
   /** Compares what the messages cost in the prompt with their lines in a summary request. */

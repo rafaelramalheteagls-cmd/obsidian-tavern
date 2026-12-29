@@ -1,5 +1,5 @@
 import {knowersStated,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
-import {automaticMemoryMessage,factsMessage,passagesMessage,type AutomaticMemoryInput} from './manual-memory.ts'
+import {automaticMemoryMessage,factsMessage,passagesMessage,worldStateMessage,type AutomaticMemoryInput} from './manual-memory.ts'
 import {requestMessageUnits} from './budget.ts'
 
 // Chooses what of a long story goes into a prompt: which summaries, facts and old passages, and which messages they stand for.
@@ -16,7 +16,13 @@ export type MemorySearch<Fact>={
 export type MemoryOrigin={summaries:readonly {id:string;sources:readonly string[]}[]
   facts:readonly {id:string;source:string}[]
   /** Parts of these messages. */
-  passages:readonly {source:string}[]}
+  passages:readonly {source:string}[]
+  /** The messages that said what is told of the world. Absent when nothing is. */
+  world?:readonly {source:string}[]}
+/** What a source of the world is asked: what no message sent says any more, in at most this much room, the most useful first. */
+export type WorldNeed={sent:ReadonlySet<string>;room:number;cost:(texts:readonly string[])=>number}
+/** Each line with the message it comes from. This package does not know who keeps the world. */
+export type WorldTelling=(need:WorldNeed)=>readonly {text:string;source:string}[]
 const noOrigin:MemoryOrigin={summaries:[],facts:[],passages:[]}
 /** What goes to the planner, and beside it the origin, which never does. */
 type Choice={memory:AutomaticMemoryInput;origin:MemoryOrigin}
@@ -30,7 +36,10 @@ export type ContextOptions<Fact,Plan>={
   search:MemorySearch<Fact>
   build:(memory?:AutomaticMemoryInput)=>Plan
   space:(plan:Plan)=>PromptSpace
-  eligible:(plan:Plan)=>boolean}
+  eligible:(plan:Plan)=>boolean
+  world?:WorldTelling
+  /** Messages the plan left out for lack of space. Needed with `world`. */
+  removed?:(plan:Plan)=>readonly string[]}
 
 /** Summaries take at most this share of the prompt, so that recent messages keep most of it. */
 export const summaryShare=.25
@@ -112,9 +121,39 @@ function withPassages<Fact>(sources:ContextSources<Fact>,choice:Choice,space:num
   return choice
 }
 
-/** The plan with as much of the memory as fits, without costing the recent messages or the reply anything. */
-export function orchestrate<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,leading,search,build,space,eligible}:ContextOptions<Fact,Plan>):{plan:Plan;origin:MemoryOrigin}{
-  if(!sources.automaticMemory?.length)return {plan:build(),origin:noOrigin}
+/** The world takes little, and no more than the facts leave of their own share. */
+const worldShare=.03,worldTokens=600
+
+/** The plan with as much of the memory as fits, without costing the recent messages or the reply anything, and then what of the world it no longer says. */
+export function orchestrate<Fact,Plan>(sources:ContextSources<Fact>,options:ContextOptions<Fact,Plan>):{plan:Plan;origin:MemoryOrigin}{
+  const {memory,...chosen}=withMemory(sources,options)
+  return options.world&&options.removed?tellWorld(sources,options,{memory,...chosen}):chosen
+}
+function tellWorld<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,leading,build,space,eligible,world,removed}:ContextOptions<Fact,Plan>,
+  chosen:{plan:Plan;origin:MemoryOrigin;memory:AutomaticMemoryInput|undefined}){
+  const own={plan:chosen.plan,origin:chosen.origin},{input,cut}=space(chosen.plan)
+  // A request that cannot go out is not helped by more text.
+  if(!eligible(chosen.plan))return own
+  const facts=chosen.memory?.reason==='included'&&chosen.memory.facts?estimator.message(chosen.memory.facts):0
+  // Where messages are left out anyway, one more old one may give way. Otherwise only free space is used.
+  const room=Math.min(limit*worldShare,worldTokens,limit*factShare-facts,cut?Infinity:limit-input-detailMargin)
+  if(room<=0)return own
+  const cost=(texts:readonly string[])=>estimator.message(worldStateMessage(texts)),history=uncovered(sources,[...sources.history],chosen.memory)
+  let left=removed!(chosen.plan)
+  for(let tries=0;tries<3;tries++){
+    const gone=new Set(left),lines=[...world!({sent:new Set(history.flatMap(row=>gone.has(row.id)?[]:[row.id])),room,cost})]
+    while(lines.length&&(cost(lines.map(row=>row.text))>room||worldStateMessage(lines.map(row=>row.text)).content.length>requestMessageUnits))lines.pop()
+    if(!lines.length)return own
+    const plan=build({...chosen.memory??{reason:'off' as const},leading,world:worldStateMessage(lines.map(row=>row.text))}),now=removed!(plan)
+    if(!eligible(plan)||!cut&&now.length)return own
+    if(now.length===left.length)return {plan,origin:{...chosen.origin,world:lines.map(({source})=>({source}))}}
+    // What the message that gave way said has to be asked for too.
+    left=now
+  }
+  return own
+}
+function withMemory<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,leading,search,build,space,eligible}:ContextOptions<Fact,Plan>):{plan:Plan;origin:MemoryOrigin;memory:AutomaticMemoryInput|undefined}{
+  if(!sources.automaticMemory?.length)return {plan:build(),origin:noOrigin,memory:undefined}
   // The same prompt without any memory shows what the instructions take.
   const bare=space(build({reason:'off'}))
   const room=limit-(bare.input-bare.history)
@@ -128,11 +167,11 @@ export function orchestrate<Fact,Plan>(sources:ContextSources<Fact>,{limit,estim
   const passages=withPassages(sources,facts,Math.min(limit*passageShare,left),estimator,search)
   for(const detailed of new Set([passages,facts]))if(detailed!==summary){
     const richer=build(detailed.memory)
-    if(eligible(richer)&&(cut||!space(richer).cut))return {plan:richer,origin:detailed.origin}
+    if(eligible(richer)&&(cut||!space(richer).cut))return {plan:richer,...detailed}
   }
-  const own={plan:result,origin:summary.origin}
+  const own={plan:result,...summary}
   if(summary.memory.reason==='budget'||eligible(result))return own
   // Memory never costs the owner a reply that would go out without it.
-  const original=build({reason:'budget'})
-  return eligible(original)?{plan:original,origin:noOrigin}:own
+  const memory:AutomaticMemoryInput={reason:'budget'},original=build(memory)
+  return eligible(original)?{plan:original,origin:noOrigin,memory}:own
 }
