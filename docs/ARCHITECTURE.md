@@ -55,9 +55,9 @@ Measured on the desktop on 2026-12-26 with 20 synthetic chats, 6,000 messages an
 
 ## Drawing long chats
 
-The whole history reaches the page, but only a part of it is drawn (`apps/web/src/chat-span.ts`): the newest 40 messages at first, 8 more whenever the reader gets near an end, and at most 100, unless a message on the far side has the focus or text is selected. The reader's message stays where it is while a part is added or removed. Going to a message draws the part around it. Buttons at both ends do the same for the keyboard and screen readers, and lead back to the newest message. Code that looks for a message in the page must expect that it is not there.
+The whole history reaches the page, but only a part of it is drawn (`apps/web/src/chat-span.ts`): the newest 40 messages at first, 8 more whenever the reader gets near an end, and at most 100, unless a message on the far side has the focus or text is selected. The reader's message stays where it is while a part is added or removed. Going to a message draws the part around it. Buttons at both ends do the same for the keyboard and screen readers. While the newest message is not drawn, a button that stays in view leads back to it. Code that looks for a message in the page must expect that it is not there.
 
-Measured on the desktop on 2026-12-28 at phone size with the processor slowed four times, synthetic replies with seven trackers (`node --import tsx scripts/benchmark-chat.mts`). One run each. Not yet measured on a phone.
+Measured on the desktop on 2026-12-28 at phone size with the processor slowed four times, synthetic replies with seven trackers (`node --import tsx scripts/benchmark-chat.mts`). One run each.
 
 | | 200 messages | 1,000 messages | 5,000 messages |
 |---|---|---|---|
@@ -69,6 +69,18 @@ Measured on the desktop on 2026-12-28 at phone size with the processor slowed fo
 | Scrolling, slowest frame | 50 -> 233 ms | 67 -> 233 ms | not measured -> 317 ms |
 
 The slowest frame is worse: it is the moment when more messages are drawn.
+
+Measured on a Galaxy A56 on the same day, in the app itself, with imported synthetic chats and touch gestures. One run each, except opening the 200 messages after the change (three runs, 2.3 to 2.5 s).
+
+| | 200 messages | 1,000 messages | 5,000 messages |
+|---|---|---|---|
+| Open the app at the chat | 2.8 -> 2.4 s | 4.8 -> 2.5 s | 15.2 -> 2.7 s |
+| Elements in the page | 38,122 -> 7,881 | 189,322 -> 7,881 | 945,322 -> 7,881 |
+| A key in the message field, median | 43 -> 21 ms | 130 -> 22 ms | 588 -> 20 ms |
+| Scrolling, median frame | 8 -> 8 ms | 8 -> 8 ms | 17 -> 8 ms |
+| Scrolling, slowest frame | 75 -> 50 ms | 25 -> 42 ms | 117 -> 42 ms |
+
+Fast flings and slow drags through 63 loads, up and down, never turned back or stopped at one. The slowest frame there took 83 ms.
 
 ## Deployment, interfaces and failure boundaries
 

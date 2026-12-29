@@ -1603,8 +1603,7 @@ function App(){
           </div></article>}</>}
           {historyRows}
           {lastRow<count?<div className="chatEdge">
-            <button type="button" className="outline" onClick={()=>showMore('newer')}>{tr('Show newer messages','Mostrar mensagens mais novas')} · {(count-lastRow).toLocaleString(language)}</button>
-            <button type="button" className="outline" onClick={()=>showMore('latest')}>{tr('Go to the latest message','Ir para a última mensagem')}</button></div>:<>
+            <button type="button" className="outline" onClick={()=>showMore('newer')}>{tr('Show newer messages','Mostrar mensagens mais novas')} · {(count-lastRow).toLocaleString(language)}</button></div>:<>
           {view.candidate&&!run&&<section className="candidate">
             <div className="eyebrow">{view.candidate.partial?tr('Partial response','Resposta parcial'):tr('Proposed response','Resposta proposta')}{view.candidate.speaker&&' · '+view.candidate.speaker}</div>
             {view.candidate.omp?<OmpResponse text={view.candidate.text} contract={view.candidate.omp} prefs={prefs} t={tr}/>:
@@ -1620,6 +1619,8 @@ function App(){
           {!!run&&!drafting&&!continuing&&<article className="row" aria-busy="true"><span className="avatar">{voice?voice.avatar?<img className="avatarImage" src={assetUrl(voice.avatar)} alt=""/>:[...voice.name][0]:portrait}</span><div><h3>{voice?.name??speaker}</h3>
             {ompPreview?.text?<OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/>:
               <NarrativeText text={(voice?withoutName(preview,voice.name):preview)||(remote?labels[phase]:undefined)||t.working} streaming className="writing"/>}</div></article>}</>}
+          {/* In view all the time: the ends of the drawn part move on before the reader gets to them. */}
+          {lastRow<count&&<button type="button" className="outline toLatest" onClick={()=>showMore('latest')}>{tr('Go to the latest message','Ir para a última mensagem')}</button>}
         </div>
       </div>
       <footer className="inner">

@@ -103,6 +103,7 @@ test('the keyboard and the search reach messages that are not drawn, and there i
     await page.waitForTimeout(300)
     await expect(target).toBeInViewport()
     expect((await drawn(page)).length).toBeLessThanOrEqual(100)
+    await expect(page.getByRole('button',{name:'Go to the latest message'})).toBeInViewport({ratio:1})
     // Editing works on the message itself, wherever it is.
     await target.getByRole('button',{name:'Edit',exact:true}).click()
     await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue(/^Letter 10\./)
