@@ -117,6 +117,35 @@ test('a fresh host writes first-run preferences to the injected documents only',
   }finally{await host.close()}
 })
 
+test('a slow key save leaves the host answering, and later connection changes wait for it',async()=>{
+  const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
+  const vault=memoryVault(),store=vault.store.bind(vault)
+  let started!:()=>void,finish!:()=>void
+  const saving=new Promise<void>(done=>{started=done}),encrypted=new Promise<void>(done=>{finish=done})
+  vault.store=async(p,key)=>{started();await encrypted;await store(p,key)}
+  const host=await openLocal(new MemoryRepository(),undefined,false,dir,undefined,[],{documents:memoryDocuments(),vault,grants:memoryGrants()})
+  const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
+  const api=(path:string,body?:unknown)=>fetch(host.origin+'/api/'+path,{headers,...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})})
+  const profile={...defaults(randomUUID()),name:'Slow',base:'https://mock.example.invalid/v1',model:'mock'}
+  try{
+    headers.cookie=(await api('pair',{code:host.link.split('=')[1]})).headers.get('set-cookie')!.split(';')[0]!
+    headers['x-csrf']=(await (await api('session')).json()).csrf
+    expect((await api('connections',profile)).ok).toBe(true)
+    const target={profileId:profile.id,base:profile.base}
+    const saved=api('connections/credential',{...target,provisioned:false,operation:'save',key:'synthetic-key-0001'})
+    await saving
+    const moved=api('connections',{...profile,base:'https://other.example.invalid/v1'})
+    // Reading still works while the key is being encrypted, and the new destination has to wait.
+    expect((await (await api('connections')).json()).profiles[0]).toMatchObject({base:profile.base,provisioned:false})
+    finish()
+    expect((await (await saved).json()).profiles[0].provisioned).toBe(true)
+    expect(await (await moved).json()).toEqual({code:'delete-credential-first'})
+    // A refused change does not hold back the next one.
+    expect((await api('connections/credential',{...target,provisioned:true,operation:'delete'})).ok).toBe(true)
+    expect(vault.keys.size).toBe(0)
+  }finally{finish();await host.close()}
+})
+
 test('desktop documents stay inside the data folder and replace files atomically',()=>{
   const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
   const documents=new DesktopDocuments(dir)

@@ -11,7 +11,7 @@ const pathFor=(root:string,p:Connection)=>join(root,reference(p)+'.dpapi')
 /** Desktop vault: DPAPI ciphertext files in the data folder (owner-only plain files outside Windows). */
 export class DesktopVault implements CredentialVault{
   constructor(private root:string){}
-  async store(p:Connection,key:string){storeCredential(this.root,p,key)}
+  async store(p:Connection,key:string){await storeCredential(this.root,p,key)}
   async remove(p:Connection){deleteCredential(this.root,p)}
   async unlock(p:Connection){return unlock(this.root,p)}
   has(p:Connection){return existsSync(pathFor(this.root,p))}

@@ -7,7 +7,7 @@ import { defaults } from '@tavern/contracts'
 import { publicAddress } from '@tavern/provider-gateway'
 import { nodeTransport } from '@tavern/provider-gateway/node'
 import {approved,reference} from './src/profiles.ts'
-import { powershell,unlock } from './src/vault.ts'
+import { powershell,storeCredential,unlock } from './src/vault.ts'
 
 const profile={...defaults(randomUUID()),name:'Fixture',base:'https://api.example.invalid/v1',model:'manual'}
 test('strict profile rejects unsafe destinations and parameter overrides',()=>{
@@ -30,8 +30,21 @@ test('mixed public and non-public DNS answers fail closed',()=>{
     expect(()=>publicAddress(['8.8.8.8',ip])).toThrow()
   expect(publicAddress(['8.8.8.8'])).toBe('8.8.8.8')
 })
+test.skipIf(process.platform!=='win32')('the host keeps running while Windows encrypts and opens a key',async()=>{
+  const root=process.env.TAVERN_TEST_ROOT!,key='synthetic-'+randomUUID()
+  const other={...profile,id:randomUUID()}
+  let ticks=0
+  const timer=setInterval(()=>ticks++,5)
+  try{
+    await storeCredential(root,other,key)
+    expect(ticks).toBeGreaterThan(3)
+    ticks=0
+    expect(await unlock(root,other)===key).toBe(true)
+    expect(ticks).toBeGreaterThan(3)
+  }finally{clearInterval(timer)}
+})
 // This exercises Windows PowerShell and the actual CurrentUser DPAPI implementation.
-test.skipIf(process.platform!=='win32')('Windows DPAPI creation, replacement, binding and deletion with a synthetic secret',()=>{
+test.skipIf(process.platform!=='win32')('Windows DPAPI creation, replacement, binding and deletion with a synthetic secret',async()=>{
   const root=process.env.TAVERN_TEST_ROOT!, catalog=desktopProfiles(root)
   catalog.save(profile)
   catalog.select(profile.id)
@@ -48,13 +61,13 @@ test.skipIf(process.platform!=='win32')('Windows DPAPI creation, replacement, bi
   for (let i=0;i<2;i++) {
     const key='synthetic-'+randomUUID()
     provision('set',key)
-    expect(unlock(root,profile)===key).toBe(true)
+    expect(await unlock(root,profile)===key).toBe(true)
     expect(JSON.stringify(catalog.catalog()).includes(key)).toBe(false)
     expect(readFileSync(join(root,reference(profile)+'.dpapi')).includes(Buffer.from(key,'utf16le'))).toBe(false)
     expect(()=>catalog.save({...profile,base:'https://changed.example/v1'})).toThrow('delete-credential-first')
   }
   provision('delete','')
-  expect(()=>unlock(root,profile)).toThrow('credential-unavailable')
+  await expect(unlock(root,profile)).rejects.toThrow('credential-unavailable')
   expect(catalog.catalog().profiles[0]?.provisioned).toBe(false)
 })
 

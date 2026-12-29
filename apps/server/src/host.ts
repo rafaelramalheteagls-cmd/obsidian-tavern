@@ -228,9 +228,17 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       return {revoked:true}
     })
     routes.get('/connections',async()=>profiles.catalog())
-    routes.post('/connections',async req=>{live.clear();lastPlans.clear();memoryWriter?.close();translations?.close();access.revoke('profile-changed');return profiles.save(req.body)})
-    routes.post('/connections/select',async req=>{live.clear();lastPlans.clear();memoryWriter?.close();translations?.close();access.revoke('profile-changed');return profiles.select(id.parse(req.body))})
-    routes.post('/connections/credential',{bodyLimit:8*1024},async req=>{
+    // Encrypting a key takes time. Changes to connections wait for each other, so that a key is never
+    // saved for a destination that was changed, or after its deletion, while it was being encrypted.
+    let connectionChange:Promise<unknown>=Promise.resolve()
+    const inTurn=<T>(change:()=>T|Promise<T>)=>{
+      const turn=connectionChange.then(change)
+      connectionChange=turn.catch(()=>{})
+      return turn
+    }
+    routes.post('/connections',req=>inTurn(()=>{live.clear();lastPlans.clear();memoryWriter?.close();translations?.close();access.revoke('profile-changed');return profiles.save(req.body)}))
+    routes.post('/connections/select',req=>inTurn(()=>{live.clear();lastPlans.clear();memoryWriter?.close();translations?.close();access.revoke('profile-changed');return profiles.select(id.parse(req.body))}))
+    routes.post('/connections/credential',{bodyLimit:8*1024},req=>inTurn(async()=>{
       const change=credentialChange.parse(req.body)
       const catalog=profiles.catalog()
       const profile=catalog.profiles.find(item=>item.id===change.profileId)
@@ -243,7 +251,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       if(change.operation==='save')await vault!.store(profile,change.key)
       else await vault!.remove(profile)
       return profiles.catalog()
-    })
+    }))
     routes.post('/live/dismiss',async req=>{live.dismiss(req.session().owner,req.body);return {closed:true}})
     routes.post('/live/review',async req=>{
       await live.prime(regexSandbox,req.session().owner,req.body)

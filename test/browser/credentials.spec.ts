@@ -17,9 +17,13 @@ import {desktopProfiles} from '../../apps/server/src/desktop-platform.ts'
 test.beforeAll(()=>restrictNetwork())
 test.use({viewport:{width:1920,height:1080},deviceScaleFactor:1})
 
+// Windows starts PowerShell to encrypt or open a key. On a busy CI machine that alone can take longer than the
+// usual five seconds; the host allows it 30.
+const vaultWait={timeout:30000}
+
 test('manages a Windows key in the paired UI, keeps it across restart and probes only the loopback fixture',async({page,context})=>{
   test.skip(process.platform!=='win32','Requires Windows CurrentUser DPAPI.')
-  test.setTimeout(80000)
+  test.setTimeout(120000)
   page.setDefaultTimeout(9000)
   const root=mkdtempSync(join(tmpdir(),'tavern-ui-credentials-'))
   const profiles=desktopProfiles(root)
@@ -94,22 +98,22 @@ test('manages a Windows key in the paired UI, keeps it across restart and probes
     await expect(apiKey).toHaveAttribute('type','password')
     await shot('02-masked-entry')
     await confirm('Save connection','https://credentials.example.invalid/v1')
-    await expect(status).toContainText('Credential saved.')
+    await expect(status).toContainText('Credential saved.',vaultWait)
     await expect(apiKey).toHaveValue('')
     await expect(form()).toContainText('Encrypted record present')
     const saved=profiles.catalog().profiles.find(item=>item.name==='Synthetic key practice')!
-    expect(unlock(root,saved)===key).toBe(true)
+    expect(await unlock(root,saved)===key).toBe(true)
     expect(requests).toEqual([])
     // The saved key makes the model list load at once; the synthetic host never answers, and the save stays reported.
-    await expect(status).toContainText(/^Credential saved\. \S/)
+    await expect(status).toContainText(/^Credential saved\. \S/,vaultWait)
     await expect(button('Selected')).toBeDisabled()
     await shot('03-encrypted-credential')
     await expect(button('Connect')).toBeDisabled()
     await apiKey.fill(replacement)
     await confirm('Replace credential','Replace the credential')
-    await expect(status).toContainText('Credential replaced.')
+    await expect(status).toContainText('Credential replaced.',vaultWait)
     await expect(apiKey).toHaveValue('')
-    expect(unlock(root,saved)===replacement).toBe(true)
+    expect(await unlock(root,saved)===replacement).toBe(true)
     await shot('04-replacement')
 
     await host.close()
@@ -119,7 +123,7 @@ test('manages a Windows key in the paired UI, keeps it across restart and probes
     await button('API Connections').click()
     await expect(form()).toContainText('Encrypted record present')
     await expect(apiKey).toHaveValue('')
-    expect(unlock(root,saved)===replacement).toBe(true)
+    expect(await unlock(root,saved)===replacement).toBe(true)
     expect(await page.evaluate(keys=>[...keys].every(key=>![
       location.href,JSON.stringify(localStorage),JSON.stringify(sessionStorage),document.cookie
     ].some(value=>value.includes(key))),[key,replacement])).toBe(true)
