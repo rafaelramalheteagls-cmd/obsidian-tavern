@@ -1,4 +1,5 @@
-import {looseKey,nameKey,type RelationClaim,type WorldClaims} from './claims.ts'
+import type {RelationClaim,WorldClaims} from './claims.ts'
+import {looseKey,nameKey} from './names.ts'
 
 /** A person the app already knows by a card or a persona. One `ref` with two names is one person who was renamed. */
 export type KnownPerson={ref:string;kind:'character'|'persona';name:string}

@@ -1,4 +1,5 @@
-import {nameKey} from './claims.ts'
+import {nameKey} from './names.ts'
+import type {EndKind} from './observations.ts'
 
 /**
  * What the text of a reply proves of a change. Names alone prove nothing: a sentence has to tell that it happened.
@@ -8,7 +9,7 @@ import {nameKey} from './claims.ts'
 export type Evidence='told'|'denied'|'silent'
 export type Claimed=
   |{kind:'owner';item:string;to:string}
-  |{kind:'end';how:'dead'|'gone'|'done'|'failed';name:string}
+  |{kind:'end';how:EndKind;name:string}
   |{kind:'value';name:string;value:string}
 
 const list=(...rows:string[])=>new Set(rows.join(' ').split(' '))

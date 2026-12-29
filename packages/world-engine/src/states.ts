@@ -1,4 +1,5 @@
-import {nameKey,type StateClaim,type StateTracker} from './claims.ts'
+import type {StateClaim,StateTracker} from './claims.ts'
+import {nameKey} from './names.ts'
 import type {Sourced,WorldMessage} from './world.ts'
 
 /** What a reply said. `or`: the same reply also said this, so neither of them counts more. */

@@ -2,6 +2,8 @@
 
 **Status: approved by the owner on 2026-12-29.** Steps 1 to 3 are built: the rules are in [active.ts](../../packages/world-engine/src/active.ts) with [tests](../../packages/world-engine/active.test.ts), and [the engine](../../apps/server/src/world-engine.ts) follows the open chats. [What a prompt is told](../../packages/world-engine/src/telling.ts) is experimental and off, with a switch in each chat. No request was made to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
 
+Since P0 of the same day, the rules that belong to the trackers are outside the engine: see the [evidence boundary](../architecture/EVIDENCE_BOUNDARY.md).
+
 It replaces the order of steps 4 to 6 of the [Phase 5 plan](PHASE_5_WORLD_STATE.md). The audit, the invariants and the storage tests there still hold.
 
 ## What was wrong

@@ -1,8 +1,8 @@
 import {omittedIds,worldPlanLines,type CharacterRevision,type Repository,type Revision,type State} from '@tavern/core'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
 import type {WorldTelling} from '@tavern/prompt-engine'
-import {tellState,activeRules,copyWorld,nameKey,newWorld,proseOf,readWorld,stepWorld,undoWorld,type ActiveNames,type ActiveWorld,type KnownPerson} from '@tavern/world-engine'
-import {contractReader} from './omp-history.ts'
+import {tellState,activeRules,copyWorld,nameKey,newWorld,stepWorld,undoWorld,type ActiveNames,type ActiveWorld,type KnownPerson} from '@tavern/world-engine'
+import {trackerReader,type WorldReader} from './world-sources.ts'
 import type {Narrative} from './index.ts'
 
 type ChatView=ReturnType<Narrative['view']>
@@ -81,7 +81,7 @@ export class WorldEngine implements WorldSource{
   /** What was read and what failed, for the Inspector and the tests. */
   readonly work={replies:0,fromZero:0,failed:0}
   /** `watched`: the owner looks at the worlds of all chats in the Inspector. Otherwise only chats that ask for it are read. */
-  constructor(private repo:Repository,private watched:()=>boolean){}
+  constructor(private repo:Repository,private watched:()=>boolean,private reader:WorldReader=trackerReader){}
   private enabled({configuration}:ChatView){return configuration?.worldState===true||this.watched()}
   /** The chat was just read. Returns at once; only the newest reading of a branch is worked on. */
   follow(state:State,view:ChatView){
@@ -162,10 +162,11 @@ export class WorldEngine implements WorldSource{
       return message?[{message,place:index+1}]:[]
     })
     const start=this.closest({story,basis,branch},replies.map(row=>row.message.id))
-    const contractOf=contractReader(state,view,presets)
+    const observe=this.reader(state,view,presets)
     const read=(world:ActiveWorld,{message,place}:typeof replies[number])=>{
       this.work.replies++
-      stepWorld(world,{id:message.id,place,claims:readWorld(message.text,contractOf(message).omp),prose:proseOf(message.text),
+      const configuration=sourceAttempt(state,message)?.configuration
+      stepWorld(world,{...observe(message),id:message.id,place,...(configuration===undefined?{}:{configuration}),
         ...(message.kind==='edit'?{edited:true as const}:{}),...(cutShort(state,message)?{cut:true as const}:{})},names)
     }
     return {story,basis,names,replies,start,read,left:replies.length-(start?.common??0)}
