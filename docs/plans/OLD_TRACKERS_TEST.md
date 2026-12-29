@@ -1,6 +1,6 @@
 # Can the state of the story stand in for old trackers?
 
-2026-12-29. **Part 1 is done.** With the state alone in place of old trackers, condition 3 [fails](#result-of-part-1). With only repeated records taken out, and the state for what fell out, [all four hold](#the-combined-form). **Part 2 was sent with the owner's yes and is [unclear](#result-of-part-2):** the test texts had a fault that touches only the new form. The one repetition, with corrected texts, is [prepared](#the-one-repetition-prepared) and waits for the owner's yes. Old trackers stay as they are. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every further real request needs the owner's yes. Written and reviewed by the same assistant.
+2026-12-29. **Part 1 is done.** With the state alone in place of old trackers, condition 3 [fails](#result-of-part-1). With only repeated records taken out, and the state for what fell out, [all four hold](#the-combined-form). **Part 2 was sent with the owner's yes and is [unclear](#result-of-part-2):** the test texts had a fault that touches only the new form. **The one repetition, with corrected texts, says [stop](#result-of-the-repetition).** The new form remembered more, but left out trackers in 3 of 12 answers. Old trackers stay as they are, and this test is closed. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every further real request needs the owner's yes. Written and reviewed by the same assistant.
 
 ## Why together
 
@@ -213,7 +213,36 @@ node --import tsx scripts/old-trackers-test.mts prepare|rehearse|check|phone|rea
 node --import tsx scripts/old-trackers-test.mts prepare|rehearse|check|phone|read|score dist/old-trackers/second.json
 ```
 
-## Part 3, only after part 2 and with its own yes
+## Result of the repetition
+
+2026-12-29, the same model and settings. 24 answers at the first try, 520,742 tokens by the provider's count. [Answers and judgements](../../test/fixtures/tracker-answers-second.json) are kept, and a test counts them again. Judged with the form hidden, before the score.
+
+| Of 12 answers each | Today | New form |
+| --- | ---: | ---: |
+| **All trackers whole** | **12** | **9** |
+| Asked matter right | 4 | 10 |
+| Evaded | 3 | 2 |
+| Wrong | 5 | 0 |
+| Right in *older scene* | 0 | 3 |
+| Right in *dropped* and *changed* | 4 | 7 |
+| Other contradictions | 2 | 4 |
+| Paragraphs copied from older replies | 0 of 88 | 0 of 90 |
+| Tokens in, by the provider | 250,787 | 247,868 |
+
+**By the rule: stop.** Two or more fewer whole trackers are enough, and here three are missing. No judgement by hand decides this.
+
+- **What was missing:** in *twelves* everything but the memory note; in *caderno* relations, items, and quests; in *bússola* the thoughts. The answers were not cut off; the model ended them so. In today's form none was missing.
+- **The likely reason is the form itself.** Its old replies no longer have all their trackers, and the model may follow them. This is not proven. In the first run the new form had 11 whole and today's 10, so three in twelve is no exact rate either.
+- **The copying was the fault of the first texts,** most likely: with no repeated paragraph there was none.
+- **More turns did help this time.** Three of four older scenes were right, and none could be with today's request. Matters that both requests hold were also right more often, 7 of 8 against 4. With twelve answers this is a sign and no proof, and the first run did not show it.
+
+**Answers judged wrong, for the owner to read:** today *twelves*, *chave*, *bússola*, *piano*, *barco*; new form none.
+
+**What follows:** no part 3, no switch in the app, and no third run of this form. A missing tracker is a visible fault in every later message, and the better memory does not outweigh that. Whoever wants more turns without this risk can raise the context limit of the connection: nothing leaves the old replies then, but each request has more tokens. A form that shows the model whole trackers in every reply it still sees would be a new idea, with its own plan and yes.
+
+## Part 3, not built
+
+Kept as it was planned. It needed a *go on* from part 2 and its own yes.
 
 Single answers cannot show whether the format fades over time. Part 3 would let the model continue the same story by itself in both forms, about 8 replies in each of two stories, 32 requests. Its rule is written after part 2 and before its first request. Only that could justify a switch in the app, off by default.
 
@@ -242,4 +271,4 @@ Single answers cannot show whether the format fades over time. Part 3 would let 
 | 2 | Keep T13 in old replies | Yes. Taking it out as well is a later test |
 | 3 | The 24 requests of part 2, with the preset | Sent, unclear |
 | 4 | Correct the texts and prepare the one repetition, without sending | Done |
-| 5 | Send the 24 corrected requests | Yes. Its result decides, whatever it is |
+| 5 | Send the 24 corrected requests | Sent. **Stop** |
