@@ -1,5 +1,5 @@
 import type {OmpContract} from '../../packages/core/src/omp.ts'
-import {ompBlock} from './omp.ts'
+import {ompBlock,type FieldRows} from './omp.ts'
 
 /** The trackers that the bundled preset leaves on. */
 export const defaultTrackers:OmpContract={version:1,revision:'world-stories',mode:'fresh',trackers:['obs-T01','obs-T02','obs-T03','obs-T13'],
@@ -14,6 +14,10 @@ export function reply(scene:Scene,prose:string,pairs:readonly Pair[]=[],end?:Sce
       ['AffinityChange',a],['TrustChange',t],['Bond',bond??'Acquaintance'],['Dynamic','Polite'],['Reason','Unchanged']])):[ompBlock('obs_relation',[['State','None']])]),
     ompBlock('obs_memory',[['State','None']]),'</obs_nexus>'].join('\n'),...(end?[world('obs_world_end',end)]:[])].join('\n\n')
 }
+
+/** The same reply with more records in its footer, such as `['obs_npc',[['Name','Ana'],['Location','Inn']]]`. */
+export const withRecords=(text:string,...records:(readonly [string,FieldRows])[])=>
+  text.replace('</obs_nexus>',()=>[...records.map(([tag,fields])=>ompBlock(tag,fields)),'</obs_nexus>'].join('\n'))
 
 type Expected={location:string;present:string[];people:string[];similar:[string,string][];pair?:[string,string,number,number]}
 export type WorldStory={title:string;language:'en'|'pt-BR';character:string;persona:string;turns:{reply:string;expected:Expected}[]}
