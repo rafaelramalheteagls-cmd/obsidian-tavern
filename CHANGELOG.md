@@ -25,7 +25,7 @@ Long chats, and three experimental views that are off by default. No change of t
 **Known limits**
 - The browser's own Ctrl+F finds only the messages that are drawn. The app's search finds all of them. Home and End go to the end of the drawn part.
 - A short pause when more messages are drawn while scrolling.
-- Starting the app checks the whole library, so it takes longer as all chats together grow: on the owner's phone about 1.5 seconds with 2,000 messages and 9 seconds with 17,000. Changing chats after that takes less than a second. This is not new in this version.
+- Starting the app checks the whole library, and a very long chat makes this slow: about 9 seconds on the owner's phone when one chat has 10,000 messages, 3 seconds with 5,000 and 1.5 seconds with 1,000. Changing chats after that takes less than a second. This is not new in this version.
 - The views show what the trackers and the memory say, which can be wrong. Nothing in them can be corrected yet.
 - Exporting one chat leaves out its summaries and facts. A full backup has them.
 - The Windows installer is not signed, so SmartScreen can warn. The APK is signed with the development certificate of the earlier builds.
