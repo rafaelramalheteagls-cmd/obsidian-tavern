@@ -1,7 +1,7 @@
 import {ensure,matches,omittedIds,type CharacterRevision,type Guard,type Repository,type State} from '@tavern/core'
 import {worldShadowRequest,type KnowledgeView,type WorldShadowReport} from '@tavern/contracts'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
-import {projectKnowledge} from '@tavern/memory-engine'
+import {factTimeline,projectKnowledge} from '@tavern/memory-engine'
 import {compareWorlds,nameKey,projectWorld,readWorld,similarNames,type KnownPerson,type WorldMessage,type WorldState} from '@tavern/world-engine'
 import {contractReader} from './omp-history.ts'
 import type {Narrative} from './index.ts'
@@ -86,8 +86,8 @@ export class WorldShadow{
     if(!this.live(own.guard)||other&&!this.live(other.guard))return {status:'stale'}
     const {guard,length,replies,world}=own
     await pause()
-    const knowledge=this.knowledge(state,own)
-    return {status:'ready',guard,length,at:own.at,replies,world,knowledge,elapsedMs:performance.now()-started,
+    const knowledge=this.knowledge(state,own),timeline=factTimeline(state,own.story,own.view.history,{hidden:own.hidden,end:own.at})
+    return {status:'ready',guard,length,at:own.at,replies,world,knowledge,timeline,elapsedMs:performance.now()-started,
       branches:Object.values(state.branches).filter(row=>row.story===own.story).map(row=>({id:row.branch,name:row.label??row.name})),
       ...(other?{against:{branch:other.guard.branch,at:other.at,length:other.length},changes:compareWorlds(other.world,world)}:{})}
   }

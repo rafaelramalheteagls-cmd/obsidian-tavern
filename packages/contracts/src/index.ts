@@ -339,6 +339,13 @@ export type KnowledgeView={
     maybe:{fact:string;place:number;text?:string}[]
     /** Other names that may be the same person. */
     similar:string[]}[]}
+/** What happened to the facts that changed or are over, the latest first. `text` is the last one, also of a fact that is over. */
+export type FactTimelineView={id:string;kind:MemoryFactView['kind'];title:string;text:string;over:boolean
+  events:({place:number;owner?:true}&(
+    |{kind:'new'|'changed';title:string;text:string}
+    |{kind:'known';people:string[]|'everybody'}
+    /** It was over somewhere from message `from` to `place`. */
+    |{kind:'ended';from:number}))[]}[]
 export type WorldShadowReport={status:'disabled'|'stale'}|{
   status:'ready';guard:{branch:string;head:string;epoch:number};length:number;at:number;elapsedMs:number;branches:{id:string;name:string}[]
   /** Replies by what could be read from them. */
@@ -352,6 +359,7 @@ export type WorldShadowReport={status:'disabled'|'stale'}|{
     limited?:true
   }
   knowledge:KnowledgeView
+  timeline:FactTimelineView
   against?:{branch:string;at:number;length:number};changes?:WorldChangeView[]
 }
 
