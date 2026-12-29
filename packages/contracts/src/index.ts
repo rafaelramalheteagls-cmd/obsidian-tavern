@@ -327,23 +327,23 @@ export type WorldChangeView=
   | {kind:'date'|'time'|'location';before?:string;after?:string}
   | {kind:'arrived'|'left'|'met'|'unmet';person:string}
   | {kind:'relation';from:string;to:string;before?:WorldRelationValue;after?:WorldRelationValue}
-/** Who is recorded as knowing each fact of the automatic memory. `place` counts messages from 1. */
+/** Who is recorded as knowing each fact of the automatic memory. `place` counts messages from 1; with `from` the memory did not say which one it was, from there to `place`. */
 export type KnowledgeView={
   /** Whether this chat has automatic memory on, which is where facts come from. */
   memory:boolean
-  facts:{id:string;kind:MemoryFactView['kind'];title:string;text:string;source:string;place:number;owner:boolean;unsure:boolean
+  facts:{id:string;kind:MemoryFactView['kind'];title:string;text:string;source:string;place:number;from?:number;owner:boolean;unsure:boolean
     /** `everybody` also covers older records that did not say who knows it. */
     known:'everybody'|'names'|'unstated'}[]
-  people:{name:string;knows:{fact:string;place:number;owner?:true}[]
+  people:{name:string;knows:{fact:string;place:number;from?:number;owner?:true}[]
     /** Named by an earlier version of the fact only. `text` is that version, when it differs. */
-    before:{fact:string;place:number;text?:string}[]
+    before:{fact:string;place:number;from?:number;text?:string}[]
     /** Listed in the scene where the fact was written, and not recorded as knowing it. `text` as above. */
     maybe:{fact:string;place:number;text?:string}[]
     /** Other names that may be the same person. */
     similar:string[]}[]}
 /** What happened to the facts that changed or are over, the latest first. `text` is the last one, also of a fact that is over. */
 export type FactTimelineView={id:string;kind:MemoryFactView['kind'];title:string;text:string;over:boolean
-  events:({place:number;owner?:true}&(
+  events:({place:number;from?:number;owner?:true}&(
     |{kind:'new'|'changed';title:string;text:string}
     |{kind:'known';people:string[]|'everybody'}
     /** It was over somewhere from message `from` to `place`. They are the same when the memory named the message. */
@@ -384,8 +384,8 @@ export type WorldShadowReport={status:'disabled'|'stale'}|{
   against?:{branch:string;at:number;length:number};changes?:WorldChangeView[]
 }
 
-/** Where a fact reaches a request. `exact`: the fact itself, or the whole message it was noted in. `probable`: something made from that message, a part of it, or an older version. */
-export type FactExposureView={by:'facts'|'message'|'summary'|'passage';certainty:'exact'|'probable';place:number;noted?:true;earlier?:string;at?:number}
+/** Where a fact reaches a request. `exact`: the fact itself, or the whole message it was noted in. `probable`: something made from that message, a part of it, an older version, or one of several messages that may be it: those from `from` to `place`. */
+export type FactExposureView={by:'facts'|'message'|'summary'|'passage';certainty:'exact'|'probable';place:number;from?:number;noted?:true;earlier?:string;at?:number}
 export type ExposureComponent={
   kind:'history'|'trackers'|'opening'|'summaries'|'facts'|'passages'|'world'|'manual-memory'|'lorebook'|'character'|'persona'|'preset'|'app'|'note'|'guidance'|'other'
   items:number;tokens:number
@@ -402,7 +402,7 @@ export type ContextExposureReport={status:'disabled'|'stale'|'blocked'}|{
   speaker?:string
   knowledge:KnowledgeView
   sent:Record<string,FactExposureView[]>
-  conflicts:{fact:string;summary:number;reason:'changed'|'owner'|'ended';text:string;place:number;later:boolean}[]
+  conflicts:{fact:string;summary:number;reason:'changed'|'owner'|'ended';text:string;place:number;from?:number;later:boolean}[]
   components:ExposureComponent[]
   budget:{input:number;limit:number;contextLimit:number;output:number;margin:number;reasoning:number;overhead:number}
 }
@@ -584,9 +584,9 @@ const factLine=(most:number)=>z.string().trim().min(1).max(most).regex(/^[^\p{Cc
 export const memoryFactSave=z.strictObject({branch:id,fact:id,seen:id,choice:z.union([z.enum(['release','end','restore','pin','unpin']),
   z.strictObject({title:factLine(memoryFactTitleLimit),text:factLine(memoryFactLimit),knows:z.union([z.literal('*'),z.array(factLine(80)).min(1).max(memoryFactNames)])})])})
 export type MemoryFactChoice=z.infer<typeof memoryFactSave>['choice']
-/** `knows` is `*` for everybody and `['?']` when nobody said who knows it. `message` counts messages from 1, and `source` is that message. */
+/** `knows` is `*` for everybody and `['?']` when nobody said who knows it. `message` counts messages from 1, and `source` is that message. With `from` the memory did not say which one it was: one from there to `message`. */
 export type MemoryFactView={id:string;seen:string;kind:'object'|'promise'|'threat'|'secret'|'person'|'bond';title:string;text:string;knows:'*'|string[]
-  source:string;message:number;unsure:boolean;owner:boolean;pinned:boolean;ended:boolean
+  source:string;message:number;from?:number;unsure:boolean;owner:boolean;pinned:boolean;ended:boolean
   /** What the AI wrote after the owner's text. `ended`: that the matter is over. */
   proposal:{text:string;knows:'*'|string[]}|'ended'|null}
 /** Reads summarized messages that have no facts yet; `requests` is the most that the owner agreed to on screen. */

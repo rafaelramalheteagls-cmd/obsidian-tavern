@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useId,useRef,useState} from 'react'
 import {memoryFactLimit,memoryFactNames,memoryFactTitleLimit,type MemoryFactChoice,type MemoryFactSearch,type MemoryFactView} from '@tavern/contracts'
 import {api} from './api.ts'
+import {notedIn} from './noted.ts'
 import type {Translator} from './workspace.tsx'
 
 type Draft={id:string;title:string;text:string;knows:string}
@@ -105,7 +106,8 @@ export default function MemoryFacts({branch,enabled,blocked,version,t,setChanged
         </div>
       </div>:<>
         <p className="memoryText">{row.text}</p>
-        <p className="memoryFactSource">{known(row.knows)} · <button type="button" className="link" onClick={()=>openMessage(row.source)}>{t('Message','Mensagem')} {row.message}</button></p>
+        <p className="memoryFactSource">{known(row.knows)} · {row.from===undefined?<button type="button" className="link" onClick={()=>openMessage(row.source)}>{t('Message','Mensagem')} {row.message}</button>:
+          notedIn({place:row.message,from:row.from},t)}</p>
         {row.unsure&&<div className="notice"><p>{t('This has a name or number that is not in the messages it came from. Is it right? The AI does not get it until you confirm or edit it.','Aqui há um nome ou número que não está nas mensagens de origem. Está certo? A IA só o recebe depois que você confirmar ou editar.')}</p>
           <button type="button" className="outline" disabled={locked||!!draft} onClick={()=>void choose(row,own(row),saved)}>{t('It is right','Está certo')}</button></div>}
         {proposal&&<div className="notice"><p>{proposal==='ended'?t('The AI thinks this is over.','A IA acha que isto já acabou.'):t('The AI suggests: ','A IA sugere: ')+proposal.text+' ('+known(proposal.knows)+')'}</p>

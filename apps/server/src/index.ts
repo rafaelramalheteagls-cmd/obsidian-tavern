@@ -276,8 +276,8 @@ export class Narrative {
   /** The facts of this branch and what the owner decided about them, also while memory is off. */
   facts(branch:string):MemoryFactView[]{
     const state=this.story(branch),{sent:history,story}=this.view(branch,state),places=new Map(history.map((row,index)=>[row.id,index+1]))
-    return factRows(state,story,history,new Set(omittedIds(history))).map(({fact:{id,kind,title,text,knows,source,unsure},seen,owner,pinned,ended,proposal})=>({
-      id,seen,kind,title,text,knows,source,message:places.get(source)!,unsure:!!unsure,owner,pinned,ended,
+    return factRows(state,story,history,new Set(omittedIds(history))).map(({fact:{id,kind,title,text,knows,source,among,unsure},seen,owner,pinned,ended,proposal})=>({
+      id,seen,kind,title,text,knows,source,message:places.get(source)!,...(among?{from:places.get(among[0]!)!}:{}),unsure:!!unsure,owner,pinned,ended,
       proposal:!proposal?null:proposal==='ended'?proposal:{text:proposal.text,knows:proposal.knows}}))
   }
   /** Saves the owner's decision about a fact. */

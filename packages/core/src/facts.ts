@@ -14,6 +14,11 @@ export type StoryFact={
    */
   knows:'*'|string[]
   source:string
+  /**
+   * Nobody said which message it comes from: it is one of these, oldest first, and `source` is the last of them. Never
+   * stored like this, because installed apps refuse a field they do not know: memory-engine writes and reads it as copies of the line.
+   */
+  among?:readonly string[]
   /** It has a name or number that its source does not have. */
   unsure?:true
 }

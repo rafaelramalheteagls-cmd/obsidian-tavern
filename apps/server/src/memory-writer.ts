@@ -1,6 +1,6 @@
 import {ensure,fallback,omittedIds,type Line,summaryTextLimit,type RangeSummary,type Revision,type State,type StoryFact,type TokenEstimator} from '@tavern/core'
 import type {AutomaticMemoryStatus,MemoryFactSearch,MemorySummaryView} from '@tavern/contracts'
-import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,coveringSummaries,factsAt,factsRequest,factEnds,factSteps,hiddenSources,originalParts,joinLater,sameFacts,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,coveringSummaries,factsAt,factsRequest,factChanges,factEnds,factSteps,hiddenSources,originalParts,joinLater,sameFacts,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
@@ -32,7 +32,9 @@ const onlyReasoned=(error:unknown)=>error instanceof Error&&error.message==='rea
 /** How small a passage may get, as a share of the usual one, for a model that spends its whole answer on reasoning. */
 const smallestShare=1/8
 
-type Job={sources:string[];messages:ReturnType<typeof summaryRequest>;from?:number
+type Job={sources:string[]
+  /** Those of them the AI gets to read: the owner hid the others. */
+  read?:string[];messages:ReturnType<typeof summaryRequest>;from?:number
   /** The facts sent, all visible facts before ranking, the text they may come from, and the facts only hidden messages have. */
   facts?:{known:StoryFact[];all:StoryFact[];source:string;hidden:StoryFact[]}
   /** For a chapter: the summaries it joins and what they cost. */
@@ -60,6 +62,7 @@ type Connected=ReturnType<typeof auxiliaryConnection>
 const leftOut='[…]'
 /** Messages whose facts nobody reads: under a summary that is off, or left out by the owner. */
 const withheld=(summaries:readonly RangeSummary[],history:readonly Line[])=>new Set([...hiddenSources(summaries),...omittedIds(history)])
+const readable=(rows:readonly Line[])=>rows.flatMap(row=>row.omitted?[]:[row.id])
 const jobKey=({sources,parts}:Job)=>[sources[0],sources.length,...parts??[]].join()
 /** The most one request may take, with its reply. */
 const requestSpace=({space,profile}:Connected)=>Math.min(space,(profile.inputCeiling??Infinity)+minimumOutput)
@@ -251,12 +254,13 @@ export class MemoryWriter{
     const before=factsAt(state,story,path),shown=factsAt(state,story,path,hidden)
     const sources=history.slice(from,to).map(row=>row.id)
     if(record){
-      const facts=replayed(before,record.changes),summary=summaryOf(state,story,record.sources)
-      const visible=replayed(shown,record.changes)
+      const changes=factChanges(record),facts=replayed(before,changes),summary=summaryOf(state,story,record.sources)
+      const visible=replayed(shown,changes)
       let reviewed=visible
       if(summary&&visible.length>1){
         search.left--
-        reviewed=await this.reviewed(branch,search.owner,connection,sources.at(-1)!,summary.text,shown,visible,signal).catch(error=>{
+        // Its summary may tell messages that were hidden only later.
+        reviewed=await this.reviewed(branch,search.owner,connection,sources,summary.text,shown,visible,signal).catch(error=>{
           // The list stays as it was, as after a new summary.
           if(!signal.aborted&&error instanceof Error&&unusable.has(error.message))return visible
           throw error
@@ -271,7 +275,7 @@ export class MemoryWriter{
     const parts=(row:RangeSummary):RangeSummary[]=>{const inside=chapterParts(state,row);return inside.length?inside.flatMap(parts):[row]}
     let at=0
     const earlier=summaries.flatMap(row=>row.use==='never'?[row]:parts(row)).filter(row=>(at+=row.sources.length)<=from)
-    const job:Job={sources,...this.request(connection,this.lines(state,history).slice(from,to),this.earlier(earlier,connection),before,shown)}
+    const job:Job={sources,read:readable(history.slice(from,to)),...this.request(connection,this.lines(state,history).slice(from,to),this.earlier(earlier,connection),before,shown)}
     ensure(job.facts,'unavailable')
     search.left--
     const read=await this.askFacts(search.owner,connection,job,job.facts,signal)
@@ -421,7 +425,7 @@ export class MemoryWriter{
     const ranges=this.ranges(connection,history,lines,costs,covered,room*keptShare/scale)
     const next=ranges[0]
     return {connection,ranges,waiting,enabled:configuration?.automaticMemory===true,
-      next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),
+      next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),read:readable(history.slice(next.from,next.to)),
         ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),
           factsAt(state,story,history.slice(0,next.from)),factsAt(state,story,history.slice(0,next.from),withheld(summaries,history)))}}
   }
@@ -490,25 +494,25 @@ export class MemoryWriter{
   }
   private async askFacts(owner:string,connection:Connected,job:Job,facts:NonNullable<Job['facts']>,signal:AbortSignal){
     const {text,finish}=await this.reply(owner,connection,job.messages,signal,factsOutput),cut=finish==='length'
-    const read=finish==='stop'||cut?readFactsReply(text,{...facts,sources:job.sources,cut,id:randomUUID}):undefined
+    const read=finish==='stop'||cut?readFactsReply(text,{...facts,sources:job.sources,read:job.read??job.sources,cut,id:randomUUID}):undefined
     // A list that ends early does no harm: what it does not mention stays as it was. A summary that ends early does.
     ensure(read&&read.summary.length<=summaryTextLimit&&(read.facts||!cut),'unusable-summary')
     // Written without the hidden facts, a new one may be about the same matter. Showing them again must not list it twice.
     return read.facts?{...read,facts:sameFacts(facts.all,read.facts,facts.hidden)}:read
   }
-  private async reviewed(branch:string,owner:string,connection:Connected,last:string,summary:string,before:readonly StoryFact[],facts:StoryFact[],signal:AbortSignal){
+  private async reviewed(branch:string,owner:string,connection:Connected,read:readonly string[],summary:string,before:readonly StoryFact[],facts:StoryFact[],signal:AbortSignal){
     const {sent:history}=this.app.view(branch),places=new Map(history.map((row,index)=>[row.id,index+1])),position=(source:string)=>places.get(source)??0
     const known=selectFacts(facts,summary,rows=>connection.counter.output(rows)<=requestSpace(connection)/3,20_000)
     const {text,finish}=await this.reply(owner,connection,reviewRequest(known,summary,position,connection.systemRole),signal)
     ensure(finish==='stop','unusable-review')
-    return readReview(text,{known,all:facts,before,summary,last,position})
+    return readReview(text,{known,all:facts,before,summary,read,position})
   }
   /** Looks for facts that the new summary proves wrong. Without a usable answer the list stays as it is. */
   private async review(branch:string,owner:string,connection:Connected,saved:string,job:Job,summary:string,facts:StoryFact[],ended:ReadonlyMap<string,string>|undefined,signal:AbortSignal){
     if(facts.length<2)return
     let status='saved'
     try{
-      const reviewed=await this.reviewed(branch,owner,connection,job.sources.at(-1)!,summary,job.facts!.all,facts,signal),changes=changedFacts(job.facts!.all,reviewed,ended)
+      const reviewed=await this.reviewed(branch,owner,connection,job.read?.length?job.read:job.sources,summary,job.facts!.all,facts,signal),changes=changedFacts(job.facts!.all,reviewed,ended)
       if(changedFacts(facts,reviewed).length)status=this.app.correctFacts(branch,saved,{id:randomUUID(),changes})
     }catch(error){
       signal.throwIfAborted()
