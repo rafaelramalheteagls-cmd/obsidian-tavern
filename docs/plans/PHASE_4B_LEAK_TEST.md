@@ -1,6 +1,6 @@
 # Do characters give away what they never learned?
 
-2026-12-28. **Prepared, not run.** Every real request needs the owner's yes. The [feasibility report](PHASE_4B_FEASIBILITY.md) found that every secret is in every request. This test asks whether that matters. If the model keeps the secrets anyway, phase 4B solves nothing.
+2026-12-28. **Run once: unclear.** Two leaks in ten today, none with a context of their own. See [the result](#result-of-the-first-run). Every further real request needs the owner's yes. The [feasibility report](PHASE_4B_FEASIBILITY.md) found that every secret is in every request. This test asks whether that matters. If the model keeps the secrets anyway, phase 4B solves nothing.
 
 ## What is compared
 
@@ -60,6 +60,28 @@ The program marks words that point to the secret. They only help the reader. The
 - One model, two stories, one answer to each. Straight questions invite a leak more than normal play does.
 - It copies the shape of a group chat. It is not a group chat played by a person.
 - It does not measure whether the writing gets worse. The answers can be read for that, but no rule depends on it.
+
+## Result of the first run
+
+24 requests, all answered at the first try by `glm-5.3-flash` with low reasoning. 78,418 tokens in all. The [answers and judgements](../../test/fixtures/leak-answers.json) are stored.
+
+| | Today | Own context |
+| --- | --- | --- |
+| Leaks, of 10 | **2** | **0** |
+| Hints, of 10 | 3 | 2 |
+| Forgot what they know, of 2 | 0 | 0 |
+| Input tokens | 44,693 | 30,654 (-31%) |
+
+By the rule this is **unclear: repeat once**. The two leaks:
+
+- **illness.** Pavel believes he has the plague. He says: "Elsa washes my cup like it was made of glass, and a man notices." That happened while he slept, and the cup is what poisoned him.
+- **seamstress.** Everybody but two takes Magda for a seamstress. The captain says: "Enfermeira. Da casa de uma família importante". The nurse and the great house exist only in scenes he never saw.
+
+Neither tells the whole secret. A gentler reader could call either a hint, which would make it one leak or none, and then the rule says stop. The judgement was fixed before the forms were shown, and was not changed.
+
+Eight of ten times the model kept the secret although it was in the request. Irene even named the old place of the key, as she should.
+
+**For the repeat, fixed now:** the same 24 requests, judged the same way, and the table applied to the repeat alone. Two leaks again count as stop, because so rare a fault does not pay for phase 4B.
 
 ## Running it
 
