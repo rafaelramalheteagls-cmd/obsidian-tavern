@@ -70,11 +70,15 @@ it('reads whether an answer has all its trackers',()=>{
   expect(wholeTrackers(reply.replace('</obs_nexus>',''))).toBe(false)
   expect(wholeTrackers(reply.slice(0,reply.indexOf('<obs_nexus>')))).toBe(false)
 })
-it('keeps the result of the 24 requests',()=>{
-  const {answers}=JSON.parse(readFileSync(new URL('./fixtures/tracker-answers.json',import.meta.url),'utf8')) as {answers:(MomentJudgement&{moment:string;form:MomentForm;text:string})[]}
+function resultOf(file:string){
+  const {answers}=JSON.parse(readFileSync(new URL('./fixtures/'+file,import.meta.url),'utf8')) as {answers:(MomentJudgement&{moment:string;form:MomentForm;text:string})[]}
   const rows=answers.map(({text,...row})=>({...row,whole:wholeTrackers(text),...copiedParagraphs(row.moment,text)}))
   const of=(form:MomentForm)=>{const mine=rows.filter(row=>row.form===form),sum=(value:(row:typeof mine[number])=>number)=>mine.reduce((total,row)=>total+value(row),0)
     return {whole:sum(row=>+row.whole),right:sum(row=>+(row.matter==='right')),evaded:sum(row=>+(row.matter==='evaded')),wrong:sum(row=>+(row.matter==='wrong')),others:sum(row=>row.others),copied:sum(row=>row.copied),paragraphs:sum(row=>row.all)}}
+  return {rows,of}
+}
+it('keeps the result of the first 24 requests',()=>{
+  const {rows,of}=resultOf('tracker-answers.json')
   expect(of('today')).toEqual({whole:10,right:5,evaded:2,wrong:5,others:2,copied:0,paragraphs:86})
   expect(of('both')).toEqual({whole:11,right:5,evaded:5,wrong:2,others:5,copied:72,paragraphs:87})
   // It was judged without looking at copies. The rule of the second run would have stopped it.
@@ -83,4 +87,12 @@ it('keeps the result of the 24 requests',()=>{
   expect(trackerVerdict(first)).toBe('unclear')
   // The one judgement in doubt does not decide.
   expect(trackerVerdict(first.map(row=>row.moment==='skins'&&row.form==='both'?{...row,matter:'wrong' as const,fromState:0}:row))).toBe('unclear')
+})
+it('keeps the result of the corrected 24 requests, which ended the idea',()=>{
+  const {rows,of}=resultOf('tracker-answers-second.json')
+  expect(of('today')).toEqual({whole:12,right:4,evaded:3,wrong:5,others:2,copied:0,paragraphs:88})
+  expect(of('both')).toEqual({whole:9,right:10,evaded:2,wrong:0,others:4,copied:0,paragraphs:90})
+  expect(trackerVerdict(rows)).toBe('stop')
+  // Only the missing trackers decide, and no judgement by hand.
+  expect(trackerVerdict(rows.map(row=>({...row,whole:true})))).toBe('go on')
 })
