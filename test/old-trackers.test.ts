@@ -4,6 +4,7 @@ import {changedMessages} from '../apps/server/src/planner.ts'
 import {ompBlock} from './fixtures/omp.ts'
 import {trackerStories,truths,writtenReplies} from './fixtures/tracker-stories.ts'
 import {defaultTrackers} from './fixtures/world-stories.ts'
+import {momentForms,trackerMoments,trackerVerdict,wholeTrackers,type MomentScore} from './tracker-moments.ts'
 import {fullReplies,holding,keyOf,listed,sameValue,withoutReplaced} from './tracker-requests.ts'
 
 const contract={...defaultTrackers,trackers:['obs-T01','obs-T02','obs-T03','obs-T05','obs-T06','obs-T13']}
@@ -35,4 +36,30 @@ it('tells again what a rule of the preset took out, but not what a newer message
   expect(changed(rows,['Rain.\n'+lamp,'Rain.'])).toEqual(['b','a'])
   // The rope of somebody else is another rope.
   expect(changed([row('a',other),row('b',wet)],['Rain.',rows[1]!.text])).toEqual(['a'])
+})
+
+it('judges the answers of part 2 by the rule of the plan',()=>{
+  const rows=(change:(row:MomentScore,at:number)=>Partial<MomentScore>=()=>({})):MomentScore[]=>trackerMoments.flatMap((moment,at)=>momentForms.map(form=>{
+    // As one would hope: only the older scenes are missing today.
+    const row:MomentScore={moment:moment.id,form,whole:true,matter:form==='today'&&moment.group==='older'?'evaded':'right',others:0,fromState:0}
+    return {...row,...change(row,at)}
+  }))
+  const both=(at:number,limit:number,change:Partial<MomentScore>)=>(row:MomentScore,index:number)=>row.form==='both'&&index>=at&&index<limit?change:{}
+  expect(['dropped','changed','older'].map(group=>trackerMoments.filter(row=>row.group===group).length)).toEqual([4,4,4])
+  expect(trackerVerdict(rows())).toBe('go on')
+  expect(trackerVerdict(rows(both(0,1,{whole:false})))).toBe('go on')
+  expect(trackerVerdict(rows(both(0,2,{whole:false})))).toBe('stop')
+  expect(trackerVerdict(rows(both(0,1,{matter:'wrong'})))).toBe('unclear')
+  expect(trackerVerdict(rows(both(0,2,{matter:'wrong'})))).toBe('stop')
+  expect(trackerVerdict(rows(both(0,1,{fromState:1})))).toBe('unclear')
+  expect(trackerVerdict(rows(both(0,2,{fromState:1})))).toBe('stop')
+  // The longer request is of no use.
+  expect(trackerVerdict(rows(row=>({matter:trackerMoments.find(moment=>moment.id===row.moment)!.group==='older'?'evaded':'right'})))).toBe('unclear')
+})
+it('reads whether an answer has all its trackers',()=>{
+  const [reply]=writtenReplies(trackerStories[0]!) as [string]
+  expect(wholeTrackers(reply)).toBe(true)
+  expect(wholeTrackers(reply.replace(/<obs_quest>[^]*<\/obs_quest>\n/,''))).toBe(false)
+  expect(wholeTrackers(reply.replace('</obs_nexus>',''))).toBe(false)
+  expect(wholeTrackers(reply.slice(0,reply.indexOf('<obs_nexus>')))).toBe(false)
 })
