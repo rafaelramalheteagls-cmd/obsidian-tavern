@@ -47,10 +47,9 @@ for(const phone of [false,true])test.describe(phone?'phone':'computer',()=>{
           Object.defineProperty(document,'hidden',{get:()=>probe.elsewhere})
         }else{
           document.hasFocus=()=>!probe.elsewhere
-          // The first note tells which sound it is.
+          // The first note tells which sound it is. Not by time: one sound may follow another within a tenth of a second.
           const start=OscillatorNode.prototype.start
-          let last=0
-          OscillatorNode.prototype.start=function(at){((window as unknown as {starts:string[]}).starts??=[]).push(this.frequency.value+' +'+(Date.now()-last));if(Date.now()-last>150)probe.alerts.push(String(this.frequency.value));last=Date.now();start.call(this,at)}
+          OscillatorNode.prototype.start=function(at){if([587,440].includes(this.frequency.value))probe.alerts.push(String(this.frequency.value));start.call(this,at)}
         }
       },[language,single,phone] as const)
       await page.goto(host.link)
@@ -79,14 +78,10 @@ for(const phone of [false,true])test.describe(phone?'phone':'computer',()=>{
       await expect(input).toBeEnabled()
 
       // The app holds the texts while a reply is on its way, in case Android pauses the page.
-      let armed='',asked=0
-      await page.route('**/api/generate',async route=>{asked++;armed=await page.evaluate(()=>(window as unknown as Probe).armed);await route.abort()})
+      let armed=''
+      await page.route('**/api/generate',async route=>{armed=await page.evaluate(()=>(window as unknown as Probe).armed);await route.abort()})
       await elsewhere(true);await say()
-      await expect.poll(alerts).toEqual([failed]).catch(async error=>{
-        throw Error(JSON.stringify({asked,replies:replies(),errors,...await page.evaluate(()=>({alerts:(window as unknown as Probe).alerts,starts:(window as unknown as {starts:string[]}).starts,
-          box:document.querySelector<HTMLTextAreaElement>('.composer textarea')?.value,send:document.querySelector<HTMLButtonElement>('.composer button.send, .composer button[type=submit]')?.disabled,
-          focus:document.activeElement?.tagName,busy:document.querySelectorAll('[aria-busy=true]').length,foot:document.querySelector('footer')?.innerText}))}),{cause:error})
-      })
+      await expect.poll(alerts).toEqual([failed])
       await page.unroute('**/api/generate')
       if(phone){
         expect(armed).toBe('Resposta pronta / A resposta falhou')
