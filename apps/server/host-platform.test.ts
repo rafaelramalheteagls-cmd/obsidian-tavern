@@ -6,6 +6,7 @@ import {defaults,type Connection} from '@tavern/contracts'
 import {MemoryRepository} from '@tavern/database'
 import {OwnerAccess} from './src/access.ts'
 import {Profiles} from './src/profiles.ts'
+import {production} from './src/production.ts'
 import {DesktopDocuments} from './src/desktop-documents.ts'
 import {openLocal} from './src/http.ts'
 import type {CredentialVault,DocumentStore,GrantStore} from './src/platform.ts'
@@ -144,6 +145,29 @@ test('a slow key save leaves the host answering, and later connection changes wa
     expect((await api('connections/credential',{...target,provisioned:true,operation:'delete'})).ok).toBe(true)
     expect(vault.keys.size).toBe(0)
   }finally{finish();await host.close()}
+})
+
+test.each(['nothing','another connection','a deleted key','a replaced key'])('a request whose key opens slowly, with %s meanwhile',async change=>{
+  const vault=memoryVault(),unlock=vault.unlock.bind(vault),sent:string[]=[]
+  let started!:()=>void,finish!:()=>void
+  const opening=new Promise<void>(done=>{started=done}),opened=new Promise<void>(done=>{finish=done})
+  vault.unlock=async p=>{const key=await unlock(p);started();await opened;return key}
+  const profiles=new Profiles({documents:memoryDocuments(),vault,transport:{async request({url}){
+    sent.push(url.host)
+    return new Response('data: {"choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}})
+  }}})
+  const profile={...defaults(randomUUID()),name:'Slow',base:'https://mock.example.invalid/v1',model:'mock',auth:'required' as const,streaming:true}
+  profiles.save(profile);profiles.select(profile.id);await vault.store(profile,'synthetic-key-0001')
+  const gateway=production(profiles,{operation:'chat',profileId:profile.id,base:profile.base,model:profile.model,expires:Date.now()+60000})
+  const run=(async()=>{const types:string[]=[];for await(const event of gateway.generate({id:'r',model:'mock',mode:'normal',messages:[{role:'user',content:'Hello'}],output:100,stream:true,reasoning:'disabled'},
+    new AbortController().signal))types.push(event.type==='failed'?event.code:event.type);return types})()
+  await opening
+  if(change==='another connection')profiles.select('demo')
+  if(change==='a deleted key')await vault.remove(profile)
+  if(change==='a replaced key')await vault.store(profile,'synthetic-key-0002')
+  finish()
+  expect((await run).at(-1)).toBe(change==='nothing'?'completed':'authorization-required')
+  expect(sent).toEqual(change==='nothing'?['mock.example.invalid']:[])
 })
 
 test('desktop documents stay inside the data folder and replace files atomically',()=>{
