@@ -18,10 +18,15 @@ export function production(profiles:Profiles,permit:Permit,check?:(p:Connection)
   const projected=effective??snapshot
   ensure(projected.id===snapshot.id&&projected.base===snapshot.base&&projected.model===snapshot.model&&
     projected.contextLimit<=snapshot.contextLimit&&projected.maxOutput<=snapshot.maxOutput&&(!projected.streaming||snapshot.streaming),'stale')
-  return new ProductionGateway(projected,profiles.transport,()=>{
-    ensure(JSON.stringify(selected())===JSON.stringify(snapshot),'authorization-required')
+  const unchanged=()=>ensure(JSON.stringify(selected())===JSON.stringify(snapshot),'authorization-required')
+  return new ProductionGateway(projected,profiles.transport,async()=>{
+    unchanged()
     if(snapshot.auth==='optional' && !snapshot.provisioned) return null
-    return vault.unlock(snapshot)
+    const stored=()=>vault.has(snapshot)?vault.fingerprint(snapshot):null,before=stored(),key=await vault.unlock(snapshot)
+    // Opening a key can take seconds. Nothing is sent for a connection or key that was changed or deleted meanwhile.
+    unchanged()
+    ensure(stored()===before,'authorization-required')
+    return key
   },permit,counter)
 }
 
@@ -40,9 +45,11 @@ export function productionGrammar(profiles:Profiles,permit:import('@tavern/provi
   ensure(effective.id===initial.id&&effective.model===initial.model&&effective.base===initial.base&&
     effective.auth===initial.auth&&effective.contextLimit<=initial.contextLimit&&effective.maxOutput<=initial.maxOutput&&
     effective.timeoutMs<=initial.timeoutMs&&effective.supported.every(k=>initial.supported.includes(k)),'stale')
-  return new ProductionGateway(effective,profiles.transport,()=>{
+  return new ProductionGateway(effective,profiles.transport,async()=>{
     const current=saved()
     if(current.auth==='keyless'||current.auth==='optional'&&!current.provisioned)return null
-    return vault.unlock(current)
+    const key=await vault.unlock(current)
+    saved()
+    return key
   },permit,counter,event=>{if(event==='dnsResolved')saved()})
 }

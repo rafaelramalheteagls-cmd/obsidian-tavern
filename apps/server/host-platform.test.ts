@@ -6,6 +6,7 @@ import {defaults,type Connection} from '@tavern/contracts'
 import {MemoryRepository} from '@tavern/database'
 import {OwnerAccess} from './src/access.ts'
 import {Profiles} from './src/profiles.ts'
+import {production} from './src/production.ts'
 import {DesktopDocuments} from './src/desktop-documents.ts'
 import {openLocal} from './src/http.ts'
 import type {CredentialVault,DocumentStore,GrantStore} from './src/platform.ts'
@@ -115,6 +116,58 @@ test('a fresh host writes first-run preferences to the injected documents only',
     expect(JSON.parse(documents.files.get('workspace-preferences.json')!).welcome).toBe('pending')
     expect(existsSync(join(dir,'workspace-preferences.json'))).toBe(false)
   }finally{await host.close()}
+})
+
+test('a slow key save leaves the host answering, and later connection changes wait for it',async()=>{
+  const dir=mkdtempSync(join(process.env.TAVERN_TEST_ROOT!,'platform-'))
+  const vault=memoryVault(),store=vault.store.bind(vault)
+  let started!:()=>void,finish!:()=>void
+  const saving=new Promise<void>(done=>{started=done}),encrypted=new Promise<void>(done=>{finish=done})
+  vault.store=async(p,key)=>{started();await encrypted;await store(p,key)}
+  const host=await openLocal(new MemoryRepository(),undefined,false,dir,undefined,[],{documents:memoryDocuments(),vault,grants:memoryGrants()})
+  const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
+  const api=(path:string,body?:unknown)=>fetch(host.origin+'/api/'+path,{headers,...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})})
+  const profile={...defaults(randomUUID()),name:'Slow',base:'https://mock.example.invalid/v1',model:'mock'}
+  try{
+    headers.cookie=(await api('pair',{code:host.link.split('=')[1]})).headers.get('set-cookie')!.split(';')[0]!
+    headers['x-csrf']=(await (await api('session')).json()).csrf
+    expect((await api('connections',profile)).ok).toBe(true)
+    const target={profileId:profile.id,base:profile.base}
+    const saved=api('connections/credential',{...target,provisioned:false,operation:'save',key:'synthetic-key-0001'})
+    await saving
+    const moved=api('connections',{...profile,base:'https://other.example.invalid/v1'})
+    // Reading still works while the key is being encrypted, and the new destination has to wait.
+    expect((await (await api('connections')).json()).profiles[0]).toMatchObject({base:profile.base,provisioned:false})
+    finish()
+    expect((await (await saved).json()).profiles[0].provisioned).toBe(true)
+    expect(await (await moved).json()).toEqual({code:'delete-credential-first'})
+    // A refused change does not hold back the next one.
+    expect((await api('connections/credential',{...target,provisioned:true,operation:'delete'})).ok).toBe(true)
+    expect(vault.keys.size).toBe(0)
+  }finally{finish();await host.close()}
+})
+
+test.each(['nothing','another connection','a deleted key','a replaced key'])('a request whose key opens slowly, with %s meanwhile',async change=>{
+  const vault=memoryVault(),unlock=vault.unlock.bind(vault),sent:string[]=[]
+  let started!:()=>void,finish!:()=>void
+  const opening=new Promise<void>(done=>{started=done}),opened=new Promise<void>(done=>{finish=done})
+  vault.unlock=async p=>{const key=await unlock(p);started();await opened;return key}
+  const profiles=new Profiles({documents:memoryDocuments(),vault,transport:{async request({url}){
+    sent.push(url.host)
+    return new Response('data: {"choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}})
+  }}})
+  const profile={...defaults(randomUUID()),name:'Slow',base:'https://mock.example.invalid/v1',model:'mock',auth:'required' as const,streaming:true}
+  profiles.save(profile);profiles.select(profile.id);await vault.store(profile,'synthetic-key-0001')
+  const gateway=production(profiles,{operation:'chat',profileId:profile.id,base:profile.base,model:profile.model,expires:Date.now()+60000})
+  const run=(async()=>{const types:string[]=[];for await(const event of gateway.generate({id:'r',model:'mock',mode:'normal',messages:[{role:'user',content:'Hello'}],output:100,stream:true,reasoning:'disabled'},
+    new AbortController().signal))types.push(event.type==='failed'?event.code:event.type);return types})()
+  await opening
+  if(change==='another connection')profiles.select('demo')
+  if(change==='a deleted key')await vault.remove(profile)
+  if(change==='a replaced key')await vault.store(profile,'synthetic-key-0002')
+  finish()
+  expect((await run).at(-1)).toBe(change==='nothing'?'completed':'authorization-required')
+  expect(sent).toEqual(change==='nothing'?['mock.example.invalid']:[])
 })
 
 test('desktop documents stay inside the data folder and replace files atomically',()=>{
