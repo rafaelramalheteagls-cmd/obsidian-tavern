@@ -35,7 +35,7 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
    - Stage 3, done: a memory screen to read, edit, redo, pin and turn off summaries.
    - Stage 4, done: chapters join the oldest summaries of very long stories, and word search brings back exact passages.
    - Stage 5, done: a list of facts beside the summaries, so that details survive the chapters: a screen to correct, pin and end them, sending them to the AI as dated notes, and reading them from older chats on request.
-2. **World Engine:** inventory, relationships and quests kept up to date by itself from accepted replies, without asking the player. The Inspector is only for looking inside. [Plan](plans/WORLD_ENGINE_ACTIVE.md), waiting for the owner.
+2. **World Engine:** inventory, relationships and quests kept up to date by itself from accepted replies, without asking the player. The Inspector is only for looking inside. [Plan](plans/WORLD_ENGINE_ACTIVE.md), approved on 2026-12-29.
 3. **Story map:** a visual tree of branches with one-click return to any choice.
 4. **Continuity repair:** editing the past flags later summaries and knowledge that are no longer supported.
 5. **"Why did the model say this?"** in plain language, on top of Inspector Pro.

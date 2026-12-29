@@ -37,6 +37,7 @@ import {ModelLibrary,modelSettings,type LocalTokenizer} from './models.ts'
 import {inspectArtifact,type InspectorPlan,type InspectionTarget} from './inspection-artifact.ts'
 import {ShadowMemory} from './memory-shadow.ts'
 import {MemoryCatalog} from './memory-catalog.ts'
+import {WorldEngine} from './world-engine.ts'
 import {WorldShadow} from './world-shadow.ts'
 import {ContextExposure} from './context-exposure.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
@@ -132,7 +133,8 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   const memoryCatalog=indexes?new MemoryCatalog(repo,indexes,catalogMemoryEnabled):undefined
   const permissions=new DisplayPermissions(documents)
   const app = new Narrative(repo, Date.now,false,autoRepair,permissions)
-  const world=new WorldShadow(app,repo,()=>workspace?.worldShadow===true)
+  const worldEngine=new WorldEngine(repo,()=>workspace?.worldShadow===true)
+  const world=new WorldShadow(app,repo,worldEngine,()=>workspace?.worldShadow===true)
   const exposure=new ContextExposure(repo,world,()=>workspace?.contextExposure===true)
   const models=dataRoot&&documents?new ModelLibrary(documents,app):undefined
   const chronicles=new ChronicleService(app,id=>!!assets?.has(id),id=>!!profiles?.catalog().profiles.some(p=>p.id===id))
@@ -191,6 +193,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       const saved=saveWorkspace(workspacePath,next)
       if(replaced!==saved.backdrop?.image)dropImage(replaced)
       if(saved.memoryShadow!==true)shadow?.close()
+      if(saved.worldShadow!==true)worldEngine.clear()
       if(!catalogMemoryEnabled())memoryCatalog?.close()
       return saved
     })
@@ -311,6 +314,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
         return backup.commit(ticket)
       }
       const {counts,workspace:restored}=automatic?await automatic.beforeRestore(replace):replace()
+      worldEngine.clear()
       recover(repo)
       // The interface settings come along, but the welcome guide does not start again.
       if(restored&&workspacePath)saveWorkspace(workspacePath,{...restored,welcome:'done'})
@@ -476,7 +480,9 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   routes.post('/messages/search',async req=>searchMessages(repo,req.body))
   routes.get('/chats/:branch/export/:format',async req=>new BinaryReply('application/octet-stream',
     new TextEncoder().encode(exportChat(repo,req.params.branch!,req.params.format!))))
-  routes.get('/chats/:branch',async (req):Promise<View>=>chatView(app,repo,req.params.branch!,req.session().owner))
+  routes.get('/chats/:branch',async (req):Promise<View>=>chatView(app,repo,req.params.branch!,req.session().owner,
+    // The page reads a chat when it opens and after every change to it, so the engine needs no reading of its own.
+    (state,view)=>worldEngine.follow(state,view)))
   function inspectionSettings(){
     const catalog=profiles?.catalog()
     const connection=catalog?.profiles.find(item=>item.id===catalog.selected)
@@ -858,6 +864,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       grammar?.close()
       drafts?.close()
       memoryWriter?.close()
+      worldEngine.close()
       translations?.close()
       for(const {controller} of active.values()) controller.abort()
       for(const s of sessions)s.display.close()

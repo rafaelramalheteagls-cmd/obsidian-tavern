@@ -2,7 +2,7 @@
 
 **Status: direction approved by the owner on 2026-12-28.** Steps 1 to 3 are merged and in no installer yet. The others are not built. Version 4 records have [a review of their own](PHASE_5_VERSION_4_REVIEW.md), which the owner has to approve before step 4 starts, and the old pilot goes only once its useful parts are replaced. When this was written nothing here was in the app. No provider was called, no campaign or preset was changed, and no storage was added. A small [prototype](../../test/world-ledger.ts) in the test folder tries the rules; the app does not import it. Made and reviewed by the same assistant, so not independently reviewed.
 
-**Changed on 2026-12-29:** the owner asked for an engine that works by itself, not for views to operate. The [plan for the active engine](WORLD_ENGINE_ACTIVE.md) proposes a new order for steps 4 to 6 and waits for approval.
+**Changed on 2026-12-29:** the owner asked for an engine that works by itself, not for views to operate. The [plan for the active engine](WORLD_ENGINE_ACTIVE.md) has a new order for steps 4 to 6, approved the same day.
 
 Decided by the owner: phase 4A and its feasibility study are finished, 4B is postponed ([leak test](PHASE_4B_LEAK_TEST.md)), and phase 3 stays open and paused.
 

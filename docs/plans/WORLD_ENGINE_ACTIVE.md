@@ -1,6 +1,6 @@
 # World Engine: from a view to an active engine
 
-**Status: proposed on 2026-12-29, waiting for the owner.** Nothing here is in the app. A [prototype](../../test/active-world.ts) of the rules is in the test folder, with [tests](../../test/active-world.test.ts). No request was made to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
+**Status: approved by the owner on 2026-12-29.** Step 1 is built: the rules are in [active.ts](../../packages/world-engine/src/active.ts) with [tests](../../packages/world-engine/active.test.ts), and [the engine](../../apps/server/src/world-engine.ts) follows the open chats. What a prompt would be told is still a [prototype](../../test/active-world.ts). No request was made to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
 
 It replaces the order of steps 4 to 6 of the [Phase 5 plan](PHASE_5_WORLD_STATE.md). The audit, the invariants and the storage tests there still hold.
 
@@ -183,6 +183,20 @@ The phone took 0.5 to 0.8 s for a chat of 5,000 messages in the Inspector. The a
 
 One set of shared packages serves Windows and Android, as today. No new table, dependency or service.
 
+**Step 1 as built,** 5,000 messages with eight items, two people and two relationships in every reply. On the owner's computer with `scripts/measure-world-engine.mts`, and on the owner's phone (Galaxy A56) in a separate test app with invented chats:
+
+| | Computer | Phone |
+| --- | --- | --- |
+| First reading, in the background | 0.6 s | 0.7 to 0.8 s |
+| One more reply | 3 ms | 8 ms |
+| Kept in memory | 1.1 MB | Not measured |
+
+With 1,000 messages the phone takes 0.15 to 0.17 s. While it reads, small requests of the app take up to 5 ms, against 3 ms at rest, and opening the chat takes as long as with the engine off (0.22 to 0.27 s). The first version took 1.6 s there, over the budget of 1 s. A third of that was the shortest wait a browser allows between two slices, and most of the rest was working out the same names again.
+
+It reads what the app has just read for the page, so it asks the database for nothing. The last 64 replies can be taken back; a branch from further back is read from zero.
+
+It runs only with **Story world in the Inspector** on, which is off by default, because nothing uses the state before step 3. The switch for each chat comes with that step.
+
 ## The owner's part
 
 - **Nothing to confirm in normal play.** No question, badge or dialog for a doubt.
@@ -269,5 +283,6 @@ If step 4 does not reach the goals, the state stays out of the prompt, and steps
 ## Running it
 
 ```
-pnpm exec vitest run test/active-world.test.ts
+pnpm exec vitest run packages/world-engine test/world-engine.test.ts
+node --expose-gc --import tsx scripts/measure-world-engine.mts
 ```

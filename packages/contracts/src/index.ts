@@ -356,6 +356,13 @@ export type StatedWorldView={entities:{id:string;kind:'person'|'item'|'quest';na
   values:{attribute:string;by:string;now:WorldSource<StatedTextView>;last:number;before:WorldSource<StatedTextView>[];changes:number;differs?:true}[]}[]
   /** Blocks that could not be read. */
   damaged:number;limited?:true}
+/** What the world engine holds by itself: values it applied, and those in doubt that wait for a later reply. */
+export type ActiveWorldView={counts:{applied:number;waited:number;settled:number;dropped:number};held:number
+  waiting:{name:string;attribute:string;value?:string;maybe:string;place:number;why:'two-values'|'number'|'not-in-text'|'after-its-end'|'shared-name'}[]
+  recent:{name:string;attribute:string;from:string;to:string;place:number}[]
+  /** How many values that still hold no reply of the last so many messages repeats. A request that has only those does not say them. */
+  quiet:{messages:number;values:number}[]
+  unsaid:{name:string;attribute:string;value:string;place:number}[]}
 export type WorldShadowReport={status:'disabled'|'stale'}|{
   status:'ready';guard:{branch:string;head:string;epoch:number};length:number;at:number;elapsedMs:number;branches:{id:string;name:string}[]
   /** Replies by what could be read from them. */
@@ -368,6 +375,7 @@ export type WorldShadowReport={status:'disabled'|'stale'}|{
       conflicts:{kind:'values'|'change';message:string;place:number;values:WorldRelationValue[]}[]}[]
     limited?:true
   }
+  active:ActiveWorldView
   stated:StatedWorldView
   knowledge:KnowledgeView
   timeline:FactTimelineView

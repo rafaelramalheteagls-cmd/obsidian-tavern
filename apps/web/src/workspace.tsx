@@ -309,8 +309,8 @@ export function WorkspaceSettings({prefs,update,reset,t,language,setLanguage,com
       {advanced&&<>
       <label className="fieldToggle"><input type="checkbox" checked={prefs.worldShadow===true} onChange={e=>update('worldShadow',e.target.checked)}/>
         {t('Story world in the Inspector (experimental)','Mundo da história no Inspector (experimental)')}</label>
-      <p>{t('Shows the place, the people and the relationships that the trackers of a chat describe, who knows each fact of the automatic memory, how those facts changed, and where each came from. It changes no prompt, sends nothing and saves nothing.',
-        'Mostra o lugar, as pessoas e os relacionamentos que os trackers da conversa descrevem, quem sabe cada fato da memória automática, como esses fatos mudaram, e de onde veio cada um. Não altera prompts, não envia nada e não salva nada.')}</p>
+      <p>{t('Shows the place, the people and the relationships that the trackers of a chat describe, who knows each fact of the automatic memory, how those facts changed, and where each came from. While it is on, the app also keeps the state of the story up to date by itself as you play. It changes no prompt, sends nothing and saves nothing.',
+        'Mostra o lugar, as pessoas e os relacionamentos que os trackers da conversa descrevem, quem sabe cada fato da memória automática, como esses fatos mudaram, e de onde veio cada um. Enquanto está ligado, o app também mantém sozinho o estado da história atualizado enquanto você joga. Não altera prompts, não envia nada e não salva nada.')}</p>
       <label className="fieldToggle"><input type="checkbox" checked={prefs.contextExposure===true} onChange={e=>update('contextExposure',e.target.checked)}/>
         {t('What the AI is told, in the Inspector (experimental)','O que a IA recebe, no Inspector (experimental)')}</label>
       <p>{t('Shows which facts of the automatic memory are in the next request, through which part, and who is recorded as knowing each. It changes no prompt, sends nothing and saves nothing.',
