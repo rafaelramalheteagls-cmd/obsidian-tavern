@@ -148,6 +148,8 @@ It works **without the automatic memory**. Today the orchestrator returns early 
 | 32,000 tokens | 17 | **29** |
 | 64,000 tokens | 40 | 72 |
 
+**Corrected on 2026-12-29:** the bundled preset takes about 13,500 tokens, not 6,000. Counted with requests of the app, 32,000 tokens hold 10 turns today and 13 to 15 without old trackers, and 24,000 gain nothing. See the [test plan](OLD_TRACKERS_TEST.md).
+
 This is arithmetic, not an experiment. Three things can go wrong, so it is a step of its own with its own switch:
 - The model may forget the format when it sees fewer examples.
 - What the engine does not read, such as thoughts and T13, would be lost from the prompt.
@@ -263,7 +265,7 @@ Each is one small PR, or two, and may be the last. Requests stay the same byte f
 | 7 | **Corrections** by the owner, from the message | Only what is told | Backups pass in both directions, as reviewed |
 | 8 | **More sources:** T10 and T11, then debts and promises from the memory request | An experiment | Precision of at least 95% |
 
-**If almost nothing is lost,** step 3 is built together with step 6, and step 4 compares today's prompt with one that has the state in place of old trackers. The state alone would then prove nothing.
+**If almost nothing is lost,** step 3 is built together with step 6, and step 4 compares today's prompt with one that has the state in place of old trackers. The state alone would then prove nothing. This is the case with the preset as it is, so there is a [plan for that test](OLD_TRACKERS_TEST.md), waiting for the owner.
 
 **The count needs long stories with trackers.** Those in the test folder are invented, and invented replies drop only what their writer chose. The engine can show the count in the Inspector for the owner's own chats, on their device, as numbers without text. Whether to look and to share the numbers is up to the owner.
 
