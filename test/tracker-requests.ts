@@ -13,11 +13,14 @@ import {PersonaService} from '../apps/server/src/personas.ts'
 import {writtenReplies,type TrackerStory,type Truth} from './fixtures/tracker-stories.ts'
 
 // Assembles the two forms of docs/plans/OLD_TRACKERS_TEST.md with the real app. Nothing leaves this computer.
-export type Form='today'|'lean'|'newest'
+/** `lean`: the state for all old trackers. `newest`: old replies without what a newer one lists again. `both`: that, and the state for what fell out. */
+export type Form='today'|'lean'|'newest'|'both'
 export const fullReplies=6
 const extra=['T05','T06'],old='obs_world|obs_world_end|obs_internal|obs_relation|obs_inventory|obs_quest'
+const escaped=(text:string)=>text.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&').replaceAll('\n','\\n')
+const blocks=(text:string)=>[...text.matchAll(new RegExp(`<(${old})>[\\s\\S]*?</\\1>`,'g'))].map(([block])=>block)
 /** A copy of a preset with items and quests on. For `lean` it also has a rule that keeps old trackers but T13 out of the prompt. */
-export function presetFor(form:Form,text:string){
+export function presetFor(form:Form,text:string,replies:readonly string[]=[]){
   const preset=JSON.parse(text) as {prompts:{identifier:string;name?:string}[];prompt_order:{order:{identifier:string;enabled:boolean}[]}[];extensions?:{regex_scripts?:unknown[]}}
   const wanted=new Set(preset.prompts.filter(row=>extra.some(id=>row.name?.startsWith(id))).map(row=>row.identifier))
   if(wanted.size!==extra.length)throw Error('the preset has no trackers for items and quests')
@@ -25,6 +28,11 @@ export function presetFor(form:Form,text:string){
   // The question has depth 0, the last reply 1, the one before it 3.
   if(form==='lean')preset.extensions={...preset.extensions,regex_scripts:[...preset.extensions?.regex_scripts??[],{id:'old-trackers',scriptName:'Old trackers',findRegex:`/<(${old})>[\\s\\S]*?<\\/\\1>\\s*/g`,
     replaceString:'',trimStrings:[],placement:[2],disabled:false,markdownOnly:false,promptOnly:true,runOnEdit:false,substituteRegex:0,minDepth:fullReplies*2,maxDepth:null}]}
+  // Which records are repeated depends on the replies, so each old one gets a rule of its own. The app would need its own code for it.
+  if(form==='both')preset.extensions={...preset.extensions,regex_scripts:[...preset.extensions?.regex_scripts??[],...replies.slice(0,-fullReplies).map((reply,index)=>{
+    const left=new Set(blocks(withoutReplaced(replies)[index]!)),gone=[...new Set(blocks(reply).filter(block=>!left.has(block)))],depth=(replies.length-index)*2-1
+    return {id:'repeated-'+index,scriptName:'Repeated '+index,findRegex:'/(?:'+gone.map(escaped).join('|')+')\\s*/g',replaceString:'',trimStrings:[],placement:[2],disabled:false,markdownOnly:false,promptOnly:true,runOnEdit:false,substituteRegex:0,minDepth:depth,maxDepth:depth}
+  })]}
   return JSON.stringify(preset)
 }
 /** The last replies stay as they are. Of older ones, old scenes and thoughts leave, and each record that a newer one replaces. T13 stays. */
@@ -47,10 +55,16 @@ export type Seen={story:string;at:number;form:Form;limit:number;ask:string;messa
 export const stateTitle='How things last stood'
 /** The request after reply `at`, for each of them, with `ask` as the new message of the player. */
 export async function requestsOf(story:TrackerStory,form:Form,limit:number,asks:readonly {at:number;ask:string}[],preset:string):Promise<Seen[]>{
+  if(form!=='both')return await hostRequests(story,form,limit,asks,presetFor(form,preset))
+  const seen:Seen[]=[]
+  for(const row of asks)seen.push(...await hostRequests(story,form,limit,[row],presetFor(form,preset,writtenReplies(story).slice(0,row.at+1))))
+  return seen
+}
+async function hostRequests(story:TrackerStory,form:Form,limit:number,asks:readonly {at:number;ask:string}[],preset:string):Promise<Seen[]>{
   const root=mkdtempSync(join(tmpdir(),'old-trackers-')),written=writtenReplies(story),seen:Seen[]=[]
   let sent:Message[]|undefined
   const repo=new SqliteRepository(join(root,'stories.sqlite'),undefined,true),app=new Narrative(repo,Date.now),pt=story.language==='pt-BR'
-  const host=await openLocal(repo,undefined,false,root,undefined,[],{bundledPreset:presetFor(form,preset),transport:{async request({body}){
+  const host=await openLocal(repo,undefined,false,root,undefined,[],{bundledPreset:preset,transport:{async request({body}){
     sent=(JSON.parse(body!) as {messages:Message[]}).messages
     return new Response('data: '+JSON.stringify({choices:[{index:0,delta:{content:'Rain.'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}})
   }}})
@@ -74,7 +88,7 @@ export async function requestsOf(story:TrackerStory,form:Form,limit:number,asks:
       const branch=app.createSession('mock',{key:'story'+at,title:story.id,characterRevision:card},{sessionOverride:persona})
       app.execute('mock',{op:'import',key:'history'+at,guard:app.view(branch).guard,turns:replies.slice(0,at+1).flatMap((reply,index)=>[
         {role:'user' as const,texts:[story.rows[index]!.user],selected:0,at:index*2},{role:'assistant' as const,texts:[reply],selected:0,at:index*2+1}])})
-      if(form==='lean')await api('sessions/world-state',{session:app.view(branch).story,branch,expectedConfiguration:app.view(branch).configuration!.id,enabled:true})
+      if(form==='lean'||form==='both')await api('sessions/world-state',{session:app.view(branch).story,branch,expectedConfiguration:app.view(branch).configuration!.id,enabled:true})
       const view=app.view(branch)
       sent=undefined
       const {text}=await api('live/direct',{version:access.version,profileId:access.profileId,command:{key:randomUUID(),guard:view.guard,mode:'normal',text:ask,configuration:view.configuration!.id}})
