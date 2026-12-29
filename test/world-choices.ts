@@ -7,10 +7,11 @@ export type About={kind:StatedEntity['kind'];name:string;owner?:string
   /** Without one the decision is about who or what this is. */
   attribute?:string}
 /**
- * `value`: it is so, whether a tracker said it (confirmed) or not (corrected). `not`: what was said is wrong.
+ * `value`: it was so at that message, whether the tracker said it (confirmed) or not (corrected). It ends when the story moves on.
+ * `hold`: it stays so, whatever the trackers say, until the owner lets go. `not`: what was said is wrong.
  * `same`: this name means that one. `release`: the newest decision about the same thing no longer holds.
  */
-export type WorldChoiceValue={value:string}|{not:string}|{same:{name:string;owner?:string}}|'release'
+export type WorldChoiceValue={value:string}|{hold:string}|{not:string}|{same:{name:string;owner?:string}}|'release'
 /** One decision of the owner. It applies where the history has its one source message, and that is not hidden. */
 export type WorldChoice={id:string;version:4;kind:'world-choice';story:string;sources:[string];about:About;choice:WorldChoiceValue;created:number}
 
@@ -18,6 +19,8 @@ export const choiceLimits={name:120,text:500}
 /** Our own words, not the fields of a tracker, so that records outlive a change of the trackers. `role` is of the Status tracker. */
 export const attributes={person:['role','party role','rank','level','condition','location','activity','availability'],
   item:['quantity','condition','category','rarity','notes'],quest:['state','objective','progress','reward']} as const
+/** What a story changes all the time. Holding one of these would only collect conflicts, so it is refused. */
+export const moving=['condition','location','activity','availability','quantity','state','objective','progress']
 /** They change with nearly every reply. A decision about them would be out of date at once, so none is offered. */
 export const passing=['hp','mp','stamina','xp']
 
@@ -35,13 +38,16 @@ export function readableChoice(row:unknown):row is WorldChoice{
   if(!named(about,item)||value&&!(attributes[kind] as readonly string[]).includes(String(about.attribute)))return false
   if(choice==='release')return true
   if(!plain(choice)||Object.keys(choice).length!==1)return false
-  return value?line(choice.value??choice.not,choiceLimits.text):plain(choice.same)&&only(choice.same,'name','owner')&&named(choice.same,item)
+  if('hold' in choice&&moving.includes(String(about.attribute)))return false
+  return value?line(choice.value??choice.hold??choice.not,choiceLimits.text):plain(choice.same)&&only(choice.same,'name','owner')&&named(choice.same,item)
 }
 
 const thing=({kind,name,owner}:{kind:string;name:string;owner?:string})=>[kind,nameKey(name),nameKey(owner??'')].join('\n')
 export type Decided=StatedValue&{
-  /** `later`: a tracker has said something else since. The owner's word stays, and both are shown. */
-  owner?:{value:string;place:number;said:'confirmed'|'corrected';later?:Sourced<StatedText>}
+  /** The owner's word, which counts now. `again`: what it corrected was said once more. `later`: something else was said while it is held. */
+  owner?:{value:string;place:number;said:'confirmed'|'corrected'|'held';again?:true;later?:Sourced<StatedText>}
+  /** The owner's word was right then, and the story has moved on since. */
+  was?:{value:string;place:number;said:'confirmed'|'corrected'}
   /** The owner called what the tracker says now wrong. `again`: it was said once more after that. */
   rejected?:{place:number;again?:true}}
 export type DecidedEntity=Omit<StatedEntity,'values'>&{names:string[];values:Decided[]}
@@ -92,9 +98,17 @@ export function decide(messages:readonly WorldMessage[],rows:readonly unknown[],
       if(!row||row.choice==='release'||'same' in row.choice)return value
       const place=places.get(row.sources[0])!,said=[value.now.value.text,...value.now.value.or??[]].map(nameKey)
       if('not' in row.choice)return said.length===1&&said[0]===nameKey(row.choice.not)?{...value,rejected:{place,...(value.last>place?{again:true as const}:{})}}:value
-      const word=nameKey(row.choice.value),at=[...value.before,value.now].findLast(old=>old.place<=place)
-      const confirmed=!!at&&[at.value.text,...at.value.or??[]].map(nameKey).includes(word)
-      return {...value,owner:{value:row.choice.value,place,said:confirmed?'confirmed':'corrected',...(value.now.place>place&&(said.length>1||said[0]!==word)?{later:value.now}:{})}}
+      const spoken=(old:Sourced<StatedText>)=>[old.value.text,...old.value.or??[]].map(nameKey),all=[...value.before,value.now]
+      if('hold' in row.choice){
+        const word=nameKey(row.choice.hold)
+        return {...value,owner:{value:row.choice.hold,place,said:'held',...(value.now.place>place&&(said.length>1||said[0]!==word)?{later:value.now}:{})}}
+      }
+      const word=nameKey(row.choice.value),at=all.findLast(old=>old.place<=place),then=at?spoken(at):[]
+      const kept={value:row.choice.value,place,said:then.includes(word)?'confirmed' as const:'corrected' as const}
+      // The AI does not know of a correction, so the same mistake again is no news. Anything new is the story going on.
+      const wrong=then.filter(text=>text!==word),known=[word,...wrong]
+      if(all.some(old=>old.place>place&&spoken(old).some(text=>!known.includes(text))))return {...value,was:kept}
+      return {...value,owner:{...kept,...(wrong.length&&value.last>place&&said.some(text=>wrong.includes(text))?{again:true as const}:{})}}
     })}
   })
   return {entities,unread,elsewhere}
