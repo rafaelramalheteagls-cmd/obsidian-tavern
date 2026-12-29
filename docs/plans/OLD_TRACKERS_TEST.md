@@ -155,7 +155,7 @@ The last group favors the lean form by design: today's request no longer has tha
 - The program checks that the new form has each answer, and that today's request has it only outside **older scene**.
 - Prepared twice with the same result. In the rehearsal exactly the 24 requests left a local copy of the app, about 706,000 tokens by the app's estimate.
 - **The new texts are shorter:** 530 and 523 tokens without trackers, real replies 743. So more turns fit than in a real chat: 12 and 13 today, 19 and 20 in the new form. Conditions 1 to 3 hold with them too (51 of 51 and 65 of 65 values kept).
-- **The state is hardly tested here.** Only 2 of the 12 new requests carry a line of it, both times the same one, about a flask nobody asks for. Part 2 tests whether old trackers can leave, not whether the state is right.
+- **The state is hardly tested here.** Only 3 of the 12 new requests carry a line of it, each time the same one, about a flask nobody asks for. Part 2 tests whether old trackers can leave, not whether the state is right.
 - An answer cut at its limit does not count and is asked for once more. So the test app needs room for at least 4,000 tokens of answer, and a context limit that leaves the prepared 32,000 untouched.
 - Values of the preset such as the temperature are not sent, as the requests go through a carrier. They are missing in both forms.
 
@@ -179,7 +179,7 @@ Single answers cannot show whether the format fades over time. Part 3 would let 
 
 - Twelve moments are few. It can find a clear fault, not prove that there is none.
 - One model and two invented stories. Another model may lose the format sooner.
-- Whether the state misleads a model, as it is in only 2 of the requests.
+- Whether the state misleads a model, as it is in only 3 of the requests.
 - Whether the writing is better, or a story more fun.
 - Whether reusing the start of a request gets dearer or cheaper.
 
