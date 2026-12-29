@@ -40,15 +40,30 @@ describe('one decision about a value',()=>{
     // Taking a decision back deletes nothing.
     expect(chat.rows).toHaveLength(3)
   })
-  test('a later reply that says something else is shown beside it, and never replaces it',()=>{
-    const chat=story([npc('Ivo','Pier')],[npc('Ivo','Pier')],[npc('Ivo','Harbor')],[])
+  test('a story goes on after a confirmation, without a conflict and without another decision',()=>{
+    const chat=story([npc('Ivo','Pier')],[npc('Ivo','Pier')],[npc('Ivo','Harbor')],[npc('Ivo','Pier')])
     chat.choose(1,ivo,{value:'Pier'})
     expect(chat.place({end:2}).owner).toEqual({value:'Pier',place:1,said:'confirmed'})
-    expect(chat.place().owner).toMatchObject({value:'Pier',later:{value:{text:'Harbor'},place:3}})
-    chat.choose(3,ivo,{value:'Harbor'})
-    expect(chat.place().owner).toEqual({value:'Harbor',place:3,said:'confirmed'})
-    // Before that message the first decision is the one that holds.
-    expect(chat.place({end:2}).owner).toMatchObject({value:'Pier'})
+    expect(chat.place({end:3})).toMatchObject({now:{value:{text:'Harbor'}},was:{value:'Pier',place:1,said:'confirmed'}});expect(chat.place({end:3}).owner).toBeUndefined()
+    // Back at the pier is news of its own. The old confirmation does not speak for it.
+    expect(chat.place().owner).toBeUndefined()
+  })
+  test('a correction outlives the same mistake, and ends with the first thing that is new',()=>{
+    const chat=story([npc('Ivo','Pier')],[npc('Ivo','Pier')],[npc('Ivo','Mill')],[npc('Ivo','Pier')],[npc('Ivo','Harbor')],[npc('Ivo','Pier')])
+    chat.choose(1,ivo,{value:'Mill'})
+    expect(chat.place({end:1}).owner).toEqual({value:'Mill',place:1,said:'corrected'})
+    expect(chat.place({end:2}).owner).toEqual({value:'Mill',place:1,said:'corrected',again:true})
+    expect(chat.place({end:3}).owner).toEqual({value:'Mill',place:1,said:'corrected'})
+    expect(chat.place({end:4}).owner).toMatchObject({value:'Mill',again:true})
+    for(const end of [5,6]){expect(chat.place({end}).owner).toBeUndefined();expect(chat.place({end}).was).toEqual({value:'Mill',place:1,said:'corrected'})}
+  })
+  test('only what a story seldom changes can be held, and then nothing replaces it',()=>{
+    const rank:About={kind:'person',name:'Ivo',attribute:'rank'},said=(rank:string):Said=>['obs_status',[['Name','Ivo'],['Rank',rank]]]
+    const chat=story([said('Sergeant')],[said('Captain')]),value=()=>chat.world().entities[0]!.values.find(row=>row.attribute==='rank')!
+    chat.choose(1,rank,{hold:'Sergeant'})
+    expect(value().owner).toMatchObject({value:'Sergeant',said:'held',later:{value:{text:'Captain'},place:2}})
+    chat.choose(2,rank,'release');expect(value().owner).toBeUndefined()
+    chat.choose(1,ivo,{hold:'Pier'});expect(chat.world().unread).toBe(1)
   })
   test('two values in one reply are settled by the owner alone',()=>{
     const chat=story([npc('Ivo','Mill'),npc('Ivo','Harbor')])
@@ -147,9 +162,9 @@ describe.each(Object.keys(open))('with the real chat of the app on the %s databa
     await chat.act('unhide',first.id);expect(look()).toEqual(['Pier','Barn',undefined,0])
     // The newest reply is replaced: what was decided about it waits with it.
     await say(npc('Ivo','Harbor'));const last=(await history()).at(-1)!
-    expect(look()).toEqual(['Harbor','Barn','Harbor',0])
+    expect(look()).toEqual(['Harbor',undefined,undefined,0])
     choose(last.id,ivo,{value:'Harbor'});expect(look()).toEqual(['Harbor','Harbor',undefined,0])
-    await chat.say(withRecords(at('Quay'),npc('Ivo','Tower')),'regenerate');expect(look()).toEqual(['Tower','Barn','Tower',1])
+    await chat.say(withRecords(at('Quay'),npc('Ivo','Tower')),'regenerate');expect(look()).toEqual(['Tower',undefined,undefined,1])
     await chat.act('select',last.id);expect(look()).toEqual(['Harbor','Harbor',undefined,0])
     // The text the owner edits is another message, so a decision about the old one no longer holds there. It is counted.
     const edited=await chat.act('edit',first.id,chat.branch,first.text.replace('Rain','Snow'))
