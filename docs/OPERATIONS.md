@@ -252,7 +252,19 @@ It also lists who knows each fact of the automatic memory and, under **What chan
 
 **Stated by the trackers** lists people, items and quests, when the preset of the chat has the Status, Inventory, Quests, Party or NPC trackers on. It shows what they last said and before, with the messages. Nothing there is confirmed by you. What a reply leaves out stays in the list, two values in one reply are both shown, and an item with another owner is listed apart, because it may be another one.
 
+Names count as the same only without regard to capitals and spaces: "avó" and "avô" are two people.
+
 It reads the replies again each time it is opened. It changes no prompt, makes no request and saves nothing. A chat whose preset has no such trackers shows only the names of its cards and personas. Messages you hid or removed do not count. Names that look alike are pointed out, never joined. Trackers can be wrong, and being listed in a scene does not prove that somebody is there.
+
+### What the AI is told, in the Inspector (experimental)
+
+Off by default, in the same place: **Settings → Workspace**, in Advanced mode. For the next request it lists which facts of the automatic memory are in it, through which part (the list of facts, a summary or the messages), and who is recorded as knowing each. **Who replies** chooses the character. It also points to summaries that may be out of date and shows what fills the request.
+
+It explains a request and changes nothing in it. A character recorded as not knowing a fact can still use it, because the same AI reads the whole request.
+
+### Long chats
+
+Only a part of a long chat is drawn, and more appears as you scroll. **Go to the latest message** leads back to the end. The search of the app finds every message; the browser's Ctrl+F finds only what is drawn. **Export** of one chat has its messages, their other versions and the author's note, without summaries and facts: use a backup to keep those.
 
 ### Shadow memory catalog (experimental)
 

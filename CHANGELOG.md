@@ -2,6 +2,35 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## 0.1.19 (2026-12-29)
+
+Long chats, and three experimental views that are off by default. No change of the database format, of backups, of the preset or of what is sent to the AI. Chats of 0.1.18 open as they are.
+
+**Long chats**
+- Only the part of a chat around the reader is drawn. On the owner's phone, a chat of 5,000 messages opens in 2.7 seconds instead of 15.2, and writing in it no longer lags (#214).
+- **Go to the latest message** stays in view while the end of the chat is not drawn (#214).
+
+**In the Inspector, off by default** (Advanced mode, **Settings → Workspace**)
+- **What changed:** how the facts of the automatic memory changed and which are over, with their messages (#210). New ends name their message when the AI said which (#211).
+- **Stated by the trackers:** people, items and quests, when the preset has those trackers on (#212).
+- **What the AI is told, by character:** which facts are in the next request, through which part, and who is recorded as knowing them (#205, #206).
+
+**Fixed**
+- A review of the memory can take away a name that was listed by mistake (#198).
+- In the story world, "avó" and "avô" are two people, and "maçã" and "maca" two items.
+
+**Not visible in the app**
+- Research with invented long stories (#196, #197, #199 to #203, #207, #208), the plan of the world state (#209), and the review of records for the owner's decisions, which the app does not write yet (#213).
+
+**Known limits**
+- The browser's own Ctrl+F finds only the messages that are drawn. The app's search finds all of them. Home and End go to the end of the drawn part.
+- A short pause when more messages are drawn while scrolling.
+- The views show what the trackers and the memory say, which can be wrong. Nothing in them can be corrected yet.
+- Exporting one chat leaves out its summaries and facts. A full backup has them.
+- The Windows installer is not signed, so SmartScreen can warn. The APK is signed with the development certificate of the earlier builds.
+
+Update as described under 0.1.18. A short [guide to try it](docs/VALIDACAO_0.1.19.md), in Portuguese.
+
 ## 0.1.18 (2026-12-28)
 
 Stability. No new feature, no change of the database format, of backups or of the preset. Chats of 0.1.17 open as they are.
