@@ -7,7 +7,12 @@ import type {Narrative} from './index.ts'
 type ChatView=ReturnType<Narrative['view']>
 /** Work goes on in slices of this many milliseconds, so that a reply being written does not wait for a long chat. */
 const slice=8
-export const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
+export const pause=()=>new Promise<void>(resolve=>{
+  // A browser makes each of many short timers wait 4 ms, and Windows up to 16. A message lets everything else run and comes at once.
+  const {port1,port2}=new MessageChannel()
+  port1.onmessage=()=>{port1.close();resolve()}
+  port2.postMessage(null)
+})
 /** Runs `each` over the rows without holding up anything else for long. */
 export async function inSlices<T>(rows:readonly T[],each:(row:T,index:number)=>void){
   let started=performance.now()
