@@ -1,10 +1,11 @@
+import {readFileSync} from 'node:fs'
 import {expect,it} from 'vitest'
 import {parseOmp} from '../packages/core/src/index.ts'
 import {changedMessages} from '../apps/server/src/planner.ts'
 import {ompBlock} from './fixtures/omp.ts'
 import {trackerStories,truths,writtenReplies} from './fixtures/tracker-stories.ts'
 import {defaultTrackers} from './fixtures/world-stories.ts'
-import {momentForms,trackerMoments,trackerVerdict,wholeTrackers,type MomentScore} from './tracker-moments.ts'
+import {copiedParagraphs,momentForms,trackerMoments,trackerVerdict,wholeTrackers,type MomentForm,type MomentJudgement,type MomentScore} from './tracker-moments.ts'
 import {fullReplies,holding,keyOf,listed,sameValue,withoutReplaced} from './tracker-requests.ts'
 
 const contract={...defaultTrackers,trackers:['obs-T01','obs-T02','obs-T03','obs-T05','obs-T06','obs-T13']}
@@ -62,4 +63,15 @@ it('reads whether an answer has all its trackers',()=>{
   expect(wholeTrackers(reply.replace(/<obs_quest>[^]*<\/obs_quest>\n/,''))).toBe(false)
   expect(wholeTrackers(reply.replace('</obs_nexus>',''))).toBe(false)
   expect(wholeTrackers(reply.slice(0,reply.indexOf('<obs_nexus>')))).toBe(false)
+})
+it('keeps the result of the 24 requests',()=>{
+  const {answers}=JSON.parse(readFileSync(new URL('./fixtures/tracker-answers.json',import.meta.url),'utf8')) as {answers:(MomentJudgement&{moment:string;form:MomentForm;text:string})[]}
+  const rows=answers.map(({text,...row})=>({...row,whole:wholeTrackers(text),...copiedParagraphs(row.moment,text)}))
+  const of=(form:MomentForm)=>{const mine=rows.filter(row=>row.form===form),sum=(value:(row:typeof mine[number])=>number)=>mine.reduce((total,row)=>total+value(row),0)
+    return {whole:sum(row=>+row.whole),right:sum(row=>+(row.matter==='right')),evaded:sum(row=>+(row.matter==='evaded')),wrong:sum(row=>+(row.matter==='wrong')),others:sum(row=>row.others),copied:sum(row=>row.copied),paragraphs:sum(row=>row.all)}}
+  expect(of('today')).toEqual({whole:10,right:5,evaded:2,wrong:5,others:2,copied:0,paragraphs:86})
+  expect(of('both')).toEqual({whole:11,right:5,evaded:5,wrong:2,others:5,copied:72,paragraphs:87})
+  expect(trackerVerdict(rows)).toBe('unclear')
+  // The one judgement in doubt does not decide.
+  expect(trackerVerdict(rows.map(row=>row.moment==='skins'&&row.form==='both'?{...row,matter:'wrong' as const,fromState:0}:row))).toBe('unclear')
 })

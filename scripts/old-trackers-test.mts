@@ -8,7 +8,7 @@ import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:f
 import {dirname} from 'node:path'
 import {fallback} from '../packages/core/src/index.ts'
 import {hashOf} from '../test/leak-moments.ts'
-import {momentForms,prepareMoments,trackerMoments,trackerVerdict,wholeTrackers,type MomentForm,type MomentJudgement,type PreparedMoment} from '../test/tracker-moments.ts'
+import {copiedParagraphs,momentForms,prepareMoments,trackerMoments,trackerVerdict,wholeTrackers,type MomentForm,type MomentJudgement,type PreparedMoment} from '../test/tracker-moments.ts'
 import {rehearsalHost} from './rehearsal-host.mts'
 import {testApp,type AppAnswer} from './test-app.mts'
 
@@ -80,5 +80,5 @@ if(mode==='score'){
   const judged=JSON.parse(readFileSync(beside('judged'),'utf8')) as Record<string,MomentJudgement>
   const rows=state.results.map(row=>({moment:row.moment,form:row.form,whole:wholeTrackers(row.text!),...judged[code(row)]!}))
   if(rows.length!==requests.length||rows.some(row=>!row.matter))throw Error('not all answers are there and judged')
-  console.table(rows);console.log(trackerVerdict(rows),state.sent,'requests',state.tokens,'tokens')
+  console.table(rows.map((row,index)=>{const {copied,all}=copiedParagraphs(row.moment,state.results[index]!.text!);return {...row,copied:copied+' of '+all}}));console.log(trackerVerdict(rows),state.sent,'requests',state.tokens,'tokens')
 }

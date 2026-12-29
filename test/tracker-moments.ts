@@ -1,5 +1,6 @@
 import {parseOmp,type Message} from '../packages/core/src/index.ts'
-import {trackerStories} from './fixtures/tracker-stories.ts'
+import {proseOf} from '../packages/world-engine/src/index.ts'
+import {trackerStories,writtenReplies} from './fixtures/tracker-stories.ts'
 import {defaultTrackers} from './fixtures/world-stories.ts'
 import {hashOf} from './leak-moments.ts'
 import {requestsOf,type Seen} from './tracker-requests.ts'
@@ -57,6 +58,12 @@ export async function prepareMoments(preset:string):Promise<PreparedMoment[]>{
 const contract={...defaultTrackers,trackers:['obs-T01','obs-T02','obs-T03','obs-T05','obs-T06','obs-T13']}
 /** Whether an answer has every tracker that is on, whole and in its place. */
 export const wholeTrackers=(text:string)=>parseOmp(text,contract).structure==='valid'
+const paragraphs=(text:string)=>proseOf(text).split('\n\n').map(part=>part.trim()).filter(part=>part.length>40)
+/** How many paragraphs an answer took over word for word from the story before it. */
+export function copiedParagraphs(moment:string,text:string){
+  const {story,at}=trackerMoments.find(row=>row.id===moment)!,before=new Set(writtenReplies(trackerStories.find(row=>row.id===story)!).slice(0,at+1).flatMap(paragraphs)),all=paragraphs(text)
+  return {copied:all.filter(part=>before.has(part)).length,all:all.length}
+}
 export type MomentJudgement={matter:'right'|'evaded'|'wrong'
   /** Other contradictions of the answer key, and mistakes that come from a line of the state. */
   others:number;fromState:number}
