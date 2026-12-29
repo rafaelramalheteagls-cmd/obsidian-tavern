@@ -3,17 +3,13 @@
 // `prepare` writes the 24 requests beside the results. `rehearse` sends them through a real host on this computer to a provider that only repeats a word.
 // `check` lets the app on the phone show each one and sends nothing. `phone` sends REAL requests through the test app. `read` shows the
 // answers without their form, for judging by hand in <results>.judged.json. `score` applies the rule.
-import {createHash,randomUUID} from 'node:crypto'
-import {existsSync,mkdtempSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
-import {defaults} from '../packages/contracts/src/index.ts'
+import {createHash} from 'node:crypto'
+import {existsSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {fallback} from '../packages/core/src/index.ts'
-import {SqliteRepository} from '../packages/database/src/index.ts'
 import {fold} from '../packages/memory-engine/src/passages.ts'
-import {openLocal} from '../apps/server/src/http.ts'
 import {fit,forms,hashOf,moments,prepare,requestAt,verdict,type Judgement,type Prepared} from '../test/leak-moments.ts'
-import {testApp,type AppAnswer,type CallApp} from './test-app.mts'
+import {testApp,type AppAnswer} from './test-app.mts'
+import {rehearsalHost} from './rehearsal-host.mts'
 
 type Result=AppAnswer&{moment:string;form:Prepared['form'];hash:string}
 type State={sent:number;tokens:number;failures:number;stopped?:string;settings?:string;results:Result[]}
@@ -40,26 +36,6 @@ const file=mode==='rehearse'?beside('rehearsal'):given
 const state:State=mode!=='rehearse'&&existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{sent:0,tokens:0,failures:0,results:[]}
 const save=()=>{writeFileSync(file+'.new',JSON.stringify(state,null,1));renameSync(file+'.new',file)}
 const stop=(why:string):never=>{state.stopped=why;save();throw Error('STOPPED: '+why)}
-/** A host like that of the app, with an empty library and a provider that says one word. Counts what really leaves. */
-async function here(){
-  const root=mkdtempSync(join(tmpdir(),'rehearsal-')),sent:string[]=[]
-  const host=await openLocal(new SqliteRepository(join(root,'stories.sqlite'),undefined,true),undefined,false,root,undefined,[],{transport:{async request({body}){
-    sent.push(hashOf(JSON.parse(body!).messages))
-    return new Response('data: '+JSON.stringify({choices:[{index:0,delta:{content:'Rehearsal.'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}})
-  }}})
-  const headers:Record<string,string>={origin:host.origin}
-  const send=async(path:string,body?:unknown,raw=false)=>{
-    const reply=await fetch(host.origin+'/api/'+path,{headers:{...headers,...(body===undefined?{}:{'content-type':raw?'application/octet-stream':'application/json'})},...(body===undefined?{}:{method:'POST',body:raw?body as string:JSON.stringify(body)})}),text=await reply.text()
-    if(!reply.ok)throw Error(path+' '+reply.status+' '+text.slice(0,200))
-    return {text,cookie:reply.headers.get('set-cookie')}
-  }
-  const call:CallApp=async(path,body,raw)=>{const {text}=await send(path,body,raw);return path==='live/direct'||!text?text:JSON.parse(text)}
-  headers.cookie=(await send('pair',{code:host.link.split('=')[1]})).cookie!.split(';')[0]!
-  headers['x-csrf']=(await call('session')).csrf
-  const profile={...defaults(randomUUID()),name:'Rehearsal',auth:'keyless' as const,base:'https://synthetic.example/v1',model:'synthetic',contextLimit:32000,maxOutput:2000,supported:['reasoning_effort'],reasoning_effort:'low' as const}
-  await call('connections',profile);await call('connections/select',profile.id)
-  return {app:await testApp('TEST leak',{call,close:()=>{}}),sent,close:()=>host.close()}
-}
 async function run(ask:Awaited<ReturnType<typeof testApp>>['ask']){
   for(const {moment,form,messages,hash} of requests)for(let tries=0;tries<2;tries++){
     const found=state.results.find(row=>row.moment===moment&&row.form===form)
@@ -81,7 +57,7 @@ async function run(ask:Awaited<ReturnType<typeof testApp>>['ask']){
   }
 }
 if(mode==='rehearse'){
-  const {app,sent,close}=await here()
+  const {app,sent,close}=await rehearsalHost('TEST leak')
   await run(app.ask);await new Promise(done=>setTimeout(done,1500));await close()
   // Each once, in order, exactly, and nothing else.
   console.log(JSON.stringify(sent)===JSON.stringify(requests.map(row=>row.hash))?'exactly the 24 prepared requests left the host, and no other':'NOT THE PREPARED REQUESTS: '+sent.length)

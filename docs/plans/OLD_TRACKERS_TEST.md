@@ -1,6 +1,6 @@
 # Can the state of the story stand in for old trackers?
 
-2026-12-29. **Part 1 is done: condition 3 fails, so part 2 is not proposed in this form.** See the [result](#result-of-part-1), which also found a simpler way. Nothing was sent to an AI. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every real request needs the owner's yes. Written and reviewed by the same assistant.
+2026-12-29. **Part 1 is done.** With the state alone in place of old trackers, condition 3 [fails](#result-of-part-1). With only repeated records taken out, and the state for what fell out, [all four hold](#the-combined-form). Part 2 waits for the owner's yes. Nothing was sent to an AI. This joins steps 4 and 6 of the [World Engine plan](WORLD_ENGINE_ACTIVE.md), as that plan foresaw for the case that almost nothing is lost. Part 1 is free and runs on the computer. Every real request needs the owner's yes. Written and reviewed by the same assistant.
 
 ## Why together
 
@@ -77,12 +77,32 @@ The second form is not perfect: what a tracker got wrong last stays, as it does 
 
 **Where nothing has to leave,** at 64,000 tokens with these stories, both forms shorten the request by about a fifth (from 43,000 to 46,000 tokens to 35,000).
 
-**Recommended:** change what *lean* means to "only repeated records leave, and the state tells what fell out". Then check conditions 1 to 4 for that form, still without requests, before asking for part 2. A model may still miss the examples of the format in old replies. Only real requests can show that.
+### The combined form
+
+The owner agreed to try both together: from old replies only repeated records leave, with old scenes and thoughts, and the state tells what fell out of the request. The same stories and the same 30 requests:
+
+| Condition, at 32,000 tokens | Result | |
+| --- | --- | --- |
+| 1. At least 2 turns more | 3 to 5 more: 14 and 15 instead of 10 and 11 | Holds |
+| 2. At most 2% of lines wrong, none over | 0 of 11 lines | Holds, but 11 lines are few |
+| 3. At least 90% of the lost values back | **118 of 118** | Holds |
+| 4. The test app can send the requests | 8 of 8 left a local copy of the app exactly as prepared | Holds. Not tried on the phone |
+
+- **Of the 87 values about somebody present or named that today's request no longer has, all 87 came back.** Repeated records alone bring 60. The longer request keeps those, and the state the other 27.
+- The block of the state is at most 140 and 158 tokens.
+- **One change of the app:** where a rule of a preset takes a record out of an old message, the state no longer tells it if a newer message still lists it. This counts only in chats with the state on. Two lines were still told without need, because the record of a wrong owner is not repeated later.
+- The sender of the test app now also places instructions after the last message, as the preset does.
+- **This is no independent test.** The form was chosen because of these two stories. That nothing listed last is lost holds by the way it is built; the numbers of the state do not.
+
+**In the app** this would need code of its own and a switch, off by default. The test makes a rule for each old reply, which no preset could do. Two things of the same name with different owners need care: the older record may be of another thing.
+
+**Before part 2** the background paragraphs of the stories have to stop repeating, and *lean* in the tables below means the combined form. A model may still miss the examples of the format in old replies. Only real requests can show that.
 
 **Limits:** two invented stories by the same assistant, who also chose what the lists leave out. Their background paragraphs repeat, which has to change before a real model reads them.
 
 ```
-node --import tsx scripts/measure-old-trackers.mts [--lines]
+node --import tsx scripts/measure-old-trackers.mts [32000|64000] [--lines]
+node --import tsx scripts/measure-old-trackers.mts sender
 ```
 
 It needs the bundled preset on the computer, prints only counts, and builds *lean* with a rule in a copy of the preset. The preset itself is not changed.
@@ -137,6 +157,6 @@ Single answers cannot show whether the format fades over time. Part 3 would let 
 | | Decision | Recommended |
 | --- | --- | --- |
 | 1 | Build part 1, on the computer and without requests | Done |
-| 1b | Let only repeated records leave, and check the conditions again | Yes, without requests |
+| 1b | Let only repeated records leave, and check the conditions again | Done, all four hold |
 | 2 | Keep T13 in old replies | Yes. Taking it out as well is a later test |
-| 3 | The 24 requests of part 2, with the preset | Not in the first form. Decide after 1b |
+| 3 | The 24 requests of part 2, with the preset | Yes, in the combined form, after its exact requests are prepared |

@@ -33,9 +33,9 @@ export async function testApp(label:string,app?:{call:CallApp;close:()=>void}):P
   const strangers=(await call('chats') as {title:string}[]).filter(row=>!row.title.startsWith(label))
   if(strangers.length)throw Error('this app has other chats')
   const presets:Partial<Record<string,{preset:string;revision:string}>>={}
-  const preset=async(kind:string,before:readonly string[],after:readonly string[])=>presets[kind]??=await (async()=>{
+  const preset=async(kind:string,before:readonly string[],after:readonly {content:string;depth:number}[])=>presets[kind]??=await (async()=>{
     const rows=[...before.map((content,index)=>({identifier:index?'before'+index:'main',name:'Before '+index,role:'system',content})),{identifier:'chatHistory',name:'History',marker:true},
-      ...after.map((content,index)=>({identifier:'after'+index,name:'After '+index,role:'system',content,injection_position:1,injection_depth:1,injection_order:100+index}))]
+      ...after.map(({content,depth},index)=>({identifier:'after'+index,name:'After '+index,role:'system',content,injection_position:1,injection_depth:depth,injection_order:100+index}))]
     const text=JSON.stringify({prompts:rows,prompt_order:[100000,100001].map(character_id=>({character_id,order:rows.map(({identifier})=>({identifier,enabled:true}))}))})
     const {ticket}=await call('engine/import',text,true),head=await call('engine/confirm',{name:label+' '+kind,ticket})
     return {preset:head.base?.preset??head.preset,revision:head.base?.revision??head.revision}
@@ -49,10 +49,10 @@ export async function testApp(label:string,app?:{call:CallApp;close:()=>void}):P
   }
   const ask:AskApp=async(kind,messages,sending)=>{
     // One system message and one of the user need no roles.
-    const roles=messages.map((row,index)=>row.role??(index?'user':'system')),start=roles.findIndex(role=>role!=='system'),of=(system:boolean,from:number)=>messages.filter((_,index)=>index>=from&&(roles[index]==='system')===system)
-    if(roles.at(-1)!=='user'||roles.slice(start).join(' ').replace(/ system/g,'').includes('user user'))throw Error('the chat does not end with the user, or has two in a row')
+    const roles=messages.map((row,index)=>row.role??(index?'user':'system')),start=roles.findIndex(role=>role!=='system')
+    if(roles.findLast(role=>role!=='system')!=='user'||roles.slice(start).join(' ').replace(/ system/g,'').includes('user user'))throw Error('the chat does not end with the user, or has two in a row')
     const spoken=messages.flatMap((row,index)=>roles[index]==='system'?[]:[{content:row.content,user:roles[index]==='user'}])
-    const base=await preset(kind,messages.slice(0,start).map(row=>row.content),of(true,start).map(row=>row.content)),chat=[{user_name:'User',character_name:'Character',create_date:'2026-12-28',chat_metadata:{}},
+    const base=await preset(kind,messages.slice(0,start).map(row=>row.content),messages.flatMap((row,index)=>index>=start&&roles[index]==='system'?[{content:row.content,depth:roles.slice(index).filter(role=>role!=='system').length}]:[])),chat=[{user_name:'User',character_name:'Character',create_date:'2026-12-28',chat_metadata:{}},
       ...spoken.map(row=>({name:row.user?'User':'Character',is_user:row.user,send_date:'2026-12-28',mes:row.content}))]
     // Imported, because a passage is longer than a message that can be typed.
     const made=await call('sessions/import/sillytavern',{key:randomUUID(),title:label,characterRevision:null,personaRevision:null,text:chat.map(row=>JSON.stringify(row)).join('\n')}),branch=made.branch??made.guard?.branch
