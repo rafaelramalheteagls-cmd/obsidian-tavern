@@ -1,5 +1,5 @@
 // What the app could check in structured observations, and which form survives. See docs/plans/P1_2_STRUCTURED_OBSERVATIONS.md.
-// Usage: node --import tsx scripts/measure-observations.mts [--holdout] [--forms] [--sources]    Sends nothing.
+// Usage: node --import tsx scripts/measure-observations.mts [--holdout] [--forms] [--sources] [--simple]    Sends nothing.
 import {createHash} from 'node:crypto'
 import {mkdtempSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -12,20 +12,23 @@ import {longCampaigns} from '../test/fixtures/long-campaigns.ts'
 import {factCases,factCast} from '../test/fixtures/memory-facts.ts'
 import {notedCases,notedCast,notedPlayer,type NotedCase} from '../test/fixtures/memory-observations.ts'
 import {changesIn} from '../test/memory-facts-reader.ts'
-import {checkRows,holderFits,notedInstruction,splitAnswer,standIn} from '../test/observations-reader.ts'
+import {checkRows,holderFits,notedInstruction,proven,simpleFits,simpleForm,simpleInstruction,splitAnswer,standIn} from '../test/observations-reader.ts'
 
 const before:ObservationSource={contract:1,id:'before',version:1,authority:'keeper'},none={shared:new Set<string>(),players:new Set<string>()}
 const say=(name:string,attribute:string,value:string):Observation=>({source:before,subject:{kind:'item',name},attribute,value,modality:'fact',time:'lasting',span:{start:0,end:0}})
 const range=(hits:number,all:number)=>{if(!all)return '-';const z=1.96,p=hits/all,mid=p+z*z/(2*all),off=z*Math.sqrt(p*(1-p)/all+z*z/(4*all*all)),by=1+z*z/all;return `${Math.round(Math.max(0,(mid-off)/by)*100)} to ${Math.round(Math.min(1,(mid+off)/by)*100)}%`}
 const veto=(process.argv.find(arg=>arg.startsWith('--veto='))?.slice(7)??'quote') as 'message'|'quote'|'none'
+/** The same rows in the second form, which says less. */
+const simple=process.argv.includes('--simple'),shorter=(line:string)=>{const f=line.split('|').map(field=>field.trim()),done=f[4]==='done',number=f.length>7?f[f.length-2]!:'0'
+  return [done?f[0]==='END'?'GONE':f[0]==='HAS'?'GIVE':f[0]:'TALK',f[1],f[0]==='END'?f[2]:f[3],number].join(' | ')}
 type Case=NotedCase&{people:readonly string[];players:ReadonlySet<string>}
 function judge(row:Case){
   const world=newWorld(),thing=row.rows[0]?.split('|')[1]!.trim()??'',passage=row.passage.map((line,at)=>({id:'m'+at,narrator:line.who==='Narrator',text:line.text}))
   if(row.had)stepWorld(world,{id:'before',place:0,prose:'',people:row.people,observations:[say(thing,'owner',row.had),say(thing,'quantity','1')]},none)
-  const checked=checkRows(splitAnswer('EVENTS:\n'+row.rows.join('\n')).noted,passage,{...row,veto}),why=checked.map(one=>one.why??'').filter(Boolean)
+  const checked=checkRows(simple?splitAnswer('EVENTS:\n'+row.rows.map(shorter).join('\n'),false,simpleForm).noted.map(one=>proven(one,passage,row.players)):splitAnswer('EVENTS:\n'+row.rows.join('\n')).noted,passage,{...row,veto}),why=checked.map(one=>one.why??'').filter(Boolean)
   for(const [at,{text}] of passage.entries()){
     const holder=()=>activeSlots(world).find(slot=>slot.attribute==='owner'&&nameKey(slot.name)===nameKey(thing))?.value
-    const use=checked.filter(one=>one.at===at&&one.observation&&(holderFits(one,holder())||(why.push('holder'),false)))
+    const use=checked.filter(one=>one.at===at&&one.observation&&((simple?simpleFits:holderFits)(one,holder())||(why.push('holder'),false)))
     stepWorld(world,{id:'m'+at,place:at+1,prose:[text,...use.map(one=>standIn(one.observation!))].join('\n'),people:row.people,observations:use.map(one=>one.observation!)},{shared:none.shared,players:row.players})
   }
   const slots=activeSlots(world),changed=slots.filter(slot=>slot.since!==undefined&&slot.since>0),[name,after]=row.truth??[]
@@ -38,7 +41,7 @@ function report(title:string,rows:readonly Case[]){
     const mine=rows.filter(row=>row.language===language&&row.sort===sort).map(row=>({row,...judge(row)})),of=(outcome:string)=>mine.filter(row=>row.outcome===outcome).length
     if(!mine.length)continue
     console.log(`${language} ${sort}: ${mine.length} cases, right ${of('right')}${sort==='right'?` (${range(of('right'),mine.length)})`:''}, false changes ${of('false change')}, nothing ${of('missed')+of('nothing')}, secrets a prompt could be told ${mine.filter(row=>row.leak).length}`)
-    for(const {row,outcome,why,leak} of mine)if(sort==='right'?outcome!=='right':outcome==='false change'||leak)console.log(`   ${outcome}${leak?', secret told':''} (${why||'no check failed'}) [${row.about}] ${row.rows.join(' // ')}`)
+    for(const {row,outcome,why,leak} of mine)if(sort==='right'?outcome!=='right':outcome==='false change'||leak)console.log(`   ${outcome}${leak?', secret told':''} (${why||'no check failed'}) [${row.about}] ${(simple?row.rows.map(shorter):row.rows).join(' // ')}`)
   }
 }
 /** The P1.1 cases, answered by a model that is always right, and by one that takes every sentence for something that happened. */
@@ -117,7 +120,7 @@ if(process.argv.includes('--forms')){
     console.log(`   ${name}: A text ${sum(formA,(text,part)=>readA(text,part,cut),false)} | B JSON ${sum(formB,strict,true)} | B mended ${sum(formB,mended,true)}`)
   }
   const cost=(texts:string[])=>texts.reduce((n,text)=>n+fallback.output(text),0)/texts.length,today=cost(passages.map(row=>row.text!))
-  console.log(`\n== Tokens of an answer, estimated: today ${today.toFixed()}, A ${cost(formA).toFixed()}, B ${cost(formB).toFixed()}. Two events: ${cost(parts.map(part=>'\n\nEVENTS:\n'+part.events.join('\n'))).toFixed()}, NONE ${fallback.output('\n\nEVENTS:\nNONE')}. The instruction for A: ${fallback.output(notedInstruction)}`)
+  console.log(`\n== Tokens of an answer, estimated: today ${today.toFixed()}, A ${cost(formA).toFixed()}, B ${cost(formB).toFixed()}. Two events: ${cost(parts.map(part=>'\n\nEVENTS:\n'+part.events.join('\n'))).toFixed()}, NONE ${fallback.output('\n\nEVENTS:\nNONE')}. The instruction for A: ${fallback.output(notedInstruction)}, for the second form ${fallback.output(simpleInstruction)}; two of its rows ${fallback.output(events.slice(0,2).map(shorter).join('\n'))}`)
 }
 if(process.argv.includes('--sources')){
   const flat=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),hash=(messages:readonly Message[])=>createHash('sha256').update(JSON.stringify(messages)).digest('hex').slice(0,16)
