@@ -2,6 +2,31 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## 0.1.21 (2026-12-30)
+
+The state of a story can be looked at, and what is only probable is told to the AI as probable. No change of the database format or of the preset. Chats of 0.1.20 open as they are.
+
+**State of the story** (experimental)
+- **See what the app remembers**, in the details of every chat: people, things, quests and relationships, with a mark at what is probable or in conflict, and a link to the message each value comes from. Only to look at. Nothing has to be checked, and it works with the switch off (#248).
+- With **Remind the AI of the state of the story** on, a change that only a tracker tells is no longer left out. The AI gets it marked "probably", beside what was known before, and is told to let nothing important depend on it (#247).
+
+**Fixed**
+- Old passages that the memory adds to a request no longer carry pieces of trackers (#245).
+- A fact whose message the AI did not name is no longer tied to the last message by guess. It goes when any message it can come from is hidden (#238).
+- On a slow PC, saving or opening an API key no longer stops the app or fails after 5 seconds (#233), and the remembered permission is no longer lost (#235).
+
+**Not visible in the app**
+- The engine that follows the story no longer depends on one preset inside (#232). For now only the trackers of Obsidian RP are read.
+- Studies of other ways to fill the state, none of them built in (#234, #236, #237, #239 to #244), and the plan of the state (#246).
+
+**Known limits**
+- What the list says can be wrong and cannot be corrected yet. A thing that first appears in the hands of somebody who borrowed it gets that person as its owner.
+- The numbers behind "probably" come from invented stories. Whether a model treats the word well was not tried.
+- Without trackers the list stays empty.
+- The limits of 0.1.20 still hold.
+
+Update as described under 0.1.18.
+
 ## 0.1.20 (2026-12-29)
 
 The app can follow the state of a story by itself. Experimental and off by default. No change of the database format, of the preset, or of what is sent to the AI while it is off. Chats of 0.1.19 open as they are.
