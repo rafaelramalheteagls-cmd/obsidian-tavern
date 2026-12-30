@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useRef,useState} from 'react'
 import type {CharacterDraft} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -44,7 +45,7 @@ export function DescribeCharacter({t,language,connection,onConnect,idea,setIdea,
     <h3 id="describe-character-title">{t('Create from a description','Criar a partir de uma descrição')}</h3>
     {connection?<form className="describeCharacter" onSubmit={event=>{event.preventDefault();void write()}}>
       <label className="editorField"><span>{t('Who is this character?','Quem é este personagem?')}</span>
-        <textarea autoFocus value={idea} maxLength={4000} disabled={writing} onChange={event=>setIdea(event.target.value)}
+        <TextArea t={t} label={t('Who is this character?','Quem é este personagem?')} autoFocus value={idea} maxLength={4000} disabled={writing} onChange={event=>setIdea(event.target.value)}
           placeholder={t('A retired lighthouse keeper who talks to the sea, grumpy but kind…','Uma faroleira aposentada que conversa com o mar, rabugenta mas gentil…')}/></label>
       <p>{t('Sends one request to','Envia uma solicitação para')} {connection}. {t('You review the result before anything is saved.','Você revisa o resultado antes de salvar.')}</p>
       <div className="libraryActions">

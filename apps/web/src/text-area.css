@@ -1,0 +1,13 @@
+.expandable{display:block;position:relative;min-width:0}
+.expandable.expandable>textarea{margin-top:0;padding-right:52px}
+.modalBody .expandable{margin-top:10px}
+.expandable>button.expandEditor{position:absolute;top:5px;right:16px;display:grid;place-items:center;width:32px;height:32px;min-height:0;padding:0;border:0;border-radius:8px;
+  background:color-mix(in srgb,var(--surface) 82%,transparent);color:var(--muted)}
+.expandable>button.expandEditor:hover:not(:disabled){color:var(--gold)}
+@media(pointer:coarse){.expandable>button.expandEditor{width:40px;height:40px}.expandable.expandable>textarea{padding-right:60px}:where(.expandable>textarea){min-height:52px}}
+/* The keyboard of a phone makes the page shorter, so the height follows it. */
+.expandedEditor{width:min(1100px,calc(100vw - 24px));max-width:none;height:calc(100dvh - 24px);max-height:none;overflow:hidden}
+.expandedEditor>div{box-sizing:border-box;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:20px}
+.expandedEditor h2{margin:0;font:22px Georgia,serif;overflow-wrap:anywhere}
+.expandedEditor.expandedEditor textarea{height:100%;min-height:0;margin:0;resize:none;padding:14px;border:1px solid #494953;border-radius:9px;background:#16161c;color:inherit;font-size:16px;line-height:1.6}
+.expandedEditor button{justify-self:end;min-width:110px}

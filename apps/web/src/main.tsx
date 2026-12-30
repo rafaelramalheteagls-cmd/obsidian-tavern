@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {StorageNotice} from './StorageNotice.tsx'
 import { lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ComponentProps,type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -1845,7 +1846,7 @@ function App(){
         await api('chats/label',{branch:view.guard.branch,background})
         await refresh(view.guard.branch)
       }}}:{})}/>}
-    {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
+    {dialog==='edit'&&<Modal title={t.edit} close={close}><TextArea t={tr} autoFocus label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
       {edit.target===tail?.id?<div className="end"><button onClick={close}>{t.cancel}</button>
         <button className={canResend?undefined:'primary'} disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('edit',edit.target,edit.text)}>{t.save}</button>
         {canResend&&<button className="primary" disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('edit',edit.target,edit.text,true)}>

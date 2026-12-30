@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useRef,useState} from 'react'
 import {engineCategories,engineConflicts,engineTriggers,type EngineDraft,type EngineEditor,type EngineModule} from '@tavern/contracts'
 import {Icon} from './icons.tsx'
@@ -290,7 +291,7 @@ export function AdvancedProtocols({editor,draft,t,readonly,change,selected,selec
       <p>{t('Use module IDs. The supported rule kinds are prefer, rank and requires-active. Apply validates the rule fields. Preview or save validates references.',
         'Use IDs de módulos. Os tipos de regra aceitos são prefer, rank e requires-active. Aplicar valida os campos. A prévia ou o salvamento valida as referências.')}</p>
       <label className="editorField">{t('Conflict rules JSON','JSON das regras de conflito')}
-        <textarea className="engineCode" readOnly={readonly} value={rules??JSON.stringify(draft.conflicts,null,2)} maxLength={65536}
+        <TextArea t={t} label={t('Conflict rules JSON','JSON das regras de conflito')} className="engineCode" readOnly={readonly} value={rules??JSON.stringify(draft.conflicts,null,2)} maxLength={65536}
           onChange={e=>{setRules(e.target.value);pendingChanged(true)}}/></label>
       {error&&<p role="alert">{error}</p>}
       {!readonly&&<div className="libraryActions"><button className="outline" disabled={rules===undefined} onClick={()=>{

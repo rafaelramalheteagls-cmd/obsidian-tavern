@@ -53,6 +53,8 @@ for(const language of ['en','pt-BR'])for(const layout of ['desktop','mobile']){
         await budget.fill('64')
         await scan.focus()
         await page.keyboard.press('Tab')
+        await expect(button(t('Expand the editor','Ampliar o editor'))).toBeFocused()
+        await page.keyboard.press('Tab')
         await expect(button(t('Remove Harbor Almanac · Revision 1','Remover Almanaque do porto · Revisão 1'))).toBeFocused()
         await page.keyboard.press('Tab')
         await expect(run).toBeFocused()

@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useState,type ReactNode} from 'react'
 import {personaDescriptionLimit,personaFields,personaLabelLimit,personaTitle,type PersonaCard,type PersonaEditor,type PersonaFields,type PersonaLibrary} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
@@ -58,7 +59,7 @@ function PersonaForm({initial,t,language,dirtyChanged,onBack,onSaved}:{
   }
   function text(key:'description'|'background'|'appearance'|'personality'|'privateNotes',label:string,prompt=true){
     return <label className="editorField"><span>{label}</span>
-      <textarea aria-label={label} maxLength={key==='description'?undefined:6000} value={fields[key]} onChange={e=>change(key,e.target.value)}/>
+      <TextArea t={t} label={label} {...(key==='description'?{}:{maxLength:6000})} value={fields[key]} onChange={e=>change(key,e.target.value)}/>
       {prompt&&<small>{t('Prompt field','Campo do prompt')}</small>}
     </label>
   }

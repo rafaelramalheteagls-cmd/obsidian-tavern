@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useCallback,useEffect,useId,useRef,useState} from 'react'
 import {memorySummaryLimit,type MemorySummaryView,type MemoryUse} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -94,7 +95,7 @@ export default function MemoryScreen({branch,enabled,covered,writing,advanced,bl
         {editing?<>
           {draft.proposed&&<p>{t('New version from the AI. It replaces the summary only when you save it.','Nova versão da IA. Ela só substitui o resumo quando você salvar.')}</p>}
           {draft.proposed&&<details open><summary>{t('Saved summary','Resumo salvo')}</summary><p className="memoryText">{row.text}</p></details>}
-          <textarea aria-labelledby={id} aria-describedby={id+'-count'} aria-invalid={invalid||undefined} rows={9} autoFocus value={draft.text}
+          <TextArea t={t} label={t('Summary','Resumo')} aria-labelledby={id} aria-describedby={id+'-count'} aria-invalid={invalid||undefined} rows={9} autoFocus value={draft.text}
             readOnly={!!work} onChange={event=>setDraft({...draft,text:event.target.value})}/>
           <p id={id+'-count'}>{text.length} / {memorySummaryLimit} {t('characters','caracteres')}</p>
           <div className="memoryActions">

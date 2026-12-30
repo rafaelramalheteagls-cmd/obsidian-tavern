@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useRef,useState} from 'react'
 import {simulationBudgetLimit,type SimulationInput,type SimulationResult,type StudioCatalog,type StudioPin} from '@tavern/contracts'
 import {api,RequestError} from './api.ts'
@@ -99,7 +100,7 @@ export function LoreSimulator({catalog,t,refresh}:{catalog:StudioCatalog;t:Trans
             {Object.entries(catalog.revisionBooks).map(([revision,book])=>
               <option key={revision} value={revision} disabled={pins.some(item=>item.book===book)}>{describe({revision,book})} · {revision.slice(0,8)}</option>)}
           </select></label>
-          <label>{t('Scan text','Texto para busca')}<textarea rows={2} maxLength={8192} value={text} onChange={event=>setText(event.target.value)}/></label>
+          <label>{t('Scan text','Texto para busca')}<TextArea t={t} label={t('Scan text','Texto para busca')} rows={2} maxLength={8192} value={text} onChange={event=>setText(event.target.value)}/></label>
         </>}
         {!active.length&&<p>{selected?t('No pinned lorebooks.','Nenhum livro vinculado.'):t('Select at least one revision.','Selecione pelo menos uma revisão.')}</p>}
         {active.map(pin=><div key={pin.book} className="loreActions"><span>{describe(pin)} · {pin.revision.slice(0,8)}</span>
