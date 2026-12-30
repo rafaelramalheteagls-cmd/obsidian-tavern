@@ -2,6 +2,17 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## 0.1.22 (2026-12-30)
+
+Two requests of a tester about branches. No change of the database format or of the preset. Chats of 0.1.21 open as they are.
+
+**Chats**
+- **Editing an older message** now changes its text where it is, as in SillyTavern: the messages after it stay and no branch is made. **Back to the original text** undoes it, and a new branch is still a choice in the same window. What the automatic memory already recorded does not change by itself; the app warns when a summary covers the message (#251).
+- 0.1.21 can open such chats and their backups, but shows the original text of the corrected messages.
+
+**Fixed**
+- A new branch starts with the manual memory of the one it was made from, instead of an empty one. Branches made before stay as they were (#250).
+
 ## 0.1.21 (2026-12-30)
 
 The state of a story can be looked at, and what is only probable is told to the AI as probable. No change of the database format or of the preset. Chats of 0.1.20 open as they are.
