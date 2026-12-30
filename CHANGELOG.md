@@ -2,6 +2,13 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## 0.1.23 (2026-12-30)
+
+A request of a tester on Windows. No change of the database format or of the preset. Chats of 0.1.22 open as they are, and the other way round.
+
+**Editors**
+- **Expand the editor:** the arrows in the corner of a long text field open the same text in a window as large as the screen, as in SillyTavern. It is in the editors of characters, personas, lorebooks, messages, memory, notes, regex rules and campaigns (#254).
+
 ## 0.1.22 (2026-12-30)
 
 Two requests of a tester about branches. No change of the database format or of the preset. Chats of 0.1.21 open as they are.
