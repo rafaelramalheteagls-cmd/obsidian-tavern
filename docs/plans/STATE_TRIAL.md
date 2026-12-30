@@ -1,6 +1,6 @@
 # Step 5: does a real model use the state well?
 
-**Status: prepared and rehearsed on the computer on 2026-12-30, see [what is ready](#what-is-ready). Nothing was sent to an AI.** The check on the phone is still missing. The requests need a yes of the owner, with the number below. It is step 5 of the [pragmatic state](PRAGMATIC_STATE.md#steps). Written and reviewed by the same assistant.
+**Status: prepared, rehearsed on the computer and checked on the phone on 2026-12-30, see [what is ready](#what-is-ready). Nothing was sent to an AI.** The requests need a yes of the owner, with the number below. It is step 5 of the [pragmatic state](PRAGMATIC_STATE.md#steps). Written and reviewed by the same assistant.
 
 ## In short
 
@@ -146,8 +146,7 @@ Prepared on 2026-12-30: [the 49 scenes with their key](../../test/fixtures/state
 - **One of them showed a weak point of the engine.** The text told the true bond in a sentence with "deve" (owes), which the rules read as doubt, so it was not taken. The false bond that came later was then the first one, and was told without "probably". The engine was not changed.
 - **A reply cut off at its limit** is judged, and counts as not whole.
 - The test part can not be sent before the first part is judged, nor if its scenes can be answered without the state.
-
-**Not done yet:** step 3, on the phone. It was locked.
+- **Checked on the phone:** the separate test app showed each of the 98 exactly as prepared, with GLM 5.3 Flash at FreeInference and low reasoning chosen, and sent none.
 
 ```
 node --import tsx scripts/state-trial.mts prepare|rehearse|check|first|phone|read|score dist/state-trial.json
