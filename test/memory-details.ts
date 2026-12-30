@@ -16,7 +16,7 @@ export const detailsOf=(campaign:Campaign)=>memoryDetails[campaign.id.split('-')
 const keyOf=(campaign:Campaign,run:number,request:MemoryRequest)=>[campaign.id,run,request.line,request.turn,request.kind,createHash('sha256').update(JSON.stringify(request.messages)).digest('hex').slice(0,16)].join('/')
 
 /** Whether a text has the detail: its words, and what it is about in the same or the next sentence. The model writes some memories of a Portuguese story in English. */
-export function tells(text:string,detail:Detail,language:'en'|'pt-BR'){
+export function tells(text:string,detail:Pick<Detail,'en'|'pt'|'near'>,language:'en'|'pt-BR'){
   const parts=fold(text).split(/(?<=[.!?…]["”']?)\s+|\n+/).filter(Boolean),values=language==='en'?[detail.en]:[detail.pt,detail.en]
   return parts.some((part,index)=>values.some(value=>value.test(part))&&detail.near.test([parts[index-1]??'',part,parts[index+1]??''].join(' ')))
 }

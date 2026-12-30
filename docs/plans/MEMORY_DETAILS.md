@@ -61,6 +61,6 @@ The first row differs by one from the table above, because the trial searches ev
 ## What I propose next
 
 1. **Ask the memory for a few small exact details,** in the same answer and without a request more: numbers, places, how something looks, how somebody found out. They stay when the matter is over and when summaries are joined.
-2. **Test it before it is built in,** with new invented stories that have long replies: the instruction of today against the new one. The number of requests is said before, and it needs a yes.
+2. **Test it before it is built in,** with new invented stories that have long replies: the instruction of today against the new one. The number of requests is said before, and it needs a yes. [Prepared](MEMORY_DETAILS_TRIAL.md) on the same day.
 3. **Rules before the answers:** clearly more details than today, no more false ones, and the facts and summaries as good as before.
 4. **Then one place for both switches:** the state of the story as an addition to the automatic memory.
