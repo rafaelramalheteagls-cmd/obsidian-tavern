@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import {expect,test} from 'vitest'
 import {observationStories,type ObservationStory} from './fixtures/observation-stories.ts'
 import {simpleForm,splitAnswer} from './observations-reader.ts'
-import {plainAnswer,scoreNotes,trialMessages,trialRequests,trialVerdict,type Language,type TrialRow} from './observation-trial.ts'
+import {plainAnswer,scoreNotes,trialMessages,trialRequests,trialVerdict,type Language,type TrialRow,type Way} from './observation-trial.ts'
 
 // The key and the judge of the real test in docs/plans/P1_2_STRUCTURED_OBSERVATIONS.md. Sends nothing.
 const languages=['en','pt'] as const,at=(language:Language)=>language==='en'?0:1
@@ -96,12 +96,13 @@ test('applies the rules of the plan',()=>{
   expect(fails(rows(),{now:0,simple:1})).toEqual(['unfinished'])
 })
 
-test('the four real answers of 2026-12-29 count as the plan says: one follows the form, so the test stopped',()=>{
-  const {answers}=JSON.parse(readFileSync('test/fixtures/observation-answers.json','utf8')) as {answers:{story:string;language:Language;text:string}[]}
-  expect(answers.map(({story,language,text})=>{
-    const score=scoreNotes(observationStories.find(one=>one.id===story)!,language,text,'notes')
-    return [story,language,text.split('EVENTS:')[1]!.trim().split('\n').length,splitAnswer(text).noted.length,score.form,score.used,score.wrong.length]
-  })).toEqual([['mill','en',3,2,false,0,0],['mill','pt',3,0,false,0,0],['toll-house','en',2,1,false,1,0],['toll-house','pt',1,1,true,1,0]])
+test('the real answers of 2026-12-29 count as the plan says: neither form was followed in all four, so both tests stopped',()=>{
+  const {answers}=JSON.parse(readFileSync('test/fixtures/observation-answers.json','utf8')) as {answers:{story:string;language:Language;way:Way;text:string}[]},count=(asked:Way)=>answers.filter(row=>row.way===asked).map(({story,language,text})=>{
+    const score=scoreNotes(observationStories.find(one=>one.id===story)!,language,text,asked)
+    return [story,language,text.split('EVENTS:')[1]!.trim().split('\n').length,(asked==='simple'?splitAnswer(text,false,simpleForm):splitAnswer(text)).noted.length,score.form,score.used,score.wrong.length]
+  })
+  expect(count('notes')).toEqual([['mill','en',3,2,false,0,0],['mill','pt',3,0,false,0,0],['toll-house','en',2,1,false,1,0],['toll-house','pt',1,1,true,1,0]])
+  expect(count('simple')).toEqual([['mill','en',3,2,false,2,0],['mill','pt',3,3,true,3,0],['toll-house','en',2,2,true,1,0],['toll-house','pt',1,1,true,1,0]])
 })
 
 test('the second form: a perfect answer covers the events, and what was only said changes nothing',()=>{
