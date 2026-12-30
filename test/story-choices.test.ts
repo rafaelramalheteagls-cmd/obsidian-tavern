@@ -98,7 +98,7 @@ describe('what the player decides about a value',()=>{
     expect(twice('Rui','Otto','Ana')).toBe('[message 1] Lantern: owner Ana, not Rui or Otto (corrected by the player)')
     expect(told(read([lantern('Otto '+'x'.repeat(70))],{1:[word('a',{value:'Rui'})]}),[1])).toEqual(['[message 1] Lantern: owner Rui (corrected by the player)'])
     const agreed=read([...gift,lantern('Helena')],words)
-    expect(told(agreed,[2,3,4])).toEqual([]);expect(told(agreed,[2,3])[0]).toContain('owner Helena (corrected by the player)')
+    expect(told(agreed,[2,3,4])).toEqual([]);expect(told(agreed,[2,3])[0]).toContain('owner Helena, not Ana or Rui (corrected by the player)')
     // Without a decision nothing is different.
     expect(told(read(gift),[1,2,3])).toEqual([])
   })
