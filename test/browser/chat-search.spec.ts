@@ -31,6 +31,8 @@ test('finds a message in another chat, opens it there, and exports the chat · '
     await page.addInitScript(branch=>localStorage.setItem('branch',branch),current)
     await page.goto(host.link)
     await expect(page.locator('.feed .messageBody')).toHaveCount(2)
+    // Without a character, nobody of the sample chat is named.
+    await expect(page.locator('.feed')).toContainText('Narrator');await expect(page.locator('.feed')).not.toContainText('Mira')
     await page.locator('.tavernToolStrip').or(page.locator('#workspace-navigation')).getByRole('button',{name:'Search library'}).filter({visible:true}).first().click()
     const finder=page.getByRole('dialog',{name:'Search library'})
     await finder.getByRole('textbox').fill('cafe hidden')
