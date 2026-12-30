@@ -2,6 +2,18 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## 0.1.24 (2026-12-30)
+
+No change of the database format or of the preset. Chats of 0.1.23 open as they are. 0.1.23 also opens those of this version, and keeps the new corrections without showing them.
+
+**State of the story (experimental)**
+- **Corrections:** the list of what the app remembers of the story can be confirmed, corrected, rejected or marked as no longer true, with an undo. The app never asks for it (#256).
+- **Additions:** the player can add people, things, quests and relationships, and with whom a thing is, in any chat, with any preset or none, also without trackers (#257).
+- Where a chat asks for it, the AI is told both, marked as said by the player.
+
+**Chats**
+- The export of one chat says that the memory, the facts and these corrections do not go along. A full backup has them (#256).
+
 ## 0.1.23 (2026-12-30)
 
 A request of a tester on Windows. No change of the database format or of the preset. Chats of 0.1.22 open as they are, and the other way round.
