@@ -196,6 +196,8 @@ Sent on 2026-12-30 with the yes of the owner: 98 requests, no failure and no rep
 
 **The price of the second point:** in the invented stories of step 1 more than 98% of the probable values were right, so mostly right ones leave with the wrong ones. The rule was fixed before the answers, and a mistake told as certain is what the owner ruled out. So I recommend to follow it.
 
+**Decided later the same day:** the owner chose otherwise. No app is always right, and the goal is that more details are remembered. "Probably" stays in the prompt, the state stays optional like the automatic memory, and the list says that the AI may take the probable as certain.
+
 ## What it can not show
 
 - **Other models.** Only GLM 5.3 Flash with the settings of the owner.

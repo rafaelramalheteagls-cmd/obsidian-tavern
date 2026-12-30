@@ -307,7 +307,7 @@ On 2026-12-30 the owner asked for a small test with the AI set up on their phone
 1. Decided on 2026-12-30: this direction and step 1.
 2. Decided on 2026-12-30: corrections are kept with the records of the memory, and step 3.
 3. Done on 2026-12-30: [step 5](STATE_TRIAL.md#the-result), the real test. The state helped in 19 of 24 scenes and none was right without it, but the model takes "probably" as certain and followed 3 of 6 corrections. By its rules step 6 is not recommended.
-4. Open: "probably" leaves the prompt and stays in the list.
+4. Decided on 2026-12-30: "probably" stays in the prompt. The goal of the owner is that the AI remembers more details, not that it is never wrong. Without "probably" the AI is told 76 and 83% of what is known in the two invented stories, with it 93 and 95%. The list says that the AI may take it as certain. The change that took it out was [closed without a merge](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/pull/266).
 
 ## Run the measurement
 
