@@ -1,7 +1,7 @@
 import {MemoryRepository} from '../packages/database/src/index.ts'
-import {fallback,guardOf,nextConfiguration,omittedIds,withHistoryTrim,type FactChange,type Gateway,type Message} from '../packages/core/src/index.ts'
-import {hiddenSources} from '../packages/memory-engine/src/index.ts'
-import {passagesMessage,worldStateMessage,type ToldOfWorld} from '../packages/prompt-engine/src/index.ts'
+import {fallback,guardOf,nextConfiguration,omittedIds,withHistoryTrim,type FactChange,type Gateway,type Line,type Message} from '../packages/core/src/index.ts'
+import {findPassages,hiddenSources} from '../packages/memory-engine/src/index.ts'
+import {worldStateMessage,type WorldTelling} from '../packages/prompt-engine/src/index.ts'
 import {readOmp} from '../packages/world-engine/src/index.ts'
 import {gatewaySettings} from '../apps/server/src/bound-planner.ts'
 import {CharacterLibraryService} from '../apps/server/src/characters.ts'
@@ -36,6 +36,9 @@ const contract={...defaultTrackers,trackers:ompTrackers.map(row=>row.id)}
 const flat=(text:string)=>text.replace(/\s+/g,' ')
 export const limit=20_000,output=512,room=600
 
+/** What of a path a request may quote: not what it has already, and nothing hidden, taken out or kept from the memory. */
+export const oldMessages=(path:readonly Line[],sent:ReadonlySet<string>,withheld:ReadonlySet<string>=new Set()):OldMessage[]=>path.flatMap((row,index)=>
+  row.omitted||sent.has(row.id)||withheld.has(row.id)||row.role==='system'?[]:[{id:row.id,place:index+1,role:row.role,text:row.text}])
 /** `bundled`: the text of a real preset with trackers, instead of the invented one. */
 export async function openCampaign(turns:readonly CampaignTurn[],language:Language,{preset,memory}:Setup,bundled?:string){
   const repo=new MemoryRepository(),engine=new WorldEngine(repo,()=>false),app=new Narrative(repo,Date.now),{card,player,others}=casts[language]
@@ -79,19 +82,18 @@ export async function openCampaign(turns:readonly CampaignTurn[],language:Langua
   }):[])
   const known=new Map((summaries.facts??[]).map(({fact})=>[fact.source,fact.knows==='*'?['*']:fact.knows]))
   const audience=(id:string):Audience=>({...(present.has(id)?{present:present.get(id)!}:{}),...(known.has(id)?{known:known.get(id)!}:{})})
-  const plan=(question:string,world?:Parameters<typeof planWithOrigin>[6])=>{
+  const plan=(question:string,world?:WorldTelling)=>{
     const history=[...scene.history,{...view.history[0]!,id:'asked',role:'user' as const,text:question}]
     const context={guard:guardOf(view.guard),story:view.story,coins:view.coins,actor:'guide',...scene,persona:view.persona,preset:view.preset,operation:'normal',mode:'normal',compilation:undefined,
       ...summaries,history,memories:[],base:view.guard.head,prefix:'',resumed:false} as unknown as Parameters<typeof planWithOrigin>[0]
     return {history,...planWithOrigin(context,settings.contextLimit,output,fallback,settings,world)}
   }
   /** Old messages that a request with these messages may quote. */
-  const eligible=(sent:ReadonlySet<string>):OldMessage[]=>view.sent.flatMap((row,index)=>
-    sent.has(row.id)||withheld.has(row.id)||row.role==='system'?[]:[{id:row.id,place:index+1,role:row.role,text:row.text}])
+  const eligible=(sent:ReadonlySet<string>)=>oldMessages(view.sent,sent,withheld)
   /** The request of the app, or the same request with a block of its own. `tokens`: what that block costs, or the old passages of the app. */
   const request=(question:string,here:readonly string[],variant:Variant,rules:RecallRules,audienceRule:AudienceRule)=>{
     const cost=(message:Message)=>fallback.message(message)
-    let quotes:Recalled[]=[],state_:readonly ToldOfWorld[]=[],refused=0,block:Message|undefined,ms=0
+    let quotes:Recalled[]=[],state_:ReturnType<WorldTelling>=[],refused=0,block:Message|undefined,ms=0
     const telling=variant==='C'||variant==='D'?engine.telling(state,view,[...view.history,{id:'asked',role:'user',text:question}]):undefined
     const result=plan(question,variant==='A'?undefined:need=>{
       const started=performance.now(),space=Math.min(need.room,room)
@@ -124,7 +126,6 @@ export async function openCampaign(turns:readonly CampaignTurn[],language:Langua
   const turnOf=new Map(ids.map((id,index)=>[id,turns[index>>1]!]))
   return {app,repo,branch,view,state,engine,ids,turnOf,request,eligible,audience}
 }
-import {findPassages} from '../packages/memory-engine/src/index.ts'
 /** `findPassages` over the same messages, unchanged. */
 export const plainSearch=(rows:readonly OldMessage[],question:string):Recalled[]=>findPassages(rows,question,3).map(({index,text})=>({...rows[index]!,passage:text}))
 export const has=(text:string,part:string)=>flat(text).includes(flat(part))
