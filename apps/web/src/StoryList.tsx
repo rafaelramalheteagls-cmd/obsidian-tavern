@@ -28,22 +28,25 @@ export default function StoryList({branch,version,enabled,t,close,openMessage}:{
   },[branch])
   useEffect(()=>{const request=new AbortController();void load(request.signal);return()=>request.abort()},[load,version])
 
-  // The button that was pressed may be gone. The entry it was in is not.
+  const form=editing?.key.split('\n')[0]??adding,left=useRef<string>(undefined)
+  // The button or field that had the focus may be gone. It goes to the entry it was in, or to the button that adds a new one.
   useEffect(()=>{
-    const id=after.current
-    after.current=undefined
-    if(id!==undefined&&!body.current?.contains(document.activeElement))[...body.current?.querySelectorAll<HTMLElement>('li[data-entry]')??[]].find(row=>row.dataset.entry===id)?.querySelector<HTMLElement>('summary')?.focus()
-  },[list])
+    const id=after.current??(form===undefined?left.current:undefined),active=document.activeElement
+    after.current=undefined;left.current=form
+    if(id===undefined||form!==undefined||active&&active!==document.body&&active.tagName!=='DIALOG')return
+    const entry=[...body.current?.querySelectorAll<HTMLElement>('li[data-entry]')??[]].find(row=>row.dataset.entry===id)
+    ;(entry?.querySelector<HTMLElement>('summary')??adder.current)?.focus()
+  },[list,form])
   async function save(entry:string,input:StoryChoiceSave){
     if(busy)return
     setBusy(true);setNote(undefined)
     try{
       after.current=entry
       setList(await api<StoryListView>('sessions/story',input));setEditing(undefined);setAdding(undefined)
-      if(!entry)requestAnimationFrame(()=>adder.current?.focus())
       setNote({text:'undo' in input?t('Taken back.','Desfeito.'):enabled?t('Saved. The AI is told with the next message, and may still get it wrong.','Salvo. A IA fica sabendo na próxima mensagem, e ainda pode errar.'):
         t('Saved. In this chat the AI is not reminded of it.','Salvo. Nesta conversa a IA não é lembrada disto.')})
     }catch(error){
+      after.current=undefined
       const stale=error instanceof Error&&error.message==='stale'
       setNote({error:true,text:stale?t('The story changed meanwhile. Look at the list again.','A história mudou nesse meio-tempo. Olhe a lista de novo.'):t('It could not be saved. Try again.','Não foi possível salvar. Tente de novo.')})
       if(stale){setEditing(undefined);setAdding(undefined);await load()}
@@ -109,7 +112,7 @@ export default function StoryList({branch,version,enabled,t,close,openMessage}:{
     {failed?<div className="notice" role="alert">{t('The list could not be read.','Não foi possível ler a lista.')} <button type="button" className="outline" onClick={()=>void load()}>{t('Try again','Tentar de novo')}</button></div>:
       <p role="status">{!list?t('Reading the story…','Lendo a história…'):!list.entries.length?t('Nothing yet. The list fills up when the replies of this chat have trackers. Without them, only what you add is here.','Nada ainda. A lista se enche quando as respostas desta conversa têm trackers. Sem eles, só aparece aqui o que você acrescentar.'):''}</p>}
     {list&&(!list.open?<p>{t('Something can be added after the first reply.','Dá para acrescentar algo depois da primeira resposta.')}</p>:adding===''?
-      <StoryAdd entries={list.entries} label={label} t={t} busy={busy} close={()=>{setAdding(undefined);requestAnimationFrame(()=>adder.current?.focus())}} save={add=>void save('',{branch,...add})}/>:
+      <StoryAdd entries={list.entries} label={label} t={t} busy={busy} close={()=>setAdding(undefined)} save={add=>void save('',{branch,...add})}/>:
       <button ref={adder} type="button" className="outline" onClick={()=>{setNote(undefined);setAdding('')}}>{t('Add to the story','Acrescentar à história')}</button>)}
     <div ref={body}>{groups.map(([title,rows],index)=>!!rows.length&&<section key={title} aria-labelledby={field+index}><h3 id={field+index}>{title}</h3><ul>{rows.map(line)}</ul></section>)}
     {!!over.length&&<details className="storyOver"><summary>{t('Over','Terminados')} ({over.length})</summary><ul>{over.map(line)}</ul></details>}</div>
