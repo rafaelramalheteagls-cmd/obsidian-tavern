@@ -88,6 +88,18 @@ test('word search finds exact passages by uncommon words, in any form and accent
   expect(long).toContain('farol')
 })
 
+test('a passage has no piece of a tracker, wherever it stands in the message, and keeps the letters of the story',()=>{
+  const scene=(tag:string,at:string)=>`<${tag}>\nDate: Unknown\nLocation: ${at}\nPresent: Rui\n</${tag}>`
+  const reply=scene('obs_world','Lighthouse')+'\n\nAna hides the copper lantern.\n\n<obs_nexus>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n'+scene('obs_world_end','Cellar')
+  const find=(text:string,query:string)=>findPassages([{text}],query,3).map(row=>row.text)
+  expect(find(reply,'Where is the copper lantern?')).toEqual(['Ana hides the copper lantern.'])
+  for(const query of ['Who is at the lighthouse?','And the cellar?'])expect(find(reply,query)).toEqual([])
+  // A letter that somebody reads is part of the story. A reply that was cut inside a tracker quotes what came before it.
+  expect(find('<obs_letter>\nBody: Meet me at the lighthouse.\n</obs_letter>','The lighthouse?')[0]).toContain('Meet me at the lighthouse.')
+  expect(find('Ana hides the lantern.\n\n<obs_nexus>\n<obs_memory>\nFact: The lantern','The lantern?')).toEqual(['Ana hides the lantern.'])
+  expect(find(scene('obs_world','Lighthouse'),'The lighthouse?')).toEqual([])
+})
+
 test('only a reply in the agreed form becomes a summary',()=>{
   for(const reply of ['SUMMARY:\nMira left.','**SUMMARY:**\n\nMira left.','<think>Hm.</think>\n## Summary\nMira left.','SUMMARY: Mira left.'])
     expect(parseSummary(reply)).toBe('Mira left.')
