@@ -1,4 +1,4 @@
-// The real test of docs/plans/P1_2_STRUCTURED_OBSERVATIONS.md, with invented passages. Keep the files in dist/.
+// The real test of docs/plans/P1_2_STRUCTURED_OBSERVATIONS.md, with invented passages and the second form. Keep the files in dist/.
 // Usage: node --import tsx scripts/observations-test.mts prepare|rehearse|check|develop|phone|form|read|score <results.json>
 // `prepare` writes the 52 requests beside the results. `rehearse` sends them through a real host on this computer to a provider that only repeats a word.
 // `check` lets the app on the phone show each one and sends nothing. `develop` sends the 4 REAL requests for the form, `phone` the 48 of the test. Both only with the owner's yes.
@@ -14,19 +14,19 @@ import {rehearsalHost} from './rehearsal-host.mts'
 import {testApp,type AppAnswer} from './test-app.mts'
 
 type Result=AppAnswer&Omit<TrialRequest,'messages'>
-type State={sent:number;tokens:number;failures:number;unfinished:Record<Way,number>;stopped?:string;settings?:string;results:Result[]}
+type State={sent:number;tokens:number;failures:number;unfinished:Partial<Record<Way,number>>;stopped?:string;settings?:string;results:Result[]}
 const limits={requests:60,tokens:260_000,ms:240_000,failures:3},pause=3000
 const [,,mode,given]=process.argv
 if(!mode||!given||!['prepare','rehearse','check','develop','phone','form','read','score'].includes(mode))throw Error('usage')
 const beside=(name:string)=>given.replace(/\.json$/,'')+'.'+name+'.json',size=(row:TrialRequest)=>row.messages.reduce((sum,message)=>sum+fallback.message(message as never),0)
 const nameOf=({story,language,way,run}:Omit<TrialRequest,'messages'>)=>[story,language,way,run].join(' '),storyOf=(id:string)=>observationStories.find(story=>story.id===id)!
 const file=mode==='rehearse'?beside('rehearsal'):given
-const state:State=mode!=='rehearse'&&existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{sent:0,tokens:0,failures:0,unfinished:{now:0,notes:0},results:[]}
+const state:State=mode!=='rehearse'&&existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{sent:0,tokens:0,failures:0,unfinished:{now:0,simple:0},results:[]}
 if(mode==='prepare'){
   if(state.results.some(row=>row.set==='test'))throw Error('the test has begun, so its requests stay as they are')
   const rows=trialRequests()
   mkdirSync(dirname(given),{recursive:true});writeFileSync(beside('requests'),JSON.stringify(rows,null,1))
-  for(const set of ['development','test'] as const)for(const way of ['now','notes'] as const){const sizes=rows.filter(row=>row.set===set&&row.way===way).map(size);if(sizes.length)console.log(set,way,sizes.length,'requests, about',sizes.reduce((a,b)=>a+b),'tokens in, the largest',Math.max(...sizes))}
+  for(const set of ['development','test'] as const)for(const way of ['now','simple'] as const){const sizes=rows.filter(row=>row.set===set&&row.way===way).map(size);if(sizes.length)console.log(set,way,sizes.length,'requests, about',sizes.reduce((a,b)=>a+b),'tokens in, the largest',Math.max(...sizes))}
   console.log('together',createHash('sha256').update(rows.map(row=>row.hash).join()).digest('hex').slice(0,16))
   process.exit()
 }
@@ -46,7 +46,7 @@ async function run(rows:readonly TrialRequest[],ask:Awaited<ReturnType<typeof te
     state.sent+=Math.max(0,(got.attempts??1)-1);state.tokens+=(got.usage?.reportedInput??size(row))+(got.usage?.reportedOutput??0)
     state.failures=text?0:state.failures+1
     // Only what the model did not finish. A refused key or a lost connection says nothing about the form.
-    if(!text&&(got.finish==='length'||got.status==='accepted'||got.status==='completed'))state.unfinished[row.way]++
+    if(!text&&(got.finish==='length'||got.status==='accepted'||got.status==='completed'))state.unfinished[row.way]=(state.unfinished[row.way]??0)+1
     if(text)state.results.push({...about,...got})
     save()
     console.log(state.sent,name,got.status,got.finish??'',got.ms+' ms',state.tokens,'tokens')
@@ -60,7 +60,7 @@ async function run(rows:readonly TrialRequest[],ask:Awaited<ReturnType<typeof te
 }
 const formOf=(row:Result)=>scoreNotes(storyOf(row.story),row.language,row.text!),developed=()=>state.results.filter(row=>row.set==='development'&&requests.some(one=>one.hash===row.hash))
 if(mode==='rehearse'){
-  const {app,sent,close}=await rehearsalHost('TEST notes')
+  const {app,sent,close}=await rehearsalHost('TEST events')
   await run(requests,app.ask);await new Promise(done=>setTimeout(done,1500));await close()
   console.log(JSON.stringify(sent)===JSON.stringify(requests.map(row=>row.hash))?'exactly the 52 prepared requests left the host, and no other':'NOT THE PREPARED REQUESTS: '+sent.length)
   process.exit()
@@ -87,7 +87,7 @@ if(mode==='read')for(const row of [...tested].sort((a,b)=>code(a)<code(b)?-1:1))
 if(mode==='score'){
   const judged=JSON.parse(readFileSync(beside('judged'),'utf8')) as Record<string,HandScore>
   if(tested.length!==48||tested.some(row=>!judged[code(row)]))throw Error('not all answers are there and judged')
-  const rows=tested.map(row=>({story:row.story,language:row.language,way:row.way,hand:judged[code(row)]!,output:row.usage?.reportedOutput??fallback.output(row.text!),ms:row.ms,notes:row.way==='notes'?formOf(row):undefined}))
+  const rows=tested.map(row=>({story:row.story,language:row.language,way:row.way,hand:judged[code(row)]!,output:row.usage?.reportedOutput??fallback.output(row.text!),ms:row.ms,notes:row.way!=='now'?formOf(row):undefined}))
   const open=rows.filter(row=>(row.notes?.unlisted.length??0)!==(row.hand.unlisted?.length??0))
   if(open.length)throw Error('rows about other things are not judged yet: '+JSON.stringify(open.map(row=>[row.story,row.language,row.notes!.unlisted])))
   console.table(rows.map(({notes,hand,...row})=>({...row,...hand,covered:notes&&notes.covered+'/'+notes.events,wrong:notes?.wrong.join(' // '),left:notes&&JSON.stringify(notes.left)})))

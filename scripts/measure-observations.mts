@@ -75,7 +75,7 @@ if(process.argv.includes('--forms')){
   for(const [name,change] of Object.entries(variants)){
     let kept=0,plain=0
     for(const [at,{text}] of passages.entries()){
-      const cut=name.startsWith('cut'),answer=change(text!,with_(text!,at)),split=splitAnswer(answer,cut)
+      const cut=name.startsWith('cut'),answer=change(text!,simple?with_(text!,at).map(shorter):with_(text!,at)),split=simple?splitAnswer(answer,cut,simpleForm):splitAnswer(answer,cut)
       if(same(read(text!),read(split.rest,split.cut)))kept++
       if(same(read(text!),read(answer,cut)))plain++
     }

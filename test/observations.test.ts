@@ -2,7 +2,7 @@ import {expect,test} from 'vitest'
 import {activeSlots,nameKey,newWorld,saidBefore,stepWorld,type Observation,type ObservationSource} from '../packages/world-engine/src/index.ts'
 import {conflicts} from './fixtures/memory-facts.ts'
 import {notedCases,notedCast,notedPlayer} from './fixtures/memory-observations.ts'
-import {checkRows,holderFits,splitAnswer,standIn,type Checked,type PassageMessage} from './observations-reader.ts'
+import {checkRows,holderFits,proven,simpleForm,splitAnswer,standIn,type Checked,type PassageMessage} from './observations-reader.ts'
 
 // What time, branches and damage do to structured observations: docs/plans/P1_2_STRUCTURED_OBSERVATIONS.md.
 // The reader is an experiment, and the app does not have it. The engine is the real one, with a sentence that stands for a checked quote.
@@ -113,4 +113,15 @@ test('against trackers: a wrong note is stopped unless its quote is real and onl
       },
     }
   `)
+})
+test('the second form rests on accepted messages of the narrator only',()=>{
+  const use=(passage:PassageMessage[],row:string)=>checkRows(splitAnswer('EVENTS:\n'+row,false,simpleForm).noted.map(one=>proven(one,passage,names.players)),passage,names).filter(one=>one.observation).map(one=>[one.row.to,one.at,one.needs])
+  const gift=say('Halvard presses the copper lantern into the hands of Iris.','gift'),row='GIVE | copper lantern | Iris | 1'
+  expect(use([gift],row)).toEqual([['Iris',0,[0]]])
+  expect(use([{...gift,narrator:false}],row)).toEqual([]);expect(use([{...gift,void:true}],row)).toEqual([])
+  // What the message leaves out may stand in one of the two before it, and then both are needed.
+  const path=[say('Corin lays the sealed letter on the table.','a'),say('I nod to Selma.','b',false),say('Selma slides it under her coat, and Corin looks away.','c')]
+  expect(use(path,'GIVE | sealed letter | Selma | 3')).toEqual([['Selma',2,[0,2]]])
+  expect(use([{...path[0]!,void:true},...path.slice(1)],'GIVE | sealed letter | Selma | 3')).toEqual([])
+  expect(use([path[0]!,quiet,quiet,quiet,path[2]!],'GIVE | sealed letter | Selma | 5')).toEqual([])
 })
