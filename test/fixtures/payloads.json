@@ -61,22 +61,22 @@
   "pass-en/1": {
    "prompts": 110,
    "requests": 18,
-   "hash": "19aa2f1290d9713f44f8"
+   "hash": "1ed73e5c02a240836ca8"
   },
   "pass-en/2": {
    "prompts": 110,
    "requests": 24,
-   "hash": "c80ad357b5bea13edece"
+   "hash": "f6e224b52a77c9db037c"
   },
   "pass-pt/1": {
    "prompts": 110,
    "requests": 20,
-   "hash": "540322a4b56bfa729b56"
+   "hash": "bb096b6a198176c3b1c1"
   },
   "pass-pt/2": {
    "prompts": 110,
    "requests": 22,
-   "hash": "90788c59b94d48d0f62a"
+   "hash": "38d7a56d72bfe8e79cd6"
   },
   "voyage-en/1": {
    "prompts": 122,

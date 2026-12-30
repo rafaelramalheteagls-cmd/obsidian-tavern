@@ -1,5 +1,4 @@
-import type {Revision} from '@tavern/core'
-import {storyText} from './writing.ts'
+import {ompTrackers,type Revision} from '@tavern/core'
 
 /** Frequent words that say nothing about the subject, without accents. Rarity in the story takes care of the others. */
 const fillers=new Set(('the and was were are you your she her him his they them their this that these those with from have has had not but for what where when who whom whose why how '+
@@ -12,6 +11,13 @@ const word=/[\p{L}\p{N}]+/gu
 /** The start of a word stands for its forms: "enterrei" and "enterrado", "maps" and "map". */
 const stem=(value:string)=>value.length>6?value.slice(0,6):value.length>3?value.replace(/s$/,''):value
 export const stems=(text:string)=>(fold(text).match(word)??[]).filter(value=>(value.length>2||/\p{N}/u.test(value))&&!fillers.has(value)).map(stem)
+
+const trackers=new RegExp('<(obs_nexus|'+ompTrackers.flatMap(({id,tag})=>id==='obs-T01'?[tag,tag+'_end']:[tag]).join('|')+')>[\\s\\S]*?(?:</\\1>|$)','gi')
+/**
+ * What of a message can be quoted: the story, with its letters and signs, but no tracker. What a tracker said of an old scene,
+ * such as who was there, would read as if it still held. A tracker that never ends takes the rest with it.
+ */
+const quotable=(text:string)=>text.replace(trackers,'\n').trim()
 
 export type Passage={index:number;text:string}
 const passageLength=400
@@ -43,9 +49,9 @@ function excerpt(text:string,weights:ReadonlyMap<string,number>):string{
  * read as they are, so nothing can be out of date or come from another branch.
  */
 export function findPassages(rows:readonly Pick<Revision,'text'>[],query:string,most:number):Passage[]{
-  const wanted=new Set(stems(storyText(query)))
+  const wanted=new Set(stems(quotable(query)))
   if(!wanted.size||!rows.length)return []
-  const texts=rows.map(row=>storyText(row.text))
+  const texts=rows.map(row=>quotable(row.text))
   // Reads thousands of messages at every reply, so only words that begin like a wanted one are looked at.
   const candidate=new RegExp('(?<![\\p{L}\\p{N}])(?:'+[...wanted].join('|')+')[\\p{L}\\p{N}]*','gu')
   const found=texts.map(text=>new Set((fold(text).match(candidate)??[]).map(stem).filter(value=>wanted.has(value))))
