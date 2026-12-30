@@ -1,7 +1,6 @@
 import {foldText,messageQueryMinimum,messageSearch,messageSearchLimit,textExcerpt,type MessageHit,type MessageHits} from '@tavern/contracts'
 import {asEdited,ensure,tipOf,type CharacterRevision,type PersonaRevision,type Repository,type Revision,type State} from '@tavern/core'
-import {project} from '@tavern/character-engine'
-import {identityNames,projectOpening} from './character-identity.ts'
+import {castOf,identityNames,projectOpening} from './character-identity.ts'
 import {historicalSpeakers} from './chronicles.ts'
 
 /** The opening greeting as the chat shows it, with the names it uses. */
@@ -14,7 +13,7 @@ function sessionOpening(state:State,sessionId:string,characters?:Record<string,C
   const character=configuration.characterRevision?characters?.[configuration.characterRevision]:undefined
   const revision=configuration.persona&&personas?.[configuration.persona.revision]
   const inputs={configuration,character,persona:revision?{source:configuration.persona!.source,revision}:configuration.persona===undefined?undefined:null}
-  const names=identityNames(inputs,project('guide'))
+  const names=identityNames(inputs,castOf(inputs))
   return {names,text:projectOpening(inputs,names)??null}
 }
 

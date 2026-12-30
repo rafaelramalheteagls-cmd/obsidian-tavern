@@ -1,13 +1,12 @@
 import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import {nameKey} from '@tavern/world-engine'
 import { fallback,ompTrackers,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
-import { project } from '@tavern/character-engine'
 import { activate } from '@tavern/lore-engine'
 import {factsForReply,findPassages} from '@tavern/memory-engine'
 import { automaticMemoryId,factsId,passagesId,worldStateId,orchestrate,type WorldTelling,uncovered,type AutomaticMemoryInput,type MemoryOrigin,allocateBudget,guidanceId,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectGuidance,projectNote} from './author-note.ts'
-import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
+import {castOf,identityNames,isSample,projectIdentity,promptOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
 type Context=ReturnType<Narrative['context']>&{world?:WorldTelling}
@@ -77,7 +76,7 @@ function planKeeping(context:Context,contextLimit:number,output:number,estimator
   }
   if(context.configuration?.preset)return boundPlan(context,settings??{contextLimit,output,estimator,generation:{}},summary)
   const history=uncovered(context,context.history,summary)
-  const cast=project(context.actor)
+  const cast=castOf(context,context.actor),sample=isSample(context)
   const names=identityNames(context,cast)
   const actors:Record<string,string> = {...cast}
   const custom=context.character
@@ -94,10 +93,10 @@ function planKeeping(context:Context,contextLimit:number,output:number,estimator
     if(context.actor==='traveler')actors.speaker=actors.user
     actors.version=actors.version!.replace(/traveler-1$/,persona?.revision.id??'no-persona')
   }
-  const lore = custom?[]:activate(context.history.map(r=>r.text))
+  const lore = !sample?[]:activate(context.history.map(r=>r.text))
   const values:Record<string,string> = { ...actors, coins:String(context.coins) }
   const modules:Block[] = [
-    {id:'identity',longPersona:!!persona?.revision.fields.description&&!persona.revision.placement,template:persona===null?'Write as {{speaker}}. {{char}}: {{character}}':'Write as {{speaker}}. {{char}}: {{character}} {{user}}: {{persona}}',role:'system',place:'before',required:true},
+    {id:'identity',longPersona:!!persona?.revision.fields.description&&!persona.revision.placement,template:'Write as {{speaker}}.'+(custom||sample?' {{char}}: {{character}}':'')+(persona===null||!custom&&!sample&&!persona?'':' {{user}}: {{persona}}'),role:'system',place:'before',required:true},
     {id:'world',template:'Purse before this turn: {{coins}} coins.',role:'system',place:'before',required:true},
     {id:'voice',template:'Keep the scene grounded in the river valley.',role:'system',place:'depth',depth:1,order:20,priority:20},
     {id:'continue',template:'Continue the final reply without repeating it.',role:'system',place:'tail',modes:['continue'],required:true},
@@ -105,6 +104,7 @@ function planKeeping(context:Context,contextLimit:number,output:number,estimator
   ]
   if(context.group&&context.mode!=='impersonate')modules.push({id:'group',template:'',narrative:context.group.nudge,role:'system',place:'tail',required:true})
   const greeting=promptOpening(context,names)
+  if(!sample)modules.splice(modules.findIndex(module=>module.id==='voice'),1)
   if(custom){
     const fields=custom.fields
     // Only named prompt fields may cross this boundary. JSON metadata and notes stay local.
@@ -132,7 +132,6 @@ function planKeeping(context:Context,contextLimit:number,output:number,estimator
         modules.push({id,template:'',narrative:content,role:block.role,place:block.place,priority:block.priority})
       }
     }
-    modules.splice(modules.findIndex(module=>module.id==='voice'),1)
   }
   const opening=context.configuration?.opening
   if(opening&&'text' in opening&&greeting!==undefined){

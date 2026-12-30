@@ -1018,6 +1018,8 @@ function App(){
   const face=(kind:string,content:ReactNode,card:ChatCharacter|undefined)=>card?
     <button type="button" className={'avatar '+kind} title={tr('See card','Ver ficha')} aria-label={tr('Card of ','Ficha de ')+card.name}
       onClick={()=>{setSheet(card);setDialog('character')}}>{content}</button>:<span className={'avatar '+kind}>{content}</span>
+  // Mira is of the sample chat only.
+  const unnamed=view?.character||view?.session&&view.session.configuration.opening!=='original'?tr('Narrator','Narrador'):'Mira'
   // Only a reply that goes on inside its message changes the rows while it arrives.
   const continued=continuing?preview:'',continuedOmp=continuing?ompPreview:undefined
   const historyRows=useMemo(()=>{
@@ -1029,7 +1031,7 @@ function App(){
       {face(m.role,m.speaker?.avatar?<img className="avatarImage" src={assetUrl(m.speaker.avatar)} alt=""/>:
         m.role==='user'||view.group&&m.speaker?(m.speaker?[...m.speaker.name][0]:'R'):<Icon name="anchor"/>,m.role==='assistant'?cardOf(m.speaker?.name):undefined)}
       <div className="messageBody" data-display-id={m.displayEligible?m.id:undefined} data-display-steady={m.omp?true:undefined}><MessageActions
-        speaker={m.speaker?.name??(m.role==='user'?t.me:'Mira')}
+        speaker={m.speaker?.name??(m.role==='user'?t.me:unnamed)}
         time={prefs.messageTimes&&m.at!==undefined?{at:m.at,text:messageTime(m.at,language)}:undefined}
         labels={{group:t.actions,more:tr('More message actions','Mais ações da mensagem'),copy:tr('Copy response','Copiar resposta'),listen:listenLabel(aloud.reading(m.id),tr),
           translate:translateLabel(translations.state(m.id),tr),raw:tr('Raw Response','Resposta bruta'),original:tr('Show original','Mostrar original'),transformed:tr('Show transformed','Mostrar transformado'),edit:t.edit,fork:t.fork,rollback:t.undo,
@@ -1111,8 +1113,8 @@ function App(){
   const personaLabel=tr('Your persona','Sua persona')+': '+(persona?personaTitle(persona):tr('No persona','Sem persona'))
   const personaBlocked=archived||generationLocked||viewStatus!=='ready'||!!review||!!view?.candidate
   const character=view?.character
-  const speaker=character?.name??'Mira'
   const managedOpening=view?.session?.configuration.opening!=='original'&&!!view?.session
+  const speaker=character?.name??unnamed
   const greeting=managedOpening?view?.session?.openingText:character?.firstMessage??t.greet
   const openingSpeaker=view?.session?.openingSpeaker
   const portrait=character?.avatar?<img className="avatarImage" src={assetUrl(character.avatar)} alt=""/>:<Icon name="anchor"/>

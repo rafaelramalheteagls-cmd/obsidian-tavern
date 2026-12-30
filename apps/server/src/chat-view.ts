@@ -2,13 +2,12 @@ import {id,type View} from '@tavern/contracts'
 import {bindingMatches,matches,missingNexusPlan,personaLabel,classifyOmpContinuation,rewrapNexusContinuity,type Repository,type State} from '@tavern/core'
 import {speakerOf,retryableTurn,waitingMembers} from '@tavern/chat-engine'
 import {coveringSummaries} from '@tavern/memory-engine'
-import {project} from '@tavern/character-engine'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
 import {cardRegex} from './card-regex.ts'
 import {scriptsOf} from './regex-studio.ts'
 import {displayEligible} from './local-display.ts'
 import {historicalSpeakers,manualMemoryView,summarizeSession} from './chronicles.ts'
-import {identityNames,projectOpening} from './character-identity.ts'
+import {castOf,identityNames,projectOpening} from './character-identity.ts'
 import {contractReader,historicalOmp,ompSource} from './omp-history.ts'
 import type {Narrative} from './index.ts'
 
@@ -31,7 +30,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     return card?[{character:card.character,revision,name:card.fields.name,avatar:card.fields.avatar,...(muted?{muted}:{})}]:[]
   }):undefined
   const group=members?{members,waiting:waitingMembers(state,v.guard.head,v.configuration!.group!,app.characterOf())}:undefined
-  const names=identityNames(v,project('guide'))
+  const names=identityNames(v,castOf(v))
   const opening=projectOpening(v,names)
   const character=version?{id:version.character,name:version.fields.name,firstMessage:opening??'',
     avatar:version.fields.avatar,cover:version.fields.cover,revision:version.number}:undefined

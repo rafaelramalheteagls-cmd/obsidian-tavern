@@ -1,7 +1,6 @@
 import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import type {Connection} from '@tavern/contracts'
 import {ensure,fallback,type BudgetConfig,type BudgetLedger,type EffectiveModel,type Gateway,type JsonRecord,type Message,type ModelPlanProvenance,type ModelProfileReference,type TokenEstimator} from '@tavern/core'
-import {project} from '@tavern/character-engine'
 import {activate,loreSearchLineLimit} from '@tavern/lore-engine'
 import {namedLine} from '@tavern/chat-engine'
 import {compileBound,exampleDialogues,requestMessageUnits,uncovered,type AutomaticMemoryInput,type ContextProjection} from '@tavern/prompt-engine'
@@ -11,7 +10,7 @@ import {manualMemoryMetadata} from '@tavern/core'
 import {promptRegex,type PromptRegex} from './prompt-regex.ts'
 import {withCardRegex} from './card-regex.ts'
 import {projectGuidance,projectNote} from './author-note.ts'
-import {identityNames,projectIdentity,promptOpening} from './character-identity.ts'
+import {castOf,identityNames,isSample,projectIdentity,promptOpening} from './character-identity.ts'
 
 export type PlanSettings={
   readonly contextLimit:number;readonly output:number;readonly estimator:TokenEstimator
@@ -63,7 +62,7 @@ type Inputs=ReturnType<Narrative['context']>
  */
 function regexContext(original:Inputs):{context:Inputs;projectedPrefix?:string;regex?:PromptRegex}{
   const {preset,history,prefix,loreInput}=original
-  const regex=preset&&promptRegex(withCardRegex(preset,original.cardRegex),identityNames(original,project(original.actor)))
+  const regex=preset&&promptRegex(withCardRegex(preset,original.cardRegex),identityNames(original,castOf(original,original.actor)))
   if(!regex)return {context:original}
   const place=(role:Message['role'])=>role==='user'?1:2
   const plain=history.map(line=>line.said?.text??line.text)
@@ -91,13 +90,13 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
   const {configuration,preset,character,persona,history,prefix,mode,actor}=context
   const binding=configuration?.preset
   ensure(binding&&preset&&configuration,'invalid-preset-binding')
-  const cast=project(actor)
+  const cast=castOf(context,actor),sample=isSample(context)
   const names=identityNames(context,cast)
   const knownPersona=persona?.revision.fields
   const placement=persona?.revision.placement
   const personaText=knownPersona?[placement?'':knownPersona.name,placement?'':knownPersona.description,knownPersona.background,
     knownPersona.appearance,knownPersona.personality].filter(value=>value.trim()).join('\n'):
-    persona===undefined?cast.user+': '+cast.persona:undefined
+    persona===undefined&&cast.persona?cast.user+': '+cast.persona:undefined
   const fields=character?.fields
   const opening=mode==='impersonate'?undefined:promptOpening(context,names)
   const greeting=opening&&regex?regex.apply(opening,2,history.length):opening
@@ -107,8 +106,8 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
   const sentHistory=uncovered(context,history,summary)
   const accepted:Message[]=sentHistory.map(item=>({role:item.role,content:item.text}))
   if(greeting?.trim())accepted.unshift({role:'assistant',content:greeting})
-  // The existing built-in lore provider is eligible only for the demo cast on this lineage.
-  const lore=fields||mode==='impersonate'?[]:activate(history.map(item=>item.text))
+  // The existing built-in lore provider is eligible only for the sample chat.
+  const lore=!sample||mode==='impersonate'?[]:activate(history.map(item=>item.text))
   const runtime=runtimePlan(context,settings.estimator,
     Math.min(settings.contextLimit-settings.output-(settings.margin??128)-(settings.budgetConfig?.reasoning??0),settings.inputCeiling??Infinity))
   const blocks=(runtime?.blocks??[]).flatMap(block=>{
@@ -137,9 +136,9 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
   const runtimeDepth=blocks.filter(block=>block.placement.depth!==null)
     .map(({id,placement,content})=>({id,position:placement.position,depth:placement.depth??0,message:{role:placement.role,content}}))
   const markers={
-    worldInfoBefore:world('before-character',lore.filter(item=>item.reason==='included').flatMap(item=>text(item.text)),!!fields),
+    worldInfoBefore:world('before-character',lore.filter(item=>item.reason==='included').flatMap(item=>text(item.text)),!sample),
     personaDescription:source(text(personaText)),
-    charDescription:narrativeSource(description===null?null:fields?names.char+(description?.trim()?': '+description:''):cast.char+': '+cast.character),
+    charDescription:narrativeSource(description===null?null:fields?names.char+(description?.trim()?': '+description:''):sample?cast.char+': '+cast.character:undefined,!fields&&!sample),
     charPersonality:narrativeSource(narrative(fields?.personality),!fields),scenario:narrativeSource(narrative(fields?.scenario),!fields),
     worldInfoAfter:world('after-character',[],true),dialogueExamples:exampleText===null?oversized:source(examples,!fields&&!examples.length),
     chatHistory:greeting===null?{state:'message-limit' as const,messages:accepted}:source(accepted)

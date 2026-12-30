@@ -1,10 +1,21 @@
 import type {Narrative} from './index.ts'
 import {projectNames} from '@tavern/contracts'
+import {narrator,project,type Cast} from '@tavern/character-engine'
 import {namedLine} from '@tavern/chat-engine'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 
 type Names={readonly user:string;readonly char:string}
 type Inputs=Pick<ReturnType<Narrative['context']>,'configuration'|'character'|'persona'|'group'>
+
+/**
+ * The scripted sample chat, whose cast no other chat may get. It has no character and the opening that comes with the app:
+ * every other chat without a character has an opening of its own, or none, also when its character was taken out.
+ */
+export const isSample=({configuration,character}:Pick<Inputs,'configuration'|'character'>)=>!character&&
+  (!configuration||!configuration.characterRevision&&configuration.opening.kind==='original')
+/** The names and texts used where the chat has no character or persona of its own. */
+export const castOf=(inputs:Pick<Inputs,'configuration'|'character'>,actor='guide'):Cast=>
+  inputs.character||isSample(inputs)?project(actor):narrator(actor)
 
 /** Use the revisions selected for this compilation, not current library defaults. */
 // Without a persona the name is "User", as in SillyTavern: cards use it where a name goes, in any language.
