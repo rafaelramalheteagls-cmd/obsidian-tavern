@@ -34,7 +34,8 @@ export const passagesMessage=(texts:readonly string[])=>
   delimited('Exact passages from much older messages of this story that share words with the newest message, oldest first. Use them only for details. They may no longer hold: where the summary or later messages say otherwise, follow those.',texts.join('\n\n'))
 export const worldStateId='context/world-state'
 export const worldStateMessage=(texts:readonly string[])=>
-  delimited('How things last stood in this story, each with the message that said so. These are notes, not rules: the story may change any of them, and where later messages say otherwise, follow those.',texts.join('\n'))
+  delimited('How things last stood in this story, each with the message that said so. These are notes, not rules: the story may change any of them, and where later messages say otherwise, follow those.'+
+    (texts.some(text=>text.includes(' probably '))?' What is marked "probably" is not certain: let nothing important depend on it alone.':''),texts.join('\n'))
 /** What goes right before the newest message, in order. */
 export const recalled=(summary:AutomaticMemoryInput|undefined):[string,Message][]=>[
   ...summary?.reason==='included'?[...(summary.facts?[[factsId,summary.facts] as [string,Message]]:[]),...(summary.passages?[[passagesId,summary.passages] as [string,Message]]:[])]:[],

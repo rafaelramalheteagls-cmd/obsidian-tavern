@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {ompTrackers} from '@tavern/core'
-import {activeLimits,activeSlots,copyWorld,nameKey,newWorld,proseOf,readOmp,recentTransitions,saidBefore,stepWorld,tellState,undoWorld,type ActiveReply,type ActiveWorld} from './src/index.ts'
+import {activeLimits,activeSlots,conditionOf,copyWorld,nameKey,newWorld,proseOf,readOmp,recentTransitions,saidBefore,stepWorld,tellState,undoWorld,type ActiveReply,type ActiveWorld} from './src/index.ts'
 import {defaultTrackers,reply,withRecords,type Pair} from '../../test/fixtures/world-stories.ts'
 import type {FieldRows} from '../../test/fixtures/omp.ts'
 
@@ -145,17 +145,50 @@ it('tells a prompt only what matters and can no longer be read there',()=>{
   expect(tell(state,{...need,sent:()=>true})).toEqual([])
   expect(tell(state,{...need,room:20})).toEqual(['[message 2] Ivo: condition Well; location Pier'])
   const doubt=world([{prose:'Ana holds the lantern.',records:[item('Ana','Lantern')]},{prose:'Rain.',records:[item('Rui','Lantern')]}])
-  expect(tell(doubt,{...need,asked:'The lantern?'}).join()).not.toMatch(/Rui|owner/)
-  // A tracker says it is over and the text does not. Whether it still holds is in doubt, so nothing of it is told.
+  expect(tell(doubt,{...need,asked:'The lantern?'})).toEqual(['[message 2] Lantern: condition Good; owner Ana, since message 4 probably with Rui; quantity 1'])
+  // A tracker says it is over and the text does not. The rest of it would read as if it went on, so only that is told, and only where it is asked about.
   const over=world([{prose:'They look for the ferry.',records:[quest('Find the ferry','Active')]},{prose:'Rain.',records:[quest('Find the ferry','Completed')]}])
   expect(at(over,'Find the ferry','state')).toMatchObject({value:'Active',waits:{value:'Completed'}})
-  expect(tell(over,{...need,asked:'The ferry?'})).toEqual([])
+  expect(tell(over,{...need,asked:'The ferry?'})).toEqual(['[message 2] Find the ferry: state Active, since message 4 probably Completed'])
+  expect(tell(over,{...need,asked:'Rain?'})).toEqual([])
   // Each line names every message that set one of its values.
   expect(tellState(state,need)[1]).toMatchObject({sources:['r1']})
   // Notes may hold what only one of them knows.
   const secret=world([{prose:'Ana holds the lantern.',records:[['obs_inventory',[['Owner','Ana'],['Item','Lantern'],['Quantity','1'],['Condition','Good'],['Notes','Only Ana knows that it is stolen']]]]}])
   expect(tell(secret,{...need,asked:'The lantern?'}).join()).toMatch(/^\[message 2\] Lantern: [^]*owner Ana[^]*$/)
   expect(tell(secret,{...need,asked:'The lantern?'}).join()).not.toContain('stolen')
+})
+
+it('has four conditions, and lets nothing follow from what is only probable',()=>{
+  const state=world([{prose:'Ana lights the lantern.',records:[item('Ana','Lantern'),npc('Ivo','Pier'),quest('Old debt','Active')],pairs:[['Ivo','Ana',50,50,'0','0','Stranger']]},
+    {prose:'Rain.',records:[item('Rui','Lantern','1','Dented'),npc('Ivo','Pier','Dead'),quest('Old debt','Completed')],pairs:[['Ivo','Ana',50,50,'0','0','Friend']]},{prose:'Ana offers Rui the lantern.'}])
+  const how=(name:string,attribute:string)=>{const slot=at(state,name,attribute);return slot&&[conditionOf(slot),slot.value,slot.waits?.value]}
+  expect(how('Lantern','owner')).toEqual(['probable','Ana','Rui']);expect(how('Lantern','condition')).toEqual(['probable','Good','Dented'])
+  expect(how('Ivo','condition')).toEqual(['probable','Well','Dead']);expect(at(state,'Ivo','condition')!.over).toBeUndefined();expect(how('Ivo','location')).toEqual(['probable','Pier',undefined])
+  expect(how('Old debt','state')).toEqual(['probable','Active','Completed'])
+  // Only whoever keeps it names a bond, so the newest one counts, and it is told as probable.
+  expect(how('Ivo → Ana','bond')).toEqual(['probable','Friend',undefined])
+  expect(how('Lantern','colour')).toBeUndefined()
+  // The text tells it: confirmed. What only a tracker says later never replaces that.
+  const given=world([{prose:'Ana lights the lantern.',records:[item('Ana','Lantern')]},{prose:'Ana gives Rui the lantern.',records:[item('Rui','Lantern')]},{prose:'Rain.',records:[item('Ivo','Lantern')]}])
+  expect(at(given,'Lantern','owner')).toMatchObject({value:'Rui',proven:true,waits:{value:'Ivo',likely:true}})
+  // The text speaks against it, or one reply says two things: conflict, and nothing is told.
+  const against=world([{prose:'Ana lights the lantern.',records:[item('Ana','Lantern')]},{prose:'Ana refuses to give Rui the lantern.',records:[item('Rui','Lantern')]}])
+  const both=world([{prose:'Ana lights the lantern.',records:[item('Ana','Lantern')]},{prose:'Rain.',records:[item('Rui','Lantern'),item('Ivo','Lantern')]}])
+  for(const world of [against,both]){
+    expect(conditionOf(at(world,'Lantern','owner')!)).toBe('conflict')
+    expect(tellState(world,{sent:()=>false,asked:'The lantern?',players:new Set(),room:999,cost:()=>1})).toEqual([])
+  }
+})
+it('says since when, and is silent while a message that goes out still says it',()=>{
+  const state=world([{prose:'Ana lights the lantern.',records:[item('Ana','Lantern')]},{prose:'Rain.',records:[item('Rui','Lantern')]},{prose:'Wind.',records:[item('Rui','Lantern')]}])
+  expect(at(state,'Lantern','owner')!.waits).toMatchObject({place:4,told:6,message:'r2'})
+  const tell=(from:number)=>tellState(state,{sent:place=>place>=from,asked:'The lantern?',players:new Set(),room:999,cost:()=>1})
+  expect(tell(6)).toEqual([])
+  expect(tell(7)).toEqual([{text:'[message 2] Lantern: condition Good; owner Ana, since message 4 probably with Rui; quantity 1',sources:['r1','r2']}])
+  // Back at the settled value: it was a slip.
+  stepWorld(state,path([{prose:'Rain.'},{prose:'Rain.'},{prose:'Rain.'},{prose:'Fog.',records:[item('Ana','Lantern')]}])[3]!,names())
+  expect(at(state,'Lantern','owner')).toMatchObject({value:'Ana'});expect(at(state,'Lantern','owner')!.waits).toBeUndefined()
 })
 
 // What the text of a story proves. The tracker claims the change in every one of these.

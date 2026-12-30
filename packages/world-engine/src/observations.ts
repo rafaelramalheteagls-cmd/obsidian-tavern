@@ -18,7 +18,7 @@ export type EndKind='dead'|'gone'|'done'|'failed'
 /** By names as written, without IDs: who they are is for the host and the engine to tell. */
 export type Subject={kind:'person'|'item'|'quest';name:string;owner?:string}|{kind:'pair';from:string;to:string}|{kind:'scene'}
 export type Observation={source:ObservationSource;subject:Subject
-  /** `owner` of an item and `present` (names with "; " between them) in a scene have a meaning for the engine. The rest are words. */
+  /** `owner` of an item, `bond` of a pair and `present` (names with "; " between them) in a scene have a meaning for the engine. The rest are words. */
   attribute:string
   /** What it is after this message. There is no other operation: leaving something out never removes it. */
   value:string
