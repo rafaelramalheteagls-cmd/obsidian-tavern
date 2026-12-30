@@ -123,7 +123,7 @@ test('SQLite startup rejects unknown or out-of-scope memory records',()=>{
   }
 })
 
-test('lineage follows the actual operation base and keeps fork, rollback, edit and session entries isolated',()=>{
+test('lineage follows the actual operation base and starts a fork with a copy, and keeps the entries of branches and sessions apart',()=>{
   const h=setup()
   const root=h.app.view(h.branch).guard.head
   const head=h.accept(),saved=h.save()
@@ -136,7 +136,10 @@ test('lineage follows the actual operation base and keeps fork, rollback, edit a
     if(mode==='continue')expect(staged.context.prefix).toBe('The ferry waits.')
   }
   const fork=h.app.execute(h.owner,{op:'fork',key:randomUUID(),guard:h.app.view(h.branch).guard,target:head})
-  expect(h.prepare('normal',fork).inspection.manualMemory).toBeUndefined()
+  // A copy, with its own revision. The branch it came from has the one it had.
+  expect(h.prepare('normal',fork).inspection.manualMemory).toMatchObject({reason:'included',anchor:head})
+  expect(h.prepare('normal',fork).inspection.messages.filter(item=>item.content.includes(fixtureText))).toHaveLength(1)
+  expect(h.prepare().inspection.manualMemory).toMatchObject({reason:'included',revision:saved.configuration.id})
   const forkMemory=h.save('FORK-ONLY-72',true,fork)
   expect(h.prepare().inspection.messages.some(item=>item.content.includes('FORK-ONLY-72'))).toBe(false)
   expect(h.prepare('normal',fork).inspection.messages.some(item=>item.content.includes(fixtureText))).toBe(false)
@@ -148,7 +151,9 @@ test('lineage follows the actual operation base and keeps fork, rollback, edit a
   expect(edited).toBe(h.branch)
   expect(h.prepare().inspection.manualMemory).toMatchObject({reason:'anchor-excluded',revision:saved.configuration.id})
   const recovery=h.app.execute(h.owner,{op:'rollback',key:randomUUID(),guard:h.app.view(h.branch).guard,target:root})
-  expect(h.prepare('normal',recovery).inspection.manualMemory).toBeUndefined()
+  // Out of use before the rollback, and so in the copy of the old end.
+  expect(h.prepare('normal',recovery).inspection.manualMemory).toMatchObject({reason:'anchor-excluded',anchor:head})
+  expect(h.prepare('normal',recovery).inspection.messages.some(item=>item.content.includes(fixtureText))).toBe(false)
   expect(()=>h.service.saveMemory({...oldRequest,expectedConfiguration:h.app.view(h.branch).configuration!.id})).toThrow('stale')
   expect(()=>h.save('A rewritten memory')).toThrow('memory-reanchor-required')
   const reanchored=h.service.saveMemory({...h.request(),reanchor:true})

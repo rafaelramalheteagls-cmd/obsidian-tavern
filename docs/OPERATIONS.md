@@ -125,6 +125,8 @@ The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images
 
 **Search library → Message text** finds words in the messages of all chats, of the open chat, or of archived campaigns. All words must be in the message; case and Latin accents do not count. It reads the visible path of each branch, so replaced replies are not found, and shows the newest 50 results. Choosing one opens the chat at that message.
 
+**Manual memory in branches.** A new branch starts with a copy of the manual memory of the one it was made from, also when editing an older message makes the branch. After that each branch has its own text. Branches made before 0.1.22 stay as they were.
+
 **Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies as swipes. The SillyTavern file also has the author's note and the scenario of the chat. Neither file has other prompts, settings or connections. To keep everything, use the backup.
 
 ## Group chats

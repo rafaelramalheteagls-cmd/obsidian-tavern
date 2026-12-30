@@ -11,7 +11,7 @@ import { chooseFact, coveringSummaries, factRows, hiddenSources, publishEvidence
 import {cardInChat} from './author-note.ts'
 import {cardRegex} from './card-regex.ts'
 import {historicalOmp,ompSource} from './omp-history.ts'
-import {resolveManualMemory,storyState,writeStoryState} from '@tavern/core'
+import {inheritManualMemory,resolveManualMemory,storyState,writeStoryState} from '@tavern/core'
 
 /** One line of a scene. In a group, `text` starts with the speaker's name and `said` keeps the two apart. */
 export type SceneLine=Line & {said?:{name:string;text:string}}
@@ -193,14 +193,18 @@ export class Narrative {
         this.writable(s,c.guard.branch)
         let source=s.revisions[c.target]
         while(source?.kind==='edit'&&source.derived)source=s.revisions[source.derived]
-        return chat.edit(s,c.guard,c.target,id,c.text,at,this.presentationReducer(ompSource(s,source)))
+        return this.branched(s,c.guard.branch,chat.edit(s,c.guard,c.target,id,c.text,at,this.presentationReducer(ompSource(s,source))),id,at)
       }
-      case 'fork': this.writable(s,c.guard.branch);return chat.fork(s,c.guard,c.target,id,'Branch').branch
-      case 'rollback': this.writable(s,c.guard.branch);return chat.rollback(s,c.guard,c.target,id)
+      case 'fork': this.writable(s,c.guard.branch);return this.branched(s,c.guard.branch,chat.fork(s,c.guard,c.target,id,'Branch').branch,id,at)
+      case 'rollback': this.writable(s,c.guard.branch);return this.branched(s,c.guard.branch,chat.rollback(s,c.guard,c.target,id),id,at)
       case 'hide': case 'unhide': this.writable(s,c.guard.branch);return chat.hide(s,c.guard,c.target,c.op==='hide')
       case 'remove': this.writable(s,c.guard.branch);return chat.remove(s,c.guard,c.target,id)
       case 'restore': this.writable(s,c.guard.branch);return chat.restoreRemoved(s,c.guard)
     }
+  }
+  private branched(s:State,source:string,branch:string,id:string,at:number){
+    inheritManualMemory(s,source,branch,'memory-'+id,at)
+    return branch
   }
   private presentationReducer(attempt?:import('@tavern/core').Attempt):chat.Reduce {
     const presentation=attempt?.compilation&&historicalOmp(attempt,attempt.compilation.omp?undefined:this.repo.readPresets?.())

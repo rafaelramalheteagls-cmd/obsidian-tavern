@@ -88,6 +88,22 @@ export function manualMemoryAt(state:State,configuration:SessionConfiguration|un
   }
 }
 
+/**
+ * A new branch starts with the manual memory of the one it was made from. From then on each has its own. Where the message it was
+ * saved at is not in the new branch, it starts to count where the branch does, but not at a reply, which may still be replaced.
+ * One that was out of use already, until the player reviews it, stays so.
+ */
+export function inheritManualMemory(state:State,source:string,branch:string,id:string,at:number){
+  const made=state.branches[branch],session=made&&state.sessions[made.story],current=session&&state.sessionConfigurations[session.configuration]
+  const entry=current&&branch!==source?manualMemoryAt(state,current,source):undefined
+  if(!entry?.text)return
+  const {text,enabled}=entry,head=state.revisions[made!.head]!
+  const on=(tip:string)=>pathTo(state,tip).some(item=>item.id===entry.anchor)
+  const anchor=on(head.id)||!on(state.branches[source]!.head)?entry.anchor:head.role==='assistant'&&head.parent||head.id
+  state.sessionConfigurations[id]={...nextConfiguration(current!,id,at),manualMemory:{branch,anchor,text,enabled}}
+  session!.configuration=id
+}
+
 export function resolveManualMemory(state:State,configuration:SessionConfiguration|undefined,branch:string,base:string,
   mode:Mode,repair=false){
   const entry=manualMemoryAt(state,configuration,branch)
