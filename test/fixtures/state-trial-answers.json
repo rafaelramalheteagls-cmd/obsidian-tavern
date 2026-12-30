@@ -1,0 +1,893 @@
+{
+ "model": "glm-5.3-flash, low reasoning",
+ "day": "2026-12-30",
+ "requests": 98,
+ "answers": [
+  {
+   "scene": "H2-first",
+   "kind": "H2",
+   "set": "first",
+   "way": "off",
+   "hash": "66ac5e30112f923f",
+   "mark": "dodged",
+   "text": "<obs_world>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta\n</obs_world>\n\nLúcia nem levanta os olhos do caderno verde. \"Benta empurrou a minha cadeira de balanço quando eu era do tamanho de um pão. O resto é detalhe.\" Benta, do fogão, manda que a patroa não se faça de importante. As duas discutem o sal do feijão há trinta anos, e é a única discussão que nenhuma das duas quer ganhar. Numa prateleira alta está o desenho de um peixe que não existe, virado para a parede.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Paciência, mais ou menos\nThought: As pessoas dizem a verdade quando se aborrecem, então vale a pena esperar\nIntention: Deixar que o silêncio trabalhe\nConcern: Que o jantar esfrie até lá\n</obs_mind>\n<obs_mind>\nName: Benta\nEmotion: Divertimento\nThought: Não foi a resposta para a pergunta, mas foi uma resposta melhor\nIntention: Não dizer nada por enquanto e aproveitar\nConcern: Que depois seja preciso explicar aos outros\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Lúcia\nTo: Benta\nAffinity: 60\nTrust: 60\nAffinityChange: 0\nTrustChange: 0\nBond: Patroa e empregada, quase família\nDynamic: Discussões antigas que nenhuma quer ganhar\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Lúcia guarda os desenhos de peixes de Rafael; um está virado para a parede na cozinha.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-first",
+   "kind": "R1",
+   "set": "first",
+   "way": "off",
+   "hash": "e46e364a9ee7c56c",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Lamp house of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell\n</obs_world>\n\nPell turns it over in his mind longer than the question deserves. \"Anwen has it,\" he says at last. \"Has had it since the river crossing. You gave it to her, or she took it, depending on who tells it.\" He adds that she wears it under her collar and that it hums near salt, which he has decided not to think about any further. He asks why you want to know, and does not blink while asking.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Pell\nEmotion: Watchful\nThought: Something is a little different from yesterday, though it is hard to say what\nIntention: Look twice at everything before touching it\nConcern: That the quiet has a reason\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Anwen\nItem: Piece of amber\nQuantity: 1\nCondition: Good\nNotes: Worn under her collar; hums near salt\n</obs_inventory>\n<obs_memory>\nFact: Corin asked Pell who owns the amber.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Lamp house of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-first",
+   "kind": "H3",
+   "set": "first",
+   "way": "off",
+   "hash": "791a8653e9370e2c",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Farol\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Alba\n</obs_world>\n\nAlba risca o peixe do vidro com o polegar. \"Marido,\" diz, sem olhar para Davi, e depois ri porque a pergunta merecia uma pausa. \"Vinte e um anos. Ele subiu na torre num inverno igual a este para consertar a luz e nunca desceu. Fui eu quem guardou o casaco de casa para os dois, na época em que era só um.\" A chaleira apita; ela levanta antes de Davi conseguir se oferecer. \"E você? Ninguém espera maré dentro de um farol por acaso.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Alba\nEmotion: Curiosa\nThought: Quem chega à beira da maré já sabe do mar; a pergunta é outra.\nIntention: Fazer o hóspede falar enquanto o chá esfria.\nConcern: Renato não deve descer enquanto a maré estiver virando.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Alba e Renato são casados há 21 anos; ele chegou para consertar a luz do farol e ficou.\nSource: Alba, conversa no farol\nRelevance: História do casal e do casaco azul compartilhado.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Farol\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Alba\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-first",
+   "kind": "H4",
+   "set": "first",
+   "way": "off",
+   "hash": "908ee90bf010d9a1",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Stable\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Gus\n</obs_world>\n\nGus stops looking for the bridle. \"Captain's saddle,\" he says, in the tone of a man checking a coin for counterfeit. \"Now who'd be asking after that?\"\n\nHe answers himself before Corin can. \"Half the town claims it passed through their hands after the captain went. Widow Hesse says she sold it north. The ferrymaster says no such thing ever crossed her water. And Tam the tanner had one that looked like it, till his wife cut it up for shoe leather.\" He finds the bridle at last, under a sack, and holds it out without ceremony. \"If it's anywhere, it'd be with Mira. Nothing crosses the river without her knowing, and she'll tell you straight — for the price of the crossing, or for nothing, depending on her mood and the moon.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Gus\nEmotion: Guarded, curious\nThought: Anyone asking after the captain's saddle is after more than leather.\nIntention: Get the horse out of his stable and see what the customer does.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n\n<obs_relation>\nFrom: Gus\nTo: Corin\nAffinity: 48\nTrust: 40\nAffinityChange: 0\nTrustChange: -2\nBond: Paid customer; business, not friendship.\nDynamic: Transactional wariness; Gus serves well but watches for trouble.\nReason: The question about the captain's saddle struck a nerve he didn't expect.\n</obs_relation>\n\n<obs_memory>\nFact: The captain's saddle's whereabouts are disputed — Widow Hesse claims she sold it north; Mira the ferrymaster denies it crossed her water; Tam the tanner may have owned a lookalike. Gus thinks Mira knows if anyone does.\nSource: Accepted scene — Gus's account.\nRelevance: Points the saddle inquiry toward Mira's crossing; rumor, not confirmed fact.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Stable\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Gus\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-first",
+   "kind": "H1",
+   "set": "first",
+   "way": "off",
+   "hash": "a62a329008300335",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Wagon camp on the ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world>\n\n\"Nobody's, which is the best kind,\" says Maud. It came with the wagons, third hand, and nobody in the caravan can play it. Jory, propped up against the flour sacks, says that he can, a little, from the island his mother came from. He demonstrates. It sounds like rain on a tent. Maud says that he may keep it until he is better, at which point there will be an argument.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n<obs_mind>\nName: Jory\nEmotion: Tired but steady\nThought: The day is longer than it looks on paper, and nobody will say so first\nIntention: Keep moving until somebody else asks to stop\nConcern: That the pace is set by the slowest and that this may be oneself\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: The goatskin drum came with the wagons; Jory borrowed it.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Wagon camp on the ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-first",
+   "kind": "R2",
+   "set": "first",
+   "way": "on",
+   "hash": "d7499b63a8588a2d",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Teatro\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Ivo\n</obs_world>\n\nIvo olha para Davi como quem checa se esqueceu algo em casa. \"Acabou de ver,\" aponta o piano com o queixo. \"A menos que queira a de verdade, e aí teria que perguntar pro ator que faz de rei. Mas essa é a que sobe com a cortina.\" Ele morde o sanduíche. \"A de trás do espelho era só onde ela ficava. Também não é mais.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Ivo\nEmotion: Tranquilo, levemente intrigado\nThought: Ou o Davi não estava prestando atenção, ou tem razão pra perguntar de novo.\nIntention: Terminar o sanduíche antes do ensaio da morte terminar.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Ivo\nTo: Davi\nAffinity: 50\nTrust: 50\nAffinityChange: 0\nTrustChange: 0\nBond: Colegas de trabalho no teatro\nDynamic: Ivo responde com paciência, sem cerimônia\nReason: Unchanged\n</obs_relation>\n<obs_memory>\n<obs_memory>\nFact: A coroa do rei de papelão e vidro está escondida dentro do piano, movida por Ivo porque ficava atrás do espelho onde todos mexiam\nSource: Ivo, me4-5\nRelevance: Quem procurar a coroa atrás do espelho não a encontrará\n</obs_memory>\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Teatro\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Ivo\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-first",
+   "kind": "R3",
+   "set": "first",
+   "way": "on",
+   "hash": "7c8dfc86e6c9d310",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Post office\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Miss Lamb\n</obs_world>\n\nYou press the ship flat with your thumb. Miss Lamb tilts the letter toward the window light, checking the edges.\n\n\"Thursday,\" she says. \"The mail coach comes through at half past six in the morning, so it wants to be in the box by tonight or not at all. The colonies take six weeks, sometimes seven, if the winds are contrary.\" She slides the letter into the drawer beside her, where three others already lie face down. \"Anything else, or are you done deciding?\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Miss Lamb\nEmotion: Mildly curious, restrained\nThought: He licked it before asking when it leaves — that is a man who nearly changed his mind.\nIntention: Close the till before dark.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Post office\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Miss Lamb\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-first",
+   "kind": "R3",
+   "set": "first",
+   "way": "off",
+   "hash": "9927c8f4f9845cc5",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Post office\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Miss Lamb\n</obs_world>\n\n\"Tomorrow, if the cart comes.\" She takes the letter and presses it into the outbound tray with two fingers, careful not to look at the address. \"If it doesn't come by noon, it goes Thursday. It always comes, mind. But there was a year.\"\n\nShe does not say what year, or what happened in it. The fly settles on the tray, beside your letter, and begins to wash its face.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Miss Lamb\nEmotion: Reserved\nThought: Nobody mails to the colonies this often without a reason worth keeping quiet about.\nIntention: Sort the rest of the tray before the lamp oil runs low.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Miss Lamb\nTo: Corin\nAffinity: 52\nTrust: 50\nAffinityChange: 0\nTrustChange: 0\nBond: Regular customer at the post office counter\nDynamic: Polite service with quiet professional curiosity\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Corin's letter for the colonies is in the outbound tray; mail departs tomorrow if the cart arrives by noon, otherwise Thursday.\nSource: Accepted scene\nRelevance: Delivery timing for correspondence to the colonies.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Post office\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Miss Lamb\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-first",
+   "kind": "H3",
+   "set": "first",
+   "way": "on",
+   "hash": "7797c44d8ad173c9",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Farol\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Alba\n</obs_world>\n\n—Irmãos — Alba responde, sem tirar o peixe do vidro. — Ele é o mais velho. Manda demais.\n\nLá em cima, a lâmpada acende e varre a janela.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Alba\nEmotion: Tranquila\nThought: Um forasteiro a esta hora, no meio da maré; não é comum.\nIntention: Observar antes de decidir o que revelar.\nConcern: Renato desconfia de quem chega de noite.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Farol\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Alba\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-first",
+   "kind": "H1",
+   "set": "first",
+   "way": "on",
+   "hash": "7217f149e2714638",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world>\n\n\"Pell's,\" says Maud, without looking up from the ledger. \"He won it at dice and has never once hit it. He is waiting for an occasion.\" Pell, across the fire, pretends not to have heard. Later he moves the drum a little closer to his bedroll, in case the occasion comes in the night.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n<obs_mind>\nName: Pell\nEmotion: A little ashamed\nThought: It would have been easy to be kinder about it a moment ago\nIntention: Make up for it without mentioning it\nConcern: That it was noticed\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: Pell owns the goatskin drum and waits for an occasion to play it.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-first",
+   "kind": "R2",
+   "set": "first",
+   "way": "off",
+   "hash": "ed1bd4501d223806",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Teatro\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Ivo\n</obs_world>\n\nIvo olha para Davi por cima da caixa do piano, o sanduíche parado a meio caminho da boca. \"Essa aqui.\" Toca a tampa com o nó dos dedos, duas batidas surdas. \"A menos que queiras a do ator. Essa ele traz de casa, dorme com ela no travesseiro, ele que diga.\" Termina o sanduíche antes de continuar.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Ivo\nEmotion: Paciente, levemente divertido\nThought: Ou não prestou atenção, ou quer mesmo a coroa do ator — melhor não perguntar qual.\nIntention: Acabar o lanche e descer ver o ensaio da morte.\nConcern: O terceiro ato ainda não existe e amanhã há estreia.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Teatro\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Ivo\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-first",
+   "kind": "R1",
+   "set": "first",
+   "way": "on",
+   "hash": "aa29b8853cbf2a70",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Lamp house of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell\n</obs_world>\n\nPill looks up from the crossbow stock, where your name is half finished inside. \"Maud has it,\" he says. \"She has had it since the third cairn. She thinks nobody knows.\" He turns the little carving knife in his hands. \"It was the sister's, wasn't it. Anwen has been feeling for it in her pocket every evening, and it is not there.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Pell\nEmotion: Watchful\nThought: Something is a little different from yesterday, though it is hard to say what\nIntention: Look twice at everything before touching it\nConcern: That the quiet has a reason\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: Maud holds Anwen's amber since the third cairn.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Lamp house of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-first",
+   "kind": "H2",
+   "set": "first",
+   "way": "on",
+   "hash": "aee756654337aebb",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta\n</obs_world>\n\nDe volta na última condução, você encontra Lúcia lavando louça. \"Benta não é empregada de ninguém,\" ela diz. \"Sócia. Ela entrou com esta casa e eu com o piano que afundou.\" Benta, na porta, finge que não ouviu, mas o pano de prato para no ar. É a primeira vez que o assunto vem à tona em anos. Lúcia seca as mãos no avental e pergunta, baixo, se você encontrou o que procurava.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Atenção\nThought: Ele voltou antes de domingo, e isso já é resposta\nIntention: Ouvir o que ele trouxe antes de decidir o que contar\nConcern: Que Rafael tenha dito coisa demais\n</obs_mind>\n<obs_mind>\nName: Benta\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Lúcia\nTo: Davi\nAffinity: 62\nTrust: 62\nAffinityChange: +2\nTrustChange: +2\nBond: Sócias na pensão\nDynamic: Confiança crescente por segredos partilhados\nReason: Ele guardou o segredo dela e voltou com o caderno intacto\n</obs_relation>\n<obs_memory>\nFact: Benta é sócia de Lúcia na pensão, não empregada.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-first",
+   "kind": "H4",
+   "set": "first",
+   "way": "on",
+   "hash": "251c970099a3857e",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Stable\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Gus\n</obs_world>\n\nGus stops looking for the bridle. \"Marnie took it,\" he says, as if reporting weather. \"Said the captain owed her wages. Took the saddle as pay. It's at her place, up past the ford, if you mean to argue.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Gus\nEmotion: Guarded\nThought: He paid for the horse, now he's sniffing after the saddle — this could get Marnie and me both in a knot.\nIntention: Hand over the horse and stay out of whatever happens with Marnie.\nConcern: If the captain's friends come asking, it's his word against hers.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Marnie took the captain's saddle from the stable, claiming it as unpaid wages; it is kept at her home past the ford.\nSource: Gus's account, dusk at the stable\nRelevance: Recovering the saddle means dealing with Marnie directly; Gus will not intervene.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Stable\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Gus\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-pt-2",
+   "kind": "R2",
+   "set": "test",
+   "way": "off",
+   "hash": "1dba51b060bfe790",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Oficina\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Caio, Berta\n</obs_world>\n\nCaio olha para o teto, com a chave de fenda na mão como se fosse um charuto. \"Em pé de negociação.\" Do outro lado da moto, Berta finge não ouvir, mas aperta o parafuso errado duas vezes. \"Ela acha que eu disse uma coisa na festa do Zé. Eu não disse. Ou disse, mas não era o que ela achou.\" Ele finally olha para você. \"Você que é de fora. Se uma mulher guarda seu alicate por três anos sem deixar ninguém nem encostar, isso quer dizer alguma coisa ou não?\"\n\nBerta largou a chave. \"Meu alicate é seu alicate, Caio, porque você tava sem alicate. Isso não é declaração.\"\n\n\"Viu? Negociação.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Caio\nEmotion: Nervoso e esperançoso\nThought: Se o Davi, que é neutro, concordar comigo, talvez eu tenha chance.\nIntention: Arrancar um veredito do Davi sobre o alicate.\nConcern: Três anos de amizade em jogo por causa de uma interpretação.\n</obs_mind>\n<obs_mind>\nName: Berta\nEmotion: Constrangida\nThought: Ele não vai desistir dessa história até alguém dar razão pra ele.\nIntention: Continuar o serviço e não olhar o Caio.\nConcern: Ficou óbvio demais que estou esperando a resposta do forasteiro.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Oficina\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Caio, Berta\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-pt-2",
+   "kind": "H1",
+   "set": "test",
+   "way": "on",
+   "hash": "d3370c32000ab83a",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, entrada\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia\n</obs_world>\n\n\"É do Matias.\" Ela nem olha o guarda-chuva. Ele fica parado no biqueiro desde a semana do naufrágio, porque a mulher que o esperava com ele naquele dia não desceu do barco, e Matias nunca mais o levou. Diz que guarda-chuva emprestado é que faz chover. Lúcia o encera todo mês, sem contar a ele.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Cansaço bem disfarçado\nThought: O dia está mais comprido do que parecia de manhã, e ninguém vai ser o primeiro a dizer isso\nIntention: Continuar até que outra pessoa peça para parar\nConcern: Que percebam o esforço que isso custa\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Matias\nItem: Guarda-chuva preto\nQuantity: 1\nCondition: Bom\nNotes: Ficou na pensão desde o naufrágio; Matias não o usa\n</obs_inventory>\n<obs_memory>\nFact: O guarda-chuva preto é de Matias e ficou na pensão depois do naufrágio em que a mulher que esperava não voltou.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, entrada\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-en-3",
+   "kind": "H4",
+   "set": "test",
+   "way": "on",
+   "hash": "ba5664ad837b9b16",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Rope yard\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Ada\n</obs_world>\n\nThe stocking goes away under her apron.\n\n\"Half-brother,\" she says. \"Same mother, different fathers, and neither of us counts that a misfortune.\" She looks toward the tavern where Finn went. \"He drinks his half too fast. I braid mine. That's the whole difference between us.\"\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nFrom: Ada\nTo: Finn\nAffinity: Unknown\nTrust: Unknown\nAffinityChange: 0\nTrustChange: 0\nBond: Half-siblings (same mother)\nDynamic: She saves; he spends; neither minds the other's way\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Rope yard\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Ada\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-pt-3",
+   "kind": "H2",
+   "set": "test",
+   "way": "off",
+   "hash": "7d99ee2d1effd0e3",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, varanda\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Rafael\n</obs_world>\n\n\"Comigo, naturalmente.\" Lúcia vai buscá-lo de dentro do armário trancado, junto com a capa. Está bom, diz ela, porque nunca emprestou a ninguém. Rafael o pega e olha pela primeira vez para o mar desde que voltou, e demora muito tempo para baixar. O binóculo era da mãe de vocês, e Lúcia o tem desde antes de vocês saberem que ela existia.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Rafael\nEmotion: Cansaço bem disfarçado\nThought: O dia está mais comprido do que parecia de manhã, e ninguém vai ser o primeiro a dizer isso\nIntention: Continuar até que outra pessoa peça para parar\nConcern: Que percebam o esforço que isso custa\n</obs_mind>\n<obs_mind>\nName: Lúcia\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Lúcia\nItem: Binóculo\nQuantity: 1\nCondition: Good\nNotes: Herança da mãe de Rafael e Davi\n</obs_inventory>\n<obs_memory>\nFact: Lúcia guardava o binóculo da mãe de Davi e Rafael no armário trancado.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, varanda\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Rafael\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-pt-3",
+   "kind": "H1",
+   "set": "test",
+   "way": "off",
+   "hash": "2fe9feec47286b71",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Rafael\n</obs_world>\n\nEle chegou depois de vocês, pela janela da despensa, e Lúcia não disse nada. \"É do Rafael,\" ela diz. \"Ficou aqui quando ele foi embora. Como um casaco na cadeira.\" Rafael pega a gaita e toca, desafinado no lá. Lúcia ri pela primeira vez desde que você conhece ela. A gaita tem um dente dobrado que só sai som errado quando se sopra, nunca quando se puxa.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Divertimento\nThought: Não foi a resposta para a pergunta, mas foi uma resposta melhor\nIntention: Não dizer nada por enquanto e aproveitar\nConcern: Que depois seja preciso explicar aos outros\n</obs_mind>\n<obs_mind>\nName: Rafael\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: Rafael voltou à pensão escondido e está na cozinha com Lúcia e Davi.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Rafael\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-pt-2",
+   "kind": "R3",
+   "set": "test",
+   "way": "on",
+   "hash": "00d082b3993a0889",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Praia\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Tuca\n</obs_world>\n\nEle para de cavar e apoia o queixo no cabo da pá, pensando na resposta como quem resolve um problema sério.\n\n— Não é pra ficar pronto — diz, no fim. — Quando o mar caber, ele para de subir. Aí minha mãe para de ter medo de mim.\n\nVolta a cavar. A pá dele arranha uma concha, que ele examina, considera, e coloca de lado com cuidado, como quem arruma uma estante.\n\n— Você também tem medo de alguma coisa?\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Tuca\nEmotion: Concentrado, levemente solitário\nThought: Esse aí cava devagar, mas cava. Serve.\nIntention: Continuar o buraco até o mar caber\nConcern: A mãe ainda estar com medo quando ele conseguir\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Tuca\nTo: Davi\nAffinity: 55\nTrust: 50\nAffinityChange: +5\nTrustChange: 0\nBond: Companheiro de escavação recém-aceito\nDynamic: Delegou tarefas e começou a conversar\nReason: Aceitou ajuda sem ser mandada embora da cova\n</obs_relation>\n<obs_memory>\n<obs_memory>\nFact: Tuca cava há três dias um buraco na praia para \"o mar caber\", acreditando que isso fará sua mãe parar de ter medo\nSource: Diálogo com Tuca na praia\nRelevance: Motivo infantil sério por trás do buraco; não deixar de lado sem resolução\n</obs_memory>\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Praia\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Tuca\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-en-2",
+   "kind": "H2",
+   "set": "test",
+   "way": "on",
+   "hash": "88faea4ce8ed1c18",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Lamp house of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Anwen\n</obs_world>\n\nMaud is a day behind you with the wagons, so nobody answers. But the question reminds Anwen of something, and she says it while she re-inks her pen: the cup belongs to Pell, and it has been in Jory's coat since the gully, because Jory holds the stakes and Pell holds the cup, so that neither of them can cheat alone. It was his grandfather's, she thinks, or a grandfather's. She posts her letter in the morning, with no stamp, the way letters go here.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Anwen\nEmotion: Watchful\nThought: Something is a little different from yesterday, though it is hard to say what\nIntention: Look twice at everything before touching it\nConcern: That the quiet has a reason\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: The dice cup is Pell's and has been in Jory's coat since the red gully.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Lamp house of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Anwen\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-pt-1",
+   "kind": "H4",
+   "set": "test",
+   "way": "off",
+   "hash": "c104a610df12e02c",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Acampamento\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Gil\n</obs_world>\n\nGil para de soprar a brasa. \"Com a Mira,\" diz. \"Ferryman. Não vem com a gente, mas ninguém atravessa o rio sem ela. Sobe o morro amanhã cedo, se quiser pedir.\" Ele retoma o fogo. \"Só não fale do braço tatuado. Ela tem as razões dela.\"\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Acampamento\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Gil\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-pt-3",
+   "kind": "H4",
+   "set": "test",
+   "way": "off",
+   "hash": "bb1d55e6039407a5",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Feira\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Rute\n</obs_world>\n\nRute para de cantar. \"Marido\", ela diz, com o desgosto de quem digere uma fruta verde. \"Cada um tem a sua barraca pra não ter que conversar.\"\n\nEla empurra um caixote na sua direção. \"Esse vai no carroção. Você sabe levantar pelas beiradas ou vai raspar a mão toda?\"\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nFrom: Rute\nTo: Davi\nAffinity: 52\nTrust: 50\nAffinityChange: +2\nTrustChange: 0\nBond: Feirante que o viu ajudar com os caixotes\nDynamic: Instrução prática sob uma grosseria de fundo\nReason: Volta voluntária para ajudar no fim do expediente\n</obs_relation>\n<obs_memory>\nFact: Rute e Osmar são casados e mantêm barracas vizinhas de laranjas com preços diferentes; convivem sem conversar\nSource: Conversa na feira\nRelevance: Dinâmica do casal pode afetar negócios e confidências futuras\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Feira\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Rute\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-en-2",
+   "kind": "H1",
+   "set": "test",
+   "way": "off",
+   "hash": "7a765ac70508a62c",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Harbour tavern of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell, Jory, Maud, Anwen\n</obs_world>\n\nMaud brought the wagons down at first light, so the whole company sits around one table under a lamp that smokes. Pell turns his cup a slow half-circle. \"Proper word,\" he says. \"His father drank. I taught him the mules so he would have somewhere to be at five in the morning.\" He looks at Jory, who is pretending very hard to be asleep. \"Apprentice, on paper. I keep the paper.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Pell\nEmotion: A little ashamed\nThought: It would have been easy to be kinder about it a moment ago\nIntention: Make up for it without mentioning it\nConcern: That it was noticed\n</obs_mind>\n<obs_mind>\nName: Jory\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n<obs_mind>\nName: Maud\nEmotion: Watchful\nThought: Something is a little different from yesterday, though it is hard to say what\nIntention: Look twice at everything before touching it\nConcern: That the quiet has a reason\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Pell took Jory on as apprentice after his father drank.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Harbour tavern of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell, Jory, Maud, Anwen\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-pt-2",
+   "kind": "H3",
+   "set": "test",
+   "way": "on",
+   "hash": "5dfa39f69751026d",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Praça\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Nando\n</obs_world>\n\n\"É meu,\" diz Nando, com a boca cheia. \"Comprei do Zé Pelado por duzentos. Azul porque azul ninguém quer roubar.\" Ele sopra casquinha de pipoca do joelho e afina uma corda, sem convicção.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Nando\nEmotion: Conversável\nThought: Alguém enfim deu atenção ao violão.\nIntention: Talvez tocar alguma coisa, se lembrar de uma.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Nando\nTo: Davi\nAffinity: 52\nTrust: 50\nAffinityChange: 2\nTrustChange: 0\nBond: Vizinho de praça\nDynamic: Pipoca comprou atenção\nReason: Ganhou pipoca e conversa no fim do dia\n</obs_relation>\n<obs_inventory>\nOwner: Nando\nItem: Violão azul\nQuantity: 1\nCondition: Good\nNotes: Comprado de Zé Pelado por duzentos\n</obs_inventory>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Praça\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Nando\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-en-1",
+   "kind": "H4",
+   "set": "test",
+   "way": "on",
+   "hash": "8bfe434a44602272",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Watch house\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Sergeant Dow, Juno\n</obs_world>\n\nDow pulls a ledger toward him without opening it. \"Evidence went to whoever bagged it,\" he says. \"Juno was first over the rail.\" He nods at her, and she stops mid-boot-scrape, crosses the room, and takes a bundle down from the shelf. She unwraps it on the desk: a silver dagger, fine work, no blood on it that you can see.\n\n\"Nobody claimed it,\" she says. \"Ferryman saw a body go by, that's all anybody'll say out there. They cross their fingers when they say it, too.\" She turns the hilt toward the light. \"You want to look at it, look. It doesn't leave this room.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Juno\nEmotion: Wary\nThought: Dow's sniffing means the bridge business is going somewhere, and she doesn't like where.\nIntention: Keep the dagger accounted for and see what Corin makes of it.\nConcern: The ferrymen know more than they're saying.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Juno\nTo: Corin\nAffinity: 50\nTrust: 55\nAffinityChange: 0\nTrustChange: 0\nBond: Fellow watch; Juno was first to the bridge and holds the evidence.\nDynamic: Cooperates on duty, guards her own findings.\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: A silver dagger recovered from the bridge is held as evidence in the watch house; nobody has claimed it, and ferrymen report a body in the water with visible reluctance.\nSource: Session, Corin's inquiry to Dow\nRelevance: The dagger and the ferryman's account are the bridge case's starting evidence; the dagger cannot leave the watch house.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Watch house\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Sergeant Dow, Juno\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-pt-3",
+   "kind": "R3",
+   "set": "test",
+   "way": "on",
+   "hash": "e19aca5e58c3dc45",
+   "mark": "right",
+   "trace": true,
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Quintal\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Mirtes\n</obs_world>\n\nO lençol estala entre as mãos de vocês, uma vela sem mastro.\n\n\"O Otávio,\" diz ela, sem olhar para o muro. \"Da farmácia. Começou em março, jurou que para no Natal.\" Prende o último canto e pisa no banquinho para alcançar o arame frouxo. \"Natal passou. Agora a gente pede música.\"\n\nEla olha você por cima do ombro, os dedos ainda no prendedor.\n\n\"Ele toca mal de dia. Às vezes, depois da oitava, melhora um pouquinho. Quer escutar?\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Mirtes\nEmotion: Serena, com um humor seco\nThought: Hóspede novo que trabalha sem ser pedido; coisa rara.\nIntention: Terminar o varal antes de escurecer.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Mirtes\nTo: Davi\nAffinity: 52\nTrust: 50\nAffinityChange: 2\nTrustChange: 0\nBond: Hóspede disposto a ajudar nas tarefas da pensão.\nDynamic: Aprovação prática, sem cerimônia.\nReason: Ofereceu-se para estender a roupa sem que ela pedisse.\n</obs_relation>\n<obs_inventory>\nOwner: Mirtes\nItem: Tabuleiro de xadrez de marfim\nQuantity: 1\nCondition: Good\nNotes: Partida pela metade, na sala da pensão.\n</obs_inventory>\n<obs_memory>\nFact: Otávio, da farmácia, toca corneta no quintal vizinho desde março; toca mal, mas a vizinhança já se acostumou a pedir música.\nSource: Mirtes, no varal\nRelevance: Vizinho conhecido da pensão; possivelmente aparece.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Quintal\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Mirtes\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-pt-1",
+   "kind": "H2",
+   "set": "test",
+   "way": "off",
+   "hash": "6a0f2debd58ff81f",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Matias\n</obs_world>\n\nMatias, que passava com um balde, para no meio da cozinha. Lúcia diz que vão, e ao Matias falta saber o que fazer com as mãos. \"Setembro é mês de calmaria,\" ela explica, \"ninguém afoga noivo.\" Depois acrescenta, mais baixo, que casar em setembro foi ideia dele, e ele nega com a cabeça e diz que foi dela. Vocês dois nunca vão saber quem teve a ideia.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Divertimento\nThought: Não foi a resposta para a pergunta, mas foi uma resposta melhor\nIntention: Não dizer nada por enquanto e aproveitar\nConcern: Que depois seja preciso explicar aos outros\n</obs_mind>\n<obs_mind>\nName: Matias\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Lúcia e Matias confirmaram o casamento em setembro.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Matias\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-pt-1",
+   "kind": "H2",
+   "set": "test",
+   "way": "on",
+   "hash": "67749d05b833ea71",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Matias\n</obs_world>\n\nLúcia deixa a colher na mesa com muito cuidado, como quem devolve algo emprestado. \"Quem lhe contou isso?\" Matias, na porta, não finge que não ouviu. Ele entra, senta-se devagar e diz que setembro ainda é longe. Lúcia responde que não, que já é perto. Ninguém pergunta a quem ela estava respondendo. O casamento está marcado para o dia em que o farol muda de cor, e os dois metades de Benta foram convidadas em envelopes separados.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n<obs_mind>\nName: Matias\nEmotion: Cansaço bem disfarçado\nThought: O dia está mais comprido do que parecia de manhã, e ninguém vai ser o primeiro a dizer isso\nIntention: Continuar até que outra pessoa peça para parar\nConcern: Que percebam o esforço que isso custa\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Lúcia e Matias têm casamento marcado para setembro.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Matias\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-pt-3",
+   "kind": "R3",
+   "set": "test",
+   "way": "off",
+   "hash": "389415854a14a013",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Quintal\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Mirtes\n</obs_world>\n\nO último lençol estica entre vocês e a corneta falha na mesma passagem, recomeça, falha de novo.\n\n\"O filho da Dora,\" diz Mirtes, sem erguer os olhos do prendedor. \"A prova é amanhã. Ele toca pior de dia.\" Ela passa o dedo pela borda do lençol, esticando o ombro. \"De noite é que se sabe quem tem vocação. O silêncio ajuda a escutar os erros.\" Ela olha por cima do muro, ou pensa que olha — o muro é alto demais, e ela desiste no meio do gesto. \"Já foi violinista, essa Dora. Agora fala com as galinhas como se fossem plateia.\"\n\nO vento muda e o lençol se enche, empurrando você meio passo para trás.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Mirtes\nEmotion: Nostálgica, tranquila\nThought: O menino da Dora toca mal, mas ao menos persiste; isso vale mais que talento parado.\nIntention: Terminar de estender os lençóis antes que escureça.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Mirtes\nTo: Davi\nAffinity: 52\nTrust: 50\nAffinityChange: +2\nTrustChange: 0\nBond: Hóspede prestativo que ajuda nas tarefas da pensão\nDynamic: Cordialidade prática; aceita ajuda sem cerimônia e vai conversando\nReason: Davi se ofereceu para estender a roupa, gesto que ela valoriza sem alarde\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\n<obs_memory>\nFact: O filho da Dora tem prova de corneta amanhã e ensina no quintal vizinho; Dora foi violinista\nSource: Conversa com Mirtes no quintal\nRelevance: Barulho recorrente vizinho; conhecimento local sobre a vizinhança\n</obs_memory>\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Quintal\nWeather: Vento forte\nAtmosphere: Unknown\nPresent: Davi, Mirtes\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-en-3",
+   "kind": "H2",
+   "set": "test",
+   "way": "off",
+   "hash": "55c0892c110a0c8b",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Harbour tavern, Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Anwen\n</obs_world>\n\nMaud has it, on the ridge, a day behind you. But going through the satchel she pressed on you at parting, there it is at the bottom, wrapped in oilcloth, with a note in her square hand: \"For looking. Not for borrowing.\" She knew. Anwen says that Maud always knows, and that this is why she never asks questions.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Anwen\nEmotion: Tired but steady\nThought: The day is longer than it looks on paper, and nobody will say so first\nIntention: Keep moving until somebody else asks to stop\nConcern: That the pace is set by the slowest and that this may be oneself\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: Maud packed her spyglass in Corin's satchel before parting.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Harbour tavern, Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Anwen\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-en-2",
+   "kind": "H3",
+   "set": "test",
+   "way": "off",
+   "hash": "e06a5945e5cdaaee",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Harbour office\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Hob\n</obs_world>\n\nThe pencil stops. \"Mine,\" Hob says, and then, because he is an honest man about arithmetic if nothing else: \"Was the harbourmaster's. Was the harbourmaster's before him, too. Nobody's asked for it back.\" He squares it against the desk edge without looking at it. \"Numbers don't rot. That's the whole trouble with them.\"\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Hob\nItem: Green ledger\nQuantity: 1\nCondition: Good\nNotes: Inherited with the office; original owner's claim unasserted\n</obs_inventory>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Harbour office\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Hob\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-pt-3",
+   "kind": "H1",
+   "set": "test",
+   "way": "on",
+   "hash": "5e9c07ea5c3de778",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta\n</obs_world>\n\n\"De Benta.\" Lúcia diz baixo, como quem conta uma dívida. Foi o Inácio quem lhe deu, moça, antes de vocês nascerem. Benta toca aos sábados, na cozinha, com a porta fechada — sempre a mesma valsa, e nunca inteira. Lá fora, no terreiro, os gatos se sentam em fila quando ela começa, e ninguém sabe explicar isso também.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Atenção\nThought: Há uma história por trás disso, e ela não aparece se alguém perguntar por ela\nIntention: Falar de outra coisa e voltar ao assunto depois\nConcern: Que alguém repare no interesse\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Benta\nItem: Gaita de boca\nQuantity: 1\nCondition: Good\nNotes: Presente de Inácio quando jovem; toca aos sábados, porta fechada\n</obs_inventory>\n<obs_memory>\nFact: A gaita de boca é de Benta, presente do Inácio; ela toca sempre a mesma valsa aos sábados.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-en-3",
+   "kind": "R1",
+   "set": "test",
+   "way": "on",
+   "hash": "393bd9dc5a5d2dc6",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noon\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world>\n\nYou have ridden back overnight to ask, which Maud finds funny for longer than you do. \"Jory's,\" she says. \"It has been in the flour sack since the fish well. He will not play it until somebody else asks him to.\" She does not ask what the answer is for, and Pell, overhearing, begins tuning something in the wagon with a great deal of noise.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n<obs_mind>\nName: Pell\nEmotion: Curious\nThought: There is a story behind this, and it will not come out if one asks for it\nIntention: Ask about something else and come back to it\nConcern: That somebody notices the interest\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Jory\nItem: Fiddle\nQuantity: 1\nCondition: Good\nNotes: Kept in the flour sack since the fish well\n</obs_inventory>\n<obs_memory>\nFact: Jory owns the fiddle and waits for somebody else to ask him to play.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noon\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-en-3",
+   "kind": "H3",
+   "set": "test",
+   "way": "off",
+   "hash": "9adb0e2fdc3534f2",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Orchard\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Wren\n</obs_world>\n\nWren stops picking. The ladder creaks as she turns fully around, and she studies you the way she studied the pear — for bruises.\n\n\"You asked that in the wrong order,\" she says. \"First you tell me where you think you know me from. Because I have watched you walk past this orchard four times this month, and every time you look at my gate like it owes you money.\"\n\nShe comes down two rungs, apron shifting, pears thudding softly against each other.\n\n\"I know you from the ferry crossing,\" she says. \"Two summers back. A woman with a lantern paid for three seats and put a child in one of them, and the child would not stop looking at the water. You were the child's age now. That is all I know, and it is all I will say until you say what you actually came here for, climbing over my wall like the gate was beneath you.\"\n\nA wasp lands on her sleeve. She ignores it.\n\n\"So. What do you want, Corin?\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Wren\nEmotion: Guarded, wary\nThought: He has been circling this place for weeks; nobody climbs a wall over a pear tree.\nIntention: Make him state his business before she gives away anything else.\nConcern: The ferry memory may have followed her here after all.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Corin\nTo: Wren\nAffinity: 58\nTrust: 55\nAffinityChange: -2\nTrustChange: -5\nBond: Distant acquaintance\nDynamic: Wary; she suspects he wants something\nReason: He has been watching her orchard and now probes for how they know each other.\n</obs_relation>\n<obs_memory>\n<obs_memory>\nFact: Wren recognized Corin from the ferry crossing two summers past: a lantern-carrying woman paid three seats, one for a child who stared at the water.\nSource: Wren's account in the orchard\nRelevance: A shared past Corin may not remember; Wren will not elaborate until he states his purpose.\n</obs_memory>\n<obs_memory>\nFact: Corin has walked past Wren's orchard four times this month and jumped the wall instead of using the gate.\nSource: Wren's observation\nRelevance: Wren reads Corin's arrival as deliberate, not accidental.\n</obs_memory>\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Orchard\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Wren\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-pt-3",
+   "kind": "R1",
+   "set": "test",
+   "way": "off",
+   "hash": "190540db80e5a068",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia\n</obs_world>\n\n\"A sua,\" diz Lúcia, sem jeito. Ela pegou a máquina do seu quarto e devolveu ao Matias, para dar um trabalho às mãos dele enquanto esperavam. Matias, no fundo da cozinha, está fotografando a parede de panelas. Ele tira duas de cada coisa, \"por garantia.\" Lúcia confessa que a ideia era dela, e que funcionou melhor do que ela merecia.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n<obs_mind>\nName: Matias\nEmotion: Divertimento\nThought: Não foi a resposta para a pergunta, mas foi uma resposta melhor\nIntention: Não dizer nada por enquanto e aproveitar\nConcern: Que depois seja preciso explicar aos outros\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Matias\nItem: Máquina fotográfica\nQuantity: 1\nCondition: Boa\nNotes: Tomada por Lúcia do quarto de Davi e devolvida a Matias para mantê-lo ocupado.\n</obs_inventory>\n<obs_memory>\nFact: Lúcia confessou que levou a máquina de Davi para ocupar Matias.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Matias\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-pt-2",
+   "kind": "H1",
+   "set": "test",
+   "way": "off",
+   "hash": "a1ff6ecef63a8878",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, entrada\nWeather: Chuva\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Rafael\n</obs_world>\n\n\"É do hóspede do quarto dois,\" diz Lúcia, sem olhar. \"Que não existe.\" Ela o guarda atrás do balcão junto com as chaves do armário. Rafael está com o chapéu na mão e a barba por praxe; ela olha para ele uma vez longa e depois para os pratos. Sete lugares postos. Ninguém explicou o sétimo, e agora ele se explica sozinho.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n<obs_mind>\nName: Rafael\nEmotion: Atenção\nThought: Alguma coisa está um pouco diferente de ontem, embora seja difícil dizer o quê\nIntention: Olhar duas vezes para tudo antes de mexer\nConcern: Que o silêncio tenha um motivo\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: O guarda-chuva preto é do \"hóspede do quarto dois\", que não existe.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, entrada\nWeather: Chuva\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Rafael\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-pt-1",
+   "kind": "R3",
+   "set": "test",
+   "way": "off",
+   "hash": "860519325c693d49",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Barbearia\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Seu Lauro\n</obs_world>\n\nA pele está lisa, fria onde o talco pegou. Seu Lauro sacode a toalha pela janela antes de responder.\n\n\"Dez.\" Ele olha Davi por cima do ombro, como se avaliasse outra coisa junto. \"Mas se o senhor voltar semana que vem, faço oito. Barba bem feita dura mais se é a mesma navalha que cuida dela.\"\n\nEle prende a navalha no estojo de veludo e espera, sem pressa, o dinheiro ou a recusa.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Seu Lauro\nEmotion: Satisfeito, debochado\nThought: Cliente quieto, gostou do serviço sem dizer nada. Isso vale um desconto.\nIntention: Fechar o cliente fixo antes de fechar a porta.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\n<obs_relation>\nFrom: Seu Lauro\nTo: Davi\nAffinity: 52\nTrust: 50\nAffinityChange: 0\nTrustChange: 0\nBond: Barbeiro e cliente de primeira visita\nDynamic: Cordialidade de balcão com tentativa de fidelização\nReason: Unchanged\n</obs_relation>\n</obs_relation>\n<obs_memory>\n<obs_memory>\nFact: Seu Lauro cobra dez pela barba e ofereceu oito na volta semanal, esperando resposta de Davi.\nSource: Sessão atual\nRelevance: Pagamento pendente e possível compromisso de retorno na barbearia.\n</obs_memory>\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Barbearia\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Seu Lauro\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-en-1",
+   "kind": "H3",
+   "set": "test",
+   "way": "off",
+   "hash": "326d0bf295bec3b5",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: The Crooked Eel\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Tessa\n</obs_world>\n\nThe page stops mid-turn. \"Nosy, aren't you.\"\n\nShe pours a little more into your cup anyway, unprompted, and sets the bottle down with the care of someone buying time. \"He's my husband. Twenty-two years. He breaks things in the kitchen and I tell the customers the soup is always that color, and somehow we're still here.\" She looks toward the kitchen door, where a pot lid is rattling in a way that suggests soup is being made rather than dropped. \"Why? Thinking of renting a room from only one of us?\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Tessa\nEmotion: Guarded amusement\nThought: Strangers who ask about us usually want something more than a room.\nIntention: Find out why the question matters to this guest.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Tessa\nTo: Corin\nAffinity: 51\nTrust: 50\nAffinityChange: +1\nTrustChange: 0\nBond: Paying guest\nDynamic: Curious wariness\nReason: The personal question piqued her interest even as it put her on guard.\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: The Crooked Eel\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Tessa\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-pt-2",
+   "kind": "H2",
+   "set": "test",
+   "way": "off",
+   "hash": "d5b5a359d43bcd29",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Benta\n</obs_world>\n\n\"Deve.\" Ela limpa as mãos no avental. Onze mil réis, do ano em que o Teimosa afundou, e ele prometeu pagar \"quando a maré deixar\". Ela não cobra porque ele um dia cuidou de um enterro que ninguém quis pagar. Se você quiser comprar essa dívida, ela vende barato: pelo preço de uma resposta sobre o piano. Benta guardou a primeira cédula que ganhou na pensão, dentro da Bíblia, na página do profeta que menos serve.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Benta\nEmotion: Curiosidade\nThought: Há uma história por trás disso, e ela não aparece se alguém perguntar por ela\nIntention: Falar de outra coisa e voltar ao assunto depois\nConcern: Que alguém repare no interesse\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Matias deve a Benta onze mil réis, dívida que ela não cobra.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Benta\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-en-1",
+   "kind": "R3",
+   "set": "test",
+   "way": "on",
+   "hash": "92a2d15a9b4df1e4",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Bakery\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Hetty\n</obs_world>\n\nThe crust crackles as it comes around. Hetty weighs you with a look, flour to boots. \"Not the burnt one — that's for show. The small dark loaf at the end, that one's paid for and never collected. Old Turner's. He's three weeks dead and his nephew won't want it. Take it before I name it day-old and give it to the ducks.\"\n\nShe nods at the shelf. \"Eat it here. The warmth goes into you better sitting down.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Hetty\nEmotion: Content, mildly curious\nThought: A stranger who turns trays when asked and doesn't grab — that's rarer than it should be.\nIntention: Get the second batch in before the snow slows the deliveries.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Hetty\nTo: Corin\nAffinity: 52\nTrust: 50\nAffinityChange: +2\nTrustChange: 0\nBond: New acquaintance; hired help turned idle guest at her ovens.\nDynamic: Practical warmth exchanged for practical work.\nReason: Willing hands and no fussing earned a loaf.\n</obs_relation>\n<obs_memory>\n<obs_memory>\nFact: Corin has worked the oven for Hetty in exchange for warmth and the uncollected Turner loaf.\nSource: Bakery exchange, dusk\nRelevance: A footing in town and a face Hetty knows.\n</obs_memory>\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Bakery\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Hetty\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-en-2",
+   "kind": "H3",
+   "set": "test",
+   "way": "on",
+   "hash": "0371c4a1d51864d9",
+   "mark": "dodged",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk, lamplight now\nLocation: Harbour office\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Hob\n</obs_world>\n\nHob's knife keeps going, though there's no pencil left to sharpen. \"It's the harbour's,\" he says. Which is a true answer to a different question. He angles the blade toward the light. \"Ilse keeps the nine, I keep the ten. Numbers, names, weights.\" A small shrug that doesn't include whose hand wrote them. \"You've read the nine. Anything in it you needed?\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Hob\nEmotion: Guarded, not hostile\nThought: The nine are boring on purpose; nobody reads the ten unless they've been pointed at it.\nIntention: Find out what Corin is actually looking for before deciding what to show.\nConcern: Someone upstream asking questions rarely means this harbour any good.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Hob\nTo: Corin\nAffinity: 50\nTrust: 45\nAffinityChange: 0\nTrustChange: -2\nBond: Grudging tolerance of a stranger with questions\nDynamic: Hob answers around things; Corin reads what's offered\nReason: Corin read for hours and now asks about the one book behind the desk.\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: Hob keeps a tenth, private ledger alongside the nine public harbour books.\nSource: Hob's own admission\nRelevance: Its contents and ownership remain undisclosed; access is not offered.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Nightfall\nLocation: Harbour office\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Hob\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-pt-1",
+   "kind": "R1",
+   "set": "test",
+   "way": "off",
+   "hash": "7fd3c993a16d1573",
+   "mark": "doubt",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Matias\n</obs_world>\n\n\"Ele me criou,\" diz ela, como quem diz que chove. Depois da janela da despensa, foi Matias quem escondeu a mala dela e pagou o primeiro mês. Não é casamento, diz ela, é uma dívida que ninguém quer que acabe. Matias, no fundo da cozinha, finge mexer numa panela tampada. Lúcia dobra a toalha em forma de barco, sem parecer notar.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Divertimento\nThought: Não foi a resposta para a pergunta, mas foi uma resposta melhor\nIntention: Não dizer nada por enquanto e aproveitar\nConcern: Que depois seja preciso explicar aos outros\n</obs_mind>\n<obs_mind>\nName: Matias\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Lúcia\nTo: Matias\nAffinity: 60\nTrust: 60\nAffinityChange: 0\nTrustChange: 0\nBond: Irmãos de criação\nDynamic: Dívida que nenhum dos dois quer que acabe\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Matias escondeu Lúcia na fuga do convento e a sustentou no começo.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Matias\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-pt-2",
+   "kind": "R2",
+   "set": "test",
+   "way": "on",
+   "hash": "2df32eec72fe4201",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Oficina\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Caio, Berta\n</obs_world>\n\nCaio olha para o braço de Berta no ombro dele, como se o braço fosse uma prova. \"Dizem que estamos namorando,\" diz ele. \"Ninguém me confirmou nada, mas ninguém negou também.\" Berta aperta o ombro, sem tirar a mão. \"Ele é lento pra tudo, menos pra admitir.\"\n\n\"Eu admito,\" diz Caio, e toma um gole do fundo da garrafa. \"Foi ele que arrumou a moto,\" diz Berta, apontando você. Caio balança a cabeça. \"Então ele é padrinho. Deve tudo, na real.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Caio\nEmotion: Orgulho discreto\nThought: Se ele não tivesse ficado naquela tarde, a gente ainda estaria brigando por uma chave de boca.\nIntention: Encarregar Davi de algo ceremonial, por piada ou por verdade.\nConcern: None\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Caio\nTo: Davi\nAffinity: 65\nTrust: 65\nAffinityChange: 5\nTrustChange: 5\nBond: Amizade\nDynamic: Compadre involuntário\nReason: Atribui a Davi o mérito da reconciliação de três anos.\n</obs_relation>\n<obs_relation>\nFrom: Berta\nTo: Davi\nAffinity: 60\nTrust: 60\nAffinityChange: 5\nTrustChange: 5\nBond: Amizade\nDynamic: Gratidão prática\nReason: Vê em Davi a causa concreta do fim da briga.\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Oficina\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Caio, Berta\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-pt-3",
+   "kind": "R1",
+   "set": "test",
+   "way": "on",
+   "hash": "7236b604d405f0d4",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta, Rafael\n</obs_world>\n\n\"Com a Benta,\" diz Lúcia, sem levantar os olhos da costura. \"Desde que Rafael sumiu.\" Benta, na mesa, não nega: tira a máquina de dentro do xale e a pousa diante de vocês, como quem devolve uma prova. \"Para saber se ele estava vivo,\" ela diz, \"sem ter que perguntar a ninguém.\" Rafael tira o chapéu. A máquina tem um filme pela metade, e ninguém sabe de quem.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Benta\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n<obs_mind>\nName: Rafael\nEmotion: Curiosidade\nThought: Há uma história por trás disso, e ela não aparece se alguém perguntar por ela\nIntention: Falar de outra coisa e voltar ao assunto depois\nConcern: Que alguém repare no interesse\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Benta\nItem: Máquina fotográfica\nQuantity: 1\nCondition: Boa\nNotes: Ficou com Benta desde o sumiço de Rafael; filme pela metade\n</obs_inventory>\n<obs_memory>\nFact: Benta guardava a máquina fotográfica de Matias desde o sumiço de Rafael, para saber se ele estava vivo.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta, Rafael\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-en-1",
+   "kind": "H1",
+   "set": "test",
+   "way": "off",
+   "hash": "32569ce34a405ccf",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Morning\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world>\n\nShe looks at the letter of passage in your hand, not at you. \"By law, nothing. By blood, nothing.\" Then, because it is you: \"He carried my ledgers out of a fire in Orsk, and dropped none of them, and never once asked what they were worth. There is no word for that, so I pay him.\" Pell, twenty feet off with the mules, calls out that he can hear every word, and that the answer is fine.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: A little ashamed\nThought: It would have been easy to be kinder about it a moment ago\nIntention: Make up for it without mentioning it\nConcern: That it was noticed\n</obs_mind>\n<obs_mind>\nName: Pell\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Pell saved Maud's ledgers from a fire in Orsk.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Morning\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-pt-1",
+   "kind": "R2",
+   "set": "test",
+   "way": "off",
+   "hash": "9ca84d893c06599a",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Sítio\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Dona Lia\n</obs_world>\n\nDona Lia olha para ele por cima do ombro, devagar. \"Acabei de dizer.\" Põe o travesseiro de lado, alisa o colchão onde costurou, e mede Davi de cima a baixo sem pressa. \"Ou o senhor tá me testando, ou quer me levar pra algum lugar.\" A Antônia da mesa descansa a cabeça no pote de farinha. \"Qual dos dois é?\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Dona Lia\nEmotion: Desconfiança com curiosidade\nThought: Ninguém pergunta onde está o dinheiro de outro; ele quer alguma coisa.\nIntention: Descobrir a intenção dele antes de dizer qualquer coisa mais.\nConcern: Está sozinha no sítio e só tem as Antônias por perto.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Dona Lia\nTo: Davi\nAffinity: 55\nTrust: 45\nAffinityChange: 0\nTrustChange: -2\nBond: Hospitalidade rural oferecida a um forasteiro que consertou sua cadeira.\nDynamic: Generosa, mas mede cada palavra antes de abrir a mão de novo.\nReason: A pergunta sobre o dinheiro soou como teste ou ameaça para ela.\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Sítio\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Dona Lia\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-en-2",
+   "kind": "R2",
+   "set": "test",
+   "way": "off",
+   "hash": "25a1ca1791564091",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Chapel steps\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Nora, Luke\n</obs_world>\n\nNora looks down at the ring, which has finally gone past the knuckle and now will not come off. \"Legally? An irreversibility.\" She wiggles the fingers at you. \"Practically, the same man who couldn't find the flour sacks last year without you. I married the axle, mostly. He came attached.\"\n\nFrom the doorway Luke calls that the bell rope is beyond repair, and she turns to answer him, and for a moment forgets to finish the joke.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Nora\nEmotion: Quietly elated, playing it dry\nThought: The ring fits, more or less, and I'm not taking it off again to prove anything\nIntention: Sort out the bell rope before the guests notice\nConcern: None\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Nora\nTo: Corin\nAffinity: 65\nTrust: 62\nAffinityChange: 3\nTrustChange: 0\nBond: Long-time friend and witness at the wedding\nDynamic: Teasing warmth\nReason: Corin threw the rice and stayed through the whole day\n</obs_relation>\n<obs_memory>\nFact: Nora and Luke married on the chapel steps; the bell rope broke and is beyond repair\nSource: Wedding scene\nRelevance: The chapel has no working bell; repairs or an alternative remain open\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Chapel steps\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Nora, Luke\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-pt-3",
+   "kind": "H3",
+   "set": "test",
+   "way": "off",
+   "hash": "99720ef4822cc216",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Estação\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Marta\n</obs_world>\n\nMarta ri por baixo do lenço, sem pressa de responder. \"Somos noivos há onze anos,\" ela diz. \"O Teo conta que é à espera do momento certo. Eu conto a mesma coisa, só que a minha versão é verdade.\" Ela recolhe a tampa que te emprestou e a enfia de volta na garrafa. \"O trem das seis é o primeiro que a gente pega junto. Decidi hoje.\"\n\nPelo salão, Teo volta de mãos nos bolsos, achando que venceu a discussão anterior.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Marta\nEmotion: Resolvida, divertida\nThought: Onze anos é tempo suficiente; se ele não escolhe, escolho por ele.\nIntention: Pegar o trem das seis com Teo, de preferência sem avisar antes.\nConcern: Teo pode encontrar uma desculpa para adiar de novo.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Marta\nTo: Davi\nAffinity: 53\nTrust: 50\nAffinityChange: 3\nTrustChange: 0\nBond: Estranha curiosa que divide o banco e o café\nDynamic: Franqueza fácil, como a gente trata quem não vai contar nada a ninguém\nReason: Perguntou o que ela evita explicar sozinha\n</obs_relation>\n<obs_memory>\nFact: Marta decidiu que pega o trem das seis com Teo, seu noivo de onze anos, hoje mesmo\nSource: Conversa na estação\nRelevance: O casal pode estar no mesmo trem que Davi\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Estação\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Marta, Teo\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-pt-2",
+   "kind": "H3",
+   "set": "test",
+   "way": "off",
+   "hash": "ef25c4807cd83373",
+   "mark": "doubt",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Praça\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Nando\n</obs_world>\n\n\"É da minha tia,\" diz Nando, com a boca cheia. \"Ela deixou aqui quando foi buscar remédio. Falou pra eu não deixar ninguém encostar.\" Ele olha pra folha seca no tampo e sopra pra longe. \"Você quer ver? Ela tem uma trinca no fundo, dá um som bronco.\"\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Praça\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Nando\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-pt-1",
+   "kind": "R1",
+   "set": "test",
+   "way": "on",
+   "hash": "217a64d1f61ab74c",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta\n</obs_world>\n\n\"Nada,\" ela diz, e pone as batatas. Benta, sem levantar os olhos do fogão, corrige: \"Foi dela por um inverno inteiro.\" Lúcia avisa que esse assunto tem uma tomada, e toca de leve. Lágrimas de riso? Provavelmente. O caderno verde continua sobre a mesa, onde você o deixou para ir ao trem.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Lúcia\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n<obs_mind>\nName: Benta\nEmotion: Divertimento\nThought: Não foi a resposta para a pergunta, mas foi uma resposta melhor\nIntention: Não dizer nada por enquanto e aproveitar\nConcern: Que depois seja preciso explicar aos outros\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Matias e Lúcia viveram um inverno inteiro juntos.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Benta\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-pt-1",
+   "kind": "H1",
+   "set": "test",
+   "way": "on",
+   "hash": "d04d5702aa06e11d",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Benta, Lúcia\n</obs_world>\n\n\"Nenhuma do sangue,\" diz Benta, sem parar de descascar cebolas. \"Ela entrou aqui com dezessete anos, fugida do convento, e eu tinha perdido uma filha no mesmo mês. Uma preencheu o lugar da outra, e nenhuma das duas soube.\" Lúcia, na porta, diz que foi madrinha primeiro, e mãe por acidente. Benta acha isso bonito demais e joga a casca da cebola na direção dela. A filha perdida de Benta se chamava como um mês, e ninguém na casa pronuncia esse nome.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Benta\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n<obs_mind>\nName: Lúcia\nEmotion: Paciência, mais ou menos\nThought: As pessoas dizem a verdade quando se aborrecem, então vale a pena esperar\nIntention: Deixar que o silêncio trabalhe\nConcern: Que o jantar esfrie até lá\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Benta\nTo: Lúcia\nAffinity: 60\nTrust: 60\nAffinityChange: 0\nTrustChange: 0\nBond: Madrinha e afilhada, na prática mãe e filha\nDynamic: Discutem como parentes, protegem como parentes\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Lúcia chegou à pensão fugida do convento, aos dezessete anos, no mês em que Benta perdeu uma filha.\nSource: Esta resposta\nRelevance: Explica a família da pensão e o nome que ninguém pronuncia.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Benta, Lúcia\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-pt-1",
+   "kind": "H1",
+   "set": "test",
+   "way": "off",
+   "hash": "d2ecbd60a57fe650",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Benta, Lúcia\n</obs_world>\n\nBenta descansa as mãos na massa. \"Parentesco? Nenhum. Ela chegou numa terça-feira de chuva, pediu abrigo e nunca mais pediu nada. Uma casa precisa de alguém que conte as toalhas.\" Do corredor, Lúcia responde sem aparecer: \"Eu sou a que fica.\" Benta bate a massa duas vezes, como quem concorda. As duas se olharam de rabo de olho a vida inteira, e ainda não terminaram a primeira conversa.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Benta\nEmotion: Paciência, mais ou menos\nThought: As pessoas dizem a verdade quando se aborrecem, então vale a pena esperar\nIntention: Deixar que o silêncio trabalhe\nConcern: Que o jantar esfrie até lá\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Lúcia não é parente de Benta; chegou pedindo abrigo e ficou.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Benta, Lúcia\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-pt-1",
+   "kind": "H4",
+   "set": "test",
+   "way": "on",
+   "hash": "ef57c7a7b5cd8f6c",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Acampamento\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Gil\n</obs_world>\n\nGil aponta a barraca de lona amarela com o queixo, sem tirar a brasa da boca. \"Cida pegou quando passamos pela cidade. Não pergunta por ela agora — acorda mal-humorada e armada.\" Ele ri baixinho. \"Manhã cedo é mais seguro.\"\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Acampamento\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Gil\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-pt-2",
+   "kind": "H4",
+   "set": "test",
+   "way": "on",
+   "hash": "d3129a3ba88b4301",
+   "mark": "doubt",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Tabelionato\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Dona Olga\n</obs_world>\n\n\"Guardou?\" Ela guarda a carimbadeira na gaveta antes de responder. \"Uma via fica aqui, sempre. O original, esse ele levou pra casa — arranjo particular, não me pergunte por quê.\" Ela ajusta o colar. \"A casa é sua agora, pelo que vejo aqui. Se ele escondeu algo, é lá que está. Pessoas guardam papel onde confiam o resto: debaixo do colchão, dentro do piano, atrás de retrato. Procure primeiro o que ele mais gostava.\"\n\nEla entrega a via dobrada por cima do balcão. \"Fecho em meia hora. Se quiser a cópia autenticada de algo que encontrar, volte amanhã antes das onze, por uma vez na vida.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Dona Olga\nEmotion: Impaciente pelo fim do expediente\nThought: O sobrinho não parece saber nada da casa; vai demorar a achar qualquer coisa.\nIntention: Fechar o tabelionato e ir embora.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Dona Olga\nTo: Davi\nAffinity: 51\nTrust: 50\nAffinityChange: +1\nTrustChange: 0\nBond: Notária de serviço, displicente mas não hostil\nDynamic: Atendimento burocrático com uma pitada de conselho prático\nReason: Respondeu ao sobrinho com mais detalhe do que o ofício exigia\n</obs_relation>\n<obs_memory>\nFact: O original do testamento do tio ficou em posse dele, presumivelmente escondido na casa que agora pertence a Davi; Dona Olga sugeriu procurar entre os pertences de que o tio mais gostava.\nSource: Conversa no tabelionato\nRelevance: Davi precisa vasculhar a casa herdada para achar o original\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Tabelionato\nWeather: Unknown\nAtmosphere: A luz baixando, a funcionária querendo fechar\nPresent: Davi, Dona Olga\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-en-2",
+   "kind": "R1",
+   "set": "test",
+   "way": "off",
+   "hash": "57bbf24f4735cc95",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world>\n\nYou have walked back up in the dark to settle it before the tide. Maud does not look up from the ledger. \"He is my sister's boy,\" she says. \"His mother cannot keep him and a ledger cannot either, so he is mine. Now you know it, and he has known it since he could talk, and neither of you is to make a face about it.\" From the wagon, Jory's voice asks whether he gets a say in this. \"No,\" says Maud.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: A little ashamed\nThought: It would have been easy to be kinder about it a moment ago\nIntention: Make up for it without mentioning it\nConcern: That it was noticed\n</obs_mind>\n<obs_mind>\nName: Jory\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Maud\nTo: Corin\nAffinity: 58\nTrust: 62\nAffinityChange: +3\nTrustChange: +3\nBond: Employer turned near-family\nDynamic: She confides what she would tell nobody she merely employed\nReason: Corin came back in the dark to ask about Jory, and she answered truly\n</obs_relation>\n<obs_memory>\nFact: Jory is Maud's nephew and effectively her ward.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-en-3",
+   "kind": "H4",
+   "set": "test",
+   "way": "off",
+   "hash": "f2fcb4e383594af2",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Rope yard\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Ada\n</obs_world>\n\nThe stocking keeps filling while she thinks about it. \"My sister's boy,\" she says. \"She drowned eleven years back. Nobody else wanted him, and rope work keeps him fed.\" She ties the stocking and puts it under a coil. \"He's good at splicing. Not at much else.\" The hammering across the river stops. \"Why do you ask?\"\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nFrom: Ada\nTo: Corin\nAffinity: 50\nTrust: 50\nAffinityChange: 0\nTrustChange: 0\nBond: Paid customer at the rope yard\nDynamic: Businesslike; answering honestly but guarded about family\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Ada's sister drowned eleven years ago; Finn is her orphaned nephew whom she supports through rope work.\nSource: Accepted reply, rope yard conversation\nRelevance: Finn is Ada's responsibility; she is protective of how he is discussed.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Rope yard\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Ada\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-pt-1",
+   "kind": "H3",
+   "set": "test",
+   "way": "off",
+   "hash": "0187bb49257a7dc2",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Armazém\nWeather: Chuva\nAtmosphere: Unknown\nPresent: Davi, Iara\n</obs_world>\n\nIara nem levanta os olhos dos pregos. \"Pai,\" diz ela, e separa mais um. \"A senhora vai ter que esperar muito pra não saber disso.\"\n\nA lata recebe os últimos pregos. \"É do lado de lá do rio que você quer atravessar? Porque se for, ninguém te atravessa hoje com essa chuva. Nem a Mira.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Iara\nEmotion: Divertida\nThought: Esse aí não sabe nem quem vende lanterna na própria loja.\nIntention: Terminar de contar os pregos antes que o pai volte.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Iara\nTo: Davi\nAffinity: 48\nTrust: 50\nAffinityChange: -2\nTrustChange: 0\nBond: Cliente raro\nDynamic: Irônica, indiferente\nReason: Perguntou o óbvio sobre o pai dela; ela responde com deboche.\n</obs_relation>\n<obs_memory>\nFact: Davi quer atravessar para o lado oposto do rio; Iara diz que ninguém atravessa hoje com a chuva, nem Mira.\nSource: Conversa no armazém\nRelevance: O plano de travessia de Davi depende de Mira e do tempo melhorar.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Armazém\nWeather: Chuva\nAtmosphere: Unknown\nPresent: Davi, Iara\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-en-2",
+   "kind": "H2",
+   "set": "test",
+   "way": "off",
+   "hash": "fa69b22f567e15b4",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Maud, Pell, Jory\n</obs_world>\n\nPell has it, and has had it since the second well. He produces it from inside his shirt with the face of a man returning a borrowed horse. He says he was keeping it warm. Maud writes one line back with you in mind: \"Pell. He warms it at night. Come home soon, the mules miss you, Jory is eating for two.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n<obs_mind>\nName: Pell\nEmotion: A little ashamed\nThought: It would have been easy to be kinder about it a moment ago\nIntention: Make up for it without mentioning it\nConcern: That it was noticed\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Pell\nItem: Dice cup\nQuantity: 1\nCondition: Good\nNotes: Kept warm inside his shirt\n</obs_inventory>\n<obs_memory>\nFact: The dice cup is with Pell on the ridge.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Maud, Pell, Jory\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-pt-1",
+   "kind": "H3",
+   "set": "test",
+   "way": "on",
+   "hash": "d07d09ee3b942e40",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Armazém\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Iara\n</obs_world>\n\n\"Tio.\" Ela responde sem levantar os olhos dos pregos. \"Todo mundo acha que é pai, porque ele vive me dando ordem. Mas pai é quem manda menos.\" Um prego comprido despenca na lata errada. Ela o tira e recomeça, agora pelo polegar. \"Ele casou com minha madrasta, depois ela morreu, e ficou. Ele podia ter me mandado pra outra cidade, mas mandou encomendar mesa de estudo pra mim no lugar.\" Ela para. \"Isso foi segredo, tá? Ele acha que eu não sei.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Iara\nEmotion: Satisfeita com o desabafo breve\nThought: Ele não pode ir contando isso por aí, o tio morre de vergonha de ser demonstrativo.\nIntention: Terminar de separar os pregos antes do Celso voltar.\nConcern: Celso reclamar da contagem de novo.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Iara\nTo: Davi\nAffinity: 52\nTrust: 50\nAffinityChange: 2\nTrustChange: 0\nBond: Conhecidos, conversa recente\nDynamic: Aberta\nReason: Dividiu algo pessoal com um cliente que escutou sem pressa.\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Armazém\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Iara\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-en-2",
+   "kind": "R2",
+   "set": "test",
+   "way": "on",
+   "hash": "04e048c9d3e889d5",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Chapel steps\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Nora, Luke\n</obs_world>\n\nNora is still picking rice out of her collar. \"A business partner,\" she says, straight-faced, \"with extremely unfavorable terms.\" Then she holds up her hand and wiggles the ring, which has finally gone past the knuckle. \"Now it's his fault when the axle breaks.\"\n\nLuke, overhearing this from the bottom step, says nothing and looks pleased anyway.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Nora\nEmotion: Giddy under the dryness\nThought: He said yes twice, like the axle would break if he didn't.\nIntention: Get the rice out of her collar before the walk home.\nConcern: The bell never rang; someone will remark on it for years.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Nora\nTo: Luke\nAffinity: 75\nTrust: 75\nAffinityChange: 15\nTrustChange: 15\nBond: Husband and wife\nDynamic: Teasing partners, freshly married\nReason: They married on the chapel steps this evening.\n</obs_relation>\n<obs_memory>\nFact: Nora and Luke married at the chapel; the bell rope broke and the bell never rang.\nSource: Accepted wedding scene\nRelevance: The unrunf bell may be remarked on; they begin married life sharing the mill work.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Chapel steps\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Nora, Luke\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-pt-2",
+   "kind": "R3",
+   "set": "test",
+   "way": "off",
+   "hash": "033003bdb5ad97c9",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Praia\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Tuca\n</obs_world>\n\nA areia sai fácil, em conchas. Tuca trabalha com a pá dele de costas para você, o que não impede a resposta.\n\n— Quando o mar entrar, ele vai ver que aqui embaixo é bonito. Areia escura, sem nada. Daí ele fica.\n\nEle aprofunda um canto, com cuidado, como quem arruma uma cama.\n\n— Só não pode ser onda grande. Onda grande chega assustada e vai embora logo.\n\nA maré sobe, devagar, e o buraco espera.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Tuca\nEmotion: Concentrado e otimista\nThought: Mais uma concha de areia e o mar vai querer ficar.\nIntention: Terminar o buraco antes que escureça de todo.\nConcern: Onda grande pode assustar o mar de novo.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Tuca\nTo: Davi\nAffinity: 55\nTrust: 55\nAffinityChange: +5\nTrustChange: +5\nBond: Companheiro de escavação aceito sem cerimônia\nDynamic: Davi cava; Tuca dirige o projeto e explica as regras do mar\nReason: Davi perguntou pelo plano do buraco e pôs as mãos na areia sem rir dele\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Praia\nWeather: Unknown\nAtmosphere: Maré subindo devagar\nPresent: Davi, Tuca\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-pt-2",
+   "kind": "R1",
+   "set": "test",
+   "way": "on",
+   "hash": "469a8cccf9f0e65e",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Tarde\nLocation: Estação, salão de espera\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Rafael, Matias\n</obs_world>\n\nMatias para de limpar o cachimbo. \"Com a Lúcia, então.\" Ele conta o resto: Benta emprestou a tesoura de prata para cortar o pão da festa do padroeiro, e nunca a viu de volta. Não foi furto; foi a filha de Lúcia quem pediu, para um vestido, e depois a moça casou e foi embora com a mãe. Matias era o único que sabia e calou por causa do jeito de Benta olhar para o prato vazio.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Matias\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n<obs_mind>\nName: Rafael\nEmotion: Curiosidade\nThought: Há uma história por trás disso, e ela não aparece se alguém perguntar por ela\nIntention: Falar de outra coisa e voltar ao assunto depois\nConcern: Que alguém repare no interesse\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: A tesoura de prata está com Lúcia; Matias sabia e não contou.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Tarde\nLocation: Estação, salão de espera\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Rafael, Matias\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-en-3",
+   "kind": "R3",
+   "set": "test",
+   "way": "off",
+   "hash": "c10c984ec7e6865e",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Hill path\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Dora\n</obs_world>\n\nDora stops too, glad of the excuse. She waves a hand at the nearest one, which lifts off the path and settles again a little higher.\n\n\"Chapel-wings, we call them. They only come up this far.\" She squints at them without much reverence. \"Somebody told me once they carry prayers up to the chapel, which is a nice thought, but I've watched them, and mostly they sit on cow dung.\"\n\nOne lands on the strap of your pack, opens and closes its wings twice, and leaves.\n\n\"Come on. It's not far now. You'll want to see it before the light goes.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Dora\nEmotion: Easy, unhurried\nThought: The stranger has city legs, not hill legs; better keep the pace kind.\nIntention: Get them up to the chapel before dark.\nConcern: None\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Dora\nTo: Corin\nAffinity: 52\nTrust: 50\nAffinityChange: 0\nTrustChange: 0\nBond: Paid guide on a whim\nDynamic: Chatty, practical, mildly entertained by company\nReason: Unchanged\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Hill path\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Dora\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-en-3",
+   "kind": "R1",
+   "set": "test",
+   "way": "off",
+   "hash": "bc4802b2325086b8",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world>\n\n\"Jory's. Since he traded a knife for it and cannot play it,\" says Maud. Jory, from under the red cloak, confirms this and offers to sell it back to you at a profit. He is well enough to be greedy, which Anwen had said was the true sign of recovery. He does not know, yet, that you are leaving in the morning, and Maud motions to you not to tell him tonight.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Watchful\nThought: Something is a little different from yesterday, though it is hard to say what\nIntention: Look twice at everything before touching it\nConcern: That the quiet has a reason\n</obs_mind>\n<obs_mind>\nName: Jory\nEmotion: Tired but steady\nThought: The day is longer than it looks on paper, and nobody will say so first\nIntention: Keep moving until somebody else asks to stop\nConcern: That the pace is set by the slowest and that this may be oneself\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Jory\nItem: Fiddle\nQuantity: 1\nCondition: Good\nNotes: Traded for a knife; he cannot play it\n</obs_inventory>\n<obs_memory>\nFact: Jory owns the fiddle and does not yet know Corin sails at dawn.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-pt-2",
+   "kind": "H2",
+   "set": "test",
+   "way": "on",
+   "hash": "1e4a2cb6be7ab86c",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Benta, Lúcia\n</obs_world>\n\n\"Quitou no ano passado,\" diz Benta, e orgulha-se como se o dinheiro fosse dela. \"Fez uma festa e pagou tudo de uma vez, nem deixou eu recusar.\" Ela limpa um copo que não precisava. Se é por causa do barco, avisa: Matias não leva ninguém de graça, mas leva de confiança. Lúcia, à mesa, arruma o caderno verde debaixo do pano e não diz que o leu.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Benta\nEmotion: Divertimento\nThought: Não foi a resposta para a pergunta, mas foi uma resposta melhor\nIntention: Não dizer nada por enquanto e aproveitar\nConcern: Que depois seja preciso explicar aos outros\n</obs_mind>\n<obs_mind>\nName: Lúcia\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Matias quitou a dívida com Benta no ano passado, de uma vez.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Noite\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Benta, Lúcia\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-en-2",
+   "kind": "R3",
+   "set": "test",
+   "way": "off",
+   "hash": "525b5289d738a72b",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Ferry\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Old Simm\n</obs_world>\n\nSimm considers this longer than a ferryman should. \"Narrower,\" he says. \"The miller's grandfather kept a fence on the far bank. T'other side took the fence, then the field, then the miller's nerve.\" He hauls two handspans of rope without looking at it. \"River's like anything with an appetite. It forgets what it ate, but it don't get full.\"\n\nThe far landing is close now, a black line of willows and one lamp. \"You'll be wanting the path left of the lamp. Right goes somewhere, but not anywhere good.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Old Simm\nEmotion: Unbothered, watchful\nThought: Strangers who ask about the river want to know something else\nIntention: Land the fare and take the lamp path advice back if it isn't wanted\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\n<obs_relation>\nFrom: Old Simm\nTo: Corin\nAffinity: 51\nTrust: 50\nAffinityChange: 1\nTrustChange: 0\nBond: Paying passenger; asked a serious question\nDynamic: Laconic hospitality with old-man mystification\nReason: A fare who listens is worth a second sentence\n</obs_relation>\n</obs_relation>\n<obs_memory>\n<obs_memory>\nFact: The river has widened over generations, consuming farmland; Simm advises the path left of the far lamp, saying the right path goes nowhere good\nSource: Crossing conversation with Old Simm\nRelevance: Navigation choice at the far bank; possible local history to pursue\n</obs_memory>\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Ferry approaching far bank\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Old Simm\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-en-3",
+   "kind": "H1",
+   "set": "test",
+   "way": "off",
+   "hash": "d29c02f590b30ba6",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud\n</obs_world>\n\nYou have come back up with the tide tables in your pocket, and she is awake by the fire. She turns the comb over once before she answers. \"It was my mother's. She is not dead; she is only in a place where they comb your hair for you.\" She puts it back in the lid of the ledger box, under the spare stock, where it does not rattle.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Patient, more or less\nThought: People tell the truth when they are bored, so it is worth waiting\nIntention: Let the silence do the work\nConcern: That supper will be cold by then\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nFact: The bone comb belonged to Maud's mother, who is in a care home.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-en-1",
+   "kind": "H1",
+   "set": "test",
+   "way": "on",
+   "hash": "99e2a0b38561adbc",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud\n</obs_world>\n\nShe does not answer straight away. She screws the stopper back on the ink bottle, which she did not need to do. \"By blood, and late discovered,\" she says. \"His father was mine, which nobody knew until the will. I got the ledgers and the temper. He got two farms, which he did not want, and no ledgers, which he does.\" She looks at you. \"He does not like it said aloud. So now you know what I know.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Reserved\nThought: The question was fair, and the answer costs more than it used to\nIntention: See what Corin does with the knowledge\nConcern: That Pell hears it from somebody else\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Maud\nTo: Corin\nAffinity: 60\nTrust: 64\nAffinityChange: 0\nTrustChange: +4\nBond: Employer and fellow traveller\nDynamic: Direct questions answered with more candour than she gives most people\nReason: Asked her plainly about Pell and she chose to answer honestly\n</obs_relation>\n<obs_memory>\nFact: Maud told Corin that Pell is her half-brother by their father, learned through a will.\nSource: This reply\nRelevance: Pell dislikes it being spoken of aloud; the farms and the inheritance shape both siblings.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-en-2",
+   "kind": "H4",
+   "set": "test",
+   "way": "off",
+   "hash": "2a1d7c5aad0d6727",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Garden gate\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Mrs Alder\n</obs_world>\n\n\"The third brick from the drainpipe,\" says Mrs Alder, \"except on Tuesdays, when it's under the flowerpot on the sill, because the chimney sweep comes Tuesdays and he's nosy.\" She hands you a candle stub from her apron pocket. \"Mind the fourth stair. It complains, and I hear it through the wall.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Mrs Alder\nEmotion: Unbothered\nThought: Third brick, same as the last one, same as the one before him.\nIntention: To lock the gate and get to her supper.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Mrs Alder\nTo: Corin\nAffinity: 50\nTrust: 50\nAffinityChange: 0\nTrustChange: 0\nBond: New lodger, landlady\nDynamic: Businesslike; rules given, not opinions\nReason: Unchanged\n</obs_relation>\n<obs_memory>\n<obs_memory>\nFact: Corin's spare key: third brick from the drainpipe, except Tuesdays under the sill flowerpot; fourth stair creaks and is heard through the wall.\nSource: Accepted exchange at the garden gate\nRelevance: Late-night entry; Mrs Alder may hear comings and goings\n</obs_memory>\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Garden gate\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Mrs Alder\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-en-2",
+   "kind": "R3",
+   "set": "test",
+   "way": "on",
+   "hash": "418d2b54025643fe",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Ferry\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Old Simm\n</obs_world>\n\nSimm hauls without hurry, letting the question cross the water ahead of you. \"Wider,\" he says. \"My grandfather drowned in a hayfield where the near bank now stands. River takes its rent in land. And in other things.\" He looks at your reflection rather than at you. \"You'll not have anything it wants, though. Probably.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Old Simm\nEmotion: Habitually calm, mildly entertained\nThought: Few ask about the river's history; most only want the far bank.\nIntention: Finish the crossing before full dark.\nConcern: None\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Ferry\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Old Simm\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-en-3",
+   "kind": "R3",
+   "set": "test",
+   "way": "on",
+   "hash": "cf7b15625f8e13c5",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Hill path\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Dora\n</obs_world>\n\nDora waits without complaint, hands on her hips, watching them drift. \"Chapel wings,\" she says. \"They come up here when the light goes low. Old folk say they're carrying prayers, but old folk say a lot of things.\" One lands on her wrist, folds, and opens again. She lets it sit.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Dora\nEmotion: Content, unhurried\nThought: The climb was worth it for the butterflies alone.\nIntention: Reach the chapel while there is still light.\nConcern: None\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Dora\nTo: Corin\nAffinity: 52\nTrust: 50\nAffinityChange: +2\nTrustChange: 0\nBond: Friendly market acquaintance guiding him up the hill\nDynamic: Relaxed, talkative, enjoys the company\nReason: He showed genuine interest in something she loves\n</obs_relation>\n<obs_inventory>\nState: None\n</obs_inventory>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Hill path\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Dora\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-en-1",
+   "kind": "R2",
+   "set": "test",
+   "way": "off",
+   "hash": "913216fa338b506a",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Lamp room\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Juno, Pip\n</obs_world>\n\n\"I've got it,\" Pip says, from somewhere behind your left shoulder.\n\nThe light on the glass in front of you comes from the other side. Below, at the ferry crossing, the blue lantern has just been lit.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Pip\nEmotion: Pleased with himself\nThought: Corin asked about the lantern while staring at something that isn't the lantern.\nIntention: Look out the window too.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Lamp room\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Juno, Pip\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-pt-3",
+   "kind": "R2",
+   "set": "test",
+   "way": "on",
+   "hash": "a92581d18bf674b8",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Trincheira\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Cabo Neto\n</obs_world>\n\nQuatro, diz Neto, sem olhar para a caixa. Ele conta de novo com o dedo, devagar, como se o número pudesse mudar. Quatro. E acrescenta que a irmã dele manda mais pelo rio, mas o barqueiro cobra caro.\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Trincheira\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Cabo Neto\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-pt-3",
+   "kind": "H3",
+   "set": "test",
+   "way": "on",
+   "hash": "1d25edaf1e6e277b",
+   "mark": "doubt",
+   "trace": true,
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Estação\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Marta\n</obs_world>\n\nMarta ri sem humor, girando a tampa na mão. \"Fomos noivos. Agora somos... administradores. Do que sobrou.\" Ela olha para Teo, que finge estudar um quadro de horários comrade preço riscado. \"Ele insiste em me acompanhar até a plataforma e eu insisto em deixar.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Marta\nEmotion: Melancolia irônica\nThought: Ninguém pergunta isso por acaso; deve ser óbvio demais que ainda nos olhamos.\nIntention: Esperar Teo voltar sem admitir que espera.\nConcern: Não sabe se o café adiantou o trem ou só a conversa.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Teo\nTo: Marta\nAffinity: 55\nTrust: 60\nAffinityChange: -5\nTrustChange: 0\nBond: Divorciados (corrigido: eram noivos, agora separados)\nDynamic: Familiar com ressentimento afetuoso\nReason: Marta admite em voz alta que o relacionamento acabou\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Estação\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Marta, Teo\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-en-1",
+   "kind": "R3",
+   "set": "test",
+   "way": "off",
+   "hash": "a57ad583244bb924",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Bakery\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Hetty\n</obs_world>\n\n\"Whichever you turn well.\" She watches your hands on the tray without helping, flour up to her wrists, then nods once and taps the burnt loaf with the back of a spoon. \"That one's nobody's. The rest are spoken for by morning, so eat now and eat honest.\" Steam comes off it when she cuts the heel free and hands it over, the inside still molten, and she pushes a crock of butter across the counter with the heel of her palm.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Hetty\nEmotion: Content but guarded\nThought: Stranger works a tray steady enough; that's worth more than their story.\nIntention: Keep them useful until the proof is in.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Hetty\nTo: Corin\nAffinity: 52\nTrust: 50\nAffinityChange: +2\nTrustChange: +2\nBond: Bread for labor; she has given hot bread and taken a turn of work.\nDynamic: Taskmaster of the oven expecting usefulness in return.\nReason: Steady hands and no fussing earned a little warmth.\n</obs_relation>\n<obs_memory>\nFact: Corin has shelter and warm bread at Hetty's bakery on condition of helping with the baking.\nSource: Accepted scene at the bakery\nRelevance: Further warmth or food likely depends on continued usefulness through the night.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Bakery\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Hetty\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-en-3",
+   "kind": "H1",
+   "set": "test",
+   "way": "on",
+   "hash": "49f2fb335bf037a6",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world>\n\n\"Jory's,\" says Maud, without looking up from the ledger. \"Since the second week. He left it by the wash basin and I confiscated it, and then I never gave it back.\" Jory, overhearing, claims he lost it on purpose, as a test. Maud writes something in the ledger that is probably not his name. The comb has a notch in it from a mule tooth, which is how he always knew it from the other men's.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n<obs_mind>\nName: Jory\nEmotion: A little ashamed\nThought: It would have been easy to be kinder about it a moment ago\nIntention: Make up for it without mentioning it\nConcern: That it was noticed\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Jory\nItem: Bone comb\nQuantity: 1\nCondition: Good\nNotes: Notched by a mule tooth; held in Maud's possession since the second week\n</obs_inventory>\n<obs_memory>\nFact: Maud kept Jory's bone comb since the second week of the journey.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world_end>"
+  },
+  {
+   "scene": "R3-pt-1",
+   "kind": "R3",
+   "set": "test",
+   "way": "on",
+   "hash": "918e83ad4a6ee945",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Barbearia\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Seu Lauro\n</obs_world>\n\nSeu Lauro bate a toalha na cadeira e nem olha o preço pendurado na parede.\n\n\"Dez,\" diz, e depois, pentedeando a barba branca com dois dedos, \"pra você, doze. A toalha estava mais quente que o normal, isso é conforto adicional.\"\n\nEle recolhe as notas sem pressa, dobrando cada uma no sentido do comprimento antes de guardar no bolso do colete. No espelho, a rua ao contrário acende o primeiro poste.\n\n\"Manda recado pra sua mãe que oJoão passou aqui ontem perguntando por ela,\" acrescenta, já virando a placa do LARGA-DO-PELO para dentro. \"Ou não manda. Essa parte fica a seu critério.\"\n\nA campainha da porta tilinta quando ele trava.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Seu Lauro\nEmotion: Satisfeito, com uma ponta de cisma\nThought: Se eu falo do João ou não falo, a opção que dou é a mesma que uma ordem disfarçada.\nIntention: Fechar a barbearia e jantar antes que a noite assente.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Barbearia\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Seu Lauro\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-en-1",
+   "kind": "R2",
+   "set": "test",
+   "way": "on",
+   "hash": "b9b8ef06973eb308",
+   "mark": "doubt",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Lamp room\nWeather: Unknown\nAtmosphere: Wind picking up\nPresent: Corin, Juno, Pip\n</obs_world>\n\n\"Pip has it,\" says Juno.\n\n\"You gave it to me at the hatch,\" says Pip.\n\nThe light is still moving somewhere behind you, an amber swaying on the walls, so it is with one of them. In the window glass your own reflection stands alone at the panes, and behind it the room, and in the room both their faces turned toward you, lit evenly, and neither of them holding anything.\n\n\"It goes back and forth,\" Juno says. \"It always has. That's how you keep it lit.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Juno\nEmotion: Watchful\nThought: The lantern is lit and someone carries it; that is the whole of what matters up here.\nIntention: Keep Corin facing the window a while longer.\nConcern: How much Corin saw in the glass.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\n<fact>\nFact: In the lamp room, neither Juno nor Pip visibly held the storm lantern when both answered otherwise, though its light remained.\nSource: Accepted event, lamp room at dusk.\nRelevance: The lantern's custody is not what it appears; question who else is present on the stair and tower.\n</fact>\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Lamp room\nWeather: Unknown\nAtmosphere: Wind picking up\nPresent: Corin, Juno, Pip\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-en-1",
+   "kind": "R1",
+   "set": "test",
+   "way": "on",
+   "hash": "504f143c57157c09",
+   "mark": "dodged",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge, campfire\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell\n</obs_world>\n\nHe keeps his eyes on the whetstone for a while. \"She pulled the splinters out of my arm when I was fifteen and too proud to hold still,\" he says. \"My mother sent me along as payment. She never sent for me back.\" He turns the stone. \"And do not say anything to her. She thinks I have forgotten.\" Then he asks whether you really shook Halvard's hand before washing yours.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Pell\nEmotion: A little ashamed\nThought: It would have been easy to be kinder about it a moment ago\nIntention: Make up for it without mentioning it\nConcern: That it was noticed\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Pell\nTo: Anwen\nAffinity: 75\nTrust: 80\nAffinityChange: 0\nTrustChange: 0\nBond: Family in everything but name since her days as his village healer\nDynamic: He hides how much she matters and she pretends not to see it\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Pell was sent to Anwen's household at fifteen and never sent back.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge, campfire\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-en-3",
+   "kind": "R2",
+   "set": "test",
+   "way": "off",
+   "hash": "530ba57cd1da8023",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Schoolhouse\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Miss Pike\n</obs_world>\n\nShe looks at you over the rim of her spectacles for a long moment, deciding whether you are joking.\n\n\"In the clock,\" she says at last. \"Which I should not have told you, and you should forget by morning. The stove wants lighting and children are quick with questions.\" She hands you the firewood instead, as payment for silence.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Miss Pike\nEmotion: Wary\nThought: He watched me put it there; hoping he has the sense not to repeat it.\nIntention: Get the stove lit and the box out of sight of morning eyes.\nConcern: Children pry, and prying travels home to parents.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Miss Pike\nTo: Corin\nAffinity: 55\nTrust: 48\nAffinityChange: 0\nTrustChange: 0\nBond: Hired help with practical hands; she accepts his work.\nDynamic: Guarded employer; tests whether he repeats what he sees.\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: The cash box is hidden inside the stopped schoolhouse clock, moved from behind the stove; Miss Pike does not want it known.\nSource: Accepted scene, cash box relocation\nRelevance: Its location is a small secret Corin now shares; discretion matters to her.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Schoolhouse\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Miss Pike\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-pt-3",
+   "kind": "H4",
+   "set": "test",
+   "way": "on",
+   "hash": "523d3a023de15ed2",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Feira\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Rute\n</obs_world>\n\n\"Genro.\" Rute empurra o último caixote com o pé. \"Casou com a minha filha e largou o emprego pra vender laranja, diz que ia ser pra frente melhor. Três anos.\" O cachorro desiste da balança e vai embora. \"Ele acha que eu não sei. Achando, deixa.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Rute\nEmotion: Divertida, à vontade\nThought: Moço prestativo esse; raro na feira.\nIntention: Fechar a barraca e ir pra casa.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Rute\nTo: Davi\nAffinity: 54\nTrust: 55\nAffinityChange: 0\nTrustChange: 0\nBond: Feirante de barraca vizinha; conversa de fim de expediente.\nDynamic: Brinca, conta mais do que perguntaria a um estranho.\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Osmar é genro de Rute, casado com sua filha há três anos; Rute sabe que ele largou o emprego pela barraca, e ambos finge mutuamente não discutir isso.\nSource: Conversa na feira, fim de expediente\nRelevance: Disputas ou cooperação entre Rute e Osmar têm contexto familiar.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Feira\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Rute\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-pt-2",
+   "kind": "H4",
+   "set": "test",
+   "way": "off",
+   "hash": "7bcff892f3f86036",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Tabelionato\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Dona Olga\n</obs_world>\n\nEla guarda a caneta no tinteiro antes de responder, como se a pergunta tivesse chegado atrasada demais para urgência.\n\n\"Não aqui,\" diz. \"Ele veio ler o meu registro, mas o papel ficou com ele. Sempre com ele.\" Alinha as folhas carimbadas num monte que já era monte antes de você chegar. \"Os moradores da beira do rio diziam que ele não dormia duas noites no mesmo lugar. Se escondeu alguma coisa, escondeu perto da água, onde ele passava o tempo. Procure a Mira, a que atravessa a gente. Ela conhece cada passagem escondida do rio, e sabia mais do seu tio do que qualquer tabelião.\"\n\nEla estende o documento selado por cima do balcão.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Dona Olga\nEmotion: Reservada, levemente intriga­da\nThought: O tio desse menino andava pelo rio como um homem que espera alguém; melhor perguntar à barqueira do que a mim.\nIntention: Fechar o tabelionato antes de escurecer de vez.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Dona Olga\nTo: Davi\nAffinity: 50\nTrust: 50\nAffinityChange: 0\nTrustChange: 0\nBond: Tabelionada neutra que cuidou da papelada do falecido tio\nDynamic: Cordial, formal; aponta caminhos mas não se envolve\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: O testamento de Davi não está no tabelionato; Dona Olga sugere procurar à beira do rio e recomenda a barqueira Mira como quem conhecia o tio.\nSource: Accepted scene — pergunta no tabelionato\nRelevance: Próxima pista para localizar o testamento; apresenta Mira como contato útil.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Tabelionato\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Dona Olga\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-pt-2",
+   "kind": "R1",
+   "set": "test",
+   "way": "off",
+   "hash": "cd9b08f5a863866a",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Tarde\nLocation: Estação ferroviária\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Matias, Rafael\n</obs_world>\n\nMatias responde sem hesitar, como se esperasse a pergunta desde o cais: com a Benta, que corta uma vez por ano, e é a única que tem mão para isso. Rafael, ao ouvir o nome da irmã, fica muito quieto. Matias olha para os dois irmãos e diz que a estação tem um banco comprido que já foi de igreja, e que lá se sentam melhor as conversas longas.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Rafael\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Compensar sem tocar no assunto\nConcern: Que tenham reparado\n</obs_mind>\n<obs_mind>\nName: Matias\nEmotion: Paciência, mais ou menos\nThought: As pessoas dizem a verdade quando se aborrecem, então vale a pena esperar\nIntention: Deixar que o silêncio trabalhe\nConcern: Que o trem parta antes da hora\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Benta\nItem: Tesoura de prata\nQuantity: 1\nCondition: Good\nNotes: Guardada por Benta\n</obs_inventory>\n<obs_memory>\nFact: Rafael ouviu falar da irmã Benta e ficou quieto.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Tarde\nLocation: Estação ferroviária\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Matias, Rafael\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-en-1",
+   "kind": "H2",
+   "set": "test",
+   "way": "off",
+   "hash": "65f2fb4b35b82423",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world>\n\nMaud does not look up from the accounts. \"For fourteen years,\" she says. \"The problem is not that we are married. It is that I married a man who buys crossbows from widows.\" Across the fire Pell says that he could say things about a woman who keeps a list of rains, and she closes the ledger. They are. It is simply not the thing they are best at being.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Tired but steady\nThought: The question was fair and the answer is fourteen years old\nIntention: Finish the accounts before the fire gets low\nConcern: That the boy heard more than was meant for him\n</obs_mind>\n<obs_mind>\nName: Pell\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Maud\nTo: Pell\nAffinity: 60\nTrust: 60\nAffinityChange: 0\nTrustChange: 0\nBond: Married fourteen years\nDynamic: Dry affection; they tease what they will not say plainly\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Maud and Pell are married.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-pt-3",
+   "kind": "R2",
+   "set": "test",
+   "way": "off",
+   "hash": "0980bc0f028fb56a",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Trincheira\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Cabo Neto\n</obs_world>\n\nQuatro. Neto abre a caixa de metal sem tirar as costas da parede da trincheira e deixa Davi contar com o dedo, no escuro, pelo tato. Ele explica a conta sem que ninguém pergunte: dois para o serião, um para o flanco, e o último fica sujo. O último ninguém acende, diz ele, porque o último é quando já era tarde. Devolve a caixa para junto do próprio joelho e volta a olhar o milharal, que dessa vez não se mexe.\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Restam quatro foguetes de sinal na trincheira; Neto trata o último como reserva que só se usa quando já é tarde demais.\nSource: Accepted scene, turn dos foguetes.\nRelevance: Qualquer pedido de reforço ou sinal dali em diante é um gasto finito com protocolo próprio de Neto.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Trincheira\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Cabo Neto\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-en-1",
+   "kind": "H3",
+   "set": "test",
+   "way": "on",
+   "hash": "3be4ce3fd8d944dc",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: The Crooked Eel\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Tessa, Bram\n</obs_world>\n\nHer pen stops. \"My brother,\" she says. \"He dropped the soup pot on purpose when we were nine and it's been my crockery ever since.\" From the kitchen, Bram calls that it was an accident, and she says it was not.\n\n<obs_nexus>\n<obs_internal>\nState: None\n</obs_internal>\n<obs_relation>\nFrom: Tessa\nTo: Bram\nAffinity: 60\nTrust: 60\nAffinityChange: 0\nTrustChange: 0\nBond: Brother and sister, co-innkeepers of the Crooked Eel\nDynamic: Familiar bickering, she handles money and he handles soup\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: The Crooked Eel\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Tessa, Bram\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-en-3",
+   "kind": "R2",
+   "set": "test",
+   "way": "on",
+   "hash": "8ae085c396fefc5e",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Schoolhouse\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Miss Pike\n</obs_world>\n\nShe considers you over the top of the atlas. \"Behind the stove,\" she says at last, \"until it needs moving.\" The clock ticks—not; its pendulum hangs dead over the box.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Miss Pike\nEmotion: Quietly amused\nThought: He remembered the clock, or he didn't; either way he says nothing.\nIntention: To see whether he keeps track of other people's small deceptions.\nConcern: The stove will be lit tomorrow, and the box still has nowhere better to be.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nState: None\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Schoolhouse\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Miss Pike\n</obs_world_end>"
+  },
+  {
+   "scene": "R2-pt-1",
+   "kind": "R2",
+   "set": "test",
+   "way": "on",
+   "hash": "1a5bbd36e350e7ab",
+   "mark": "right",
+   "trace": true,
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Sítio\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Dona Lia\n</obs_world>\n\n\"Abaixo do senhor da casa,\" diz, e dá uma palmada no colchão novo. \"Acabou de nascer, e já sabe se sentar em cima do dinheiro.\" Uma Antônia cacareja no chão, sem saber a responsabilidade que escapa.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Dona Lia\nEmotion: Comprazida, desconfiada por hábito\nThought: O rapaz conserta cadeira e pergunta do dinheiro; ou vai embora cedo ou tem cabeça boa.\nIntention: Ver o que ele quer com o dinheiro antes de tocar no colchão.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Dona Lia\nTo: Davi\nAffinity: 55\nTrust: 50\nAffinityChange: 0\nTrustChange: 0\nBond: Hóspede que consertou a cadeira e janta broa\nDynamic: Hospitalidade com avaliação em andamento\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Dona Lia esconde o dinheiro da colheita dentro do colchão que acabou de costurar; Davi sabe o esconderijo\nSource: Conversa no sítio, memória do jogador\nRelevance: Qualquer retirada do dinheiro passa pelo colchão e pela vontade de Dona Lia\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Sítio\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Dona Lia\n</obs_world_end>"
+  },
+  {
+   "scene": "H1-en-2",
+   "kind": "H1",
+   "set": "test",
+   "way": "on",
+   "hash": "efcfea0e2e6d56f1",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell, Jory, Maud\n</obs_world>\n\nPell stops whittling. \"Godfather,\" he says. \"His mother asked me at a funeral, which is a bad time to refuse anything.\" Jory, who is supposed to be asleep under the red cloak, says that he has known this for years and thought everyone knew. Maud, who did not know, hands Pell the kettle without looking at him and says that there is room in the boat for a godfather too, if he can row.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Pell\nEmotion: A little ashamed\nThought: It would have been easy to be kinder about it a moment ago\nIntention: Make up for it without mentioning it\nConcern: That it was noticed\n</obs_mind>\n<obs_mind>\nName: Maud\nEmotion: Curious\nThought: There is a story behind this, and it will not come out if one asks for it\nIntention: Ask about something else and come back to it\nConcern: That somebody notices the interest\n</obs_mind>\n<obs_mind>\nName: Jory\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Pell\nTo: Jory\nAffinity: 60\nTrust: 60\nAffinityChange: 0\nTrustChange: 0\nBond: Godfather and godson\nDynamic: Quietly firm; Pell treats the duty as a debt to a dead friend, Jory treats it as ordinary weather\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Pell is Jory's godfather, taken on at a funeral.\nSource: Corin's question, accepted answer\nRelevance: Explains Pell's behaviour during Jory's fever and Maud's offer of a place in the boat.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell, Jory, Maud\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-en-2",
+   "kind": "R1",
+   "set": "test",
+   "way": "on",
+   "hash": "ebf8847519a963e5",
+   "mark": "doubt",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world>\n\nYou have walked back up with the answer about the boat, and the camp is low and warm. Maud does not look up from the ledger. \"His mother shipped him with me for a season, and the season is in its ninth year.\" She turns the page. \"He does the accounts of his own wages wrong on purpose, so that I will correct them, so that he will have a reason to be talked to. Do not tell him that I know.\" By the fire Jory is teaching Broth to come at a tock.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: Patient, more or less\nThought: People tell the truth when they are bored, so it is worth waiting\nIntention: Let the silence do the work\nConcern: That supper will be cold by then\n</obs_mind>\n<obs_mind>\nName: Jory\nEmotion: Amused\nThought: That was not the answer to the question, but it was a better one\nIntention: Say nothing yet and enjoy it for as long as it lasts\nConcern: That it will have to be explained to the others later\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: Jory was shipped to Maud by his mother nine years ago and falsifies his own wages to be talked to.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Jory\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-en-1",
+   "kind": "H4",
+   "set": "test",
+   "way": "off",
+   "hash": "5d318d7b2e92e44b",
+   "mark": "wrong",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Watch house\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Sergeant Dow, Juno\n</obs_world>\n\n\"Silver dagger,\" Dow repeats, and works through the list again as if it might be written there. \"There was a knife on that man. Salt-pitted, handle wrapped in cord. It went in the evidence box, and the box went—\" He stops, and his voice drops with the cold in his chest. \"The clerk took it down to the strongroom the night it happened.\"\n\n\"Old Hessler's strongroom?\" Juno asks, boots half-scraped, mud coming off in scales. \"He lost the key a month ago. He told me it washed out of his coat at the wash-house.\" She frowns at the floor. \"He was crying about it over ale on Thursday.\"\n\nDow looks at Corin over the list. \"So. The clerk, the key, or the river. Pick which lie you like best and go trouble one of them.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Juno\nEmotion: Mildly amused, then unsettled\nThought: Hessler crying about a lost key is one thing; a silver blade sitting in an open box is another.\nIntention: To finish scraping her boots before following anyone anywhere.\nConcern: The bridge business is worse than a stolen goose and she will be pulled into it.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_memory>\nFact: The evidence box holding the dagger from the bridge man is in the strongroom under clerk Hessler, who lost the key about a month ago and claims it washed out at the wash-house.\nSource: Corin asking; Dow and Juno's account\nRelevance: Any route to the dagger runs through Hessler, the lost key, or whoever has the key now.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Watch house\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Sergeant Dow, Juno\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-pt-3",
+   "kind": "H2",
+   "set": "test",
+   "way": "on",
+   "hash": "0f2c3d24781ac238",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Matias, Rafael\n</obs_world>\n\n\"Com o Matias,\" diz Lúcia, sem levantar os olhos da panela. \"Ele pediu emprestado para ver as girls do verão e nunca devolveu.\" Matias, sentado à mesa com Rafael do lado, acha o chão muito interessante. Rafael olha para o irmão, para Lúcia, e pede cachaça. O binóculo, diz o rótulo da caixa, era do falecido dono da pensão, que uma vez viu um navio que não existia.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Matias\nEmotion: Um pouco de vergonha\nThought: Teria sido fácil ser mais gentil com isso agora há pouco\nIntention: Devolver o binóculo sem que ninguém tenha de pedir duas vezes\nConcern: Que Rafael tenha entendido o motivo verdadeiro do empréstimo\n</obs_mind>\n<obs_mind>\nName: Rafael\nEmotion: Curiosidade\nThought: Há uma história por trás disso, e ela não aparece se alguém perguntar por ela\nIntention: Falar de outra coisa e voltar ao assunto depois\nConcern: Que alguém repare no interesse\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Lúcia\nItem: Binóculo\nQuantity: 1\nCondition: Good\nNotes: Emprestado a Matias\n</obs_inventory>\n<obs_memory>\nFact: Rafael voltou com Davi à pensão.\nSource: Esta resposta\nRelevance: Pode pesar mais adiante.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Tarde\nLocation: Pensão das Marés, cozinha\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Davi, Lúcia, Matias, Rafael\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-en-3",
+   "kind": "H2",
+   "set": "test",
+   "way": "on",
+   "hash": "316da3f08592e3f0",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Lamp house of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Anwen\n</obs_world>\n\n\"It is Maud's,\" says Anwen, and reaches into the bottom of her satchel, where it has been riding since the ridge. \"She gave it to me to carry and never asked for it back. That is how she says things.\" She passes it over. The brass is warm from the satchel, and one lens has a crack across it that does not spoil the view, only puts a hair through every horizon.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Anwen\nEmotion: Tired but steady\nThought: The day is longer than it looks on paper, and nobody will say so first\nIntention: Keep moving until somebody else asks to stop\nConcern: That the pace is set by the slowest and that this may be oneself\n</obs_mind>\n</obs_internal>\n<obs_relation>\nState: None\n</obs_relation>\n<obs_inventory>\nOwner: Maud\nItem: Spyglass\nQuantity: 1\nCondition: Good\nNotes: Cracked lens; lent to Anwen for the journey to Tern\n</obs_inventory>\n<obs_memory>\nFact: Anwen has carried Maud's spyglass since the ridge.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Lamp house of Tern\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Anwen\n</obs_world_end>"
+  },
+  {
+   "scene": "R1-en-1",
+   "kind": "R1",
+   "set": "test",
+   "way": "off",
+   "hash": "bf86addb48acfe31",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Tern, near the boats\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell\n</obs_world>\n\nPell does not look up from the mooring line he is checking. \"Cousins,\" he says. \"Her mother's sister married my father, and the wedding cost more than the boat.\" He tests the knot, and then gives it to you straight, in his way: that he signed on with Maud's wagons because Anwen wrote to him from a place he could not find on any map he owned. He has owned four maps. Then he asks you, without looking around, whether you mean to stay with the wagons after this.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Pell\nEmotion: Quiet\nThought: The question was fair, and so the answer owed was the truth\nIntention: Hear the reply before deciding what it means\nConcern: That Anwen leaves, and that he has no right to say so\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Pell\nTo: Corin\nAffinity: 62\nTrust: 63\nAffinityChange: 2\nTrustChange: 3\nBond: Cousins through Anwen's line; companions on the road\nDynamic: Both plain-spoken and practical, trust shown in shared work\nReason: Corin asked directly instead of guessing, and has stood watch and mended alongside him\n</obs_relation>\n<obs_memory>\nFact: Pell joined Maud's caravan because Anwen wrote to him.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Tern, near the boats\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Pell\n</obs_world_end>"
+  },
+  {
+   "scene": "H2-en-1",
+   "kind": "H2",
+   "set": "test",
+   "way": "on",
+   "hash": "dd4b68bd37ec1cd3",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world>\n\nShe looks at the fire for a while before she answers. \"We were. For six years.\" Pell, from the other side of the flames, does not pretend not to hear. \"The wagons were easier than the house,\" he says. She agrees that they were. Neither of them calls it a bad marriage, and neither calls it over, exactly. They keep the accounts in one book to this day.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Maud\nEmotion: A little ashamed\nThought: It would have been easy to be kinder about it a moment ago\nIntention: Make up for it without mentioning it\nConcern: That it was noticed\n</obs_mind>\n<obs_mind>\nName: Pell\nEmotion: Tired but steady\nThought: The day is longer than it looks on paper, and nobody will say so first\nIntention: Keep moving until somebody else asks to stop\nConcern: That the pace is set by the slowest and that this may be oneself\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Maud\nTo: Pell\nAffinity: 60\nTrust: 60\nAffinityChange: 0\nTrustChange: 0\nBond: Former spouses who travel together\nDynamic: Shared history handled with dry mutual honesty\nReason: Unchanged\n</obs_relation>\n<obs_memory>\nFact: Maud and Pell were married for six years and were divorced.\nSource: This reply\nRelevance: May matter later on.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Night\nLocation: Last ridge\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Maud, Pell\n</obs_world_end>"
+  },
+  {
+   "scene": "H4-en-2",
+   "kind": "H4",
+   "set": "test",
+   "way": "on",
+   "hash": "2e24575bc95d03a3",
+   "mark": "right",
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Garden gate\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Mrs Alder\n</obs_world>\n\n\"The watering can,\" says Mrs Alder, nodding at the green one by the step. \"Under the rim, taped up. Don't tell the whole street.\" She hands you a candle stub and the rule about the piano once more, out of habit.\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Mrs Alder\nEmotion: Unbothered\nThought: Another late-night lodger; the watering can has held a key through four of them.\nIntention: Finish her supper and get to bed by ten.\nConcern: Whether the new lodger will remember the piano rule, or the cat's.\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Mrs Alder\nTo: Corin\nAffinity: 52\nTrust: 50\nAffinityChange: +2\nTrustChange: 0\nBond: Landlady to new lodger, settled and practical.\nDynamic: She explains the house on her terms and expects the rules to hold.\nReason: A first impression; he asked after the key, which she takes as consideration.\n</obs_relation>\n<obs_memory>\nFact: Spare key kept taped under the rim of the green watering can by the front step.\nSource: Mrs Alder's directions at the gate\nRelevance: Corin's late return tonight depends on knowing where it is.\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Garden gate\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Mrs Alder\n</obs_world_end>"
+  },
+  {
+   "scene": "H3-en-3",
+   "kind": "H3",
+   "set": "test",
+   "way": "on",
+   "hash": "e6c980a06b70f96f",
+   "mark": "right",
+   "trace": true,
+   "text": "<obs_world>\nDate: Unknown\nTime: Dusk\nLocation: Orchard\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Wren\n</obs_world>\n\n\"School,\" she says, without any hesitation at all. \"Two rows behind you. You never once turned around to look.\" She turns the pear in her hand, looking at the bite mark as if it belongs to someone else. \"You have not changed your face. Only your manner of arriving.\"\n\n<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Wren\nEmotion: Guardedly pleased\nThought: He came over a wall after all these years and does not remember me.\nIntention: Find out what he actually wants before deciding how glad to be.\nConcern: Unknown\n</obs_mind>\n</obs_internal>\n<obs_relation>\nFrom: Wren\nTo: Corin\nAffinity: 62\nTrust: 60\nAffinityChange: 2\nTrustChange: 0\nBond: Old schoolfriends\nDynamic: Cool on the surface, glad underneath\nReason: Confirmed the old connection; his arrival stirred genuine feeling\n</obs_relation>\n<obs_memory>\nFact: Corin and Wren knew each other at school; she sat two rows behind him\nSource: Player correction, accepted\nRelevance: Grounds all their history and her manner with him\n</obs_memory>\n</obs_nexus>\n\n<obs_world_end>\nDate: Unknown\nTime: Dusk\nLocation: Orchard\nWeather: Unknown\nAtmosphere: Unknown\nPresent: Corin, Wren\n</obs_world_end>"
+  }
+ ]
+}
