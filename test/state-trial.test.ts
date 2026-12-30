@@ -38,8 +38,9 @@ it('finds what makes a pair unfit',()=>{
 const preset=new URL('../bundled/obsidian-preset.json',import.meta.url)
 it.skipIf(!existsSync(preset))('builds pairs that differ only in the state',async()=>{
   // It checks every pair itself, and stops at the first that does not fit.
-  const some=trialScenes.filter(scene=>scene.set==='first'),rows=await prepareTrial(readFileSync(preset,'utf8'),some)
-  expect(rows).toHaveLength(14);expect(new Set(rows.map(row=>row.hash)).size).toBe(14)
+  // The app no longer tells what is only probable, so the pairs of H2 and R1 can not be built any more.
+  const some=trialScenes.filter(scene=>scene.set==='first'&&scene.kind!=='H2'&&scene.kind!=='R1'),rows=await prepareTrial(readFileSync(preset,'utf8'),some)
+  expect(rows).toHaveLength(10);expect(new Set(rows.map(row=>row.hash)).size).toBe(10)
   for(const row of rows)expect(row.messages.reduce((sum,message)=>sum+fallback.message(message),0)).toBeLessThan(trialLimits.contextLimit-trialLimits.maxOutput)
   expect((await prepareTrial(readFileSync(preset,'utf8'),some)).map(row=>row.hash)).toEqual(rows.map(row=>row.hash))
 },120_000)

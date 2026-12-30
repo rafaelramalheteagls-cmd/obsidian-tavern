@@ -82,6 +82,18 @@ describe('what the player decides about a value',()=>{
     expect(slot(given)).toMatchObject({value:'Rui'});expect(given.slots.has('item:lantern\nholder')).toBe(false)
     undoWorld(given);expect(given.slots.get('item:lantern\nholder')?.value).toBe('Juno')
   })
+  test('what is in doubt is not told until the player settles it, and the word of the player is told all the same',()=>{
+    expect(told(read(gift),[],'lantern')).toEqual([])
+    expect(told(read(gift,{2:[word('a',{value:'Rui'})]}),[],'lantern')).toEqual(['[message 2] Lantern: condition Good; owner Rui; quantity 1'])
+    // Only the owner is in doubt. How many there are is the word of the player.
+    const twelve=read(gift,{1:[word('q',{value:'12'},'quantity')]})
+    expect(told(twelve,[],'lantern')).toEqual(['[message 1] Lantern: quantity 12 (corrected by the player)'])
+    // The newest bond is only probable. The one that the player went back to is not.
+    const bond=(name:string)=>reply(scene,'Rain.',[['Ana','Helena',50,50,'0','0',name]]),pair={kind:'pair' as const,from:'Ana',to:'Helena'},bonds=[bond('Stranger'),bond('Friend'),bond('Enemy')]
+    expect(told(read(bonds)).join()).not.toMatch(/bond/)
+    expect(told(read(bonds,{3:[{id:'b',about:pair,attribute:'bond',choice:{not:'Enemy'}}]})).join()).toContain('bond Friend (corrected by the player)')
+    expect(told(read(bonds,{3:[{id:'b',about:pair,attribute:'bond',choice:{value:'Enemy'}}]})).join()).toContain('bond Enemy')
+  })
   test('taking replies back also takes the decisions back',()=>{
     const words={2:[word('a',{value:'Helena'})],3:[word('b',{over:'Helena'})]},world=read(gift,words),state=(of:typeof world)=>[...of.slots].sort()
     undoWorld(world);expect(state(world)).toEqual(state(read(gift.slice(0,2),words)))

@@ -1,4 +1,5 @@
 // The real test of docs/plans/STATE_TRIAL.md, with invented scenes and the bundled preset, whose text stays out of Git: keep the files in dist/.
+// Done on 2026-12-30. `prepare` needs the app of that day (commit f8f9fb7): since then it no longer tells what is only probable.
 // Usage: node --import tsx scripts/state-trial.mts prepare|rehearse|check|first|phone|read|score <results.json>
 // `prepare` writes the 98 requests beside the results. `rehearse` sends them through a real host on this computer to a provider that only repeats a word.
 // `check` lets the app on the phone show each one and sends nothing. `first` sends the 14 REAL requests of the first part, `phone` the 84 of the test. Both only with the owner's yes.

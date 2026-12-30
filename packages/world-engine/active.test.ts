@@ -145,11 +145,11 @@ it('tells a prompt only what matters and can no longer be read there',()=>{
   expect(tell(state,{...need,sent:()=>true})).toEqual([])
   expect(tell(state,{...need,room:20})).toEqual(['[message 2] Ivo: condition Well; location Pier'])
   const doubt=world([{prose:'Ana holds the lantern.',records:[item('Ana','Lantern')]},{prose:'Rain.',records:[item('Rui','Lantern')]}])
-  expect(tell(doubt,{...need,asked:'The lantern?'})).toEqual(['[message 2] Lantern: condition Good; owner Ana, since message 4 probably with Rui; quantity 1'])
-  // A tracker says it is over and the text does not. The rest of it would read as if it went on, so only that is told, and only where it is asked about.
+  expect(tell(doubt,{...need,asked:'The lantern?'})).toEqual([])
+  // A tracker says it is over and the text does not. The rest of it would read as if it went on, so nothing is told of it.
   const over=world([{prose:'They look for the ferry.',records:[quest('Find the ferry','Active')]},{prose:'Rain.',records:[quest('Find the ferry','Completed')]}])
   expect(at(over,'Find the ferry','state')).toMatchObject({value:'Active',waits:{value:'Completed'}})
-  expect(tell(over,{...need,asked:'The ferry?'})).toEqual(['[message 2] Find the ferry: state Active, since message 4 probably Completed'])
+  expect(tell(over,{...need,asked:'The ferry?'})).toEqual([])
   expect(tell(over,{...need,asked:'Rain?'})).toEqual([])
   // Each line names every message that set one of its values.
   expect(tellState(state,need)[1]).toMatchObject({sources:['r1']})
@@ -166,7 +166,7 @@ it('has four conditions, and lets nothing follow from what is only probable',()=
   expect(how('Lantern','owner')).toEqual(['probable','Ana','Rui']);expect(how('Lantern','condition')).toEqual(['probable','Good','Dented'])
   expect(how('Ivo','condition')).toEqual(['probable','Well','Dead']);expect(at(state,'Ivo','condition')!.over).toBeUndefined();expect(how('Ivo','location')).toEqual(['probable','Pier',undefined])
   expect(how('Old debt','state')).toEqual(['probable','Active','Completed'])
-  // Only whoever keeps it names a bond, so the newest one counts, and it is told as probable.
+  // Only whoever keeps it names a bond, so the newest one counts, and it is shown as probable.
   expect(how('Ivo → Ana','bond')).toEqual(['probable','Friend',undefined])
   expect(how('Lantern','colour')).toBeUndefined()
   // The text tells it: confirmed. What only a tracker says later never replaces that.
@@ -180,15 +180,18 @@ it('has four conditions, and lets nothing follow from what is only probable',()=
     expect(tellState(world,{sent:()=>false,asked:'The lantern?',players:new Set(),room:999,cost:()=>1})).toEqual([])
   }
 })
-it('says since when, and is silent while a message that goes out still says it',()=>{
+it('is silent while a value is in doubt, and tells it again once it is not',()=>{
   const state=world([{prose:'Ana lights the lantern.',records:[item('Ana','Lantern')]},{prose:'Rain.',records:[item('Rui','Lantern')]},{prose:'Wind.',records:[item('Rui','Lantern')]}])
   expect(at(state,'Lantern','owner')!.waits).toMatchObject({place:4,told:6,message:'r2'})
   const tell=(from:number)=>tellState(state,{sent:place=>place>=from,asked:'The lantern?',players:new Set(),room:999,cost:()=>1})
-  expect(tell(6)).toEqual([])
-  expect(tell(7)).toEqual([{text:'[message 2] Lantern: condition Good; owner Ana, since message 4 probably with Rui; quantity 1',sources:['r1','r2']}])
+  for(const from of [6,7,99])expect(tell(from)).toEqual([])
   // Back at the settled value: it was a slip.
   stepWorld(state,path([{prose:'Rain.'},{prose:'Rain.'},{prose:'Rain.'},{prose:'Fog.',records:[item('Ana','Lantern')]}])[3]!,names())
   expect(at(state,'Lantern','owner')).toMatchObject({value:'Ana'});expect(at(state,'Lantern','owner')!.waits).toBeUndefined()
+  expect(tell(99)).toEqual([{text:'[message 2] Lantern: condition Good; owner Ana; quantity 1',sources:['r1']}])
+  // Only the bond is in doubt, not the rest of the relationship.
+  const pair=world([{prose:'Rain.',pairs:[['Ivo','Ana',50,50,'0','0','Stranger']]},{prose:'Rain.',pairs:[['Ivo','Ana',50,50,'0','0','Friend']]}])
+  expect(tellState(pair,{sent:()=>false,asked:'Ivo and Ana?',players:new Set(),room:999,cost:()=>1}).map(row=>row.text)).toEqual(['[message 2] Ivo → Ana: affinity 50; trust 50'])
 })
 
 // What the text of a story proves. The tracker claims the change in every one of these.

@@ -7,7 +7,7 @@ import {goals,mistakeRates,mistakeSeeds} from '../test/probable-trial.ts'
 const part=(a:number,b:number)=>(100*a/b).toFixed(1)+'%',met=(yes:boolean)=>yes?'met':'MISSED'
 for(const story of probableStories)for(const rate of [0,...mistakeRates]){
   const {known,before,sure,sureWrong,probable,right,silent,requests,fewWrong,mostWrong}=countProbable(story,rate,mistakeSeeds)
-  console.log(`${story.id}, ${100*rate}% of changes false: told before ${part(before,known)}, now ${part(sure+probable,known)}, silent ${part(silent,known)}. Sure and wrong ${sureWrong} of ${sure}. `+
+  console.log(`${story.id}, ${100*rate}% of changes false: told before ${part(before,known)}, with what is probable, which only the list shows, ${part(sure+probable,known)}, silent ${part(silent,known)}. Sure and wrong ${sureWrong} of ${sure}. `+
     `Probable and right ${part(right,probable)} of ${probable}. At most one wrong in a request: ${part(fewWrong,requests)}, most ${mostWrong}`)
   if(rate===.05)console.log('  goals: probable '+met(right/probable>=goals.probableRight)+', more told '+met((sure+probable-before)/known>=goals.moreTold)+', one wrong '+met(fewWrong/requests>=goals.oneWrong))
 }

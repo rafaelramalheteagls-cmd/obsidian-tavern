@@ -2,6 +2,10 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## Not in a build yet
+
+- **State of the story (experimental):** what is only probable is no longer told to the AI, which took it as certain in a [real test](docs/plans/STATE_TRIAL.md#the-result). It stays in the list, and is told once you say that it is right. The list says that the AI may still miss a correction.
+
 ## 0.1.25 (2026-12-30)
 
 No change of the database format or of the preset. Chats and backups go both ways between 0.1.24 and this version.

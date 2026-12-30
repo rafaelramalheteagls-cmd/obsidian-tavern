@@ -107,7 +107,8 @@ export default function StoryList({branch,version,enabled,t,close,openMessage}:{
     <button type="button" className="icon close" aria-label={t('Close','Fechar')} onClick={close}>×</button>
     <p>{t('The app reads this by itself from the trackers in the replies. You do not have to check it. If something is wrong, open it and correct it. Notes are left out, because they may give a secret away.',
       'O app lê isto sozinho nos trackers das respostas. Você não precisa conferir. Se algo estiver errado, abra e corrija. As notas ficam de fora, porque podem revelar um segredo.')}
-      {' '+(enabled?t('The AI is reminded of what matters when the messages that said it no longer fit.','A IA é lembrada do que importa quando as mensagens que diziam isso não cabem mais.'):
+      {' '+(enabled?t('The AI is reminded of what matters when the messages that said it no longer fit. What is only probable is not told until you say that it is right. The AI may still miss a correction, so look at its next reply.',
+        'A IA é lembrada do que importa quando as mensagens que diziam isso não cabem mais. O que é só provável não vai para ela até você dizer que está certo. A IA ainda pode não seguir uma correção, então confira a próxima resposta.'):
         t('In this chat the AI is not reminded of it.','Nesta conversa a IA não é lembrada disto.'))}</p>
     {failed?<div className="notice" role="alert">{t('The list could not be read.','Não foi possível ler a lista.')} <button type="button" className="outline" onClick={()=>void load()}>{t('Try again','Tentar de novo')}</button></div>:
       <p role="status">{!list?t('Reading the story…','Lendo a história…'):!list.entries.length?t('Nothing yet. The list fills up when the replies of this chat have trackers. Without them, only what you add is here.','Nada ainda. A lista se enche quando as respostas desta conversa têm trackers. Sem eles, só aparece aqui o que você acrescentar.'):''}</p>}

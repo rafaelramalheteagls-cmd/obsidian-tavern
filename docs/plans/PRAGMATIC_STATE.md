@@ -307,7 +307,7 @@ On 2026-12-30 the owner asked for a small test with the AI set up on their phone
 1. Decided on 2026-12-30: this direction and step 1.
 2. Decided on 2026-12-30: corrections are kept with the records of the memory, and step 3.
 3. Done on 2026-12-30: [step 5](STATE_TRIAL.md#the-result), the real test. The state helped in 19 of 24 scenes and none was right without it, but the model takes "probably" as certain and followed 3 of 6 corrections. By its rules step 6 is not recommended.
-4. Open: "probably" leaves the prompt and stays in the list.
+4. Decided on 2026-12-30, and built: "probably" leaves the prompt and stays in the list. This replaces what this plan says about telling it to the AI. A value in doubt is not told at all, neither the new one nor the old. Once the player says that it is right, it is told. What the player corrected or added is told also where the owner of the thing is in doubt.
 
 ## Run the measurement
 

@@ -92,18 +92,16 @@ describe.each(Object.keys(open))('the state of the story in requests, on the %s 
     await chat.say(rain,'alternative')
     expect(chat.told()).toContain('owner Ana')
   })
-  test('says probably where only a tracker tells a change, and only on the path where it did',async()=>{
-    const chat=await start(platform),probable='owner Ana, since message 4 probably with Helena',warning='What is marked "probably" is not certain'
+  test('is silent where only a tracker tells a change, and only on the path where it did',async()=>{
+    const chat=await start(platform)
     await chat.tell(true)
     await chat.say(lantern('Ana','Ana holds up the lantern.'))
     const first=(await chat.view()).history.at(-1)!.id,fork=await chat.act('fork',first)
     await chat.say(lantern('Helena','The gulls are loud today.'))
-    const changed=(await chat.view()).history.at(-1)!.id
     await chat.fill(10,fork)
-    expect(chat.told()).toContain('owner Ana');expect(chat.told()).not.toMatch(/Helena|probably/)
+    expect(chat.told()).toContain('owner Ana');expect(chat.told()).not.toMatch(/Helena|probably/);expect(chat.plan(fork)!.lines.flatMap(row=>row.sources)).toContain(first)
     await chat.fill(10)
-    expect(chat.told()).toContain(probable);expect(chat.told()).toContain(warning)
-    expect(chat.plan()!.lines).toEqual(expect.arrayContaining([{text:'[message 2] Lantern: condition Good; '+probable+'; quantity 1',sources:[first,changed]}]))
+    expect(chat.told()??'').not.toMatch(/Lantern|probably/)
     // Read again from zero, as after a restart.
     const engine=new WorldEngine(chat.repo,()=>false),state=chat.app.story(chat.branch),view=chat.app.view(chat.branch,state)
     const kept=await engine.read(state,view)

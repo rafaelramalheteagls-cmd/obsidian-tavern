@@ -3,7 +3,7 @@ import {nameKey} from './names.ts'
 import type {ActiveReply,EndKind,Observation,PlayerWord,Subject} from './observations.ts'
 
 /** Part of what a kept state depends on: another version reads the messages again. */
-export const activeRules=6
+export const activeRules=7
 /** Names that two cards or personas share, and those of the player, whom a text calls "you". As `nameKey` writes them. */
 export type ActiveNames={shared:ReadonlySet<string>;players:ReadonlySet<string>}
 export type ActiveKind=Subject['kind']

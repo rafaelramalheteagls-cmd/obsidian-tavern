@@ -149,6 +149,7 @@ Prepared on 2026-12-30: [the 49 scenes with their key](../../test/fixtures/state
 - **Checked on the phone:** the separate test app showed each of the 98 exactly as prepared, with GLM 5.3 Flash at FreeInference and low reasoning chosen, and sent none.
 
 ```
+# `prepare` needs the app of the test, commit f8f9fb7. Since then it does not tell what is only probable.
 node --import tsx scripts/state-trial.mts prepare|rehearse|check|first|phone|read|score dist/state-trial.json
 ```
 
@@ -191,8 +192,8 @@ Sent on 2026-12-30 with the yes of the owner: 98 requests, no failure and no rep
 ### What follows, by the plan
 
 1. **Step 6 is not recommended.** The switch stays off by default.
-2. **"Probably" leaves the prompt** and stays in the list for the player. A value in doubt is then not told at all, as before step 1, because the old one alone misleads. This is a change of the engine, not made yet.
-3. **The list says that the AI may miss a correction.** One new wording may be tried, in a test of its own with new scenes.
+2. **"Probably" leaves the prompt** and stays in the list for the player. A value in doubt is then not told at all, as before step 1, because the old one alone misleads. Built on 2026-12-30, after a yes of the owner.
+3. **The list says that the AI may miss a correction.** Built too. One new wording may be tried, in a test of its own with new scenes.
 
 **The price of the second point:** in the invented stories of step 1 more than 98% of the probable values were right, so mostly right ones leave with the wrong ones. The rule was fixed before the answers, and a mistake told as certain is what the owner ruled out. So I recommend to follow it.
 
