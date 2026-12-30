@@ -306,7 +306,7 @@ On 2026-12-30 the owner asked for a small test with the AI set up on their phone
 
 1. Decided on 2026-12-30: this direction and step 1.
 2. Decided on 2026-12-30: corrections are kept with the records of the memory, and step 3.
-3. Later, before step 5: the real test.
+3. Open: the [plan for step 5](STATE_TRIAL.md), the real test. Its requests need a yes of their own.
 
 ## Run the measurement
 
