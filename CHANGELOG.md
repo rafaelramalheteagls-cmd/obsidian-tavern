@@ -2,6 +2,14 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## 0.1.25 (2026-12-30)
+
+No change of the database format or of the preset. Chats and backups go both ways between 0.1.24 and this version.
+
+- **Chats without a character:** the AI no longer gets the cast and lore of the sample chat. Such a chat has a narrator, also as the name on screen (#260).
+- **Corrections of the story (experimental):** beside the right value, the AI is told which one was wrong, while a message that says it still goes out (#261).
+- **Keyboard:** the focus comes back after adding to the story on a slow device (#259).
+
 ## 0.1.24 (2026-12-30)
 
 No change of the database format or of the preset. Chats of 0.1.23 open as they are. 0.1.23 also opens those of this version, and keeps the new corrections without showing them.
