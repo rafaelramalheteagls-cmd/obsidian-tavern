@@ -74,7 +74,7 @@ for(const [language,mobile] of [['en',false],['pt-BR',true]] as const)test.descr
       const input=list.getByRole('textbox')
       await expect(input).toBeFocused();await expect(input).toHaveValue('Nell')
       // Escape leaves only the field, not the list.
-      await page.keyboard.press('Escape');await expect(input).toHaveCount(0);await expect(list).toBeVisible()
+      await page.keyboard.press('Escape');await expect(input).toHaveCount(0);await expect(list).toBeVisible();await expect(row(lantern).locator('summary')).toBeFocused()
       await press(correct,owner);await input.fill('Ivo')
       expect(await list.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)
       await page.screenshot({path:'test-results/story-list/'+language+'-fix.png'})
