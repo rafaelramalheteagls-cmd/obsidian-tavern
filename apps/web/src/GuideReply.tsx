@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useState} from 'react'
 import {guidanceLimit} from '@tavern/contracts'
 import {Modal} from './Modal.tsx'
@@ -12,7 +13,7 @@ export function GuideReply({initial,t,close,run}:{initial:string;t:Translator;cl
     <p>{t('The AI writes the last reply again with your request. It is only for this version, and the one you have stays.',
       'A IA escreve a última resposta de novo seguindo seu pedido. Ele vale só para esta versão, e a resposta atual continua guardada.')}</p>
     <form onSubmit={event=>{event.preventDefault();if(text.trim())run(text.trim())}}>
-      <textarea autoFocus rows={3} className="guideText" maxLength={guidanceLimit} dir="auto" aria-label={t('Your request','Seu pedido')} value={text} onChange={event=>setText(event.target.value)}/>
+      <TextArea t={t} autoFocus rows={3} className="guideText" maxLength={guidanceLimit} dir="auto" label={t('Your request','Seu pedido')} value={text} onChange={event=>setText(event.target.value)}/>
       <div className="guideIdeas" role="group" aria-label={t('Ideas','Ideias')}>{ideas.map(idea=><button key={idea} type="button" disabled={text.includes(idea)||text.length+idea.length+1>guidanceLimit}
         onClick={()=>setText(value=>(value.trim()?value.trimEnd()+' ':'')+idea)}>{idea}</button>)}</div>
       <div className="end"><button type="button" onClick={close}>{t('Cancel','Cancelar')}</button>

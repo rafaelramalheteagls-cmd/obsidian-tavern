@@ -12,6 +12,7 @@ const paths = {
   sliders:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-7 2v4',
   details:'M4 4h16v16H4zM14 4v16',
   focus:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',
+  expand:'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   more:'M5 12h.01M12 12h.01M19 12h.01',
   copy:'M8 8h12v13H8zM4 16H3V3h12v1',refresh:'M4 11a8 8 0 1 1 2 7M4 4v7h7',
   trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5',

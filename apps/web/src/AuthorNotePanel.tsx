@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useId,useLayoutEffect,useState} from 'react'
 import {authorNoteDepthLimit,authorNoteLimit,type AuthorNote,type AuthorNoteReceipt} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -44,7 +45,7 @@ export default function AuthorNotePanel({session,configuration,note,t,advanced,h
     <h3 id={field+'-title'}>{t('Author’s note','Nota do autor')}</h3>
     <p id={field+'-help'}>{t('A short direction the AI receives with every reply in this chat, such as tone, goal or a reminder.',
       'Uma orientação curta que a IA recebe em toda resposta desta conversa, como tom, objetivo ou um lembrete.')}</p>
-    <textarea rows={3} value={value.text} readOnly={disabled} maxLength={authorNoteLimit} aria-labelledby={field+'-title'}
+    <TextArea t={t} label={t('Author’s note','Nota do autor')} rows={3} value={value.text} readOnly={disabled} maxLength={authorNoteLimit} aria-labelledby={field+'-title'}
       aria-describedby={field+'-help'} placeholder={t('Example: keep the scene tense and the replies short.','Exemplo: mantenha a cena tensa e as respostas curtas.')}
       onChange={event=>update({text:event.target.value})}/>
     <label className="memoryToggle"><input type="checkbox" checked={value.enabled} disabled={disabled}

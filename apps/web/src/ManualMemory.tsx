@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useId,useLayoutEffect,useState} from 'react'
 import type {ManualMemoryReceipt,ManualMemorySave,View} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -91,7 +92,7 @@ export default function ManualMemory({view,branch,t,hidden,blocked,dirty,saving,
     <p>{t('Branch','Ramificação')} · <bdi>{branch}</bdi></p>
     <p>{t('Enabled memory is sent to the provider in eligible roleplay requests.','A memória ativada é enviada ao provedor nas solicitações de interpretação elegíveis.')}</p>
     <label htmlFor={field}>{t('Story facts and previous events','Fatos da história e eventos anteriores')}</label>
-    <textarea id={field} rows={4} value={editorText(text)} readOnly={disabled} spellCheck={false}
+    <TextArea t={t} label={title} id={field} rows={4} value={editorText(text)} readOnly={disabled} spellCheck={false}
       aria-describedby={field+'-count'} aria-invalid={invalid||undefined}
       onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)}
       onChange={event=>update({text:applyEdit(text,event.target.value)})}

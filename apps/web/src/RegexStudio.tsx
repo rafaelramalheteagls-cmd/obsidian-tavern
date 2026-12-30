@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import type {EngineEditor,EngineLibraryItem,RegexInspection} from '@tavern/contracts'
 import {RegexSimulation} from './RegexSimulation.tsx'
@@ -198,8 +199,8 @@ function Draft({initial,t,dirtyChanged,editor,locked,savingChanged,accepted}:Pro
       <div className={'regexFields'+(expanded?' regexLarge':'')}>
         <label className="editorField">{t('Rule name','Nome da regra')}<input ref={name} maxLength={256} value={rule.name} onChange={e=>edit({name:e.target.value})}/></label>
         <label className="editorField">{t('Flags','Opções')} · g i m s u<input spellCheck={false} maxLength={12} value={rule.flags??''} onChange={e=>edit({flags:e.target.value})}/></label>
-        <label className="editorField">{t('Pattern','Padrão')}<textarea spellCheck={false} maxLength={4608} value={rule.pattern} onChange={e=>edit({pattern:e.target.value})}/></label>
-        <label className="editorField">{t('Replacement','Substituição')}<textarea spellCheck={false} maxLength={11264} value={rule.replacement} onChange={e=>edit({replacement:e.target.value})}/></label>
+        <label className="editorField">{t('Pattern','Padrão')}<TextArea t={t} label={t('Pattern','Padrão')} spellCheck={false} maxLength={4608} value={rule.pattern} onChange={e=>edit({pattern:e.target.value})}/></label>
+        <label className="editorField">{t('Replacement','Substituição')}<TextArea t={t} label={t('Replacement','Substituição')} spellCheck={false} maxLength={11264} value={rule.replacement} onChange={e=>edit({replacement:e.target.value})}/></label>
         {(['enabled','edit'] as const).map(key=><label className="editorField" key={key}>{key==='enabled'?t('Enabled intent','Intenção de ativação'):t('Run on edit','Executar ao editar')}
           <select value={String(rule[key])} onChange={e=>edit({[key]:e.target.value==='null'?null:e.target.value==='true'})}>
             <option value="null">{t('Unspecified','Não especificado')}</option><option value="true">{t('Yes','Sim')}</option><option value="false">{t('No','Não')}</option>
@@ -215,7 +216,7 @@ function Draft({initial,t,dirtyChanged,editor,locked,savingChanged,accepted}:Pro
       </fieldset>
       </fieldset>
       <label className="editorField">{t('Synthetic text only','Somente texto sintético')} · {sample.length}/16384
-        <textarea autoComplete="off" spellCheck={false} maxLength={16384} value={sample} onChange={e=>{setSample(e.target.value);check(false)}}/></label>
+        <TextArea t={t} label={t('Synthetic text only','Somente texto sintético')} autoComplete="off" spellCheck={false} maxLength={16384} value={sample} onChange={e=>{setSample(e.target.value);check(false)}}/></label>
       <button className="primary" disabled={!sample} onClick={()=>check(true)}>{t('Check selected rule','Verificar regra selecionada')}</button>
       {checked&&<div role="status" className="notice">
         <strong>{errors.length?t('Unsupported metadata','Metadados incompatíveis'):t('Basic field checks passed','Campos básicos verificados')}</strong>

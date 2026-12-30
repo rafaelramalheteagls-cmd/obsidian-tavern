@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useState} from 'react'
 import {cardTextLimit,characterLineLimit,characterNameLimit,greetingLimit,characterFields,characterKind,type CharacterDraft,type CharacterEditor as EditorData,type CharacterFields} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
@@ -64,7 +65,7 @@ export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,
     const max=key==='name'?characterNameLimit:key==='creator'||key==='characterVersion'?characterLineLimit:key==='privateNotes'?6000:cardTextLimit
     return <label className="editorField">
       <span>{label}</span>
-      {multiline?<textarea aria-label={label} value={value} maxLength={max} onChange={event=>update(key,event.target.value)}/>:
+      {multiline?<TextArea t={t} label={label} value={value} maxLength={max} onChange={event=>update(key,event.target.value)}/>:
         <input aria-label={label} value={value} maxLength={max} onChange={event=>update(key,event.target.value)}/>}
       {prompt&&<small>{t('Prompt field','Campo do prompt')} · ~{estimate(value)} {t('tokens','tokens')}</small>}
     </label>
@@ -168,7 +169,7 @@ export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,
           <p>{t('Alternate greetings are kept on the card. New chats use the first message.','As saudações alternativas ficam no cartão. Novas conversas usam a primeira mensagem.')}</p>
           {fields.alternateGreetings.map((value,index)=><div key={index} className="greetingField">
             <label className="editorField">{t('Greeting','Saudação')} {index+1}
-              <textarea value={value} maxLength={cardTextLimit} onChange={e=>update('alternateGreetings',fields.alternateGreetings.map((old,i)=>i===index?e.target.value:old))}/>
+              <TextArea t={t} label={t('Greeting','Saudação')+' '+(index+1)} value={value} maxLength={cardTextLimit} onChange={e=>update('alternateGreetings',fields.alternateGreetings.map((old,i)=>i===index?e.target.value:old))}/>
             </label>
             <button className="outline" onClick={()=>update('alternateGreetings',fields.alternateGreetings.filter((_,i)=>i!==index))}>{t('Remove greeting','Remover saudação')}</button>
           </div>)}
@@ -191,7 +192,7 @@ export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,
           <p>{t('A copy that travels with the card when you export it. The AI does not read it from here: bring it to your library in Lorebooks → Import and extract, then turn it on above.',
             'Uma cópia que acompanha o cartão na exportação. A IA não lê daqui: leve-a para a biblioteca em Lorebooks → Importar e extrair e depois ligue acima.')}</p>
           <label className="editorField">{t('Embedded lorebook JSON','JSON do lorebook incorporado')}
-            <textarea className="jsonEditor" aria-label={t('Embedded lorebook JSON','JSON do lorebook incorporado')} value={lore} maxLength={131072} onChange={event=>{setLore(event.target.value);mark()}}/></label>
+            <TextArea t={t} className="jsonEditor" label={t('Embedded lorebook JSON','JSON do lorebook incorporado')} value={lore} maxLength={131072} onChange={event=>{setLore(event.target.value);mark()}}/></label>
         </>}
         {tab==='metadata'&&<>
           <p>{t('These fields stay local and do not enter prompts.','Estes campos ficam no dispositivo e não entram em prompts.')}</p>
@@ -209,7 +210,7 @@ export function CharacterEditor({data,draft,collections,t,language,dirtyChanged,
           {text('creatorNotes',t('Creator notes','Notas do criador'))}
           {text('privateNotes',t('Private notes','Notas privadas'))}
           <label className="editorField">{t('Extension metadata JSON','JSON dos metadados de extensão')}
-            <textarea className="jsonEditor" aria-label={t('Extension metadata JSON','JSON dos metadados de extensão')} value={extensions} maxLength={131072} onChange={event=>{setExtensions(event.target.value);mark()}}/></label>
+            <TextArea t={t} className="jsonEditor" label={t('Extension metadata JSON','JSON dos metadados de extensão')} value={extensions} maxLength={131072} onChange={event=>{setExtensions(event.target.value);mark()}}/></label>
         </>}
       </section>
       <section className="panel revisionHistory" aria-label={t('Revision history','Histórico de revisões')}>

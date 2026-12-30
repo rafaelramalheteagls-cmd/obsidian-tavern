@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {defaultStudioLoreSettings,loreBudgetLimit,studioDialects,studioFilterKinds,studioFilterStates,type StudioFilterItem,studioPositions,studioRoles,studioRuntimeTriggers,studioSources,studioTriggers,unavailableTriggers,type StudioBinding,type StudioCatalog,
   type StudioDialect,type StudioEditor,type StudioEntry,type StudioExport,type StudioLoreSettings,type StudioNotice,type StudioReview,
@@ -201,11 +202,11 @@ function Entry({entry,change,dialect,options,t}:{options:StudioCatalog['filters'
   const roles=[t('System','Sistema'),t('User','Usuário'),t('Assistant','Assistente')]
   return <>
     <label>{t('Entry label','Rótulo da entrada')}<input value={entry.comment??''} onChange={event=>change({comment:event.target.value})}/></label>
-    <label>{t('Primary keys, one per line','Chaves primárias, uma por linha')}<textarea rows={2} value={entry.keys.join('\n')}
+    <label>{t('Primary keys, one per line','Chaves primárias, uma por linha')}<TextArea t={t} label={t('Primary keys, one per line','Chaves primárias, uma por linha')} rows={2} value={entry.keys.join('\n')}
       onChange={event=>change({keys:event.target.value?event.target.value.split('\n'):[]})}/></label>
-    <label>{t('Secondary keys, one per line','Chaves secundárias, uma por linha')}<textarea rows={2} value={entry.secondaryKeys?.join('\n')??''}
+    <label>{t('Secondary keys, one per line','Chaves secundárias, uma por linha')}<TextArea t={t} label={t('Secondary keys, one per line','Chaves secundárias, uma por linha')} rows={2} value={entry.secondaryKeys?.join('\n')??''}
       onChange={event=>change({secondaryKeys:event.target.value?event.target.value.split('\n'):[]})}/></label>
-    <label>{t('Content','Conteúdo')}<textarea rows={5} value={entry.content} onChange={event=>change({content:event.target.value})}/></label>
+    <label>{t('Content','Conteúdo')}<TextArea t={t} label={t('Content','Conteúdo')} rows={5} value={entry.content} onChange={event=>change({content:event.target.value})}/></label>
     <div className="loreFields">{flag('enabled',t('Enable intent','Intenção de habilitar'))}{flag('constant',t('Constant','Constante'))}
       {flag('selective',t('Selective','Seletiva'))}{number('order',t('Order','Ordem'))}
       <label>{t('Placement','Posicionamento')}<select value={entry.position??''} onChange={event=>change({position:(event.target.value||undefined) as StudioEntry['position']})}>
@@ -441,7 +442,7 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
           <form onSubmit={event=>{event.preventDefault();void save()}}>
             <fieldset disabled={busy||readOnly}>
               <label>{t('Name','Nome')}<input value={draft.name??''} onChange={event=>edit({...draft,name:event.target.value})}/></label>
-              <label>{t('Description','Descrição')}<textarea rows={2} value={draft.description??''} onChange={event=>edit({...draft,description:event.target.value})}/></label>
+              <label>{t('Description','Descrição')}<TextArea t={t} label={t('Description','Descrição')} rows={2} value={draft.description??''} onChange={event=>edit({...draft,description:event.target.value})}/></label>
             </fieldset>
             <div className="loreActions"><h3>{t('Entries','Entradas')} ({draft.entries.length})</h3>
               <button className="outline" type="button" disabled={busy||readOnly||draft.entries.length>=1024} onClick={()=>{

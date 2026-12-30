@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useState} from 'react'
 import {chatScenarioLimit,type CharacterEditor} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -44,7 +45,7 @@ export function ChatScenario({character,scenario,session,configuration,t,blocked
       t('Where and why the story happens, only in this chat. It takes the place of the scenario of every character.','Onde e por que a história acontece, só nesta conversa. Ele fica no lugar do cenário de todos os personagens.')}
       {' '}{t('It is for the next replies; the messages there are stay as they are.','Vale para as próximas respostas; as mensagens que já existem ficam como estão.')}</p>
     {error&&<p role="alert" className="notice">{error}</p>}
-    <textarea className="guideText scenarioText" rows={6} dir="auto" maxLength={chatScenarioLimit} readOnly={busy||card===undefined} aria-label={t('Scenario','Cenário')} value={text}
+    <TextArea t={t} className="guideText scenarioText" rows={6} dir="auto" maxLength={chatScenarioLimit} readOnly={busy||card===undefined} label={t('Scenario','Cenário')} value={text}
       placeholder={t('Example: a mountain village cut off by snow, a hundred years later.','Exemplo: uma vila na montanha isolada pela neve, cem anos depois.')} onChange={event=>setDraft(event.target.value)}/>
     {scenario!==undefined&&<button type="button" className="outline scenarioBack" disabled={busy||blocked} onClick={()=>void save(null)}>
       {character?t('Use the scenario of the card again','Voltar ao cenário da ficha'):t('Use the scenarios of the cards again','Voltar aos cenários das fichas')}</button>}

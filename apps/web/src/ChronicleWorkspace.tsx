@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react'
 import {personaTitle,type AutomaticBackupStatus,type CampaignCard,type Catalog,type Chronicles,type SessionCard,type SessionVersion} from '@tavern/contracts'
 import {api,uploadCharacterAsset} from './api.ts'
@@ -183,7 +184,7 @@ export function ChronicleWorkspace({home,toolbar,t,language,catalog,campaignId,s
         <div className="panel editorFields">
           <label className="editorField">{t('Campaign title','Título da campanha')}<input required maxLength={120} value={campaignDraft.title}
             onChange={e=>setCampaignDraft(old=>({...old,title:e.target.value}))}/></label>
-          <label className="editorField">{t('Description','Descrição')}<textarea maxLength={4000} value={campaignDraft.description}
+          <label className="editorField">{t('Description','Descrição')}<TextArea t={t} label={t('Description','Descrição')} maxLength={4000} value={campaignDraft.description}
             onChange={e=>setCampaignDraft(old=>({...old,description:e.target.value}))}/></label>
           <label className="editorField">{t('Cover image','Imagem de capa')}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)upload(file)}}/></label>

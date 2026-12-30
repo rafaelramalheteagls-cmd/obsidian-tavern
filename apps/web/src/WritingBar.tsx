@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useEffect,useState,type RefObject} from 'react'
 import {quickReplyLimit,type QuickReply} from '@tavern/contracts'
 import {Icon} from './icons.tsx'
@@ -77,7 +78,7 @@ export function QuickReplies({replies,t,close,save}:{replies:readonly QuickReply
     <p>{t('Texts you use often become buttons above the message field.','Textos que você usa sempre viram botões acima do campo de mensagem.')}</p>
     <ul className="quickReplyList">{rows.map((item,index)=><li key={item.id}>
       <label>{t('Button name (optional)','Nome do botão (opcional)')}<input maxLength={40} value={item.label} onChange={event=>edit(item.id,{label:event.target.value})}/></label>
-      <label>{t('Text','Texto')}<textarea rows={2} maxLength={2000} dir="auto" value={item.text} onChange={event=>edit(item.id,{text:event.target.value})}/></label>
+      <label>{t('Text','Texto')}<TextArea t={t} label={t('Text','Texto')} rows={2} maxLength={2000} dir="auto" value={item.text} onChange={event=>edit(item.id,{text:event.target.value})}/></label>
       <label className="fieldToggle"><input type="checkbox" checked={item.send} onChange={event=>edit(item.id,{send:event.target.checked})}/>{t('Send right away','Enviar na hora')}</label>
       <div className="quickReplyActions">
         <button type="button" disabled={!index} aria-label={t('Move up','Mover para cima')+' '+(index+1)} onClick={()=>setRows(list=>{const next=[...list];next.splice(index-1,0,next.splice(index,1)[0]!);return next})}>{t('Move up','Mover para cima')}</button>

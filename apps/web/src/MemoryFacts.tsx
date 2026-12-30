@@ -1,3 +1,4 @@
+import {TextArea} from './TextArea.tsx'
 import {useCallback,useEffect,useId,useRef,useState} from 'react'
 import {memoryFactLimit,memoryFactNames,memoryFactTitleLimit,type MemoryFactChoice,type MemoryFactSearch,type MemoryFactView} from '@tavern/contracts'
 import {api} from './api.ts'
@@ -96,7 +97,7 @@ export default function MemoryFacts({branch,enabled,blocked,version,t,setChanged
       <p className="memoryTags">{[row.owner&&t('Reviewed by you','Revisado por você'),row.pinned&&t('Pinned','Fixado')].filter(Boolean).join(' · ')}</p>
       {editing?<div className="memoryFactForm">
         <label>{t('Title','Título')}<input value={draft.title} maxLength={memoryFactTitleLimit} readOnly={!!saving} autoFocus onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
-        <label>{t('Fact','Fato')}<textarea rows={3} value={draft.text} maxLength={memoryFactLimit} readOnly={!!saving} onChange={event=>setDraft({...draft,text:event.target.value})}/></label>
+        <label>{t('Fact','Fato')}<TextArea t={t} label={t('Fact','Fato')} rows={3} value={draft.text} maxLength={memoryFactLimit} readOnly={!!saving} onChange={event=>setDraft({...draft,text:event.target.value})}/></label>
         <label>{t('Who knows it','Quem sabe')}<input value={draft.knows} readOnly={!!saving} aria-describedby={id+'-names'} onChange={event=>setDraft({...draft,knows:event.target.value})}/></label>
         <p id={id+'-names'}>{t('Names separated by commas. Empty means everybody, and ? means not stated.','Nomes separados por vírgula. Vazio significa todos, e ? significa não informado.')}</p>
         <p>{t('The AI does not change your text. If the story moves on, you see what it suggests.','A IA não altera o seu texto. Se a história mudar, você vê o que ela sugere.')}</p>
