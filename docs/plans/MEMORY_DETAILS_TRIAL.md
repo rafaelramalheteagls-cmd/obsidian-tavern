@@ -1,6 +1,6 @@
 # The test of a memory that also writes small details
 
-**Status: prepared and rehearsed 2026-12-30. Nothing was sent to an AI. The 64 requests need a yes of the owner. The app is unchanged.**
+**Status: done 2026-12-30. By the rules it did not pass, so the new words are not built in. The app is unchanged.** [The result](#the-result).
 
 The [measurement](MEMORY_DETAILS.md) showed that a lost detail was mostly never written down. This test asks whether other words in the instruction change that, before anything is built in.
 
@@ -61,3 +61,33 @@ node --import tsx scripts/detail-trial.mts score dist/detail-trial.json
 ```
 
 If it is built in, `detail` becomes a new kind of record. How older versions of the app read a backup with it has to be settled first.
+
+## The result
+
+67 requests, 187,107 tokens, 63 of 64 answers. One request timed out and was sent again. The provider failed three times on the very last check, and the test stopped as planned. The app leaves the list as it is when a check fails, so that play counts like that. This was decided before anything was judged.
+
+| Of 144 details, 8 plays for each way | Today | New words | Needed | |
+| --- | --- | --- | --- | --- |
+| In the memory at the end | 108 (75%) | 121 (84%) | 10 points more | **missed: 9.0** |
+| English, Portuguese | 52, 56 | 60, 61 | more in each | met |
+| In the list, which outlasts the summaries | 42 (29%) | 72 (50%) | 15 points more | met: 20.8 |
+| Main matters, of 40 | 40 | 40 | at most 2 fewer | met |
+| Wrong lines | 4 of 72 | 11 of 112 | at most 2 more | **missed: 7** |
+| Private details told to others | 2 | 1 | at most 1 more | met |
+| Length of the list, tokens | 3,674 | 5,819 | at most 1.75 times | met: 1.58 |
+| Cut or unreadable answers | 0 | 0 | at most 1 more | met |
+
+- **More is remembered, and it lasts better.** Details of the first passage show it most: 60 of 86 with the words of today, 69 with the new ones.
+- **The wrong lines are mostly outdated, not invented.** Of the 11, 8 were true once and no longer at the end, such as "the boat comes on Sunday" after it came. 3 were false. Today: 1 outdated and 3 false.
+- **Only 4 of the 11 are lines of the kind `detail`.** The others are ordinary facts that were not brought up to date. 4 of them are in a single play. Whether more to write makes the model less careful, or that was chance, 8 plays can not say.
+- **It costs little:** 9% more written, and no request more.
+
+**About the judging:** the lists were read without the way, but the new words make longer lists, so the way could often be guessed. An outdated line was counted as wrong, in both ways alike. If only false ones counted, both would have 3, and the test would still fail by the first miss.
+
+**What follows, by the plan:** not built in as it is, and not tried again with these stories. What I would change, in a test of its own with new stories and the same rules:
+
+1. A detail is written as what was so then, in the past tense. Then it can not get outdated.
+2. The changes of the old facts come first, and the instruction says so once more right before the details.
+3. Three runs instead of two, so that a single play weighs less: 96 requests, about 280,000 tokens.
+
+The answers are kept in `test/fixtures/detail-trial-answers.json`, and a test repeats the count.

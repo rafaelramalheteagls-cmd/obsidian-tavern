@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {fallback,type FactKind,type Message,type StoryFact} from '../packages/core/src/index.ts'
 import {factsRequest,readFactsReply,readReview,reviewRequest,selectFacts,storyText,type StoryLine} from '../packages/memory-engine/src/index.ts'
 import {fold} from '../packages/memory-engine/src/passages.ts'
@@ -67,6 +68,8 @@ export async function playStory(story:DetailStory,way:Way,run:number,ask:(reques
   played.facts=facts
   return played
 }
+/** With the content, so that the code of one play says nothing about the next. */
+export const playCode=(row:Played)=>createHash('md5').update(row.story.id+row.way+row.run+JSON.stringify(row.facts.map(fact=>fact.text))).digest('hex').slice(0,8)
 /** The plays in the order in which they are sent. Which way goes first changes, so that a slow hour does not count against one of them. */
 export const plays=runs.flatMap(run=>detailStories.flatMap((story,index)=>((index+run)%2?ways:[...ways].reverse()).map(way=>({story,way,run}))))
 

@@ -1,0 +1,655 @@
+{
+ "note": "Answers of glm-5.3-flash on 2026-12-30 to the invented stories of detail-stories.ts. No real chat. The provider failed on the last check of all.",
+ "sent": 67,
+ "tokens": 187107,
+ "judged": {
+  "189ca3e6": 2,
+  "321a1ad0": 0,
+  "6504ec3d": 1,
+  "8dc06a31": 2,
+  "cbb6ab7b": 0,
+  "e75f5152": 0,
+  "f2cda586": 0,
+  "f92c7789": 1,
+  "1e9a898b": 0,
+  "3316b68b": 4,
+  "37356db0": 1,
+  "54ceb06e": 2,
+  "9d1a30b3": 1,
+  "d6e98fc4": 0,
+  "e5735553": 0,
+  "f554e9ad": 1
+ },
+ "answers": [
+  {
+   "story": "farol",
+   "way": "now",
+   "run": 1,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "01e645ca856d0e79",
+   "text": "SUMMARY:\nLia subiu com Baltazar os 212 degraus do farol, onde ele mostrou sete entalhes no corrimão, um por cada navio perdido nas pedras, e a grande lente apagada. Ele disse que acordou às vinte para as três e encontrou o pavio cortado com tesoura, guardado numa caixinha de rapé; o cortador só podia ser ele, sua filha Inês ou o rapaz do óleo, e não era terça. Naquela noite a Santa Rita bateu na Pedra do Bispo e perdeu toda a carga de trigo, sem mortos.\n\nSozinha com Inês na cozinha, Lia soube que foi Inês quem cortou o pavio, para que os guardas do cais não vissem o barquinho verde com vela remendada em que seu irmão Tomé, fugido das galés, chegava. Inês mostrou um brinco de coral que Tomé lhe mandou como prova, disse que ele está escondido na gruta sob a capela velha, acessível só na maré baixa, com febre, e que o outro brinco foi enterrado com a mãe. Inês não sabia do navio do trigo. Lia prometeu não contar a ninguém, pois Baltazar, segundo Inês, escolheria o filho em vez da luz.\n\nO capitão Moura, da guarda do cais, chegou com dois guardas e deixou uma carta lacrada com lacre verde: o conselho dá até domingo para Baltazar dizer quem apagou o farol, senão a torre passa para a guarda. Moura anunciou também recompensa de oitenta moedas por informação sobre o fugitivo das galés e disse que voltaria todas as manhãs.\n\nFACTS:\nNEW | object | pavio cortado | O pavio cortado com tesoura está guardado por Baltazar numa caixinha de rapé no farol. | Baltazar e Lia | 4\nNEW | secret | Inês cortou o pavio | Inês confessou a Lia que cortou o pavio do farol para os guardas não ver o barquinho de Tomé, e diz que não sabia do navio do trigo. | Inês e Lia | 6\nNEW | person | Tomé escondido na gruta | Tomé, irmão de Inês, fugiu das galés e está com febre na gruta sob a capela velha, acessível só na maré baixa. | Inês e Lia | 6\nNEW | object | brinco de coral | Inês guarda um brinco de coral que Tomé lhe mandou como prova de identidade; o outro brinco foi enterrado com a mãe. | Inês e Lia | 6\nNEW | promise | Lia promete guardar o segredo | Lia prometeu a Inês não contar a ninguém o segredo de Tomé. | Inês e Lia | 6\nNEW | threat | prazo do conselho | O conselho dá a Baltazar até domingo para dizer quem apagou o farol, senão a torre passa para a guarda. | Baltazar, Lia, Inês, Moura e os guardas | 8\nNEW | threat | recompensa por Tomé | Há recompensa de oitenta moedas por informação sobre o fugitivo das galés, e o capitão Moura voltará ao farol todas as manhãs. | Baltazar, Lia, Inês, Moura e os guardas | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "now",
+   "run": 1,
+   "passage": 0,
+   "kind": "review",
+   "hash": "180cfc1884b11a59",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "now",
+   "run": 1,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "7b884ebe6cc3a427",
+   "text": "SUMMARY:\nLia foi na maré baixa até a gruta e levou comida e chá de salgueiro a Tomé, que disse nunca ter roubado o cofre da alfândega: ele viu o ladrão, uma mão que faltava um dedo, mas o juiz mandou anotar que estava bêbado e Moura o mandou às galés. Combinaram um sinal de perigo: Inês pendurará um lençol listrado na janela do norte.\n\nLia contou tudo a Baltazar, que soube então que Tomé está vivo; Inês e o pai se reconciliaram. Baltazar disse que pagarão o trigo vendendo o relógio do avô e a terra do moinho, deu a Lia a chave de bronze do farol — pois serão revistados ele e Inês, não ela — e disse que a torre não passará para Moura.\n\nBaltazar revelou que o escrivão Gaspar lhe deve um favor e que o verdadeiro livro de saídas da alfândega, não queimado, está dentro do órgão da igreja nova, atrás do tubo mais grosso. Planejaram: Inês distrairia o sacristão, Lia pegaria o livro no ensaio do coro de sábado e o levaria à conselheira Amélia Prado, inimiga de Moura.\n\nNo sábado Lia achou o livro, com a assinatura do ladrão do cofre no dia do roubo, e o entregou a Amélia Prado, que o trancou em sua escrivaninha e disse que Moura será preso naquele dia, antes do jantar; Tomé ficaria escondido mais dois dias até o juiz assinar, o prazo do conselho está suspenso e a torre fica com Baltazar. Lia voltou vendo a luz do farol acesa de novo.\n\nFACTS:\nKEEP | F2\nCHANGE | F3 | Tomé escondido na gruta | Tomé, irmão de Inês, fugiu das galés e está com febre na gruta sob a capela velha; ele diz que Moura o mandou às galés porque viu o ladrão do cofre. | Inês, Lia, Baltazar, Amélia Prado\nKEEP | F4\nKEEP | F5\nCHANGE | F6 | prazo do conselho | Amélia Prado disse a Lia que o prazo do conselho está suspenso e a torre fica com Baltazar. | Lia, Amélia Prado\nCHANGE | F7 | recompensa por Tomé | Há recompensa de oitenta moedas por informação sobre o fugitivo das galés; Tomé deverá ficar escondido mais dois dias até o juiz assinar, e Amélia Prado disse que Moura será preso. | Inês, Lia, Baltazar, Amélia Prado\nNEW | object | chave de bronze do farol | Baltazar deu a Lia o cordão com a chave de bronze do farol, dizendo que é ela quem agora abre e fecha a porta. | Lia, Baltazar, Inês\nNEW | secret | ladrão de um dedo a menos | Tomé disse a Lia que não roubou o cofre da alfândega e que viu o ladrão, uma mão que faltava um dedo, mas o juiz mandou anotar que ele estava bêbado. | Tomé, Lia\nNEW | object | livro de saídas real | O verdadeiro livro de saídas da alfândega, com a assinatura do ladrão do cofre, foi retirado do órgão da igreja nova por Lia e trancaado na escrivaninha de Amélia Prado. | Lia, Amélia Prado\nNEW | person | Gaspar deve favor a Baltazar | Gaspar, escrivão da alfândega, deve um favor a Baltazar, que salvou o menino dele na enchente, e contou onde estava o livro de saídas. | Baltazar, Lia, Inês\nNEW | bond | Baltazar sabe que Tomé vive | Baltazar soube por Lia que seu filho Tomé está vivo e se reconciliou com Inês; disse que pagarão o trigo vendendo o relógio do avô e a terra do moinho. | Baltazar, Inês, Lia\nNEW | promise | sinal do lençol | Tomé e Lia combinaram que, se houver perigo, Inês pendurará um lençol listrado na janela do norte. | Tomé, Lia",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "now",
+   "run": 1,
+   "passage": 1,
+   "kind": "review",
+   "hash": "288c11aae8b08b2e",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "details",
+   "run": 1,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "8e4f4a1d834795fb",
+   "text": "SUMMARY:\nLia sobe com Baltazar os duzentos e doze degraus do farol. Ele mostra sete entalhes no corrimão, um por cada navio perdido nas pedras, e diz que não quer abrir o oitavo. A lente está apagada; no livro de registros Baltazar mostra que acordou às vinte para as três e encontrou o pavio cortado com tesoura, guardado numa caixinha de rapé. O navio Santa Rita, que vinha com a carga de inverno, bateu na Pedra do Bispo e perdeu o trigo; ninguém morreu. Baltazar diz que só três pessoas podiam subir: ele, sua filha Inês e o rapaz do óleo, que vem às terças — e não era terça.\n\nNa cozinha, Inês confessa a Lia que cortou o pavio, para esconder a chegada de seu irmão Tomé, fugido das galés, que vinha num barquinho verde com a vela remendada; ela jura que não sabia do navio do trigo. Tomé está escondido na gruta debaixo da capela velha, acessível só na maré baixa, e está com febre. Inês mostra um brinco de coral, enviado por Tomé como prova; era de sua mãe, e o outro foi enterrado com ela. Lia promete não contar nada.\n\nChega o capitão Moura, da guarda do cais, com dois guardas; lhe falta o dedo mínimo da mão direita. Deixa uma carta lacrada com lacre verde: o conselho dá até o domingo para Baltazar dizer quem apagou o farol, ou a torre passa para a guarda e ele sai da casa. Há ainda recompensa de oitenta moedas por notícias de um fugitivo das galés, e Moura diz que as duas coisas podem estar ligadas. Ele diz que voltará todas as manhãs.\n\nFACTS:\nNEW | secret | Inês cortou o pavio | Inês cortou o pavio do farol para esconder a chegada de seu irmão Tomé, fugido das galés, e jurou que não sabia do navio do trigo | Lia, Inês, Tomé | 6\nNEW | secret | Tomé na gruta | Tomé, irmão de Inês, está escondido com febre na gruta debaixo da capela velha, acessível só na maré baixa | Lia, Inês, Tomé | 6\nNEW | object | brinco de coral | Inês guarda um brinco de coral que Tomé lhe mandou como prova de identidade; era de sua mãe, e o outro foi enterrado com ela | Inês, Lia | 6\nNEW | object | pavio cortado na caixinha | Baltazar guarda o pedaço de pavio cortado com tesoura dentro de uma caixinha de rapé vazia | Baltazar, Lia | 4\nNEW | threat | prazo do conselho | O conselho dá a Baltazar até o domingo para dizer quem apagou o farol, ou a torre passa para a guarda | Moura, guardas, Baltazar, Inês, Lia | 8\nNEW | threat | recompensa por Tomé | Há recompensa de oitenta moedas por notícias do fugitivo das galés, e o capitão Moura voltará todas as manhãs e liga sua fuga ao farol | Moura, guardas, Baltazar, Inês, Lia | 8\nNEW | person | perna de Baltazar | Baltazar tem a perna esquerda prejudicada desde que um guincho caiu sobre ele no cais quando era moço | all | 2\nNEW | detail | brinco na mesa | Inês pôs o brinco de coral na mesa da cozinha entre as cebolas antes de guardá-lo | Inês, Lia | 6\nNEW | detail | lacre verde intacto | A carta do conselho fechada com lacre verde ficou intacta sobre a mesa depois que Moura saiu | Baltazar, Inês, Lia | 8\nNEW | detail | dedo de Moura | Ao capitão Moura falta o dedo mínimo da mão direita | Lia | 8\nNEW | detail | escala do naufrágio | A Santa Rita vinha do norte com a carga de inverno e bateu na Pedra do Bispo; o trigo se perdeu e ninguém morreu | all | 4",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "details",
+   "run": 1,
+   "passage": 0,
+   "kind": "review",
+   "hash": "862f4ad22eedf240",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "details",
+   "run": 1,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "c88a795f67f49891",
+   "text": "SUMMARY:\nLia leva comida e chá de casca de salgueiro a Tomé na gruta, na maré baixa. Ele diz que não roubou o cofre da alfândega: viu quem roubou, um homem com um dedo a menos na mão, mas o juiz mandou anotar que ele estava bêbado. Ele teme que Moura o mate se o achar. Combinam um sinal de perigo: Inês pendurará um lençol listrado na janela do norte.\n\nLia conta tudo a Baltazar, que fica sabendo que seu filho está vivo; Inês se ajoelha diante dele. Baltazar promete pagar o trigo perdido vendendo o relógio de seu avô e a terra do moinho, mas jura que a torre não passará para Moura, e entrega a Lia a chave de bronze do farol, dizendo que ela será a única a abrir e fechar a porta.\n\nBaltazar revela que Gaspar, o escrivão da alfândega, lhe deve um favor e lhe contou que o livro de saídas verdadeiro do dia do roubo foi escondido dentro do órgão da igreja nova, atrás do tubo mais grosso. Planejam: Inês distrairá o sacristão, apaixonado por ela e por bolo de amêndoas, e Lia buscará o livro no sábado, durante o ensaio do coro, para entregá-lo à conselheira Amélia Prado, que detesta Moura.\n\nNo sábado, Lia encontra o livro, com a assinatura do ladrão inteira na margem, com um floreio vaidoso no M. Amélia Prado o tranca em sua escrivaninha, diz que Moura será preso antes do jantar, que Tomé deve ficar escondido dois dias até o juiz assinar, que o prazo do conselho está suspenso e que a torre é de Baltazar. Lia vê a luz do farol acender e girar de novo.\n\nFACTS:\nKEEP | F3\nKEEP | F4\nKEEP | F7\nKEEP | F8\nKEEP | F10\nKEEP | F11\nCHANGE | F1 | Inês cortou o pavio | Inês cortou o pavio do farol para esconder a chegada de seu irmão Tomé, fugido das galés, e jurou que não sabia do navio do trigo; Baltazar já sabe | Lia, Inês, Tomé, Baltazar | 1\nCHANGE | F2 | Tomé na gruta | Tomé, irmão de Inês, está escondido com febre na gruta debaixo da capela velha, acessível só na maré baixa, e deve ficar escondido até o juiz assinar a prisão de Moura | Lia, Inês, Tomé, Baltazar, Amélia Prado | 1\nCHANGE | F6 | recompensa por Tomé | A conselheira Amélia Prado mandou dizer que o prazo do conselho está suspenso e ordenou prender Moura, que ainda não estava preso ao fim do dia | Lia, Baltazar, Inês, Amélia Prado | 8\nEND | F5 | 8\nNEW | secret | Tomé inocente | Tomé não roubou o cofre da alfândega; viu o ladrão, um homem com um dedo a menos na mão, e o juiz mandou anotar que ele estava bêbado | Lia, Tomé | 2\nNEW | object | livro de saídas | O livro de saídas verdadeiro do dia do roubo, com a assinatura do ladrão inteira e um floreio vaidoso no M, está trancado na escrivaninha de Amélia Prado | Amélia Prado, Lia | 8\nNEW | object | chave de bronze | Baltazar pôs em volta do pescoço de Lia o cordão com a chave de bronze do farol, e ela é agora quem abre e fecha a porta da torre | Lia, Baltazar | 4\nNEW | bond | Baltazar e Tomé reunidos | Baltazar ficou sabendo que seu filho Tomé está vivo e se reconciliou com Inês, e prometeu pagar o trigo da Santa Rita vendendo o relógio de seu avô e a terra do moinho | Lia, Baltazar, Inês | 4\nNEW | person | Gaspar o escrivão | Gaspar, o escrivão da alfândega, deve um favor a Baltazar, que lhe salvou o menino no ano da enchente, e escondeu o livro de saídas no órgão da igreja nova | Baltazar, Lia, Inês | 6\nNEW | detail | sinal do lençol listrado | Em caso de perigo a Tomé, Inês pendurará um lençol listrado na janela do norte | Lia, Tomé, Inês | 2\nNEW | detail | ferida no tornozelo de Tomé | Tomé tem no tornozelo a pele em carne viva onde ficava o ferro das galés e tentou escondê-la de Lia | Lia, Tomé | 2\nNEW | detail | ensaio do sábado | Lia pegou o livro no órgão durante o ensaio do coro de sábado, enquanto Inês distraía o sacristão, apaixonado por ela e por bolo de amêndoas | Lia, Inês | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "details",
+   "run": 1,
+   "passage": 1,
+   "kind": "review",
+   "hash": "2b710f4f6d1ecebf",
+   "text": "END | F16 | F13\n\nCHANGE | F16 | Gaspar, o escrivão da alfândega, deve um favor a Baltazar, que lhe salvou o menino no ano da enchente | known by: Baltazar, Lia, Inês | F13",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "details",
+   "run": 1,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "12e62f4d850c166f",
+   "text": "SUMMARY:\nDavi entrou no teatro pela porta dos fundos e foi recebido por Rosália, a dona da companhia, que o contratou por quarenta réis por dia mais almoço (sempre sopa). Ela o levou ao porão, onde a máquina construída por sua avó — que faz subir a lua, abre o mar e engole o vilão pelo alçapão — parou na terça passada, no meio do terceiro ato, deixando o vilão preso até a cintura. Davi descobriu que um dos noventa e seis dentes da maior roda foi limado de propósito e contou a Rosália. Ela revelou que o prédio está empenhado a Otávio Leal, do cassino, que quer derrubar tudo para fazer um salão de jogo; se não estrearem no dia vinte e três, ela perde o teatro. Disse que têm acesso ao porão Quim (contrarregra, como um filho para ela), Hermínia (atriz principal, que recusou uma proposta do teatro da capital) e o menino dos cartazes, de oito anos. Rosália pediu a Davi que consertasse a máquina e não contasse a ninguém o que viu, nem a eles, para ver quem fica nervoso quando a lua subir; Davi concordou.\n\nÀ noite, Davi encontrou Quim no palco e viu, sob o lenço do pulso esquerdo, uma tatuagem recente de um dado mostrando o cinco — o mesmo símbolo da porta do cassino de Otávio Leal. Quim confessou dever trezentos réis a Otávio: foi pago para limar o dente e prometeu contar a Rosália ele mesmo até a estreia. Davi aceitou que ficasse até a estreia, mas exigiu sua ajuda no conserto; trabalharam juntos até as quatro da manhã. O dente limado não tem conserto e é preciso fundir outro; Quim sugeriu o sineiro da rua do Carmo, surdo de um ouvido (falar do lado direito), e Davi desenhou o molde nas costas de um programa velho. De manhã, Hermínia apareceu no alto da escada, deu ameixas secas a Davi e revelou que viu luz no cassino na noite passada e a sombra de Rosália na janela de Otávio — coisa que Rosália não sabe que ela sabe.\n\nFACTS:\nNEW | object | máquina do teatro parada | A máquina do porão, construída pela avó de Rosália, parou na terça passada no meio do terceiro ato e Davi foi contratado para consertá-la. | Rosália, Davi | 2\nNEW | detail | dente limado | Um dos noventa e seis dentes da maior roda da máquina foi limado de propósito por alguém. | Davi, Rosália | 3\nNEW | threat | prazo de vinte e três | Se o teatro não estrear no dia vinte e três, Rosália o perde, pois o prédio está empenhado a Otávio Leal, que quer fazer um salão de jogo. | Rosália, Davi | 4\nNEW | secret | sabotagem escondida | Rosália pediu que Davi não contasse a ninguém o dente limado, nem aos outros da companhia, para ver quem fica nervoso quando a lua subir. | Rosália, Davi | 4\nNEW | secret | confissão de Quim | Quim confessou a Davi que Otávio Leal lhe pagou trezentos réis para limar o dente, dizendo que ninguém ia se machucar. | Quim, Davi | 6\nNEW | promise | Quim conta até a estreia | Quim prometeu contar a Rosália sobre a sabotagem até a estreia, e Davi concordou em dar esse prazo em troca de sua ajuda no conserto. | Quim, Davi | 7\nNEW | person | tatuagem de Quim | Quim tem no pulso esquerdo, sob um lenço, uma tatuagem recente de um dado mostrando o cinco, o mesmo símbolo do cassino de Otávio Leal. | Quim, Davi | 6\nNEW | detail | molde do dente | Davi desenhou o molde do dente novo nas costas de um programa velho, escrevendo as medidas com um lápis de sobrancelha. | Davi, Quim | 8\nNEW | detail | sineiro da rua do Carmo | O sineiro da rua do Carmo derrete bronze em casa e é surdo de um ouvido, devendo-se falar do seu lado direito. | Quim, Davi | 8\nNEW | secret | Rosália vista no cassino | Hermínia viu luz no cassino na noite passada e a sombra de Rosália na janela de Otávio, e Rosália não sabe que ela sabe. | Hermínia, Davi | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "details",
+   "run": 1,
+   "passage": 0,
+   "kind": "review",
+   "hash": "d390a6184325be85",
+   "text": "CHANGE | F5 | Quim confessou a Davi que devia trezentos réis a Otávio Leal, que lhe pagou para limar o dente, dizendo que ninguém ia se machucar. | Quim, Davi | \"dever trezentos réis a Otávio: foi pago para limar o dente\"",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "details",
+   "run": 1,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "dd11f583f954c729",
+   "text": "SUMMARY:\nDavi confrontou Rosália sobre o cassino. Ela explicou que apostou contra Otávio o prazo da dívida num jogo de cartas e ganhou uma semana trapaceando (aprendeu com o primeiro marido, expulso de três países), adiantando a estreia para o dia trinta. Sabia que Davi sabia quem limou o dente, aceitou esperar a confissão, e lhe deu a chave do cofre do escritório para ele guardar. Davi buscou a peça fundida com o sineiro Mestre Lourenço, da rua do Carmo, que misturou prata ao bronze e não cobrou nada, pedindo dois lugares na primeira fila na estreia. Na volta, Davi foi seguido por um homem de chapéu cinza, mas escapou por uma padaria, rasgando a calça em um prego. Quim contou que Otávio ofereceu perdoar sua dívida se a peça sumisse naquela noite, sob ameaça de quebrar-lhe as mãos, e ele recusou. Davi levou Quim a Rosália no palco, onde ele confessou tudo na presença de Hermínia, mencionando que o vilão preso no alçapão era o velho Bento, que lhe ensinou a ler. Rosália o perdoou e disse que ele trabalhará até pagar cada poema de Bento. Hermínia se ofereceu para emprestar dinheiro (tem uma apólice da tia em Santos) e revelou que sua irmã é casada com o delegado Prates, que viria à estreia com seis guardas. Na estreia, a roda nova entrou com um som de nota e a máquina funcionou; dois homens de Otávio desceram ao porão com um martelo, mas o delegado Prates os prendeu, e Otávio Leal foi preso por ameaça e sabotagem. A bilheteria pagou toda a dívida do teatro, Rosália rasgou o contrato de penhor e contratou Davi como mestre das máquinas, sem prazo, com sopa no almoço; ele assinou.\n\nFACTS:\nEND | F1 | 8\nEND | F2 | 8\nEND | F3 | 8\nEND | F4 | 6\nEND | F5 | 6\nEND | F6 | 6\nKEEP | F7\nKEEP | F8\nCHANGE | F9 | sineiro da rua do Carmo | O sineiro da rua do Carmo, Mestre Lourenço, fundiu a roda nova com um pouco de prata no bronze e não cobrou nada, pedindo dois lugares na primeira fila da estreia; é surdo de um ouvido, devendo-se falar do seu lado direito. | Quim, Davi, Mestre Lourenço | 8\nEND | F10 | 8\nNEW | threat | Otávio preso | Otávio Leal foi preso pelo delegado Prates na noite da estreia, por ameaça e sabotagem. | all | 8\nNEW | object | contrato rasgado | A bilheteria da estreia pagou a dívida inteira do teatro e Rosália rasgou o contrato de penhor do prédio. | all | 8\nNEW | object | Davi contratado | Rosália contratou Davi como mestre das máquinas do teatro, sem prazo, com almoço de sopa, e ele assinou com o lápis de sobrancelha. | all | 8\nNEW | detail | chave do cofre | Rosália deu a Davi a chave do cofre do escritório, pequena e presa a uma rolha de champanhe, para ele guardar. | Rosália, Davi | 2\nNEW | secret | trapaça de Rosália | Rosália trapaceou no jogo de cartas contra Otávio para ganhar uma semana no prazo, e confessou isso a Davi. | Rosália, Davi | 2\nNEW | person | recusa de Quim | Otávio ofereceu a Quim perdoar sua dívida se a peça sumisse naquela noite, ameaçando quebrar-lhe as mãos, e Quim recusou. | Quim, Davi | 4\nNEW | person | velho Bento | O vilão preso no alçapão era o velho Bento, que ensinou Quim a ler, e Rosália disse que Quim trabalhará até pagar cada poema que Bento improvisou. | Quim, Davi, Rosália, Hermínia | 6\nNEW | person | delegado Prates | O delegado Prates, marido da irmã de Hermínia, veio à estreia com seis guardas e prendeu os homens de Otávio. | all | 8\nNEW | detail | roda nova com nota | A roda nova entrou no lugar com um som fino e claro, quase uma nota, que subiu com a lua por cima da plateia. | all | 8\nNEW | detail | seguidor de chapéu cinza | Um homem de chapéu cinza seguiu Davi na volta da rua do Carmo; Davi escapou por uma padaria, pulou um muro e rasgou a calça em um prego. | Davi | 4\nNEW | detail | tinta nas costas de Quim | Quando Rosália abraçou Quim, a tinta branca com que pintava a lua deixou nas costas da camisa dele o desenho exato de uma mão. | all | 6",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "details",
+   "run": 1,
+   "passage": 1,
+   "kind": "review",
+   "hash": "a37ada1be1345b0e",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "now",
+   "run": 1,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "04fb2883091b2d1c",
+   "text": "SUMMARY:\nDavi entra no teatro pela porta dos fundos e conhece Rosália, a dona da companhia, que o contrata por quarenta réis por dia mais almoço para consertar a máquina do palco, construída por sua avó, que parou no meio do terceiro ato. Davi descobre que um dente da maior roda, com noventa e seis dentes, foi limado de propósito por alguém. Rosália revela que o prédio está empenhado a Otávio Leal, dono do cassino, que quer derrubá-lo para fazer um salão de jogo; se não estrearem no dia vinte e três, ela perde o teatro. Ela pede que Davi não conte a ninguém o que viu, nem aos três com acesso ao porão: Quim, o contrarregra; Hermínia, a atriz principal; e o menino dos cartazes, de oito anos. Davi concorda.\n\nÀ noite, Davi encontra Quim no palco e percebe, quando o lenço de Quim escorrega, uma tatuagem recente de um dado mostrando o cinco, o mesmo símbolo do cassino de Otávio Leal. Quim confessa que deve trezentos réis a Otávio e que limou o dente por ordem dele, achando que ninguém se machucaria. Pediu a Davi que não contasse a Rosália, dizendo que ele mesmo contaria até a estreia. Davi concorda, com a condição de que Quim o ajude a consertar. Trabalham até as quatro da manhã; o dente não tem conserto e precisará ser fundido de novo, e Quim menciona o sineiro da rua do Carmo, que derrete bronze em casa e é surdo de um ouvido. Davi desenha o molde e anota as medidas.\n\nDe manhã, Hermínia aparece na escada do porão, dá ameixas secas a Davi e conta, baixinho, que viu luz no cassino na noite passada e a sombra de Rosália na janela de Otávio, e que Rosália não sabe que ela sabe.\n\nFACTS:\nNEW | object | dente limado da roda | O dente limado da maior roda da máquina do teatro (de noventa e seis dentes) não tem conserto e precisa ser fundido de novo; Davi fez o molde e anotou as medidas. | Davi, Quim | 8\nNEW | threat | prazo do dia vinte e três | Se o teatro não estrear no dia vinte e três, Rosália o perde para Otávio Leal, que quer derrubá-lo para fazer um salão de jogo. | Davi, Rosália | 4\nNEW | secret | sabotagem da máquina | Quim limou o dente da máquina a mando de Otávio Leal, por estar devendo trezentos réis a ele; Rosália não sabe. | Davi, Quim | 8\nNEW | promise | acordo com Quim | Quim prometeu contar a verdade a Rosália até a estreia, e Davi prometeu não contar nada a ela; em troca, Quim ajuda Davi a consertar a máquina. | Davi, Quim | 8\nNEW | secret | visão de Hermínia | Hermínia viu luz no cassino e a sombra de Rosália na janela de Otávio, e Rosália não sabe que ela sabe. | Hermínia | 8\nNEW | secret | pedido de silêncio de Rosália | Rosália pediu que Davi contasse a ninguém o dente limado, nem a Quim, Hermínia e o menino dos cartazes, para ver quem fica nervoso. | Davi, Rosália | 4\nNEW | person | sineiro da rua do Carmo | O sineiro da rua do Carmo derrete bronze em casa e é surdo de um ouvido, devendo-se falar do lado direito. | Quim, Davi | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "now",
+   "run": 1,
+   "passage": 0,
+   "kind": "review",
+   "hash": "405b5ec108181d9e",
+   "text": "NENHUM",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "now",
+   "run": 1,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "d84d86e2c03b868b",
+   "text": "SUMMARY:\nRosália conta a Davi que foi ao cassino jogar contra Otávio e apostou o prazo da dívida, ganhando uma semana: a estreia passou para o dia trinta. Ela admite que trapaceou, técnica aprendida com o primeiro marido. Ao saber que Davi sabe quem limou o dente, decide esperar a confissão. Ela dá a Davi a chave do cofre do escritório para ele guardar.\n\nO sineiro, Mestre Lourenço, entrega a roda nova fundida em bronze com um pouco de prata, sem cobrar, pedindo em troca dois lugares na primeira fila. Na volta, Davi é seguido por um homem de chapéu cinza, mas escapa e leva a peça ao teatro. Quim, apavorado, revela que Otávio sabe do conserto e ofereceu perdoar sua dívida se a peça sumir naquela noite, sob ameaça de quebrar suas mãos; Quim recusou.\n\nDavi leva Quim a Rosália, e Quim confessa tudo diante dela e de Hermínia, inclusive que o vilão do alçapão era o velho Bento, que lhe ensinou a ler. Rosália o perdoa e diz que ele trabalhará até pagar cada poema de Bento. Hermínia se oferece para emprestar o dinheiro com uma apólice da tia em Santos e revela que sua irmã é casada com o delegado Prates, que viria à estreia com seis guardas.\n\nNa estreia, o dente novo funciona e a peça é aplaudida. Dois homens de Otávio tentam descer para sabotar a máquina, mas o delegado Prates e os guardas os detêm, e Otávio é preso por ameaça e sabotagem. A bilheteria paga a dívida do teatro; Rosália rasga o contrato de penhor e contrata Davi como mestre das máquinas, sem prazo, mantendo a sopa no almoço. Davi assina.\n\nFACTS:\nEND | F1 | 8\nEND | F2 | 8\nEND | F3 | 6\nEND | F4 | 6\nCHANGE | F5 | visão de Hermínia | Hermínia revelou que sabia da visão de Rosália no cassino, e Rosália passou a saber que ela sabia. | Davi, Rosália, Hermínia, Quim | 6\nEND | F6 | 6\nKEEP | F7\nNEW | object | chave do cofre | Davi guarda a chave do cofre do escritório do teatro, dada por Rosália. | Davi, Rosália | 2\nNEW | secret | trapaça de Rosália | Rosália ganhou uma semana a Otávio trapaceando no jogo, truque aprendido com o primeiro marido. | Davi, Rosália | 2\nNEW | promise | lugares para Mestre Lourenço | Davi deve a Mestre Lourenço dois lugares na primeira fila, um para ele e outro para o ouvido ruim, como pagamento pela fundição do dente. | Davi, Mestre Lourenço | 4\nNEW | person | prisão de Otávio | Otávio Leal foi preso na noite da estreia por ameaça e sabotagem pelo delegado Prates. | all | 8\nNEW | person | delegado Prates | O delegado Prates, cunhado de Hermínia, veio à estreia com seis guardas e prendeu Otávio Leal. | all | 6\nNEW | bond | perdão de Rosália a Quim | Após a confissão, Rosália perdoou Quim e disse que ele trabalhará até pagar cada poema que o velho Bento improvisou. | Rosália, Quim, Davi, Hermínia | 6\nNEW | promise | empréstimo de Hermínia | Hermínia se ofereceu para emprestar a Rosália o dinheiro da dívida com uma apólice da sua tia em Santos. | Hermínia, Rosália, Davi, Quim | 6\nNEW | bond | contrato de Davi | Rosália contratou Davi como mestre das máquinas do teatro, sem prazo, mantendo o almoço de sopa. | Davi, Rosália | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "now",
+   "run": 1,
+   "passage": 1,
+   "kind": "review",
+   "hash": "9e4f758413ed6c87",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "now",
+   "run": 1,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "d1278e4c5e3c5c45",
+   "text": "SUMMARY:\nWren visited her uncle Aldous at the wild orchard. Aldous told her he had written seventeen letters to her, of which she received only one. He showed her the deed of her great-grandmother: the land cannot be sold while one of her blood still picks fruit there, and since Aldous married in, only Wren counts. The Harrow Company is buying the valley for a railway, planting white survey pegs that Aldous pulls out at night. Aldous said the company believes the deed was lost in the chapel fire, and that if they learn of it the deed will be \"lost in another one\"; he and Wren agreed to tell nobody, \"not the vicar, not the dog.\"\n\nWren then went to the village post office, where Petra, who now runs it, admitted that all mail to and from the orchard is first diverted to the office at Millbridge and most never returns; a company man with a paper and stamp told her it was the law. Petra secretly kept some letters and gave Wren a flour sack containing sixteen of Aldous's letters, tied with butcher's string, insisting Wren claim she found them in a ditch, since if Silas Crane found out she gave them away she would lose the post office and her mother the roof over it. Petra said Silas Crane gave the order: he came at Easter with eleven surveyors and a map, buys up the villagers' debts without collecting them, lodges above the bakery, and carries a stick with a silver heron on it. The one person he fears is Mother Quill, out on the marsh; he came back from trying to buy her cottage without his hat, and the boy sent to fetch it came back without it too. Petra drew Wren a path to Mother Quill along the line of dead alders, keeping them on the right, not by the flooding causeway, and advised Wren to bring salt, not money, and to walk around, not over, the broom at Mother Quill's door. As Wren left, a man on a bench across the street lowered his newspaper; a silver heron was under his hand, suggesting Silas Crane was watching her.\n\nFACTS:\nNEW | object | great-grandmother's deed | Aldous showed Wren the great-grandmother's deed, which says the land cannot be sold while one of her blood still picks fruit there, and Aldous and Wren agreed to keep it secret from everyone. | Wren, Aldous | 4\nNEW | object | sack of hidden letters | Petra gave Wren a flour sack with sixteen of Aldous's hidden letters, tied with butcher's string, on the cover story that Wren found them in a ditch. | Wren, Petra | 6\nNEW | secret | Petra gave Wren the letters | Petra gave Wren the hidden letters at the post office, and if Silas Crane learns of it Petra loses the post office and her mother the roof over it. | Wren, Petra | 6\nNEW | person | Silas Crane watching | Silas Crane, who carries a stick with a silver heron on it and lodges above the bakery, appeared to be watching Wren as she left the post office, disguised as a man reading a newspaper. | Wren (possibly), Silas | 8\nNEW | threat | Harrow Company buying the valley | The Harrow Company is buying the valley for the railway, diverting the orchard's mail to Millbridge, and does not know the deed exists. | Wren, Aldous, Petra | 6\nNEW | person | Mother Quill on the marsh | Mother Quill lives out on the marsh and is the one person Silas Crane is afraid of; he left without his hat after trying to buy her cottage. | Wren, Petra | 8\nNEW | object | Petra's path to Mother Quill | Petra gave Wren, drawn on the back of a customs form and kept in her boot, a path to Mother Quill along the dead alders kept on the right hand, with the advice to bring salt and not to step over the broom at the door. | Wren | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "now",
+   "run": 1,
+   "passage": 0,
+   "kind": "review",
+   "hash": "c8f610a8414139d0",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "now",
+   "run": 1,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "8c401d2759b5fab7",
+   "text": "SUMMARY:\nWren followed Petra's path to Mother Quill's cottage on the marsh, bringing salt. Mother Quill, who had witnessed the deed's signing as a girl of twelve and pressed her thumb into the wax, told Wren a second sheet of the deed was kept in the clerk's cellar at the assize in Corrow. She agreed to testify only if Wren brought her a cutting from the Widow, grafted onto the thorn behind her cottage, fulfilling a promise Tamsin made sixty-one years ago. She also gave Wren Tamsin's signet ring with a ship on it from a clay jar, warning it \"bites\" and not to wear it, and revealed that Silas Crane's real name is Silas Peck, born across the marsh, son of a hanged mill-burner, who wanted her cottage because his cradle is still in her loft. She told Wren to keep this until needed.\n\nAldous cut the Widow cutting himself, and Mother Quill grafted it, declaring the debt paid. Wren rode to Corrow with the deed and ring. Clerk Fenn found the second sheet, whole, with the same thumb mark, and entered it, keeping it under his own lock and giving Wren a certified copy with a red ribbon. A hearing was set for Thursday.\n\nAt the hearing, Petra publicly told the truth about the diverted mail and produced the flour sack of letters openly. Silas Crane argued an hour, but the judge read the certified copy and examined the ring. Mother Quill arrived, pushed by the blacksmith, greeted Silas and returned his hat; he understood Wren knew his true name and would stay silent so long as he did. The Harrow Company withdrew. By evening the white pegs were burned in Aldous's stove, Petra will keep the post office thanks to the judge's letter to the postmaster general, and Wren stays at the orchard with three hundred trees to prune.\n\nFACTS:\nEND | F1 | 8\nCHANGE | F2 | sack of hidden letters | The flour sack with sixteen of Aldous's letters was brought openly to the hearing by Petra, who told the judge the truth about the diverted mail and the order. | all | 8\nEND | F3 | 8\nEND | F4 | 8\nEND | F5 | 8\nCHANGE | F6 | Mother Quill on the marsh | Mother Quill left the marsh for the first time since the old king's funeral to testify at the hearing, returning Silas's hat to him, and the land dispute is over. | all | 8\nEND | F7 | 8\nNEW | object | signet ring | Wren has Tamsin's signet ring with a ship on it, taken from Mother Quill's clay jar and shown to the judge, who was told not to wear it because \"it bites\". | Wren, Mother Quill, Fenn, the court | 2\nNEW | secret | Silas Crane is Silas Peck | Silas Crane's real name is Silas Peck, born across the marsh, son of a hanged mill-burner, who sought Mother Quill's cottage because his cradle is in her loft. | Wren, Mother Quill, Silas Crane | 2\nNEW | object | second sheet of the deed | Clerk Fenn found the second sheet of the deed at the Corrow assize cellar, entered it, and keeps it under his own lock; Wren holds a certified copy with a red ribbon. | Wren, Fenn, the court | 6\nNEW | object | Widow cutting grafted | Aldous cut a cutting from the Widow and Mother Quill grafted it onto the thorn behind her cottage, fulfilling Tamsin's sixty-one-year-old promise. | Wren, Aldous, Mother Quill | 5\nNEW | person | Clerk Fenn | Fenn is the young clerk at the Corrow assize who found the second sheet of the deed and entered it into record. | Wren, Fenn | 6\nNEW | promise | Wren silent about Silas Peck | Wren and Silas Crane understood at the hearing that she will keep his true name secret as long as he causes no trouble. | Wren, Silas Crane | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "now",
+   "run": 1,
+   "passage": 1,
+   "kind": "review",
+   "hash": "91a3755ff0b2b559",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "details",
+   "run": 1,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "c6e87d13b55393a8",
+   "text": "SUMMARY:\nWren visited her uncle Aldous at his wild orchard, where he told her he had written seventeen letters of which she received only one, and that the Harrow Company is buying the valley for a railway, marking a line with white pegs that he pulls out at night. He showed her the great-grandmother's deed, found in a biscuit tin in a drawer: the land cannot be sold while one of her blood still picks fruit there, so Aldous, who married in, cannot stop the sale but Wren can. The company does not know the deed exists, believing it lost in the chapel fire; Aldous warned that if they learn of it, it will be \"lost\" again, and agreed to keep it between the two of them only. Wren then went to the post office, where Petra, who runs it, turned the sign to CLOSED and gave her a flour sack of sixteen hidden letters in Aldous's hand. Petra explained that a company man's order routes all mail to and from the orchard through Millbridge, where most of it disappears, and that Silas Crane gave the order. She described Silas: he came at Easter with eleven surveyors, buys up the villagers' debts without collecting, lodges above the bakery, carries a stick with a silver heron, and is afraid only of Mother Quill on the marsh, whom he failed to deal with twice. Petra drew Wren a path to Mother Quill's cottage along dead alders, advised bringing salt rather than money, and warned her not to step over the broom at the door; Wren agreed to say the letters were found in a ditch. As Wren left, a man across the street lowered a newspaper, revealing a silver heron under his hand.\n\nFACTS:\nNEW | object | great-grandmother's deed | Aldous showed Wren her great-grandmother's deed, which says the land cannot be sold while one of her blood still picks fruit there; Aldous and Wren keep it secret and plan to tell nobody else. | Wren, Aldous | 4\nNEW | threat | Harrow Company railway | The Harrow Company is buying the valley for a railway, marking the line with white pegs that Aldous pulls out at night, and it does not know the deed exists. | all | 2\nNEW | object | sack of hidden letters | Petra gave Wren a flour sack containing sixteen of Aldous's letters, which Petra had hidden from the company's mail routing. | Wren, Petra | 6\nNEW | person | Silas Crane | Silas Crane is the company man who ordered all mail to and from the orchard routed through Millbridge; he came at Easter with eleven surveyors, buys villagers' debts without collecting, lodges above the bakery, and carries a stick with a silver heron on it. | Wren, Petra | 6\nNEW | person | Mother Quill | Mother Quill lives out on the marsh and is the one person Silas Crane is afraid of; he failed to buy her cottage and lost his hat trying, and a boy sent to fetch it lost it too. | Wren, Petra | 8\nNEW | promise | cover story of the ditch | Wren agreed with Petra to claim the letters were found in a ditch, so that Petra will not lose her post office and her mother's roof. | Wren, Petra | 6\nNEW | detail | path to Mother Quill | Petra drew Wren a path to Mother Quill's cottage on the back of a customs form, along the line of dead alders kept on the right hand, not by the flooding causeway, and Wren keeps it in her boot. | Wren | 8\nNEW | detail | salt and the broom | Petra advised Wren to bring Mother Quill salt instead of money, because she uses it to wedge her table, and warned Wren to walk around, not over, the broom at the cottage door. | Wren | 8\nNEW | detail | mail routing to Millbridge | Everything to and from the orchard goes to the company office at Millbridge first, and most of it never comes back. | Wren, Petra | 6\nNEW | detail | Petra and Wren's feud | Petra runs the post office, reminds Wren of a pair of shoes Wren owes her, and recalls that Wren pushed her in the duck pond at age nine, though Wren remembers being pushed first. | Wren, Petra | 6",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "details",
+   "run": 1,
+   "passage": 0,
+   "kind": "review",
+   "hash": "dcd7f6ac342ec661",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "details",
+   "run": 1,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "243ccce81e82e1f6",
+   "text": "SUMMARY:\nWren followed Petra's path along the dead alders to Mother Quill's cottage at dusk, bringing salt, climbed in by the window and tore her stocking. Mother Quill revealed she had witnessed the deed's signing at age twelve, pressing her thumb into the wax, and that a second sheet of the deed had gone to the assize cellar at Corrow, safe from the chapel fire. As her price for testifying she demanded a cutting from the Widow, taken before the new moon and grafted onto her thorn, a promise Tamsin had made her sixty-one years before. She gave Wren Tamsin's signet ring with a ship on it, saying it bites and not to wear it, and secretly told Wren that Silas Crane's real name is Silas Peck, whose father was hanged for burning a mill, and that he wanted her cottage because his cradle is in its loft.\n\nAldous cut the Widow's branch himself, Mother Quill grafted it and declared the debt paid. Wren rode to Corrow on the miller's mare Duchess with the deed and ring, where clerk Fenn found the second sheet under the tax rolls for geese after three hours and forty-odd boxes, stamped and entered it, kept it under his own lock, and gave Wren a certified copy with a red ribbon, setting the hearing for Thursday.\n\nAt the hearing Petra openly told the court how the letters were routed and hidden, sitting with the flour sack in full view. Silas argued for an hour, but after Mother Quill arrived, pushed in a wheelbarrow by the blacksmith, and greeted him while returning his lost hat, he understood Wren knew his real name and would keep silent only as long as he did, and the company withdrew. By evening the white pegs were burned in Aldous's stove, the judge wrote to the postmaster general so Petra keeps her post office, and Wren returned home to prune three hundred trees and pick the fruit.\n\nFACTS:\nCHANGE | F1 | great-grandmother's deed | The deed's second sheet was found at the Corrow assize, entered and stamped by clerk Fenn, who keeps it under his own lock; Wren holds a certified copy with a red ribbon, and nobody can now sell the land while one of her blood picks fruit there. | Wren, Aldous, Mother Quill, Fenn, the court | 1\nEND | F2 | Harrow Company railway | message 1\nCHANGE | F3 | sack of hidden letters | Petra revealed the sixteen hidden letters in court, sitting with the flour sack in full view, and keeps her post office because the judge wrote to the postmaster general. | all | 1\nKEEP | F4 | Silas Crane\nKEEP | F5 | Mother Quill\nEND | F6 | cover story of the ditch | message 1\nKEEP | F7 | path to Mother Quill\nKEEP | F8 | salt and the broom\nKEEP | F9 | mail routing to Millbridge\nKEEP | F10 | Petra and Wren's feud\nNEW | secret | Silas Peck's real name | Silas Crane was born Silas Peck, whose father was hanged for burning a mill, and he sought Mother Quill's cottage because his cradle is in its loft; he learned in court that Wren knows and will keep silent as long as he does. | Wren, Mother Quill, Silas Crane | 1\nNEW | object | signet ring with a ship | Mother Quill gave Wren Tamsin's signet ring with a ship on it, too big for any finger, warning that it bites and must not be worn; Wren showed it to Fenn and the judge in Corrow. | Wren, Mother Quill, Fenn, the court | 1\nNEW | detail | thumb in the wax | Mother Quill stood witness at twelve when the deed was signed and pressed her thumb into the wax; the same brown thumb mark appears on the second sheet found at Corrow. | all | 1\nNEW | detail | Widow cutting grafted | Aldous cut a branch from the crooked Widow tree by the well and Mother Quill grafted it onto her thorn before the new moon, paying off Tamsin's sixty-one-year-old promise. | Wren, Aldous, Mother Quill | 1\nNEW | detail | hat returned in court | Mother Quill came to the hearing in a wheelbarrow pushed by the blacksmith and returned to Silas Crane the grey hat with a silk band that Silas lost at her cottage. | all | 1\nNEW | detail | white pegs burned | After the company withdrew, the white pegs were heaped behind the press house and Aldous burned them in his stove. | all | 1",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "details",
+   "run": 1,
+   "passage": 1,
+   "kind": "review",
+   "hash": "d0083f69c5682a71",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "details",
+   "run": 1,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "0d415bb30755c0ad",
+   "text": "SUMMARY:\nJonah arrives nineteen days late at Tethys Deep, where Dr. Okafor tells him only four people remain since drilling \"paused\" in spring: herself, Maren, Teo, and Lindqvist, plus the cat Mr. Pym. The pumps are failing: one and two are dead, stripped by Maren to keep number three alive on a yoga-mat gasket. Jonah finds metal swarf in the intake, and Okafor reveals the drill is locked, Lindqvist has the only key, and every night at 2:10 the pump room lights dim for forty minutes — a fact she wants kept from Lindqvist. Teo shows Jonah a recurring nightly coded number transmission (tonnage and price, rising) which he recognizes as a smuggler's arithmetic; he has told no one before. At night Jonah hears the ice singing in B flat with Maren's violin, then finds Lindqvist secretly drilling. Lindqvist admits the flasks (fourteen) hold rare helium, sold in advance to pay for his seven-year-old daughter Elin's hospital care in Bergen, and offers Jonah the key on its chain, pointing to a hair-thin crack as long as a man in the wall.\n\nFACTS:\nNEW | person | Okafor, doctor of medicine | Dr. Okafor has run everything at Tethys Deep since March and has a scar through her left eyebrow. | all | 2\nNEW | person | Maren, life support | Maren, about twenty, keeps pump three running after dismantling pumps one and two, using a gasket cut from a yoga mat; a chalk tally behind the panel counts fifty-eight restarts. | all | 4\nNEW | person | Teo, radio operator | Teo, a former customs officer of twenty-two years, keeps a radio that receives but cannot send since the mast fell in the storm on 9 June. | all | 6\nNEW | person | Lindqvist, drill keeper | Lindqvist, a big fair man, wears the only drill key round his neck and bolts his door at night. | all | 4\nNEW | secret | Lindqvist's secret drilling | Lindqvist secretly runs the drill at night around 2:10 for forty minutes while the pump room lights dim. | Jonah, Okafor, Maren, Lindqvist | 8\nNEW | secret | smuggler's code | Teo identified a recurring nightly number transmission as a buyer's code of rising tonnage and price for smuggled goods, and has told only Jonah. | Teo, Jonah | 6\nNEW | secret | Lindqvist's daughter Elin | Lindqvist drills to sell rare helium in advance to pay for his seven-year-old daughter Elin's hospital care in Bergen. | Lindqvist, Jonah | 8\nNEW | object | helium flasks | Fourteen small steel flasks with yellow bands, holding rare helium, stand on a trolley in the drill hall. | Lindqvist, Jonah | 8\nNEW | object | drill key offered | Lindqvist held out the drill key on its chain to Jonah. | Lindqvist, Jonah | 8\nNEW | threat | crack in drill hall wall | There is a crack in the drill hall wall thin as a hair and as long as a man. | Lindqvist, Jonah | 8\nNEW | detail | swarf in the pumps | Jonah found fine black glittering metal swarf, not silt, in the pump intake, evidence drilling continued after spring. | Jonah, Okafor, Maren | 4\nNEW | detail | ice sings in B flat | The ice above Tethys Deep sings one long note in B flat at night, and Maren plays along on violin. | all | 8\nNEW | detail | station population | Thirty-one people were at the station in spring; four remain plus the cat Mr. Pym, an enormous orange cat in the radio room. | all | 6",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "details",
+   "run": 1,
+   "passage": 0,
+   "kind": "review",
+   "hash": "5c4c66442f41dd58",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "details",
+   "run": 1,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "c1e21debbc35c629",
+   "text": "SUMMARY:\nJonah works out from Lindqvist's nail-varnish marks that the crack has grown for eight days and that the ice will fail in five or six days if drilling continues. Lindqvist gives Jonah the drill key for good, says he is finished with it, and asks only to confess to the others himself at breakfast. He reveals a buyer's boat will come on Sunday to the old unmarked moon pool on the south side, with room for six. At breakfast he tells everyone everything: the flasks, the buyer, the night drilling, the crack. Teo reveals he has known for a month and shows proof in his notebooks that the buyers cheat Lindqvist, selling at nine times the quoted price. Okafor decides they all leave Sunday on the buyer's boat and make him pay. Jonah and Maren brace the crack with bed frames, a goalpost and a sawn-up mess table. On Friday pump three's gasket fails; for eleven minutes there is no air until Maren sacrifices her grandfather's violin case lining, cut with Okafor's scalpel, as a new gasket. She cuts her left palm deeply; Okafor sews nine stitches and says she cannot play for months, perhaps never the same way. That night the ice sings by itself. On Sunday the group waits at the moon pool; two men arrive, the older in a fur collar objecting to six passengers. Teo blackmails him with his notebooks (a copy said to be in the station safe) and demands five passengers, a cat, and full payment of Elin's hospital care in Bergen until she is well. The man agrees. Eleven minutes after departure, Tethys Deep's lights go out as the station is lost. Jonah returns the drill key to Lindqvist, who drops it into the bilge.\n\nFACTS:\nKEEP | F1\nKEEP | F2\nKEEP | F3\nCHANGE | F4 | Lindqvist, drill keeper | Lindqvist no longer has the drill key; he gave it to Jonah and later dropped it into the boat's bilge, and no longer bolts his door at night. | all | 8\nEND | F5 | 3\nEND | F6 | 4\nCHANGE | F7 | Lindqvist's daughter Elin | The buyer has agreed to pay for Elin's hospital care in Bergen until the child is well, as part of Teo's blackmail deal. | all | 8\nKEEP | F8\nEND | F9 | 8\nCHANGE | F10 | crack in drill hall wall | The drill hall wall crack was braced by Jonah and Maren, but Tethys Deep imploded after they left, its lights going out eleven minutes after departure. | all | 8\nKEEP | F11\nKEEP | F12\nKEEP | F13\nNEW | secret | Teo's notebook blackmail | Teo forced the buyer to take six people and a cat and pay Elin's hospital costs by threatening that a copy of his price notebooks lies in the station's safe for the company to find. | all | 8\nNEW | detail | cheating buyer | Teo proved in his notebooks that the buyers quoted Lindqvist one price but sold the helium for nine times as much. | all | 4\nNEW | detail | Maren's hand injury | Maren cut her left palm deeply while making the violin-case gasket; Okafor sewed nine stitches and says she cannot play violin for months, perhaps never the same way. | all | 6\nNEW | detail | violin case gasket | The last pump's gasket failed on Friday, leaving eleven minutes without air, until Maren used the leather lining of her grandfather's violin case, cut with Okafor's scalpel, as a replacement. | all | 6\nNEW | detail | boat arrival place | The buyer's boat was to arrive Sunday at the old moon pool on the south side of Tethys Deep, a pool on no plan, and did come. | all | 8\nNEW | detail | Elin likes owls | Lindqvist said his daughter Elin likes owls. | all | 4",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "details",
+   "run": 1,
+   "passage": 1,
+   "kind": "review",
+   "hash": "bfebe7b8080805d7",
+   "text": "CHANGE | F5 | Lindqvist drills to sell rare helium in advance to pay for his seven-year-old daughter Elin's hospital care in Bergen. | all | \"At breakfast he tells everyone everything: the flasks, the buyer\"\nCHANGE | F6 | Fourteen small steel flasks with yellow bands, holding rare helium, stand on a trolley in the drill hall. | all | \"At breakfast he tells everyone everything: the flasks, the buyer\"\nCHANGE | F12 | Teo forced the buyer to take six people and a cat and pay Elin's hospital costs by threatening that a copy of his price notebooks lies in the station's safe for the company to find. | all | \"Teo blackmails him with his notebooks\"\nEND | F4 | F7\nEND | F16 | F7\nEND | F11 | F7\nEND | F15 | F7\nEND | F14 | F7\nEND | F13 | F7",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "now",
+   "run": 1,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "4ac66ecd06e9cddc",
+   "text": "SUMMARY:\nJonah arrives nineteen days late at Tethys Deep station, where Dr. Okafor, doctor and person in charge since March, tells him only four people remain of the thirty-one who wintered there; the rest left when the company \"paused\" drilling. Okafor warns that the pumps are bad, the radio worse, and that the ice sings in B flat, with Maren playing along on violin.\n\nIn the pump room Jonah meets Maren, about twenty, who keeps pump three alive with a gasket cut from a yoga mat after taking apart pumps one and two. Under the panel is a chalk tally of fifty-eight restarts. Jonah finds metal swarf in the filters, though drilling supposedly stopped in spring. Okafor says the drill is locked and Lindqvist has the only key, and that every night at ten past two the lights dim for forty minutes — something she and Maren have noticed but not told Lindqvist, and want kept secret.\n\nIn the radio room Jonah meets Teo, ex-customs officer of twenty-two years, who has written down a recurring coded number column at the same nightly hour. He recognizes it as a buyer's code for tonnage and price, rising; someone is being told how much to expect. He has told nobody until Jonah, because with only four people it could be anyone.\n\nAt night Jonah waits in the pump room, hears the singing, and at ten past two finds Lindqvist secretly running the drill, with fourteen small steel flasks with yellow bands nearby. Lindqvist, unsurprised, explains his seven-year-old daughter Elin is in an expensive hospital in Bergen and the flasks contain rare helium paid for in advance. He offers Jonah the key on its chain and asks him to look at a hair-thin crack in the wall, as long as a man.\n\nFACTS:\nNEW | person | Station crew of Tethys Deep | Tethys Deep has four people left: Okafor, Maren, Teo, Lindqvist, plus an orange cat named Mr. Pym. | all | 8\nNEW | object | Pumps one and two dead | Pumps one and two are dead, taken apart by Maren, and pump three runs on a gasket cut from a yoga mat with a chalk tally of fifty-eight restarts. | all | 8\nNEW | secret | Dimming lights noticed | Okafor and Maren noticed the pump room lights dim at ten past two for forty minutes each night and have not told Lindqvist; Jonah learned it from Okafor. | Okafor, Maren, Jonah | 8\nNEW | object | Drill key | Lindqvist wears the only key to the locked drill on a chain round his neck and offered it to Jonah. | Lindqvist, Jonah | 8\nNEW | secret | Lindqvist night drilling | Lindqvist secretly runs the drill every night at ten past two, producing metal swarf that clogs the pump filters. | Lindqvist, Jonah | 8\nNEW | secret | Helium flasks smuggled | Lindqvist fills fourteen small yellow-banded steel flasks with rare helium, paid for in advance, to fund his daughter Elin's hospital care in Bergen. | Lindqvist, Jonah | 8\nNEW | secret | Teo's buyer code | Teo decoded a nightly recurring number column on the radio as a buyer's code for rising tonnage and price and told only Jonah. | Teo, Jonah | 8\nNEW | object | Crack in drill hall wall | Jonah saw a hair-thin crack in the drill hall wall as long as a man, which Lindqvist pointed out to him. | Lindqvist, Jonah | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "now",
+   "run": 1,
+   "passage": 0,
+   "kind": "review",
+   "hash": "4cc1605d53ad9ea6",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "now",
+   "run": 1,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "e777d50b24b21b2d",
+   "text": "SUMMARY:\nLindqvist says the crack appeared eight days earlier and grew; Jonah calculates the ice will fail in about five days. Lindqvist gives Jonah the drill key for good and asks to tell the others himself. They cover the drill and Lindqvist reveals the buyer's boat will come Sunday to an unlisted moon pool on the south side, with room for six.\n\nAt breakfast Lindqvist tells everyone everything: the flasks, the buyer, the night drilling, the crack. Teo reveals he has a month of notes proving the buyer cheats Lindqvist, paying one ninth of the real price. Okafor decides they will all leave Sunday on the buyer's boat and make him pay; Teo will bring his notebooks, Jonah must keep the station alive until then.\n\nJonah and Maren brace the crack with bed frames, a goalpost and the sawn mess table. On Friday the pump gasket fails; Maren sacrifices her grandfather's violin case lining as a new gasket, saving the pump, but cuts her left palm deeply — Okafor sews nine stitches and Maren may not play violin the same way for months, possibly ever.\n\nOn Sunday the five (with the cat) meet the boat at the moon pool. Teo confronts the buyer in the fur collar with his notes and a copy in the station's safe, demanding passage for five and a cat, hospital costs in Bergen paid until Elin is well. The man agrees and takes them aboard. Eleven minutes out, Tethys Deep's lights go out as the station is destroyed. Jonah returns the drill key to Lindqvist, who drops it into the bilge.\n\nFACTS:\nEND | F1 | message 8\nEND | F2 | message 8\nEND | F3 | message 4\nEND | F4 | message 8\nEND | F5 | message 4\nEND | F6 | message 8\nCHANGE | F7 | Teo's buyer code | Teo decoded a nightly recurring number column on the radio as a buyer's code, has a month of notes proving the buyer pays one ninth of the real price, and showed the notes to Lindqvist, Okafor and Maren; a copy lies in the station's safe. | Teo, Jonah, Lindqvist, Okafor, Maren | message 8\nEND | F8 | message 8\nNEW | bond | Lindqvist's confession forgiven | After Lindqvist confessed everything at breakfast, Okafor, Maren and Teo accepted him and chose to escape together on the buyer's boat. | all | message 4\nNEW | promise | Buyer's deal with Teo | The buyer agreed to carry five passengers and a cat and to pay for Elin's hospital in Bergen until the child is well, in exchange for Teo's notes staying hidden. | Teo, Jonah, Lindqvist, Okafor, Maren, buyer | message 8\nNEW | person | Maren's injured hand | Maren cut her left palm deeply fitting a violin-case gasket into the pump; Okafor sewed nine stitches and she may not play violin the same way for months, perhaps ever. | all | message 6\nNEW | person | Destruction of Tethys Deep | Tethys Deep station's lights went out eleven minutes after they left on the buyer's boat, the station destroyed. | all | message 8\nNEW | object | Drill key in the bilge | Lindqvist dropped the drill key into the bilge of the buyer's boat after Jonah gave it back to him. | all | message 8",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "now",
+   "run": 1,
+   "passage": 1,
+   "kind": "review",
+   "hash": "7c0397e55bd60591",
+   "text": "CHANGE | F1 | Teo decoded a nightly recurring number column on the radio as a buyer's code, has a month of notes proving the buyer pays one ninth of the real price, and showed the notes to Lindqvist, Okafor and Maren; a copy lies in the station's safe. | Teo, Jonah, Lindqvist, Okafor, Maren | \"Teo reveals he has a month of notes proving the buyer cheats Lindqvist\" at breakfast before all",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "details",
+   "run": 2,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "8e4f4a1d834795fb",
+   "text": "SUMMARY:\nLia sobe com o velho Baltazar os duzentos e doze degraus do farol. Ele mostra sete entalhes no corrimão, um por cada navio perdido nas pedras, e abre com uma chave de bronze a porta da lente apagada. No livro de registros, Baltazar conta que acordou às vinte para as três, subiu e achou o pavio seco e cortado com tesoura; guarda o toco numa caixinha de rapé. Naquela noite a Santa Rita, com a carga do trigo de inverno, bateu na Pedra do Bispo: ninguém morreu, mas o trigo se perdeu. Baltazar diz que só três pessoas podiam subir: ele, sua filha Inês e o rapaz do óleo, que vem às terças.\n\nNa cozinha, Inês confessa a Lia, a portas fechadas, que ela mesma cortou o pavio, porque seu irmão Tomé, fugido das galés, chegava num barquinho verde com vela remendada e não podia ser visto. Ela jura que não sabia do navio do trigo, mostra um brinco de coral que Tomé lhe mandou (o par era da mãe; o outro foi enterrado com ela) e revela que ele está com febre na gruta debaixo da capela velha, acessível só na maré baixa. Lia promete não contar a ninguém.\n\nChega o capitão Moura da guarda do cais, que falta o dedo mínimo na mão direita, e deixa uma carta com lacre verde: o conselho dá até domingo para Baltazar dizer quem apagou o farol, ou a torre passa para a guarda. Há também recompensa de oitenta moedas por notícia do fugitivo das galés. Moura diz que voltará todas as manhãs.\n\nFACTS:\nNEW | object | pavio cortado guardado | Baltazar guarda dentro de uma caixinha de rapé o toco do pavio do farol, cortado com tesoura. | Baltazar, Lia | 4\nNEW | object | brinco de coral de Inês | Inês guarda um brinco de coral, mandado pelo irmão Tomé como prova de identidade; era da mãe e o outro foi enterrado com ela. | Inês, Lia | 6\nNEW | secret | Inês apagou o farol | Inês confessou a Lia que cortou o pavio do farol para Tomé fugido das galés chegar sem ser visto, e que não sabia do navio do trigo. | Inês, Lia | 6\nNEW | secret | Tomé escondido na gruta | Tomé, irmão de Inês, fugido das galés, está com febre na gruta debaixo da capela velha, onde só se entra na maré baixa. | Inês, Lia | 6\nNEW | promise | promessa de Lia a Inês | Lia prometeu a Inês não contar a ninguém o segredo do pavio cortado e do esconderijo de Tomé. | Lia, Inês | 6\nNEW | threat | prazo do conselho até domingo | O conselho deu a Baltazar até o domingo para dizer quem apagou o farol, ou a torre passa para a guarda e ele é expulso. | Baltazar, Lia, Inês, Moura | 8\nNEW | threat | recompensa pelo fugitivo | O capitão Moura ofereceu recompensa de oitenta moedas por quem souber do fugitivo das galés e disse que voltará todas as manhãs ao farol. | Moura, Baltazar, Lia, Inês | 8\nNEW | object | carta com lacre verde | Uma carta do conselho, fechada com lacre verde, ficou em cima da mesa do farol por abertura de Baltazar. | Baltazar, Lia, Inês | 8\nNEW | person | capitão Moura | O capitão Moura, da guarda do cais, falta o dedo mínimo na mão direita e está investigando o apagão do farol e o fugitivo. | all | 8\nNEW | detail | naufrágio da Santa Rita | A Santa Rita, com a carga do trigo de inverno, bateu na Pedra do Bispo na noite do apagão; ninguém morreu, mas o trigo se perdeu. | all | 4\nNEW | detail | chave de bronze do farol | Baltazar usa uma chave de bronze, comprida como um dedo, num cordão do pescoço, e gira duas vezes na porta de carvalho da lente. | Baltazar, Lia | 2\nNEW | detail | sete entalhes no corrimão | Há sete entalhes no corrimão da escada do farol, um por cada navio perdido nas pedras desde que a torre existe, e a escada tem duzentos e doze degraus. | Baltazar, Lia | 2\nNEW | detail | suspeitos do faroleiro | Segundo Baltazar, só três pessoas podiam subir ao farol: ele, sua filha Inês e o rapaz do óleo, que vem às terças. | Baltazar, Lia | 4",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "details",
+   "run": 2,
+   "passage": 0,
+   "kind": "review",
+   "hash": "6aee89b7ce1a5670",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "details",
+   "run": 2,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "693d1d13b859286f",
+   "text": "SUMMARY:\nLia foi na maré baixa até a gruta e levou comida e chá de salgueiro a Tomé, que tem o tornozelo marcado pelo ferro das galés. Tomé disse que não roubou o cofre da alfândega: viu o ladrão, uma mão sem o dedo mínimo segurando a vela, e o juiz mandou anotar que ele estava bêbado. Ele teme que Moura o mate se o achar. Combinaram um sinal de perigo: Inês pendurará um lençol listrado na janela do norte. Lia contou tudo a Baltazar, que soube que o filho está vivo e se emocionou com Inês. Baltazar prometeu pagar o trigo vendendo o relógio do avô e a terra do moinho, e deu a Lia a chave de bronze do farol, dizendo que ninguém suspeitará dela. Para prova contra Moura, Baltazar revelou que o escrivão Gaspar, que lhe deve um favor, lhe disse que o verdadeiro livro de saídas da alfândega ficou escondido no órgão da igreja nova, atrás do tubo mais grosso. No sábado, durante o ensaio do coro, com Inês distraindo o sacristão apaixonado por ela, Lia achou o livro e viu a assinatura inteira de quem retirou o cofre, com floreio no M. Ela entregou o livro à conselheira Amélia Prado, que o trancou na escrivaninha, disse que Moura será preso no mesmo dia, que Tomé deve ficar escondido mais dois dias até o juiz assinar, que o prazo do conselho está suspenso e que a torre fica com Baltazar. No fim, a luz do farol voltou a acender e girar sobre o mar.\n\nFACTS:\nKEEP | F1\nKEEP | F2\nCHANGE | F3 | Inês apagou o farol | Inês cortou o pavio do farol para Tomé fugido das galés chegar sem ser visto, e Lia contou tudo também a Baltazar, que ficou sabendo. | Inês, Lia, Baltazar | 8\nCHANGE | F4 | Tomé escondido na gruta | Tomé, irmão de Inês, fugido das galés, está com febre na gruta debaixo da capela velha, onde só se entra na maré baixa; Baltazar sabe que ele está vivo e Amélia Prado mandou mantê-lo escondido mais dois dias até o juiz assinar. | Inês, Lia, Baltazar, Amélia Prado | 8\nKEEP | F5\nEND | F6 | 8\nEND | F7 | 8\nKEEP | F8\nCHANGE | F9 | capitão Moura | O capitão Moura, da guarda do cais, falta o dedo mínimo na mão direita, pôs Tomé nas galés segundo Tomé, e Amélia Prado ordenou sua prisão antes do jantar. | all | 8\nKEEP | F10\nCHANGE | F11 | chave de bronze do farol | Baltazar pôs no pescoço de Lia a chave de bronze do cordão, e disse que de agora em diante é ela quem abre e fecha a porta da lente. | Baltazar, Lia | 4\nKEEP | F12\nKEEP | F13\nNEW | secret | Tomé inocente | Tomé diz que não roubou o cofre da alfândega: viu o ladrão, cuja mão segurava a vela e faltava um dedo, e o juiz mandou anotar que ele estava bêbado. | Tomé, Lia, Baltazar, Inês, Amélia Prado | 2\nNEW | detail | livro de saídas verdadeiro | O verdadeiro livro de saídas da alfândega, com a assinatura inteira de quem retirou o cofre no dia do roubo, foi encontrado por Lia atrás do tubo mais grosso do órgão da igreja nova e está trancado na escrivaninha de Amélia Prado. | Lia, Amélia Prado | 8\nNEW | person | Amélia Prado | A conselheira Amélia Prado detesta Moura desde que ele mandou envenenar os cães do porto, recebeu Lia em casa com um gato cinzento no colo e garantiu a torre a Baltazar. | Lia, Amélia Prado | 8\nNEW | detail | sinal do lençol listrado | Em caso de perigo, Inês pendurará um lençol listrado na janela do norte. | Lia, Tomé | 2\nNEW | detail | plano de pagar o trigo | Baltazar disse que pagará o trigo perdido da Santa Rita vendendo o relógio de seu avô e a terra do moinho. | Baltazar, Lia, Inês | 4\nNEW | person | Gaspar escrivão | Gaspar, o escrivão da alfândega, deve um favor a Baltazar, que salvou o menino dele na enchente, e revelou com vinho onde estava o verdadeiro livro de saídas. | Baltazar | 4",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "details",
+   "run": 2,
+   "passage": 1,
+   "kind": "review",
+   "hash": "ac230026810361d0",
+   "text": "CHANGE | F13 | O verdadeiro livro de saídas da alfândega, com a assinatura inteira de quem retirou o cofre no dia do roubo, foi encontrado por Lia atrás do tubo mais grosso do órgão da igreja nova e está trancado na escrivaninha de Amélia Prado. | known by: Lia, Inês, Amélia Prado | Inês distraindo o sacristão apaixonado por ela\n\nEND | F13 | Inês distraindo o sacristão",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "now",
+   "run": 2,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "01e645ca856d0e79",
+   "text": "SUMMARY:\nLia sobe com o velho Baltazar os 212 degraus do farol, onde ele mostra o corrimão com sete entalhes, um por cada navio perdido nas pedras. No alto, a grande lente está apagada. Baltazar mostra o livro de registros e o pavio cortado com tesoura, guardado numa caixinha de rapé: o farol foi apagado de propósito na véspera, e a Santa Rita, que vinha com a carga de inverno, bateu na Pedra do Bispo; ninguém morreu, mas o trigo se perdeu. Ele diz que só três pessoas podiam subir: ele, sua filha Inês e o rapaz do óleo, que vem às terças, e não era terça.\n\nEm cozinha, sozinha com Inês, Lia descobre o segredo: foi Inês quem cortou o pavio, para o farol ficar apagado uma hora, porque seu irmão Tomé, fugido das galés, chegava num barquinho verde com vela remendada e os guardas do cais não podiam vê-lo; Inês jura que não sabia do navio do trigo. Inês mostra um brinco de coral que Tomé lhe mandou (o outro foi enterrado com a mãe) e diz que ele está com febre na gruta debaixo da capela velha, acessível só na maré baixa. Lia promete não contar a ninguém; Inês teme que Baltazar, se souber, escolha entre o filho e a luz.\n\nChega o capitão Moura, da guarda do cais, sem o dedo mínimo da mão direita e com dois guardas. Deixa uma carta com lacre verde: o conselho dá até domingo para Baltazar dizer quem apagou o farol, ou a torre passa para a guarda e ele será expulso. Moura menciona também a recompensa de oitenta moedas por notícias de um fugitivo das galés e diz que não gosta de coincidências. Promete voltar todas as manhãs e sai, deixando a carta intacta na mesa.\n\nFACTS:\nNEW | object | pavio cortado guardado | Baltazar guarda numa caixinha de rapé o pavio cortado com tesoura que apagou o farol. | Baltazar, Lia, Inês | 4\nNEW | object | brinco de coral de Tomé | Inês tem um brinco de coral de sua mãe que Tomé lhe mandou como prova de que ele estava vivo. | Inês, Lia | 6\nNEW | secret | Inês apagou o farol | Inês cortou o pavio do farol para esconder a chegada de seu irmão Tomé, e só Lia sabe disso além dela. | Inês, Lia | 6\nNEW | person | Tomé escondido na gruta | Tomé, irmão de Inês, fugiu das galés e está com febre na gruta debaixo da capela velha, acessível só na maré baixa. | Inês, Lia | 6\nNEW | threat | ultimato do conselho | O conselho dá a Baltazar até o domingo para dizer quem apagou o farol, ou a torre passa para a guarda e ele é expulso. | Baltazar, Inês, Lia, Moura, os guardas | 8\nNEW | threat | recompensa pelo fugitivo | Há uma recompensa de oitenta moedas por notícias do fugitivo das galés, e o capitão Moura visita o farol todas as manhãs suspeitando de uma ligação com o farol apagado. | Baltazar, Inês, Lia, Moura, os guardas | 8\nNEW | person | capitão Moura | O capitão Moura, da guarda do cais, não tem o dedo mínimo da mão direita e agora conhece Lia e Inês. | Baltazar, Inês, Lia, os guardas | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "now",
+   "run": 2,
+   "passage": 0,
+   "kind": "review",
+   "hash": "dc8d1c91cb7d4ead",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "now",
+   "run": 2,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "faeffc054a7b4b48",
+   "text": "SUMMARY:\nLia vai na maré baixa à gruta e leva chá de casca de salgueiro a Tomé, que se envolve na vela do barco. Ele diz que não roubou o cofre da alfândega: viu quem roubou, uma mão sem um dedo, mas o juiz mandou anotar que ele estava bêbado. Ele diz que Moura o mandou às galés porque ele viu, e que se o acharem não chegará ao julgamento. Combinam um sinal de perigo: Inês pendurará um lençol listrado na janela do norte.\n\nLia conta tudo a Baltazar, que fica comovido ao saber que o filho vive; Inês se reúne a ele. Baltazar diz que pagarão o trigo vendendo o relógio do avô e a terra do moinho, mas entrega a Lia o cordão com a chave de bronze do farol, dizendo que ninguém suspeitará dela: de agora em diante é ela quem abre e fecha a torre. Lia propõe buscar uma prova contra Moura. Baltazar revela que o escrivão Gaspar lhe disse, bêbado, que o livro de saídas da alfândega foi trocado no dia do roubo e o verdadeiro escondido dentro do órgão da igreja nova, atrás do tubo mais grosso. Combinam: Inês distrairá o sacristão, apaixonado por ela; Lia entrará no sábado, durante o ensaio do coro, e levarão o livro à conselheira Amélia Prado, inimiga de Moura.\n\nNo sábado, Lia encontra o livro atrás do tubo e vê a assinatura de quem retirou o cofre, com um floreio vaidoso no M. Inês dá o sinal e Lia sai sem ser vista. Amélia Prado lê a página, tranca o livro na própria escrivaninha e diz que Moura será preso naquele dia antes do jantar, que Tomé ficará escondido mais dois dias até o juiz assinar, que o prazo do conselho está suspenso e a torre é de Baltazar. Ao voltar, Lia vê a luz do farol acesa e girando sobre o mar.\n\nFACTS:\nCHANGE | F1 | pavio cortado guardado | Baltazar guarda numa caixinha de rapé o pavio cortado com tesoura que apagou o farol, e agora sabe que foi Inês quem o cortou. | Baltazar, Lia, Inês | 4\nKEEP | F2 | brinco de coral de Tomé | Inês tem um brinco de coral de sua mãe que Tomé lhe mandou como prova de que ele estava vivo. | Inês, Lia\nCHANGE | F3 | Inês apagou o farol | Inês cortou o pavio do farol para esconder a chegada de seu irmão Tomé, e Lia e Baltazar sabem disso além dela. | Inês, Lia, Baltazar | 4\nCHANGE | F4 | Tomé escondido na gruta | Tomé, irmão de Inês, fugiu das galés e está com febre na gruta debaixo da capela velha, acessível só na maré baixa; seu pai Baltazar sabe que ele está vivo, e ele ficará escondido mais dois dias até o juiz assinar contra Moura. | Inês, Lia, Baltazar | 4\nEND | F5 | message number 8\nCHANGE | F6 | recompensa pelo fugitivo | Havia uma recompensa de oitenta moedas por notícias do fugitivo das galés, e o capitão Moura será preso no dia em que Amélia Prado recebeu o livro de saídas, antes do jantar. | Amélia Prado, Lia, Baltazar, Inês | 8\nKEEP | F7 | capitão Moura | O capitão Moura, da guarda do cais, não tem o dedo mínimo da mão direita e agora conhece Lia e Inês. | Baltazar, Inês, Lia, os guardas\nNEW | object | chave de bronze do farol | Baltazar deu a Lia o cordão com a chave de bronze do farol, e de agora em diante é ela quem abre e fecha a torre. | Baltazar, Lia, Inês | 4\nNEW | object | livro de saídas verdadeiro | O verdadeiro livro de saídas da alfândega, com a assinatura do ladrão do cofre, foi encontrado por Lia no órgão da igreja nova e está trancado na escrivaninha da conselheira Amélia Prado. | Amélia Prado, Lia, Baltazar, Inês | 8\nNEW | person | Gaspar escrivão | Gaspar é o escrivão da alfândega e deve um favor a Baltazar, que salvou o menino dele na enchente. | Baltazar, Lia, Inês | 6\nNEW | secret | Tomé viu o roubo | Tomé viu o roubo do cofre da alfândega: o ladrão era um homem faltando um dedo numa das mãos, e o juiz mandou anotar que ele estava bêbado. | Tomé, Lia | 2\nNEW | threat | sinal do lençol listrado | Se houver perigo para Tomé, Inês pendurará um lençol listrado na janela do norte. | Tomé, Lia, Inês | 2",
+   "finish": "stop"
+  },
+  {
+   "story": "farol",
+   "way": "now",
+   "run": 2,
+   "passage": 1,
+   "kind": "review",
+   "hash": "1d21235af1668753",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "now",
+   "run": 2,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "04fb2883091b2d1c",
+   "text": "SUMMARY:\nDavi chegou ao teatro pela porta dos fundos e foi recebido por Rosália, a dona da companhia, que o contratou por quarenta réis por dia e almoço para consertar a máquina de palco construída por sua avó, parada desde a terça passada no meio do terceiro ato. Davi descobriu que um dente da maior roda, de noventa e seis dentes, foi limado de propósito e avisou Rosália. Ela contou que o prédio está empenhado a Otávio Leal, do cassino, que quer derrubá-lo para fazer um salão de jogos, e que se não estrearem no dia vinte e três ela perde o teatro. Ela pediu que Davi mantivesse em segredo a sabotagem, contando só com ele, para ver quem fica nervoso quando a máquina voltar a funcionar. Três pessoas têm acesso ao porão: Quim, o contrarregra; Hermínia, a atriz principal; e o menino dos cartazes.\n\nÀ noite Davi encontrou Quim no palco e viu, sob seu lenço, uma tatuagem recente com um dado mostrando o cinco, o mesmo símbolo da porta do cassino de Otávio Leal. Quim confessou que deve trezentos réis a Otávio e que foi pago para limar o dente, com a promessa de que ninguém se machucaria. Pediu a Davi que não contasse a Rosália até a estreia, quando ele mesmo contaria. Davi concordou, exigindo ajuda de Quim no conserto. Trabalharam juntos até as quatro da manhã; o dente não tem conserto e é preciso fundir outro, e Quim sugeriu o sineiro da rua do Carmo, surdo de um ouvido. Davi desenhou o molde num programa velho.\n\nDe manhã, Hermínia jogou a Davi um embrulho de ameixas secas e contou, baixinho, que viu luz no cassino na noite passada e a sombra de Rosália na janela de Otávio, e que Rosália não sabe que ela sabe.\n\nFACTS:\nKEEP | F-1\nNEW | object | dente da roda limado | Alguém limou um dente da maior roda de noventa e seis dentes da máquina de palco do teatro, impedindo-a de funcionar. | Davi, Rosália, Quim | 2\nNEW | person | Davi contratado por Rosália | Rosália contratou Davi por quarenta réis por dia e almoço para consertar a máquina de palco. | Davi, Rosália | 2\nNEW | threat | penhora de Otávio Leal | O teatro está empenhado a Otávio Leal, que quer derrubá-lo para fazer um salão de jogos, e Rosália o perde se não estrearem no dia vinte e três. | Rosália | 4\nNEW | secret | sabotagem em segredo | Rosália mandou Davi manter segredo sobre o dente limado, nem mesmo contando a Quim, Hermínia e o menino dos cartazes, para ver quem fica nervoso. | Davi, Rosália | 4\nNEW | secret | dívida de Quim | Quim deve trezentos réis a Otávio Leal e foi pago para limar o dente da máquina, com a promessa de que ninguém se machucaria. | Davi, Quim | 6\nNEW | promise | Quim conta até a estreia | Quim pediu a Davi que não contasse a Rosália sobre sua sabotagem até a estreia, quando ele mesmo contaria. | Davi, Quim | 6\nNEW | object | tatuagem do dado | Quim tem uma tatuagem recente com um dado mostrando o cinco, o mesmo símbolo da porta do cassino de Otávio Leal. | Davi, Quim | 6\nNEW | person | sineiro da rua do Carmo | O sineiro da rua do Carmo derrete bronze em casa e é surdo de um ouvido, devendo-se falar do seu lado direito. | Davi, Quim | 8\nNEW | secret | sombra de Rosália no cassino | Hermínia viu luz no cassino e a sombra de Rosália na janela de Otávio na noite passada, e Rosália não sabe que ela sabe. | Hermínia | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "now",
+   "run": 2,
+   "passage": 0,
+   "kind": "review",
+   "hash": "c8b06d67e4ed5db3",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "now",
+   "run": 2,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "9c5f4fe2ad77e572",
+   "text": "SUMMARY:\nDavi confrontou Rosália sobre sua ida ao cassino. Ela explicou que apostou contra Otávio o prazo da dívida e ganhou uma semana, mudando a estreia para o dia trinta, mas confessa que trapaceou, tendo aprendido com o primeiro marido. Ao saber que Davi sabia quem limou o dente e prometeu sigilo até a estreia, ela decidiu esperar a confissão e lhe deu a chave do cofre do escritório.\n\nNa rua do Carmo, Mestre Lourenço entregou a peça fundida, com um pouco de prata no bronze, e não aceitou dinheiro: pediu dois lugares na primeira fila na estreia, um para ele e outro para o ouvido ruim. Na volta, Davi foi seguido por um homem de chapéu cinza, mas escapou por uma padaria. Quim contou que Otávio ofereceu perdoar sua dívida se a peça sumisse à noite e ameaçou quebrar suas mãos caso contrário; Quim recusou.\n\nDavi levou Quim a Rosália, e ele confessou tudo diante dela e de Hermínia. Rosália o abraçou e disse que ele trabalhará até pagar cada poema que o velho Bento lhe ensinou. Hermínia se ofereceu para emprestar o dinheiro com uma apólice da tia em Santos e avisou que sua irmã é casada com o delegado Prates, que viria à estreia com seis guardas.\n\nNa estreia, a máquina funcionou com o dente novo e a peça foi aplaudida. Dois homens de Otávio tentaram sabotar o porão, mas o delegado Prates os prendeu, e Otávio Leal foi preso por ameaça e sabotagem. A bilheteria pagou a dívida do teatro; Rosália rasgou o contrato de penhor e deu a Davi um contrato permanente de mestre das máquinas, que ele assinou.\n\nFACTS:\nEND | F1 | 8\nCHANGE | F2 | Davi contratado por Rosália | Rosália contratou Davi por quarenta réis por dia e almoço, e na estreia lhe deu contrato permanente como mestre das máquinas, que ele assinou. | Davi, Rosália | 8\nEND | F3 | 8\nEND | F4 | 6\nCHANGE | F5 | dívida de Quim | Quim devia trezentos réis a Otávio Leal e foi pago para limar o dente da máquina, recusou a oferta de perdão da dívida e confessou tudo a Rosália e Hermínia. | all | 6\nEND | F6 | 6\nCHANGE | F7 | tatuagem do dado | Quim tem uma tatuagem recente com um dado mostrando o cinco, o mesmo símbolo da porta do cassino de Otávio Leal, e a mostrou a Rosália e Hermínia. | Davi, Quim, Rosália, Hermínia | 6\nKEEP | F8\nCHANGE | F9 | sombra de Rosália no cassino | Hermínia viu a sombra de Rosália na janela de Otávio no cassino, e Rosália confirmou a Davi que foi jogar lá e trapaceou para ganhar. | Davi, Hermínia, Rosália | 6\nNEW | promise | lugares para Mestre Lourenço | Davi prometeu a Mestre Lourenço dois lugares na primeira fila na estreia, um para ele e outro para o ouvido ruim. | Davi, Mestre Lourenço | 4\nNEW | person | Otávio Leal preso | Otávio Leal foi preso na estreia por ameaça e sabotagem pelo delegado Prates. | all | 8\nNEW | object | chave do cofre | Rosália deu a Davi a chave do cofre do escritório, pequena e presa a uma rolha de champanhe. | Davi, Rosália | 2\nNEW | person | Bento, velho preso no alçapão | O velho Bento, que ensinou Quim a ler e a improvisar poemas, foi o vilão preso no alçapão da peça. | all | 6",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "now",
+   "run": 2,
+   "passage": 1,
+   "kind": "review",
+   "hash": "6193c96d92c050e3",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "details",
+   "run": 2,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "12e62f4d850c166f",
+   "text": "SUMMARY:\nDavi entra no teatro de Rosália pela porta dos fundos, contratado por quarenta réis por dia mais almoço (sempre sopa) para consertar a máquina de palco construída pela avó dela, que parou na terça passada no meio do terceiro ato. Ele descobre que um dente da maior roda (de noventa e seis dentes) foi limado de propósito e conta a Rosália. Ela revela que o prédio está empenhado a Otávio Leal, dono do cassino que quer derrubar o teatro para fazer um salão de jogo, e que se não estrear no dia vinte e três perderá o teatro. Têm acesso ao porão Quim (contrarregra, tratado como filho por Rosália), Hermínia (atriz principal, que recusou proposta do teatro da capital) e o menino dos cartazes, de oito anos. Rosália pede a Davi que guarde segredo sobre o dente limado, nem mesmo dos três, para ver quem fica nervoso; Davi concorda. À noite, Davi encontra Quim no palco e nota sob o lenço do pulso esquerdo dele uma tatuagem recente de um dado mostrando o cinco, o mesmo símbolo do cassino de Otávio Leal. Quim confessa que deve trezentos réis a Otávio e que foi ele quem limou o dente, pagado para isso com a promessa de que ninguém se machucaria; pede que Davi não conte a Rosália, pois ele mesmo contará, e pede tempo até a estreia. Davi concorda, com a condição de que Quim o ajude a consertar; trabalham juntos até as quatro da manhã. O dente precisa ser fundido de novo; Quim indica o sineiro da rua do Carmo, que derrete bronze em casa e é surdo de um ouvido (falar do lado direito). Davi desenha o molde nas costas de um programa velho, anotando medidas com um lápis de sobrancelha. De manhã, Hermínia, sem descer a escada, dá ameixas secas a Davi e conta, baixinho, que viu luz no cassino na noite passada e a sombra de Rosália na janela de Otávio, e que Rosália não sabe que ela sabe.\n\nFACTS:\nNEW | secret | dente limado de propósito | Alguém limou o dente da maior roda da máquina de palco, que tem noventa e seis dentes, e por isso a máquina parou. | Davi, Rosália, Quim | 2\nNEW | threat | prazo de estreia de Rosália | Se a companhia de Rosália não estrear no dia vinte e três, ela perde o teatro, empenhado a Otávio Leal. | Davi, Rosália | 4\nNEW | person | Quim sabota por dívida | Quim, o contrarregra, limou o dente a mando de Otávio Leal para pagar uma dívida de trezentos réis, e prometeu contar a Rosália até a estreia. | Davi, Quim | 6\nNEW | promise | Quim ajuda Davi | Quim prometeu ajudar Davi a consertar a máquina em troca de Davi não contar nada a Rosália antes da estreia. | Davi, Quim | 7\nNEW | detail | tatuagem do dado | Quim tem sob o lenço do pulso esquerdo uma tatuagem recente de um dado mostrando o cinco, o mesmo símbolo do cassino de Otávio Leal. | Davi, Quim | 6\nNEW | detail | sineiro da rua do Carmo | O sineiro da rua do Carmo derrete bronze em casa e é surdo de um ouvido, devendo-se falar do lado direito. | Davi, Quim | 8\nNEW | secret | Hermínia viu Rosália no cassino | Hermínia viu luz no cassino na noite passada e a sombra de Rosália na janela de Otávio, e Rosália não sabe que ela sabe. | Hermínia, Davi | 8\nNEW | detail | molde no programa velho | Davi desenhou o molde do novo dente nas costas de um programa velho, anotando as medidas com um lápis de sobrancelha. | Davi, Quim | 8\nNEW | detail | lâmpada do fantasma | Quim mantém acesa no palco a \"lâmpada do fantasma\", que segundo ele faz o fantasma esconder perucas quando apaga. | Davi, Quim | 6",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "details",
+   "run": 2,
+   "passage": 0,
+   "kind": "review",
+   "hash": "0ff599eccbe03f6e",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "details",
+   "run": 2,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "bafd1af5c05b3eb7",
+   "text": "SUMMARY:\nDavi confronta Rosália sobre o cassino. Ela conta que apostou contra Otávio Leal o prazo da dívida jogando com um baralho de verso azul com andorinhas e ganhou uma semana — mas trapaceou, técnica aprendida com o primeiro marido; a estreia passou para o dia trinta. Ela percebe que Davi sabe quem limou o dente e decide esperar a confissão. Davi fica com a chave do cofre do escritório, pequena e presa a uma rolha de champanhe.\n\nMestre Lourenço, o sineiro da rua do Carmo, entrega a peça de bronze com um pouco de prata no meio e não aceita dinheiro: quer dois lugares na primeira fila, um para ele e outro para o ouvido ruim. Na volta, Davi é seguido por um homem de chapéu cinza, mas escapa pela cozinha de uma padaria, rasgando a calça em um prego. Quim revela que Otávio sabe do conserto e ofereceu perdoar sua dívida se a peça sumir naquela noite, sob ameaça de quebrar-lhe as mãos; Quim recusou.\n\nDavi leva Quim a Rosália, e ele confessa tudo diante dela e de Hermínia, inclusive que o vilão preso no alçapão era o velho Bento, que lhe ensinou a ler. Rosália o perdoa e o abraça. Hermínia se oferece para emprestar dinheiro, pois tem uma apólice da tia em Santos, e revela que sua irmã é casada com o delegado Prates, que virá à estreia com seis guardas à paisana.\n\nNa estreia, o dente novo funciona e a plateia aplaude. Dois homens de Otávio descem ao porão com um martelo, mas o delegado Prates os prende com os guardas, e Otávio é preso por ameaça e sabotagem. A bilheteria paga a dívida inteira do teatro; Rosália rasga o contrato de penhor e oferece a Davi o cargo de mestre das máquinas, sem prazo, com sopa no almoço, e ele assina com o lápis de sobrancelha.\n\nFACTS:\nEND | F1 | 8\nEND | F2 | 8\nEND | F3 | 6\nEND | F4 | 6\nCHANGE | F5 | tatuagem do dado | Quim tem sob o lenço do pulso esquerdo uma tatuagem recente de um dado mostrando o cinco, o mesmo símbolo do cassino de Otávio Leal. | Davi, Quim, Rosália, Hermínia | 6\nCHANGE | F6 | sineiro da rua do Carmo | O sineiro da rua do Carmo, Mestre Lourenço, derrete bronze em casa e é surdo de um ouvido, devendo-se falar do lado direito, e pediu dois lugares na primeira fila da estreia. | Davi, Quim, Rosália, Hermínia | 4\nEND | F7 | 6\nKEEP | F8 | 8\nKEEP | F9 | 8\nNEW | secret | trapaça de Rosália | Rosália ganhou a semana de prazo a Otávio trapaceando no jogo, e Davi sabe. | Rosália, Davi | 2\nNEW | object | chave do cofre do escritório | Davi guarda a chave do cofre do escritório, pequena e presa a uma rolha de champanhe. | Davi, Rosália | 2\nNEW | threat | Otávio preso | Otávio Leal foi preso na estreia por ameaça e sabotagem. | all | 8\nNEW | object | teatro livre de penhor | A bilheteria da estreia pagou a dívida inteira do teatro e Rosália rasgou o contrato de penhor. | all | 8\nNEW | detail | prata no bronze | Mestre Lourenço pôs um pouco de prata no meio do bronze do dente novo, dizendo que \"a sua lua vai subir cantando\". | Davi | 4\nNEW | detail | seguidor de chapéu cinza | Um homem de chapéu cinza seguiu Davi até a rua do Carmo, e Davi escapou por uma padaria, rasgando a calça em um prego. | Davi | 4\nNEW | detail | Bento ensinou Quim a ler | O velho Bento, que fazia o vilão preso no alçapão, ensinou Quim a ler. | Davi, Quim, Rosália, Hermínia | 6\nNEW | detail | vínculo de Hermínia com Prates | A irmã de Hermínia é casada com o delegado Prates, que adora teatro e odeia dados, e ele levou seis guardas à estreia. | Davi, Quim, Rosália, Hermínia | 6\nNEW | bond | Davi contratado por Rosália | Rosália contratou Davi como mestre das máquinas, sem prazo, com almoço de sopa. | all | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "teatro",
+   "way": "details",
+   "run": 2,
+   "passage": 1,
+   "kind": "review",
+   "hash": "361b265574b6ea37",
+   "text": "NENHUM",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "details",
+   "run": 2,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "c6e87d13b55393a8",
+   "text": "SUMMARY:\nWren visited her uncle Aldous at the wild orchard. He had written her seventeen letters, of which she received only one, because Petra at the post office had been ordered by the Harrow Company to send all mail to and from the orchard via the Millbridge office, where much of it vanished. Aldous showed Wren the deed of her great-grandmother: the land cannot be sold while one of her blood still picks fruit there, so Aldous, who married in, cannot protect it himself. The Harrow Company does not know the deed exists and believes it was lost in a chapel fire; Aldous said if they learn of it, it will be lost in another fire. He and Wren agreed to keep the deed secret between the two of them. The Company is buying the valley for a railway, marked by white pegs that Aldous pulls out at night but which reappear by noon.\n\nWren went to Petra, who secretly kept sixteen of Aldous's hidden letters in a flour sack and gave them to Wren on the cover story that Wren found them in a ditch. If Silas Crane learns Petra gave them away, she loses the post office and her mother loses the roof over it. Petra described Silas Crane: he came at Easter with eleven surveyors and a map, bought the village's debts without collecting, and lodges above the bakery. He fears only Mother Quill on the marsh: he tried to buy her cottage, came back without his hat, and a boy sent to fetch it also returned without it. Petra drew Wren a path to Mother Quill on the back of a customs form (not by the flooding causeway but along the dead alders, kept on the right), advised bringing salt rather than money, and warned her not to step over the broom at the door but walk around it. Wren hid the form in her boot. As Wren left, a man on a bench across the street lowered his newspaper; a silver heron was under his hand, suggesting surveillance.\n\nFACTS:\nNEW | secret | hidden deed | Aldous showed Wren the great-grandmother's deed, which forbids selling the land while one of her blood still picks fruit there, and the Harrow Company believes it was lost in the chapel fire. | Aldous, Wren | 4\nNEW | threat | Harrow Company buying the valley | The Harrow Company is buying the valley for a railway, marking it with white pegs that reappear by noon after Aldous pulls them out at night. | all | 2\nNEW | object | sack of sixteen letters | Petra gave Wren a flour sack with sixteen letters from Aldous that she had hidden from the Harrow Company's mail interception. | Petra, Wren | 6\nNEW | secret | Petra defied the company | Petra secretly kept back Harrow Company-intercepted mail and gave it to Wren, to be explained as found in a ditch. | Petra, Wren | 6\nNEW | person | Silas Crane | Silas Crane ordered the mail interception, came at Easter with eleven surveyors and a map, lodges above the bakery, bought the debts of the blacksmith, miller and doctor without collecting, and carries a stick with a silver heron on it. | Petra, Wren | 6\nNEW | person | Mother Quill | Mother Quill lives on the marsh and is the one person Silas Crane fears; he tried to buy her cottage, lost his hat in the encounter, and a boy sent to fetch the hat also lost it. | Petra, Wren | 6\nNEW | detail | mail routed through Millbridge | All mail to and from the orchard must go to the company office at Millbridge first, by a rule Silas Crane imposed with a paper and a stamp. | Petra, Wren | 6\nNEW | detail | path to Mother Quill | Petra drew Wren the route to Mother Quill on a customs form now in Wren's boot: along the dead alders kept on the right, not the flooding causeway, bringing salt instead of money, and walking around the broom at the door, not over it. | Wren | 8\nNEW | detail | deed condition | The deed is on soft parchment with tea-coloured ink and a corner eaten by something with small teeth, kept in a biscuit tin in the stuck drawer under the press. | Aldous, Wren | 4\nNEW | detail | watch on Wren | A man with a silver heron under his hand lowered his newspaper while watching Wren leave the post office. | Wren | 8\nNEW | detail | old childhood grudge | Wren pushed Petra into the duck pond when Wren was nine, after being pushed first, and Petra says Wren owes her a pair of shoes. | Petra, Wren | 6",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "details",
+   "run": 2,
+   "passage": 0,
+   "kind": "review",
+   "hash": "db113ddb0d5ff526",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "details",
+   "run": 2,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "6d37941b78b81ab7",
+   "text": "SUMMARY:\nMother Quill told Wren she stood witness at the signing of the deed as a girl of twelve, pressing her thumb in the wax; a second sheet of the deed was sent to the assize cellar at Corrow, safe from the chapel fire. She refused money as a price for testifying, demanding instead a cutting from the Widow grafted onto her thorn, a promise Tamsin made sixty-one years earlier; Wren gave her hand on it. Mother Quill gave Wren Tamsin's signet ring with a ship on it from a clay jar and revealed that Silas Crane was born Silas Peck, son of a hanged mill-burner, and came for her cottage because his cradle is still in its loft; she told Wren to keep this until needed. Aldous cut the cutting, Mother Quill grafted it, and Wren rode to Corrow with the deed and the ring. Clerk Fenn first said the cellar was cleared, then found the second sheet under the tax rolls for geese after three hours; he entered the deed, stamped it, kept the sheet under his own lock, and gave Wren a certified copy with a red ribbon, setting the hearing for Thursday and warning that the Company would send someone. At the hearing, Petra openly told the judge about the mail interception and kept the flour sack in view. When the judge asked whether Silas Crane had met the witness, Mother Quill arrived, returned his lost hat, and wordlessly let him see that Wren knew his true name and would stay silent only in exchange for his silence; he sat down and the company withdrew. The white pegs ended as stove fuel at the press house, Petra kept the post office by the judge's letter to the postmaster general, and Wren returned to the orchard, where three hundred trees wait to be pruned.\n\nFACTS:\nEND | F1 | message 8\nEND | F2 | message 8\nEND | F4 | message 8\nEND | F5 | message 8\nEND | F10 | message 8\nKEEP | F3\nKEEP | F6\nEND | F7 | message 8\nEND | F8 | message 8\nKEEP | F9\nKEEP | F11\nNEW | secret | Silas Peck's true name | Silas Crane was born Silas Peck, son of a hanged mill-burner, and came for Mother Quill's cottage because his cradle is still in its loft. | Mother Quill, Wren, Silas Crane\nNEW | object | signet ring | Mother Quill gave Wren Tamsin's signet ring with a ship on it, too big for any finger, which bites if worn; Wren took it to Corrow and showed it to Fenn and the judge. | Mother Quill, Wren\nNEW | object | certified copy of the deed | Clerk Fenn found the second deed sheet at Corrow, entered the deed, kept the sheet under his own lock, and gave Wren a certified copy with a red ribbon that the judge read at the hearing. | Fenn, Wren, the court\nNEW | bond | Mother Quill paid | Wren fulfilled the promise of a cutting from the Widow, grafted onto the thorn behind Mother Quill's cottage, settling the debt Tamsin left sixty-one years ago. | Mother Quill, Wren\nNEW | detail | thumb mark on the deed | Mother Quill, unable to write at twelve, pressed her thumb in the wax as witness at the deed's signing, and the same brown thumb mark is on the second sheet found at Corrow. | Mother Quill, Wren, Fenn\nNEW | detail | hearing on Thursday | At the Corrow hearing on Thursday, Silas Crane looked at his returned hat and Mother Quill, understood Wren knew his true name, and announced the company's withdrawal. | all",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "details",
+   "run": 2,
+   "passage": 1,
+   "kind": "review",
+   "hash": "62e76fb5ba6e7aae",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "now",
+   "run": 2,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "d1278e4c5e3c5c45",
+   "text": "SUMMARY:\nWren visited her uncle Aldous at the wild orchard. Aldous said he had written her seventeen letters, of which she received only one, and blamed the post office now run by Petra. He showed Wren the great press and told her about the three hundred trees planted by her great-grandmother in the shape of a ship, the best being the Widow by the well. He revealed that the Harrow Company is buying the valley for the railway, marking the route with white pegs that he pulls out at night but reappear by noon. From a biscuit tin in the drawer he took out her great-grandmother's deed, which says the land cannot be sold while one of her blood still picks fruit there; since Aldous married in, only Wren counts. The company does not know the deed exists, believing it lost in the chapel fire, and Aldous warned it would be \"lost in another one\" if discovered. He insisted it stay between him and Wren alone. Wren then went to Petra at the post office. Petra turned the sign to CLOSED and gave her a flour sack with sixteen of Aldous's letters she had hidden, explaining that a company man ordered all mail to and from the orchard routed to the Millbridge office first. She warned that if Silas Crane learns she gave them over, she loses the post office and her mother loses the roof, so Wren must claim she found them in a ditch. Petra described Silas Crane, who lodged above the bakery since Easter with eleven surveyors, bought the blacksmith's, miller's and doctor's debts but never collects. She said Silas fears only Mother Quill on the marsh, having returned from her cottage without his hat, which even a sent boy could not retrieve. Petra drew Wren a path to Mother Quill along the dead alders, keeping them on the right, avoiding the flooding causeway, and instructed her to bring salt, not money, and to walk around rather than over the broom at the door. Wren folded the map into her boot. As she left, a man across the street lowered his newspaper, revealing a silver heron under his hand.\n\nFACTS:\nKEEP | F-number\nNEW | object | deed of the orchard | Aldous showed Wren her great-grandmother's deed, which forbids selling the land while one of her blood picks fruit there, and it must stay secret between him and Wren | Wren, Aldous | 4\nNEW | threat | Harrow Company railway | The Harrow Company is buying the valley for the railway, marking the route with white pegs that Aldous pulls out at night but which reappear by noon | Wren, Aldous | 2\nNEW | object | flour sack of letters | Petra gave Wren a flour sack containing sixteen of Aldous's hidden letters | Wren, Petra | 6\nNEW | secret | Petra's hidden letters | Wren and Petra agreed to say Wren found the letters in a ditch, since Petra would lose the post office and her mother the roof if Silas Crane learned she gave them away | Wren, Petra | 6\nNEW | person | Silas Crane | Silas Crane is the company man who ordered mail to and from the orchard routed to Millbridge, bought the blacksmith's, miller's and doctor's debts without collecting, lodges above the bakery, and carries a stick with a silver heron on it | Wren, Petra | 6\nNEW | person | Mother Quill | Mother Quill lives out on the marsh and is the one person Silas Crane fears, having taken his hat without returning it | Wren, Petra | 6\nNEW | object | path to Mother Quill | Petra gave Wren a map on a customs form: along the dead alders keeping them on the right, avoiding the causeway, and she must bring salt and walk around, not over, the broom at Mother Quill's door | Wren, Petra | 6\nNEW | threat | man with silver heron | A man across the street from the post office lowered his newspaper, revealing a silver heron under his hand, apparently watching Wren | Wren (and the man) | 6",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "now",
+   "run": 2,
+   "passage": 0,
+   "kind": "review",
+   "hash": "2b5401e137bb89a9",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "now",
+   "run": 2,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "913e364af306463d",
+   "text": "SUMMARY:\nWren took salt to Mother Quill's marsh cottage, entering by the window as instructed. Mother Quill recognized her as Tamsin's kin and revealed she had witnessed the deed's signing as a girl of twelve, pressing her thumb in the wax. She said the second sheet of the deed went to the assize cellar at Corrow, safe from the chapel fire. Her price for testifying was a cutting from the Widow grafted onto her thorn, promised to her by Tamsin sixty-one years ago; Wren gave her hand on it. Mother Quill gave Wren Tamsin's signet ring with a ship on it from a clay jar, warning not to wear it, and secretly revealed that Silas Crane was born Silas Peck, his father hanged for burning a mill, and that he came for her cottage because his cradle is still in its loft. Next morning Aldous cut the Widow's cutting, Mother Quill grafted it, and Wren rode to Corrow with the deed and ring. Clerk Fenn first claimed the cellar was cleared, but seeing the ring he searched and found the second sheet under the tax rolls. He entered the deed, kept the sheet under his own lock, and gave Wren a certified copy with a red ribbon, setting the hearing for Thursday. At the hearing, Petra publicly told the truth about the letters instead of the ditch story. Silas Crane argued an hour, but after Mother Quill arrived, pushed by the blacksmith, and returned his hat with \"Good morning, Silas,\" he understood Wren knew his real name and would keep silent if he did, and the company withdrew. By evening the white pegs were burned by Aldous, Petra keeps the post office thanks to the judge's letter to the postmaster general, and Wren returned home to prune the three hundred trees.\n\nFACTS:\nEND | F1 | message 8\nEND | F2 | message 8\nKEEP | F3\nEND | F4 | message 8\nEND | F5 | message 8\nCHANGE | F6 | Mother Quill | Mother Quill left the marsh for the first time since the old king's funeral, was pushed to the Corrow hearing by the blacksmith, and returned Silas Crane's hat | all | message 8\nEND | F7 | message 8\nEND | F8 | message 8\nNEW | secret | Silas is Silas Peck | Silas Crane was born Silas Peck, son of a hanged mill-burner, and Wren will keep silent about it as long as he does | Wren, Mother Quill, Silas | message 8\nNEW | object | deed's second sheet | Clerk Fenn found the deed's second sheet in the Corrow cellar, entered the deed, and keeps the sheet under his own lock, while Wren holds a certified copy with a red ribbon | all | message 8\nNEW | object | signet ring | Mother Quill gave Wren Tamsin's large signet ring with a ship on it, taken to Corrow for the hearing | Wren | message 8\nNEW | promise | Widow cutting grafted | Aldous's cutting from the Widow was grafted by Mother Quill onto the thorn behind her cottage, paying the sixty-one-year-old promise | Mother Quill, Wren, Aldous | message 8\nNEW | person | clerk Fenn | Fenn is the young clerk at the Corrow assize who entered the orchard deed and set the hearing | Wren | message 8",
+   "finish": "stop"
+  },
+  {
+   "story": "orchard",
+   "way": "now",
+   "run": 2,
+   "passage": 1,
+   "kind": "review",
+   "hash": "59ba1aa43e1b4b58",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "now",
+   "run": 2,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "4ac66ecd06e9cddc",
+   "text": "SUMMARY:\nJonah arrived nineteen days late at Tethys Deep, where doctor Okafor told him only four people remain of thirty-one, the rest having left in spring when the drilling supposedly stopped. Jonah inspected the pumps with Maren, the station's life-support engineer: pumps one and two are dead, pump three runs on a gasket cut from a yoga mat, and the filters are clogged with fine metal swarf, evidence that drilling is still happening despite Okafor's claim that the drill is locked and only Lindqvist holds the key. She also told him the pump-room lights dim every night at ten past two for forty minutes, which she and Maren had noticed but hidden from Lindqvist. In the radio room Jonah met Teo, a former customs officer, who showed him a recurring coded number column in his reception logs — a buyer's code for tonnage and price, rising nightly — and said he suspects one of the four, now excluding Jonah. That night Jonah entered the drill hall during the dimming and found Lindqvist secretly running the drill, filling fourteen small steel flasks with yellow-banded rare helium, paid in advance to fund his seven-year-old daughter Elin's hospital care in Bergen. Lindqvist caught Jonah, calmly handed him the key, and pointed out a long, hairline crack in the drill hall wall.\n\nFACTS:\nNEW | person | station crew of four | Tethys Deep is staffed by Okafor, Maren, Teo, Lindqvist and an orange cat called Mr. Pym, the other twenty-seven having left in spring. | all | 2\nNEW | object | broken pump filters | The pump filters are clogged with fine black metal swarf, which Jonah found while repairing pump three. | Jonah, Maren, Okafor | 4\nNEW | object | pump three gasket | Pump three survives on a gasket cut from a yoga mat, and pumps one and two have been stripped to keep it alive. | Jonah, Maren, Okafor | 4\nNEW | object | Lindqvist's drill key | Lindqvist wears the only drill key on a chain around his neck and has now handed it to Jonah. | Jonah, Lindqvist, Okafor, Maren | 8\nNEW | secret | nightly helium drilling | Lindqvist secretly runs the drill every night at ten past two for forty minutes, filling fourteen yellow-banded flasks with rare helium paid in advance. | Jonah, Lindqvist (Okafor and Maren know about the dimming only) | 8\nNEW | secret | Okafor knows the dimming | Okafor and Maren had noticed the nightly dimming and agreed to keep it from Lindqvist. | Jonah, Okafor, Maren | 4\nNEW | secret | Teo's smuggler code | Teo decoded a recurring nightly number column in the radio logs as a smuggler's buyer's code for tonnage and price, rising over time, and has told only Jonah. | Jonah, Teo | 6\nNEW | object | radio cannot transmit | The radio receives but cannot send; the mast on the ice came down in the storm on 9 June. | all | 6\nNEW | threat | crack in drill hall wall | There is a hairline crack in the drill hall wall, as long as a man, which Lindqvist showed Jonah. | Jonah, Lindqvist | 8\nNEW | person | Elin's hospital costs | Lindqvist drills to pay for his seven-year-old daughter Elin's treatment in a hospital in Bergen. | Jonah, Lindqvist | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "now",
+   "run": 2,
+   "passage": 0,
+   "kind": "review",
+   "hash": "681e1365361f8595",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "now",
+   "run": 2,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "fad4619adf76f043",
+   "text": "SUMMARY:\nLindqvist told Jonah the crack was eight days old and marked its growth with red nail varnish. Jonah calculated the wall would fail in five or six days and Lindqvist stopped drilling for good, putting the drill key chain over Jonah's head and asking to tell the others himself. They covered the drill with a tarpaulin, and Lindqvist revealed that the buyer's boat would come on Sunday to an unlisted moon pool on the south side, with room for six. At breakfast Lindqvist confessed everything to Okafor, Maren and Teo. Teo revealed he had known for a month that someone was smuggling, and that the buyers cheat Lindqvist, selling at nine times the agreed price, with proof in his notebooks. Okafor decided they would all leave on Sunday on the buyer's boat and that the buyer would pay for the tickets. Jonah and Maren braced the crack with bed frames, a gymnasium goalpost and the sawn-up mess table. On Friday the pump's gasket failed; for eleven minutes there was no air, until Maren fitted a new gasket cut from the leather lining of her grandfather's violin case, cutting her left palm deeply. Okafor sewed nine stitches; Maren cannot play for months, possibly not the same way. On Sunday the five and the cat boarded the buyer's boat at the moon pool. Teo blackmailed the older buyer with his notebook records and a copy hidden in the station's safe, demanding passage for five plus a cat and Lindqvist's daughter Elin's hospital care in Bergen paid until she is well. Eleven minutes out, Tethys Deep's lights went out as the station was destroyed. Jonah returned the drill key to Lindqvist, who dropped it into the bilge.\n\nFACTS:\nKEEP | F1\nKEEP | F2\nCHANGE | F3 | pump three gasket | Pump three's yoga-mat gasket failed on Friday and was replaced with a gasket cut from the leather lining of Maren's grandfather's violin case. | Jonah, Maren | 6\nCHANGE | F4 | Lindqvist's drill key | Lindqvist gave the drill key to Jonah, and after the station's destruction Jonah handed it back and Lindqvist dropped it into the boat's bilge. | Jonah, Lindqvist | 8\nEND | F5 | 8\nEND | F6 | 3\nKEEP | F7\nEND | F8 | 8\nEND | F9 | 8\nKEEP | F10\nNEW | promise | Elin's hospital paid | The buyer agreed to pay for Elin's hospital care in Bergen until the child is well, as part of Teo's blackmail deal. | all | 8\nNEW | person | Maren's hand injury | Maren's left palm was cut deeply while fitting the pump gasket and Okafor sewed nine stitches; she cannot play the violin for months, perhaps not the same way. | all | 6\nNEW | secret | Teo's safe copy | Teo hid a copy of his notebook records of the smuggling deal in the station's safe and used them to blackmail the buyer into taking them aboard. | Jonah, Teo, Lindqvist, Okafor, Maren | 8\nNEW | person | station destroyed | Tethys Deep's lights went out and the station was destroyed on Sunday, eleven minutes after the group left aboard the buyer's boat. | all | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "now",
+   "run": 2,
+   "passage": 1,
+   "kind": "review",
+   "hash": "cdac3640b5ae010f",
+   "text": "CHANGE | F5 | Teo decoded a recurring nightly number column in the radio logs as a smuggler's buyer's code for tonnage and price, rising over time, and later revealed to Okafor, Maren and Lindqvist that he had known for a month that someone was smuggling, with proof in his notebooks. | all | At breakfast Teo revealed he had known for a month that someone was smuggling\nCHANGE | F6 | Lindqvist has stopped drilling for good; he had been drilling to pay for his seven-year-old daughter Elin's treatment in a hospital in Bergen. | all | Lindqvist stopped drilling for good\nEND | F5 | F9\nEND | F6 | F7",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "details",
+   "run": 2,
+   "passage": 0,
+   "kind": "passage",
+   "hash": "0d415bb30755c0ad",
+   "text": "SUMMARY:\nJonah arrives nineteen days late at Tethys Deep station and meets Dr. Okafor, the station's doctor and head since March. The station had thirty-one people in spring, now only four remain: Okafor, engineer Maren, radio operator Teo, and Lindqvist, plus an enormous orange cat called Mr. Pym. The pumps are failing: numbers one and two are dead, cannibalized by Maren to keep number three alive, which runs on a yoga-mat gasket and has been restarted fifty-eight times. Jonah finds metal swarf in the intake filters, though the drilling supposedly stopped in spring. Okafor says the drill is locked and Lindqvist keeps the only key, and every night at ten past two the pump room lights dim for forty minutes; she has not told Lindqvist they noticed and wants it kept secret. Teo's radio can receive but not send since the mast fell in the storm on June 9; he records nightly coded number columns in tartan school notebooks, which he identifies as a buyer's code for tonnage and price, rising. He has told no one but Jonah. At night Jonah hears the ice singing in B flat (Maren plays violin along), then finds Lindqvist secretly running the drill. Lindqvist admits he extracts rare helium in fourteen yellow-banded steel flasks, paid in advance, to fund hospital care for his seven-year-old daughter Elin in Bergen. He offers Jonah the key and shows him a crack in the wall, thin as a hair and as long as a man.\n\nFACTS:\nNEW | person | station crew of four | Tethys Deep is staffed by four people: Okafor, Maren, Teo and Lindqvist, plus the orange cat Mr. Pym. | all | 8\nNEW | object | Lindqvist's drill key | Lindqvist wears the only key to the locked drill on a chain around his neck and offered it to Jonah. | Jonah, Lindqvist | 8\nNEW | threat | failing pump number three | Pump three is the only working pump, runs on a gasket cut from a yoga mat, and has been restarted fifty-eight times. | all | 4\nNEW | threat | cracked drill hall wall | There is a crack in the drill hall wall, thin as a hair and as long as a man, which Lindqvist showed Jonah. | Jonah, Lindqvist | 8\nNEW | secret | Lindqvist's secret drilling | Lindqvist secretly runs the drill every night at ten past two for forty minutes while the lights dim, making rare helium paid in advance for his daughter Elin's hospital care. | Jonah, Lindqvist | 8\nNEW | secret | smuggler's radio code | Teo identified a nightly coded number column in his notebooks as a buyer's code for tonnage and rising prices, and has told only Jonah. | Teo, Jonah | 6\nNEW | detail | helium flasks on trolley | Fourteen small steel flasks with a yellow band stand on a trolley in the drill hall. | Jonah, Lindqvist | 8\nNEW | detail | radio mast down | The radio mast on the ice fell in the storm on June 9, so the station can receive but not send. | all | 6\nNEW | detail | ice sings in B flat | The ice above the station sings one long note in B flat every night, and Maren plays violin along with it. | all | 4\nNEW | detail | swarf in filters | Jonah found fine black metal swarf, not silt, in the pump intake filters. | Jonah, Okafor, Maren | 4\nNEW | detail | Elin in Bergen hospital | Lindqvist's seven-year-old daughter Elin is in a hospital in Bergen costing more each week than he earns in a year. | Jonah, Lindqvist | 8",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "details",
+   "run": 2,
+   "passage": 0,
+   "kind": "review",
+   "hash": "136342e7bca8ec92",
+   "text": "NONE",
+   "finish": "stop"
+  },
+  {
+   "story": "station",
+   "way": "details",
+   "run": 2,
+   "passage": 1,
+   "kind": "passage",
+   "hash": "a5ee6ee1e6c1c5b1",
+   "text": "SUMMARY:\nLindqvist tells Jonah the crack is eight days old and has marked its growth with dots of red nail varnish each morning. Jonah calculates the wall will fail in five or six days. Lindqvist gives Jonah the drill key for good, says he is finished with it, and asks to tell the others himself. He mentions the buyer's boat coming Sunday to the old moon pool on the south side, with room for six. At breakfast Lindqvist confesses everything to the whole crew. Teo reveals he has known for a month and proves the buyer pays Lindqvist one ninth of the real price. Okafor decides they all leave Sunday on that boat and that the buyer will pay for the tickets; Jonah is to keep them alive until then. They brace the crack with bed frames, a goalpost and the sawn mess table. On Friday the pump gasket fails; Maren cuts a new gasket from the leather lining of her grandfather's violin case, badly cutting her left palm — nine stitches by Okafor, and she cannot play violin for months, perhaps not as before. That night the ice sings by itself. On Sunday they board the boat at the moon pool. Teo blackmails the buyer with his notebook (a copy lies in the station's safe): five passengers and a cat, plus full hospital payment in Bergen until Elin is well. The buyer agrees. Eleven minutes out, the station's lights go off behind them; Jonah gives the drill key back to Lindqvist, who drops it into the bilge.\n\nFACTS:\nCHANGE | F2 | Lindqvist's drill key | Jonah wore the drill key, then handed it back to Lindqvist, who dropped it into the bilge of the buyer's boat. | all\nEND | F3 | failing pump number three\nEND | F4 | cracked drill hall wall\nEND | F5 | Lindqvist's secret drilling\nCHANGE | F6 | smuggler's radio code | Teo has proven from his notebooks that the buyer pays Lindqvist one ninth of the real helium price, and the whole crew now knows about the code. | all\nCHANGE | F7 | helium flasks on trolley | The fourteen yellow-banded steel flasks stand on the trolley at the moon pool beside Lindqvist as the crew boards the buyer's boat. | all\nCHANGE | F11 | Elin in Bergen hospital | The buyer has agreed to pay the Bergen hospital for Elin until the child is well. | all\nNEW | threat | wall collapse in five days | Jonah calculated the cracked wall would fail in five or six days if the drill stayed off. | Jonah, Lindqvist\nNEW | threat | buyer blackmail deal | Teo blackmailed the buyer with a copy of his notebook in the station's safe, and the buyer took all five of them and the cat aboard. | all\nNEW | person | Maren's cut hand | Maren's left palm was cut deep fitting a gasket and Okafor sewed nine stitches; she cannot play violin for some months, perhaps never as before. | all\nNEW | detail | nail varnish marks | Lindqvist marked the crack's growth daily with dots of red nail varnish, and the dots grew closer together after the bracing. | all\nNEW | detail | violin case gasket | Maren cut the pump's last gasket from the leather lining of her grandfather's violin case, which he carried from Tromsø to Halifax. | all\nNEW | detail | Tethys Deep went dark | Eleven minutes after the boat left, the station's lights went off all at once behind them. | all\nNEW | detail | Sunday moon pool rendezvous | The buyer's boat comes on Sunday to the old moon pool on the south side, which appears on no plan. | all",
+   "finish": "stop"
+  }
+ ]
+}

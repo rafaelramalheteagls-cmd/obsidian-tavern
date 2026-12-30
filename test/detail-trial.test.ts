@@ -1,6 +1,7 @@
+import {readFileSync} from 'node:fs'
 import {expect,test} from 'vitest'
 import {factsRequest} from '../packages/memory-engine/src/index.ts'
-import {inventedAnswer,plays,playStory,readAnswer,saysDetail,scoreStory,trialVerdict,withDetails,type Asked} from './detail-trial.ts'
+import {inventedAnswer,playCode,plays,playStory,readAnswer,saysDetail,scoreStory,trialVerdict,withDetails,type Asked} from './detail-trial.ts'
 import {detailStories} from './fixtures/detail-stories.ts'
 
 test('every detail is in its passage and in no other, and every matter is in the story',()=>{
@@ -41,4 +42,19 @@ test('the whole test runs with invented answers, and its rules tell a gain from 
   expect(trialVerdict(rows.map(row=>({...row,wrong:row.way==='details'?1:0}))).rules['at most 2 more wrong lines']).toBe(false)
   const same=trialVerdict(await run(true))
   expect(same.passed).toBe(false);expect(same.rules['at least 10 points more details remembered']).toBe(false)
+})
+test('keeps the result of the real test of 2026-12-30: more remembered, but the rules not met',async()=>{
+  const {answers,judged}=JSON.parse(readFileSync(new URL('fixtures/detail-trial-answers.json',import.meta.url),'utf8')) as {answers:(Omit<Asked,'messages'>&{text:string;finish:string})[];judged:Record<string,number>}
+  expect(answers).toHaveLength(63)
+  const rows=await Promise.all(plays.map(async({story,way,run})=>{
+    const played=await playStory(story,way,run,async request=>{
+      const found=answers.find(row=>row.hash===request.hash&&row.run===run&&row.way===way&&row.kind===request.kind)
+      // The provider failed on the last check of all, and the app leaves the list as it is then.
+      return found??{text:'',finish:request.kind==='review'?'length':'missing'}
+    })
+    return {...scoreStory(played),wrong:judged[playCode(played)]!}
+  }))
+  const {rules,passed,shares}=trialVerdict(rows)
+  expect(passed).toBe(false);expect(Object.entries(rules).filter(([,kept])=>!kept).map(([rule])=>rule)).toEqual(['at least 10 points more details remembered','at most 2 more wrong lines'])
+  expect(Object.values(shares).map(Math.round)).toEqual([75,84,29,50])
 })

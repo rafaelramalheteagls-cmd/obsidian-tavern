@@ -3,10 +3,9 @@
 // `rehearse` plays with invented answers and lets every request leave a real host on this computer, to a provider that only repeats a word.
 // `phone` sends the 64 REAL requests through the test app, only with the owner's yes. It can be started again and goes on where it was.
 // `read` shows what the memory holds in the end without the way, for judging by hand in <answers>.judged.json as {code: wrong lines}. `score` applies the rules.
-import {createHash} from 'node:crypto'
 import {existsSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {fallback} from '../packages/core/src/index.ts'
-import {inventedAnswer,plays,playStory,scoreStory,trialVerdict,type Asked,type Played} from '../test/detail-trial.ts'
+import {inventedAnswer,playCode,plays,playStory,scoreStory,trialVerdict,type Asked,type Played} from '../test/detail-trial.ts'
 import {rehearsalHost} from './rehearsal-host.mts'
 import {testApp,type AppAnswer} from './test-app.mts'
 
@@ -67,16 +66,19 @@ if(mode==='phone'){
   }finally{await app.close()}
   process.exit()
 }
-const played:Played[]=await Promise.all(plays.map(({story,way,run})=>playStory(story,way,run,async request=>{const found=kept(request);if(!found)throw Error('no answer yet: '+nameOf(request));return found})))
-// With the content, so that the code of one play says nothing about the next.
-const code=(row:Played)=>createHash('md5').update(row.story.id+row.way+row.run+JSON.stringify(row.facts.map(fact=>fact.text))).digest('hex').slice(0,8)
-if(mode==='read')for(const row of [...played].sort((a,b)=>code(a)<code(b)?-1:1))
+const played:Played[]=await Promise.all(plays.map(({story,way,run})=>playStory(story,way,run,async request=>{const found=kept(request)
+  // The provider failed on the last check of all. The app leaves the list as it is then. Decided before anything was judged.
+  if(!found&&state.stopped&&request.kind==='review')return {text:'',finish:'length'}
+  if(!found)throw Error('no answer yet: '+nameOf(request))
+  return found
+})))
+if(mode==='read')for(const row of [...played].sort((a,b)=>playCode(a)<playCode(b)?-1:1))
   // Without the kind, which would tell the way.
-  console.log('\n== '+code(row)+' '+row.story.id+'\n'+row.facts.map((fact,index)=>[index+1,fact.title,fact.text,fact.knows==='*'?'all':fact.knows.join(', '),fact.source+(fact.unsure?' unsure':'')].join(' | ')).join('\n'))
+  console.log('\n== '+playCode(row)+' '+row.story.id+'\n'+row.facts.map((fact,index)=>[index+1,fact.title,fact.text,fact.knows==='*'?'all':fact.knows.join(', '),fact.source+(fact.unsure?' unsure':'')].join(' | ')).join('\n'))
 else{
   const judged=JSON.parse(readFileSync(file.replace(/\.json$/,'')+'.judged.json','utf8')) as Record<string,number>
-  if(played.some(row=>judged[code(row)]===undefined))throw Error('not everything is judged')
-  const rows=played.map(row=>({...scoreStory(row),wrong:judged[code(row)]!}))
+  if(played.some(row=>judged[playCode(row)]===undefined))throw Error('not everything is judged')
+  const rows=played.map(row=>({...scoreStory(row),wrong:judged[playCode(row)]!}))
   console.table(rows.map(({remembered,lasting,told,language:_,...row})=>({...row,remembered:remembered.length,lasting:lasting.length,told:told.join()})))
   console.log(trialVerdict(rows),state.sent,'requests',state.tokens,'tokens')
 }
