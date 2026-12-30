@@ -369,8 +369,15 @@ export type ActiveWorldView={counts:{applied:number;waited:number;settled:number
   unsaid:{name:string;attribute:string;value:string;place:number}[]}
 export type StoryWaitReason=ActiveWorldView['waiting'][number]['why']
 /** What the app remembers of the story of a chat, for the player to look at. `source`: the message a value comes from. */
-export type StoryListView={entries:{id:string;kind:'person'|'item'|'quest'|'pair';name:string;over?:true
+export type StoryListView={
+  /** Decisions that count no more, because their message was edited. */
+  dropped?:number
+  entries:{id:string;kind:'person'|'item'|'quest'|'pair';name:string;over?:true
   values:{attribute:string;value?:string;source?:string;place?:number
+    /** The player can decide about it. */
+    open?:true
+    /** What the player decided. `was`: what was taken away. `undo`: names the decision. `again`: a later message said the wrong thing once more. */
+    player?:{said:'confirmed'|'corrected'|'rejected'|'over';undo:string;was?:string;source:string;place:number;again?:number}
     /** Only a tracker names it. */
     likely?:true
     /** Another value that a reply gave. Probable, or in conflict with the rest. */
@@ -601,6 +608,16 @@ export type MemoryFactView={id:string;seen:string;kind:'object'|'promise'|'threa
   source:string;message:number;from?:number;unsure:boolean;owner:boolean;pinned:boolean;ended:boolean
   /** What the AI wrote after the owner's text. `ended`: that the matter is over. */
   proposal:{text:string;knows:'*'|string[]}|'ended'|null}
+/** The longest value a tracker gives, and the longest one the player writes, which has to fit in one line of a prompt. */
+export const storyValueLimit=500,storyTextLimit=200
+/**
+ * What the player decides about one value in the list of the story. `value` and `maybe` are what the screen showed: anything else there
+ * by now is refused. `over`: it was so, and no longer is.
+ */
+export const storyChoiceSave=z.union([z.strictObject({branch:id,undo:id}),z.strictObject({branch:id,entity:z.string().min(1).max(500),attribute:z.string().min(1).max(40),
+  value:z.string().max(storyValueLimit).optional(),maybe:z.string().max(storyValueLimit).optional(),
+  choice:z.union([z.strictObject({value:factLine(storyValueLimit)}),z.strictObject({not:z.string().min(1).max(storyValueLimit)}),z.strictObject({over:z.literal(true)})])})])
+export type StoryChoiceSave=z.infer<typeof storyChoiceSave>
 /** Reads summarized messages that have no facts yet; `requests` is the most that the owner agreed to on screen. */
 export const memoryFactSearch=z.strictObject({branch:id,requests:z.number().int().positive().max(100_000)})
 export type MemoryFactSearch={state:'idle'|'reading'|'failed'

@@ -120,8 +120,8 @@ describe.each(Object.keys(open))('what the app remembers, for the player, on the
     const second=(await chat.view()).history.at(-1)!.id,before=JSON.stringify(chat.repo.read()),sent=chat.requests.length
     const of=async(at=chat.branch)=>(await list(at)).entries.find(row=>row.name==='Lantern')!
     const owner=(await of()).values.find(row=>row.attribute==='owner')
-    expect(owner).toEqual({attribute:'owner',value:'Ana',source:first,place:2,maybe:{value:'Helena',source:second,place:4,why:'not-in-text',probable:true}})
-    expect((await of(fork)).values.find(row=>row.attribute==='owner')).toEqual({attribute:'owner',value:'Ana',source:first,place:2})
+    expect(owner).toEqual({attribute:'owner',open:true,value:'Ana',source:first,place:2,maybe:{value:'Helena',source:second,place:4,why:'not-in-text',probable:true}})
+    expect((await of(fork)).values.find(row=>row.attribute==='owner')).toEqual({attribute:'owner',open:true,value:'Ana',source:first,place:2})
     // Notes may be a secret, and the scene is not something to remember.
     expect(JSON.stringify(await list())).not.toMatch(/stole|scene/)
     // The switch of the chat is still off: nothing was written, sent or put in a prompt.

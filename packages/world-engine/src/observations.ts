@@ -45,4 +45,8 @@ export type SourceReading={observations:readonly Observation[];people:readonly s
  * A reading with what only the host knows: the accepted message, its place in this path, and the configuration it was
  * written with. `cut`: it was accepted before its end, so it proves nothing.
  */
-export type ActiveReply=SourceReading&{id:string;place:number;edited?:true;cut?:true;configuration?:string}
+export type ActiveReply=SourceReading&{id:string;place:number;edited?:true;cut?:true;configuration?:string
+  /** What the player decided about this message, the oldest first. */
+  words?:readonly PlayerWord[]}
+/** One decision of the player. `value`: so it is. `not`: this reading is wrong. `over`: this was so until now. */
+export type PlayerWord={id:string;about:Exclude<Subject,{kind:'scene'}>;attribute:string;choice:{value:string;ends?:EndKind}|{not:string}|{over:string}}

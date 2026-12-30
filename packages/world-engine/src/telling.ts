@@ -15,7 +15,8 @@ const longest=400
 
 /**
  * What matters now and can no longer be read in the messages sent, the most useful first. What is only probable is told as that,
- * beside the value that was settled before. Nothing in conflict, nothing that is over, and of something that may be over only that.
+ * beside the value that was settled before. What the player corrected
+ * is told until a reply says it, because the messages sent may still say otherwise. Nothing in conflict, nothing that is over, and of something that may be over only that.
  */
 export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:TellingNeed):ToldLine[]{
   if(room<=0)return []
@@ -37,25 +38,32 @@ export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:Telli
     if(slot.kind==='item')return [owner?.value,owner?.waits?.value].some(name=>name&&about(name))?2:undefined
     return slot.kind==='quest'?3:about(slot.name)?1:undefined
   }
-  const rows=new Map<string,{name:string;rank:number;since:number;parts:string[];sources:Set<string>}>()
+  const heardAt=(place:number|undefined)=>place!==undefined&&sent(place)
+  const rows=new Map<string,{name:string;rank:number;since:number;parts:string[];fixed:string[];sources:Set<string>}>()
   for(const slot of slots){
     // Somebody dead is told on purpose: that is what a story must not forget.
-    const {waits}=slot
-    if(slot.untold||waits&&!waits.likely||sent(waits?waits.told:slot.told!))continue
-    const own=rank(slot)
+    const {waits,player,value}=slot
+    if(slot.untold||value===undefined&&!waits||waits&&!waits.likely)continue
+    const fixed=value!==undefined&&(player?.said==='corrected'||player?.said==='rejected')&&!(slot.told!>Math.max(player.place,player.again??0)&&sent(slot.told!))
+    if(!fixed&&sent(waits?waits.told:slot.told!))continue
+    // A message that goes out and is wrong matters whatever it is about.
+    const own=rank(slot)??(fixed&&(heardAt(player!.place)||heardAt(player!.again))?2:undefined)
     if(own===undefined)continue
-    const row=rows.get(slot.entity)??{name:slot.name,rank:own,since:0,parts:[],sources:new Set<string>()}
+    const row=rows.get(slot.entity)??{name:slot.name,rank:own,since:0,parts:[],fixed:[],sources:new Set<string>()}
     // Who has a thing is true whether it was given or only lent. That it is theirs now would not be.
     const maybe=waits&&'since message '+waits.place+' probably '+(slot.attribute==='owner'?'with ':'')+waits.value
-    row.parts.push(slot.attribute+' '+[slot.value===undefined?undefined:(slot.likely?'probably ':'')+slot.value,maybe].filter(part=>part!==undefined).join(', '))
+    ;(fixed?row.fixed:row.parts).push(slot.attribute+' '+[value===undefined?undefined:(slot.likely?'probably ':'')+value+(fixed?' (corrected by the player)':''),maybe].filter(part=>part!==undefined).join(', '))
     row.since=Math.max(row.since,slot.since??waits!.place)
     if(slot.source)row.sources.add(slot.source)
     if(waits)row.sources.add(waits.message)
     rows.set(slot.entity,row)
   }
   const lines:ToldLine[]=[]
-  for(const {name,since,parts,sources} of [...rows.values()].sort((a,b)=>a.rank-b.rank||b.since-a.since)){
-    const text='[message '+since+'] '+name+': '+parts.join('; ')
+  for(const {name,since,parts,fixed,sources} of [...rows.values()].sort((a,b)=>a.rank-b.rank||b.since-a.since)){
+    const lineOf=(parts:string[])=>'[message '+since+'] '+name+': '+parts.join('; ')
+    let text=lineOf([...fixed,...parts])
+    // A correction is not lost because the rest of the line is long.
+    if(text.length>longest&&fixed.length)text=lineOf(fixed)
     if(text.length<=longest&&cost([...lines.map(row=>row.text),text])<=room)lines.push({text,sources:[...sources]})
   }
   return lines

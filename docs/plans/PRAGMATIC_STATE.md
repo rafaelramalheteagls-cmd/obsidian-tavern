@@ -1,6 +1,6 @@
 # World Engine: a pragmatic state
 
-**Status: approved by the owner on 2026-12-30. Steps 1 and 2 are built, with [their](#step-1-the-result) [results](#step-2-the-list) below.** Steps 3, 5 and 6 need their own yes. It carries out the decision of the owner of the same day: absolute semantic proof is no longer the condition for every piece of help. No request was sent to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
+**Status: approved by the owner on 2026-12-30. Steps 1 to 3 are built, with [their](#step-1-the-result) [results](#step-2-the-list) [below](#step-3-corrections).** Steps 4, 5 and 6 need their own yes. It carries out the decision of the owner of the same day: absolute semantic proof is no longer the condition for every piece of help. No request was sent to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
 
 ## In short
 
@@ -241,6 +241,27 @@ Built on 2026-12-30: a button in the details of every chat, below the switch, [S
 - **Not yet:** the link to the facts of the memory. The plan has it; it comes with the decisions of step 3, where both are needed.
 - Tested on both databases, in both languages, on the sizes of a PC and a phone, and by keyboard. Not yet on a real phone or with a screen reader.
 
+## Step 3: corrections
+
+Built on 2026-12-30: [story-choices.ts](../../packages/core/src/story-choices.ts) (format), [active.ts](../../packages/world-engine/src/active.ts) (rules) and [the list](../../apps/web/src/StoryList.tsx) (buttons).
+
+**What is different from the plan above**
+- **A thing is known by its name at the message the decision is about.** The message that first told of it is not needed: a decision is applied right after its message is read, when it is clear which thing the name means.
+- **Undo names the decision it takes back.** So there is never a doubt about which one, and the state is exactly what it was.
+- **"No longer true" belongs to the reply before the newest one** where that is possible. Otherwise writing the newest reply again would bring the value back.
+- **The same mistake counts again when the text tells that it happened.** The first format ignored it until something else came. A lantern can come back to the person it was wrongly given to.
+- **A correction is told to the AI also while the wrong message is still sent,** until a reply says the right value.
+- **Left for later:** the link to the facts of the memory. `holder`, `place` and adding belong to step 4. Who owns one of two things with the same name can not be decided.
+
+**Checked**
+- On both databases: swipes, edits and going back to the old text, branches, hidden messages, an outdated screen, deletion, backup.
+- Step by step is the same as from zero, and taking a reply back takes its decisions back.
+- Requests are byte for byte the same with corrections while the switch is off. The numbers of step 1 did not change.
+- A backup with corrections was restored, continued and backed up by the code of 0.1.12, 0.1.17, 0.1.18, 0.1.20 and 0.1.23, and restored again: the list was the same each time. An older app keeps them without showing them.
+- 1,000 corrections in 2,500 replies: 0.04 s more on the PC.
+
+**Not checked:** a real phone, a screen reader, and whether a model follows a correction. The last one is step 5.
+
 ## Risks
 
 | Risk | What is done |
@@ -256,7 +277,7 @@ Built on 2026-12-30: a button in the details of every chat, below the switch, [S
 ## Decisions for the owner
 
 1. Decided on 2026-12-30: this direction and step 1.
-2. Later, before step 3: the changed format of the corrections.
+2. Decided on 2026-12-30: corrections are kept with the records of the memory, and step 3.
 3. Later, before step 5: the real test.
 
 ## Run the measurement

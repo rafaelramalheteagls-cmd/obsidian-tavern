@@ -18,6 +18,7 @@ export function ChatExport({t,branch,title,empty}:{t:Translator;branch:string;ti
   }
   return <section className="chatExport" aria-label={t('Export this chat','Exportar esta conversa')}>
     <h3>{t('Export this chat','Exportar esta conversa')}</h3>
+    <p>{t('The memory, the facts and your corrections of the story do not go along. A full backup has them.','A memória, os fatos e as suas correções da história não vão junto. O backup completo leva tudo.')}</p>
     <div>
       <button type="button" className="outline" disabled={busy||empty} onClick={()=>void save('text')}>{t('Text file','Arquivo de texto')}</button>
       <button type="button" className="outline" disabled={busy||empty} onClick={()=>void save('sillytavern')}>SillyTavern</button>
