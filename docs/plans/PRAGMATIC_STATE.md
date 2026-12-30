@@ -275,6 +275,21 @@ Built on 2026-12-30. **Add to the story** makes a new person, thing, quest or re
 
 **Checked** on both databases, with a preset, with none and in a group; in EN on a desktop size and PT-BR on a mobile one. Requests with the switch off are the same, byte for byte. **Not checked:** a real phone, and whether a model uses such a line well (step 5). The link to the facts of the memory is still missing.
 
+## A first look with a real model
+
+On 2026-12-30 the owner asked for a small test with the AI set up on their phone (GLM 5.3 Flash, their default preset, 0.1.24). The chats were invented. This is not step 5: 14 requests, few answers per case.
+
+| Case | Without the line | With the line |
+|---|---|---|
+| Added: with whom a thing is | invented another answer (1 of 1) | used it (1 of 1) |
+| Corrected: "Casados" to "Irmãos", the wrong tracker still in the request | "husband" (1 of 1) | "husband" once, then "brother" 3 times (3 of 4) |
+| The same, told as "Irmãos, not Casados" | | "brother" (3 of 3) |
+| Added, but newer text says otherwise | right (1 of 1) | followed the newer text (1 of 1) |
+| Added, nothing to do with the scene | | stayed out (1 of 1) |
+
+- **A correction now also names what was wrong**, while a message that says so goes out: at most the newest two values, and none that is long. It was right each time, but so was the old wording in the repeat. That it is better is not shown.
+- In one answer the model wrote the correction into its own memory tracker as a "correction of the player". The words of a note can come back in a tracker.
+
 ## Risks
 
 | Risk | What is done |
