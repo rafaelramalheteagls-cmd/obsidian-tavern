@@ -12,6 +12,7 @@ Two requests of a tester about branches. No change of the database format or of 
 
 **Fixed**
 - A new branch starts with the manual memory of the one it was made from, instead of an empty one. Branches made before stay as they were (#250).
+- The SillyTavern export of a branch no longer has edits that only another branch shows, as other versions of a reply (#253).
 
 ## 0.1.21 (2026-12-30)
 
