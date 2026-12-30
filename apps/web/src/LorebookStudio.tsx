@@ -245,7 +245,8 @@ export default function LorebookStudio({t,toolbar,canLeave,dirtyChanged,sessionS
   const [binding,setBinding]=useState<StudioBinding>()
   const [picking,setPicking]=useState<StudioEditor>()
   const [pinRevision,setPinRevision]=useState('')
-  const [busy,setBusy]=useState(false)
+  // The books are read as soon as the screen opens. Until then no button may look ready, or a press on it is lost.
+  const [busy,setBusy]=useState(true)
   const [error,setError]=useState('')
   const [status,setStatus]=useState('')
   const mounted=useRef(false),working=useRef(false),heading=useRef<HTMLHeadingElement>(null),alert=useRef<HTMLParagraphElement>(null)

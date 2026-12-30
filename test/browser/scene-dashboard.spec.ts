@@ -146,7 +146,8 @@ test('only projects accepted reports through streaming, partial review and contr
     return top
   })
   expect(top).toBe(24)
-  const writes=f.writes.length
+  // The draft is kept by itself 400 ms after the typing, which a slow machine reaches in here.
+  const writes=()=>f.writes.filter(path=>path!=='/api/drafts').length,before=writes()
   await open(page)
   await expect(scene).toContainText('Latest accepted reply')
   await expect(scene).toContainText('Third bell')
@@ -162,7 +163,7 @@ test('only projects accepted reports through streaming, partial review and contr
   await close(page)
   expect(await page.locator('.feed').evaluate(el=>el.scrollTop)).toBe(top)
   await expect(composer(page)).toHaveValue('A draft to keep')
-  expect(f.writes).toHaveLength(writes)
+  expect(writes()).toBe(before)
   expect(f.calls).toHaveLength(1)
   await composer(page).clear()
   const stream=await f.ask('New alternative')

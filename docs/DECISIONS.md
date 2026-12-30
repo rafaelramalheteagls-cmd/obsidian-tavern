@@ -235,7 +235,7 @@ Keep opaque semantic fixtures as the next candidate pending owner approval. Chro
 
 ## 2026-12-17 · Semantic islands experiment (OBS-014.3B.3B)
 
-Pin parse5 7.1.2 with entities 4.5.0 for an isolated worker only. Share one checked projection between DOM construction and opaque sandbox experiments. Keep narrative in React. Neither adapter is selected for production. Changes to parser versions require rechecking the tokenizer API, notices, limits and browser equivalence. [Revised scope](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/tasks/OBS-014.3B.3B.md)
+Pin parse5 8.1.1 with entities 9.0.0 (until 2026-12-30: 7.1.2 with 4.5.0, which could be made to hang) for an isolated worker only. Share one checked projection between DOM construction and opaque sandbox experiments. Keep narrative in React. Neither adapter is selected for production. Changes to parser versions require rechecking the tokenizer API, notices, limits and browser equivalence. [Revised scope](https://github.com/rafaelramalheteagls-cmd/obsidian-tavern/blob/37ee48314110c8367692dfef2266d2ad4fec0629/docs/coordination/tasks/OBS-014.3B.3B.md)
 
 ## 2026-12-17 · CSS feasibility (OBS-014.3B.4A)
 
