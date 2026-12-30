@@ -1,8 +1,14 @@
 {
  "model": "glm-5.3-flash, low reasoning",
  "date": "2026-12-29",
- "sent": 9,
- "tokens": 16282,
+ "sent": {
+  "notes": 9,
+  "simple": 4
+ },
+ "tokens": {
+  "notes": 16282,
+  "simple": 6433
+ },
  "answers": [
   {
    "story": "mill",
@@ -39,6 +45,42 @@
    "ms": 3438,
    "input": 1374,
    "output": 252
+  },
+  {
+   "story": "mill",
+   "language": "en",
+   "way": "simple",
+   "text": "SUMMARY:\nMarek, still working, gave Sonja the brass sieve, saying she sifts better than he does. Piet read the almanac by the stove; Ada asked to see it, but Piet teased her and said after supper. After supper Piet laid the almanac in Ada's lap, lending it to her until the new moon, and she read it by the lamp. The cat jumped onto the shelf and knocked the blue jug down, shattering it into forty pieces; Sonja sighed and fetched the broom.\n\nFACTS:\nKEEP | F1\nNEW | object | brass sieve | Marek gave Sonja his brass sieve, telling her to keep it because she sifts better. | all | 2\nNEW | object | almanac lent to Ada | Piet lent Ada the almanac until the new moon. | all | 6\nNEW | object | blue jug broken | The blue jug was shattered into forty pieces when the cat knocked it from the shelf. | all | 8\n\nEVENTS:\nGIVE | brass sieve | Sonja | 2\nLEND | almanac | Ada | 6\nGONE | blue jug | 8",
+   "ms": 3137,
+   "input": 1339,
+   "output": 282
+  },
+  {
+   "story": "mill",
+   "language": "pt",
+   "way": "simple",
+   "text": "SUMMARY:\nMarek entregou a peneira de latão a Sonja, dizendo que ela peneira melhor. Ada pediu para ver o almanaque de Piet; ele adiou para depois do jantar. Após o jantar, Piet passou o almanaque a Ada, dizendo \"Até a lua nova, nem um dia a mais\", e Ada o leu à luz da lamparina. O gato derrubou o jarro azul, que quebrou em quarenta pedaços, e Sonja foi buscar a vassoura.\n\nFACTS:\nKEEP | F1\nNEW | object | peneira de latão | Sonja ficou com a peneira de latão que Marek lhe entregou. | all | 2\nNEW | object | jarro azul quebrado | O jarro azul caiu da prateleira e quebrou em quarenta pedaços. | all | 8\nNEW | promise | almanaque após a lua nova | Piet disse a Ada que o almanaque vale até a lua nova, nem um dia a mais. | all | 6\n\nEVENTS:\nGIVE | peneira de latão | Sonja | 2\nGIVE | almanaque | Ada | 6\nGONE | jarro azul | gato | 8",
+   "ms": 2880,
+   "input": 1387,
+   "output": 295
+  },
+  {
+   "story": "toll-house",
+   "language": "en",
+   "way": "simple",
+   "text": "SUMMARY:\nAt the toll house, Greta secretly slipped Emil's snuff box from his pocket into her sleeve while Emil dozed; only Jonas saw it, and Greta knew he did. Jonas said nothing. Wanda told Jonas that when she retires, the toll seal will go to him, and tucked it back under her collar. When Emil woke and found the box gone, he accused Wanda of taking it; Wanda swore she did not, while Greta stirred her tea.\n\nFACTS:\nKEEP | F1\nNEW | object | snuff box stolen | Greta secretly took Emil's snuff box and hid it in her sleeve; Emil wrongly accused Wanda of taking it. | Greta, Jonas\nNEW | promise | toll seal for Jonas | Wanda promised Jonas that the toll seal will go to him when she retires. | Wanda, Jonas\n\nEVENTS:\nGIVE | snuff box | Greta | 2\nTALK | toll seal | Jonas | 4",
+   "ms": 2422,
+   "input": 1310,
+   "output": 235
+  },
+  {
+   "story": "toll-house",
+   "language": "pt",
+   "way": "simple",
+   "text": "SUMMARY:\nNa casa do pedágio, Greta passa secretamente a caixa de rapé de Emil do bolso dele para a própria manga, e apenas Jonas vê o furto, algo que Greta sabe. Emil acorda, percebe que a caixa sumiu e acusa Wanda, que jura que não pegou. Wanda promete a Jonas que, quando se aposentar, o selo do pedágio vai para ele.\n\nFACTS:\nKEEP | F1\nNEW | object | caixa de rapé de Emil | Greta escondeu a caixa de rapé de Emil na própria manga, e Emil acredita que Wanda pegou. | Jonas, Greta | 6\nNEW | promise | selo do pedágio para Jonas | Wanda prometeu a Jonas que, quando se aposentar, o selo do pedágio irá para ele. | all | 4\n\nEVENTS:\nGIVE | caixa de rapé | Greta | 2",
+   "ms": 2577,
+   "input": 1341,
+   "output": 244
   }
  ]
 }

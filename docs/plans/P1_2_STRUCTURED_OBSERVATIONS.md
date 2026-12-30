@@ -1,6 +1,6 @@
 # P1.2: structured observations from the memory's own answer
 
-**Status: the first form failed its real test and is not built in ([result](#the-result)). A shorter one is [prepared, not sent](#step-6-a-second-shorter-form).** Nothing here is in the app, and its prompts are unchanged.
+**Status: closed. Two forms were tried with a real model, and neither was followed in all of the first four answers ([first](#the-result), [second](#the-result-of-the-second-form)).** By the rules written before, both tests stopped there, and there is no third form. Nothing here is in the app, and its prompts are unchanged.
 
 **In short**
 - Most wrong references come from the app, not from the model: when a line has no message number, the app writes the last message.
@@ -266,15 +266,35 @@ If S1, S2 or S3 fails, no real test is proposed.
 
 These results allow the test to be proposed. They do not say how well a model does.
 
-### The real test, prepared and not sent
+### The real test of the second form
 
 - **52 requests:** 4 for the form and 48 for the test, about 130,000 tokens with the answers. Never more than 60 requests or 260,000 tokens, counted anew.
 - **Rehearsed** with a local copy of the app and a provider that only repeats a word: exactly the 52 prepared requests left, and no other. Together they have the hash `274648c935cd1671`.
-- **The stops** are those of Step 5. Sending needs a new yes of the owner.
+- **The stops** are those of Step 5. The owner said yes, and the phone showed all 52 as prepared before any was sent.
 
 `node --import tsx scripts/observations-test.mts prepare|rehearse|check|develop|phone|form|read|score dist/simple/results.json`
 
 The sender now asks in the second form. The answers to the first one are kept, and are still counted in the first form.
+
+### The result of the second form
+
+**Three of the four development answers followed the form, and all four had to.** So the test stopped, its 48 requests were not sent, and this way of asking is closed.
+
+| Answer | Rows | Can be read | Follows the form | Events used |
+| --- | --- | --- | --- | --- |
+| Mill, English | 3 | 2 | No: `GONE \| blue jug \| 8` does not say who had it | 2 of 3 |
+| Mill, Portuguese | 3 | 3 | Yes | 3 of 3 |
+| Toll house, English | 2 | 2 | Yes | 1 of 1 |
+| Toll house, Portuguese | 1 | 1 | Yes | 1 of 1 |
+| **Together** | **9** | **8** | **3 of 4** | **7 of 8** |
+
+- **Much better than the first form:** 7 of 8 events could be used instead of 2, all from the right message and with no false change. The promised seal is `TALK` once and left out once.
+- **What was still wrong:** the missing field. A loan is once more written as a gift, and the holder of the broken jug is "the cat".
+- **It was close, and the rule still holds.** A reader that did not need the missing field would have let the test go on. Changing that after seeing the answer would mean choosing the rule by the result.
+- **What four answers do not show:** false changes in the passages with the hard traps, and what happens to summaries, facts and time. All of that belonged to the 48 requests.
+- **Used:** 4 requests of 60 and 6,433 tokens of 260,000.
+
+Opening it again would be a new decision of the owner, with rules of its own.
 
 ## Repeat it
 
