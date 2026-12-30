@@ -4,8 +4,8 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {afterEach,describe,expect,test} from 'vitest'
 import {wasmDatabase,type WasmDb} from '../apps/android/src/worker/wasm-sql.ts'
-import {readableStoryChoice,storyChoices,storyChoiceLimits,writeStoryState,type Memory,type Repository,type StoryChoice} from '../packages/core/src/index.ts'
-import {storyTextLimit,storyValueLimit,type StoryListView} from '../packages/contracts/src/index.ts'
+import {readableStoryChoice,storyAttributes,storyChoices,storyChoiceLimits,writeStoryState,type Memory,type Repository,type StoryChoice} from '../packages/core/src/index.ts'
+import {storyAddLimit,storyFields,storyNameLimit,storyTextLimit,storyValueLimit,type StoryListView} from '../packages/contracts/src/index.ts'
 import {SqliteRepository} from '../packages/database/src/index.ts'
 import {SqlRepository} from '../packages/database/src/repository.ts'
 import {activeSlots,conditionOf,newWorld,readOmp,stepWorld,tellState,undoWorld,type PlayerWord} from '../packages/world-engine/src/index.ts'
@@ -59,10 +59,28 @@ describe('what the player decides about a value',()=>{
     expect(slot(world).value).toBeUndefined();expect(slot(world).player).toMatchObject({id:'b',said:'over',was:'Rui',again:3})
     expect(slot(read([...gift,lantern('Rui','Ana gives the lantern to Rui.')],{3:[word('b',{over:'Ana'})]})).value).toBe('Rui')
   })
-  test('nothing follows for other values, and no decision makes something that is not there',()=>{
-    const plain=read(gift),world=read(gift,{2:[word('a',{value:'Helena'}),{id:'x',about:{kind:'quest',name:'Nothing'},attribute:'state',choice:{value:'Done'}}]})
+  test('nothing follows for other values, and what is not there can not be rejected or over',()=>{
+    const plain=read(gift),world=read(gift,{2:[word('a',{value:'Helena'}),...[{not:'Done'},{over:'Done'}].map(choice=>({id:'x',about:{kind:'quest' as const,name:'Nothing'},attribute:'state',choice}))]})
     const rest=(of:typeof plain)=>activeSlots(of).filter(row=>row.attribute!=='owner')
     expect(rest(world)).toEqual(rest(plain));expect(world.slots.size).toBe(plain.slots.size)
+  })
+  test('what the player adds is told as that until the story says it, and changes with the story',()=>{
+    const holder=word('h',{value:'Juno'},'holder'),quest:PlayerWord={id:'q',about:{kind:'quest',name:'Find the well'},attribute:'state',choice:{value:'Active'}}
+    const quiet=reply(scene,'Rain.'),world=read([quiet,quiet],{1:[word('a',{value:'Otto'}),holder,quest]})
+    expect(slot(world)).toMatchObject({value:'Otto',added:true,player:{said:'added'}});expect(conditionOf(slot(world))).toBe('confirmed')
+    // No message has it, so it is told whatever is sent, also about somebody who is not here.
+    for(const sent of [[],[1,2]])expect(told(world,sent)).toEqual(['[message 1] Find the well: state Active (added by the player)','[message 1] Lantern: with Juno; owner Otto (added by the player)'])
+    // The player changes it: still something that only the player said.
+    expect(slot(read([quiet],{1:[word('a',{value:'Otto'}),word('b',{value:'Rui'})]}))).toMatchObject({value:'Rui',added:true,player:{said:'added',wrong:['otto']}})
+    // A quest that is done, or a thing that is gone, is not brought up again.
+    expect(told(read([quiet],{1:[{...quest,choice:{value:'Completed',ends:'done'}}]}))).toEqual([])
+    // A reply says the same: from then on it is like everything else.
+    const said=read([quiet,lantern('Otto')],{1:[word('a',{value:'Otto'}),holder]})
+    expect(slot(said).added).toBeUndefined();expect(told(said,[1,2])).toEqual(['[message 1] Lantern: with Juno (added by the player)'])
+    // Once it changes hands, who had it before is no longer known.
+    const given=read([quiet,lantern('Otto'),lantern('Rui','Otto gives the lantern to Rui.')],{1:[word('a',{value:'Otto'}),holder]})
+    expect(slot(given)).toMatchObject({value:'Rui'});expect(given.slots.has('item:lantern\nholder')).toBe(false)
+    undoWorld(given);expect(given.slots.get('item:lantern\nholder')?.value).toBe('Juno')
   })
   test('taking replies back also takes the decisions back',()=>{
     const words={2:[word('a',{value:'Helena'})],3:[word('b',{over:'Helena'})]},world=read(gift,words),state=(of:typeof world)=>[...of.slots].sort()
@@ -90,7 +108,8 @@ test('a record that this version can not read changes nothing',()=>{
     {...good,choice:'release'},{...good,choice:{}},{...good,choice:{value:'a',not:'b'}},{...good,choice:{value:''}},{...good,choice:{value:'x'.repeat(501)}},{...good,choice:{hold:'x'}}]
   for(const row of bad)expect(readableStoryChoice(row),JSON.stringify(row)).toBe(false)
   expect(storyChoices({memories:Object.fromEntries([good,...bad.filter(row=>row)].map((row,index)=>[index,row as Memory]))},'s')).toEqual([good])
-  expect([storyValueLimit,storyTextLimit]).toEqual([storyChoiceLimits.value,storyChoiceLimits.text])
+  expect([storyValueLimit,storyTextLimit,storyNameLimit,storyAddLimit]).toEqual([storyChoiceLimits.value,storyChoiceLimits.text,storyChoiceLimits.name,storyChoiceLimits.added])
+  for(const [kind,fields] of Object.entries(storyFields))expect(fields.toSorted()).toEqual([...storyAttributes[kind as keyof typeof storyAttributes]].sort())
 })
 
 const wasm=createRequire(new URL('../apps/android/package.json',import.meta.url)).resolve('@sqlite.org/sqlite-wasm')
@@ -163,6 +182,24 @@ describe.each(Object.keys(open))('in the app, on the %s database',platform=>{
     expect(()=>writeStoryState(repo,chat.branch,draft=>{(Object.values(draft.memories)[0] as StoryChoice).choice={value:'Otto'}})).toThrow('immutable')
     expect(value(await list())?.value).toBe('Ana')
     await chat.call('POST','/sessions/remove',{id:(await chat.view()).session!.id});expect(count()).toBe(0)
+  })
+  test('something is added in one step, also to a chat without trackers, and stays when the newest reply is written again',async()=>{
+    const {repo,chat,list}=await start(),add=(body:object)=>chat.call<StoryListView>('POST','/sessions/story',{branch:chat.branch,...body}),count=()=>Object.values(repo.read().memories).length
+    const sword={add:{kind:'item',name:'Old sword'},values:[{attribute:'owner',value:'Ana'},{attribute:'holder',value:'Juno'}]}
+    expect((await list()).open).toBeUndefined();await expect(add(sword)).rejects.toThrow('stale')
+    for(let i=0;i<2;i++)await chat.say('The wind turns over the quay.')
+    const view=await add(sword),of=(view:StoryListView,name='Old sword')=>view.entries.find(row=>row.name===name)?.values.map(row=>[row.attribute,row.value,row.player?.said,row.player?.place])
+    expect(of(view)).toEqual([['holder','Juno','added',2],['owner','Ana','added',2]]);expect(count()).toBe(2)
+    await chat.say('The gulls are loud.','regenerate');expect(of(await list())).toHaveLength(2)
+    // More of the same thing, and a relationship.
+    const id=view.entries[0]!.id
+    expect(of(await add({add:{entity:id},values:[{attribute:'location',value:'The mill'}]}))).toHaveLength(3)
+    expect(of(await add({add:{kind:'pair',from:'Ana',to:'Juno'},values:[{attribute:'bond',value:'Sisters'}]}),'Ana → Juno')).toEqual([['bond','Sisters','added',2]])
+    // What is there is corrected, not added, and nothing is saved by halves.
+    const before=count()
+    for(const wrong of [sword,{...sword,add:{kind:'item',name:'old  SWORD'}},{add:{entity:id},values:[{attribute:'rarity',value:'Rare'},{attribute:'owner',value:'Rui'}]},{add:{entity:'item:none'},values:sword.values},
+      {add:{kind:'person',name:'Otto'},values:[{attribute:'hp',value:'5'}]},{add:{kind:'person',name:'Otto'},values:[{attribute:'role',value:'Smith'},{attribute:'role',value:'Cook'}]}])await expect(add(wrong)).rejects.toThrow('stale')
+    await expect(add({add:{kind:'person',name:'Otto'},values:[]})).rejects.toThrow();expect(count()).toBe(before)
   })
   test('the next request is told the correction only where the chat asks for the state',async()=>{
     const sent:string[]=[]

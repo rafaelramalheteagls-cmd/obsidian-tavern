@@ -40,7 +40,7 @@ import {MemoryCatalog} from './memory-catalog.ts'
 import {WorldEngine} from './world-engine.ts'
 import {WorldShadow} from './world-shadow.ts'
 import {storyList} from './story-list.ts'
-import {choiceOf,droppedChoices} from './story-choices.ts'
+import {choicesOf,repliesOf,droppedChoices} from './story-choices.ts'
 import {ContextExposure} from './context-exposure.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 import {activeNote} from './author-note.ts'
@@ -380,17 +380,19 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     ensure(world.live(view.guard),'stale')
     return {state,view,read}
   }
+  const listNow=async(branch:string)=>{
+    const {state,view,read}=await storyNow(branch)
+    return {...(repliesOf(view).length?{open:true}:{}),...storyList(read,undefined,droppedChoices(state,view))}
+  }
   // Works in every chat. Looking at it changes and sends nothing.
   routes.get('/sessions/story/:branch',async req=>{
-    const {state,view,read}=await storyNow(id.parse(req.params.branch!))
-    return storyList(read,undefined,droppedChoices(state,view))
+    return listNow(id.parse(req.params.branch!))
   })
   routes.post('/sessions/story',{bodyLimit:16*1024},async req=>{
     const input=storyChoiceSave.parse(req.body),before=await storyNow(input.branch)
-    app.decideStory(before.view.guard,choiceOf(before.state,before.view,before.read,input))
+    app.decideStory(before.view.guard,choicesOf(before.state,before.view,before.read,input))
     lastPlans.delete(req.session().owner)
-    const {state,view,read}=await storyNow(input.branch)
-    return storyList(read,undefined,droppedChoices(state,view))
+    return listNow(input.branch)
   })
   routes.post('/sessions/resume',async req=>chronicles.resume(req.body))
   routes.get('/sessions/automatic-memory/:branch',async req=>memoryWriter?.status(id.parse(req.params.branch!),req.session().owner)??null)

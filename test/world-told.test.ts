@@ -197,3 +197,14 @@ test('works with the own modules of the app and in a group',async()=>{
     else expect(chat.requests).toHaveLength(11)
   }
 })
+test('what the player adds reaches the AI with a preset, with none and in a group, where no reply has trackers',async()=>{
+  for(const [plain,group] of [[true,false],[false,false],[false,true]] as const){
+    const chat=await start('Windows',plain,group)
+    await chat.say('The wind turns over the quay.');await chat.say('The gulls are loud.')
+    await chat.call('POST','/sessions/story',{branch:chat.branch,add:{kind:'item',name:'Old sword'},values:[{attribute:'holder',value:'Juno'}]})
+    await chat.say('Night falls.');expect(chat.told()).toBeUndefined()
+    await chat.tell(true);await chat.say('Morning comes.')
+    expect(chat.told()).toContain('[message 2] Old sword: with Juno (added by the player)')
+    expect(chat.plan()?.lines).toHaveLength(1)
+  }
+})

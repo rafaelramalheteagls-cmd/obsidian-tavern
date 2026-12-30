@@ -372,12 +372,14 @@ export type StoryWaitReason=ActiveWorldView['waiting'][number]['why']
 export type StoryListView={
   /** Decisions that count no more, because their message was edited. */
   dropped?:number
+  /** There is a reply that something can be added to. */
+  open?:true
   entries:{id:string;kind:'person'|'item'|'quest'|'pair';name:string;over?:true
   values:{attribute:string;value?:string;source?:string;place?:number
     /** The player can decide about it. */
     open?:true
     /** What the player decided. `was`: what was taken away. `undo`: names the decision. `again`: a later message said the wrong thing once more. */
-    player?:{said:'confirmed'|'corrected'|'rejected'|'over';undo:string;was?:string;source:string;place:number;again?:number}
+    player?:{said:'confirmed'|'corrected'|'rejected'|'over'|'added';undo:string;was?:string;source:string;place:number;again?:number}
     /** Only a tracker names it. */
     likely?:true
     /** Another value that a reply gave. Probable, or in conflict with the rest. */
@@ -609,15 +611,22 @@ export type MemoryFactView={id:string;seen:string;kind:'object'|'promise'|'threa
   /** What the AI wrote after the owner's text. `ended`: that the matter is over. */
   proposal:{text:string;knows:'*'|string[]}|'ended'|null}
 /** The longest value a tracker gives, and the longest one the player writes, which has to fit in one line of a prompt. */
-export const storyValueLimit=500,storyTextLimit=200
+export const storyValueLimit=500,storyTextLimit=200,storyNameLimit=120,storyAddLimit=8
 /**
  * What the player decides about one value in the list of the story. `value` and `maybe` are what the screen showed: anything else there
- * by now is refused. `over`: it was so, and no longer is.
+ * by now is refused. `over`: it was so, and no longer is. `add`: something nobody said, about an entry of the list or a new one.
  */
 export const storyChoiceSave=z.union([z.strictObject({branch:id,undo:id}),z.strictObject({branch:id,entity:z.string().min(1).max(500),attribute:z.string().min(1).max(40),
   value:z.string().max(storyValueLimit).optional(),maybe:z.string().max(storyValueLimit).optional(),
-  choice:z.union([z.strictObject({value:factLine(storyValueLimit)}),z.strictObject({not:z.string().min(1).max(storyValueLimit)}),z.strictObject({over:z.literal(true)})])})])
+  choice:z.union([z.strictObject({value:factLine(storyValueLimit)}),z.strictObject({not:z.string().min(1).max(storyValueLimit)}),z.strictObject({over:z.literal(true)})])}),
+  z.strictObject({branch:id,add:z.union([z.strictObject({entity:z.string().min(1).max(500)}),z.strictObject({kind:z.enum(['person','item','quest']),name:factLine(storyNameLimit)}),
+    z.strictObject({kind:z.literal('pair'),from:factLine(storyNameLimit),to:factLine(storyNameLimit)})]),
+    values:z.array(z.strictObject({attribute:z.string().min(1).max(40),value:factLine(storyTextLimit)})).min(1).max(storyAddLimit)})])
 export type StoryChoiceSave=z.infer<typeof storyChoiceSave>
+export type StoryAddition=Omit<Extract<StoryChoiceSave,{add:unknown}>,'branch'>
+/** What the player can say of each kind of entry, what is asked for most first. */
+export const storyFields={item:['holder','owner','location','condition','quantity','category','rarity'],person:['location','condition','role','party role','rank','level'],
+  quest:['state','objective','progress','reward'],pair:['bond']} as const satisfies Record<StoryListView['entries'][number]['kind'],readonly string[]>
 /** Reads summarized messages that have no facts yet; `requests` is the most that the owner agreed to on screen. */
 export const memoryFactSearch=z.strictObject({branch:id,requests:z.number().int().positive().max(100_000)})
 export type MemoryFactSearch={state:'idle'|'reading'|'failed'
