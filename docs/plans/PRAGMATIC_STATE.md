@@ -1,6 +1,6 @@
 # World Engine: a pragmatic state
 
-**Status: approved by the owner on 2026-12-30. Step 1 is built, with [its result](#step-1-the-result) below.** Steps 3, 5 and 6 need their own yes. It carries out the decision of the owner of the same day: absolute semantic proof is no longer the condition for every piece of help. No request was sent to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
+**Status: approved by the owner on 2026-12-30. Steps 1 and 2 are built, with [their](#step-1-the-result) [results](#step-2-the-list) below.** Steps 3, 5 and 6 need their own yes. It carries out the decision of the owner of the same day: absolute semantic proof is no longer the condition for every piece of help. No request was sent to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
 
 ## In short
 
@@ -230,6 +230,16 @@ With 1 in 5 changes false, 94% of the probable values are still right, and 93 to
 ```
 node --import tsx scripts/measure-probable-state.mts
 ```
+
+## Step 2: the list
+
+Built on 2026-12-30: a button in the details of every chat, below the switch, [StoryList.tsx](../../apps/web/src/StoryList.tsx) and [story-list.ts](../../apps/server/src/story-list.ts). It only reads. It works with the state off, and then says that the AI is not reminded.
+
+- People, things, quests and relationships, the ones that changed last first, at most 300. What is over is folded away.
+- A mark only at what is probable or in conflict. An opened line has every value, the message it comes from, and why it is not sure.
+- **Left out:** the scene, notes and what holds only for a moment. Notes may give a secret away. The list says so.
+- **Not yet:** the link to the facts of the memory. The plan has it; it comes with the decisions of step 3, where both are needed.
+- Tested on both databases, in both languages, on the sizes of a PC and a phone, and by keyboard. Not yet on a real phone or with a screen reader.
 
 ## Risks
 

@@ -6,12 +6,15 @@ import {afterEach,describe,expect,test,vi} from 'vitest'
 import {SqlRepository} from '../packages/database/src/repository.ts'
 import {SqliteRepository} from '../packages/database/src/index.ts'
 import {nextConfiguration,withHistoryTrim,type Repository} from '../packages/core/src/index.ts'
-import {activeRules} from '../packages/world-engine/src/index.ts'
+import {ompTrackers} from '../packages/core/src/index.ts'
+import type {StoryListView} from '../packages/contracts/src/index.ts'
+import {activeRules,newWorld,readOmp,stepWorld} from '../packages/world-engine/src/index.ts'
+import {storyList} from '../apps/server/src/story-list.ts'
 import {WorldEngine} from '../apps/server/src/world-engine.ts'
 import type {DocumentStore} from '../apps/server/src/platform.ts'
 import {wasmDatabase,type WasmDb} from '../apps/android/src/worker/wasm-sql.ts'
 import {worldHost} from './fixtures/world-host.ts'
-import {reply,withRecords} from './fixtures/world-stories.ts'
+import {defaultTrackers,reply,withRecords} from './fixtures/world-stories.ts'
 
 // Step 3 of docs/plans/WORLD_ENGINE_ACTIVE.md: a chat that asks for it has its requests told how things stand.
 
@@ -106,6 +109,40 @@ describe.each(Object.keys(open))('the state of the story in requests, on the %s 
     const kept=await engine.read(state,view)
     expect([...kept.slots.values()].find(row=>row.attribute==='owner')).toMatchObject({value:'Ana',waits:{value:'Helena',likely:true}})
   })
+})
+describe.each(Object.keys(open))('what the app remembers, for the player, on the %s database',platform=>{
+  test('is there in every chat, with its origin, on its own path, and changes nothing',async()=>{
+    const chat=await start(platform),list=(at=chat.branch)=>chat.call<StoryListView>('GET','/sessions/story/'+at)
+    expect(await list()).toEqual({entries:[],more:0})
+    await chat.say(lantern('Ana','Ana holds up the lantern.'))
+    const first=(await chat.view()).history.at(-1)!.id,fork=await chat.act('fork',first)
+    await chat.say(lantern('Helena','The gulls are loud today.'))
+    const second=(await chat.view()).history.at(-1)!.id,before=JSON.stringify(chat.repo.read()),sent=chat.requests.length
+    const of=async(at=chat.branch)=>(await list(at)).entries.find(row=>row.name==='Lantern')!
+    const owner=(await of()).values.find(row=>row.attribute==='owner')
+    expect(owner).toEqual({attribute:'owner',value:'Ana',source:first,place:2,maybe:{value:'Helena',source:second,place:4,why:'not-in-text',probable:true}})
+    expect((await of(fork)).values.find(row=>row.attribute==='owner')).toEqual({attribute:'owner',value:'Ana',source:first,place:2})
+    // Notes may be a secret, and the scene is not something to remember.
+    expect(JSON.stringify(await list())).not.toMatch(/stole|scene/)
+    // The switch of the chat is still off: nothing was written, sent or put in a prompt.
+    expect(JSON.stringify(chat.repo.read())).toBe(before);expect(chat.requests).toHaveLength(sent)
+    // Asking with the state on gives the same list.
+    const off=await list();await chat.tell(true);expect(await list()).toEqual(off)
+    await expect(list('no-such-branch')).rejects.toThrow()
+  })
+})
+test('the list keeps the newest entries, and names what is in conflict or over',()=>{
+  const contract={...defaultTrackers,trackers:ompTrackers.map(row=>row.id)},world=newWorld()
+  const thing=(name:string,owner:string,quantity='1')=>['obs_inventory',[['Owner',owner],['Item',name],['Quantity',quantity],['Condition','Good'],['Notes','Secret']]] as const
+  const turns=[[thing('Rope','Ana'),thing('Bread','Ana')],[thing('Cup','Ana'),thing('Bread','Ana','0')],[thing('Rope','Ana'),thing('Rope','Rui')]]
+  const texts=['Ana packs.','Ana eats the bread. The bread is gone.','Rain.']
+  turns.forEach((records,index)=>stepWorld(world,{id:'r'+index,place:2*index+2,...readOmp(withRecords(reply(scene,texts[index]!),...records),contract)},{shared:new Set(),players:new Set()}))
+  const all=storyList(world),named=(name:string)=>all.entries.find(row=>row.name===name)!
+  expect(named('Rope').values.find(row=>row.attribute==='owner')).toMatchObject({value:'Ana',maybe:{value:'Rui',why:'two-values'}})
+  expect(named('Rope').values.find(row=>row.attribute==='owner')!.maybe!.probable).toBeUndefined()
+  expect(all.entries[0]!.name).toBe('Rope');expect(JSON.stringify(all)).not.toContain('Secret')
+  expect(named('Bread').over??named('Bread').values.some(row=>row.maybe)).toBe(true)
+  expect(storyList(world,1)).toEqual({entries:[all.entries[0]],more:all.entries.length-1})
 })
 test('a change that was only offered is never told as done',async()=>{
   const chat=await start()

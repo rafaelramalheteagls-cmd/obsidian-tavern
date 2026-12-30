@@ -1,0 +1,67 @@
+import {expect,test} from '@playwright/test'
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {workspaceDefaults} from '../../packages/contracts/src/index.ts'
+import {SqliteRepository} from '../../packages/database/src/index.ts'
+import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
+import {Narrative} from '../../apps/server/src/index.ts'
+import {PresetLibrary} from '../../apps/server/src/presets.ts'
+import {openLocal} from '../../apps/server/src/http.ts'
+import {ompPreset,type FieldRows} from '../fixtures/omp.ts'
+import {reply,withRecords,type Pair} from '../fixtures/world-stories.ts'
+import {restrictNetwork} from '../network.ts'
+
+test.beforeAll(()=>restrictNetwork())
+for(const [language,mobile] of [['en',false],['pt-BR',true]] as const)test.describe(language,()=>{
+  test.use({viewport:mobile?{width:390,height:844}:{width:1400,height:900},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,locale:language})
+  test('the player sees what the app remembers of the story, and goes to the message that said it',async({page,context})=>{
+    page.setDefaultTimeout(6500)
+    const t=(en:string,pt:string)=>language==='pt-BR'?pt:en,root=mkdtempSync(join(tmpdir(),'story-list-'))
+    const repo=new SqliteRepository(join(root,'stories.sqlite'),undefined,true),app=new Narrative(repo,Date.now)
+    const card=new CharacterLibraryService(repo,()=>false).save({fields:{name:'Nell',kind:'character',description:'Keeps the quay.',personality:'',scenario:'',firstMessage:'',
+      alternateGreetings:[],exampleDialogue:'',systemPrompt:'',postHistoryInstructions:'',creatorNotes:'',privateNotes:'',creator:'',characterVersion:'',lorebook:null,extensions:{},avatar:null,cover:null},tags:[],collections:[]})
+    const branch=app.createSession('fixture',{key:'list',title:'Quay',characterRevision:card.revision.id,presetFree:true}),presets=new PresetLibrary(repo),preset=ompPreset()
+    presets.save('Trackers',preset)
+    presets.bindSession(branch,app.view(branch).configuration!.id,{preset:preset.preset,revision:preset.id,order:preset.orders[0]!.id,strategy:'native'})
+    const lantern=t('Copper lantern','Lanterna de cobre'),rope=t('Long rope','Corda longa'),debt=t('Pay the ferryman','Pagar o barqueiro')
+    const item=(owner:string,name:string)=>['obs_inventory',[['Owner',owner],['Item',name],['Quantity','1'],['Condition',t('Good','Boa')],['Notes',t('Stolen from the mill','Roubada do moinho')]]] as readonly [string,FieldRows]
+    const quest=['obs_quest',[['Title',debt],['State',t('Active','Ativa')],['Objective','Unknown'],['Progress','Unknown'],['Reward','Unknown']]] as readonly [string,FieldRows]
+    const scene={at:t('Quay','Cais'),present:'Nell, Otto'},pair=(bond:string):Pair[]=>[['Nell','Otto',50,50,'0','0',bond]]
+    const rain=t('It rains over the quay. ','Chove sobre o cais. ').repeat(60)
+    const replies=[withRecords(reply(scene,t('Nell shows the lantern and the rope.','Nell mostra a lanterna e a corda.'),pair(t('Stranger','Estranho'))),item('Nell',lantern),item('Nell',rope),quest),
+      withRecords(reply(scene,t('The gulls are loud today.','As gaivotas gritam hoje.'),pair(t('Friend','Amigo'))),item('Otto',lantern),item('Otto',rope),item('Ivo',rope)),reply(scene,rain),reply(scene,rain)]
+    app.execute('fixture',{op:'import',key:'story',guard:app.view(branch).guard,turns:replies.flatMap((text,index)=>[
+      {role:'user' as const,texts:['...'],selected:0,at:index*2},{role:'assistant' as const,texts:[text],selected:0,at:index*2+1}])})
+    writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language}))
+    const host=await openLocal(repo,undefined,true,root),errors:string[]=[]
+    page.on('pageerror',error=>errors.push(error.message))
+    const open=page.getByRole('button',{name:t('See what the app remembers','Ver o que o app lembra')}),list=page.getByRole('dialog',{name:t('What the app remembers of the story','O que o app lembra da história')})
+    const details=()=>page.getByRole('button',{name:t('Session details','Detalhes da sessão'),exact:true}).filter({visible:true}).first().click()
+    const row=(name:string)=>list.getByRole('listitem').filter({hasText:name})
+    try{
+      await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+      await page.addInitScript(([locale])=>{localStorage.setItem('locale',locale!)},[language])
+      await page.goto(host.link);await details()
+      // The switch is off, and the list is there all the same.
+      await open.click()
+      await expect(list.getByRole('heading',{level:3})).toHaveText([t('Things','Itens'),t('Quests','Missões'),t('Relationships','Relacionamentos')])
+      await expect(row(lantern)).toContainText(t('probably with Otto','provavelmente com Otto'));await expect(row(lantern)).toContainText(t('Probable','Provável'))
+      await expect(row(rope)).toContainText(t('Nell or Otto?','Nell ou Otto?'));await expect(row(rope)).toContainText(t('In conflict','Em conflito'));await expect(row(debt)).not.toContainText(t('Probable','Provável'))
+      await expect(row('Nell → Otto')).toContainText(t('probably Friend','provavelmente Amigo'))
+      await expect(list).not.toContainText(t('Stolen','Roubada'))
+      expect(await list.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)
+      await page.screenshot({path:'test-results/story-list/'+language+'.png'})
+      // A line opens by keyboard as well.
+      await row(lantern).locator('summary').focus();await page.keyboard.press('Enter')
+      await expect(row(lantern)).toContainText(t('only the tracker says so','só o tracker diz isso'))
+      expect(await list.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)
+      await page.screenshot({path:'test-results/story-list/'+language+'-open.png'})
+      await page.keyboard.press('Escape');await expect(list).toBeHidden();await expect(open).toBeFocused()
+      await open.click();await row(lantern).locator('summary').click()
+      await row(lantern).getByRole('button',{name:t('Message 4','Mensagem 4')}).click()
+      await expect(list).toBeHidden();await expect(page.getByText(t('The gulls are loud today.','As gaivotas gritam hoje.'))).toBeInViewport()
+      expect(app.view(branch).configuration?.worldState).toBeUndefined();expect(errors).toEqual([])
+    }finally{await host.close();rmSync(root,{recursive:true,force:true})}
+  })
+})

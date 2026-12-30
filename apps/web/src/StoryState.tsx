@@ -1,15 +1,20 @@
-import {useId,useState} from 'react'
+import {lazy,Suspense,useId,useRef,useState} from 'react'
 import type {WorldStateReceipt} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 import './manual-memory.css'
 
+const StoryList=lazy(()=>import('./StoryList.tsx'))
+
 /** Session details: lets the app remind the AI of how things stand in this chat. After that the player has nothing to do. */
-export function StoryStatePanel({session,branch,configuration,enabled,t,blocked,acknowledge,reload}:{
+export function StoryStatePanel({session,branch,configuration,enabled,version,t,blocked,acknowledge,reload,openMessage}:{
   session:string;branch:string;configuration:string;enabled:boolean;t:Translator;blocked:boolean
   acknowledge:(receipt:WorldStateReceipt)=>void;reload:()=>Promise<unknown>
+  /** Changes when the chat does. */
+  version:string;openMessage:(id:string)=>void
 }){
   const field=useId()
+  const [open,setOpen]=useState(false),opener=useRef<HTMLButtonElement>(null)
   const [pending,setPending]=useState(false),[error,setError]=useState('')
   async function set(next:boolean){
     if(pending)return
@@ -28,5 +33,7 @@ export function StoryStatePanel({session,branch,configuration,enabled,t,blocked,
     <label className="memoryToggle"><input type="checkbox" checked={enabled} disabled={blocked||pending} onChange={event=>void set(event.target.checked)}/>
       {t('Remind the AI of the state of the story','Lembrar a IA do estado da história')}</label>
     {error&&<p role="alert">{error}</p>}
+    <div className="memoryActions"><button ref={opener} type="button" className="outline" onClick={()=>setOpen(true)}>{t('See what the app remembers','Ver o que o app lembra')}</button></div>
+    {open&&<Suspense fallback={null}><StoryList branch={branch} version={version} enabled={enabled} t={t} close={()=>{setOpen(false);requestAnimationFrame(()=>opener.current?.focus())}} openMessage={id=>{setOpen(false);openMessage(id)}}/></Suspense>}
   </section>
 }
