@@ -40,7 +40,9 @@ const kindOf=(messages:readonly Message[])=>{
   const text=messages.map(row=>row.content).join('\n')
   return text.startsWith('You check the list')?'review':!text.startsWith('You keep the memory')?undefined:text.includes('Summaries to join:\n<part')?'chapter':'passage'
 }
-export async function playCampaign(root:string,campaign:Campaign,answer:(request:MemoryRequest)=>Answer|Promise<Answer>,{context=12_000,output=2_048,branch:both=true,look}:{context?:number;output?:number;branch?:boolean
+export async function playCampaign(root:string,campaign:Campaign,answer:(request:MemoryRequest)=>Answer|Promise<Answer>,{context=12_000,output=2_048,branch:both=true,look,after}:{context?:number;output?:number;branch?:boolean
+  /** Right after the main line. */
+  after?:(seen:{app:Narrative;branch:string})=>void
   /** What the Inspector says about each reply right before it is asked for, and the prompt that then went out. */
   look?:(seen:{report:ContextExposureReport;ms:number;prompt:Prompt;history:readonly string[]})=>void}={}):Promise<Trace>{
   mkdirSync(root,{recursive:true})
@@ -134,6 +136,7 @@ export async function playCampaign(root:string,campaign:Campaign,answer:(request
     const facts=()=>{const {state,story,sent}=seen();return factsAt(state,story,sent)}
     await play(campaign.turns,0)
     trace.end.main=facts()
+    after?.({app,branch:main})
     if(both){
       const target=history()[campaign.branch.at*2-1]!.id
       const {branch}=JSON.parse((await api('action',{op:'fork',key:randomUUID(),guard:app.view(main).guard,target})).text) as {branch:string}
