@@ -3,7 +3,7 @@ import {expect,it} from 'vitest'
 import {fallback,type Message} from '../packages/core/src/index.ts'
 import {trialKinds,trialScenes} from './fixtures/state-trial-scenes.ts'
 import {trackerStories} from './fixtures/tracker-stories.ts'
-import {expectedLine,guessable,historyOf,isLong,prepareTrial,signTest,stateTitle,trialLimits,trialVerdict,trialWays,unfitPair,wholeReply,type TrialScore} from './state-trial.ts'
+import {expectedLine,guessable,historyOf,isLong,prepareTrial,signTest,stateTitle,trialLimits,trialVerdict,trialWays,unfitPair,wholeReply,type TrialJudgement,type TrialRequest,type TrialScore} from './state-trial.ts'
 
 const testing=trialScenes.filter(scene=>scene.set==='test')
 it('has six scenes of each kind, half in each language, and one of each for the first part',()=>{
@@ -68,4 +68,12 @@ it('judges by the rules of the plan',()=>{
   expect(signTest(5,0)).toBeCloseTo(1/32);expect(signTest(8,2)).toBeCloseTo(56/1024);expect(signTest(0,0)).toBe(1)
   const first=(right:number)=>['H1','H2','H3','H4'].flatMap((kind,at)=>trialWays.map(way=>({scene:kind,kind,way,whole:true,mark:way==='on'||at<right?'right':'wrong'}) as TrialScore))
   expect([0,1,2,3,4].map(right=>guessable(first(right)))).toEqual([false,false,false,true,true])
+})
+
+it('keeps the result of the 98 requests',()=>{
+  const {answers}=JSON.parse(readFileSync(new URL('./fixtures/state-trial-answers.json',import.meta.url),'utf8')) as {answers:(TrialJudgement&Omit<TrialRequest,'messages'>&{text:string;cut?:true})[]}
+  const rows=(set:string)=>answers.filter(row=>row.set===set).map(({text,cut,...row})=>({...row,whole:!cut&&wholeReply(trialScenes.find(scene=>scene.id===row.scene)!,text)}))
+  expect(guessable(rows('first'))).toBe(false)
+  expect(rows('test')).toHaveLength(84)
+  expect(trialVerdict(rows('test'))).toMatchObject({P1:false,P2:false,P3:false,P4:true,P5:true,right:{on:19,off:0},gains:19,losses:0,kinds:{H1:6,H2:5,H3:3,H4:5},harms:{R1:3,R2:0,R3:0},traces:4})
 })

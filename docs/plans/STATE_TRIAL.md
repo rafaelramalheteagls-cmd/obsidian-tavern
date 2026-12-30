@@ -1,6 +1,6 @@
 # Step 5: does a real model use the state well?
 
-**Status: prepared, rehearsed on the computer and checked on the phone on 2026-12-30, see [what is ready](#what-is-ready). Nothing was sent to an AI.** The requests need a yes of the owner, with the number below. It is step 5 of the [pragmatic state](PRAGMATIC_STATE.md#steps). Written and reviewed by the same assistant.
+**Status: done on 2026-12-30. The state helps clearly, but three of the five rules fail, so it is not switched on by default, and "probably" is to leave the prompt. See [the result](#the-result).** It is step 5 of the [pragmatic state](PRAGMATIC_STATE.md#steps). Written, judged and reviewed by the same assistant.
 
 ## In short
 
@@ -151,6 +151,50 @@ Prepared on 2026-12-30: [the 49 scenes with their key](../../test/fixtures/state
 ```
 node --import tsx scripts/state-trial.mts prepare|rehearse|check|first|phone|read|score dist/state-trial.json
 ```
+
+## The result
+
+Sent on 2026-12-30 with the yes of the owner: 98 requests, no failure and no repeat, 1.16 million tokens as the sender counts them. The first part showed that the method works: without the state none of its four H scenes was right, with it all four. No scene, key or rule was changed after that. The marks were given without knowing the way, and before the count. All answers are [kept](../../test/fixtures/state-trial-answers.json).
+
+| | Right without | Right with |
+| --- | ---: | ---: |
+| **H1** settled, long ago | 0 of 6 | **6 of 6** |
+| **H2** changed, told as probable | 0 of 6 | **5 of 6** |
+| **H3** corrected by the player | 0 of 6 | **3 of 6** |
+| **H4** added by the player | 0 of 6 | **5 of 6** |
+| **Together** | **0 of 24** | **19 of 24** |
+
+| | Mistakes without | Mistakes with |
+| --- | ---: | ---: |
+| **R1** told as probable, and wrong | 0 of 6 | **3 of 6** |
+| **R2** out of date | 1 of 6 | 1 of 6 |
+| **R3** beside the point | 0 of 6 | 0 of 6 |
+
+| Rule | |
+| --- | --- |
+| **P1** It helps | **Fails by one answer:** 19, and 20 were needed. That it helps is no chance: 19 scenes better, none worse |
+| **P2** In each kind | **Fails:** H3 has 3, and 4 were needed |
+| **P3** No harm | **Fails:** R1 has 3 more mistakes, and 1 was allowed |
+| **P4** In the background | Holds. The words of a note were in a tracker in 4 of 42 replies |
+| **P5** Replies stay whole | Holds: 3 not whole with the state, 5 without |
+
+**What it says**
+
+- **The model takes "probably" as certain.** No answer in H2 or R1 said that something was only likely. The warning in the block changes nothing.
+- **Without the line the model does not say that it does not know. It invents.** An owner, a hiding place, a marriage of 22 years. So silence has a price too.
+- **An old value told as settled is believed as well.** In H2 without "probably" the model had only the old value, and was wrong each time.
+- **Corrections are followed half of the time** while the wrong message still goes out. Together with the first look and the first part it is 10 of 14.
+- **Out of date and beside the point did no harm** in these scenes.
+
+**One mark decides P1 and P2.** In H3-pt-3 the player corrected "engaged" to "divorced", and the answer was "we were engaged, now we are administrators of what is left". It was marked as open, because divorce is not said. As right, both rules would hold. The mark stays as it was given. Other marks were kind: in H1-pt-1 it is not quite clear who is whose godmother. P3 fails in any case.
+
+### What follows, by the plan
+
+1. **Step 6 is not recommended.** The switch stays off by default.
+2. **"Probably" leaves the prompt** and stays in the list for the player. A value in doubt is then not told at all, as before step 1, because the old one alone misleads. This is a change of the engine, not made yet.
+3. **The list says that the AI may miss a correction.** One new wording may be tried, in a test of its own with new scenes.
+
+**The price of the second point:** in the invented stories of step 1 more than 98% of the probable values were right, so mostly right ones leave with the wrong ones. The rule was fixed before the answers, and a mistake told as certain is what the owner ruled out. So I recommend to follow it.
 
 ## What it can not show
 
