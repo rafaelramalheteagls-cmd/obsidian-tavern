@@ -1,5 +1,5 @@
 import {id,chatExportFormats,type ChatExportFormat} from '@tavern/contracts'
-import {ensure,pathTo,type Repository} from '@tavern/core'
+import {branchPath,ensure,type Repository} from '@tavern/core'
 import {noteMetadata} from './author-note.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import {openings} from './message-search.ts'
@@ -12,7 +12,7 @@ export function exportChat(repo:Repository,branchId:string,format:string){
   const session=branch&&state.sessions[branch.story]
   ensure(branch&&session,'unknown-branch')
   const {names,text:opening}=openings(repo,state)(session.id),created=state.stories[branch.story]!.created
-  const path=pathTo(state,branch.head).slice(1).filter(row=>branch.omitted?.[row.id]!=='removed'),speakers=historicalSpeakers(repo,state,path)
+  const path=branchPath(state,branch).slice(1).filter(row=>branch.omitted?.[row.id]!=='removed'),speakers=historicalSpeakers(repo,state,path)
   const rows=path.map((revision,index)=>{
     const row=speakers[index]!,user=revision.role==='user'
     return {revision,user,text:revision.text,at:revision.at,
@@ -35,7 +35,7 @@ export function exportChat(repo:Repository,branchId:string,format:string){
     const options=user?[]:swipes.get(place(revision.slot,revision.parent))!
     // `/hide` in SillyTavern sets the same mark.
     lines.push({name,is_user:user,is_system:branch.omitted?.[revision.id]==='hidden',send_date:date(at),mes:text,extra:{},...(options.length>1?{
-      swipe_id:options.indexOf(revision.id),swipes:options.map(option=>state.revisions[option]!.text),
+      swipe_id:options.indexOf(revision.edited??revision.id),swipes:options.map(option=>state.revisions[option]!.text),
       swipe_info:options.map(option=>({send_date:date(state.revisions[option]!.at),extra:{}}))}:{})})
   }
   return lines.map(line=>JSON.stringify(line)).join('\n')+'\n'

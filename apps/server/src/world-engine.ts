@@ -1,4 +1,4 @@
-import {omittedIds,worldPlanLines,type CharacterRevision,type Repository,type Revision,type State} from '@tavern/core'
+import {omittedIds,worldPlanLines,type CharacterRevision,type PathMessage,type Repository,type Revision,type State} from '@tavern/core'
 import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
 import type {WorldTelling} from '@tavern/prompt-engine'
 import {tellState,activeRules,copyWorld,nameKey,newWorld,stepWorld,undoWorld,type ActiveNames,type ActiveWorld,type KnownPerson} from '@tavern/world-engine'
@@ -62,6 +62,8 @@ const unfinished=new Set(['length','interrupted','failed'])
 /** Accepted before its end. Text the owner edited is whole, whatever became of the reply. */
 const cutShort=(state:State,message:Revision)=>!!message.attempt&&unfinished.has(state.attempts[message.attempt]?.reason??'')
 
+/** What a message says now: its own text, or the correction that stands in for it. */
+const textOf=({id,edited}:PathMessage)=>edited??id
 /** `basis`: everything besides the messages that the state depends on. `path`: the replies it has read. */
 type Kept={story:string;basis:string;path:string[];world:ActiveWorld}
 const keptChats=4
@@ -161,7 +163,7 @@ export class WorldEngine implements WorldSource{
       const message=role==='assistant'&&!hidden.has(id)?known.get(id):undefined
       return message?[{message,place:index+1}]:[]
     })
-    const start=this.closest({story,basis,branch},replies.map(row=>row.message.id))
+    const start=this.closest({story,basis,branch},replies.map(row=>textOf(row.message)))
     const observe=this.reader(state,view,presets)
     const read=(world:ActiveWorld,{message,place}:typeof replies[number])=>{
       this.work.replies++
@@ -175,7 +177,7 @@ export class WorldEngine implements WorldSource{
     const {story,basis,replies,start,read,left}=this.missing(state,view,view.history.slice(0,end)),world=start?.world??newWorld()
     if(!start)this.work.fromZero++
     await inSlices(replies.slice(replies.length-left),row=>read(world,row))
-    return {story,basis,path:replies.map(row=>row.message.id),world}
+    return {story,basis,path:replies.map(row=>textOf(row.message)),world}
   }
   /** The kept state that shares most with this path, taken back to where they part. Always a copy: a failure halfway leaves the kept one whole. */
   private closest({story,basis,branch}:{story:string;basis:string;branch:string},path:readonly string[]){

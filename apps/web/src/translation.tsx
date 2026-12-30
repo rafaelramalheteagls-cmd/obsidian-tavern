@@ -3,7 +3,7 @@ import type {MessageTranslation} from '@tavern/contracts'
 import {api} from './api.ts'
 import type {Translator} from './workspace.tsx'
 
-/** Messages never change under the same id, so a translation is good until the app closes. The chat itself never holds one. */
+/** A message changes under the same id only by a correction, which has its own version, so a translation is good until the app closes. The chat itself never holds one. */
 const saved=new Map<string,string[]>()
 const opening='opening'
 
@@ -14,12 +14,13 @@ export type MessageTranslations={
 }
 
 /** Translations of the open chat into `language`. `opened` changes with the text of the opening message. */
-export function useMessageTranslations(branch:string|undefined,language:string,opened:string|undefined,t:Translator):MessageTranslations{
+export function useMessageTranslations(branch:string|undefined,language:string,opened:string|undefined,history:readonly {id:string;edited?:{version:string}}[]|undefined,t:Translator):MessageTranslations{
   const [shown,setShown]=useState<ReadonlySet<string>>(new Set())
   const [working,setWorking]=useState<string>()
   const [problem,setProblem]=useState<{message:string;text:string}>()
   const request=useRef<AbortController>(undefined)
-  const keyOf=useCallback((message:string)=>JSON.stringify([language,message===opening?[branch,opened]:message]),[language,branch,opened])
+  const corrections=useMemo(()=>new Map(history?.flatMap(({id,edited})=>edited?[[id,edited.version]]:[])),[history])
+  const keyOf=useCallback((message:string)=>JSON.stringify([language,message===opening?[branch,opened]:corrections.get(message)??message]),[language,branch,opened,corrections])
   useEffect(()=>{
     setShown(new Set());setProblem(undefined)
     return()=>{request.current?.abort();request.current=undefined;setWorking(undefined)}

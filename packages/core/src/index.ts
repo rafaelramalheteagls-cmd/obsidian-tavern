@@ -42,7 +42,9 @@ export type Branch = Guard & { story: string; name: string; fork: string; source
   /** The owner's own name for a branch. */
   label?:string
   /** Messages of this branch that the AI does not get, by revision. */
-  omitted?:Record<string,Omission> }
+  omitted?:Record<string,Omission>
+  /** Messages corrected in place on this branch: the revision whose text stands in for each one. The message itself never changes. */
+  edited?:Record<string,string> }
 export type Revision = Readonly<{
   id: string; story: string; parent: string | null; derived: string | null; slot: string
   role: 'system' | 'user' | 'assistant'; actor: string; text: string
@@ -50,7 +52,9 @@ export type Revision = Readonly<{
   automaticRepair?:true
 }>
 /** A message as requests see it: one the owner left out keeps its place, so that positions hold, without its text. */
-export type Line=Revision&{omitted?:true}
+export type Line=PathMessage&{omitted?:true}
+/** A message as its branch tells it. `edited` names the revision that its text comes from, when it was corrected in place. */
+export type PathMessage=Revision&{edited?:string}
 export type Snapshot = Readonly<{ revision: string; coins: number; reducer: 1; digest: string }>
 export type ManualMemoryPlan=Readonly<{digest:string;payload:string}>
 export type Attempt = Guard & {
@@ -147,7 +151,18 @@ export function pathTo(state: State, tip: string) {
   }
   return steps.reverse()
 }
-export const withoutOmitted=(history:readonly Revision[],omitted:Branch['omitted']):Line[]=>
+const standIn=(edited:Branch['edited'],id:string)=>edited&&Object.hasOwn(edited,id)?edited[id]:undefined
+/** A message with the correction of its branch. It keeps its id and its time, so that what refers to it still finds it. */
+export function asEdited(state:Pick<State,'revisions'>,row:Revision,edited:Branch['edited']):PathMessage{
+  const id=standIn(edited,row.id),version=id===undefined?undefined:state.revisions[id]
+  return version?{...version,id:row.id,at:row.at,edited:version.id}:row
+}
+/** The messages of a branch, from the root, as the owner sees them. */
+export const branchPath=(state:State,{head,edited}:Pick<Branch,'head'|'edited'>):PathMessage[]=>
+  edited?pathTo(state,head).map(row=>asEdited(state,row,edited)):pathTo(state,head)
+/** Where a branch may end when it goes back to this message: a corrected one ends it with its correction. */
+export const tipOf=(edited:Branch['edited'],id:string)=>standIn(edited,id)??id
+export const withoutOmitted=(history:readonly PathMessage[],omitted:Branch['omitted']):Line[]=>
   history.map(row=>omitted&&Object.hasOwn(omitted,row.id)?{...row,text:'',omitted:true}:row)
 export const omittedIds=(history:readonly Pick<Line,'id'|'omitted'>[])=>history.flatMap(row=>row.omitted?[row.id]:[])
 export function guardOf(b: Guard): Guard {

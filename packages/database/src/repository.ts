@@ -113,6 +113,10 @@ function validate(old: State, s: State, importing=false) {
     if(b.label!==undefined)ensure(typeof b.label==='string'&&!!b.label.trim()&&b.label.length<=120,'invalid-branch')
     if(b.omitted!==undefined)ensure(Object.entries(b.omitted).every(([id,how])=>(how==='hidden'||how==='removed')&&
       Object.hasOwn(s.revisions,id)&&s.revisions[id]!.story===b.story&&s.revisions[id]!.parent!==null)&&b.omitted[b.head]!=='removed','invalid-branch')
+    if(b.edited!==undefined)ensure(Object.entries(b.edited).every(([id,version])=>{
+      const own=Object.hasOwn(s.revisions,id)?s.revisions[id]:undefined,text=Object.hasOwn(s.revisions,version)?s.revisions[version]:undefined
+      return own?.parent&&own.story===b.story&&text?.kind==='edit'&&text.derived===id
+    }),'invalid-branch')
     if (prev && encode(b) !== encode(prev)) {
       ensure(prev.story === b.story && b.epoch === prev.epoch + 1, 'invalid-epoch')
       ensure(s.jobs[key + ':' + b.epoch]?.source === b.head, 'missing-job')

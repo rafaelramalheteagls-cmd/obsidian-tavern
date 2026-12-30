@@ -1,6 +1,6 @@
 import {loreSources} from './runtime-lore.ts'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
-import { sha256Hex,withHistoryTrim,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, pathTo,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
+import { sha256Hex,withHistoryTrim,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, branchPath,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import type {WorldSource} from './world-engine.ts'
 import type {WorldPlan,Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
@@ -23,7 +23,7 @@ export type Command = { key:string } & (
   | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan;worldPlan?:WorldPlan }
   | { op:'editPartial'; attempt:string; text:string }
   | { op:'fork'|'rollback'|'select'|'repair-nexus'|'hide'|'unhide'|'remove'|'restore'; guard:Guard; target:string }
-  | { op:'edit'; guard:Guard; target:string; text:string }
+  | { op:'edit'|'correct'; guard:Guard; target:string; text:string }
   | { op:'import'; guard:Guard; turns:chat.ImportTurn[] }
 )
 export const hash = (value:unknown) => sha256Hex(JSON.stringify(value))
@@ -189,11 +189,11 @@ export class Narrative {
         ensure(repaired,'repair-unavailable')
         return chat.repairNexus(s,c.guard,id,repaired,at)
       }
-      case 'edit': {
+      case 'edit': case 'correct': {
         this.writable(s,c.guard.branch)
         let source=s.revisions[c.target]
         while(source?.kind==='edit'&&source.derived)source=s.revisions[source.derived]
-        return this.branched(s,c.guard.branch,chat.edit(s,c.guard,c.target,id,c.text,at,this.presentationReducer(ompSource(s,source))),id,at)
+        return this.branched(s,c.guard.branch,(c.op==='edit'?chat.edit:chat.correct)(s,c.guard,c.target,id,c.text,at,this.presentationReducer(ompSource(s,source))),id,at)
       }
       case 'fork': this.writable(s,c.guard.branch);return this.branched(s,c.guard.branch,chat.fork(s,c.guard,c.target,id,'Branch').branch,id,at)
       case 'rollback': this.writable(s,c.guard.branch);return this.branched(s,c.guard.branch,chat.rollback(s,c.guard,c.target,id),id,at)
@@ -361,7 +361,7 @@ export class Narrative {
     const b = s.branches[branch]
     ensure(b && Object.hasOwn(s.branches,branch),'unknown-branch')
     const current = s.revisions[b.head]!
-    const history = pathTo(s,b.head).slice(1)
+    const history = branchPath(s,b).slice(1)
     const alternatives = Object.values(s.revisions).filter(r=>r.role==='assistant' &&
       r.story === b.story && r.slot === current.slot && r.parent === current.parent)
     const session=s.sessions[b.story]

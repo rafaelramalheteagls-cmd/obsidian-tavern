@@ -1,5 +1,5 @@
 import {foldText,messageQueryMinimum,messageSearch,messageSearchLimit,textExcerpt,type MessageHit,type MessageHits} from '@tavern/contracts'
-import {ensure,type CharacterRevision,type PersonaRevision,type Repository,type Revision,type State} from '@tavern/core'
+import {asEdited,ensure,tipOf,type CharacterRevision,type PersonaRevision,type Repository,type Revision,type State} from '@tavern/core'
 import {project} from '@tavern/character-engine'
 import {identityNames,projectOpening} from './character-identity.ts'
 import {historicalSpeakers} from './chronicles.ts'
@@ -31,15 +31,22 @@ export function searchMessages(repo:Repository,input:unknown):MessageHits{
   const openingOf=openings(repo,state)
   const found:Found[]=[],seen=new Set<string>()
   const branches=Object.values(state.branches).sort((a,b)=>Number(b.branch===branch)-Number(a.branch===branch))
+  const corrected=new Set(branches.flatMap(item=>item.edited?[item.story]:[]))
   for(const item of branches){
     const session=state.sessions[item.story]
     if(!session||(scope==='chat'?item.story!==open!.story:
       state.campaigns[session.campaign]?.archived!==(scope==='archived')))continue
     let depth=0
-    // Older messages shared with a branch already read were read with it.
-    for(let id:string|null=item.head;id!==null&&!seen.has(id);){
-      const revision:Revision=state.revisions[id]!
-      seen.add(id)
+    // Older messages shared with a branch already read were read with it, unless one of the two corrected some of them.
+    const apart=corrected.has(item.story)
+    for(let id:string|null=item.head;id!==null;){
+      const revision:Revision=asEdited(state,state.revisions[id]!,item.edited),version=tipOf(item.edited,id)
+      if(seen.has(version)){
+        if(!apart)break
+        depth--;id=revision.parent
+        continue
+      }
+      seen.add(version)
       if(revision.kind!=='root'&&item.omitted?.[id]!=='removed'&&matches(revision.text))
         found.push({branch:item.branch,session:session.id,at:revision.at,depth:depth--,text:revision.text,revision})
       else depth--

@@ -54,7 +54,7 @@ export const messageTextLimit=32_000
 /** What is being written for a branch. `sent` is the message it became, while the request for it runs. */
 export const saveDraft=z.strictObject({branch:z.string().min(1).max(200),text:z.string().max(messageTextLimit),sent:z.string().min(1).max(200).optional()})
 export const action = z.strictObject({
-  key:id, guard, op:z.enum(['select','fork','rollback','edit','repair-nexus','hide','unhide','remove','restore']), target:id, text:z.string().max(messageTextLimit).default('')
+  key:id, guard, op:z.enum(['select','fork','rollback','edit','correct','repair-nexus','hide','unhide','remove','restore']), target:id, text:z.string().max(messageTextLimit).default('')
 })
 export const guidanceLimit=1000
 export const start = z.strictObject({
@@ -84,6 +84,8 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
     hidden?:true
     /** A summary that the AI gets tells what this message says. */
     summarized?:true
+    /** Corrected in place: which correction it is, and what the message said before. */
+    edited?:{version:string;original:string}
     /** Edited by the owner or imported: `omp` only says how to draw it, the model did not report it. */
     adopted?:true;omp?:OmpContract;
     repair?:{automatic:boolean;originalText:string}}[]

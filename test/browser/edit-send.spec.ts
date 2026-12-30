@@ -37,9 +37,9 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await say('I opne the door.',2)
       const branches=Object.keys(repo.read().branches).length
       await edit('I opne the door.','I open the door.')
-      await expect(dialog.getByText(t('new branch','ramificação nova'))).toBeVisible()
+      await expect(dialog.locator('.editNote')).toContainText(t('only this message','só esta mensagem'))
       await page.screenshot({path:'test-results/edit-send/edit-'+layout+'-'+language+'.png',animations:'disabled'})
-      await dialog.getByRole('button',{name:t('Save and send','Salvar e enviar')}).click()
+      await dialog.getByRole('button',{name:t('Send in a new branch','Enviar em ramificação nova')}).click()
       await expect.poll(replies,{timeout:15000}).toBe(3)
       await expect(dialog).toHaveCount(0)
       await expect(messages.filter({hasText:'I open the door.'})).toHaveCount(1)
@@ -48,10 +48,15 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await expect(ask).toHaveCount(0)
       await say('I walk in.',4)
 
-      // Saved without sending: the chat offers the reply, also after it is opened again.
+      // Saved, the message changes and its reply stays. Taken back to it, the chat offers the reply, also after it is opened again.
       await edit('I walk in.','I run in.')
       await dialog.getByRole('button',{name:t('Save edit','Salvar edição')}).click()
+      await expect(messages.filter({hasText:'I run in.'})).toHaveCount(1)
+      await expect(ask).toHaveCount(0)
+      await messages.filter({hasText:'I run in.'}).getByRole('button',{name:t('More message actions','Mais ações da mensagem')}).click()
+      await messages.filter({hasText:'I run in.'}).getByRole('button',{name:t('Roll back here','Voltar até aqui')}).click()
       await expect(ask).toBeVisible()
+      await expect(messages.last()).toContainText('I run in.')
       expect(replies()).toBe(4)
       await page.reload();await expect(ask).toBeVisible()
       await page.screenshot({path:'test-results/edit-send/ask-'+layout+'-'+language+'.png',animations:'disabled'})
@@ -67,6 +72,55 @@ for(const [language,layout] of [['en','desktop'],['pt-BR','mobile']] as const)te
       await expect(dialog.getByRole('button',{name:t('Save edit','Salvar edição')})).toBeVisible()
       await expect(dialog.getByRole('button',{name:t('Save and send','Salvar e enviar')})).toHaveCount(0)
       expect(Object.keys(repo.read().branches).length).toBe(branches+2)
+      expect(errors).toEqual([])
+    }finally{await host.close();rmSync(root,{recursive:true,force:true})}
+  })
+  test('an older message is corrected where it is, and can go back',async({page,context})=>{
+    page.setDefaultTimeout(6500)
+    const root=mkdtempSync(join(tmpdir(),'edit-here-')),repo=new SqliteRepository(join(root,'stories.sqlite'),undefined,true)
+    const app=new Narrative(repo,Date.now),branch=app.createSession('fixture',{key:'quay',title:'Port',presetFree:true})
+    app.execute('fixture',{op:'import',key:'history',guard:app.view(branch).guard,turns:['The gate is opne.','The guard nods.','I go in.','The hall is dark.']
+      .map((text,index)=>({role:index%2?'assistant' as const:'user' as const,texts:[text],selected:0,at:index}))})
+    writeFileSync(join(root,'workspace-preferences.json'),JSON.stringify({...workspaceDefaults,language,interfaceMode:'simple'}))
+    const host=await openLocal(repo,undefined,true,root),errors:string[]=[]
+    page.on('pageerror',error=>errors.push(error.message))
+    const dialog=page.getByRole('dialog'),messages=page.locator('.feed .messageBody'),back=dialog.getByRole('button',{name:t('Back to the original text','Voltar ao texto original')})
+    const edit=async(message:string)=>{
+      const row=messages.filter({hasText:message}),button=row.getByRole('button',{name:t('Edit','Editar'),exact:true})
+      if(!await button.isVisible())await row.getByRole('button',{name:t('More message actions','Mais ações da mensagem')}).click()
+      await button.click()
+    }
+    const save=()=>dialog.getByRole('button',{name:t('Save edit','Salvar edição')}).click()
+    try{
+      await context.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
+      await page.addInitScript(locale=>localStorage.setItem('locale',locale),language)
+      await page.goto(host.link)
+      await expect(messages.filter({hasText:'The hall is dark.'})).toHaveCount(1)
+      const count=await messages.count(),branches=Object.keys(repo.read().branches).length
+      await edit('The gate is opne.')
+      await expect(back).toHaveCount(0)
+      await dialog.getByRole('textbox').fill('The gate is open.')
+      await save()
+      await expect(dialog).toHaveCount(0)
+      for(const text of ['The gate is open.','The guard nods.','I go in.','The hall is dark.'])await expect(messages.filter({hasText:text})).toHaveCount(1)
+      await expect(messages).toHaveCount(count)
+      expect(Object.keys(repo.read().branches)).toHaveLength(branches)
+      await page.reload()
+      await edit('The gate is open.')
+      await expect(back).toBeVisible()
+      await page.screenshot({path:'test-results/edit-send/here-'+layout+'-'+language+'.png',animations:'disabled'})
+      await back.click()
+      await expect(dialog.getByRole('textbox')).toHaveValue('The gate is opne.')
+      await save()
+      await expect(messages.filter({hasText:'The gate is opne.'})).toHaveCount(1)
+      expect(repo.read().branches[branch]!.edited).toBeUndefined()
+      // A reply of the AI in the middle offers the new branch as well.
+      await edit('The guard nods.')
+      await dialog.getByRole('textbox').fill('The guard frowns.')
+      await dialog.getByRole('button',{name:t('Save in a new branch','Salvar em ramificação nova')}).click()
+      await expect(messages.filter({hasText:'The guard frowns.'})).toHaveCount(1)
+      await expect(messages.filter({hasText:'I go in.'})).toHaveCount(0)
+      expect(Object.keys(repo.read().branches)).toHaveLength(branches+1)
       expect(errors).toEqual([])
     }finally{await host.close();rmSync(root,{recursive:true,force:true})}
   })

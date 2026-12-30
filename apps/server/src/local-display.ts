@@ -1,6 +1,6 @@
 import {randomUUID} from './web.ts'
 import {experimentalDisplay,type ExperimentalDecision,type ExperimentalResult} from '@tavern/contracts'
-import {ensure,matches,pathTo,storyState,type Guard,type State,type Revision,type Repository} from '@tavern/core'
+import {asEdited,ensure,matches,pathTo,storyState,type Guard,type State,type Revision,type Repository} from '@tavern/core'
 import {RegexConsent} from './regex-consent.ts'
 import {cardRegex,withCardRegex} from './card-regex.ts'
 import {DisplayPermissions} from './display-permissions.ts'
@@ -106,7 +106,7 @@ export class LocalDisplay {
         const state=storyState(this.repo,branch)
         const path=pathTo(state,guard.head)
         const index=path.findIndex(r=>r.id===message)
-        const source=path[index]
+        const source=path[index]&&asEdited(state,path[index],state.branches[branch]?.edited)
         const library=this.repo.readPresets?.()
         const item=library?.presetRevisions[decision.scope.revision]
         ensure(item&&source&&index>0&&state.snapshots[message]?.revision===message&&

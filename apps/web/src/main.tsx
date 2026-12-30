@@ -724,7 +724,7 @@ function App(){
     return()=>{window.removeEventListener('beforeunload',unload);window.removeEventListener('popstate',pop);window.removeEventListener('hashchange',pop)}
   },[route,reviewing,language,view?.guard.branch,dialog])
   const [changingRevision,setChangingRevision]=useState(false)
-  async function action(op:'edit'|'fork'|'rollback'|'select'|'repair-nexus'|'hide'|'unhide'|'remove'|'restore',target:string,content='',reply=false){
+  async function action(op:'edit'|'correct'|'fork'|'rollback'|'select'|'repair-nexus'|'hide'|'unhide'|'remove'|'restore',target:string,content='',reply=false){
     if(!view||generationLocked)return
     if((op==='edit'||op==='fork')&&!canLeaveMemory())return
     const sequence=refreshSequence.current
@@ -898,7 +898,8 @@ function App(){
     setResend(undefined)
     void send('normal','',undefined,undefined,turn)
   })
-  const canResend=view?.history.find(item=>item.id===edit.target)?.role==='user'&&!sendBlocked&&!missingModel&&view.presetStatus?.available!==false
+  const editing=view?.history.find(item=>item.id===edit.target)
+  const canResend=editing?.role==='user'&&!sendBlocked&&!missingModel&&view?.presetStatus?.available!==false
   function needsFreshPreset(current:View){
     const produced=current.session?.generationConfiguration
     return freshPresetBranches.current.has(current.guard.branch)||!!produced&&!sameBinding(produced.preset,current.session?.configuration.preset)
@@ -1003,7 +1004,7 @@ function App(){
     resize.observe(root.firstElementChild)
     return ()=>resize.disconnect()
   },[active,view])
-  const translations=useMessageTranslations(view?.guard.branch,!prefs.translateTo||prefs.translateTo==='interface'?language:prefs.translateTo,view?.session?.openingText??view?.character?.firstMessage,tr)
+  const translations=useMessageTranslations(view?.guard.branch,!prefs.translateTo||prefs.translateTo==='interface'?language:prefs.translateTo,view?.session?.openingText??view?.character?.firstMessage,view?.history,tr)
   const canTranslate=remote&&!generationLocked
   const aloud=useReadAloud(view?.guard.branch,route==='chat',prefs.speech,language==='pt-BR'?'pt':'en',tr)
   const translatedTo=translations.language==='pt-BR'?'pt' as const:'en' as const
@@ -1845,12 +1846,20 @@ function App(){
         await refresh(view.guard.branch)
       }}}:{})}/>}
     {dialog==='edit'&&<Modal title={t.edit} close={close}><textarea autoFocus aria-label={t.edit} value={edit.text} maxLength={messageTextLimit} onChange={e=>setEdit({...edit,text:e.target.value})}/>
-      {edit.target!==tail?.id&&<p className="editNote">{tr('The chat goes on from this message in a new branch. The messages after it stay in the current one.',
-        'A conversa segue desta mensagem em uma ramificação nova. As mensagens depois dela ficam guardadas na atual.')}</p>}
-      <div className="end"><button onClick={close}>{t.cancel}</button>
+      {edit.target===tail?.id?<div className="end"><button onClick={close}>{t.cancel}</button>
         <button className={canResend?undefined:'primary'} disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('edit',edit.target,edit.text)}>{t.save}</button>
         {canResend&&<button className="primary" disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('edit',edit.target,edit.text,true)}>
-          {tr('Save and send','Salvar e enviar')}</button>}</div>
+          {tr('Save and send','Salvar e enviar')}</button>}</div>:<>
+        <p className="editNote">{tr('Saving changes only this message. To go on from here another way, use a new branch.',
+          'Salvar muda só esta mensagem. Para seguir daqui de outro jeito, use uma ramificação nova.')}
+          {editing?.summarized&&' '+tr('The memory already tells this part as it was. If the change matters, correct it in the memory too.',
+            'A memória já conta esta parte como era. Se a mudança for importante, corrija também na memória.')}</p>
+        {editing?.edited&&edit.text!==editing.edited.original&&<button type="button" className="outline" onClick={()=>setEdit({...edit,text:editing.edited!.original})}>
+          <Icon name="undo"/>{tr('Back to the original text','Voltar ao texto original')}</button>}
+        <div className="end"><button onClick={close}>{t.cancel}</button>
+          <button disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('edit',edit.target,edit.text,canResend)}>
+            {canResend?tr('Send in a new branch','Enviar em ramificação nova'):tr('Save in a new branch','Salvar em ramificação nova')}</button>
+          <button className="primary" disabled={!edit.text.trim()||generationLocked} onClick={()=>void action('correct',edit.target,edit.text)}>{t.save}</button></div></>}
     </Modal>}
     {dialog==='raw'&&<Modal title={tr('Raw Response','Resposta bruta')} close={close}>
       <pre className="rawReply" dir="auto">{raw}</pre>
