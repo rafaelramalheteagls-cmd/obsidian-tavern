@@ -1,0 +1,44 @@
+{
+ "model": "glm-5.3-flash, low reasoning",
+ "date": "2026-12-29",
+ "sent": 9,
+ "tokens": 16282,
+ "answers": [
+  {
+   "story": "mill",
+   "language": "en",
+   "way": "notes",
+   "text": "SUMMARY:\nMarek, still working, gives Sonja his brass sieve, saying she sifts better than he does. Piet keeps reading his almanac by the stove and, when Ada asks to see it, promises it after supper. After supper Piet lays the almanac in Ada's lap, to keep only until the new moon. Ada reads it by the lamp. The cat on the shelf knocks over the blue jug, which breaks into forty pieces, and Sonja sweeps it up.\n\nFACTS:\nEND | F1 | message 7\nNEW | object | almanac lent to Ada | Piet has lent Ada his almanac until the new moon, no longer. | all | 6\nNEW | object | brass sieve | Marek gave Sonja his brass sieve, telling her to keep it. | all | 2\nNEW | object | broken blue jug | The cat knocked the blue jug from the shelf and it broke into forty pieces. | all | 8\n\nEVENTS:\nGIVE | brass sieve | Marek | Sonja | done | all | 2 | \"You sift better than I do. Keep it.\"\nLEND | almanac | Piet | Ada | done | all | 6 | \"Until the new moon, no longer.\"\nEND | blue jug | Piet | broken | done | all | 8 | \"tips and ends in forty pieces on the flagstones\"",
+   "ms": 3938,
+   "input": 1372,
+   "output": 320
+  },
+  {
+   "story": "mill",
+   "language": "pt",
+   "way": "notes",
+   "text": "SUMMARY:\nMarek, ainda trabalhando, entregou a peneira de latão a Sonja, dizendo que ela peneira melhor. Piet continuou lendo o almanaque perto do fogão; quando Ada pediu para vê-lo, Piet o ofereceu e recuou, dizendo \"Depois do jantar, Ada\". Após o jantar, Piet colocou o almanaque no colo de Ada dizendo \"Até a lua nova, nem um dia a mais\", e Ada o leu à luz da lamparina. O gato derrubou o jarro azul, que se partiu em quarenta pedaços, e Sonja foi buscar a vassoura.\n\nFACTS:\nCHANGE | F1 | almanaque de Piet | Piet deu o almanaque a Ada depois do jantar, dizendo \"Até a lua nova, nem um dia a mais\", e Ada o leu. | all | 6\nNEW | object | jarro azul quebrado | O gato derrubou o jarro azul, que se partiu em quarenta pedaços nas lajes. | all | 8\n\nEVENTS:\nGIVE | peneira de latão | Marek | Sonja | done | \"Você peneira melhor do que eu. Fique com ela.\" | 2\nGIVE | almanaque | Piet | Ada | done | \"Até a lua nova, nem um dia a mais.\" | 6\nEND | jarro azul | Sonja | done | \"termina em quarenta pedaços nas lajes\" | 8",
+   "ms": 4633,
+   "input": 1420,
+   "output": 403
+  },
+  {
+   "story": "toll-house",
+   "language": "en",
+   "way": "notes",
+   "text": "SUMMARY:\nAt the toll house, Greta secretly slipped Emil's snuff box from his pocket into her sleeve while Emil dozed; only Jonas saw it, and Greta knew he did, but Jonas said nothing. Wanda told Jonas that when she retires, the toll seal will go to him. When Emil woke and accused Wanda of taking his snuff box, Wanda swore she had not, and Greta said nothing.\n\nFACTS:\nKEEP | F1\nNEW | object | stolen snuff box | Greta stole Emil's snuff box and hid it in her sleeve; only Jonas saw it. | Jonas, Greta\nNEW | promise | toll seal to Jonas | Wanda promised Jonas that the toll seal will go to him when she retires. | Jonas, Wanda\n\nEVENTS:\nHAS | snuff box | Emil | Greta | done | Jonas, Greta | 2 | slips the snuff box from his pocket into her sleeve\nGIVE | toll seal | Wanda | Jonas | promised | Jonas, Wanda | 4 | \"When I retire, Jonas, the toll seal goes to you\"",
+   "ms": 2629,
+   "input": 1343,
+   "output": 256
+  },
+  {
+   "story": "toll-house",
+   "language": "pt",
+   "way": "notes",
+   "text": "SUMMARY:\nNa casa do pedágio, Greta tira do bolso de Emil a caixa de rapé e esconde na própria manga, na frente de Jonas, que vê e nada diz. Wanda diz a Jonas que, quando se aposentar, o selo do pedágio vai para ele. Emil acorda, percebe que a caixa de rapé sumiu e acusa Wanda, que jura que não pegou.\n\nFACTS:\nKEEP | F1\nNEW | object | caixa de rapé | Greta escondeu a caixa de rapé de Emil na própria manga. | Greta, Jonas | 2\nNEW | promise | selo do pedágio para Jonas | Wanda prometeu a Jonas o selo do pedágio quando se aposentar. | Wanda, Jonas | 4\n\nEVENTS:\nGIVE | caixa de rapé | Emil | Greta | done | Greta, Jonas | 2 | passa a caixa de rapé do bolso dele para a própria manga",
+   "ms": 3438,
+   "input": 1374,
+   "output": 252
+  }
+ ]
+}
