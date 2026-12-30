@@ -1774,6 +1774,7 @@ function App(){
       {route==='chat'&&view.session&&detailsDrawer&&<MemoryPanel key={'memory-'+view.guard.branch} memory={automaticMemory} branch={view.guard.branch} advanced={advanced} t={tr} openMessage={showMessage}
         blocked={archived||generationLocked||viewStatus!=='ready'||!!review}/>}
       {route==='chat'&&view.session&&detailsDrawer&&<StoryStatePanel key={'state-'+view.guard.branch} session={view.session.id} branch={view.guard.branch}
+        version={view.guard.head+':'+view.guard.epoch} openMessage={showMessage}
         configuration={view.session.configuration.id} enabled={view.worldState===true} t={tr} blocked={archived||generationLocked||viewStatus!=='ready'||!!review||!!view.candidate}
         acknowledge={({configuration,enabled})=>acceptConfiguration(view.guard.branch,configuration,({worldState:_state,...current})=>enabled?{...current,worldState:true}:current)}
         reload={()=>refresh(view.guard.branch)}/>}

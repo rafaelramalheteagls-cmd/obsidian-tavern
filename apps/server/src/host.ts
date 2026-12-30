@@ -39,6 +39,7 @@ import {ShadowMemory} from './memory-shadow.ts'
 import {MemoryCatalog} from './memory-catalog.ts'
 import {WorldEngine} from './world-engine.ts'
 import {WorldShadow} from './world-shadow.ts'
+import {storyList} from './story-list.ts'
 import {ContextExposure} from './context-exposure.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 import {activeNote} from './author-note.ts'
@@ -372,6 +373,12 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     // The reading starts now, so that the next request finds it done.
     worldEngine.follow(state,app.view(branch,state))
     return result
+  })
+  // Works in every chat. Looking at it changes and sends nothing.
+  routes.get('/sessions/story/:branch',async req=>{
+    const state=app.story(id.parse(req.params.branch!)),view=app.view(req.params.branch!,state),read=await worldEngine.read(state,view)
+    ensure(world.live(view.guard),'stale')
+    return storyList(read)
   })
   routes.post('/sessions/resume',async req=>chronicles.resume(req.body))
   routes.get('/sessions/automatic-memory/:branch',async req=>memoryWriter?.status(id.parse(req.params.branch!),req.session().owner)??null)

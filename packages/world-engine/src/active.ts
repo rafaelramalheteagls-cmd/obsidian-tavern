@@ -23,7 +23,7 @@ export type ActiveSlot={entity:string;kind:ActiveKind;name:string;attribute:stri
    * Another value that may be the right one. Meanwhile neither of them is sure. `told`: the newest message that said so.
    * `likely`: whoever keeps this state says it, and nothing speaks against it.
    */
-  waits?:{value:string;place:number;told:number;message:string;why:WaitReason;ends?:true;likely?:true}}
+  waits?:{value:string;place:number;told:number;message:string;why:WaitReason;ends?:true;likely?:true;untold?:true}}
 /**
  * How far a value can be relied on. It is worked out each time and never stored, and it is no percentage.
  * `confirmed`: the text tells it. `probable`: a source says it and nothing speaks against it; with something waiting this is
@@ -155,7 +155,7 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
         origin:{by:source.id+'/'+source.version,span,...(reply.configuration===undefined?{}:{configuration:reply.configuration})}})
       if(!applied){
         if(!again)counts.waited++
-        put(key,{...old??{entity,kind,name,attribute},waits:again?{...waited!,told:place}:{value,place,told:place,message,why:why!,...(ends?{ends:true as const}:{}),...(likely?{likely:true as const}:{})}})
+        put(key,{...old??{entity,kind,name,attribute},waits:again?{...waited!,told:place}:{value,place,told:place,message,why:why!,...(ends?{ends:true as const}:{}),...(likely?{likely:true as const}:{}),...(time==='passing'||audience?{untold:true as const}:{})}})
         continue
       }
       if(!scene)counts.applied++

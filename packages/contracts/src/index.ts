@@ -365,6 +365,16 @@ export type ActiveWorldView={counts:{applied:number;waited:number;settled:number
   /** How many values that still hold no reply of the last so many messages repeats. A request that has only those does not say them. */
   quiet:{messages:number;values:number}[]
   unsaid:{name:string;attribute:string;value:string;place:number}[]}
+export type StoryWaitReason=ActiveWorldView['waiting'][number]['why']
+/** What the app remembers of the story of a chat, for the player to look at. `source`: the message a value comes from. */
+export type StoryListView={entries:{id:string;kind:'person'|'item'|'quest'|'pair';name:string;over?:true
+  values:{attribute:string;value?:string;source?:string;place?:number
+    /** Only a tracker names it. */
+    likely?:true
+    /** Another value that a reply gave. Probable, or in conflict with the rest. */
+    maybe?:{value:string;source:string;place:number;why:StoryWaitReason;probable?:true}}[]}[]
+  /** Entries that are not in the list any more because it would get too long. */
+  more:number}
 export type WorldShadowReport={status:'disabled'|'stale'}|{
   status:'ready';guard:{branch:string;head:string;epoch:number};length:number;at:number;elapsedMs:number;branches:{id:string;name:string}[]
   /** Replies by what could be read from them. */
