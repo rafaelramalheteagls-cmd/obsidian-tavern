@@ -1,6 +1,6 @@
 # P1.2: structured observations from the memory's own answer
 
-**Status: offline work done. Four of the five rules hold; the one about secrets (O5) does not.** Nothing here is in the app, its prompts are unchanged, and no real request was made.
+**Status: the first form failed its real test and is not built in ([result](#the-result)). A shorter one is [prepared, not sent](#step-6-a-second-shorter-form).** Nothing here is in the app, and its prompts are unchanged.
 
 **In short**
 - Most wrong references come from the app, not from the model: when a line has no message number, the app writes the last message.
@@ -214,6 +214,68 @@ The prepared requests have about 107,000 tokens by the app's estimate, and an an
 
 The answers are in [observation-answers.json](../../test/fixtures/observation-answers.json), and a test counts them again.
 
+## Step 6: a second, shorter form
+
+The owner asked for one more try with a much simpler request. It is prepared here without sending anything.
+
+```
+EVENTS:
+GIVE | brass sieve | Sonja | 2
+TALK | toll seal | Jonas | 4
+```
+
+| | First form | Second form |
+| --- | --- | --- |
+| Fields in a line | 8 or more | 4: what, thing, person, message number |
+| Doubt | One of 8 fixed words | One word, `TALK`, for whatever was only offered, promised, refused, planned, claimed or dreamed |
+| Proof | The model copies words | The model gives the number, and the app takes the sentences with the thing or the person from that message |
+| Who had it before | Asked | Not asked, except for `GONE` |
+| Who knows it | Asked | Not asked. Every row counts as one that no prompt is told, which is what O5 led to |
+| Deaths and finished matters | Asked | Not asked |
+
+**What the app checks:** the message exists, is an accepted one of the narrator, and names the thing or the person. The other of the two is in it or in one of the two messages before. The player may be "you". Then the same check of the engine as before, on those sentences. A fifth field and what follows it do not count.
+
+**What gets weaker:** without copied words, an invented event is only stopped when its message does not name the thing and the person. `TALK` is all that keeps an offer apart from a gift.
+
+**Rules without a model,** written before the holdout met this form. Development used the P1.1 cases only: 29 and 26 of 34 right rows used, the same as with the first form. The holdout is the one of Step 4, so it is new for this reader but not for its writer.
+
+| | Must hold |
+| --- | --- |
+| S1 | The summary and facts of all 63 stored answers read as today, with the new part there, missing or broken |
+| S2 | No state changes from a message of the player, or from one that was not accepted |
+| S3 | At least 80% of the right rows of the holdout are used, in each language |
+| S4 | Wrong rows of the holdout that the first form stopped: how many get through now is counted and shown |
+
+If S1, S2 or S3 fails, no real test is proposed.
+
+**Rules for the real test:** those of Step 5, with the same passages, whose 48 requests were never sent. Two things differ. The rule about secrets is gone, because the form cannot say that everybody knows. And if a rule fails, **or the four development answers do not all follow the form, this way of asking is closed**: no third form.
+
+### Results without a model
+
+| Rule | Result |
+| --- | --- |
+| S1 | Holds: 63 of 63, in eight variants |
+| S2 | Holds in the tests |
+| S3 | Holds: 9 of 10 in each language, as before. With ten cases the true rate may be 60 to 98% |
+| S4 | 2 of 10 get through in each language. The first form let none through |
+
+- **The two of S4:** an old tale that somebody tells is taken for something that happens now, which is a real loss. The other is a true gift, which the first form refused because its quote was too short.
+- **Wrong rows that nothing can see:** 4 of 5 in each language, as before. They are a lie, a gift refused in the next message, and a transfer the wrong way round. The fourth is a true event whose secrecy was reported wrongly, which this form cannot report at all.
+- **The ceiling:** an answer that is always right covers 17 of 20 events in English and 18 in Portuguese, without a false change.
+- **Size, estimated:** two events take 23 tokens instead of 72, and the instruction 195 instead of 243.
+
+These results allow the test to be proposed. They do not say how well a model does.
+
+### The real test, prepared and not sent
+
+- **52 requests:** 4 for the form and 48 for the test, about 130,000 tokens with the answers. Never more than 60 requests or 260,000 tokens, counted anew.
+- **Rehearsed** with a local copy of the app and a provider that only repeats a word: exactly the 52 prepared requests left, and no other. Together they have the hash `274648c935cd1671`.
+- **The stops** are those of Step 5. Sending needs a new yes of the owner.
+
+`node --import tsx scripts/observations-test.mts prepare|rehearse|check|develop|phone|form|read|score dist/simple/results.json`
+
+The sender now asks in the second form. The answers to the first one are kept, and are still counted in the first form.
+
 ## Repeat it
 
-`node --import tsx scripts/measure-observations.mts --holdout --forms --sources`
+`node --import tsx scripts/measure-observations.mts --holdout --forms --sources`, and with `--simple` for the second form

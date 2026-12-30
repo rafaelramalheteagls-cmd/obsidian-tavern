@@ -25,12 +25,14 @@ export function notedRow(fields:readonly string[]):Noted|undefined{
   return {operation:operation as Noted['operation'],thing,from:from??'',to,status:status as Noted['status'],knows:knows??'',quotes}
 }
 const rowOf=(line:string)=>line.trim().replace(/^[-*•]\s*/,'').replace(/^\||\|$/g,'').split('|').map(field=>field.trim())
-const isRow=(line:string)=>{const fields=rowOf(line);return fields.length>2&&operations.includes(fields[0] as never)&&!/^F\d+$/.test(fields[1]!)}
+const isNoted=(line:string)=>{const fields=rowOf(line);return fields.length>2&&operations.includes(fields[0] as never)&&!/^F\d+$/.test(fields[1]!)}
 /**
  * Takes the new part out of an answer, so that the reader of today gets what it always got. `cut`: whether the summary and
  * the facts themselves were cut. A line that was cut is no row.
  */
-export function splitAnswer(text:string,cut=false):{rest:string;noted:Noted[];cut:boolean;stated:boolean}{
+export type Form={isRow:(line:string)=>boolean;read:(fields:readonly string[])=>Noted|undefined}
+const full:Form={isRow:isNoted,read:notedRow}
+export function splitAnswer(text:string,cut=false,{isRow,read}:Form=full):{rest:string;noted:Noted[];cut:boolean;stated:boolean}{
   const lines=text.split('\n'),heading=lines.findIndex(line=>/^[\s#*]*EVENTS[\s*]*:?[\s*]*$/.test(line)),rows=lines.flatMap((line,at)=>isRow(line)?[at]:[])
   if(heading<0&&!rows.length)return {rest:text,noted:[],cut,stated:false}
   const drop=new Set(rows)
@@ -43,7 +45,7 @@ export function splitAnswer(text:string,cut=false):{rest:string;noted:Noted[];cu
     drop.add(at)
   }
   const last=drop.has(lines.length-1)
-  const noted=rows.filter(at=>!(cut&&at===lines.length-1)).flatMap(at=>notedRow(rowOf(lines[at]!))??[])
+  const noted=rows.filter(at=>!(cut&&at===lines.length-1)).flatMap(at=>read(rowOf(lines[at]!))??[])
   const rest=lines.filter((_,at)=>!drop.has(at)).join('\n')
   return {rest:last?rest.replace(/\n+$/,''):rest,noted,cut:cut&&!last,stated:true}
 }
@@ -115,3 +117,39 @@ export const holderFits=({row,unnamed}:Checked,holder:string|undefined)=>holder=
  */
 export const standIn=({subject,attribute,value,ends:how}:Observation)=>{const name=(subject as {name:string}).name
   return attribute==='owner'?`${value} took the ${name}.`:how==='dead'?`${name} died.`:how==='gone'?`The ${name} broke.`:''}
+
+/**
+ * The second try, after the first form was followed in one of four real answers: four fields instead of eight, no fixed words
+ * for doubt but one word for whatever only was said, and no quote. The app looks for the words itself.
+ */
+export const simpleOperations=['GIVE','LEND','RETURN','GONE','TALK'] as const
+export const simpleInstruction='After FACTS, add a third part.\n\nEVENTS:\nOne short line for each important thing that changed hands or was lost in this passage, in order. Always four fields:\n'+
+  'GIVE | thing | who has it now | message number\n'+
+  'Instead of GIVE, write LEND for a loan, RETURN when it goes back, GONE when it is broken, lost or used up (then the name is who had it), and TALK when it was only offered, promised, refused, planned, claimed or dreamed. A sale or a theft is GIVE.\n'+
+  'The number is the message that shows it happen. If there is nothing to list, write only NONE. Do not translate the words in capitals.'
+const simpleWord=(field:string|undefined)=>field?.replace(/[*_`]/g,'').trim().toUpperCase() as typeof simpleOperations[number]
+/** Without its proof, which `proven` finds. What comes after the fourth field does not count. */
+export const simpleForm:Form={
+  isRow:line=>{const fields=rowOf(line);return fields.length>2&&simpleOperations.includes(simpleWord(fields[0]))},
+  read:fields=>{
+    const [first,thing,who,number]=fields.map(field=>field.replace(/\s+/g,' ').trim()),word=simpleWord(first)
+    if(!thing||!who||!/^\D{0,12}\d+\D?$/.test(number??''))return undefined
+    const quotes=[{message:Number(/\d+/.exec(number!)![0]),words:''}],base={thing,status:word==='TALK'?'offered' as const:'done' as const,knows:'',quotes}
+    return word==='GONE'?{...base,operation:'END',from:who,to:'gone'}:{...base,operation:word==='TALK'?'GIVE':word,from:'',to:who}
+  }}
+const sentencesOf=(text:string)=>text.split(/(?<=[.!?…]["”»]?)\s+/u)
+/**
+ * The row with the words that may prove it: in the message it names, the sentences with the thing, or else with the person.
+ * Whichever of the two that message leaves out must be in one of the two messages before it.
+ */
+export function proven(row:Noted,passage:readonly PassageMessage[],players:ReadonlySet<string>):Noted{
+  const place=row.quotes[0]!.message-1,here=passage[place],person=row.operation==='END'?row.from:row.to
+  if(!here?.narrator||here.void)return {...row,quotes:[{message:place+1,words:''}]}
+  const by=(at:number,name:string)=>sentencesOf(passage[at]!.text).filter(part=>naming(part)(name)&&(part.match(/[\p{L}\p{N}]+/gu)??[]).length>2&&part.replace(/[^\p{L}]/gu,'').length>11).map(words=>({message:at+1,words}))
+  const earlier=(name:string)=>[place-1,place-2].flatMap(at=>passage[at]&&!passage[at].void?by(at,name).slice(-1):[]).slice(0,1)
+  const thing=by(place,row.thing),who=players.has(nameKey(person))?[]:by(place,person),absent=[...thing.length?[]:earlier(row.thing),...who.length||players.has(nameKey(person))||row.operation==='END'?[]:earlier(person)]
+  const quotes=[...absent,...thing.length?thing:who]
+  return {...row,quotes:quotes.length?quotes:[{message:place+1,words:''}]}
+}
+/** `holderFits` for a row that does not say who had it before. What it does say, for GONE, has to fit. */
+export const simpleFits=(one:Checked,holder:string|undefined)=>one.row.operation!=='END'||holderFits(one,holder)
