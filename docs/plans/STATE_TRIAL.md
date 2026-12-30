@@ -1,6 +1,6 @@
 # Step 5: does a real model use the state well?
 
-**Status: a plan, written on 2026-12-30. Nothing is prepared and nothing was sent.** The requests need a yes of the owner, with the number below. It is step 5 of the [pragmatic state](PRAGMATIC_STATE.md#steps). Written and reviewed by the same assistant.
+**Status: prepared and rehearsed on the computer on 2026-12-30, see [what is ready](#what-is-ready). Nothing was sent to an AI.** The check on the phone is still missing. The requests need a yes of the owner, with the number below. It is step 5 of the [pragmatic state](PRAGMATIC_STATE.md#steps). Written and reviewed by the same assistant.
 
 ## In short
 
@@ -133,6 +133,25 @@ A rule that failed is not tried again with the same scenes.
 | **6** | Result, good or bad, in this file | 0 |
 
 Steps 1 to 3 are one PR. Steps 4 to 6 are another.
+
+## What is ready
+
+Prepared on 2026-12-30: [the 49 scenes with their key](../../test/fixtures/state-trial-scenes.ts), [the requests and the rules](../../test/state-trial.ts) and [the sender](../../scripts/state-trial.mts).
+
+- **98 requests, together about 1.77 million tokens, the largest 23,669.** Every pair was compared when it was built: only the block of the state differs, and in a long chat one old turn that gives it room.
+- **Rehearsed:** exactly these 98 left a real host on the computer, to a provider that only repeats a word.
+- **The long chats** are two invented stories of 30 replies from earlier tests, with one or two planted turns near the beginning.
+- **A line has more than the plan shows,** as in the app: `Dice cup: condition Good; owner Pell, since message 10 probably with Jory; quantity 1`. The new bond of a relationship is told without the old one.
+- **Five scenes were written again** before any answer, because the engine told their value not at all or not as probable: its fixed words took a sentence for a "no". So the test shows what a model does with a line, not how often there is one.
+- **One of them showed a weak point of the engine.** The text told the true bond in a sentence with "deve" (owes), which the rules read as doubt, so it was not taken. The false bond that came later was then the first one, and was told without "probably". The engine was not changed.
+- **A reply cut off at its limit** is judged, and counts as not whole.
+- The test part can not be sent before the first part is judged, nor if its scenes can be answered without the state.
+
+**Not done yet:** step 3, on the phone. It was locked.
+
+```
+node --import tsx scripts/state-trial.mts prepare|rehearse|check|first|phone|read|score dist/state-trial.json
+```
 
 ## What it can not show
 
