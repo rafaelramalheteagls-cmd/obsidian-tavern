@@ -3,7 +3,7 @@ import {nameKey} from './names.ts'
 import type {ActiveReply,EndKind,Observation,Subject} from './observations.ts'
 
 /** Part of what a kept state depends on: another version reads the messages again. */
-export const activeRules=2
+export const activeRules=3
 /** Names that two cards or personas share, and those of the player, whom a text calls "you". As `nameKey` writes them. */
 export type ActiveNames={shared:ReadonlySet<string>;players:ReadonlySet<string>}
 export type ActiveKind=Subject['kind']
@@ -11,12 +11,27 @@ export type WaitReason='two-values'|'number'|'not-in-text'|'not-done'|'after-its
 export type ActiveSlot={entity:string;kind:ActiveKind;name:string;attribute:string
   /** Without one there is only something waiting. `since`: the message that set it. `told`: the newest that said so. */
   value?:string;since?:number;told?:number;source?:string;edited?:true
+  /** The text of the story tells it. Without this only a source says so. */
+  proven?:true
+  /** Something that lasts was changed on the word of a source alone, where no text could be expected to tell it. */
+  likely?:true
   /** Paid, completed, dead, used up. */
   over?:true
   /** Never for a prompt: over with the next message, or perhaps not for everybody to know. */
   untold?:true
-  /** Another value that may be the right one. Meanwhile neither of them is sure. */
-  waits?:{value:string;place:number;message:string;why:WaitReason;ends?:true}}
+  /**
+   * Another value that may be the right one. Meanwhile neither of them is sure. `told`: the newest message that said so.
+   * `likely`: whoever keeps this state says it, and nothing speaks against it.
+   */
+  waits?:{value:string;place:number;told:number;message:string;why:WaitReason;ends?:true;likely?:true}}
+/**
+ * How far a value can be relied on. It is worked out each time and never stored, and it is no percentage.
+ * `confirmed`: the text tells it. `probable`: a source says it and nothing speaks against it; with something waiting this is
+ * about the value that waits, and the older one stays beside it. `conflict`: nothing can be said. What is not in the world at
+ * all is unknown.
+ */
+export type Condition='confirmed'|'probable'|'conflict'
+export const conditionOf=({waits,proven}:ActiveSlot):Condition=>waits?waits.likely?'probable':'conflict':proven?'confirmed':'probable'
 export type WorldTransition={id:string;entity:string;kind:ActiveKind;name:string;attribute:string;from?:string;to:string
   message:string;place:number;result:'applied'|'waits';why?:WaitReason;ends?:true
   /** The source that said it and its version, where in the message, and what the message was written with. */
@@ -106,7 +121,7 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
     }
     const names=naming(reply.prose),{place,id:message}=reply
     // What a record says of a thing whose owner is in doubt may be about another such thing.
-    const doubted=new Map<string,WaitReason>()
+    const doubted=new Map<string,WaitReason>(),guessed=new Set<string>()
     for(const row of said(reply.observations,several)){
       const {entity,kind,name,attribute,values,about,first:{source,number,time,audience,span}}=row
       const key=entity+'\n'+attribute,old=slots.get(key),scene=kind==='scene',{text:value,ends}=values.find(({text})=>nameKey(text)!==nameKey(old?.value??''))??values[0]!
@@ -123,12 +138,15 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
       const follows=(from:string)=>!!scale&&change!==undefined&&Math.abs(change)<=scale.step&&Math.min(scale.most,Math.max(scale.least,Number(from)+change))===Number(value)
       const keeper=source.authority==='keeper',proof=scene||number||values.length>1||shares?undefined:tells(claimOf(row,value,ends))
       // What is new, or changes all the time, is taken unless the text says it did not happen. The rest has to be told.
-      const enough=proof==='told'||keeper&&proof==='silent'&&(before===undefined||time!=='lasting'&&!ends)
+      // A bond is in no text by its name, only with whoever keeps it.
+      const kept=keeper&&proof==='silent',bond=kept&&kind==='pair'&&attribute==='bond'&&before!==undefined
+      const enough=proof==='told'||bond||kept&&(before===undefined||time!=='lasting'&&!ends)
       const why:WaitReason|undefined=scene?keeper?undefined:'not-in-text':values.length>1?'two-values':shares?'shared-name':
         before!==undefined&&old!.over?'after-its-end':
         number?keeper&&(before===undefined||follows(before))?undefined:'number':
         enough?doubted.get(entity):proof==='denied'?'not-done':'not-in-text'
-      if(why&&attribute==='owner')doubted.set(entity,why)
+      const likely=why==='not-in-text'&&kept&&!audience&&time!=='passing'&&(!enough||guessed.has(entity))
+      if(why&&attribute==='owner'){doubted.set(entity,why);if(likely)guessed.add(entity)}
       const again=!!waited&&nameKey(waited.value)===nameKey(value)
       const settles=!!waited&&why!=='two-values'&&why!=='shared-name'&&(number?keeper&&(players.has(nameKey(about[0]!))||names(about[0]!))&&(again||follows(waited.value)):again&&proof==='told')
       const applied=!why||settles
@@ -137,12 +155,12 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
         origin:{by:source.id+'/'+source.version,span,...(reply.configuration===undefined?{}:{configuration:reply.configuration})}})
       if(!applied){
         if(!again)counts.waited++
-        put(key,{...old??{entity,kind,name,attribute},waits:again?waited!:{value,place,message,why:why!,...(ends?{ends:true as const}:{})}})
+        put(key,{...old??{entity,kind,name,attribute},waits:again?{...waited!,told:place}:{value,place,told:place,message,why:why!,...(ends?{ends:true as const}:{}),...(likely?{likely:true as const}:{})}})
         continue
       }
       if(!scene)counts.applied++
       if(waited)counts[again||settles?'settled':'dropped']++
-      put(key,{entity,kind,name:old?.name??name,attribute,value,since:place,told:place,source:message,...(reply.edited?{edited:true as const}:{}),...(ends?{over:true as const}:{}),
+      put(key,{entity,kind,name:old?.name??name,attribute,value,since:place,told:place,source:message,...(reply.edited?{edited:true as const}:{}),...(proof==='told'?{proven:true as const}:bond?{likely:true as const}:{}),...(ends?{over:true as const}:{}),
         ...(time==='passing'||audience?{untold:true as const}:{})})
     }
   }

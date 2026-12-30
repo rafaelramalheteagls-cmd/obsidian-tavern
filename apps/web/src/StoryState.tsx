@@ -23,8 +23,8 @@ export function StoryStatePanel({session,branch,configuration,enabled,t,blocked,
   }
   return <section className="manualMemory storyState" aria-labelledby={field}>
     <h3 id={field}>{t('State of the story (experimental)','Estado da história (experimental)')}</h3>
-    <p>{t('The app follows by itself what the trackers say, such as relationships, items and quests. When the messages that said it no longer fit, it reminds the AI in a few lines. It makes no extra requests.',
-      'O app acompanha sozinho o que os trackers dizem, como relacionamentos, itens e missões. Quando as mensagens que diziam isso não cabem mais, ele lembra a IA em poucas linhas. Não faz pedidos extras.')}</p>
+    <p>{t('The app follows by itself what the trackers say, such as relationships, items and quests. When the messages that said it no longer fit, it reminds the AI in a few lines. What only a tracker says is marked as probable. It makes no extra requests.',
+      'O app acompanha sozinho o que os trackers dizem, como relacionamentos, itens e missões. Quando as mensagens que diziam isso não cabem mais, ele lembra a IA em poucas linhas. O que só um tracker diz vai marcado como provável. Não faz pedidos extras.')}</p>
     <label className="memoryToggle"><input type="checkbox" checked={enabled} disabled={blocked||pending} onChange={event=>void set(event.target.checked)}/>
       {t('Remind the AI of the state of the story','Lembrar a IA do estado da história')}</label>
     {error&&<p role="alert">{error}</p>}

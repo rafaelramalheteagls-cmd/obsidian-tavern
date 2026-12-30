@@ -260,7 +260,7 @@ It reads the replies again each time it is opened. It changes no prompt, makes n
 
 Off by default. In the details of a chat, under **State of the story**, turn on **Remind the AI of the state of the story**. Neither Advanced mode nor the Inspector is needed. The app then follows relationships, items and quests from the trackers of the accepted replies, and adds a few lines to a request about what still holds and the messages sent no longer say. It makes no request of its own and asks nothing.
 
-A lasting change, such as a new owner, counts only when the text of a reply tells it. What is in doubt, or may be over, is left out. If the reading is not ready in 1.5 seconds, the request goes out without it. With full lists of trackers in every reply there is seldom anything to add. The trackers can be wrong, and so can the state.
+A lasting change, such as a new owner, counts only when the text of a reply tells it. Where only a tracker says so, the AI gets it marked as probable, beside what was known before. What the text speaks against, and what is over, is left out. If the reading is not ready in 1.5 seconds, the request goes out without it. With full lists of trackers in every reply there is seldom anything to add. The trackers can be wrong, and so can the state.
 
 ### What the AI is told, in the Inspector (experimental)
 

@@ -4,6 +4,8 @@
 
 Since P0 of the same day, the rules that belong to the trackers are outside the engine: see the [evidence boundary](../architecture/EVIDENCE_BOUNDARY.md).
 
+Since 2026-12-30 what waits is no longer always silent: a change that only a tracker tells is told *as probable*. See the [pragmatic state](PRAGMATIC_STATE.md), which replaces what is said here about doubts in a prompt.
+
 It replaces the order of steps 4 to 6 of the [Phase 5 plan](PHASE_5_WORLD_STATE.md). The audit, the invariants and the storage tests there still hold.
 
 ## What was wrong

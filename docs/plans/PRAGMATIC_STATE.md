@@ -1,6 +1,6 @@
 # World Engine: a pragmatic state
 
-**Status: plan and audit, 2026-12-30. Nothing is built.** Each step below needs its own yes. It carries out the decision of the owner of the same day: absolute semantic proof is no longer the condition for every piece of help. No request was sent to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
+**Status: approved by the owner on 2026-12-30. Step 1 is built, with [its result](#step-1-the-result) below.** Steps 3, 5 and 6 need their own yes. It carries out the decision of the owner of the same day: absolute semantic proof is no longer the condition for every piece of help. No request was sent to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
 
 ## In short
 
@@ -205,6 +205,32 @@ If probable lines miss 80%, they stay in the list for the player and out of the 
 
 **Not promised:** that the state is always true, that a model follows it, or that stories get better. Only step 5 and real play can show the last one.
 
+## Step 1: the result
+
+Built on 2026-12-30 in [active.ts](../../packages/world-engine/src/active.ts) and [telling.ts](../../packages/world-engine/src/telling.ts). Two new stories of 18 replies, their key, the kinds of false claims and the goals were [committed](../../test/probable-trial.ts) before the engine was changed. No rule was changed after the first run.
+
+| 1 in 20 changes in the trackers is false, 100 runs | English | Portuguese | Goal |
+| --- | ---: | ---: | ---: |
+| Known values that can be told: before | 75.8% | 82.7% | |
+| Now | **93.1%** | **94.7%** | 8 points more: met |
+| Told as probable, and right | **98.5%** | **98.8%** | 80%: met |
+| Requests with at most one wrong probable value | 99.9%, most 2 | 99.9%, most 2 | 99%: met |
+| Told as sure, and wrong | 216 of 54,550 | 371 of 59,100 | No more than before: the same numbers with the old engine |
+
+With 1 in 5 changes false, 94% of the probable values are still right, and 93 to 97% of the requests have at most one wrong.
+
+- **"At most one" was made exact before the first run:** in 99 of 100 requests.
+- **Why these numbers are kind.** Most values are repeated many times, and a false claim is rare by design. The same author wrote stories, key and mistakes. Real trackers may be wrong more often, and in other ways.
+- **One mistake stays, and the engine is sure of it:** a thing that first appears in the hands of somebody who borrowed it gets the borrower as its owner. The old engine did the same. The player can correct it from step 3.
+- **What the text seems to deny stays silent:** 5 to 7% of the values, nearly all of them right. The fixed words are too weak for that "no". Kept as planned.
+- **Where most claims are false it helps nobody.** Of the 170 older changes, false on purpose in 107 cases, 78 are now told as probable, and 15 of those happened. Before, all 78 were silent. So trackers that are often wrong make the state worse, and the switch stays off by default.
+- **The end of something** is told only when the player names it, or for a person who is there, and then without the rest.
+- **Whether a model treats "probably" well is not known.** That is step 5. The block says that nothing important should depend on it alone.
+
+```
+node --import tsx scripts/measure-probable-state.mts
+```
+
 ## Risks
 
 | Risk | What is done |
@@ -219,7 +245,7 @@ If probable lines miss 80%, they stay in the list for the player and out of the 
 
 ## Decisions for the owner
 
-1. **Approve this direction and step 1?** It needs no storage and no request.
+1. Decided on 2026-12-30: this direction and step 1.
 2. Later, before step 3: the changed format of the corrections.
 3. Later, before step 5: the real test.
 
