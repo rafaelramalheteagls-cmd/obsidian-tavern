@@ -11,12 +11,13 @@ export type TellingNeed={
 export type ToldLine={text:string;sources:string[]}
 
 const words=(name:string)=>nameKey(name).match(/[\p{L}\p{N}]{3,}/gu)??[]
-const longest=400
+const longest=400,longestWrong=60
 
 /**
  * What matters now and can no longer be read in the messages sent, the most useful first. What is only probable is told as that,
  * beside the value that was settled before. What the player corrected
- * is told until a reply says it, because the messages sent may still say otherwise. What only the player said is always told, last of all. Nothing in conflict, nothing that is over, and of something that may be over only that.
+ * is told until a reply says it, because the messages sent may still say otherwise. While they do, so is what was wrong: beside a message
+ * that says one thing, a model takes a line that only says another as no more than a second opinion. What only the player said is always told, last of all. Nothing in conflict, nothing that is over, and of something that may be over only that.
  */
 export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:TellingNeed):ToldLine[]{
   if(room<=0)return []
@@ -54,7 +55,8 @@ export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:Telli
     // Who has a thing is true whether it was given or only lent. That it is theirs now would not be.
     const maybe=waits&&'since message '+waits.place+' probably '+(slot.attribute==='owner'?'with ':'')+waits.value
     row.rank=Math.min(row.rank,own)
-    ;(slot.added?row.added:fixed?row.corrected:row.parts).push((slot.attribute==='holder'?'with':slot.attribute)+' '+[value===undefined?undefined:(slot.likely?'probably ':'')+value,maybe].filter(part=>part!==undefined).join(', '))
+    const wrong=fixed&&!slot.added&&(heardAt(player!.place)||heardAt(player!.again))?(player!.not??[]).filter(text=>text.length<=longestWrong):[]
+    ;(slot.added?row.added:fixed?row.corrected:row.parts).push((slot.attribute==='holder'?'with':slot.attribute)+' '+[value===undefined?undefined:(slot.likely?'probably ':'')+value,...wrong.length?['not '+wrong.join(' or ')]:[],maybe].filter(part=>part!==undefined).join(', '))
     row.since=Math.max(row.since,slot.since??waits!.place)
     if(slot.source)row.sources.add(slot.source)
     if(waits)row.sources.add(waits.message)

@@ -89,9 +89,14 @@ describe('what the player decides about a value',()=>{
   })
   test('the AI is told a correction while a message that goes out says otherwise, and until a reply says it',()=>{
     const words={2:[word('a',{value:'Helena'})]},world=read(gift,words)
-    for(const sent of [[1,2,3],[3],[]])expect(told(world,sent)[0]).toBe('[message 2] Lantern: owner Helena (corrected by the player)'+(sent.length?'':'; condition Good; quantity 1'))
+    for(const sent of [[1,2,3],[3],[]])expect(told(world,sent)[0]).toBe('[message 2] Lantern: owner Helena'+(sent.length?', not Ana or Rui':'')+' (corrected by the player)'+(sent.length?'':'; condition Good; quantity 1'))
     // Also when it is about nobody who is here.
-    expect(told(read([lantern('Otto'),lantern('Ivo')],{2:[word('a',{value:'Rui'})]}),[2])).toEqual(['[message 2] Lantern: owner Rui (corrected by the player)'])
+    expect(told(read([lantern('Otto'),lantern('Ivo')],{2:[word('a',{value:'Rui'})]}),[2])).toEqual(['[message 2] Lantern: owner Rui, not Otto or Ivo (corrected by the player)'])
+    // Every value that was wrong is named, the newest two of them, and none that turned out right or is long.
+    const twice=(...values:string[])=>told(read([lantern('Otto')],{1:values.map((value,index)=>word('w'+index,{value}))}),[1])[0]
+    expect(twice('Rui','Ana')).toBe('[message 1] Lantern: owner Ana, not Otto or Rui (corrected by the player)')
+    expect(twice('Rui','Otto','Ana')).toBe('[message 1] Lantern: owner Ana, not Rui or Otto (corrected by the player)')
+    expect(told(read([lantern('Otto '+'x'.repeat(70))],{1:[word('a',{value:'Rui'})]}),[1])).toEqual(['[message 1] Lantern: owner Rui (corrected by the player)'])
     const agreed=read([...gift,lantern('Helena')],words)
     expect(told(agreed,[2,3,4])).toEqual([]);expect(told(agreed,[2,3])[0]).toContain('owner Helena (corrected by the player)')
     // Without a decision nothing is different.
@@ -210,7 +215,7 @@ describe.each(Object.keys(open))('in the app, on the %s database',platform=>{
       await chat.say(lantern('Rui'));sent.push(JSON.stringify(chat.requests))
       await tell();await chat.say(lantern('Rui'))
       const text=JSON.stringify(chat.requests.at(-1))
-      if(decided)expect(text).toContain('Lantern: owner Helena (corrected by the player)')
+      if(decided)expect(text).toMatch(/Lantern: owner Helena, not [^(]+ \(corrected by the player\)/)
       else expect(text).not.toContain('corrected by the player')
     }
     expect(sent[0]).toBe(sent[1])

@@ -3,7 +3,7 @@ import {nameKey} from './names.ts'
 import type {ActiveReply,EndKind,Observation,PlayerWord,Subject} from './observations.ts'
 
 /** Part of what a kept state depends on: another version reads the messages again. */
-export const activeRules=5
+export const activeRules=6
 /** Names that two cards or personas share, and those of the player, whom a text calls "you". As `nameKey` writes them. */
 export type ActiveNames={shared:ReadonlySet<string>;players:ReadonlySet<string>}
 export type ActiveKind=Subject['kind']
@@ -24,7 +24,9 @@ export type ActiveSlot={entity:string;kind:ActiveKind;name:string;attribute:stri
    * likely to repeat it, so saying it again changes nothing unless the text tells that it happened. `again`: the newest message that did.
    * `was`: what was taken away.
    */
-  player?:{id:string;said:'confirmed'|'corrected'|'rejected'|'over'|'added';place:number;message:string;wrong:string[];again?:number;was?:string}
+  player?:{id:string;said:'confirmed'|'corrected'|'rejected'|'over'|'added';place:number;message:string;wrong:string[];again?:number;was?:string
+    /** The newest of what is `wrong`, as it was written. */
+    not?:string[]}
   /** Only the player ever said it, so no message has it. */
   added?:true
   /**
@@ -111,19 +113,24 @@ function decide(slot:(key:string)=>ActiveSlot|undefined,before:(key:string)=>Act
   const same=(text:string|undefined,other:string)=>text!==undefined&&nameKey(text)===nameKey(other)
   const wrong=(right:string|undefined,...texts:(string|undefined)[])=>[...new Set([...old.player?.wrong??[],...texts.flatMap(text=>text===undefined?[]:[nameKey(text)])])]
     .filter(text=>right===undefined||text!==nameKey(right))
+  const not=(right:string|undefined,...texts:(string|undefined)[])=>{
+    const kept=new Map([...old.player?.not??[],...texts].flatMap(text=>text===undefined||right!==undefined&&same(text,right)?[]:[[nameKey(text),text] as const]))
+    return kept.size?{not:[...kept.values()].slice(-2)}:{}
+  }
   if('value' in choice){
     const settled=same(value,choice.value),known=settled||same(waits?.value,choice.value)
     // What a confirmed value replaces was right until then. What a correction replaces was not.
     put(key,{...base,value:settled?value!:known?waits!.value:choice.value,since:settled?old.since!:place,told:settled?old.told!:place,source:settled?old.source!:message,
       proven:true,...(choice.ends||settled&&old.over?{over:true as const}:{}),
-      player:{id,said:old.added?'added':known?'confirmed':'corrected',place,message,wrong:known?wrong(choice.value):wrong(choice.value,value,waits?.value)}})
+      player:{id,said:old.added?'added':known?'confirmed':'corrected',place,message,wrong:known?wrong(choice.value):wrong(choice.value,value,waits?.value),
+        ...(old.added?{}:known?not(choice.value):not(choice.value,value,waits?.value))}})
     return
   }
   const text='not' in choice?choice.not:choice.over,{waits:_,...settled}=old
-  if('not' in choice&&same(waits?.value,text)){put(key,{...settled,player:{id,said:'rejected',place,message,wrong:wrong(undefined,text),was:text}});return}
+  if('not' in choice&&same(waits?.value,text)){put(key,{...settled,player:{id,said:'rejected',place,message,wrong:wrong(undefined,text),was:text,...not(undefined,text)}});return}
   if(!same(value,text))return
   const prior='not' in choice?before(key):undefined,{waits:__,...rest}=prior??{waits:undefined}
-  const player={id,said:'not' in choice?'rejected' as const:'over' as const,place,message,wrong:wrong(undefined,text),was:text}
+  const player={id,said:'not' in choice?'rejected' as const:'over' as const,place,message,wrong:wrong(undefined,text),was:text,...('not' in choice?not(undefined,text):{})}
   // What was settled before this reply counts again.
   put(key,prior?.value!==undefined&&!same(prior.value,text)?{...base,...rest,...(waits?{waits}:{}),player}:{...base,...(waits?{waits}:{}),player})
 }
