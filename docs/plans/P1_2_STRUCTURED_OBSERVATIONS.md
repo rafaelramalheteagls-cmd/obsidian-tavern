@@ -146,9 +146,9 @@ The rows are written by hand, so this shows what the app can check. It does **no
 - That sentence also loses one right return in each language.
 - Paths are lists of messages here. Real records and branches were tried in P1.1.
 
-## Step 5: a real test, prepared and not sent
+## Step 5: a real test, stopped after the first four answers
 
-**Status (2026-12-29):** the passages, their key, the sender and the judge are ready. Sending still needs the owner's yes.
+**Status (2026-12-29):** sent with the owner's yes, and stopped by its own rule: one of the four development answers followed the form, and all four had to. The 48 requests of the test were not sent. See [the result](#the-result).
 
 **Question:** does the present model fill in these lines correctly, and do summary and facts stay as good?
 
@@ -190,9 +190,29 @@ The prepared requests have about 107,000 tokens by the app's estimate, and an an
 - **The judge** finds false changes, coverage, references, secrets and state by the key. Facts, summaries and rows about things outside the key are judged by hand, without the new part and without the name of the way. The reader is the assistant that wrote the stories, so this is not independent.
 - **The sender** stops at 60 requests or 260,000 tokens, after three failures in a row, when a setting changes, or when the provider refuses. It does not start the test unless all four development answers follow the form.
 - **Rehearsed** with a local copy of the app and a provider that only repeats a word: exactly the 52 prepared requests left, and no other.
-- **Not done:** the separate test app has to be on the phone again, and the owner types the key there. Then `check` shows every request on the phone without sending it.
+- **Shown first:** the test app on the phone showed all 52 requests as prepared, before any was sent.
 
 `node --import tsx scripts/observations-test.mts prepare|rehearse|check|develop|phone|form|read|score dist/observations/results.json`
+
+### The result
+
+**The notes, asked for like this, are not built in.** The rule and the way of counting are those written before the first request.
+
+| Answer | Rows | Well formed | Follows the form | What went wrong |
+| --- | --- | --- | --- | --- |
+| Mill, English | 3 | 2 | No | The end of the jug says `broken`, which is not one of the words asked for, and names the wrong holder |
+| Mill, Portuguese | 3 | 0 | No | No row says who knows it, and the message number comes after the words. A loan is written as a gift |
+| Toll house, English | 2 | 1 | No | The status `promised` is not one of those asked for. A theft is `HAS` |
+| Toll house, Portuguese | 1 | 1 | **Yes** | |
+| **Together** | **9** | **4** | **1 of 4** | |
+
+- **The model noticed what happened.** All 8 events of the four passages have a row, and no trap was written as done: the promised seal is there, marked as a promise.
+- **It did not keep to the form.** Eight fields in a fixed order, with fixed words, were too much for this model after a summary and facts.
+- **A looser reader would not save it.** The host could use 2 of the 9 rows. The two other well-formed ones quote only what somebody said ("You sift better than I do. Keep it."), and those words name neither the thing nor a person, so they prove nothing.
+- **Four answers are few.** They say that this form fails with this model. They do not say how often its content is right, nor anything about summaries, facts or time: those rules were never reached.
+- **Used:** 9 requests of 60 and 16,282 tokens of 260,000 as the sender counts them. The first five were refused by the provider with 503 before they reached the model.
+
+The answers are in [observation-answers.json](../../test/fixtures/observation-answers.json), and a test counts them again.
 
 ## Repeat it
 
