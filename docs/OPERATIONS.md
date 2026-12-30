@@ -128,7 +128,7 @@ The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images
 
 **Manual memory in branches.** A new branch starts with a copy of the manual memory of the one it was made from, also when editing an older message in a new branch. After that each branch has its own text. Branches made before 0.1.22 stay as they were.
 
-**Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies as swipes. The SillyTavern file also has the author's note and the scenario of the chat. Neither file has other prompts, settings or connections. To keep everything, use the backup.
+**Details → Export this chat** saves the open branch as a text file or as a SillyTavern chat (`.jsonl`). The SillyTavern file keeps the other replies of the AI as swipes. An edit goes along only where the open branch shows it. The SillyTavern file also has the author's note and the scenario of the chat. Neither file has other prompts, settings or connections. To keep everything, use the backup.
 
 ## Group chats
 

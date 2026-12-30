@@ -112,6 +112,29 @@ test('the search and the export have the corrected text',()=>{
   expect(line.swipes![line.swipe_id!]).toBe('Letter three.')
 })
 
+test('a branch does not export what was edited only in another one, but keeps the other replies of the AI',()=>{
+  const {repo,app,branch,ids,act}=setup(new MemoryRepository()),generated=(target:string,mode:Mode,text:string)=>{
+    const attempt=app.execute(owner,{op:'begin',key:randomUUID(),guard:app.view(target).guard,mode,text:''})
+    app.finish(owner,attempt,text,'stop')
+    app.execute(owner,{op:'accept',key:randomUUID(),attempt})
+  }
+  const swipes=(target:string,start:string)=>exportChat(repo,target,'sillytavern').trim().split('\n').map(row=>JSON.parse(row) as {mes?:string;swipe_id?:number;swipes?:string[]})
+    .find(row=>row.mes===start)!
+  const other=act('fork',7)
+  generated(branch,'regenerate','Another letter 7.')
+  act('correct',3,'First private fix.');act('correct',3,'Private fix.')
+  const apart=act('edit',5,'Private branch.')
+  generated(apart,'continue',' Private end.')
+  expect(exportChat(repo,other,'sillytavern')).not.toMatch(/private/i)
+  expect(swipes(other,'Letter 3.').swipes).toBeUndefined()
+  // Where it was corrected, the file has the text now and the reply as the AI wrote it, not the first try.
+  expect(swipes(branch,'Private fix.')).toMatchObject({swipe_id:1,swipes:['Letter 3.','Private fix.']})
+  expect(exportChat(repo,branch,'sillytavern')).not.toContain('First private fix.')
+  expect(exportChat(repo,branch,'sillytavern')).not.toContain('Private branch.')
+  expect(swipes(other,'Letter 7.')).toMatchObject({swipe_id:0,swipes:['Letter 7.','Another letter 7.']})
+  expect(ids).toHaveLength(8)
+})
+
 test('what refers to a corrected message still finds it: summaries, facts and manual memory',()=>{
   const {app,repo,branch,ids,act,sent}=setup(new MemoryRepository())
   app.summarize(branch,{id:'s',sources:ids.slice(0,4),text:'They crossed the river.',origin:'model'},

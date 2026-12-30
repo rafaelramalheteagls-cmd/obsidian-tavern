@@ -1,10 +1,16 @@
 import {id,chatExportFormats,type ChatExportFormat} from '@tavern/contracts'
-import {branchPath,ensure,type Repository} from '@tavern/core'
+import {branchPath,ensure,type Repository,type Revision,type State} from '@tavern/core'
 import {noteMetadata} from './author-note.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import {openings} from './message-search.ts'
 
 /** One branch as the reader sees it: the opening and every message on the path. The SillyTavern file also has the author's note. No other prompts, settings or connections. */
+/** Text the owner wrote into a reply, also when the reply was then continued or repaired. Nothing records on which branch that was. */
+function editedText(state:State,revision:Revision){
+  let row:Revision|undefined=revision
+  while(row&&(row.kind==='continue'||row.kind==='repair-nexus')&&row.derived)row=state.revisions[row.derived]
+  return row?.kind==='edit'
+}
 export function exportChat(repo:Repository,branchId:string,format:string){
   ensure(chatExportFormats.includes(format as ChatExportFormat),'invalid-request')
   const state=repo.read(),key=id.parse(branchId)
@@ -21,10 +27,10 @@ export function exportChat(repo:Repository,branchId:string,format:string){
   if(format==='text')
     return [session.title,...(opening?[names.char+':\n'+opening]:[]),...rows.map(row=>row.name+':\n'+row.text)].join('\n\n')+'\n'
 
-  // SillyTavern: a header line, then one message per line. Other replies in the same place are its swipes.
-  const swipes=new Map<string,string[]>()
+  // SillyTavern: a header line, then one message per line. Other replies in the same place are its swipes, except edits that this branch does not show.
+  const swipes=new Map<string,string[]>(),shown=new Set(path.map(row=>row.edited??row.id))
   const place=(slot:string,parent:string|null)=>slot+'\n'+parent
-  for(const revision of Object.values(state.revisions))if(revision.story===branch.story&&revision.role==='assistant'){
+  for(const revision of Object.values(state.revisions))if(revision.story===branch.story&&revision.role==='assistant'&&(shown.has(revision.id)||!editedText(state,revision))){
     const at=place(revision.slot,revision.parent)
     swipes.set(at,[...swipes.get(at)??[],revision.id])
   }
