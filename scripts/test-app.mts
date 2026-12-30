@@ -26,8 +26,8 @@ async function phone():Promise<{call:CallApp;close:()=>void}>{
   }
   return {call,close:()=>socket.close()}
 }
-/** `app` is only for a rehearsal without the phone. */
-export async function testApp(label:string,app?:{call:CallApp;close:()=>void}):Promise<{ask:AskApp;close:()=>Promise<void>}>{
+/** `app` is only for a rehearsal without the phone. `check` sees the connection before each request, without its name and key, and throws when it is the wrong one. */
+export async function testApp(label:string,app?:{call:CallApp;close:()=>void},check?:(connection:{base:string;model:string})=>void):Promise<{ask:AskApp;close:()=>Promise<void>}>{
   const {call,close}=app??await phone()
   // Only a library without any chat of an owner is used.
   const strangers=(await call('chats') as {title:string}[]).filter(row=>!row.title.startsWith(label))
@@ -43,6 +43,7 @@ export async function testApp(label:string,app?:{call:CallApp;close:()=>void}):P
   const settings=async()=>{
     const {profiles,selected}=await call('connections'),profile=profiles.find((row:any)=>row.id===selected)
     if(!profile)throw Error('no connection')
+    check?.({base:profile.base,model:profile.model})
     // Without its key, name and address.
     const {id:_id,name:_name,base:_base,credentialRef:_ref,provisioned:_provisioned,...rest}=profile
     return JSON.stringify(rest)
