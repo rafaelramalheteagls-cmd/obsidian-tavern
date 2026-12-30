@@ -2,6 +2,17 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## 0.1.26 (2026-12-30)
+
+Safety and small fixes. No change of the database format, of the preset or of what is sent to the AI. Chats and backups go both ways between 0.1.25 and this version.
+
+- **Safety:** the part that reads the HTML of story cards, and one of the local server, are replaced by versions without two known faults. One could make the app hang (#271).
+- **Lorebooks:** a press on a button right after opening the screen is no longer lost (#271).
+- **State of the story (experimental):** the app says that the AI can miss a correction, and that it can take what is only probable as certain (#267).
+
+**Not visible in the app**
+- A new instruction for the memory was tried with a real model. It remembered more small details, 84% instead of 75%, but left more outdated lines, so it is not built in (#268 to #270).
+
 ## 0.1.25 (2026-12-30)
 
 No change of the database format or of the preset. Chats and backups go both ways between 0.1.24 and this version.
