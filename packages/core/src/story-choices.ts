@@ -4,7 +4,7 @@ import {unbrokenRun} from './summaries.ts'
 /** Who or what a decision is about, by the names the story uses. Never the ID of a card, which would be kept because of it. `owner`: only where several people have such a thing. */
 export type StoryAbout={kind:'person'|'item'|'quest';name:string;owner?:string}|{kind:'pair';from:string;to:string}
 /**
- * `value`: it was so at that message, whether the story said it (confirmed) or not (corrected). `not`: this reading of the message is
+ * `value`: it was so at that message, whether the story said it (confirmed), said something else (corrected) or nothing at all (added). `not`: this reading of the message is
  * wrong. `over`: this was so, and no longer is. `undo`: that decision about the same thing never was.
  */
 export type StoryDecision={value:string}|{not:string}|{over:string}|{undo:string}
@@ -16,9 +16,11 @@ export type StoryChoice={id:string;version:4;kind:'story-choice';story:string;so
 
 export const storyChoiceLimits={name:120,value:500,
   /** What the player writes. It has to fit in one line of a prompt. */
-  text:200}
-/** Our own words, not the fields of a tracker. What changes with every reply, such as HP, is not here: a decision would be out of date at once. */
-export const storyAttributes={person:['role','party role','rank','level','condition','location'],item:['owner','quantity','condition','category','rarity'],
+  text:200,
+  /** Values added at once. */
+  added:8}
+/** Our own words, not the fields of a tracker. `holder` is who has a thing now, which need not be its owner. No tracker says it. What changes with every reply, such as HP, is not here: a decision would be out of date at once. */
+export const storyAttributes={person:['role','party role','rank','level','condition','location'],item:['owner','holder','location','quantity','condition','category','rarity'],
   quest:['state','objective','progress','reward'],pair:['bond']} as const satisfies Record<StoryAbout['kind'],readonly string[]>
 export const decidable=(kind:string,attribute:string)=>Object.hasOwn(storyAttributes,kind)&&(storyAttributes[kind as StoryAbout['kind']] as readonly string[]).includes(attribute)
 

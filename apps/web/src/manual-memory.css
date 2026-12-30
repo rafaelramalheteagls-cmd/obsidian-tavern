@@ -98,7 +98,12 @@
 .storyActions button { min-height: 36px; padding: 5px 12px; font-size: 14px; }
 .storyFix { margin-top: 8px; }
 .storyFix label { display: block; }
-.storyFix input { box-sizing: border-box; width: 100%; }
+.storyFix input, .storyFix select { box-sizing: border-box; width: 100%; }
+.storyFix select { min-height: 44px; margin-top: 10px; padding: 10px; border: 1px solid #494953; border-radius: 9px; background: #16161c; color: inherit; }
+.storyAdd { margin: 12px 0; }
+.storyAdd label { margin-top: 10px; }
+.storyAdd details summary { min-height: 36px; padding-top: 10px; cursor: pointer; }
+.storyList li .storyMore { min-height: 36px; margin-bottom: 10px; padding: 4px 2px; border: 0; background: none; color: var(--gold); text-decoration: underline; }
 .storyList dd .storyWord { color: var(--gold); }
 .storyNote:not(:empty) { position: sticky; bottom: 0; margin: 12px 0 0; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); }
 .storyOver > summary { min-height: 44px; padding-block: 11px; margin-top: 14px; cursor: pointer; }

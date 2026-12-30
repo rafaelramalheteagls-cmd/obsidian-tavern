@@ -1,6 +1,6 @@
 # World Engine: a pragmatic state
 
-**Status: approved by the owner on 2026-12-30. Steps 1 to 3 are built, with [their](#step-1-the-result) [results](#step-2-the-list) [below](#step-3-corrections).** Steps 4, 5 and 6 need their own yes. It carries out the decision of the owner of the same day: absolute semantic proof is no longer the condition for every piece of help. No request was sent to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
+**Status: approved by the owner on 2026-12-30. Steps 1 to 4 are built, see [step 1](#step-1-the-result), [step 2](#step-2-the-list), [step 3](#step-3-corrections) and [step 4](#step-4-adding).** Steps 5 and 6 need their own yes. It carries out the decision of the owner of the same day: absolute semantic proof is no longer the condition for every piece of help. No request was sent to an AI, and no preset or campaign was changed. Written and reviewed by the same assistant.
 
 ## In short
 
@@ -262,13 +262,26 @@ Built on 2026-12-30: [story-choices.ts](../../packages/core/src/story-choices.ts
 
 **Not checked:** a real phone, a screen reader, and whether a model follows a correction. The last one is step 5.
 
+## Step 4: adding
+
+Built on 2026-12-30. **Add to the story** makes a new person, thing, quest or relationship, and **Add something** gives an entry a value it does not have. It needs one reply in the chat, and no trackers.
+
+- **With whom a thing is** (`holder`) is a value of its own beside the owner, so a loan is no gift. Only the player says it. When the text tells a new owner, it is dropped, because it was said of the time before.
+- **It is told to the AI as added by the player,** in every request while the switch is on, whatever the scene is about, because no message has it. It comes last and shares the room of the state. When a reply says the same, it is treated like everything else. What is over is not told.
+- **No new kind of record.** It is a `story-choice` with a value where there was nothing.
+- **It belongs to the reply before the newest one,** not to the newest one as planned: writing the newest reply again would have taken it away without a word.
+- **What is in the list already is corrected, not added.** The form says so.
+- **Without trackers nothing updates it.** The app does not read changes out of the text by itself: the earlier studies missed their goals. The player changes it, and the message it counts from is shown to the AI.
+
+**Checked** on both databases, with a preset, with none and in a group; in EN on a desktop size and PT-BR on a mobile one. Requests with the switch off are the same, byte for byte. **Not checked:** a real phone, and whether a model uses such a line well (step 5). The link to the facts of the memory is still missing.
+
 ## Risks
 
 | Risk | What is done |
 | --- | --- |
 | **A model takes "probably" as certain,** and a mistake of a tracker becomes the story | The settled value stands beside it. Step 5 before it is on by default. Small models are the more likely to do it |
 | Trackers of a real story are wrong more often than in ours | The goals are tested with more mistakes too. The switch is off by default |
-| Without trackers there is little state | True until step 4, and then only what the player adds. The memory goes on helping there |
+| Without trackers there is little state | There is only what the player adds, and nothing updates it. The memory goes on helping there |
 | The bundled preset has things and quests off | The first step mostly brings bonds there. We do not change the preset |
 | The list becomes a spreadsheet | No task, no counter, few lines. If real play shows it is not used, it stays small |
 | A correction tells the AI a secret | The screen says that the AI reads it. One narrator knows everything already |

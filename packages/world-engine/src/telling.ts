@@ -16,7 +16,7 @@ const longest=400
 /**
  * What matters now and can no longer be read in the messages sent, the most useful first. What is only probable is told as that,
  * beside the value that was settled before. What the player corrected
- * is told until a reply says it, because the messages sent may still say otherwise. Nothing in conflict, nothing that is over, and of something that may be over only that.
+ * is told until a reply says it, because the messages sent may still say otherwise. What only the player said is always told, last of all. Nothing in conflict, nothing that is over, and of something that may be over only that.
  */
 export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:TellingNeed):ToldLine[]{
   if(room<=0)return []
@@ -25,6 +25,7 @@ export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:Telli
   const here=new Set([...players,...(all.find(row=>row.kind==='scene'&&row.attribute==='present')?.value??'').split('; ').filter(Boolean).map(nameKey)])
   const about=(name:string)=>here.has(nameKey(name))||named(name)
   const owners=new Map(slots.filter(row=>row.attribute==='owner').map(row=>[row.entity,row]))
+  const holders=new Map(slots.flatMap(row=>row.attribute==='holder'&&row.value!==undefined?[[row.entity,row.value]]:[]))
   // What may be over is told as that where it is asked about. The rest of it would read as if it went on.
   const perhaps=(row:ActiveSlot)=>mayBeOver(row)&&!!row.waits!.likely
   const ending=new Set(slots.filter(perhaps).map(row=>row.entity))
@@ -35,31 +36,33 @@ export function tellState(world:ActiveWorld,{sent,asked,players,room,cost}:Telli
     if(slot.kind==='pair')return slot.name.split(' → ').every(about)?1:undefined
     if(named(slot.name))return 0
     if(slot.kind!=='person'&&ending.has(slot.entity))return
-    if(slot.kind==='item')return [owner?.value,owner?.waits?.value].some(name=>name&&about(name))?2:undefined
+    if(slot.kind==='item')return [owner?.value,owner?.waits?.value,holders.get(slot.entity)].some(name=>name&&about(name))?2:undefined
     return slot.kind==='quest'?3:about(slot.name)?1:undefined
   }
   const heardAt=(place:number|undefined)=>place!==undefined&&sent(place)
-  const rows=new Map<string,{name:string;rank:number;since:number;parts:string[];fixed:string[];sources:Set<string>}>()
+  const rows=new Map<string,{name:string;rank:number;since:number;parts:string[];corrected:string[];added:string[];sources:Set<string>}>()
   for(const slot of slots){
     // Somebody dead is told on purpose: that is what a story must not forget.
     const {waits,player,value}=slot
     if(slot.untold||value===undefined&&!waits||waits&&!waits.likely)continue
-    const fixed=value!==undefined&&(player?.said==='corrected'||player?.said==='rejected')&&!(slot.told!>Math.max(player.place,player.again??0)&&sent(slot.told!))
+    const fixed=value!==undefined&&(slot.added||player?.said==='corrected'||player?.said==='rejected')&&!(slot.told!>Math.max(player!.place,player!.again??0)&&sent(slot.told!))
     if(!fixed&&sent(waits?waits.told:slot.told!))continue
     // A message that goes out and is wrong matters whatever it is about.
-    const own=rank(slot)??(fixed&&(heardAt(player!.place)||heardAt(player!.again))?2:undefined)
+    const own=rank(slot)??(fixed&&(heardAt(player!.place)||heardAt(player!.again))&&!slot.added?2:slot.added&&!closed.has(slot.entity)?4:undefined)
     if(own===undefined)continue
-    const row=rows.get(slot.entity)??{name:slot.name,rank:own,since:0,parts:[],fixed:[],sources:new Set<string>()}
+    const row=rows.get(slot.entity)??{name:slot.name,rank:own,since:0,parts:[],corrected:[],added:[],sources:new Set<string>()}
     // Who has a thing is true whether it was given or only lent. That it is theirs now would not be.
     const maybe=waits&&'since message '+waits.place+' probably '+(slot.attribute==='owner'?'with ':'')+waits.value
-    ;(fixed?row.fixed:row.parts).push(slot.attribute+' '+[value===undefined?undefined:(slot.likely?'probably ':'')+value+(fixed?' (corrected by the player)':''),maybe].filter(part=>part!==undefined).join(', '))
+    row.rank=Math.min(row.rank,own)
+    ;(slot.added?row.added:fixed?row.corrected:row.parts).push((slot.attribute==='holder'?'with':slot.attribute)+' '+[value===undefined?undefined:(slot.likely?'probably ':'')+value,maybe].filter(part=>part!==undefined).join(', '))
     row.since=Math.max(row.since,slot.since??waits!.place)
     if(slot.source)row.sources.add(slot.source)
     if(waits)row.sources.add(waits.message)
     rows.set(slot.entity,row)
   }
   const lines:ToldLine[]=[]
-  for(const {name,since,parts,fixed,sources} of [...rows.values()].sort((a,b)=>a.rank-b.rank||b.since-a.since)){
+  for(const {name,since,parts,corrected,added,sources} of [...rows.values()].sort((a,b)=>a.rank-b.rank||b.since-a.since)){
+    const fixed=[...corrected.length?[corrected.join('; ')+' (corrected by the player)']:[],...added.length?[added.join('; ')+' (added by the player)']:[]]
     const lineOf=(parts:string[])=>'[message '+since+'] '+name+': '+parts.join('; ')
     let text=lineOf([...fixed,...parts])
     // A correction is not lost because the rest of the line is long.
