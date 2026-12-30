@@ -1,4 +1,4 @@
-import { ensure, guardOf, matches, move, pathTo, snapshot, withoutOmitted, type Attempt, type Branch, type Omission,
+import { asEdited, ensure, guardOf, matches, move, pathTo, snapshot, tipOf, withoutOmitted, type Attempt, type Branch, type Omission,
   type Guard, type Mode, type Revision, type Snapshot, type State } from '@tavern/core'
 
 export * from './group.ts'
@@ -136,11 +136,20 @@ export function select(s:State, g:Guard, id:string) {
   if (id !== b.head) move(s,b,id)
   return id
 }
+/** How a branch looks when it ends at one of its messages: with the marks of what is left, and with a correction of the last one as its own message. */
+function ending(s:State,b:Branch,target:string){
+  const head=tipOf(b.edited,target),ids=pathTo(s,target).map(row=>row.id)
+  const left=<T,>(marks:Record<string,T>|undefined)=>Object.fromEntries(ids.flatMap(id=>marks&&Object.hasOwn(marks,id)?[[id,marks[id]!]]:[])) as Record<string,T>
+  const omitted=left(b.omitted),{[target]:_own,...edited}=left(b.edited)
+  // Correcting a hidden message does not show it to the AI.
+  if(head!==target&&Object.hasOwn(omitted,target))omitted[head]=omitted[target]!
+  return {head,marks:{...(Object.keys(omitted).length?{omitted}:{}),...(Object.keys(edited).length?{edited}:{})}}
+}
 export function fork(s:State,g:Guard,target:string,id:string,name:string) {
   const b = active(s,g)
   ensure(!s.branches[id] && pathTo(s,b.head).some(r=>r.id === target),'invalid-fork')
-  const kept=b.omitted&&Object.fromEntries(pathTo(s,target).flatMap(({id})=>Object.hasOwn(b.omitted!,id)?[[id,b.omitted![id]!]]:[]))
-  const branch: Branch = {branch:id,story:b.story,source:b.branch,name,fork:target,head:target,epoch:0,...(kept&&Object.keys(kept).length?{omitted:kept}:{})}
+  const {head,marks}=ending(s,b,target)
+  const branch: Branch = {branch:id,story:b.story,source:b.branch,name,fork:target,head,epoch:0,...marks}
   s.branches[id] = branch
   return branch
 }
@@ -148,7 +157,11 @@ export function rollback(s:State,g:Guard,target:string,recovery:string) {
   const b = active(s,g)
   ensure(target !== b.head && pathTo(s,b.head).some(r=>r.id === target),'invalid-rollback')
   fork(s,g,b.head,recovery,'Recovery')
-  move(s,g,target)
+  if(b.edited){
+    const {head,marks}=ending(s,b,target),{omitted:_omitted,edited:_edited,...rest}=b
+    s.branches[b.branch]={...rest,...marks}
+    move(s,g,head)
+  }else move(s,g,target)
   return recovery
 }
 function mark(s:State,b:Branch,omitted:Record<string,Omission>){
@@ -192,6 +205,22 @@ export function edit(s:State,g:Guard,target:string,id:string,text:string,at:numb
   if(moved.omitted?.[target]==='hidden')s.branches[moved.branch]={...moved,omitted:{...moved.omitted,[id]:'hidden'}}
   return dest.branch
 }
+/**
+ * Corrects an older message where it is: the messages after it stay, and so do other branches. The message itself is never changed.
+ * Its own text again takes the correction away. The newest message is edited as always.
+ */
+export function correct(s:State,g:Guard,target:string,id:string,text:string,at:number,reduce:Reduce){
+  const b=active(s,g),prior=s.revisions[target]
+  if(target===b.head)return edit(s,g,target,id,text,at,reduce)
+  ensure(prior?.parent&&b.omitted?.[target]!=='removed'&&pathTo(s,b.head).some(r=>r.id===target),'invalid-edit')
+  if(text===asEdited(s,prior,b.edited).text)return b.branch
+  const {edited:before,...rest}=b,{[target]:_own,...others}=before??{}
+  const back=text===prior.text,edited=back?others:{...others,[target]:id}
+  if(!back)storeTurn(s,{...prior,id,derived:target,kind:'edit',attempt:null,text,at},reduce)
+  s.branches[b.branch]={...rest,...(Object.keys(edited).length?{edited}:{})}
+  move(s,b,b.head)
+  return b.branch
+}
 export function repairNexus(s:State,g:Guard,id:string,text:string,at:number) {
   const branch=active(s,g),prior=s.revisions[branch.head]!
   ensure(prior.role==='assistant'&&prior.attempt&&prior.parent,'repair-unavailable')
@@ -200,9 +229,9 @@ export function repairNexus(s:State,g:Guard,id:string,text:string,at:number) {
   return branch.branch
 }
 export function inputs(s:State, a:Attempt) {
-  const {omitted}=active(s,a)
+  const {omitted,edited}=active(s,a)
   ensure(a.status === 'running','inactive')
-  return { history:withoutOmitted(pathTo(s,a.base).slice(1),omitted), prefix:a.prefix, base:a.base,
+  return { history:withoutOmitted(pathTo(s,a.base).slice(1).map(row=>asEdited(s,row,edited)),omitted), prefix:a.prefix, base:a.base,
     mode:a.prefix ? 'continue' as const : a.mode, actor:a.mode === 'impersonate' ? 'traveler' : 'guide' }
 }
 

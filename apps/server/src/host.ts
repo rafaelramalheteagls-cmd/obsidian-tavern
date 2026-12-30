@@ -636,7 +636,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(cmd.op==='repair-nexus')ensure(!active.size&&!cmd.text,'invalid-request')
     const result=app.execute(req.session().owner,cmd.op==='edit'?{...cmd,op:'edit'}:{...cmd,op:cmd.op})
     const branch=cmd.op==='edit'||cmd.op==='fork'||cmd.op==='repair-nexus'?result:cmd.guard.branch
-    if(cmd.op==='hide'||cmd.op==='unhide'||cmd.op==='remove'||cmd.op==='restore'){
+    if(cmd.op==='correct'||cmd.op==='hide'||cmd.op==='unhide'||cmd.op==='remove'||cmd.op==='restore'){
       // A summary being written may have read the message.
       memoryWriter?.cancel(branch)
       memoryWriter?.start()

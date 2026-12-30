@@ -3,12 +3,13 @@ import {pathTo,type Attempt,type GroupMember,type Revision,type State} from '@ta
 /** The attempt a message came from, through edits and repairs. */
 export function sourceAttempt(state:State,message:Revision):Attempt|undefined{
   let revision:Revision|undefined=message
-  const visited=new Set<string>()
-  while(revision&&!visited.has(revision.id)){
+  // A message corrected in place has the id of the one it corrects, so ids alone would look like a circle.
+  const visited=new Set<Revision>()
+  while(revision&&!visited.has(revision)){
     if(revision.attempt)return state.attempts[revision.attempt]
     if(revision.kind==='send')return state.attempts[revision.id.slice(2)]
     if((revision.kind!=='edit'&&revision.kind!=='repair-nexus')||!revision.derived)return undefined
-    visited.add(revision.id)
+    visited.add(revision)
     revision=state.revisions[revision.derived]
   }
   return undefined

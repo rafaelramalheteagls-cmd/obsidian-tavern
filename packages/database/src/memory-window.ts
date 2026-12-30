@@ -1,6 +1,6 @@
 import {transaction} from './transaction.ts'
 import type {SqlDatabase,SqlValue} from './sql.ts'
-import {emptyState,ensure,guardOf,type CharacterRevision,type MemoryWindow,type Revision,type State} from '@tavern/core'
+import {asEdited,emptyState,ensure,guardOf,type CharacterRevision,type MemoryWindow,type Revision,type State} from '@tavern/core'
 
 type Table='branches'|'sessions'|'sessionConfigurations'|'revisions'|'attempts'|'candidates'|'characterRevisions'
 type RecordFor<T extends Table>=T extends keyof State?State[T][string]:CharacterRevision
@@ -45,7 +45,10 @@ export function readMemoryWindow(db:SqlDatabase,branch:string,limit:number):Memo
         ensure(r&&r.story===b.story&&!seen.has(current),'invalid-lineage')
         seen.add(current);current=r.parent
         if(r.role!=='assistant')continue
-        path.push(r);state.revisions[r.id]=r
+        state.revisions[r.id]=r
+        const version=b.edited&&Object.hasOwn(b.edited,r.id)?read('revisions',b.edited[r.id]!):undefined
+        if(version)state.revisions[version.id]=version
+        path.push(asEdited(state,r,b.edited))
         let origin:Revision|undefined=r
         for(let depth=0;origin?.kind==='edit'&&depth<32;depth++){
           origin=origin.derived?read('revisions',origin.derived):undefined

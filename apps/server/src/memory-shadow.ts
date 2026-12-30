@@ -1,4 +1,4 @@
-import {ensure,guardOf,sha256Hex,pathTo,type Guard,type Repository,type Revision,type State} from '@tavern/core'
+import {ensure,guardOf,sha256Hex,branchPath,type Guard,type Repository,type Revision,type State} from '@tavern/core'
 import {normalizeShadow,shadowSignals,type ShadowEvidence,type ShadowSource} from '@tavern/memory-engine'
 import {sameMemoryShadowContext,type MemoryShadowContext,type MemoryShadowReport} from '@tavern/contracts'
 import {ShadowIndex} from './memory-shadow-index.ts'
@@ -47,7 +47,7 @@ export class ShadowMemory {
     // There is no per-actor confidentiality model for group/world sessions.
     if(!configuration||configuration.group||!character||character.fields.kind!=='character')return
     const persona=configuration.persona?.revision??null
-    return {state,guard:guardOf(b),story:b.story,scope:JSON.stringify([pin,persona]),character:character.fields.name,configuration:configuration.id,path:window?.path??pathTo(state,b.head).filter(revision=>revision.story===b.story&&revision.role==='assistant').slice(-windowSize)}
+    return {state,guard:guardOf(b),story:b.story,scope:JSON.stringify([pin,persona]),character:character.fields.name,configuration:configuration.id,path:window?.path??branchPath(state,b).filter(revision=>revision.story===b.story&&revision.role==='assistant').slice(-windowSize)}
   }
   private accepted(s:Scope,revision:Revision){
     let source:Revision|undefined=revision
@@ -61,7 +61,7 @@ export class ShadowMemory {
        s.state.branches[attempt.branch]?.story!==s.story)return
     const configuration=s.state.sessionConfigurations[attempt.configuration??'']
     if(!configuration||configuration.group||configuration.session!==s.story||JSON.stringify([configuration.characterRevision,configuration.persona?.revision??null])!==s.scope)return
-    return {attempt,edited:source?.id!==revision.id}
+    return {attempt,edited:revision.kind==='edit'}
   }
   private collect(s:Scope,rebuild=false){
     let presets:ReturnType<NonNullable<Repository['readPresets']>>|undefined

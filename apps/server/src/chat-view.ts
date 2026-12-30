@@ -71,7 +71,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     const panelEligible=selected&&eligible&&revision.role==='assistant'&&
       (adopted||source&&written&&source.mode===written.kind&&state.candidates[source.id]?.text===written.text)&&
       state.snapshots[revision.id]?.revision===revision.id
-    return {...message,at:revision!.at,...(v.omitted[message.id]==='hidden'?{hidden:true as const}:{}),...(told.has(message.id)?{summarized:true as const}:{}),...(hasDisplayRules&&eligible?{displayEligible:true as const}:{}),
+    return {...message,at:revision!.at,...(v.omitted[message.id]==='hidden'?{hidden:true as const}:{}),...(revision?.edited?{edited:{version:revision.edited,original:state.revisions[revision.id]!.text}}:{}),...(told.has(message.id)?{summarized:true as const}:{}),...(hasDisplayRules&&eligible?{displayEligible:true as const}:{}),
       ...(panelEligible?{panelEligible:true as const}:{}),...(omp?{omp,...(adopted?{adopted}:{})}:{}),...(repair?{repair}:{})}
   })
   const tail=history.at(-1)

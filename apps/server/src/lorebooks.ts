@@ -2,7 +2,7 @@ import {randomUUID} from './web.ts'
 import {entryStatus,loreSearchLineLimit,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
 import {loreEffects,loreIdentity,scanSources,selectionSettings} from './runtime-lore.ts'
 import {cardInChat} from './author-note.ts'
-import {sha256Hex,guardOf,matches,pathTo} from '@tavern/core'
+import {sha256Hex,guardOf,matches,branchPath} from '@tavern/core'
 import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type StudioRules} from '@tavern/contracts'
 import {decodeWorldInfo,projectWorldInfo,type WorldInfoBook,type WorldInfoEntry} from '@tavern/compatibility'
 import {lorebookArchive,lorebookBind,lorebookConfirm,lorebookExport,lorebookExtract,lorebookImport,lorebookRead,lorebookRevert,lorebookSave,lorebookTarget,lorebookUse,
@@ -194,7 +194,7 @@ export class LorebookStudio {
         state.campaigns[session.campaign]?.archived===false&&session.configuration===request.expectedConfiguration,'stale')
       const configuration=state.sessionConfigurations[session.configuration]
       ensure(configuration?.session===session.id&&configuration.id===session.configuration,'stale')
-      const path=pathTo(state,branch.head)
+      const path=branchPath(state,branch)
       ensure(path[0]?.id===state.stories[session.id]?.root&&path.every(item=>item.story===session.id),'stale')
       ensure(path.length<=129,'lore-plan-limit')
       const rows=path.slice(1)

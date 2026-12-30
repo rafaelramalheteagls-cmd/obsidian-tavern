@@ -6,10 +6,11 @@ import {historicalOmp,ompSource} from './omp-history.ts'
 // Follow an edit back to the generated revision whose accepted attempt holds the lore provenance.
 function generated(state:State,row:Revision){
   let source=row
-  const seen=new Set<string>()
+  // A message corrected in place has the id of the one it corrects, so ids alone would look like a circle.
+  const seen=new Set<Revision>()
   while((source.kind==='edit'||source.kind==='repair-nexus')&&source.derived){
-    ensure(!seen.has(source.id),'stale')
-    seen.add(source.id)
+    ensure(!seen.has(source),'stale')
+    seen.add(source)
     const parent=state.revisions[source.derived]
     ensure(parent&&parent.story===row.story&&parent!==source,'stale')
     source=parent
