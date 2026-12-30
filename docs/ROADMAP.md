@@ -9,7 +9,7 @@ The groups below are priorities, not gates. Each change still ships with its own
 Success measures: time from download to first message under 5 minutes; new users connect a provider without help; SillyTavern migration completes without failures; the same features on Windows and Android.
 
 ## Now — First ten minutes (new users)
-1. **Android app, everything on the phone** for online providers, without Termux or a computer left on ([status](ANDROID.md)). In use on the owner's phone. Still open: SillyTavern migration from a `.zip` (postponed by the owner; until then the welcome guide offers a folder choice that does not work on the phone), memory indexes, a signed release build and tests on other devices.
+1. **Android app, everything on the phone** for online providers, without Termux or a computer left on ([status](ANDROID.md)). In use on the owner's phone. Still open: SillyTavern migration from a `.zip` (postponed by the owner; until then the welcome guide on the phone offers single cards), memory indexes, a signed release build and tests on other devices.
 2. **Guided first run** (done): language, then open an example story, connect an AI, import from SillyTavern or restore a backup.
 3. **Connection wizard** (done): provider cards, the model list loading after save, and a plain "Connection works" check (the free models request) with a one-click suggested model per provider (free or low-cost first, only when the provider lists it).
 4. **Starter characters** (done), ready to chat (four original characters in EN and PT-BR, offered in an empty library and behind "Starter characters"; one click adds and opens a chat, each with its own scene and portrait), plus "Create from a description": the connected AI drafts the character in the interface language and the owner reviews it in the editor before saving.
@@ -47,7 +47,7 @@ Rule for all new work: domain logic goes into the engine packages, not `apps/ser
 - Extensions only if sandboxed and explicitly permitted.
 - Creator tools, Laboratory integration and release.
 
-Known limitations: renderer timing sensitivity in browser tests; hybrid message rendering remains experimental. Persona lorebook references are retained for later integration; persona Author's Note placement falls back to the prompt with a warning.
+Known limitations: the browser test of the story world in the Inspector failed once in CI without a known cause, and CI now prints what the page showed; when several browser tests run at once, the one of the preset look can fail because its regex rules miss their two seconds. Hybrid message rendering remains experimental. Persona lorebook references are retained for later integration; persona Author's Note placement falls back to the prompt with a warning.
 
 ## Done recently
 - **Memory:** background summaries (#136), chapters and word search (#138), facts to review (#141), facts in replies (#142) and from older chats (#143). Turned-off summaries stay out of every memory request (#145, #146).

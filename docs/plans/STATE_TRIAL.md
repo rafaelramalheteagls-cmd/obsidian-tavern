@@ -1,6 +1,6 @@
 # Step 5: does a real model use the state well?
 
-**Status: done on 2026-12-30. The state helps clearly, but three of the five rules fail, so it is not switched on by default, and "probably" is to leave the prompt. See [the result](#the-result).** It is step 5 of the [pragmatic state](PRAGMATIC_STATE.md#steps). Written, judged and reviewed by the same assistant.
+**Status: done on 2026-12-30. The state helps clearly, but three of the five rules fail, so it is not switched on by default, and "probably" stays in the prompt ([decision 4](PRAGMATIC_STATE.md)). See [the result](#the-result).** It is step 5 of the [pragmatic state](PRAGMATIC_STATE.md#steps). Written, judged and reviewed by the same assistant.
 
 ## In short
 

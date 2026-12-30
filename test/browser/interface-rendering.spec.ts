@@ -15,6 +15,10 @@ const viewports = [
 
 let bundle: string
 test.beforeAll(async () => {
+  // A test that ran before in this process can have started a development server, which leaves this set to development.
+  // React then would not draw the page.
+  const mode = process.env.NODE_ENV
+  process.env.NODE_ENV = 'production'
   const result = await build({
     root: fileURLToPath(new URL('../../apps/web/', import.meta.url)),
     configFile: false,
@@ -30,6 +34,8 @@ test.beforeAll(async () => {
       },
     },
   })
+  if (mode === undefined) delete process.env.NODE_ENV
+  else process.env.NODE_ENV = mode
   if (!Array.isArray(result)) throw new Error('Expected an in-memory prototype build')
   const chunks = result.flatMap(output => output.output).filter(item => item.type === 'chunk')
   const entry = chunks[0]
