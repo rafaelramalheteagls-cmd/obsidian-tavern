@@ -1,15 +1,15 @@
 import {evidenceIn,type Claimed} from './evidence.ts'
 import {nameKey} from './names.ts'
-import type {ActiveReply,EndKind,Observation,Subject} from './observations.ts'
+import type {ActiveReply,EndKind,Observation,PlayerWord,Subject} from './observations.ts'
 
 /** Part of what a kept state depends on: another version reads the messages again. */
-export const activeRules=3
+export const activeRules=4
 /** Names that two cards or personas share, and those of the player, whom a text calls "you". As `nameKey` writes them. */
 export type ActiveNames={shared:ReadonlySet<string>;players:ReadonlySet<string>}
 export type ActiveKind=Subject['kind']
 export type WaitReason='two-values'|'number'|'not-in-text'|'not-done'|'after-its-end'|'shared-name'
 export type ActiveSlot={entity:string;kind:ActiveKind;name:string;attribute:string
-  /** Without one there is only something waiting. `since`: the message that set it. `told`: the newest that said so. */
+  /** Without one there is only something waiting, or the player took it away. `since`: the message that set it. `told`: the newest that said so. */
   value?:string;since?:number;told?:number;source?:string;edited?:true
   /** The text of the story tells it. Without this only a source says so. */
   proven?:true
@@ -20,6 +20,12 @@ export type ActiveSlot={entity:string;kind:ActiveKind;name:string;attribute:stri
   /** Never for a prompt: over with the next message, or perhaps not for everybody to know. */
   untold?:true
   /**
+   * What the player decided, until the story moves on. `wrong`: what the player said is not so, as `nameKey` writes it. A model is
+   * likely to repeat it, so saying it again changes nothing unless the text tells that it happened. `again`: the newest message that did.
+   * `was`: what was taken away.
+   */
+  player?:{id:string;said:'confirmed'|'corrected'|'rejected'|'over';place:number;message:string;wrong:string[];again?:number;was?:string}
+  /**
    * Another value that may be the right one. Meanwhile neither of them is sure. `told`: the newest message that said so.
    * `likely`: whoever keeps this state says it, and nothing speaks against it.
    */
@@ -28,10 +34,10 @@ export type ActiveSlot={entity:string;kind:ActiveKind;name:string;attribute:stri
  * How far a value can be relied on. It is worked out each time and never stored, and it is no percentage.
  * `confirmed`: the text tells it. `probable`: a source says it and nothing speaks against it; with something waiting this is
  * about the value that waits, and the older one stays beside it. `conflict`: nothing can be said. What is not in the world at
- * all is unknown.
+ * all, or was taken away by the player, is unknown.
  */
-export type Condition='confirmed'|'probable'|'conflict'
-export const conditionOf=({waits,proven}:ActiveSlot):Condition=>waits?waits.likely?'probable':'conflict':proven?'confirmed':'probable'
+export type Condition='confirmed'|'probable'|'conflict'|'unknown'
+export const conditionOf=({value,waits,proven}:ActiveSlot):Condition=>value===undefined&&!waits?'unknown':waits?waits.likely?'probable':'conflict':proven?'confirmed':'probable'
 export type WorldTransition={id:string;entity:string;kind:ActiveKind;name:string;attribute:string;from?:string;to:string
   message:string;place:number;result:'applied'|'waits';why?:WaitReason;ends?:true
   /** The source that said it and its version, where in the message, and what the message was written with. */
@@ -89,6 +95,33 @@ function said(observations:readonly Observation[],several:ReadonlySet<string>):S
   return [...rows.values()]
 }
 
+/** What the player decided about the reply just read. `before`: how things stood before that reply. */
+function decide(slot:(key:string)=>ActiveSlot|undefined,before:(key:string)=>ActiveSlot|undefined,put:(key:string,slot:ActiveSlot)=>void,
+  {id,about,attribute,choice}:PlayerWord,place:number,message:string,several:ReadonlySet<string>){
+  const {entity,name}=subjectOf(about,several),key=entity+'\n'+attribute,old=slot(key)
+  // The rules read the message in another way now, so there is nothing left to decide about.
+  if(!old)return
+  const base={entity,kind:about.kind,name:old.name||name,attribute},{value,waits}=old
+  const same=(text:string|undefined,other:string)=>text!==undefined&&nameKey(text)===nameKey(other)
+  const wrong=(right:string|undefined,...texts:(string|undefined)[])=>[...new Set([...old.player?.wrong??[],...texts.flatMap(text=>text===undefined?[]:[nameKey(text)])])]
+    .filter(text=>right===undefined||text!==nameKey(right))
+  if('value' in choice){
+    const settled=same(value,choice.value),known=settled||same(waits?.value,choice.value)
+    // What a confirmed value replaces was right until then. What a correction replaces was not.
+    put(key,{...base,value:settled?value!:known?waits!.value:choice.value,since:settled?old.since!:place,told:settled?old.told!:place,source:settled?old.source!:message,
+      proven:true,...(choice.ends||settled&&old.over?{over:true as const}:{}),
+      player:{id,said:known?'confirmed':'corrected',place,message,wrong:known?wrong(choice.value):wrong(choice.value,value,waits?.value)}})
+    return
+  }
+  const text='not' in choice?choice.not:choice.over,{waits:_,...settled}=old
+  if('not' in choice&&same(waits?.value,text)){put(key,{...settled,player:{id,said:'rejected',place,message,wrong:wrong(undefined,text),was:text}});return}
+  if(!same(value,text))return
+  const prior='not' in choice?before(key):undefined,{waits:__,...rest}=prior??{waits:undefined}
+  const player={id,said:'not' in choice?'rejected' as const:'over' as const,place,message,wrong:wrong(undefined,text),was:text}
+  // What was settled before this reply counts again.
+  put(key,prior?.value!==undefined&&!same(prior.value,text)?{...base,...rest,...(waits?{waits}:{}),player}:{...base,...(waits?{waits}:{}),player})
+}
+
 /**
  * Takes in the next reply of a path. Clear changes are applied; those in doubt wait beside the value until a later reply
  * settles them. What lasts or ends changes only where a sentence of the story tells that it happened: that the names are in
@@ -104,7 +137,8 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
   }
   if(!reply.cut){
     const owners=new Map<string,Set<string>>()
-    for(const {subject,attribute,value,modality} of reply.observations)if(subject.kind==='item'&&attribute==='owner'&&modality==='fact')
+    for(const {subject,attribute,value,modality} of reply.observations)if(subject.kind==='item'&&attribute==='owner'&&modality==='fact'&&
+      !slots.get('item:'+nameKey(subject.name)+'\nowner')?.player?.wrong.includes(nameKey(value)))
       owners.set(nameKey(subject.name),(owners.get(nameKey(subject.name))??new Set()).add(nameKey(value)))
     const people=():string[]=>known??=[...new Set([...players,...reply.people,
       ...[...slots.values()].flatMap(slot=>slot.kind==='person'?[slot.name]:slot.attribute==='owner'&&slot.value?[slot.value]:[])])]
@@ -123,8 +157,15 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
     // What a record says of a thing whose owner is in doubt may be about another such thing.
     const doubted=new Map<string,WaitReason>(),guessed=new Set<string>()
     for(const row of said(reply.observations,several)){
-      const {entity,kind,name,attribute,values,about,first:{source,number,time,audience,span}}=row
-      const key=entity+'\n'+attribute,old=slots.get(key),scene=kind==='scene',{text:value,ends}=values.find(({text})=>nameKey(text)!==nameKey(old?.value??''))??values[0]!
+      const {entity,kind,name,attribute,about,first:{source,number,time,audience,span}}=row
+      const key=entity+'\n'+attribute,old=slots.get(key)
+      let {values}=row
+      if(old?.player?.wrong.length){
+        // The model never learns that it was wrong, so it says it again. Only the story can make it so.
+        values=values.filter(({text,ends})=>!old.player!.wrong.includes(nameKey(text))||tells(claimOf(row,text,ends))==='told')
+        if(!values.length){put(key,{...old,player:{...old.player,again:place}});continue}
+      }
+      const scene=kind==='scene',{text:value,ends}=values.find(({text})=>nameKey(text)!==nameKey(old?.value??''))??values[0]!
       if(!old&&slots.size>=activeLimits.slots){world.limited=true;continue}
       if(values.length===1&&old?.value!==undefined&&nameKey(old.value)===nameKey(value)){
         // The story is back at what was known: whatever waited was a slip.
@@ -164,6 +205,7 @@ export function stepWorld(world:ActiveWorld,reply:ActiveReply,{shared,players}:A
         ...(time==='passing'||audience?{untold:true as const}:{})})
     }
   }
+  for(const word of reply.words??[])decide(key=>slots.get(key),key=>touched.has(key)?step.slots.find(([own])=>own===key)![1]:undefined,put,word,reply.place,reply.id,several)
   world.counts=counts
   world.steps.push(step)
   if(world.steps.length>activeLimits.steps)world.steps.shift()

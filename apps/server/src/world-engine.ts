@@ -3,6 +3,7 @@ import {sourceAttempt,speakerOf} from '@tavern/chat-engine'
 import type {WorldTelling} from '@tavern/prompt-engine'
 import {tellState,activeRules,copyWorld,nameKey,newWorld,stepWorld,undoWorld,type ActiveNames,type ActiveWorld,type KnownPerson} from '@tavern/world-engine'
 import {trackerReader,type WorldReader} from './world-sources.ts'
+import {wordsOf} from './story-choices.ts'
 import type {Narrative} from './index.ts'
 
 type ChatView=ReturnType<Narrative['view']>
@@ -64,6 +65,8 @@ const cutShort=(state:State,message:Revision)=>!!message.attempt&&unfinished.has
 
 /** What a message says now: its own text, or the correction that stands in for it. */
 const textOf=({id,edited}:PathMessage)=>edited??id
+/** The version read, and what the player decided about it: either of them changed means that it is read again. */
+const stepOf=(message:PathMessage,words:ReadonlyMap<string,readonly {id:string}[]>)=>[textOf(message),...(words.get(textOf(message))??[]).map(row=>row.id)].join('\n')
 /** `basis`: everything besides the messages that the state depends on. `path`: the replies it has read. */
 type Kept={story:string;basis:string;path:string[];world:ActiveWorld}
 const keptChats=4
@@ -158,26 +161,26 @@ export class WorldEngine implements WorldSource{
     const {story,guard:{branch}}=view,names=namesOf(knownPeople(this.repo,state,view)),presets=this.repo.readPresets?.()
     // The preset of the chat says how edited and imported replies are read.
     const basis=JSON.stringify([activeRules,[...names.shared].sort(),[...names.players].sort(),view.configuration?.preset??null])
-    const hidden=new Set(omittedIds(view.sent)),known=new Map(view.history.map(row=>[row.id,row]))
+    const hidden=new Set(omittedIds(view.sent)),known=new Map(view.history.map(row=>[row.id,row])),words=wordsOf(state,story)
     const replies=history.flatMap(({id,role},index)=>{
       const message=role==='assistant'&&!hidden.has(id)?known.get(id):undefined
       return message?[{message,place:index+1}]:[]
     })
-    const start=this.closest({story,basis,branch},replies.map(row=>textOf(row.message)))
+    const start=this.closest({story,basis,branch},replies.map(row=>stepOf(row.message,words)))
     const observe=this.reader(state,view,presets)
     const read=(world:ActiveWorld,{message,place}:typeof replies[number])=>{
       this.work.replies++
-      const configuration=sourceAttempt(state,message)?.configuration
+      const configuration=sourceAttempt(state,message)?.configuration,own=words.get(textOf(message))
       stepWorld(world,{...observe(message),id:message.id,place,...(configuration===undefined?{}:{configuration}),
-        ...(message.kind==='edit'?{edited:true as const}:{}),...(cutShort(state,message)?{cut:true as const}:{})},names)
+        ...(message.kind==='edit'?{edited:true as const}:{}),...(cutShort(state,message)?{cut:true as const}:{}),...(own?{words:own}:{})},names)
     }
-    return {story,basis,names,replies,start,read,left:replies.length-(start?.common??0)}
+    return {story,basis,names,words,replies,start,read,left:replies.length-(start?.common??0)}
   }
   private async replay(state:State,view:ChatView,end:number):Promise<Kept>{
-    const {story,basis,replies,start,read,left}=this.missing(state,view,view.history.slice(0,end)),world=start?.world??newWorld()
+    const {story,basis,words,replies,start,read,left}=this.missing(state,view,view.history.slice(0,end)),world=start?.world??newWorld()
     if(!start)this.work.fromZero++
     await inSlices(replies.slice(replies.length-left),row=>read(world,row))
-    return {story,basis,path:replies.map(row=>textOf(row.message)),world}
+    return {story,basis,path:replies.map(row=>stepOf(row.message,words)),world}
   }
   /** The kept state that shares most with this path, taken back to where they part. Always a copy: a failure halfway leaves the kept one whole. */
   private closest({story,basis,branch}:{story:string;basis:string;branch:string},path:readonly string[]){

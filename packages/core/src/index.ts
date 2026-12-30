@@ -9,6 +9,8 @@ import type {RangeSummary} from './summaries.ts'
 export {validSummary,summaryTextLimit,summarySourceLimit} from './summaries.ts'
 export type {RangeSummary} from './summaries.ts'
 import type {OwnerFact,RangeFacts} from './facts.ts'
+import type {StoryChoice} from './story-choices.ts'
+export * from './story-choices.ts'
 export {factKinds,knowersStated,unstatedKnowers,factTextLimit,factTitleLimit,factChangeLimit,validFacts,validOwnerFact} from './facts.ts'
 export type {FactChange,FactChoice,FactKind,OwnerFact,RangeFacts,StoryFact} from './facts.ts'
 export {privateJsonKey,privateJsonText,redactPrivateFragments,scriptJsonKey} from './portable-json.ts'
@@ -83,7 +85,7 @@ export type Candidate = { attempt: string; text: string; revision: string | null
 export type Job = Guard & { id: string; source: string; status: 'pending' | 'published' | 'stale' }
 /** One fact taken from a reply, for those who may know it. */
 export type Evidence = { id: string; sources: string[]; audience: string; text: string; version: 1 }
-export type Memory = Evidence | RangeSummary | RangeFacts | OwnerFact
+export type Memory = Evidence | RangeSummary | RangeFacts | OwnerFact | StoryChoice
 export type Receipt = { digest: string; result: string }
 export type State = {
   stories: Record<string, Story>; branches: Record<string, Branch>

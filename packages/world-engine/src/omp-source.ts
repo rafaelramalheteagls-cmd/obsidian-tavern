@@ -14,7 +14,8 @@ const moving=new Set(['location','condition','objective','progress','notes','hp'
 const endable=new Set(['state','condition','quantity'])
 const ending=/^(?:completed?|failed|closed|abandoned|paid|dead|lost|destroyed|used up|0|conclu[ií]d[oa]|complet(?:a|o|ad[oa])|falhou|fracassad[oa]|encerrad[oa]|abandonad[oa]|pag[oa]|mort[oa]|perdid[oa]|destru[ií]d[oa])$/iu
 const failing=/^(?:failed|abandoned|lost|falhou|fracassad[oa]|abandonad[oa]|perdid[oa])$/iu
-function endOf(kind:'person'|'item'|'quest',attribute:string,value:string):EndKind|undefined{
+/** Whether a value means that it is over. */
+export function endOf(kind:'person'|'item'|'quest',attribute:string,value:string):EndKind|undefined{
   const text=value.trim()
   if(!endable.has(attribute)||!ending.test(text))return
   return kind==='quest'?failing.test(text)?'failed':'done':kind==='item'?'gone':'dead'

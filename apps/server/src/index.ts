@@ -2,6 +2,7 @@ import {loreSources} from './runtime-lore.ts'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
 import { sha256Hex,withHistoryTrim,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, branchPath,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import type {WorldSource} from './world-engine.ts'
+import {validStoryChoice,type StoryChoice} from '@tavern/core'
 import type {WorldPlan,Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
@@ -289,6 +290,19 @@ export class Narrative {
     return writeStoryState(this.repo,branch,s=>{
       this.writable(s,branch)
       return chooseFact(s,branch,{...choice,id:crypto.randomUUID()},this.clock())
+    })
+  }
+  /** Saves what the player decided about the state of the story, while the chat is where the screen saw it. */
+  decideStory(guard:Guard,choice:Pick<StoryChoice,'about'|'sources'|'choice'>){
+    writeStoryState(this.repo,guard.branch,s=>{
+      this.writable(s,guard.branch)
+      const {story,head,epoch}=s.branches[guard.branch]!
+      ensure(head===guard.head&&epoch===guard.epoch,'stale')
+      const id=crypto.randomUUID(),row:StoryChoice={id,version:4,kind:'story-choice',story,...choice,
+        // The newest one is always clear, also within one millisecond.
+        created:Object.values(s.memories).reduce((latest,other)=>other.version===4&&other.story===story?Math.max(latest,other.created+1):latest,this.clock())}
+      ensure(validStoryChoice(s,row),'stale')
+      s.memories[id]=row
     })
   }
   /** The summaries that stand for the oldest messages of this history, and the facts beside them. Drafting for the user and tracker repairs do without. */

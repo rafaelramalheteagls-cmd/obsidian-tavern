@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, snapshot, type Repository, type State } from '@tavern/core'
-import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact,validWorldPlan} from '@tavern/core'
+import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact,validStoryChoice,validWorldPlan} from '@tavern/core'
 import {checkReferences,references} from './references.ts'
 import {guardedRead,openConnection,transaction} from './transaction.ts'
 import {loadStory,loadTables,readAttemptBranch,readOverview,readStory,type Texts} from './story-reads.ts'

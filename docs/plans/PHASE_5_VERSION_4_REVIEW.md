@@ -1,6 +1,6 @@
 # Phase 5, step 4: review of the version 4 records
 
-**Status: format approved as a concept on 2026-12-28; storage put off by the owner on 2026-12-29.** Nothing in the app writes or reads such a record. This is the second version of the review: the owner asked for a story to be able to go on after a confirmation. A [prototype](../../test/world-choices.ts) in the test folder has the exact format and rules, with [tests](../../test/world-choices.test.ts). No request was made to an AI. Written and reviewed by the same assistant.
+**Status: format approved as a concept on 2026-12-28; storage put off by the owner on 2026-12-29.** Nothing in the app writes or reads such a record. A changed format, `story-choice`, was built on 2026-12-30: see [step 3](PRAGMATIC_STATE.md#step-3-corrections). This is the second version of the review: the owner asked for a story to be able to go on after a confirmation. A [prototype](../../test/world-choices.ts) in the test folder has the exact format and rules, with [tests](../../test/world-choices.test.ts). No request was made to an AI. Written and reviewed by the same assistant.
 
 **What changed since the first version**
 - Confirming, correcting and holding a value are three different things. Before, every decision held for ever, so a character who left the pier stayed in conflict with it.

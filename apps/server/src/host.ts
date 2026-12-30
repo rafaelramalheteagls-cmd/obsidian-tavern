@@ -11,7 +11,7 @@ import {CharacterDrafts} from './character-draft.ts'
 import {Translations} from './translate.ts'
 import {MemoryWriter} from './memory-writer.ts'
 import { OwnerAccess } from './access.ts'
-import { worldStateSave,automaticMemorySave,memoryFactSave,memoryFactSearch,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
+import { storyChoiceSave,worldStateSave,automaticMemorySave,memoryFactSave,memoryFactSearch,memorySummaryRedo,memorySummarySave,sessionResume,credentialChange,directRequest,resolveCandidate,action,createChat,id,pair,start,stop,workspaceDefaults,workspacePreferences,inspectComparison,manualMemoryEstimate,memoryShadowRequest,memoryCatalogRequest,backupPartLimit,
   type AttemptInspection,type StreamItem,type View,type WorkspacePreferences } from '@tavern/contracts'
 import { adoptChronicle,bindingMatches,ensureUnfiled,unfiledCampaign,ensure,matches,guardOf,manualMemoryAt,overviewState,resolveManualMemory,validManualMemoryText,type Gateway,type Repository } from '@tavern/core'
 import { retrieve } from '@tavern/memory-engine'
@@ -40,6 +40,7 @@ import {MemoryCatalog} from './memory-catalog.ts'
 import {WorldEngine} from './world-engine.ts'
 import {WorldShadow} from './world-shadow.ts'
 import {storyList} from './story-list.ts'
+import {choiceOf,droppedChoices} from './story-choices.ts'
 import {ContextExposure} from './context-exposure.ts'
 import {activationInspection,compareCompilation,comparisonOptions,InspectorHistory} from './inspector.ts'
 import {activeNote} from './author-note.ts'
@@ -374,11 +375,22 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     worldEngine.follow(state,app.view(branch,state))
     return result
   })
+  const storyNow=async(branch:string)=>{
+    const state=app.story(branch),view=app.view(branch,state),read=await worldEngine.read(state,view)
+    ensure(world.live(view.guard),'stale')
+    return {state,view,read}
+  }
   // Works in every chat. Looking at it changes and sends nothing.
   routes.get('/sessions/story/:branch',async req=>{
-    const state=app.story(id.parse(req.params.branch!)),view=app.view(req.params.branch!,state),read=await worldEngine.read(state,view)
-    ensure(world.live(view.guard),'stale')
-    return storyList(read)
+    const {state,view,read}=await storyNow(id.parse(req.params.branch!))
+    return storyList(read,undefined,droppedChoices(state,view))
+  })
+  routes.post('/sessions/story',{bodyLimit:16*1024},async req=>{
+    const input=storyChoiceSave.parse(req.body),before=await storyNow(input.branch)
+    app.decideStory(before.view.guard,choiceOf(before.state,before.view,before.read,input))
+    lastPlans.delete(req.session().owner)
+    const {state,view,read}=await storyNow(input.branch)
+    return storyList(read,undefined,droppedChoices(state,view))
   })
   routes.post('/sessions/resume',async req=>chronicles.resume(req.body))
   routes.get('/sessions/automatic-memory/:branch',async req=>memoryWriter?.status(id.parse(req.params.branch!),req.session().owner)??null)
