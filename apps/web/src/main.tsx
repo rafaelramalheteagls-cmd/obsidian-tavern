@@ -81,7 +81,8 @@ function OmpResponse(props:ComponentProps<typeof StructuredResponse>){
   </Suspense>
 }
 /** Asks one member of a group to reply. `alone` does not go on to the others. */
-type GroupTurn={speaker:string;alone?:true}
+/** `talk`: the characters talk among themselves, and this many replies come after this one. */
+type GroupTurn={speaker:string;alone?:true;talk?:number}
 type ConnectionSync='ready'|'selecting'|'committed'|'unverified'|'rejected'
 type ParameterSave={from:'generation'|'picker'|'limit'|'reasoning'|'memory';base:SavedConnection;settings:Connection;outcome:'preflight'|'stale'|'committed'|'unverified'|'rejected'}
 type ParameterEdit={base:SavedConnection|undefined;stale?:boolean;notice?:{text:string;kind:'error'|'status'}}
@@ -320,6 +321,8 @@ function App(){
   // Group chats. `voice` writes now and `next` follows; `chain` is the chat whose round goes on after an accepted reply.
   const [round,setRound]=useState<{voice?:{name:string;avatar:string|null}|undefined;next:string[]}>()
   const [chain,setChain]=useState<string>()
+  // The characters talk among themselves: how many replies are still to come, and whether the next one is due.
+  const [talk,setTalk]=useState<{branch:string;left:number;due?:true}>()
   // The branch whose edited message waits for its reply.
   const [resend,setResend]=useState<string>()
   // Why the last message could not go out, for the connection it was meant for.
@@ -828,8 +831,9 @@ function App(){
         sent?group.order==='list'?group.members.filter(member=>!member.muted).map(member=>member.revision):[]:group.waiting
       setRound({voice:mode==='normal'?group.members.find(member=>member.revision===order[0]):tail?.speaker,next:order.slice(1)})
     }
+    setTalk(turn?.talk===undefined?undefined:{branch:view.guard.branch,left:turn.talk})
     stopRound.current=false
-    let accepted=false,more=false
+    let accepted=false,more=false,talks=false
     if(alerts.current)expectReply(tr)
     let ended='failed' as 'ready'|'failed'|'stopped'
     let draft=''
@@ -891,6 +895,7 @@ function App(){
       try{
         const saved=await refresh(view.guard.branch)
         more=!!saved?.group?.waiting.length
+        talks=!!turn?.talk&&accepted&&!stopRound.current&&!!saved?.group?.talker&&!saved.candidate
         if(sent&&saved){
           // A partial reply waiting for a decision keeps its message.
           if(!saved.candidate&&!saved.history.some(item=>item.id==='u-op-'+token))setText(sent)
@@ -901,9 +906,11 @@ function App(){
       controller.current=null;setContinuing(undefined);setPending('');setPreview('');setOmpPreview(undefined);setRun('');setRound(undefined)
       const goesOn=group&&accepted&&mode==='normal'&&!turn?.alone&&!stopRound.current
       if(goesOn)setChain(view.guard.branch)
+      setTalk(talks?{branch:view.guard.branch,left:turn!.talk!,due:true}:undefined)
       // A round of a group tells once, when its last member replied.
-      endReply(alerts.current&&!control.signal.aborted&&ended!=='stopped'&&!(goesOn&&more)?ended:null,tr)
-      requestAnimationFrame(()=>input.current?.focus())
+      endReply(alerts.current&&!control.signal.aborted&&ended!=='stopped'&&!(goesOn&&more)&&!talks?ended:null,tr)
+      // The keyboard of a phone would open between two replies.
+      if(!talks)requestAnimationFrame(()=>input.current?.focus())
     }
   }
   // The rest of the round: one reply per member, each from the history the one before left.
@@ -914,6 +921,16 @@ function App(){
     if(generationLocked)return
     setChain(undefined)
     void send('normal','',undefined,undefined,undefined,undefined,{speaker})
+  })
+  // The next reply of a talk. Anything the player does instead of waiting ends it.
+  useEffect(()=>{
+    if(!talk?.due||run||reviewing)return
+    const speaker=view?.guard.branch===talk.branch&&!view.candidate&&!text&&route==='chat'&&!review&&!dialog?view.group?.talker:undefined
+    if(!speaker){setTalk(undefined);return}
+    if(generationLocked)return
+    // Replaced once the request begins; when it can not, the talk is over.
+    setTalk(undefined)
+    void send('normal','',undefined,undefined,undefined,undefined,{speaker,alone:true,talk:talk.left-1})
   })
   // An edited message goes out once the chat shows it.
   useEffect(()=>{
@@ -1749,6 +1766,8 @@ function App(){
         {unconnected&&!archived&&message!=='example'&&<div className="notice connectNotice"><span>{tr('No AI connected. Connect one to get replies.','Nenhuma IA conectada. Conecte uma para receber respostas.')}</span>
           <button ref={connectButton} type="button" className="primary" onClick={connectAI}>{tr('Connect an AI','Conectar uma IA')}</button></div>}
         {view.group&&<GroupBar group={view.group} round={run?round?.next??[]:undefined} t={tr}
+          talk={talk?.left} typed={!!text} most={remote?live?live.remaining??Infinity:0:Infinity}
+          onTalk={replies=>void send('normal','',undefined,undefined,undefined,undefined,{speaker:view.group!.talker!,alone:true,talk:replies-1})}
           blocked={generationLocked||!!chain||!!review||!!view.candidate||missingModel||view.presetStatus?.available===false||
             sendBlocked}
           onContinue={()=>void send('normal','',undefined,undefined,undefined,undefined,{speaker:view.group!.waiting[0]!})}
@@ -1758,7 +1777,7 @@ function App(){
           project={value=>projectNames(value,{user:persona?.name??'User',char:character?.name??''})??value}/>}
         <div className="composer" data-filled={text?true:undefined}>
           <textarea ref={input} aria-label={t.input} aria-describedby="composer-shortcuts" dir="auto" placeholder={t.input}
-            rows={1} maxLength={8000} spellCheck={false} disabled={generationLocked} value={text} onChange={e=>{
+            rows={1} maxLength={8000} spellCheck={false} disabled={generationLocked&&!talk} value={text} onChange={e=>{
               // An input event can precede the scroll event in the same frame.
               if(feed.current)rememberChatScroll(feed.current)
               setText(e.target.value)

@@ -667,8 +667,8 @@ export const groupSave=z.strictObject({session:id,expectedConfiguration:id,membe
   order:replyOrder.optional()})
 export const playGroup=z.strictObject({key:id,characters:z.array(z.uuid()).min(2).max(groupLimit)})
 export type GroupMemberView={character:string;revision:string;name:string;avatar:string|null;talk:number;muted?:true}
-/** `waiting`: revisions still to answer the last message, in order. */
-export type GroupView={members:GroupMemberView[];order:ReplyOrder;waiting:string[]}
+/** `waiting`: revisions still to answer the last message, in order. `talker`: who goes on when they talk among themselves. */
+export type GroupView={members:GroupMemberView[];order:ReplyOrder;waiting:string[];talker?:string}
 export type AuthorNoteReceipt={configuration:SessionVersion;note:AuthorNote|null}
 export type ManualMemorySave=z.infer<typeof manualMemorySave>
 export type ManualMemoryProvenance={revision:string;anchor:string;

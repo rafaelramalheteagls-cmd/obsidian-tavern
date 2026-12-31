@@ -30,7 +30,8 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     const card=cards[revision]
     return card?[{character:card.character,revision,name:card.fields.name,avatar:card.fields.avatar,talk,...(muted?{muted}:{})}]:[]
   }):undefined
-  const group=members&&cast?{members,order:cast.order,waiting:app.waiting(state,v.guard.branch,v.configuration)}:undefined
+  const talker=cast&&app.talker(state,v.guard.branch,v.configuration)
+  const group=members&&cast?{members,order:cast.order,waiting:app.waiting(state,v.guard.branch,v.configuration),...(talker?{talker}:{})}:undefined
   const names=identityNames(v,castOf(v))
   const opening=projectOpening(v,names)
   const character=version?{id:version.character,name:version.fields.name,firstMessage:opening??'',

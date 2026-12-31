@@ -68,9 +68,9 @@ function draw(message:string,character:string){
   value=Math.imul(value^value>>>13,0xc2b2ae35)
   return ((value^value>>>16)>>>0)%100
 }
-/** Who replies to this message, in order. At least one does. */
-function chosen(message:Revision,{members,characterOf}:Cast){
-  const free=members.filter(member=>!member.muted),named=namedIn(message.text,free)
+/** Who of these replies to this message, in order. At least one does. */
+function chosen(message:Pick<Revision,'id'|'text'>,free:Cast['members'],{characterOf}:Cast){
+  const named=namedIn(message.text,free)
   const others=free.filter(member=>!named.includes(member))
     .map(member=>({member,draw:draw(message.id,characterOf(member.revision)??member.revision)})).sort((a,b)=>a.draw-b.draw)
   const joining=others.filter(({member,draw})=>draw<member.talk)
@@ -89,7 +89,7 @@ function roundOf(state:State,place:Place,cast:Cast){
     const speaker=speakerOf(state,message)
     if(speaker)spoke.add(same(speaker))
   }
-  const members=cast.order==='list'?cast.members.filter(member=>!member.muted):last<0?[]:chosen(path[last]!,cast)
+  const members=cast.order==='list'?cast.members.filter(member=>!member.muted):last<0?[]:chosen(path[last]!,cast.members.filter(member=>!member.muted),cast)
   return {members,waiting:members.filter(member=>!spoke.has(same(member.revision)))}
 }
 export const waitingMembers=(state:State,place:Place,cast:Cast)=>roundOf(state,place,cast).waiting.map(member=>member.revision)
@@ -97,6 +97,19 @@ export const waitingMembers=(state:State,place:Place,cast:Cast)=>roundOf(state,p
 export function nextMember(state:State,place:Place,cast:Cast){
   const {members,waiting}=roundOf(state,place,cast)
   return (waiting[0]??members[0]??cast.members.find(member=>!member.muted)??cast.members[0])!.revision
+}
+
+/**
+ * Who goes on when the characters talk among themselves: whoever the last message names, or else a talkative one.
+ * Nobody speaks twice in a row, unless only one is left. `opener` is the character of the greeting.
+ */
+export function nextTalker(state:State,place:Place,cast:Cast,opener:string|null){
+  const last=branchPath(state,place).slice(1).at(-1),same=(revision:string)=>cast.characterOf(revision)??revision
+  const free=cast.members.filter(member=>!member.muted),spoke=last?.role==='user'?null:last?speakerOf(state,last):opener
+  const others=free.filter(member=>!spoke||same(member.revision)!==same(spoke))
+  // The first to answer the player is the one the round would begin with.
+  if(last?.role==='user'&&cast.order==='list')return free[0]?.revision
+  return chosen(last??{id:place.head,text:''},others.length?others:free,cast)[0]?.revision
 }
 
 /** Group history names each reply, or the AI could not tell the characters apart. `limit` is the longest message allowed. */

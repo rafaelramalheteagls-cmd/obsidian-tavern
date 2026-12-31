@@ -333,3 +333,34 @@ test('groups made before keep the list order, and store nothing new',()=>{
   h.save([{revision:h.mira}])
   expect(h.configuration()).not.toHaveProperty('replies')
 })
+
+test('talking among themselves: the one named goes next, and nobody speaks twice in a row',async()=>{
+  const h=setup(),talker=()=>h.view().group!.talker
+  const on=(speaker:string,answer:string)=>h.say('',answer,{speaker})
+  h.save([{revision:h.mira,talk:0},{revision:h.rowan,talk:0},{revision:h.ash,talk:100}],'natural')
+  // Only the greeting of Mira so far, so somebody else goes on.
+  expect(talker()).toBe(h.ash)
+  await h.say('Good evening.','Rowan, did you hear that?')
+  expect(h.lines().at(-1)).toBe('Ash: Rowan, did you hear that?')
+  expect(talker()).toBe(h.rowan)
+  // The first one named, and never the speaker, also when it names itself.
+  await on(talker()!,'Rowan heard it. Mira and Ash did too.')
+  expect(talker()).toBe(h.mira)
+  await on(talker()!,'Nobody here.')
+  expect(talker()).toBe(h.ash)
+  // The same after opening the chat again, and a character out of the round is left out also when named.
+  expect(talker()).toBe(h.ash)
+  await on(h.ash,'Mira?')
+  h.save([{revision:h.mira,muted:true},{revision:h.rowan},{revision:h.ash}])
+  expect(talker()).toBe(h.rowan)
+  h.save([{revision:h.mira,muted:true},{revision:h.rowan,muted:true},{revision:h.ash}])
+  expect(talker()).toBe(h.ash)
+  // In every way of replying, and with a message of the player last.
+  h.save([{revision:h.mira},{revision:h.rowan},{revision:h.ash}],'asked')
+  h.app.execute(owner,{op:'say',key:'say',guard:h.app.view(h.branch).guard,text:'What about you, Rowan?'})
+  expect(talker()).toBe(h.rowan)
+  h.save([{revision:h.mira},{revision:h.rowan},{revision:h.ash}],'list')
+  expect(talker()).toBe(h.mira)
+  h.save([{revision:h.mira}])
+  expect(h.view().group).toBeUndefined()
+})
