@@ -355,6 +355,11 @@ export class Narrative {
     const cast=this.cast(configuration)
     return cast?chat.waitingMembers(state,state.branches[branch]!,cast):[]
   }
+  /** Who goes on when the characters of a group talk among themselves. */
+  talker(state:State,branch:string,configuration:SessionConfiguration|undefined){
+    const cast=this.cast(configuration)
+    return cast&&chat.nextTalker(state,state.branches[branch]!,cast,configuration!.characterRevision)
+  }
   /** What a member of a group sees: its own card as the character, and a history that names who said what. */
   scene(state:State,configuration:SessionConfiguration|undefined,history:Line[],speaker?:string):
     {configuration:SessionConfiguration|undefined;history:SceneLine[];group?:{opener?:CharacterRevision;nudge:string}}{

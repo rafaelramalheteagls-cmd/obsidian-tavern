@@ -143,11 +143,13 @@ In **Characters**, select two to 16 characters and choose **Start group chat**; 
 
 Older versions of the app open such a group and use the list order.
 
+**Let them talk**, above the message field, makes the characters go on among themselves for 3, 6 or 10 replies. Whoever the last message names goes next, or else a talkative one; nobody speaks twice in a row, and a character out of the round is left out. Each reply is one request to the AI, so the number on the button is the most it costs, besides the summaries of the automatic memory. It ends at that number, at **Stop**, at an error or a reply that waits for your decision, and when you write something, open another screen or close the app. What you write stays in the field, and the reply under way is finished. A connection that reviews every request does not have it, and one with a limit of requests offers only the numbers that still fit.
+
 Each reply is a separate request to the AI. **Stop** ends the round; **Continue with…** goes on from where it stopped. The buttons above the message box ask one character for a reply, also one outside the round. Regenerate, New alternative and Continue keep the character that wrote the reply.
 
 Each request has only the card of the character that replies. The chat history names who said each line, and a short instruction tells the AI whom to write as. If the reply starts with the character's own name, the name is removed; if it goes on to write a line for another character or for you, it is cut there. Replies with tracker blocks are not cut. Lorebook filters and `{{char}}` follow the character that replies.
 
-Only the character that started the chat has an opening greeting. Not available yet: automatic rounds, joined cards, and SillyTavern group migration. Shadow memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
+Only the character that started the chat has an opening greeting. Not available yet: joined cards, and SillyTavern group migration. Shadow memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
 
 ## Translating messages
 

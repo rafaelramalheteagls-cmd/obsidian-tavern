@@ -17,4 +17,7 @@
 .groupBar > span { flex: none; color: var(--muted); font-size: .82rem; }
 .groupBar button { flex: none; min-height: 36px; padding: 4px 10px; gap: 6px; font-size: .85rem; }
 .groupBar .groupFace { width: 22px; height: 22px; font-size: 11px; }
+.groupBar .groupTalk { flex: none; display: flex; gap: 4px; color: inherit; }
+.groupTalk select { min-height: 36px; padding: 4px 6px; background: var(--surface); color: inherit; border: 1px solid var(--edge); border-radius: 8px; }
+@media (max-width: 767px) { .groupTalk select { min-height: 44px; } }
 @media (max-width: 767px) { .groupBar button { min-height: 44px; } }

@@ -16,21 +16,42 @@ export function withoutName(text:string,name:string){
   return start.toLowerCase().startsWith(name.toLowerCase()+':')?start.slice(name.length+1).trimStart():text
 }
 
-/** Above the composer: who is replying, who is next, and a button to ask one character. */
-export function GroupBar({group,round,t,blocked,onContinue,onAsk}:{
+const talkSizes=[3,6,10]
+/** Above the composer: who is replying, who is next, and the buttons to ask one character or let them all talk. */
+export function GroupBar({group,round,talk,typed,most,t,blocked,onContinue,onAsk,onTalk}:{
   group:GroupView;t:Translator;blocked:boolean
+  /** Set while the characters talk among themselves: how many replies come after this one. */
+  talk:number|undefined
+  /** The player wrote something, which ends the talk. */
+  typed:boolean
+  /** The most replies that can be asked for now; none when every request has to be reviewed. */
+  most:number
   /** Set while a reply is being written: who comes after it. */
   round:string[]|undefined
-  onContinue:()=>void;onAsk:(revision:string)=>void
+  onContinue:()=>void;onAsk:(revision:string)=>void;onTalk:(replies:number)=>void
 }){
+  const [size,setSize]=useState(talkSizes[0]!)
+  const sizes=talkSizes.filter(item=>item<=most),replies=sizes.includes(size)?size:sizes[0]
   const names=(revisions:readonly string[])=>revisions.flatMap(revision=>group.members.find(item=>item.revision===revision)?.name??[]).join(', ')
+  if(talk!==undefined)return <div className="groupBar" role="status"><span>{t('Talking among themselves','Conversando entre si')} · {
+    typed&&talk?t('stops after this reply, because you wrote something','para depois desta resposta, porque você escreveu algo'):
+    talk===0?t('last reply','última resposta'):talk===1?t('1 more after this one','falta 1 depois desta'):t(talk+' more after this one','faltam '+talk+' depois desta')}</span></div>
   if(round)return round.length?<div className="groupBar"><span>{t('Next','Em seguida')}: {names(round)}</span></div>:null
+  // Where nobody replies by themselves, asking one is what the player does most, so that comes first.
+  const silent=group.order==='asked'
+  const together=group.talker&&replies&&<span className="groupTalk"><button type="button" className="outline" disabled={blocked||typed} onClick={()=>onTalk(replies)}
+    title={t('Each reply is one request to the AI. Stop or write something to end it.','Cada resposta é um pedido à IA. Toque em Parar ou escreva algo para encerrar.')}>
+    {t('Let them talk','Deixar conversarem')}: {replies} {t('replies','respostas')}</button>
+    <select aria-label={t('How many replies','Quantas respostas')} value={replies} disabled={blocked} onChange={event=>setSize(Number(event.target.value))}>
+      {sizes.map(item=><option key={item} value={item}>{item}</option>)}</select></span>
   return <div className="groupBar" role="group" aria-label={t('Ask for a reply','Pedir uma resposta')}>
     {!!group.waiting.length&&<button type="button" className="primary" disabled={blocked} onClick={onContinue}>{t('Continue with','Continuar com')} {names(group.waiting)}</button>}
+    {!silent&&together}
     <span>{t('Reply from','Resposta de')}</span>
     {group.members.map(member=><button type="button" className="outline" key={member.revision} disabled={blocked}
       aria-label={t('Ask','Pedir a')+' '+member.name+' '+t('to reply','para responder')} onClick={()=>onAsk(member.revision)}>
       <GroupFace {...member}/>{member.name}</button>)}
+    {silent&&together}
   </div>
 }
 
