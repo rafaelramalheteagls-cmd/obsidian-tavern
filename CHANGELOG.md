@@ -4,6 +4,8 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
+- **Group chats, whose turn it is:** the AI is now told who replies at the very end of the request, after the instructions a preset puts there. This should make it write for the wrong character less often. Only group chats change.
+
 ## 0.1.28 (2026-12-31)
 
 Two fixes for group chats. No change of the database format, of the preset or of what is sent to the AI. Chats and backups go both ways between 0.1.27 and this version.
