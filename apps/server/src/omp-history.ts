@@ -20,6 +20,12 @@ export function historicalOmp(attempt:Attempt|undefined,presets:PresetState|unde
   return ompContract(revision,resolvePresetPlan(revision,plan.binding,mode,plan.trigger==='group_chat'),mode)
 }
 
+/** The message an edited one came from, before every edit. */
+export function unedited(state:State,revision:Revision|undefined):Revision|undefined {
+  while(revision?.kind==='edit'&&revision.derived)revision=state.revisions[revision.derived]
+  return revision
+}
+
 /**
  * How to read the trackers of each message of a chat. Text the owner edited or imported has no generation of its own:
  * an edit is read like the reply it came from and an import like a new reply of the chat's preset, both as `adopted`.
@@ -29,9 +35,7 @@ export function contractReader(state:State,{configuration,preset}:{configuration
   let chat:OmpContract|undefined|null=null
   const adoptedOmp=(revision:Revision)=>{
     if(!/<obs_/i.test(revision.text))return
-    let origin:Revision|undefined=revision
-    while(origin?.kind==='edit'&&origin.derived)origin=state.revisions[origin.derived]
-    const own=historicalOmp(ompSource(state,origin),presets)
+    const own=historicalOmp(ompSource(state,unedited(state,revision)),presets)
     if(own)return own
     if(chat===null)chat=binding?.strategy==='native'&&preset?
       ompContract(preset,resolvePresetPlan(preset,binding,'normal'),'normal'):undefined

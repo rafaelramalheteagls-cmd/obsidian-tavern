@@ -22,6 +22,8 @@ import {startAgain} from './src/chat-list.ts'
 import {searchMessages} from './src/message-search.ts'
 import {ShadowMemory} from './src/memory-shadow.ts'
 import {literalPreset} from '../../test/fixtures/compilation.ts'
+import {ompBlock,prose} from '../../test/fixtures/omp.ts'
+import {reviewOmpPreset} from '../../test/fixtures/omp-reference.ts'
 
 const owner='fixture'
 const blank={kind:'character' as const,description:'',personality:'',scenario:'',firstMessage:'',alternateGreetings:[],exampleDialogue:'',
@@ -212,6 +214,27 @@ test('a reply loses its own name and stops before somebody else speaks',()=>{
   expect(speakerReply('Mira: more\nRowan: x','Mira',['Rowan'],{fresh:false,cut:false})).toBe('Mira: more\nRowan: x')
 })
 
+test('a greeting was not cut off, a reply without its trackers may have been',async()=>{
+  const h=setup(),presets=new PresetLibrary(h.repo as MemoryRepository),{preset}=reviewOmpPreset()
+  presets.save('Structures',preset)
+  const branch=h.app.createSession(owner,{key:'greet',title:'Pier',presetFree:true,characterRevision:h.mira,group:[{revision:h.mira},{revision:h.ash}],greet:true})
+  const configuration=()=>h.app.view(branch).configuration!.id,view=()=>chatView(h.app,h.repo,branch,owner)
+  presets.bindSession(branch,configuration(),{preset:preset.preset,revision:preset.id,strategy:'native',order:preset.orders[0]!.id})
+  expect(view()).toMatchObject({ompContinue:'ambiguous',tailImported:true})
+  // Also after a correction, which makes a message of its own.
+  const fixed=h.app.execute(owner,{op:'edit',key:'fix',guard:h.app.view(branch).guard,target:view().history.at(-1)!.id,text:'Ash bows.'})
+  const after=chatView(h.app,h.repo,fixed,owner)
+  expect(after.history.at(-1)!.text).toBe('Ash bows.')
+  expect(after).toMatchObject({ompContinue:'ambiguous',tailImported:true})
+  // What the AI wrote keeps the notice.
+  const wide:Gateway={...h.gateway,capabilities:{...h.gateway.capabilities,contextLimit:128000}}
+  const prepared=prepareGeneration(h.app,owner,{key:randomUUID(),mode:'normal',guard:h.app.view(branch).guard,text:'Hello.',configuration:configuration()},gatewaySettings(wide))
+  h.answer(prose.replaceAll(/[“”]/g,''))
+  await generate(h.app,wide,owner,h.app.execute(owner,prepared.command),new AbortController().signal,async()=>{},true,undefined,prepared.inspection)
+  expect(view().ompContinue).toBe('ambiguous')
+  expect(view()).not.toHaveProperty('tailImported')
+})
+
 test('a long campaign drops a whole group turn, never part of it',()=>{
   const rows=(['user','assistant','assistant','user'] as const).map(role=>({role,content:role}))
   const units=(group:boolean)=>historyBudgetUnits(rows,['a','b','c','d'],true,group).map(unit=>[unit.group,unit.optional])
@@ -268,7 +291,7 @@ test('the draw is the same every time, and "Sometimes" is near half',()=>{
   const state=h.repo.read(),{head}=h.app.view(h.branch).guard,said=state.revisions[head]!
   const members=([['mira',50],['rowan',20],['ash',100]] as const).map(([revision,talk])=>({revision,talk,names:[revision]}))
   // A newer revision of a card is the same character, so it draws the same.
-  const cast=(version='')=>({order:'natural' as const,members:members.map(member=>({...member,revision:member.revision+version})),characterOf:(id:string)=>id.replace(version,'')})
+  const cast=(version='')=>({order:'natural' as const,members:members.map(member=>({...member,revision:member.revision+version})),characterOf:(id:string)=>id.replace(version,''),proseOf:(text:string)=>text})
   const joined:Record<string,number>={}
   for(let turn=0;turn<1000;turn++){
     const id='u-op-'+randomUUID(),at={...state,revisions:{...state.revisions,[id]:{...said,id}}}
@@ -365,6 +388,18 @@ test('talking among themselves: the one named goes next, and nobody speaks twice
   expect(talker()).toBe(h.mira)
   h.save([{revision:h.mira}])
   expect(h.view().group).toBeUndefined()
+})
+
+test('who goes on is read from the story, not from the trackers that list everybody present',async()=>{
+  const h=setup(),talker=()=>h.view().group!.talker,present=ompBlock('obs_world',[['Present','Mira, Rowan, Ash']])
+  h.save([{revision:h.mira,talk:0},{revision:h.rowan,talk:0},{revision:h.ash,talk:100}],'natural')
+  // As the preset writes them: the scene before the story and the notes after it, here cut off by the limit.
+  await h.say('Good evening.',present+'\n\nMira looks at the pier.\n\n<obs_nexus>\n'+ompBlock('obs_memory',[['Fact','Rowan was here']])+'\n<obs_relation>\nFrom: Mira\nTo: Rowan',{speaker:h.mira})
+  expect(h.lines().at(-1)).toContain('To: Rowan')
+  expect(talker()).toBe(h.ash)
+  // A name in the story still calls.
+  await h.say('',present+'\n\nAsh turns around. "Rowan, your turn."',{speaker:h.ash})
+  expect(talker()).toBe(h.rowan)
 })
 
 test('everybody greets: each greeting is a message of its own, which a later card does not change',async()=>{

@@ -8,6 +8,8 @@ import {openLocal} from '../../apps/server/src/http.ts'
 import {CharacterLibraryService} from '../../apps/server/src/characters.ts'
 import {Narrative} from '../../apps/server/src/index.ts'
 import {SqliteRepository} from '../../packages/database/src/index.ts'
+import {PresetLibrary} from '../../apps/server/src/presets.ts'
+import {reviewOmpPreset} from '../fixtures/omp-reference.ts'
 import {restrictNetwork} from '../network.ts'
 
 const blank={kind:'character' as const,description:'',personality:'',scenario:'',firstMessage:'',alternateGreetings:[],exampleDialogue:'',
@@ -245,5 +247,14 @@ test('starts a group, takes turns, stops, mutes and goes back to one character �
     await expect(page.locator('.feed .row[data-message]:not([data-message=opening])')).toContainText('Ash waves.')
     await expect(page.getByRole('button',{name:new RegExp('^'+t('Continue with','Continuar com'))})).toHaveCount(0)
     if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-greetings.png'})
+    // With a preset that asks for trackers, a greeting is no reply that was cut off.
+    const presets=new PresetLibrary(repo),{preset}=reviewOmpPreset(),state=repo.read()
+    const pair=Object.keys(state.sessions).find(id=>story.view(id).configuration?.group?.length===2&&story.view(id).history.at(-1)?.text==='Ash waves.')!
+    presets.save('Structures',preset)
+    presets.bindSession(pair,story.view(pair).configuration!.id,{preset:preset.preset,revision:preset.id,strategy:'native',order:preset.orders[0]!.id})
+    await page.reload()
+    const note=page.locator('#omp-continue-note')
+    await expect(note).toHaveText(t('The AI did not write this message here, so there is nothing to continue.','A IA não escreveu esta mensagem aqui, então não há o que continuar.'))
+    await expect(note).toBeHidden()
   }finally{await page.close();await host.close()}
 })

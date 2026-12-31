@@ -5,10 +5,10 @@ import {coveringSummaries} from '@tavern/memory-engine'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
 import {cardRegex} from './card-regex.ts'
 import {scriptsOf} from './regex-studio.ts'
-import {displayEligible} from './local-display.ts'
+import {displayEligible,importedReply} from './local-display.ts'
 import {historicalSpeakers,manualMemoryView,summarizeSession} from './chronicles.ts'
 import {castOf,identityNames,projectOpening} from './character-identity.ts'
-import {contractReader,historicalOmp,ompSource} from './omp-history.ts'
+import {contractReader,historicalOmp,ompSource,unedited} from './omp-history.ts'
 import type {Narrative} from './index.ts'
 
 // Builds the client view of one branch for its owner.
@@ -88,12 +88,13 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     state.attempts[lastAttempt]?.status==='accepted'&&missingNexusPlan(tail.text,prior)
   const ompContinue=tail&&current?.sequence?(prior&&!sameOmpShape(prior,current)?'ambiguous':
     classifyOmpContinuation(tail.text,current)):undefined
+  const written=ompContinue&&unedited(state,v.history.at(-1))
   return {...(v.configuration?.worldState?{worldState:true as const}:{}),...(info?{session:{...info,...(openingSpeaker?{openingSpeaker}:{})}}:{}),
     ...(opening===null?{openingIssue:'message-limit' as const}:{}),
     ...(memory?{manualMemory:memory}:{}),...(group?{group}:{}),...(v.configuration?.authorNote?{authorNote:v.configuration.authorNote}:{}),...(v.configuration?.scenario!==undefined?{scenario:v.configuration.scenario}:{}),
     ...(state.sessions[v.story]?.background?{background:state.sessions[v.story]!.background!}:{}),
     ...(persona!==undefined?{persona}:{}),...(character?{character}:{}),...(candidate?{candidate}:{}),
-    ...(ompContinue?{ompContinue}:{}),...(canRepair?{repairNexus:'continuity-wrappers' as const}:
+    ...(ompContinue?{ompContinue}:{}),...(written&&importedReply(written)?{tailImported:true as const}:{}),...(canRepair?{repairNexus:'continuity-wrappers' as const}:
       canComplete?{repairNexus:'missing-nexus' as const,...(canComplete.category?{repairCategory:canComplete.category}:{})}:{}),
     ...(v.configuration?.model!==undefined?{model:v.configuration.model}:{}),
     ...(retryTurn?{retryTurn}:{}),...(binding?{presetStatus:{name:v.preset?.name??binding.preset,
