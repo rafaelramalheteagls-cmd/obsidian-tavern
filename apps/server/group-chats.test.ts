@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import {MemoryRepository,SqliteRepository} from '@tavern/database'
 import type {Gateway,Mode,Repository} from '@tavern/core'
 import type {CharacterRepository} from '@tavern/core'
-import {speakerReply} from '@tavern/chat-engine'
+import {namedIn,speakerReply,waitingMembers} from '@tavern/chat-engine'
 import {historyBudgetUnits} from '@tavern/prompt-engine'
 import {Narrative} from './src/index.ts'
 import {CharacterLibraryService} from './src/characters.ts'
@@ -34,7 +34,8 @@ function setup(repo:Repository&CharacterRepository=new MemoryRepository()){
   const [mira,rowan,ash]=revisions as [string,string,string]
   const branch=app.createSession(owner,{key:'group',title:'Harbor',presetFree:true,characterRevision:mira,group:revisions.map(revision=>({revision}))})
   const configuration=()=>app.view(branch).configuration!
-  const save=(members:{revision:string;muted?:true}[])=>service.saveGroup({session:branch,expectedConfiguration:configuration().id,members})
+  const save=(members:{revision:string;muted?:true;talk?:number}[],order?:'list'|'natural'|'asked')=>
+    service.saveGroup({session:branch,expectedConfiguration:configuration().id,members,...(order?{order}:{})})
   let reply='A synthetic reply.'
   const gateway:Gateway={capabilities:{model:'synthetic-model',contextLimit:8192,maxOutput:256,streaming:false,maxChoices:1},responseTokens:128,
     async discoverModels(){return ['synthetic-model']},
@@ -136,7 +137,7 @@ test('a chat becomes a group and goes back, keeping its opening and past speaker
   const alone=await h.say('Hello','Mira: Hi.')
   expect(alone.some(item=>item.content.includes('Group chat'))).toBe(false)
   expect(h.lines()).toEqual(['User: Hello','undefined: Mira: Hi.'].map(line=>line.replace('undefined','Mira')))
-  h.save([{revision:h.mira},{revision:h.rowan}])
+  h.save([{revision:h.mira},{revision:h.rowan}],'list')
   expect(h.view().group!.waiting).toEqual([h.rowan])
   await h.say('','Hey.')
   h.save([{revision:h.rowan}])
@@ -192,6 +193,8 @@ test('a stored group survives reopening, and the database refuses a broken one',
   })
   expect(change(config=>{config.group=[{revision:h.mira}]})).toThrow('invalid-group')
   expect(change(config=>{config.group=[{revision:h.mira},{revision:h.mira}]})).toThrow('invalid-group')
+  for(const replies of [{order:'loud'},{order:'natural',talk:{a:101}},{order:'natural',talk:[]},{order:'natural',more:1},null])
+    expect(change(config=>{config.replies=replies})).toThrow('invalid-group')
   expect(()=>repo.write(state=>{Object.values(state.attempts)[0]!.speaker=h.ash})).toThrow('invalid-attempt-configuration')
   repo.close()
   repo=new SqliteRepository(file)
@@ -212,4 +215,121 @@ test('a long campaign drops a whole group turn, never part of it',()=>{
   const units=(group:boolean)=>historyBudgetUnits(rows,['a','b','c','d'],true,group).map(unit=>[unit.group,unit.optional])
   expect(units(true)).toEqual([['a','history'],['a','history'],['a','history'],['d',undefined]])
   expect(units(false)[0]).toEqual(['a',undefined])
+})
+
+test('a message calls whoever it names, by whole words',()=>{
+  const person=(...names:string[])=>({names}),called=(text:string,...people:{names:string[]}[])=>namedIn(text,people).map(item=>item.names[0])
+  const misaka=person('Misaka Mikoto','Railgun'),joao=person('João da Silva'),rowan=person('Rowan Vale'),mira=person('Mira Vale')
+  expect(called('MIKOTO, are you there?',misaka,rowan)).toEqual(['Misaka Mikoto'])
+  expect(called('A railgun!',misaka)).toEqual(['Misaka Mikoto'])
+  for(const text of ['Misa?','misakas','','...'])expect(called(text,misaka)).toEqual([])
+  expect(called('joao, vem cá. E o SILVA?',joao,rowan)).toEqual(['João da Silva'])
+  expect(called('A casa da praia',joao)).toEqual([])
+  // In the order of the message, and a decomposed accent is the same letter.
+  expect(called("Rowan's here. Joa\u0303o too, and Mira.",mira,joao,rowan)).toEqual(['Rowan Vale','João da Silva','Mira Vale'])
+  // A shared part calls both, a full name only its own.
+  expect(called('The Vale twins',mira,rowan)).toEqual(['Mira Vale','Rowan Vale'])
+  expect(called('Mira Vale, come here',mira,rowan)).toEqual(['Mira Vale'])
+  expect(called('Mira Vale and the other Vale',mira,rowan)).toEqual(['Mira Vale','Rowan Vale'])
+  // A name with nothing but short words still works.
+  expect(called('Is Bo here?',person('Bo'),person('Dr. Al'))).toEqual(['Bo'])
+  expect(called('A Dr. came',person('Dr. Mira'))).toEqual([])
+})
+
+test('who fits: the named one replies, the others by how talkative they are',async()=>{
+  const h=setup(),names=()=>{const {members,waiting}=h.view().group!;return waiting.map(id=>members.find(member=>member.revision===id)!.name)}
+  h.save([{revision:h.mira,talk:0},{revision:h.rowan,talk:0},{revision:h.ash,talk:0}],'natural')
+  await h.say('Ash, where is Rowan?','Gone.')
+  expect(h.lines().at(-1)).toBe('Ash: Gone.')
+  expect(names()).toEqual(['Rowan'])
+  await h.say('','Here.')
+  expect(names()).toEqual([])
+  // Always joins in, after the one who was called. Out of the round is not called.
+  h.save([{revision:h.mira,muted:true},{revision:h.rowan,talk:100},{revision:h.ash}])
+  expect(h.view().group).toMatchObject({order:'natural',members:[{talk:0,muted:true},{talk:100},{talk:0}]})
+  await h.say('Mira? Ash?','What?')
+  expect(h.lines().at(-1)).toBe('Ash: What?')
+  expect(names()).toEqual(['Rowan'])
+  // Another version keeps its speaker.
+  await h.say('','What now?',{mode:'regenerate'})
+  expect(h.lines().at(-1)).toBe('Ash: What now?')
+  // When nobody is called and nobody is talkative, one still replies.
+  h.save([{revision:h.mira,talk:0},{revision:h.rowan,talk:0},{revision:h.ash,talk:0}])
+  await h.say('It rains.','Yes.')
+  expect(names()).toEqual([])
+  expect(h.lines().at(-1)).toMatch(/: Yes\.$/)
+})
+
+test('the draw is the same every time, and "Sometimes" is near half',()=>{
+  const h=setup()
+  h.app.execute(owner,{op:'say',key:'rain',guard:h.app.view(h.branch).guard,text:'It rains.'})
+  const state=h.repo.read(),{head}=h.app.view(h.branch).guard,said=state.revisions[head]!
+  const members=([['mira',50],['rowan',20],['ash',100]] as const).map(([revision,talk])=>({revision,talk,names:[revision]}))
+  // A newer revision of a card is the same character, so it draws the same.
+  const cast=(version='')=>({order:'natural' as const,members:members.map(member=>({...member,revision:member.revision+version})),characterOf:(id:string)=>id.replace(version,'')})
+  const joined:Record<string,number>={}
+  for(let turn=0;turn<1000;turn++){
+    const id='u-op-'+randomUUID(),at={...state,revisions:{...state.revisions,[id]:{...said,id}}}
+    const waiting=waitingMembers(at,{head:id},cast())
+    expect(waitingMembers(at,{head:id},cast('-2')).map(name=>name.slice(0,-2))).toEqual(waiting)
+    for(const name of waiting)joined[name]=(joined[name]??0)+1
+  }
+  expect(joined.ash).toBe(1000)
+  expect(joined.mira).toBeGreaterThan(420);expect(joined.mira).toBeLessThan(580)
+  expect(joined.rowan).toBeGreaterThan(140);expect(joined.rowan).toBeLessThan(260)
+  // A branch at the same message waits for the same ones.
+  h.save([h.mira,h.rowan,h.ash].map(revision=>({revision})),'natural')
+  const {guard}=h.app.view(h.branch),fork=h.app.execute(owner,{op:'fork',key:'other',guard,target:guard.head})
+  expect(chatView(h.app,h.repo,fork,owner).group!.waiting).toEqual(h.view().group!.waiting)
+})
+
+test('the card says how talkative a character is until the player does',()=>{
+  const h=setup(),card=(name:string,talkativeness:unknown)=>h.library.save({fields:{...blank,name,extensions:{talkativeness} as never},tags:[],collections:[]}).revision.id
+  const made=[card('Quiet','0.2'),card('Loud',1),card('Odd','often'),card('Wide',7),card('Empty','')]
+  h.save(made.map(revision=>({revision})),'natural')
+  const talk=()=>h.view().group!.members.map(member=>member.talk)
+  expect(talk()).toEqual([20,100,50,50,50])
+  h.save(made.map((revision,index)=>({revision,...(index===1?{talk:0}:{})})))
+  expect(talk()).toEqual([20,0,50,50,50])
+  expect(Object.values(h.configuration().replies!.talk!)).toEqual([0])
+  // The choice goes with a character that leaves, and the others keep theirs.
+  h.save([{revision:made[0]!,talk:100},{revision:made[1]!}]);h.save([{revision:made[0]!},{revision:made[2]!}])
+  expect(h.configuration().replies).toEqual({order:'natural',talk:{[h.repo.readLibrary().characterRevisions[made[0]!]!.character]:100}})
+  expect(()=>h.save(made.map(revision=>({revision,talk:101})))).toThrow()
+})
+
+test('only when asked: a message is stored and nobody replies until the player asks',async()=>{
+  const h=setup()
+  h.save([{revision:h.mira},{revision:h.rowan},{revision:h.ash}],'asked')
+  const before=Object.keys(h.repo.read().attempts).length
+  const say=(text:string,key:string)=>h.app.execute(owner,{op:'say',key,guard:h.app.view(h.branch).guard,text})
+  const guard=h.app.view(h.branch).guard
+  h.app.execute(owner,{op:'say',key:'one',guard,text:'Mira, Rowan?'})
+  // A repeated request stores nothing twice, and an old page is told.
+  h.app.execute(owner,{op:'say',key:'one',guard,text:'Mira, Rowan?'})
+  expect(()=>h.app.execute(owner,{op:'say',key:'two',guard,text:'Late'})).toThrow('stale')
+  for(const text of ['',' ','x'.repeat(8001)])expect(()=>say(text,'three')).toThrow('invalid-text')
+  expect(Object.keys(h.repo.read().attempts)).toHaveLength(before)
+  expect(h.view().group).toMatchObject({order:'asked',waiting:[]})
+  expect(h.lines()).toEqual(['User: Mira, Rowan?'])
+  const messages=await h.say('','Yes?',{speaker:h.rowan})
+  expect(JSON.stringify(messages)).toContain('Mira, Rowan?')
+  expect(h.lines()).toEqual(['User: Mira, Rowan?','Rowan: Yes?'])
+  expect(h.view().group!.waiting).toEqual([])
+})
+
+test('groups made before keep the list order, and store nothing new',()=>{
+  const h=setup()
+  expect(h.configuration().replies).toBeUndefined()
+  expect(h.view().group!.order).toBe('list')
+  h.save([{revision:h.rowan},{revision:h.mira}])
+  expect(h.configuration()).not.toHaveProperty('replies')
+  h.save([{revision:h.rowan},{revision:h.mira}],'natural')
+  h.save([{revision:h.rowan},{revision:h.mira}],'list')
+  expect(h.configuration()).not.toHaveProperty('replies')
+  // A chat that becomes a group starts with who fits.
+  h.save([{revision:h.mira}]);h.save([{revision:h.mira},{revision:h.ash}])
+  expect(h.configuration().replies).toEqual({order:'natural'})
+  h.save([{revision:h.mira}])
+  expect(h.configuration()).not.toHaveProperty('replies')
 })

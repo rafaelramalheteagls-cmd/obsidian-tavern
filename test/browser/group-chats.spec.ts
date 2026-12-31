@@ -53,6 +53,18 @@ test('starts a group, takes turns, stops, mutes and goes back to one character �
     const names=page.locator('.feed .row[data-message]:not([data-message=opening]) h3')
     await expect(page.locator('.scene h2')).toHaveText('Mira Vale, Rowan')
     await expect(page.locator('[data-message=opening]')).toContainText('Mira Vale waves.')
+    const panel=page.getByRole('region',{name:t('Characters in this chat','Personagens desta conversa')})
+    const details=()=>page.getByRole('button',{name:t('Session details','Detalhes da sessão'),exact:true}).filter({visible:true}).first().click()
+    const close=()=>page.getByRole('button',{name:t('Close session details','Fechar detalhes da sessão')}).click()
+    const order=panel.getByRole('combobox',{name:t('Who replies','Quem responde')})
+    // A new group starts with who fits.
+    await details()
+    await expect(order).toHaveValue('natural')
+    await order.selectOption('list')
+    await expect(order).toHaveValue('list')
+    await expect(order).toBeEnabled()
+    await expect(panel.getByRole('combobox',{name:t('joins in','entra na conversa')})).toHaveCount(0)
+    await close()
     const send=async(text:string)=>{await page.locator('footer textarea').fill(text);await page.locator('footer .composerRow .primary').click()}
     const you=await (async()=>{await send('Hello');await expect(names).toHaveCount(3);return names.first().innerText()})()
     await expect(names).toHaveText([you,'Mira Vale','Rowan'])
@@ -61,11 +73,8 @@ test('starts a group, takes turns, stops, mutes and goes back to one character �
     expect(speakers).toEqual(['Mira Vale','Rowan'])
 
     // A third character joins from the details and speaks when asked.
-    const panel=page.getByRole('region',{name:t('Characters in this chat','Personagens desta conversa')})
-    const details=()=>page.getByRole('button',{name:t('Session details','Detalhes da sessão'),exact:true}).filter({visible:true}).first().click()
-    const close=()=>page.getByRole('button',{name:t('Close session details','Fechar detalhes da sessão')}).click()
     await details()
-    await panel.getByRole('combobox').selectOption({label:'Ash'})
+    await panel.getByRole('combobox',{name:t('Character to add','Personagem para adicionar')}).selectOption({label:'Ash'})
     await panel.getByRole('button',{name:t('Add','Adicionar'),exact:true}).click()
     await expect(panel.getByRole('listitem')).toHaveCount(3)
     await expect(panel).toHaveCount(1)
@@ -117,6 +126,45 @@ test('starts a group, takes turns, stops, mutes and goes back to one character �
     await page.getByRole('button',{name:t('Continue with','Continuar com')+' Mira Vale, Ash'}).click()
     await expect(names).toHaveCount(8)
     expect(speakers.slice(5)).toEqual(['Mira Vale','Ash'])
+
+    // Who fits: only the one the message calls.
+    await details()
+    await order.selectOption('natural')
+    for(const name of ['Mira Vale','Ash']){
+      const joins=panel.getByRole('combobox',{name:name+' '+t('joins in','entra na conversa')})
+      await joins.selectOption({label:t('Only when called','Só quando chamado')})
+      await expect(joins).toHaveValue('0')
+      await expect(joins).toBeEnabled()
+    }
+    expect(await panel.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true)
+    if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-who.png'})
+    await close()
+    hold=new Promise(done=>{release=done})
+    await send('Ash, look!')
+    await expect(page.locator('.row[aria-busy=true] h3')).toHaveText('Ash')
+    await expect(page.locator('.groupBar')).toHaveCount(0)
+    release();hold=undefined
+    await expect(names).toHaveCount(10)
+    await expect(page.locator('footer textarea')).toBeEnabled()
+    expect(speakers.slice(7)).toEqual(['Ash'])
+    // Only when asked: the message goes in, and a tap gets the reply.
+    await details()
+    await order.selectOption('asked')
+    await expect(order).toHaveValue('asked')
+    await expect(order).toBeEnabled()
+    await expect(panel.getByRole('checkbox')).toHaveCount(0)
+    await close()
+    await send('Is anybody here?')
+    await expect(names).toHaveCount(11)
+    await expect(names.last()).toHaveText(you)
+    await expect(page.locator('footer textarea')).toHaveValue('')
+    await expect(page.getByRole('button',{name:t('Get the reply to the last message','Pedir a resposta da última mensagem')})).toHaveCount(0)
+    expect(speakers).toHaveLength(8)
+    if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-asked.png'})
+    await page.getByRole('button',{name:t('Ask Mira Vale to reply','Pedir a Mira Vale para responder')}).click()
+    await expect(names).toHaveCount(12)
+    await expect(names.last()).toHaveText('Mira Vale')
+    expect(speakers.slice(8)).toEqual(['Mira Vale'])
 
     await details()
     for(const name of ['Mira Vale','Ash']){

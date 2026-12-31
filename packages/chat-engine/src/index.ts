@@ -54,6 +54,13 @@ export function begin(s:State, g:Guard, mode:Mode, id:string, owner:string, at:n
     status:'running',reason:'',profile:'offline-v1' }
   return id
 }
+/** Stores what the user says without asking for a reply. */
+export function say(s:State,g:Guard,id:string,text:string,at:number,reduce:Reduce){
+  const b=active(s,g),user='u-'+id
+  ensure(text.trim()&&text.length<=8000,'invalid-text')
+  writeTurn(s,b,{id:user,story:b.story,parent:b.head,slot:user,derived:null,kind:'send',role:'user',actor:'traveler',text,at,attempt:null},reduce)
+  return b.branch
+}
 export function owned(s:State, id:string, owner:string) {
   const a = s.attempts[id]
   ensure(a && a.owner === owner,'unknown-attempt')

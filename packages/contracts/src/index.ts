@@ -54,7 +54,7 @@ export const messageTextLimit=32_000
 /** What is being written for a branch. `sent` is the message it became, while the request for it runs. */
 export const saveDraft=z.strictObject({branch:z.string().min(1).max(200),text:z.string().max(messageTextLimit),sent:z.string().min(1).max(200).optional()})
 export const action = z.strictObject({
-  key:id, guard, op:z.enum(['select','fork','rollback','edit','correct','repair-nexus','hide','unhide','remove','restore']), target:id, text:z.string().max(messageTextLimit).default('')
+  key:id, guard, op:z.enum(['select','fork','rollback','edit','correct','repair-nexus','hide','unhide','remove','restore','say']), target:id, text:z.string().max(messageTextLimit).default('')
 })
 export const guidanceLimit=1000
 export const start = z.strictObject({
@@ -141,7 +141,8 @@ export type Inspection = {
   budget:{input:number;output:number;margin:number;contextLimit:number;counter:string}
 }
 export type StreamItem = {type:'exposed';text:string} | {type:'phase';phase:'connecting'|'waiting'|'reasoning'} |
-  {type:'omp';contract:OmpContract;prefix:string} | {type:'text';text:string} | {type:'end';status:string;hasInspection?:boolean;
+  /** Group chats: who writes this reply, and who follows. */
+  {type:'round';speaker:string;next:string[]} | {type:'omp';contract:OmpContract;prefix:string} | {type:'text';text:string} | {type:'end';status:string;hasInspection?:boolean;
     transport?:import('./inspector.ts').AttemptTransport}
 export type Start = z.infer<typeof start>
 
@@ -656,13 +657,18 @@ export const messageTranslation=z.strictObject({branch:id,message:id.nullable(),
 export type MessageTranslation={texts:string[]}
 /** Between two characters and this many in one chat. */
 export const groupLimit=16
-const groupMember=z.strictObject({revision:z.uuid(),muted:z.literal(true).optional()})
+const replyOrder=z.enum(['list','natural','asked'])
+export type ReplyOrder=z.infer<typeof replyOrder>
+/** `talk`: how often the character joins in without being called. Without it, it stays as it is. */
+const groupMember=z.strictObject({revision:z.uuid(),muted:z.literal(true).optional(),talk:z.int().min(0).max(100).optional()})
 /** The whole list in reply order. A single character turns the group back into a normal chat. */
-export const groupSave=z.strictObject({session:id,expectedConfiguration:id,members:z.array(groupMember).min(1).max(groupLimit)})
+export const groupSave=z.strictObject({session:id,expectedConfiguration:id,members:z.array(groupMember).min(1).max(groupLimit),
+  /** Who replies. Without it, as before; a new group starts with who fits. */
+  order:replyOrder.optional()})
 export const playGroup=z.strictObject({key:id,characters:z.array(z.uuid()).min(2).max(groupLimit)})
-export type GroupMemberView={character:string;revision:string;name:string;avatar:string|null;muted?:true}
+export type GroupMemberView={character:string;revision:string;name:string;avatar:string|null;talk:number;muted?:true}
 /** `waiting`: revisions still to answer the last message, in order. */
-export type GroupView={members:GroupMemberView[];waiting:string[]}
+export type GroupView={members:GroupMemberView[];order:ReplyOrder;waiting:string[]}
 export type AuthorNoteReceipt={configuration:SessionVersion;note:AuthorNote|null}
 export type ManualMemorySave=z.infer<typeof manualMemorySave>
 export type ManualMemoryProvenance={revision:string;anchor:string;

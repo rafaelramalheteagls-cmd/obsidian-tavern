@@ -280,7 +280,7 @@ test('each reply of a group is its own authorized request, for the character tha
     const {branch}=await json('characters/play-group',{key:'party',characters})
     await activate()
     reply('Mira: One.')
-    expect(await (await api('live/direct',await command('normal','Hello',branch))).text()).toContain('accepted')
+    expect(await (await api('live/direct',await command('normal','Hello Mira, hello Rowan',branch))).text()).toContain('accepted')
     const [rowan]=(await view(branch)).group!.waiting
     // An empty message is still refused unless it names who replies.
     expect((await api('live/direct',await command('normal','',branch))).ok).toBe(false)

@@ -254,7 +254,7 @@ export class ChronicleService {
   }
   /** Sets who takes part in the chat. One character left makes it a normal chat again. */
   saveGroup(input:unknown){
-    const {session:key,expectedConfiguration,members}=groupSave.parse(input)
+    const {session:key,expectedConfiguration,members,order}=groupSave.parse(input)
     const library=this.repo.readLibrary?.(),group=this.app.groupMembers(members)
     ensure(group.length===1||group.some(member=>!member.muted),'invalid-request')
     return this.repo.write(state=>{
@@ -262,7 +262,7 @@ export class ChronicleService {
       ensure(session?.configuration===expectedConfiguration,'stale')
       ensure(!state.campaigns[session.campaign]!.archived,'campaign-archived')
       this.requireIdle(state,session.id)
-      const {group:previous,...current}=state.sessionConfigurations[session.configuration]!
+      const {group:previous,replies,...current}=state.sessionConfigurations[session.configuration]!
       // Only a new member has to be in the library still. The others keep the revision they have.
       const present=new Set([current.characterRevision,...(previous??[]).map(member=>member.revision)])
       for(const {revision} of group)if(!present.has(revision)){
@@ -270,9 +270,17 @@ export class ChronicleService {
         ensure(character&&!character.archived&&!character.deleted,'archived-character')
       }
       const single=group.length===1,characterRevision=single?group[0]!.revision:current.characterRevision??group[0]!.revision
+      // What the player chose for a character that left goes with it.
+      const talk=Object.fromEntries(members.flatMap(member=>{
+        const character=library!.characterRevisions[member.revision]!.character
+        const value=member.talk??(replies?.talk&&Object.hasOwn(replies.talk,character)?replies.talk[character]:undefined)
+        return value===undefined?[]:[[character,value]]
+      }))
+      const chosen={order:order??replies?.order??(previous?'list' as const:'natural' as const),...(Object.keys(talk).length?{talk}:{})}
       const id=this.nextId()
       state.sessionConfigurations[id]={...nextConfiguration(current,id,this.now()),characterRevision,
-        opening:characterRevision===current.characterRevision?current.opening:this.keptOpening(current),...(single?{}:{group})}
+        opening:characterRevision===current.characterRevision?current.opening:this.keptOpening(current),
+        ...(single?{}:{group,...(chosen.order==='list'&&!chosen.talk?{}:{replies:chosen})})}
       session.configuration=id
       return {configuration:id}
     })

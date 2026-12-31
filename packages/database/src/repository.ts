@@ -6,7 +6,7 @@ import {loadLibrary,migrateLibrary,validateLibrary,writeLibrary} from './library
 import {loadPersonas,migratePersonas,validatePersonas,writePersonas} from './personas.ts'
 import {loadPresets,migratePresets,validatePresets,validatePresetBindings,writePresets} from './presets.ts'
 import {adoptChronicle,emptyPersonas,emptyPresets,type PresetRevision,type PresetState,type PersonaState, emptyLibrary,type LibraryState,emptyState, ensure, snapshot, type Repository, type State } from '@tavern/core'
-import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact,validWorldPlan} from '@tavern/core'
+import {loreBudget,loreBudgetLimit,loreInputLimit,modelContextLimit,validAuthorNote,validChatScenario,validGroup,validReplies,validLoreSettings,validManualMemoryText,validSummary,validFacts,validOwnerFact,validWorldPlan} from '@tavern/core'
 import {checkReferences,references} from './references.ts'
 import {guardedRead,openConnection,transaction} from './transaction.ts'
 import {loadStory,loadTables,readAttemptBranch,readOverview,readStory,type Texts} from './story-reads.ts'
@@ -82,6 +82,7 @@ function validate(old: State, s: State, importing=false) {
     if(!old.sessionConfigurations[id]&&config.automaticMemory!==undefined)ensure(typeof config.automaticMemory==='boolean','invalid-automatic-memory')
     if(!old.sessionConfigurations[id]&&config.worldState!==undefined)ensure(typeof config.worldState==='boolean','invalid-world-state')
     if(!old.sessionConfigurations[id]&&config.group!==undefined)ensure(config.characterRevision&&validGroup(config.group),'invalid-group')
+    if(!old.sessionConfigurations[id]&&config.replies!==undefined)ensure(validReplies(config.replies),'invalid-group')
     if(!old.sessionConfigurations[id]&&config.manualMemory!==undefined){
       const memory=config.manualMemory
       ensure(prior&&memory&&typeof memory==='object'&&Object.keys(memory).length===4&&

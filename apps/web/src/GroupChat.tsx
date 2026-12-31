@@ -1,5 +1,5 @@
 import {useEffect,useId,useState} from 'react'
-import {groupLimit,type CharacterLibrary,type GroupView} from '@tavern/contracts'
+import {groupLimit,type CharacterLibrary,type GroupView,type ReplyOrder} from '@tavern/contracts'
 import {api} from './api.ts'
 import {assetUrl} from './CharacterEditor.tsx'
 import {Icon} from './icons.tsx'
@@ -34,7 +34,7 @@ export function GroupBar({group,round,t,blocked,onContinue,onAsk}:{
   </div>
 }
 
-type Row=Face&{revision:string;character?:string;muted?:true}
+type Row=Face&{revision:string;character?:string;talk?:number;muted?:true}
 const problems=(code:string,t:Translator)=>
   code==='stale'?t('The chat settings changed. Check the list and try again.','A configuração da conversa mudou. Confira a lista e tente novamente.'):
   code==='session-busy'?t('Wait for the reply before changing the characters.','Aguarde a resposta antes de mudar os personagens.'):
@@ -59,19 +59,22 @@ export function GroupPanel({session,configuration,group,alone,t,blocked,saving,r
     return()=>{alive=false}
   },[])
   // The new list shows at once, while it is saved.
-  const [draft,setDraft]=useState<Row[]>()
-  const rows:Row[]=draft??group?.members??(alone?[alone]:[])
+  const [draft,setDraft]=useState<{members:Row[];order:ReplyOrder}>()
+  const order=draft?.order??group?.order??'natural'
+  const rows:Row[]=draft?.members??group?.members??(alone?[alone]:[])
   const character=(row:Row)=>row.character??library?.find(item=>item.revision===row.revision)?.id
   const present=new Set(rows.map(character))
   const options=(library??[]).filter(item=>!present.has(item.id)&&!rows.some(row=>row.revision===item.revision))
   const disabled=blocked||pending
   const active=rows.filter(row=>!row.muted).length
-  async function save(members:Row[]){
+  /** `talk` goes along only for the character it was chosen for: the others keep what their cards say. */
+  async function save(members:Row[],{replies,talk}:{replies?:ReplyOrder;talk?:Row}={}){
     if(disabled)return
-    setPending(true);saving(true);setError('');setDraft(members)
+    setPending(true);saving(true);setError('');setDraft({members:talk?members.map(row=>row.revision===talk.revision?talk:row):members,order:replies??order})
     try{
       await api('sessions/group',{session,expectedConfiguration:configuration,
-        members:members.map(({revision,muted})=>({revision,...(muted?{muted}:{})}))})
+        ...(replies?{order:replies}:{}),
+        members:members.map(({revision,muted})=>({revision,...(muted?{muted}:{}),...(talk?.revision===revision?{talk:talk.talk}:{})}))})
       setAdding('')
       await reload()
     }catch(failure){
@@ -87,7 +90,17 @@ export function GroupPanel({session,configuration,group,alone,t,blocked,saving,r
   }
   return <section className="manualMemory groupPanel" aria-labelledby={title}>
     <h3 id={title}>{t('Characters in this chat','Personagens desta conversa')}</h3>
-    <p>{group?t('After your message, each one replies in this order. A character out of the round replies only when you ask.',
+    {group&&<label className="groupReplies">{t('Who replies','Quem responde')}
+      <select value={order} disabled={disabled} onChange={event=>void save(rows,{replies:event.target.value as ReplyOrder})}>
+        <option value="natural">{t('Who fits','Quem fizer sentido')}</option>
+        <option value="list">{t('Everybody, in order','Todos, em ordem')}</option>
+        <option value="asked">{t('Only when I ask','Só quando eu pedir')}</option>
+      </select></label>}
+    <p>{group?order==='asked'?t('Your message is sent and nobody replies by themselves. Tap a character above the message box to get a reply.',
+        'Sua mensagem é enviada e ninguém responde sozinho. Toque em um personagem acima da caixa de mensagem para pedir a resposta.'):
+      order==='natural'?t('Whoever your message names replies first. The others may join in, as you choose below. A character out of the round replies only when you ask.',
+        'Quem sua mensagem citar pelo nome responde primeiro. Os outros podem entrar, como você escolher abaixo. Um personagem fora da rodada só responde quando você pedir.'):
+      t('After your message, each one replies in this order. A character out of the round replies only when you ask.',
       'Depois da sua mensagem, cada um responde nesta ordem. Um personagem fora da rodada só responde quando você pedir.'):
       t('Add another character to make this a group chat.','Adicione outro personagem para transformar esta conversa em grupo.')}</p>
     {!!rows.length&&<ol className="groupMembers">{rows.map((row,index)=><li key={row.revision}>
@@ -99,13 +112,21 @@ export function GroupPanel({session,configuration,group,alone,t,blocked,saving,r
           onClick={()=>move(index,index+1)}><Icon name="right"/></button>
         <button type="button" className="icon" disabled={disabled||rows.length>2&&!row.muted&&active===1} aria-label={t('Remove from the chat','Retirar da conversa')+' '+row.name}
           onClick={()=>void save(rows.filter(item=>item!==row))}><Icon name="close"/></button></span>
-      <label className="memoryToggle"><input type="checkbox" checked={!row.muted} disabled={disabled||!row.muted&&active===1}
+      {order!=='asked'&&<label className="memoryToggle"><input type="checkbox" checked={!row.muted} disabled={disabled||!row.muted&&active===1}
         aria-label={row.name+' '+t('replies in the round','responde na rodada')}
         onChange={event=>void save(rows.map(item=>{
           const {muted:_muted,...rest}=item
           return item!==row?item:event.target.checked?rest:{...rest,muted:true}
         }))}/>
-        {t('Replies in the round','Responde na rodada')}</label></>}
+        {t('Replies in the round','Responde na rodada')}</label>}
+      {order==='natural'&&!row.muted&&row.talk!==undefined&&<label className="groupReplies">{t('Joins in','Entra na conversa')}
+        <select aria-label={row.name+' '+t('joins in','entra na conversa')} value={row.talk} disabled={disabled}
+          onChange={event=>void save(rows,{talk:{...row,talk:Number(event.target.value)}})}>
+          <option value={0}>{t('Only when called','Só quando chamado')}</option>
+          <option value={50}>{t('Sometimes','Às vezes')}</option>
+          <option value={100}>{t('Always','Sempre')}</option>
+          {![0,50,100].includes(row.talk)&&<option value={row.talk}>{t('As in the card','Como na ficha')} ({row.talk}%)</option>}
+        </select></label>}</>}
     </li>)}</ol>}
     {rows.length<groupLimit&&(options.length?<div className="groupAdd">
       <select aria-label={t('Character to add','Personagem para adicionar')} value={adding} disabled={disabled} onChange={event=>setAdding(event.target.value)}>

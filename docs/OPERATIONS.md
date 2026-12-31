@@ -135,11 +135,19 @@ The ZIP holds `manifest.json`, `data/*.json` with the stored records and `images
 
 In **Characters**, select two to 16 characters and choose **Start group chat**; the first one selected replies first. An existing chat becomes a group under **Details → Characters in this chat → Add**. The same list changes the order, takes a character out of the round and removes it. With one character left, the chat is a normal chat again. Replies already written keep their speaker.
 
-After your message, each character in the round replies once, in list order. Each reply is a separate request to the AI. **Stop** ends the round; **Continue with…** goes on from where it stopped. The buttons above the message box ask one character for a reply, also one outside the round. Regenerate, New alternative and Continue keep the character that wrote the reply.
+**Details → Characters in this chat → Who replies** has three choices:
+
+- **Who fits**, the start of a new group. Whoever your message names replies first, in the order you named them. Any word of the name counts, or the nickname of the card, with or without capitals and accents, but not short words such as "de" or "Dr.". The others may join in: **Only when called**, **Sometimes** or **Always**, for each one. A card from SillyTavern brings its own number. If nobody would reply, one does. The app chooses by itself, without a request to the AI. "She" or "the captain" call nobody, and a name that is also a common word can call by mistake; the buttons above the message box are there for that.
+- **Everybody, in order.** Each character in the round replies once, in list order. Groups from before this choice stay so.
+- **Only when I ask.** Your message is sent and nobody replies until you tap a character above the message box.
+
+Older versions of the app open such a group and use the list order.
+
+Each reply is a separate request to the AI. **Stop** ends the round; **Continue with…** goes on from where it stopped. The buttons above the message box ask one character for a reply, also one outside the round. Regenerate, New alternative and Continue keep the character that wrote the reply.
 
 Each request has only the card of the character that replies. The chat history names who said each line, and a short instruction tells the AI whom to write as. If the reply starts with the character's own name, the name is removed; if it goes on to write a line for another character or for you, it is cut there. Replies with tracker blocks are not cut. Lorebook filters and `{{char}}` follow the character that replies.
 
-Only the character that started the chat has an opening greeting. Not available yet: replies chosen by mention or talkativeness, automatic rounds, joined cards, and SillyTavern group migration. Shadow memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
+Only the character that started the chat has an opening greeting. Not available yet: automatic rounds, joined cards, and SillyTavern group migration. Shadow memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
 
 ## Translating messages
 

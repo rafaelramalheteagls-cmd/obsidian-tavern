@@ -779,7 +779,25 @@ function App(){
       await refresh(view.guard.branch)
     }catch(e){report(e)}finally{setReviewing(false)}
   }
+  // A group where nobody replies until the player asks.
+  const silent=view?.group?.order==='asked'
+  /** Only stores the message: in this group nobody replies until the player asks. */
+  async function post(body:string){
+    if(!view||generationLocked||!body.trim())return
+    const {branch}=view.guard,token=key()
+    setChangingRevision(true);setMessage('');setBox('')
+    saveDraft(branch,body,'u-op-'+token)
+    try{
+      await api('action',{op:'say',key:token,guard:view.guard,target:view.guard.head,text:body})
+      await refresh(branch)
+    }catch(e){
+      report(e)
+      const saved=await refresh(branch).catch(()=>undefined)
+      if(!saved?.history.some(item=>item.id==='u-op-'+token))setText(body)
+    }finally{setChangingRevision(false);requestAnimationFrame(()=>input.current?.focus())}
+  }
   async function send(mode:Start['mode']='normal',body=text,approved?:Review,resume?:string,retryTurn?:string,completeTrackers?:true,turn?:GroupTurn,guidance?:string){
+    if(silent&&mode==='normal'&&!approved&&!retryTurn&&!turn)return post(body)
     if(!view||missingModel||view.presetStatus?.available===false||generationLocked||sync.current!=='ready'||presetWorkNow.current!=='idle'||controller.current||
       (mode==='normal'&&!body.trim()&&!retryTurn&&!approved&&!turn))return
     // The text stays in the box; the button above it is the next step.
@@ -804,7 +822,8 @@ function App(){
     const {group}=view
     if(group){
       const order=mode!=='normal'?[]:turn?[turn.speaker,...(turn.alone?[]:group.waiting.filter(item=>item!==turn.speaker))]:
-        sent?group.members.filter(member=>!member.muted).map(member=>member.revision):group.waiting
+        // Who fits is known once the reply begins.
+        sent?group.order==='list'?group.members.filter(member=>!member.muted).map(member=>member.revision):[]:group.waiting
       setRound({voice:mode==='normal'?group.members.find(member=>member.revision===order[0]):tail?.speaker,next:order.slice(1)})
     }
     stopRound.current=false
@@ -819,6 +838,10 @@ function App(){
       await stream(approved?{key:token,revision:approved.revision}:live?{version:live.version,profileId:live.profileId,command,resume,exposedReasoning}:command,item=>{
         if(item.type==='exposed'){if(exposedReasoning)setExposed(prev=>prev+item.text);return}
         if(item.type==='phase'){setPhase(item.phase);return}
+        if(item.type==='round'){
+          if(group)setRound({voice:group.members.find(member=>member.revision===item.speaker),next:turn?.alone?[]:item.next})
+          return
+        }
         if(item.type==='omp'){
           const parser=new OmpStream(item.contract)
           parser.append(item.prefix)
@@ -900,7 +923,7 @@ function App(){
     void send('normal','',undefined,undefined,turn)
   })
   const editing=view?.history.find(item=>item.id===edit.target)
-  const canResend=editing?.role==='user'&&!sendBlocked&&!missingModel&&view?.presetStatus?.available!==false
+  const canResend=!silent&&editing?.role==='user'&&!sendBlocked&&!missingModel&&view?.presetStatus?.available!==false
   function needsFreshPreset(current:View){
     const produced=current.session?.generationConfiguration
     return freshPresetBranches.current.has(current.guard.branch)||!!produced&&!sameBinding(produced.preset,current.session?.configuration.preset)
@@ -1621,7 +1644,7 @@ function App(){
           </section>}
           {pending&&<article className="row"><span className="avatar user">{userAvatar}</span><div><h3>{userName}</h3><NarrativeText text={pending}/></div></article>}
           {exposed&&<details className="exposed"><summary>{tr('Provider-exposed reasoning · temporary','Raciocínio fornecido · temporário')}</summary><p>{exposed}</p></details>}
-          {!!run&&!drafting&&!continuing&&<article className="row" aria-busy="true"><span className="avatar">{voice?voice.avatar?<img className="avatarImage" src={assetUrl(voice.avatar)} alt=""/>:[...voice.name][0]:portrait}</span><div><h3>{voice?.name??speaker}</h3>
+          {!!run&&!drafting&&!continuing&&<article className="row" aria-busy="true"><span className="avatar">{voice?voice.avatar?<img className="avatarImage" src={assetUrl(voice.avatar)} alt=""/>:[...voice.name][0]:view.group?'…':portrait}</span><div><h3>{voice?.name??(view.group?'…':speaker)}</h3>
             {ompPreview?.text?<OmpResponse text={ompPreview.text} contract={ompPreview.contract} projection={ompPreview.parsed} streaming prefs={prefs} t={tr}/>:
               <NarrativeText text={(voice?withoutName(preview,voice.name):preview)||(remote?labels[phase]:undefined)||t.working} streaming className="writing"/>}</div></article>}</>}
           {/* In view all the time: the ends of the drawn part move on before the reader gets to them. */}
@@ -1692,7 +1715,7 @@ function App(){
             <button type="button" className="outline" onClick={()=>void inspectFailure(true)}>{tr('Copy Diagnostic','Copiar diagnóstico')}</button>
           </div>
         </details>}
-        {!run&&view.retryTurn&&<button className="outline" type="button" disabled={generationLocked||!!text.trim()||
+        {!run&&view.retryTurn&&!silent&&<button className="outline" type="button" disabled={generationLocked||!!text.trim()||
           view.presetStatus?.available===false||sendBlocked}
           onClick={()=>void send('normal','',undefined,undefined,view.retryTurn)}>
           {tr('Get the reply to the last message','Pedir a resposta da última mensagem')}</button>}
@@ -1743,8 +1766,8 @@ function App(){
               stopRound.current=true
               void api('cancel',{attempt:run}).catch(()=>current?.abort())
             }}><Icon name="stop"/><span className="actionLabel">{t.stop}</span></button>:
-              <button className="primary" disabled={generationLocked||missingModel||view.presetStatus?.available===false||!text.trim()||
-                sendBlocked&&!unconnected} onClick={()=>void send()}>{!live&&supervised?tr('Review prompt','Revisar prompt'):<span className="actionLabel">{t.send}</span>}<Icon name="send"/></button>}
+              <button className="primary" disabled={generationLocked||!text.trim()||!silent&&(missingModel||view.presetStatus?.available===false||
+                sendBlocked&&!unconnected)} onClick={()=>void send()}>{!silent&&!live&&supervised?tr('Review prompt','Revisar prompt'):<span className="actionLabel">{t.send}</span>}<Icon name="send"/></button>}
           </div>
         </div>
         <div className="hint"><span><i/>{profile?profile.name+' · '+profile.model:offlineName}</span><span id="composer-shortcuts">{matchMedia('(pointer: coarse)').matches?tr('Enter for a new line · the arrow sends','Enter para nova linha · a seta envia'):!live&&supervised?tr('Enter to review · Shift + Enter for a new line','Enter para revisar · Shift + Enter para nova linha'):t.hint}</span></div>
