@@ -94,6 +94,8 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   removed?:number
   candidate?:{attempt:string;text:string;partial:boolean;profile:string;speaker?:string;omp?:OmpContract}
   ompContinue?:OmpContinuation
+  /** The last message is a greeting or an import, also after an edit: no request wrote it, so nothing was cut off. */
+  tailImported?:true
   repairNexus?:'continuity-wrappers'|'missing-nexus'
   repairCategory?:string
   retryTurn?:string

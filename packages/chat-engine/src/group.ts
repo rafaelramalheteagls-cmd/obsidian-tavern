@@ -31,6 +31,8 @@ export type Cast={
   members:readonly (GroupMember&{names:readonly string[];talk:number})[]
   /** Maps a revision to its character, so a member keeps its turn when its card has a newer revision. */
   characterOf:(revision:string)=>string|undefined
+  /** The story of a reply. Its trackers list everybody present, which calls nobody. */
+  proseOf:(text:string)=>string
 }
 type Place=Pick<Branch,'head'|'edited'>
 
@@ -113,7 +115,7 @@ export function nextTalker(state:State,place:Place,cast:Cast,opener:string|null)
   const others=free.filter(member=>!spoke||same(member.revision)!==same(spoke))
   // The first to answer the player is the one the round would begin with.
   if(last?.role==='user'&&cast.order==='list')return free[0]?.revision
-  return chosen(last??{id:place.head,text:''},others.length?others:free,cast)[0]?.revision
+  return chosen(last?{id:last.id,text:last.role==='user'?last.text:cast.proseOf(last.text)}:{id:place.head,text:''},others.length?others:free,cast)[0]?.revision
 }
 
 /** Group history names each reply, or the AI could not tell the characters apart. `limit` is the longest message allowed. */

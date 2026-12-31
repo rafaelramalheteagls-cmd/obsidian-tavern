@@ -7,7 +7,7 @@ import {validStoryChoice,type StoryChoice} from '@tavern/core'
 import type {WorldPlan,Attempt,CharacterRevision,GroupMember,GroupReplies,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
-import { reduceTurn } from '@tavern/world-engine'
+import { proseOf,reduceTurn } from '@tavern/world-engine'
 import type {MemoryFactView} from '@tavern/contracts'
 import { chooseFact, coveringSummaries, factRows, hiddenSources, publishEvidence, publishFacts, publishSummary, reviewFacts, retrieve, reviseSummary } from '@tavern/memory-engine'
 import {cardInChat} from './author-note.ts'
@@ -359,7 +359,7 @@ export class Narrative {
     const cards=configuration?.group&&this.repo.readLibrary?.().characterRevisions,characterOf=this.characterOf()
     if(!cards)return
     const {order,talk}=configuration!.replies??{order:'list' as const}
-    return {order,characterOf,members:configuration!.group!.map(member=>{
+    return {order,characterOf,proseOf,members:configuration!.group!.map(member=>{
       const card=cards[member.revision],nickname=card?.source?.extra.nickname
       const own=talk&&Object.hasOwn(talk,card?.character??'')?talk[card!.character]:undefined
       const given=card?.fields.extensions.talkativeness,share=typeof given==='number'||typeof given==='string'&&given.trim()?Number(given):NaN

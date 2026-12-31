@@ -352,7 +352,9 @@ function App(){
   const tail=view?.history.at(-1)
   const count=view?.history.length??0
   const {start:firstRow,end:lastRow,move:moveSpan}=useChatSpan(view?.guard.branch,count)
-  const continuationStatus=continueNote(view?.ompContinue,tr)
+  const nothingCut=view?.ompContinue==='ambiguous'&&view.tailImported
+  const continuationStatus=nothingCut?tr('The AI did not write this message here, so there is nothing to continue.',
+    'A IA não escreveu esta mensagem aqui, então não há o que continuar.'):continueNote(view?.ompContinue,tr)
   const continuationBlocked=view?.ompContinue==='ambiguous'||view?.ompContinue==='structurally-complete'
   const choices=view?.alternatives??[]
   const index=choices.indexOf(view?.guard.head??'')
@@ -1129,13 +1131,13 @@ function App(){
           title={messageActionReason??continueDenied??tr('Request only the missing trackers. Uses one generation and keeps the original reply.','Solicita apenas os rastreadores ausentes. Usa uma geração e preserva a resposta anterior.')}
           onClick={()=>void messageOperations.current.send('continue','',undefined,undefined,undefined,true)}>{tr('Complete Trackers','Completar rastreadores')}</button>}
       </div>}
-      {/* A complete reply is the normal case: its note only describes the disabled button, off the screen. */}
+      {/* A complete reply or a greeting is the normal case: its note only describes the disabled button, off the screen. */}
       {m===tail&&continuationStatus&&<p className="ompContinueNote" id="omp-continue-note"
-        hidden={view.ompContinue==='structurally-complete'&&!view.repairCategory}>{view.repairCategory?
+        hidden={!!nothingCut||view.ompContinue==='structurally-complete'&&!view.repairCategory}>{view.repairCategory?
         tr('Complete Trackers requests only the missing category.','Completar rastreadores solicita apenas a categoria ausente.'):continuationStatus}</p>}
       </div></article>})
   },[translations,aloud,translatedTo,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,continuedOmp,continued,firstRow,lastRow,prefs,language,index,
-    canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,continuationBlocked,reportMessageAction])
+    canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,nothingCut,continuationBlocked,reportMessageAction])
   function branchName(item:ChatItem){
     return item.branch===item.session?undefined:({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]??item.branchName
   }
