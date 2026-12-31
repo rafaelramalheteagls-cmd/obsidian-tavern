@@ -4,6 +4,12 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
+## 0.1.30 (2026-12-31)
+
+Undoes the change of 0.1.29. What is sent to the AI is again what 0.1.28 sends. No change of the database format or of the preset. Chats and backups go both ways between 0.1.28, 0.1.29 and this version.
+
+- **Group chats with a preset:** in 0.1.29 the AI stopped writing the trackers of the preset, and its replies got shorter and repeated themselves. The line that says whose turn it is went back to its place, before the instructions of the preset. Now and then the AI may still write for the wrong character. Another version of the reply solves it.
+
 ## 0.1.29 (2026-12-31)
 
 One change for group chats. No change of the database format or of the preset. What is sent to the AI changes only for replies of a group with a preset. Chats and backups go both ways between 0.1.28 and this version.
