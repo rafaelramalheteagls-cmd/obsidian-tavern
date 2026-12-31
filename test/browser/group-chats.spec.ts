@@ -119,7 +119,7 @@ test('starts a group, takes turns, stops, mutes and goes back to one character Â
     await expect(go).toHaveCount(0)
     expect(speakers).toEqual(['Mira Vale','Rowan','Rowan','Ash'])
 
-    // Stop ends the round, not only the reply being written.
+    // Stop ends the round, not only the reply being written, whose words stay.
     let release=()=>{}
     hold=new Promise(done=>{release=done})
     await send('Wait')
@@ -132,10 +132,11 @@ test('starts a group, takes turns, stops, mutes and goes back to one character Â
     release();hold=undefined
     await page.waitForTimeout(400)
     expect(speakers).toHaveLength(5)
-    await expect(names).toHaveCount(6)
-    await page.getByRole('button',{name:t('Continue with','Continuar com')+' Mira Vale, Ash'}).click()
+    await expect(names).toHaveCount(7)
+    await expect(page.locator('.feed .row[data-message]').last()).toContainText('Reply 5.')
+    await page.getByRole('button',{name:t('Continue with','Continuar com')+' Ash',exact:true}).click()
     await expect(names).toHaveCount(8)
-    expect(speakers.slice(5)).toEqual(['Mira Vale','Ash'])
+    expect(speakers.slice(5)).toEqual(['Ash'])
 
     // Who fits: only the one the message calls.
     await details()
@@ -156,7 +157,7 @@ test('starts a group, takes turns, stops, mutes and goes back to one character Â
     release();hold=undefined
     await expect(names).toHaveCount(10)
     await expect(page.locator('footer textarea')).toBeEnabled()
-    expect(speakers.slice(7)).toEqual(['Ash'])
+    expect(speakers.slice(6)).toEqual(['Ash'])
     // Let them talk: exactly as many replies as the button says, and never the same one twice in a row.
     const talk=page.getByRole('button',{name:new RegExp('^'+t('Let them talk','Deixar conversarem'))})
     const many=page.getByRole('combobox',{name:t('How many replies','Quantas respostas')})
@@ -171,42 +172,43 @@ test('starts a group, takes turns, stops, mutes and goes back to one character Â
     await expect(names).toHaveCount(13)
     await expect(talk).toBeEnabled()
     await page.waitForTimeout(400)
-    expect(speakers).toHaveLength(11)
-    expect(speakers.slice(7).every((name,index,all)=>name!==all[index-1])).toBe(true)
+    expect(speakers).toHaveLength(10)
+    expect(speakers.slice(6).every((name,index,all)=>name!==all[index-1])).toBe(true)
     // Writing something ends it after the reply under way, and the text stays.
     const field=page.locator('footer textarea')
     await many.selectOption('10')
     hold=new Promise(done=>{release=done})
     await talk.click()
-    await expect.poll(()=>speakers.length).toBe(12)
+    await expect.poll(()=>speakers.length).toBe(11)
     await field.fill('Wait, I have an idea')
     await expect(page.locator('.groupBar')).toContainText(t('stops after this reply','para depois desta resposta'))
     release();hold=undefined
     await expect(names).toHaveCount(14)
     await expect(field).toBeEnabled()
     await page.waitForTimeout(400)
-    expect(speakers).toHaveLength(12)
+    expect(speakers).toHaveLength(11)
     await expect(field).toHaveValue('Wait, I have an idea')
     await expect(talk).toBeDisabled()
     await field.fill('')
-    // Stop ends it at once.
+    // Stop ends it at once, and what was written stays.
     hold=new Promise(done=>{release=done})
     await talk.click()
-    await expect.poll(()=>speakers.length).toBe(13)
+    await expect.poll(()=>speakers.length).toBe(12)
+    await expect(page.locator('.row[aria-busy=true] .writing')).toHaveText('Reply 12.')
     await page.locator('footer .stop').click()
     await expect(page.locator('footer .stop')).toHaveCount(0)
     release();hold=undefined
     await page.waitForTimeout(400)
-    expect(speakers).toHaveLength(13)
-    await expect(names).toHaveCount(14)
+    expect(speakers).toHaveLength(12)
+    await expect(names).toHaveCount(15)
     // So does an error, also in the middle.
     fail=2
     await talk.click()
-    await expect.poll(()=>speakers.length).toBe(15)
+    await expect.poll(()=>speakers.length).toBe(14)
     await expect(talk).toBeEnabled()
     await page.waitForTimeout(400)
-    expect(speakers).toHaveLength(15)
-    await expect(names).toHaveCount(15)
+    expect(speakers).toHaveLength(14)
+    await expect(names).toHaveCount(16)
     // Only when asked: the message goes in, and a tap gets the reply.
     await details()
     await order.selectOption('asked')
@@ -215,16 +217,16 @@ test('starts a group, takes turns, stops, mutes and goes back to one character Â
     await expect(panel.getByRole('checkbox')).toHaveCount(0)
     await close()
     await send('Is anybody here?')
-    await expect(names).toHaveCount(16)
+    await expect(names).toHaveCount(17)
     await expect(names.last()).toHaveText(you)
     await expect(page.locator('footer textarea')).toHaveValue('')
     await expect(page.getByRole('button',{name:t('Get the reply to the last message','Pedir a resposta da Ãºltima mensagem')})).toHaveCount(0)
-    expect(speakers).toHaveLength(15)
+    expect(speakers).toHaveLength(14)
     if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-asked.png'})
     await page.getByRole('button',{name:t('Ask Mira Vale to reply','Pedir a Mira Vale para responder')}).click()
-    await expect(names).toHaveCount(17)
+    await expect(names).toHaveCount(18)
     await expect(names.last()).toHaveText('Mira Vale')
-    expect(speakers.slice(15)).toEqual(['Mira Vale'])
+    expect(speakers.slice(14)).toEqual(['Mira Vale'])
 
     await details()
     for(const name of ['Mira Vale','Ash']){

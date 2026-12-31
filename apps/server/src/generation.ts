@@ -1,4 +1,4 @@
-import { ensure, fallback, matches } from '@tavern/core'
+import { ensure, fallback, matches, translatableParts } from '@tavern/core'
 import type { Finish, Gateway, TokenEstimator, Usage } from '@tavern/core'
 import {hash,type Narrative } from './index.ts'
 import { isBoundPlan,plan, type PromptPlan } from './planner.ts'
@@ -9,7 +9,9 @@ import {completionFor} from './inspection-artifact.ts'
 export async function generate(app:Narrative,gateway:Gateway,owner:string,id:string,signal:AbortSignal,
   preview:(text:string)=>Promise<void>, autoSelect=false,
   live?:{digest:string;exposed?:(text:string)=>Promise<void>;phase:(phase:'waiting'|'reasoning')=>Promise<void>},prepared?:PromptPlan,
-  estimator?:TokenEstimator,observe?:(plan:PromptPlan,context:ReturnType<Narrative['context']>)=>void) {
+  estimator?:TokenEstimator,observe?:(plan:PromptPlan,context:ReturnType<Narrative['context']>)=>void,
+  /** Gets what the Stop of the player runs before the request is cut: it keeps the text written so far, or does nothing. */
+  stoppable?:(keep:()=>void)=>void) {
   const draft = app.context(owner,id)
   let compiled:PromptPlan
   try {
@@ -49,7 +51,14 @@ export async function generate(app:Narrative,gateway:Gateway,owner:string,id:str
   let visible = '', reason:Finish|null=null, error = '', completed=false, cancelled=false
   let usage:Usage|null=null
   observe?.(compiled,draft)
-  for await(const event of gateway.generate(completionFor(id,draft.mode,compiled,gateway.capabilities.model,
+  // Only trackers so far is nothing the player has read, so it goes away as before.
+  stoppable?.(()=>{
+    if(draft.trackerRepair||!visible.trim()||draft.mode!=='continue'&&!draft.resumed&&
+      !translatableParts(visible,isBoundPlan(compiled)?compiled.omp:undefined).length)return
+    if(app.finish(owner,id,separator+visible,'interrupted',true)==='partial'&&autoSelect&&!draft.resumed)
+      app.execute(owner,{op:'acceptPartial',attempt:id,key:'publish-'+id.slice(3,65)})
+  })
+  try{for await(const event of gateway.generate(completionFor(id,draft.mode,compiled,gateway.capabilities.model,
     model?model.settings.stream===true:gateway.capabilities.streaming),signal)) {
     if(signal.aborted || event.type==='cancelled') {
       cancelled=true
@@ -67,11 +76,16 @@ export async function generate(app:Narrative,gateway:Gateway,owner:string,id:str
     if(event.type==='failed') error=event.code
     if(event.type==='usage') usage=event.usage
     if(event.type==='completed') completed=true
+  }}catch(error){
+    // Writing to a page that was just stopped fails too, and is not a fault of the reply.
+    if(!signal.aborted)throw error
+    cancelled=true
   }
   const accounting={estimatedInput:compiled.budget.input,estimatedOutput:(estimator??gateway.estimator??fallback).output(visible),
     reportedInput:usage?.input??null,reportedOutput:usage?.output??null,reportedReasoning:usage?.reasoning??null,
     ...(usage?.cacheRead!==undefined||usage?.cacheWrite!==undefined?{reportedCacheRead:usage?.cacheRead??null,reportedCacheWrite:usage?.cacheWrite??null}:{})}
   const evidence={compiled,usage,accounting,visible,finishReason:reason,completed}
+  // What Stop has kept is over already, and its status stays.
   if(signal.aborted||cancelled)return {status:app.cancel(owner,id),error:'',...evidence}
   const end = completed && (reason==='stop'||reason==='length') ? reason :
     ['interrupted','timeout','limit'].includes(error) ? 'interrupted' : 'failed'

@@ -1,7 +1,6 @@
 package dev.obsidiantavern.app;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -13,17 +12,13 @@ public class PageBackTest {
     private final List<PageBack.Answer> asked = new ArrayList<>();
     private final List<Runnable> deadlines = new ArrayList<>();
     private int left;
-    private boolean enabledWhileLeaving;
     private PageBack back;
 
     private PageBack create() {
         back = new PageBack(
             (script, answer) -> asked.add(answer),
             (milliseconds, task) -> deadlines.add(task),
-            () -> {
-                left++;
-                enabledWhileLeaving = back.isEnabled();
-            }
+            () -> left++
         );
         return back;
     }
@@ -44,8 +39,7 @@ public class PageBackTest {
         asked.get(0).accept("false");
         deadlines.get(0).run();
         assertEquals(1, left);
-        // Disabled while leaving, or the dispatcher would call this callback again; then ready for the next press.
-        assertFalse(enabledWhileLeaving);
+        // The app stays alive in the background, so the callback answers the next press too.
         assertTrue(back.isEnabled());
     }
 

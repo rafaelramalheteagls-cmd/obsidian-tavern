@@ -96,6 +96,8 @@ export type View = {session?:SessionSummary;character?:CharacterSpeaker;persona?
   ompContinue?:OmpContinuation
   /** The last message is a greeting or an import, also after an edit: no request wrote it, so nothing was cut off. */
   tailImported?:true
+  /** The AI ended the last message by itself, so it was not cut off. */
+  tailFinished?:true
   repairNexus?:'continuity-wrappers'|'missing-nexus'
   repairCategory?:string
   retryTurn?:string

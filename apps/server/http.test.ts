@@ -144,7 +144,7 @@ test('T07 pairing, origins, host, CSRF, profile refusal, stored and browser cana
   } finally {await host.close();mock.closeAllConnections();mock.close()}
 })
 
-test.each(['cancel','disconnect','timeout'] as const)('releases a backpressured response on %s without publishing a reply',async action=>{
+test.each(['cancel','disconnect','timeout'] as const)('releases a backpressured response on %s, and only a stop by the player keeps its text',async action=>{
   const repo=new MemoryRepository(),host=await openLocal(repo,undefined,false)
   const headers:Record<string,string>={origin:host.origin,'content-type':'application/json'}
   const call=(path:string,body?:unknown)=>fetch(host.origin+'/api/'+path,{headers,
@@ -171,17 +171,17 @@ test.each(['cancel','disconnect','timeout'] as const)('releases a backpressured 
     const raw=await stalled
     expect(raw.listenerCount('drain')).toBe(1)
     if(action==='cancel'){
-      expect(await (await call('cancel',{attempt})).json()).toEqual({status:'cancelled'})
+      expect(await (await call('cancel',{attempt})).json()).toEqual({status:'accepted'})
       const events=(await response.text()).trim().split('\n').map(line=>JSON.parse(line))
-      expect(events.filter(item=>item.type==='end')).toEqual([{type:'end',status:'cancelled'}])
+      expect(events.filter(item=>item.type==='end')).toMatchObject([{type:'end',status:'accepted'}])
     }else if(action==='disconnect')await response.body!.cancel()
     else await expect(response.text()).rejects.toThrow()
     await vi.waitFor(()=>{
-      expect(repo.read().attempts[attempt]?.status).toBe('cancelled')
+      expect(repo.read().attempts[attempt]?.status).toBe(action==='cancel'?'accepted':'cancelled')
       expect(raw.listenerCount('drain')).toBe(0)
     })
     const view=new Narrative(repo,Date.now).view(branch)
-    expect(view.history.filter(item=>item.role==='assistant')).toHaveLength(0)
+    expect(view.history.filter(item=>item.role==='assistant')).toHaveLength(action==='cancel'?1:0)
     expect(view.history.filter(item=>item.role==='user')).toHaveLength(1)
   }finally{spy.mockRestore();await host.close()}
 })

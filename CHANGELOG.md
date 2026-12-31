@@ -4,6 +4,10 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
+- **Stop keeps the text:** pressing **Stop** keeps what the AI had already written, as in SillyTavern. A stopped new version or continuation does not touch the one before, and a stopped draft stays in the message box. With only trackers written so far, nothing is kept.
+- **Back button (Android):** in the chat, Back now sends the app to the background, as Home does. It used to close the app and lose a reply still being written.
+- **Notice of a cut reply:** a reply the AI ended by itself, but without its trackers, no longer shows that the cutoff is ambiguous.
+
 ## 0.1.30 (2026-12-31)
 
 Undoes the change of 0.1.29. What is sent to the AI is again what 0.1.28 sends. No change of the database format or of the preset. Chats and backups go both ways between 0.1.28, 0.1.29 and this version.

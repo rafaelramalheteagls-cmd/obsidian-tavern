@@ -352,9 +352,10 @@ function App(){
   const tail=view?.history.at(-1)
   const count=view?.history.length??0
   const {start:firstRow,end:lastRow,move:moveSpan}=useChatSpan(view?.guard.branch,count)
-  const nothingCut=view?.ompContinue==='ambiguous'&&view.tailImported
-  const continuationStatus=nothingCut?tr('The AI did not write this message here, so there is nothing to continue.',
-    'A IA não escreveu esta mensagem aqui, então não há o que continuar.'):continueNote(view?.ompContinue,tr)
+  const nothingCut=view?.ompContinue==='ambiguous'&&(view.tailImported||view.tailFinished)
+  const continuationStatus=nothingCut?view.tailImported?tr('The AI did not write this message here, so there is nothing to continue.',
+    'A IA não escreveu esta mensagem aqui, então não há o que continuar.'):
+    tr('This reply is complete, so there is nothing to continue.','Esta resposta está completa, então não há o que continuar.'):continueNote(view?.ompContinue,tr)
   const continuationBlocked=view?.ompContinue==='ambiguous'||view?.ompContinue==='structurally-complete'
   const choices=view?.alternatives??[]
   const index=choices.indexOf(view?.guard.head??'')
@@ -871,16 +872,18 @@ function App(){
           }
         }else{
           accepted=item.status==='accepted'
-          ended=item.status==='cancelled'?'stopped':['accepted','draft','ready','length'].includes(item.status)?'ready':'failed'
+          const halted=stopRound.current&&['accepted','partial'].includes(item.status)
+          ended=item.status==='cancelled'||halted?'stopped':['accepted','draft','ready','length'].includes(item.status)?'ready':'failed'
           setInspection(undefined);setLastPlan(false)
           if(item.hasInspection&&item.status==='accepted')freshPresetBranches.current.delete(view.guard.branch)
-          if(item.transport&&!['accepted','draft','ready','cancelled'].includes(item.status))
+          if(item.transport&&!halted&&!['accepted','draft','ready','cancelled'].includes(item.status))
             setFailed({id:'op-'+token,transport:item.transport})
           else if(item.hasInspection)setCompletedAttempt('op-'+token)
           if(remote&&['timeout','permission','rate-limit','quota','tls','dns','network','redirect','destination','upstream','failed'].includes(item.status))
             setConnectionError(labels[item.status]??tr('Provider error. Check the saved connection.','Erro do provedor. Confira a conexão salva.'))
           if(mode==='impersonate'&&item.status!=='draft')setText('')
-          if(approved||live)setMessage(live&&mode!=='impersonate'&&['length','interrupted','timeout'].includes(item.status)&&draft?({length:tr('Output limit','Limite de saída'),interrupted:tr('Interrupted','Interrompido'),timeout:labels.timeout} as Record<string,string>)[item.status]+' · '+labels.partial:
+          if(halted)setMessage(tr('Stopped. What was already written is kept.','Interrompida. O que já estava escrito foi guardado.'))
+          else if(approved||live)setMessage(live&&mode!=='impersonate'&&['length','interrupted','timeout'].includes(item.status)&&draft?({length:tr('Output limit','Limite de saída'),interrupted:tr('Interrupted','Interrompido'),timeout:labels.timeout} as Record<string,string>)[item.status]+' · '+labels.partial:
             labels[item.status]?item.status:attemptExplanation(item.status,tr,item.transport?.httpStatus)??tr('Provider error. No reply saved.','Erro do provedor. Nenhuma resposta salva.'))
           else if(item.status==='cancelled')setMessage(t.stopped)
           else if(!['accepted','draft'].includes(item.status))report(Error(item.status))

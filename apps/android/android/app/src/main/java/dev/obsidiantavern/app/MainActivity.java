@@ -12,7 +12,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         if (bridge != null) {
-            getOnBackPressedDispatcher().addCallback(this, new PageBack(bridge.getWebView(), getOnBackPressedDispatcher()));
+            getOnBackPressedDispatcher().addCallback(this, new PageBack(bridge.getWebView(), () -> moveTaskToBack(true)));
         }
     }
 }

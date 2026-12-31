@@ -217,10 +217,10 @@ export class Narrative {
     const presentation=attempt?.compilation&&historicalOmp(attempt,attempt.compilation.omp?undefined:this.repo.readPresets?.())
     return presentation?(base,id,role,text)=>reduceTurn(base,id,role,text,false):reduceTurn
   }
-  finish(owner:string,id:string,text:string,end:chat.End) {
+  finish(owner:string,id:string,text:string,end:chat.End,retain=this.retainPartials) {
     return writeStoryState(this.repo,this.branchOf(id),s=>{
       const attempt=chat.owned(s,id,owner)
-      if(!attempt.completeTrackers)return chat.finish(s,id,owner,this.spoken(s,attempt,text),end,this.retainPartials)
+      if(!attempt.completeTrackers)return chat.finish(s,id,owner,this.spoken(s,attempt,text),end,retain)
       const source=attempt.target?ompSource(s,s.revisions[attempt.target]):undefined
       const contract=historicalOmp(source,this.repo.readPresets?.())
       const repaired=end==='stop'&&contract?recoverMissingNexus(attempt.prefix,text,contract):undefined
