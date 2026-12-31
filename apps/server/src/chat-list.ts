@@ -67,8 +67,10 @@ export function startAgain(app:Narrative,owner:string,input:unknown,pin:(session
   ensure(source.characterRevision,'invalid-character-binding')
   const characterRevision=latest(source.characterRevision),group=source.group?.map(member=>({...member,revision:latest(member.revision)}))
   const names=(group??[{revision:characterRevision}]).flatMap(member=>library?.characterRevisions[member.revision]?.fields.name??[])
+  // Where everybody greeted, everybody does again, as their cards say now.
+  const greet=Object.values(before.revisions).some(message=>message.story===session.id&&message.speaker)
   const branch=app.execute(owner,{op:'create',key:'again-'+hash([key,request]).slice(0,40),title:names.join(', ').slice(0,120).trim()||session.title,characterRevision,
-    ...(group?{group}:{}),...(source.persona!==undefined?{persona:source.persona}:{}),presetFree:true})
+    ...(group?{group,...(greet?{greet:true}:{})}:{}),...(source.persona!==undefined?{persona:source.persona}:{}),presetFree:true})
   const created=repo.write(state=>{
     const target=state.sessions[branch]!,current=state.sessionConfigurations[target.configuration]!
     // A repeated request finds the chat ready.

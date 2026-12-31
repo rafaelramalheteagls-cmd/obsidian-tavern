@@ -49,6 +49,13 @@ test('starts a group, takes turns, stops, mutes and goes back to one character Â
     await pick('Mira Vale')
     await expect(start).toBeDisabled()
     await pick('Rowan')
+    const greetings=page.getByRole('combobox',{name:t('Greetings of the group','SaudaÃ§Ãµes do grupo')})
+    await expect(greetings).toHaveValue('first')
+    await expect(greetings).toContainText(t('Only the first character (Mira Vale)','SÃ³ o primeiro personagem (Mira Vale)'))
+    await greetings.scrollIntoViewIfNeeded()
+    const box=(await greetings.boundingBox())!
+    expect(box.x>=0&&box.x+box.width<=viewport.width).toBe(true)
+    if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-start.png'})
     await start.click()
 
     const names=page.locator('.feed .row[data-message]:not([data-message=opening]) h3')
@@ -226,5 +233,17 @@ test('starts a group, takes turns, stops, mutes and goes back to one character Â
     await close()
     await expect(page.locator('.scene h2')).toHaveText('Rowan')
     await expect(names.nth(1)).toHaveText('Mira Vale')
+
+    // Another group, where everybody greets.
+    await page.evaluate(()=>{location.hash='characters'})
+    await pick('Rowan');await pick('Ash')
+    await greetings.selectOption('all')
+    await start.click()
+    await expect(page.locator('.scene h2')).toHaveText('Rowan, Ash')
+    await expect(page.locator('[data-message=opening]')).toContainText('Rowan waves.')
+    await expect(names).toHaveText(['Ash'])
+    await expect(page.locator('.feed .row[data-message]:not([data-message=opening])')).toContainText('Ash waves.')
+    await expect(page.getByRole('button',{name:new RegExp('^'+t('Continue with','Continuar com'))})).toHaveCount(0)
+    if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+'-group-greetings.png'})
   }finally{await page.close();await host.close()}
 })

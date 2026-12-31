@@ -149,7 +149,9 @@ Each reply is a separate request to the AI. **Stop** ends the round; **Continue 
 
 Each request has only the card of the character that replies. The chat history names who said each line, and a short instruction tells the AI whom to write as. If the reply starts with the character's own name, the name is removed; if it goes on to write a line for another character or for you, it is cut there. Replies with tracker blocks are not cut. Lorebook filters and `{{char}}` follow the character that replies.
 
-Only the character that started the chat has an opening greeting. Not available yet: joined cards, and SillyTavern group migration. Shadow memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
+**Greetings**, beside **Start group chat** in **Characters**, chooses who greets: **Only the first character**, the one you selected first, or **Everybody**, in the order you selected them. A character without a first message stays silent. The greetings of the others are messages of the chat: they can be edited, regenerated, hidden or removed, they go to the AI with the history, and a later change of a card does not change them. They ask for no reply, so nobody is waited for until you write. **New chat like this** greets the same way, with the cards as they are then.
+
+Not available yet: joined cards, and SillyTavern group migration. Shadow memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
 
 ## Translating messages
 

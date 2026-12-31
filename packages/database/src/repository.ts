@@ -103,6 +103,7 @@ function validate(old: State, s: State, importing=false) {
       ensure(prior && prior.slot === r.slot && prior.parent === r.parent && prior.story === r.story, 'invalid-derivation')
     }
     if (!old.revisions[id]) ensure(firstMessage(id) === s.stories[r.story]?.root, 'invalid-path')
+    if(r.speaker!==undefined&&!old.revisions[id])ensure(typeof r.speaker==='string'&&r.role==='assistant'&&!r.attempt,'invalid-character-binding')
     if (r.attempt) ensure(s.candidates[r.attempt]?.revision === id && s.attempts[r.attempt]?.status === 'accepted', 'invalid-publication')
   }
   ensure(Object.keys(s.snapshots).length === Object.keys(s.revisions).length, 'orphan-snapshot')
@@ -386,6 +387,8 @@ export function verify(db: SqlDatabase,allowPrevious=false) {
         .every(revision=>!revision||Object.hasOwn(library.characterRevisions,revision)),'invalid-character-binding')
     for(const attempt of Object.values(narrative.attempts))
       ensure(!attempt.speaker||Object.hasOwn(library.characterRevisions,attempt.speaker),'invalid-character-binding')
+    for(const message of Object.values(narrative.revisions))
+      ensure(!message.speaker||Object.hasOwn(library.characterRevisions,message.speaker),'invalid-character-binding')
     for(const campaign of Object.values(narrative.campaigns))
       ensure((!campaign.character||Object.hasOwn(library.characters,campaign.character))&&(!campaign.defaultCharacterRevision||
         library.characterRevisions[campaign.defaultCharacterRevision]?.character===campaign.character),'invalid-campaign-character')

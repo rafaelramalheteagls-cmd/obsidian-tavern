@@ -665,7 +665,9 @@ const groupMember=z.strictObject({revision:z.uuid(),muted:z.literal(true).option
 export const groupSave=z.strictObject({session:id,expectedConfiguration:id,members:z.array(groupMember).min(1).max(groupLimit),
   /** Who replies. Without it, as before; a new group starts with who fits. */
   order:replyOrder.optional()})
-export const playGroup=z.strictObject({key:id,characters:z.array(z.uuid()).min(2).max(groupLimit)})
+export const playGroup=z.strictObject({key:id,characters:z.array(z.uuid()).min(2).max(groupLimit),
+  /** Who greets. Without it, only the first character. */
+  greetings:z.enum(['first','all']).optional()})
 export type GroupMemberView={character:string;revision:string;name:string;avatar:string|null;talk:number;muted?:true}
 /** `waiting`: revisions still to answer the last message, in order. `talker`: who goes on when they talk among themselves. */
 export type GroupView={members:GroupMemberView[];order:ReplyOrder;waiting:string[];talker?:string}

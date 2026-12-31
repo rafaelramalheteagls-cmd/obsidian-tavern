@@ -2,6 +2,7 @@ import {loreSources} from './runtime-lore.ts'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
 import { sha256Hex,withHistoryTrim,withPresetChanges,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, branchPath,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import type {WorldSource} from './world-engine.ts'
+import {projectIdentity} from './character-identity.ts'
 import {validStoryChoice,type StoryChoice} from '@tavern/core'
 import type {WorldPlan,Attempt,CharacterRevision,GroupMember,GroupReplies,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
@@ -17,7 +18,7 @@ import {inheritManualMemory,resolveManualMemory,storyState,writeStoryState} from
 /** One line of a scene. In a group, `text` starts with the speaker's name and `said` keeps the two apart. */
 export type SceneLine=Line & {said?:{name:string;text:string}}
 export type Command = { key:string } & (
-  | { op:'create'; title:string; characterRevision?:string;opening?:Opening;group?:GroupMember[];replies?:GroupReplies; persona?:PersonaBinding|null;presetFree?:true|undefined;
+  | { op:'create'; title:string; characterRevision?:string;opening?:Opening;group?:GroupMember[];replies?:GroupReplies; greet?:true; persona?:PersonaBinding|null;presetFree?:true|undefined;
       workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string;explicitNoPersona?:true} }
   | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;guidance?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan;worldPlan?:WorldPlan }
   | { op:'accept'|'acceptPartial'|'discard'; attempt:string }
@@ -42,7 +43,7 @@ export class Narrative {
   /** The same for the branch of an attempt. An unknown attempt has no story. */
   attemptStory(attempt:string){return this.story(this.branchOf(attempt))}
   private branchOf(attempt:string){return this.repo.readAttemptBranch?.(attempt)??''}
-  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;opening?:Opening;group?:GroupMember[];replies?:GroupReplies;sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
+  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;opening?:Opening;group?:GroupMember[];replies?:GroupReplies;greet?:true;sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
     const stored=receipt&&state.stories[receipt.result]
@@ -120,6 +121,7 @@ export class Narrative {
           config.preset=preset
           config.model=withHistoryTrim(campaignPreset?undefined:defaults?.defaultModel)
         }else if(c.presetFree)config.preset=null
+        if(c.greet)this.greet(s,config,id,at)
         return branch
       }
       case 'begin': {
@@ -336,6 +338,21 @@ export class Narrative {
     const of=this.characterOf(),characters=members.map(member=>of(member.revision))
     ensure(characters.every(Boolean)&&new Set(characters).size===members.length,'invalid-character-binding')
     return members.map(({revision,muted})=>({revision,...(muted?{muted}:{})}))
+  }
+  /**
+   * The greetings of the others, as messages after the opening. Their text is kept, so a later change of a card or of
+   * the persona does not change what was said.
+   */
+  private greet(s:State,config:SessionConfiguration,id:string,at:number){
+    const cards=this.repo.readLibrary?.().characterRevisions
+    const user=config.persona?this.repo.readPersonas?.().personaRevisions[config.persona.revision]?.fields.name:undefined
+    const turns=(config.group??[]).flatMap(({revision})=>{
+      const card=cards?.[revision]?.fields
+      if(!card?.firstMessage.trim()||revision===config.characterRevision)return []
+      const text=projectIdentity(card.firstMessage,{user:user??'User',char:card.name})
+      return text?[{role:'assistant' as const,texts:[text],selected:0,at,speaker:revision}]:[]
+    })
+    if(turns.length)chat.importTurns(s,guardOf(s.branches[config.session]!),'g'+id.slice(2),turns,reduceTurn)
   }
   /** The group as the choice of the next speaker needs it. The card says how talkative a character is, until the player does. */
   cast(configuration:SessionConfiguration|undefined):chat.Cast|undefined{

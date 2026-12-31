@@ -33,7 +33,8 @@ export function libraryRoutes<S extends Session>({library,personas,assets,cards,
       const command=playGroup.parse(req.body)
       const members=command.characters.map(member=>library.forPlay(member))
       const branch=app.createSession(req.session().owner,{key:command.key,title:members.map(({fields})=>fields.name).join(', ').slice(0,120),
-        characterRevision:members[0]!.id,group:members.map(member=>({revision:member.id})),replies:{order:'natural'}})
+        characterRevision:members[0]!.id,group:members.map(member=>({revision:member.id})),replies:{order:'natural'},
+        ...(command.greetings==='all'?{greet:true}:{})})
       lorebooks?.begin(branch,members.map(member=>member.id))
       return {branch}
     })

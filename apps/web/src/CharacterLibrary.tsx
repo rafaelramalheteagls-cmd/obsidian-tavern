@@ -43,6 +43,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
   const [group,setGroup]=useState(initial?.character.archived?'archived':'active')
   const [sort,setSort]=useState('updated')
   const [selection,setSelection]=useState<string[]>([])
+  const [greetAll,setGreetAll]=useState(false)
   const [targetCollection,setTargetCollection]=useState('')
   const [collectionEdit,setCollectionEdit]=useState<string|false>(false)
   const [collectionName,setCollectionName]=useState('')
@@ -75,6 +76,7 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
   const selected=visible.filter(item=>selection.includes(item.id)).map(item=>item.id)
   // Who was picked first replies first.
   const party=selection.filter(id=>selected.includes(id))
+  const first=library.characters.find(item=>item.id===party[0])?.name
   function check(id:string,checked:boolean){
     setSelection(list=>checked?[...new Set([...list,id])]:list.filter(value=>value!==id))
   }
@@ -250,9 +252,15 @@ export function CharacterLibrary({t,language,toolbar,canLeave,dirtyChanged,onPla
               {group!=='archived'&&<button className="primary" disabled={busy||party.length<2||party.length>groupLimit}
                 title={party.length<2?t('Select two or more characters','Selecione dois ou mais personagens'):undefined}
                 onClick={()=>void run(async()=>{
-                  const result=await api<{branch:string}>('characters/play-group',{characters:party,key:crypto.randomUUID()})
+                  const result=await api<{branch:string}>('characters/play-group',{characters:party,key:crypto.randomUUID(),...(greetAll?{greetings:'all'}:{})})
                   await onPlay(result.branch)
                 })}>{t('Start group chat','Iniciar conversa em grupo')}</button>}
+              {group!=='archived'&&party.length>1&&party.length<=groupLimit&&<label>{t('Greetings','Saudações')}<select aria-label={t('Greetings of the group','Saudações do grupo')} value={greetAll?'all':'first'} disabled={busy}
+                title={t('Each greeting goes to the AI with every message.','Cada saudação vai para a IA junto com todas as mensagens.')}
+                onChange={event=>setGreetAll(event.target.value==='all')}>
+                <option value="first">{t('Only the first character','Só o primeiro personagem')}{first?' ('+first+')':''}</option>
+                <option value="all">{t('Everybody','Todos')}</option>
+              </select></label>}
               <button className="outline" disabled={busy||selected.length>100} onClick={()=>void batch(selected,group==='archived'?'restore':'archive')}>
                 {group==='archived'?t('Restore selected','Restaurar seleção'):t('Archive selected','Arquivar seleção')}</button>
               <button className="outline" disabled={busy||selected.length>100} onClick={()=>void batch(selected,'duplicate')}>{t('Duplicate selected','Duplicar seleção')}</button>
