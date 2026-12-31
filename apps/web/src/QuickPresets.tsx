@@ -268,6 +268,8 @@ export default function QuickPresets({view,t,busy,unverified,close,dirtyChanged,
           currentBinding.order,strategyLabel(currentBinding.strategy,t)].join(' · '):t('No preset bound','Nenhum preset vinculado')}</span>
       {unavailable&&<small>{t('The pinned revision or order scope is unavailable. Choose a saved revision or clear the binding.',
         'A revisão ou o escopo fixado está indisponível. Escolha uma revisão salva ou remova o vínculo.')}</small>}
+      {currentBinding?.changes&&<small>{t('This chat also has switches or texts of its own, which are not shown here. Applying a revision replaces them.',
+        'Esta conversa também tem chaves ou textos só dela, que não aparecem aqui. Aplicar uma revisão os substitui.')}</small>}
       {archived&&<small>{t('Archived session · Read-only','Sessão arquivada · Somente leitura')}</small>}
     </section>
     {notice&&<p role={notice.error?'alert':'status'} className="notice">{notice.text}</p>}

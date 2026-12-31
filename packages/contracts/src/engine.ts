@@ -74,16 +74,18 @@ export const engineArchive=z.strictObject({base:engineRevision,archived:z.boolea
 export const engineRestore=z.strictObject({base:engineRevision,source:key})
 export const engineBinding=engineRevision.extend({order:key,strategy})
 export const engineBind=z.strictObject({kind:z.enum(['campaign','session']),target:key,expected:key,binding:engineBinding.nullable()})
-/** Switches and texts changed from the chat. They take effect in that chat alone, in one step. */
+/** Switches and texts changed from the chat. They are kept in that chat alone, in one step. */
 export const engineAdjust=z.strictObject({session:key,expected:key,
   switches:z.array(z.strictObject({module:key,enabled:z.boolean()})).max(512),
   texts:z.array(z.strictObject({module:key,template:z.string().max(32768)})).max(32)})
+/** Writes the changes of a chat into its preset. `replace` accepts that the preset has newer texts than the chat. */
+export const engineKeep=z.strictObject({session:key,expected:key,replace:z.literal(true).optional()})
 export const enginePlan=z.strictObject({base:engineRevision,draft:engineDraft.optional(),order:key,strategy,mode:z.enum(engineModes),group:z.boolean()})
 
 export type EngineModule=z.infer<typeof engineModule>
 export type EngineDraft=z.infer<typeof engineDraft>
 export type EngineRevision=z.infer<typeof engineRevision>
-export type EngineBinding=z.infer<typeof engineBinding>
+export type EngineBinding=z.infer<typeof engineBinding>&{changes?:{switches?:Record<string,boolean>;texts?:Record<string,string>}}
 export type EngineLibraryItem={id:string;name:string;revision:string;number:number;archived:boolean;format?:string}
 export type EngineEditor={base:EngineRevision;draft:EngineDraft;number:number;head:string;archived:boolean;source?:string;
   verified:Record<string,EngineModule['category']>;history:{id:string;number:number;name:string}[]

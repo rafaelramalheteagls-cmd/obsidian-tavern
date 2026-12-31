@@ -177,6 +177,7 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
   return {...result,...activation,...memory,messages,status:eligible?'compiled' as const:'blocked' as const,dispatchEligible:eligible,digest,policy,binding,
     ...modelArtifact(settings,result.ledger,digest,configuration.id),
     lore:lore.map(({id,reason})=>({id,reason})),assets:cast.version,
-    provenance:{binding,policy,trigger:result.trigger,effectiveSettings,...(settings.model?{model:settings.model}:{}),planDigest:digest,context:pinned,
+    // The configuration keeps the changes of the chat; a copy in every reply would only take room.
+    provenance:{binding:{preset:binding.preset,revision:binding.revision,order:binding.order,strategy:binding.strategy},policy,trigger:result.trigger,effectiveSettings,...(settings.model?{model:settings.model}:{}),planDigest:digest,context:pinned,
       ...(result.omp?{omp:result.omp}:{})}}
 }

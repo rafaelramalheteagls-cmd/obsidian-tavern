@@ -1,10 +1,10 @@
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import type {EngineBinding,EngineEditor,EngineLibraryItem,EngineModule,EngineRevision,View} from '@tavern/contracts'
-import {api} from './api.ts'
+import {api,RequestError} from './api.ts'
 import {engineError} from './EnginePanels.tsx'
 import {Icon} from './icons.tsx'
 import {presetName,sectionName} from './preset-names.ts'
-import {presetEditor,presetLibrary,readSessionBinding} from './preset-settings.ts'
+import {chatEditor,presetEditor,presetLibrary,readSessionBinding} from './preset-settings.ts'
 import {idleReason,presetSections,pressSwitch} from './preset-switches.ts'
 import {TextArea} from './TextArea.tsx'
 import type {Translator} from './workspace.tsx'
@@ -44,7 +44,7 @@ export default function ChatPreset({view,t,sheet,advanced,blocked,begin,end,acce
 }){
   const binding=view.session?.configuration.preset??null
   const [items,setItems]=useState<EngineLibraryItem[]>([])
-  const [editor,setEditor]=useState<EngineEditor>()
+  const [stored,setEditor]=useState<EngineEditor>()
   const [pending,setPending]=useState<ReadonlyMap<string,boolean>>(new Map())
   const [saving,setSaving]=useState(false)
   const [note,setNote]=useState('')
@@ -60,6 +60,8 @@ export default function ChatPreset({view,t,sheet,advanced,blocked,begin,end,acce
   const timer=useRef<number|undefined>(undefined)
   const heading=useRef<HTMLHeadingElement>(null)
   const archived=!!view.session?.archived
+  // What the chat uses: its revision with its own changes.
+  const editor=useMemo(()=>stored&&binding&&stored.base.revision===binding.revision?chatEditor(stored,binding):undefined,[stored,binding])
   const native=binding?.strategy!=='compatibility'
   const off=blocked||archived||!editor
   const order=binding?.order??''
@@ -73,17 +75,19 @@ export default function ChatPreset({view,t,sheet,advanced,blocked,begin,end,acce
   useEffect(()=>{
     let current=true
     if(!binding){setEditor(undefined);return}
-    if(editor?.base.revision===binding.revision)return
+    if(stored?.base.revision===binding.revision)return
     void presetEditor({preset:binding.preset,revision:binding.revision}).then(value=>{if(current)setEditor(value)})
       .catch(problem=>{if(current){setEditor(undefined);setError(engineError(problem,t))}})
     return()=>{current=false}
   },[binding?.preset,binding?.revision])
 
+  const current=useRef(stored)
+  current.current=stored
   /** The session and its preset as they are saved now. */
   async function reread(){
     const checked=await readSessionBinding(view.guard.branch,view.session?.id)
     const next=checked.target?.binding
-    if(next)setEditor(await presetEditor({preset:next.preset,revision:next.revision}))
+    if(next&&next.revision!==current.current?.base.revision)setEditor(await presetEditor({preset:next.preset,revision:next.revision}))
     acceptView(checked.view)
     return checked.target?.expected
   }
@@ -96,10 +100,12 @@ export default function ChatPreset({view,t,sheet,advanced,blocked,begin,end,acce
     end(unverified)
   }
   /** Something went wrong: show what the app has, not what was pressed. */
-  async function failed(problem:unknown){
+  async function failed(problem:unknown,text=false){
     waiting.current.clear()
     setPending(new Map());setNote('');setUndo(undefined)
-    setError(problem instanceof Error&&problem.message==='unsupported-macro'?
+    setError(problem instanceof Error&&problem.message==='unsupported-macro'?text?
+      t('Not saved: the text uses macros the app does not know yet. What you wrote is still here.',
+        'Não foi salvo: o texto usa macros que o app ainda não conhece. O que você escreveu continua aqui.'):
       t('This module uses macros the app does not know yet, so it stays off.','Este módulo usa macros que o app ainda não conhece, então continua desligado.'):
       problem instanceof Error&&problem.message==='stale'?
         t('This chat changed meanwhile. Try again.','Esta conversa mudou nesse meio-tempo. Tente de novo.'):engineError(problem,t))
@@ -110,7 +116,8 @@ export default function ChatPreset({view,t,sheet,advanced,blocked,begin,end,acce
   if(!holding.current)expected.current=view.session?.configuration.id??''
   async function store(texts:{module:string;template:string}[]=[]){
     window.clearTimeout(timer.current)
-    if(saving)return
+    if(saving)return false
+    const writing=!!texts.length
     setSaving(true)
     try{
       do{
@@ -123,7 +130,8 @@ export default function ChatPreset({view,t,sheet,advanced,blocked,begin,end,acce
         setPending(new Map(waiting.current))
       }while(waiting.current.size)
       release()
-    }catch(problem){await failed(problem)}
+      return true
+    }catch(problem){await failed(problem,writing);return false}
     finally{setSaving(false)}
   }
   const storing=useRef(store)
@@ -156,10 +164,30 @@ export default function ChatPreset({view,t,sheet,advanced,blocked,begin,end,acce
     if(undo.texts.length)void write(undo.texts,message)
     else change(undo.switches,message)
   }
+  /** Whether it was saved. When it was not, the text stays in its field. */
   async function write(texts:{module:string;template:string}[],message:string,back?:Undo){
-    if(off||saving||!hold())return
+    if(off||saving||!hold())return false
     setError('');setNote(message);setUndo(back)
-    await store(texts)
+    return store(texts)
+  }
+  async function keep(){
+    if(off||saving||waiting.current.size||!leaveText()||!hold())return
+    setError('');setUndo(undefined);setSaving(true)
+    try{
+      const request={session:view.session!.id,expected:expected.current}
+      try{await api('engine/keep',request)}
+      catch(problem){
+        if(!(problem instanceof RequestError)||problem.message!=='preset-changed')throw problem
+        if(!window.confirm(t('The preset was edited after this chat took it. If you go on, the texts changed here replace those of the preset, and this chat takes its other newer texts. Go on?',
+          'O preset foi editado depois que esta conversa o pegou. Se continuar, os textos mudados aqui substituem os do preset, e esta conversa recebe os outros textos mais novos dele. Continuar?'))){release();return}
+        await api('engine/keep',{...request,replace:true})
+      }
+      await reread()
+      setText(undefined)
+      setNote(t('Saved in the preset','Guardado no preset'))
+      release()
+    }catch(problem){await failed(problem)}
+    finally{setSaving(false)}
   }
   async function choose(id:string){
     const item=items.find(value=>value.id===id)
@@ -216,7 +244,7 @@ export default function ChatPreset({view,t,sheet,advanced,blocked,begin,end,acce
           <button type="button" className="primary" disabled={off||saving||!unsaved} onClick={()=>{
             const before=module.template??''
             void write([{module:module.id,template:value}],label+' · '+t('text saved','texto salvo'),
-              {label,switches:[],texts:[{module:module.id,template:before}]}).then(()=>setText(undefined))
+              {label,switches:[],texts:[{module:module.id,template:before}]}).then(saved=>{if(saved)setText(undefined)})
           }}>{t('Save text','Salvar texto')}</button>
           <button type="button" className="outline" disabled={!unsaved} onClick={()=>setText(undefined)}>{t('Cancel','Cancelar')}</button>
         </div>}
@@ -268,6 +296,9 @@ export default function ChatPreset({view,t,sheet,advanced,blocked,begin,end,acce
           <ul className="presetRows">{parts.fixed.map(module=>row(module,true))}</ul></details>}
       </>}
       <div className="presetLinks">
+        {binding?.changes&&!archived&&<><p>{t('What you changed is kept in this chat only.','O que você mudou fica só nesta conversa.')}</p>
+          <button type="button" className="outline" disabled={off||saving||!!pending.size} onClick={()=>void keep()}>
+            {t('Save these changes in the preset','Guardar estas mudanças no preset')}</button></>}
         {binding&&!isDefault(binding)&&!archived&&<button type="button" className="outline" disabled={blocked||saving||!!pending.size} onClick={useForNewChats}>
           {t('Use like this in new chats','Usar assim nas novas conversas')}</button>}
         <button type="button" className="outline" disabled={blocked||saving||!!pending.size} onClick={()=>{if(leaveText())parameters()}}>

@@ -1,6 +1,6 @@
 import {loreSources} from './runtime-lore.ts'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
-import { sha256Hex,withHistoryTrim,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, branchPath,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
+import { sha256Hex,withHistoryTrim,withPresetChanges,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, branchPath,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import type {WorldSource} from './world-engine.ts'
 import {validStoryChoice,type StoryChoice} from '@tavern/core'
 import type {WorldPlan,Attempt,CharacterRevision,GroupMember,GroupReplies,Revision} from '@tavern/core'
@@ -323,7 +323,8 @@ export class Narrative {
   }
   private presetFor(configuration?:SessionConfiguration){
     const binding=configuration?.preset
-    return binding?this.repo.readPresets?.().presetRevisions[binding.revision]:undefined
+    const revision=binding?this.repo.readPresets?.().presetRevisions[binding.revision]:undefined
+    return binding&&revision?withPresetChanges(revision,binding):undefined
   }
   /** Maps a revision to its character. */
   characterOf(){

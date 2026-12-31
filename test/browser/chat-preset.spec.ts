@@ -61,7 +61,7 @@ test('the preset is a list of switches that count from the next message · '+vie
   page.on('pageerror',error=>errors.push(error.message))
   const shot=async(name:string)=>{if(process.env.TAVERN_SHOT)await page.screenshot({path:process.env.TAVERN_SHOT+viewport.width+language+'-'+name+'.png'})}
   const pinned=(id=chat)=>{const state=repo.read();return state.sessionConfigurations[state.sessions[id]!.configuration]!.preset!}
-  const enabled=(module:string,id=chat)=>repo.readPresets().presetRevisions[pinned(id).revision]!.orders
+  const enabled=(module:string,id=chat)=>pinned(id).changes?.switches?.[module]??repo.readPresets().presetRevisions[pinned(id).revision]!.orders
     .find(order=>order.id==='100001')!.entries.find(row=>row.module===module)!.enabled
   try{
     await page.route('**/*',route=>new URL(route.request().url()).origin===host.origin?route.continue():route.abort())
@@ -101,8 +101,8 @@ test('the preset is a list of switches that count from the next message · '+vie
     await switches(t('Inventory','Inventário')).click()
     await expect(panel.locator('.presetFoot')).toContainText(t('Counts from the next message','Vale a partir da próxima mensagem'))
     expect([enabled('long'),enabled('short'),enabled('obs-T05')]).toEqual([true,false,true])
-    // Both presses were one revision, and the other chat keeps its own.
-    expect(repo.readPresets().presetRevisions[pinned().revision]!.number).toBe(2)
+    // Nothing of the preset was copied, and the other chat keeps its own.
+    expect(Object.keys(repo.readPresets().presetRevisions)).toHaveLength(1)
     expect(pinned(peer)).toEqual(binding)
     await shot('pressed')
     await panel.getByRole('button',{name:t('Undo','Desfazer')}).click()
@@ -120,6 +120,18 @@ test('the preset is a list of switches that count from the next message · '+vie
     await expect(panel.locator('.presetFoot')).toContainText(t('text saved','texto salvo'))
     await expect(panel.locator('.presetFoot')).toContainText(t('Counts from the next message','Vale a partir da próxima mensagem'))
     await shot('text')
+    // A text that is refused stays in its field, with the reason.
+    await section(t('Response length','Tamanho da resposta')).scrollIntoViewIfNeeded()
+    const long=t('Detailed · 500–900 words','Detalhada · 500–900 palavras')
+    await panel.getByRole('button',{name:long,exact:true}).click()
+    const field=panel.getByRole('textbox',{name:new RegExp(long.slice(0,8))})
+    await field.fill('Written by hand. {{unheardof}}')
+    await panel.getByRole('button',{name:t('Save text','Salvar texto')}).click()
+    await expect(panel.getByRole('alert')).toContainText(t('Not saved','Não foi salvo'))
+    await expect(field).toHaveValue('Written by hand. {{unheardof}}')
+    await expect(field).toBeEditable()
+    await shot('refused')
+    await panel.getByRole('button',{name:t('Cancel','Cancelar')}).click()
     // Closing right after a press keeps it.
     await switches('Noir').click()
     await panel.getByRole('button',{name:t('Close preset','Fechar preset')}).click()
@@ -140,6 +152,18 @@ test('the preset is a list of switches that count from the next message · '+vie
     await expect(panel).not.toContainText(t('Wait for the reply to finish','Espere a resposta terminar'))
     await panel.getByRole('button',{name:t('Use like this in new chats','Usar assim nas novas conversas')}).click()
     await expect(panel.getByRole('button',{name:t('Use like this in new chats','Usar assim nas novas conversas')})).toHaveCount(0)
+    expect(repo.read().campaigns['unfiled']?.defaultPreset??Object.values(repo.read().campaigns).find(item=>item.defaultPreset)?.defaultPreset).toEqual(pinned())
+    // Into the preset itself only when asked.
+    const keep=panel.getByRole('button',{name:t('Save these changes in the preset','Guardar estas mudanças no preset')})
+    await keep.scrollIntoViewIfNeeded()
+    await shot('keep')
+    await keep.click()
+    await expect(panel.locator('.presetFoot')).toContainText(t('Saved in the preset','Guardado no preset'))
+    await expect(keep).toHaveCount(0)
+    expect(pinned().changes).toBeUndefined()
+    expect(repo.readPresets().presetRevisions[pinned().revision]!.number).toBe(2)
+    expect(enabled('noir')).toBe(true)
+    expect(pinned(peer)).toEqual(binding)
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
     // From a chat without a preset, choosing one is enough.

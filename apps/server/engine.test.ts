@@ -94,34 +94,37 @@ test('campaign defaults pin only new sessions and explicit changes preserve hist
   expect(repo.read().sessionConfigurations[next]?.preset).toEqual(binding)
 })
 
-test('switches pressed in a chat change that chat alone, in one step, and keep what was edited in the library',()=>{
+test('switches and texts changed in a chat stay in that chat, and nothing of the preset is copied',()=>{
   const repo=new MemoryRepository(),manager=new EngineManager(repo,Date.now,nodeRegexSandbox),app=new Narrative(repo,()=>42)
   const input=manager.stage('owner',engineFixture),first=manager.confirm('owner',{ticket:input.ticket,name:'Harbor'})
   const chat=app.execute('owner',{op:'create',key:'chat',title:'Chat'}),peer=app.execute('owner',{op:'create',key:'peer',title:'Peer'})
   const binding={...first.base,order:'100001',strategy:'native'}
   for(const target of [chat,peer])manager.bind({kind:'session',target,expected:target,binding})
   const config=(id:string)=>repo.read().sessionConfigurations[repo.read().sessions[id]!.configuration]!
-  const state=(revision:string,module:string,order='100001')=>
-    repo.readPresets().presetRevisions[revision]!.orders.find(item=>item.id===order)!.entries.find(row=>row.module===module)!.enabled
-  const was=state(first.base.revision,balanced)
-  // The text was edited in the library, and that revision has other switches.
+  const used=(id:string)=>app.view(id).preset!
+  const state=(id:string,module:string,order='100001')=>
+    used(id).orders.find(item=>item.id===order)!.entries.find(row=>row.module===module)!.enabled
+  const text=(id:string,module:string)=>used(id).modules.find(item=>item.id===module)!.template
+  const was=state(chat,balanced),original=text(chat,concise)
+  // The library moves on; neither chat follows it by itself.
   const edited=manager.save({base:first.base,draft:{...first.draft,
-    modules:first.draft.modules.map(module=>module.id===concise?{...module,template:'Edited in the library.'}:module),
-    orders:first.draft.orders.map(order=>({...order,entries:order.entries.map(row=>row.module===concise?{...row,enabled:true}:row)}))}})
-  const press=(changes:object)=>manager.adjust({session:chat,expected:config(chat).id,switches:[],texts:[],...changes})
-  const {revision}=press({switches:[{module:balanced,enabled:!was}]})
-  expect(config(chat).preset).toEqual({...binding,revision})
+    modules:first.draft.modules.map(module=>module.id===concise?{...module,template:'Edited in the library.'}:module)}})
+  const library=JSON.stringify(repo.readPresets())
+  const press=(changes:object,id=chat)=>manager.adjust({session:id,expected:config(id).id,switches:[],texts:[],...changes})
+  press({switches:[{module:balanced,enabled:!was}]})
+  press({texts:[{module:concise,template:'Written in the chat.'}]})
+  expect(config(chat).preset).toEqual({...binding,changes:{switches:{[balanced]:!was},texts:{[concise]:'Written in the chat.'}}})
+  expect([state(chat,balanced),text(chat,concise)]).toEqual([!was,'Written in the chat.'])
+  expect(state(chat,balanced,'100000')).toBe(first.draft.orders.find(order=>order.id==='100000')!.entries.find(row=>row.module===balanced)!.enabled)
+  // A switch of the other chat brings no text along.
+  press({switches:[{module:balanced,enabled:!was}]},peer)
+  expect([state(peer,balanced),text(peer,concise)]).toEqual([!was,original])
+  expect(JSON.stringify(repo.readPresets())).toBe(library)
+  // Back to what the revision says, nothing is left over; nothing to change, nothing saved.
+  press({switches:[{module:balanced,enabled:was}]},peer)
   expect(config(peer).preset).toEqual(binding)
-  const saved=repo.readPresets().presetRevisions[revision]!
-  expect(saved.prior).toBe(edited.base.revision)
-  expect(state(revision,balanced)).toBe(!was)
-  expect(state(revision,balanced,'100000')).toBe(state(first.base.revision,balanced,'100000'))
-  expect(state(revision,concise)).toBe(state(first.base.revision,concise))
-  expect(saved.modules.find(module=>module.id===concise)?.template).toBe('Edited in the library.')
-  expect(saved.source).toEqual(repo.readPresets().presetRevisions[first.base.revision]!.source)
-  // Nothing to change, nothing saved.
-  const count=Object.keys(repo.readPresets().presetRevisions).length,before=config(chat).id
-  expect(press({switches:[{module:balanced,enabled:!was}]}).revision).toBe(revision)
+  const before=config(chat).id
+  press({switches:[{module:balanced,enabled:!was}]})
   expect(config(chat).id).toBe(before)
   // What can not work is refused whole.
   expect(()=>press({texts:[{module:concise,template:'Roll {{unheardof::1}}'}],switches:[{module:concise,enabled:true}]})).toThrow('unsupported-macro')
@@ -130,5 +133,33 @@ test('switches pressed in a chat change that chat alone, in one step, and keep w
   const attempt=app.execute('owner',{op:'begin',mode:'normal',key:'turn',guard:app.view(chat).guard,text:'Look at the pier.'})
   expect(()=>press({switches:[{module:balanced,enabled:was}]})).toThrow('session-busy')
   app.cancel?.('owner',attempt)
-  expect(Object.keys(repo.readPresets().presetRevisions)).toHaveLength(count)
+  expect(JSON.stringify(repo.readPresets())).toBe(library)
+  expect(edited.base.revision).toBe(repo.readPresets().presets[first.base.preset]!.revision)
+})
+
+test('the changes of a chat go into the preset only when asked, and never over newer texts without a yes',()=>{
+  const repo=new MemoryRepository(),manager=new EngineManager(repo,Date.now,nodeRegexSandbox),app=new Narrative(repo,()=>42)
+  const input=manager.stage('owner',engineFixture),first=manager.confirm('owner',{ticket:input.ticket,name:'Harbor'})
+  const chat=app.execute('owner',{op:'create',key:'chat',title:'Chat'})
+  const binding={...first.base,order:'100001',strategy:'native'}
+  manager.bind({kind:'session',target:chat,expected:chat,binding})
+  const config=()=>repo.read().sessionConfigurations[repo.read().sessions[chat]!.configuration]!
+  const text=(module:string)=>app.view(chat).preset!.modules.find(item=>item.id===module)!.template
+  const adjust=(texts:object[],switches:object[]=[])=>manager.adjust({session:chat,expected:config().id,switches,texts})
+  const keep=(replace?:true)=>manager.keep({session:chat,expected:config().id,...(replace?{replace}:{})})
+  adjust([{module:concise,template:'Written in the chat.'}],[{module:balanced,enabled:true}])
+  const saved=keep()
+  expect(config().preset).toEqual({...binding,revision:saved.revision})
+  const second=manager.read({preset:first.base.preset,revision:saved.revision})
+  expect([second.number,text(concise)]).toEqual([2,'Written in the chat.'])
+  expect(second.draft.orders.find(order=>order.id==='100001')!.entries.find(row=>row.module===balanced)!.enabled).toBe(true)
+  // The library got other texts since, so it asks.
+  manager.save({base:second.base,draft:{...second.draft,modules:second.draft.modules.map(module=>
+    module.id===concise||module.id===balanced?{...module,template:'Newer in the library.'}:module)}})
+  adjust([{module:concise,template:'Written later.'}])
+  const count=Object.keys(repo.readPresets().presetRevisions).length,before=config().id
+  expect(()=>keep()).toThrow('preset-changed')
+  expect([Object.keys(repo.readPresets().presetRevisions).length,config().id]).toEqual([count,before])
+  keep(true)
+  expect([text(concise),text(balanced)]).toEqual(['Written later.','Newer in the library.'])
 })

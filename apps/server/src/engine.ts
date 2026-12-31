@@ -1,7 +1,7 @@
 import {randomUUID,utf8} from './web.ts'
-import {engineAdjust,engineArchive,engineBind,engineConfirm,engineCreate,enginePlan,engineRestore,engineRevision,engineSave,
+import {engineAdjust,engineArchive,engineBind,engineConfirm,engineCreate,engineKeep,enginePlan,engineRestore,engineRevision,engineSave,
   type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,type EnginePreview} from '@tavern/contracts'
-import {bindingMatches,ensure,overviewState,storyState,type Json,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
+import {bindingMatches,ensure,overviewState,storyState,type Json,type ModuleRevision,type Preset,type PresetBinding,type PresetRevision,type Repository,withPresetChanges} from '@tavern/core'
 import {inactiveImport,obsidianSourceCategories} from '@tavern/compatibility'
 import {sillyTavernPresetImport,type SillyTavernPresetReceipt} from '@tavern/contracts'
 import {regexSave,regexSimulation,type RegexSimulationResult} from '@tavern/contracts'
@@ -20,7 +20,7 @@ const shapeCodes=['preset-limit','duplicate-module','invalid-module','invalid-ma
   'invalid-placement','duplicate-dependency','invalid-dependency','dependency-cycle','duplicate-order','invalid-order',
   'invalid-dependency-order','duplicate-rule','invalid-conflict','invalid-output-contract','invalid-optional-module']
 export const engineErrors=[...shapeCodes,'invalid-regex-patch','unknown-preset','archived-preset','preset-stage-expired','preset-stage-full',
-  'preset-source-shape','preset-file-size','regex-count','invalid-preset-binding','module-removal','scope-change','invalid-schema-reference','unsupported-macro']
+  'preset-source-shape','preset-file-size','regex-count','invalid-preset-binding','module-removal','scope-change','invalid-schema-reference','unsupported-macro','preset-changed']
 
 function snapshot(revision:PresetRevision,name:string):EngineDraft{
   return {name,modules:revision.modules.map(({revision:_revision,source:_source,...module})=>({
@@ -135,44 +135,62 @@ export class EngineManager {
     const {head,item}=this.current(base)
     return this.publish(draft.name,applyDraft(item,draft),head,item)
   }
-  /**
-   * Turns modules on and off, or changes their text, for one chat. The saved result is the newest revision of the
-   * preset: texts and order come from the one in the library, so an edit made there is kept, and the switches from
-   * the chat. Other chats keep the revision they have.
-   */
-  adjust(input:unknown){
-    const {session:id,expected,switches,texts}=engineAdjust.parse(input)
+  /** The chat with this configuration and the preset it uses, while it can still be changed. */
+  private chosen(id:string,expected:string){
     const story=storyState(this.repo,id),session=story.sessions[id]
     ensure(session&&session.configuration===expected,'stale')
     this.library.changeable(story,session)
     const binding=story.sessionConfigurations[expected]?.preset
     ensure(binding,'invalid-preset-binding')
-    const {head,item:used}=this.find({preset:binding.preset,revision:binding.revision})
+    const {head,item,state}=this.find({preset:binding.preset,revision:binding.revision})
+    ensure(bindingMatches(binding,item),'invalid-preset-binding')
+    return {binding,head,item,latest:state.presetRevisions[head.revision]!}
+  }
+  /**
+   * Turns modules on and off, or changes their text, for one chat. The changes stay with the chat: the preset, its
+   * revisions and the other chats are not touched, and nothing of the preset is copied.
+   */
+  adjust(input:unknown){
+    const {session,expected,switches,texts}=engineAdjust.parse(input)
+    const {binding,item}=this.chosen(session,expected)
+    const modules=new Map(item.modules.filter(module=>module.kind!=='separator').map(module=>[module.id,module]))
+    ensure([...switches,...texts].every(row=>modules.has(row.module))&&
+      texts.every(row=>modules.get(row.module)!.kind==='template'),'invalid-module')
+    const saved=new Map(item.orders.find(order=>order.id===binding.order)!.entries.map(row=>[row.module,row.enabled]))
+    // Only what differs from the revision is kept, in one order, so that equal choices are equal.
+    const different=<T>(before:Readonly<Record<string,T>>|undefined,rows:(readonly [string,T])[],own:(id:string)=>T|undefined)=>{
+      const kept=[...new Map([...Object.entries(before??{}),...rows])].filter(([id,value])=>value!==own(id)).sort(([a],[b])=>a<b?-1:1)
+      return kept.length?Object.fromEntries(kept):undefined
+    }
+    const on=different(binding.changes?.switches,switches.map(row=>[row.module,row.enabled] as const),id=>saved.get(id))
+    const written=different(binding.changes?.texts,texts.map(row=>[row.module,row.template] as const),id=>modules.get(id)?.template??'')
+    const {changes:_before,...base}=binding
+    const next:PresetBinding={...base,...(on||written?{changes:{...(on?{switches:on}:{}),...(written?{texts:written}:{})}}:{})}
+    ensure(bindingMatches(next,item),'preset-limit')
+    const effective=withPresetChanges(item,next)
+    const enabled=new Set(effective.orders.find(order=>order.id===binding.order)!.entries.filter(row=>row.enabled).map(row=>row.module))
+    const touched=new Set([...switches,...texts].map(row=>row.module))
+    ensure(!unsupportedTemplates(effective).modules.some(({module})=>touched.has(module.id)&&enabled.has(module.id)),'unsupported-macro')
+    this.library.bindSession(session,expected,next)
+    return {saved:true}
+  }
+  /**
+   * Writes the changes of a chat into its preset, as its newest revision, which the chat then uses. The other texts
+   * are those of the library, so when they are not the ones the chat has, it is asked first.
+   */
+  keep(input:unknown){
+    const {session,expected,replace}=engineKeep.parse(input)
+    const {binding,head,item,latest}=this.chosen(session,expected)
     ensure(!head.deleted&&!head.archived,'archived-preset')
-    const latest=this.state().presetRevisions[head.revision]!
-    const chosen=new Map(used.orders.find(order=>order.id===binding.order)?.entries.map(row=>[row.module,row.enabled]))
-    ensure(chosen.size&&latest.orders.some(order=>order.id===binding.order),'invalid-preset-binding')
-    const known=new Set(latest.modules.filter(module=>module.kind!=='separator').map(module=>module.id))
-    const written=new Map(texts.map(row=>[row.module,row.template]))
-    ensure([...switches,...texts].every(row=>known.has(row.module))&&
-      latest.modules.every(module=>!written.has(module.id)||module.kind==='template'),'invalid-module')
-    for(const row of switches)chosen.set(row.module,row.enabled)
-    const next:PresetRevision={...latest,
-      modules:latest.modules.map(module=>{
-        const template=written.get(module.id)
-        if(template===undefined)return module
-        const {budgetOptional,...rest}=module
-        // A text with macros can not be left out to save room.
-        return {...rest,template,...(budgetOptional&&!template.includes('{{')?{budgetOptional}:{})}
-      }),
-      orders:latest.orders.map(order=>order.id!==binding.order?order:{...order,
-        entries:order.entries.map(row=>({...row,enabled:chosen.get(row.module)??row.enabled}))})}
-    const touched=new Set([...switches.filter(row=>row.enabled),...texts].map(row=>row.module))
-    ensure(!unsupportedTemplates(next).modules.some(({module})=>touched.has(module.id)&&chosen.get(module.id)),'unsupported-macro')
-    const same=next.orders.every((order,index)=>order.entries.every((row,at)=>row.enabled===latest.orders[index]!.entries[at]!.enabled))&&
-      next.modules.every((module,index)=>module.template===latest.modules[index]!.template)
-    const revision=same?latest.id:this.publish(head.name,next,head,latest).base.revision
-    this.library.bindSession(id,expected,{...binding,revision})
+    ensure(latest.orders.some(order=>order.id===binding.order),'invalid-preset-binding')
+    const content=(revision:PresetRevision)=>JSON.stringify([revision.modules.map(({revision:_id,...module})=>module),
+      revision.conflicts,revision.orders.map(order=>order.entries.map(row=>row.module))])
+    ensure(replace||latest===item||content(latest)===content(item),'preset-changed')
+    const switches=Object.fromEntries(withPresetChanges(item,binding).orders.find(order=>order.id===binding.order)!.entries
+      .map(row=>[row.module,row.enabled]))
+    const next=withPresetChanges(latest,{order:binding.order,changes:{switches,...(binding.changes?.texts?{texts:binding.changes.texts}:{})}})
+    const revision=this.publish(head.name,next,head,latest).base.revision
+    this.library.bindSession(session,expected,{preset:binding.preset,revision,order:binding.order,strategy:binding.strategy})
     return {revision}
   }
   duplicate(input:unknown){
