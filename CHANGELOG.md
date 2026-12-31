@@ -8,6 +8,8 @@ Builds are made for the owner and testers. There is no public release.
 - **Group chats, who replies:** in **Details → Characters in this chat**, a group can now answer in three ways. **Who fits:** whoever your message names replies first, and the others may join in, as you choose for each. **Everybody, in order**, as before. **Only when I ask:** your message is sent and you tap who replies. New groups start with **Who fits**; the ones you have stay as they are.
 - **Group chats, let them talk:** a button above the message box makes the characters go on among themselves for 3, 6 or 10 replies. Whoever the last reply names goes next. **Stop**, or writing something, ends it. Each reply is one request to the AI.
 - **Group chats, greetings:** when you start a group in **Characters**, choose whether only the first character greets, as before, or everybody. The greetings of the others are messages like any other: you can edit, regenerate or remove them. In 0.1.26 such a chat opens with the right texts, but shows these greetings under the name of the first character.
+- **Groups from SillyTavern:** the folder import (Windows) now brings the group chats too, with who said each message, who takes part, who is out of the round and how they reply. A character that is not in the library keeps its name in the messages.
+- **Import from SillyTavern:** with two cards of the same name, a chat is linked to the card of its folder, and no longer to the last one imported.
 
 ## 0.1.26 (2026-12-30)
 

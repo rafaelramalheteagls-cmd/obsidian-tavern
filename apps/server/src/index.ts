@@ -380,16 +380,18 @@ export class Narrative {
   /** What a member of a group sees: its own card as the character, and a history that names who said what. */
   scene(state:State,configuration:SessionConfiguration|undefined,history:Line[],speaker?:string):
     {configuration:SessionConfiguration|undefined;history:SceneLine[];group?:{opener?:CharacterRevision;nudge:string}}{
-    const cards=configuration?.group&&speaker?this.repo.readLibrary?.().characterRevisions:undefined
+    // Without a group, only what somebody else said has a name in front: greetings, or messages of an imported group.
+    const others=!configuration?.group&&history.some(line=>line.author||line.speaker&&line.speaker!==configuration?.characterRevision)
+    const cards=configuration?.group&&speaker||others?this.repo.readLibrary?.().characterRevisions:undefined
+    const named=(line:Line,revision:string|null|undefined):SceneLine=>{
+      const name=line.omitted?undefined:line.author??(revision?cards?.[revision]?.fields.name:undefined)
+      return name?{...line,text:chat.namedLine(name,line.text,requestMessageUnits),said:{name,text:line.text}}:line
+    }
+    if(others)return {configuration,history:history.map(line=>line.speaker===configuration?.characterRevision?line:named(line,line.speaker))}
     if(!configuration?.group||!speaker||!cards?.[speaker])return {configuration,history}
     const opener=configuration.characterRevision?cards[configuration.characterRevision]:undefined
     return {configuration:{...configuration,characterRevision:speaker},
-      history:history.map(line=>{
-        if(line.omitted)return line
-        const revision=line.role==='assistant'?chat.speakerOf(state,line):null
-        const name=revision?cards[revision]?.fields.name:undefined
-        return name?{...line,text:chat.namedLine(name,line.text,requestMessageUnits),said:{name,text:line.text}}:line
-      }),
+      history:history.map(line=>named(line,line.role==='assistant'&&!line.omitted?chat.speakerOf(state,line):null)),
       group:{...(opener?{opener}:{}),nudge:chat.groupNudge(configuration.group.flatMap(member=>cards[member.revision]?.fields.name??[]),cards[speaker]!.fields.name)}}
   }
   /** The same for a prompt that is only previewed, as whoever speaks next. */

@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest'
 import {randomUUID} from 'node:crypto'
 import {CharacterLibraryService} from './src/characters.ts'
-import {PersonaLinks,profileSettings,readPersonas} from '../web/src/PersonaImport.tsx'
+import {groupLink,groupLinks,PersonaLinks,profileSettings,readPersonas} from '../web/src/PersonaImport.tsx'
 import {resolvePersona} from '@tavern/core'
 import {MemoryRepository} from '@tavern/database'
 import {PersonaService} from './src/personas.ts'
@@ -274,4 +274,13 @@ test('a second name tells personas apart, comes from SillyTavern and stays out o
   const prompt=plan({...app.context('owner',attempt),mode:'normal',prefix:''}).messages
   expect(JSON.stringify(prompt)).toContain('Keeper of the keys')
   expect(JSON.stringify(prompt)).not.toContain('Vampire')
+})
+
+test('a persona linked to a group plays in its chats, and one linked to a member does not',()=>{
+  const links=new PersonaLinks(),entry=(key:string)=>({key,defaultPersona:false}) as Parameters<PersonaLinks['add']>[0],text='{"chat_metadata":{}}\n{"mes":"Hi"}'
+  links.add(entry('a.png'),'member',['Fox.png'])
+  expect(links.resolve(text,'',groupLink('100'))).toEqual({warnings:[]})
+  links.add(entry('b.png'),'group',groupLinks({connections:[{type:'group',id:'100'},{type:'character',id:'Fox.png'},{type:'group'}]}))
+  expect(links.resolve(text,'',groupLink('100'))).toEqual({personaRevision:'group',warnings:[]})
+  expect(links.resolve(text,'Fox')).toEqual({personaRevision:'member',warnings:[]})
 })

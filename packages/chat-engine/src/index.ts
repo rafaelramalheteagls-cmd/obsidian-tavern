@@ -242,7 +242,7 @@ export function inputs(s:State, a:Attempt) {
     mode:a.prefix ? 'continue' as const : a.mode, actor:a.mode === 'impersonate' ? 'traveler' : 'guide' }
 }
 
-export type ImportTurn={role:'user'|'assistant';texts:readonly string[];selected:number;at:number;speaker?:string}
+export type ImportTurn={role:'user'|'assistant';texts:readonly string[];selected:number;at:number;speaker?:string;author?:string}
 /**
  * Writes an already-validated external transcript onto an empty branch as accepted history.
  * Assistant alternatives share a slot and parent, so they behave like native swipes.
@@ -259,7 +259,7 @@ export function importTurns(s:State,g:Guard,id:string,turns:readonly ImportTurn[
       const revision=option===0?slot:slot+'-'+option
       storeTurn(s,{id:revision,story:b.story,parent,slot,derived:option===0?null:slot,
         kind:turn.role==='user'?'send':option===0?'normal':'alternative',role:turn.role,
-        actor:turn.role==='user'?'traveler':'guide',text,at:turn.at,attempt:null,...(turn.speaker?{speaker:turn.speaker}:{})},reduce)
+        actor:turn.role==='user'?'traveler':'guide',text,at:turn.at,attempt:null,...(turn.speaker?{speaker:turn.speaker}:turn.author?{author:turn.author}:{})},reduce)
       if(option===turn.selected)chosen=revision
     }
     alternatives+=turn.texts.length-1

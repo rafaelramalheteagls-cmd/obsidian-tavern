@@ -18,6 +18,7 @@ export function sourceAttempt(state:State,message:Revision):Attempt|undefined{
 /** The character revision that wrote a reply: the group member, or the character the chat had then. */
 export function speakerOf(state:State,message:Revision):string|null{
   if(message.speaker)return message.speaker
+  if(message.author)return null
   const attempt=sourceAttempt(state,message)
   const config=attempt?.configuration?state.sessionConfigurations[attempt.configuration]:undefined
   return attempt?.speaker??(config?config.characterRevision:state.stories[message.story]?.characterRevision)??null
@@ -84,7 +85,8 @@ function chosen(message:Pick<Revision,'id'|'text'>,free:Cast['members'],{charact
 function roundOf(state:State,place:Place,cast:Cast){
   const path=branchPath(state,place).slice(1),last=path.findLastIndex(item=>item.role==='user')
   // Greetings alone, also another version of one, are no round: nobody owes a reply yet.
-  if(path.every(message=>state.revisions[message.slot]?.speaker)||cast.order==='asked')return {members:[],waiting:[]}
+  const given=(message:Revision|undefined)=>message?.speaker||message?.author
+  if(path.every(message=>given(state.revisions[message.slot]))||cast.order==='asked')return {members:[],waiting:[]}
   const same=(revision:string)=>cast.characterOf(revision)??revision
   const spoke=new Set<string>()
   for(const message of path.slice(last+1)){
