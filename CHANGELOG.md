@@ -4,8 +4,12 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
-- **Group chats, let them talk:** with a preset that writes trackers, the talk could go back and forth between two characters and leave out the others, because the trackers name everybody present. Only the story counts now.
-- **Greetings:** the last greeting of a group, or an imported message, no longer shows a notice that it was cut off.
+## 0.1.28 (2026-12-31)
+
+Two fixes for group chats. No change of the database format, of the preset or of what is sent to the AI. Chats and backups go both ways between 0.1.27 and this version.
+
+- **Group chats, let them talk:** with a preset that writes trackers, the talk could go back and forth between two characters and leave out the others, because the trackers name everybody present. Only the story counts now (#280).
+- **Greetings:** the last greeting of a group, or an imported message, no longer shows a notice that it was cut off (#280).
 
 ## 0.1.27 (2026-12-31)
 
