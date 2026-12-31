@@ -151,7 +151,9 @@ Each request has only the card of the character that replies. The chat history n
 
 **Greetings**, beside **Start group chat** in **Characters**, chooses who greets: **Only the first character**, the one you selected first, or **Everybody**, in the order you selected them. A character without a first message stays silent. The greetings of the others are messages of the chat: they can be edited, regenerated, hidden or removed, they go to the AI with the history, and a later change of a card does not change them. They ask for no reply, so nobody is waited for until you write. **New chat like this** greets the same way, with the cards as they are then.
 
-Not available yet: joined cards, and SillyTavern group migration. Shadow memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
+**Groups from SillyTavern** come with the folder import, on Windows, one chat here for each group chat there. Import the characters in the same run, as the card files say who is who. Each message keeps who said it. The order of replies comes along (its pooled order becomes **Who fits**), and muted members stay out of the round; if all were muted, the chat replies only when asked. A character without a card in the library keeps its name in the messages, but takes no part; add it later in **Details → Characters in this chat**. A group has up to 16 characters here. A group without a chat brings nothing, and the result says so. Its joined cards, the time of its auto mode and its picture do not come along. In 0.1.26 and earlier these chats open, but may show the wrong name beside a message.
+
+Not available yet: joined cards. Shadow memory evidence and its catalog skip group chats. The lorebook simulator uses the character that started the chat.
 
 ## Translating messages
 

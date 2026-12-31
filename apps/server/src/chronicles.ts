@@ -1,6 +1,6 @@
 import {randomUUID} from './web.ts'
 import {worldStateSave,type WorldStateReceipt,automaticMemorySave,type AutomaticMemoryReceipt,sessionPersona,groupSave,authorNoteSave,chatScenarioSave,type AuthorNoteReceipt,sillyTavernChatImport,type SillyTavernChatReceipt,campaignArchive,campaignSave,manualMemorySave,sessionCreate,sessionResume,sessionUpdate,type Chronicles,type ManualMemoryReceipt,type ManualMemoryView,type SessionSummary,type SessionVersion} from '@tavern/contracts'
-import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
+import {emptyPersonas,ensure,resolvePersona,type CharacterRevision,type GroupMember,type GroupReplies,type Opening,type PersonaBinding,type Repository,type Revision,type SessionConfiguration,type State} from '@tavern/core'
 import {Narrative,hash} from './index.ts'
 import {decodeSillyTavernChat} from '@tavern/compatibility'
 import {overviewState,writeStoryState,ensureUnfiled,guardOf,unfiledCampaign} from '@tavern/core'
@@ -49,6 +49,7 @@ export function historicalSpeakers(repo:Repository,state:State,history:Revision[
     const persona=config?config.persona:legacy?.persona
     const fields=role==='assistant'&&character?characters?.[character]?.fields:
       role==='user'&&persona?personas?.[persona.revision]?.fields:undefined
+    if(message.author)return {id,role,text,speaker:{name:message.author,avatar:null}}
     return {id,role,text,...(fields?{speaker:{name:fields.name,avatar:fields.avatar}}:{})}
   })
 }
@@ -138,7 +139,7 @@ export class ChronicleService {
     ensure(text&&text.trim(),'invalid-opening')
     return {kind:choice.kind,index,text}
   }
-  create(owner:string,input:unknown){
+  create(owner:string,input:unknown,party?:{group:GroupMember[];replies:GroupReplies}){
     const request=sessionCreate.parse(input)
     const state=this.repo.read()
     const intent=hash(request)
@@ -161,7 +162,7 @@ export class ChronicleService {
       persona=resolved.source==='none'?null:resolved
     }
     const branch=this.app.execute(owner,{op:'create',key:request.key,title:request.title,
-      ...(characterRevision?{characterRevision}:{}),persona,...(request.presetFree?{presetFree:true}:{}),
+      ...(characterRevision?{characterRevision}:{}),persona,...party,...(request.presetFree?{presetFree:true}:{}),
       workspace:{campaign:campaign.id,provider:request.provider,opening:this.opening(request.opening,card),intent,
         ...(request.personaRevision===null?{explicitNoPersona:true}:{})}})
     return {branch}
@@ -173,10 +174,25 @@ export class ChronicleService {
     if(!this.repo.read().campaigns[unfiledCampaign])this.repo.write(state=>{ensureUnfiled(state,this.now())})
     // The character can differ on a re-import, so an existing chronicle is found by its receipt, not re-created.
     const existing=this.repo.read().receipts['op-'+request.key]?.result
+    const {group:party}=request,library=party&&this.repo.readLibrary?.().characterRevisions
+    const known=(revision:string)=>{ensure(library?.[revision],'invalid-character-binding');return revision}
+    // Two files of one card are one member.
+    const members=[...new Map((party?.members??[]).map(member=>[known(member.revision),member])).values()]
+    const silent=members.every(member=>member.muted)
+    const group=members.map(({revision,muted})=>({revision,...(muted&&!silent?{muted}:{})}))
+    const characterRevision=party?group[0]?.revision??null:request.characterRevision
     const branch=existing&&this.repo.read().branches[existing]?existing:this.create(owner,{key:request.key,campaign:unfiledCampaign,
-      title:request.title,characterRevision:request.characterRevision,personaRevision:request.personaRevision,provider:null,opening:{kind:'empty'}}).branch
+      title:request.title,characterRevision,personaRevision:request.personaRevision,provider:null,opening:{kind:'empty'}},
+      party&&group.length>1?{group,replies:{order:silent?'asked':party.order}}:undefined).branch
     const fallback=chat.created??this.now()
-    const turns=chat.turns.map(turn=>({role:turn.role,texts:turn.texts,selected:turn.selected,at:turn.at??fallback}))
+    const byFile=new Map(party?.cast.flatMap(card=>card.file?[[card.file,known(card.revision)]]:[]))
+    const byName=new Map(party?.cast.flatMap(card=>card.file?[]:[[card.name,known(card.revision)]]))
+    const saidBy=(turn:(typeof chat.turns)[number])=>{
+      if(!party||turn.role==='user')return {}
+      const speaker=turn.avatar?byFile.get(turn.avatar):byName.get(turn.name)
+      return speaker?{speaker}:{author:turn.name.trim()||'?'}
+    }
+    const turns=chat.turns.map(turn=>({role:turn.role,texts:turn.texts,selected:turn.selected,at:turn.at??fallback,...saidBy(turn)}))
     const state=this.repo.read(),current=state.branches[branch]
     ensure(current,'unknown-branch')
     const key=request.key.slice(0,72)+'-import'
@@ -190,7 +206,14 @@ export class ChronicleService {
     const attachPersona=repeated&&configuration?.number===1&&!configuration.explicitNoPersona&&!configuration.persona&&request.personaRevision
     if(repeated&&request.personaRevision&&!attachPersona&&configuration?.persona?.revision!==request.personaRevision)
       chat.warnings.push('persona-kept')
-    if(repeated&&((!linked&&request.characterRevision)||attachPersona)){
+    if(party){
+      // The cards came later. The messages keep the names they have.
+      if(repeated&&!linked&&group.length){
+        this.saveGroup({session:session.id,expectedConfiguration:session.configuration,members:group,order:silent?'asked':party.order})
+        relinked=true
+      }
+      linked=linked||!!group.length
+    }else if(repeated&&((!linked&&request.characterRevision)||attachPersona)){
       this.update({id:session.id,expectedConfiguration:session.configuration,title:session.title,campaign:session.campaign,
         provider:session.provider,characterRevision:configuration?.characterRevision??request.characterRevision,
         ...(attachPersona?{personaRevision:attachPersona}:{})})

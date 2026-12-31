@@ -1,6 +1,6 @@
 # More natural group chats
 
-**Status: approved on 2026-12-30. Steps 1 to 3 are built, with "Who fits" for new groups and only the first character greeting; the others are not.** Item 1 of "What SillyTavern users still miss" in the [roadmap](../ROADMAP.md).
+**Status: approved on 2026-12-30. The four steps are built, with "Who fits" for new groups and only the first character greeting.** Item 1 of "What SillyTavern users still miss" in the [roadmap](../ROADMAP.md).
 
 ## Today
 
@@ -47,7 +47,7 @@ A name that is also a common word, such as Rosa or Hope, can call a character by
 
 - The choice of who replies and the talkativeness are new optional fields of the settings of the chat, beside the list of members and not in it: the app refuses a member with a field that it does not know, and older versions would refuse the backup.
 - The greetings of the others are kept as text when the chat starts, so that a later change of a card does not change the past. Built as messages after the opening, each with its speaker, and not as a field of the settings: they can then be edited, regenerated or removed like any message. 0.1.26 opens, edits, saves and restores such a chat, but names the first character for them.
-- For groups from SillyTavern, a message has to say who wrote it. Today only a reply made in the app does. This is a new optional field of a message, and the largest change here.
+- For groups from SillyTavern, a message has to say who wrote it. Today only a reply made in the app does. This is a new optional field of a message, and the largest change here. A second one keeps the name of a speaker that has no card in the library.
 - No new table. Each step is tried with the real 0.1.26: it has to open the chats and backups of the new version, or the step says plainly that it can not.
 
 ## Steps
@@ -88,4 +88,6 @@ I would release after step 2, and decide on 3 and 4 after the owner, Carol and Z
 
 The [documents](https://docs.sillytavern.app/usage/core-concepts/groupchats/) of SillyTavern and part of its [source](https://github.com/SillyTavern/SillyTavern/blob/82b64a45c34facbc98ff4b9f33c067d3ccab6a17/public/scripts/group-chats.js), for behavior only; no code is taken. From the documents: whole words of a name call a character, talkativeness goes from 0 to 100% and is 50% for a new one, and if nobody is picked one is drawn. From the source: every member with a greeting posts it when a group starts.
 
-**Not confirmed:** the details of its draw, which this plan does not copy, and how its group files lie on the disk. The second has to be read before step 4, and may change its size.
+**On the disk** (read for step 4, same version): `groups/<id>.json` has the name, the card files of the members, the muted ones, the order of replies and the list of its chats; `group chats/<chat>.jsonl` has one message per line, as in other chats, with the card file of the speaker in `original_avatar`. Older versions kept the metadata of the chats in the file of the group.
+
+**Not confirmed:** the details of its draw, which this plan does not copy.

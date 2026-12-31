@@ -1,19 +1,19 @@
 import {useState} from 'react'
-import {classifySillyTavernPath,sillyTavernChatSpeaker,sillyTavernGlobalRules,type SillyTavernPresetReceipt,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
+import {classifySillyTavernPath,groupLimit,sillyTavernGroup,sillyTavernGroupCast,sillyTavernGroupChat,type SillyTavernGroup,sillyTavernChatSpeaker,sillyTavernGlobalRules,type SillyTavernPresetReceipt,type CardImportPreview,type SillyTavernChatReceipt} from '@tavern/contracts'
 import {api,previewCardFile,RequestError} from './api.ts'
 import {cardFieldProblem} from './CardTransferPanel.tsx'
 import {Icon} from './icons.tsx'
 import {offNotes} from './presetImport.ts'
 import type {Translator} from './workspace.tsx'
-import {characterLinks,importPersona,personaError,PersonaLinks,profileSettings,readPersonas} from './PersonaImport.tsx'
+import {characterLinks,groupLink,groupLinks,importPersona,personaError,PersonaLinks,profileSettings,readPersonas} from './PersonaImport.tsx'
 import './st-migration.css'
 
-type Kind='persona'|'character'|'world'|'preset'|'chat'
-type Found={entries?:Awaited<ReturnType<typeof readPersonas>>;images?:Map<string,File>;rules?:unknown[];file:File;path:string;kind:Kind;name:string;character?:string}
+type Kind='persona'|'character'|'world'|'preset'|'chat'|'group'
+type Found={entries?:Awaited<ReturnType<typeof readPersonas>>;images?:Map<string,File>;rules?:unknown[];file:File;path:string;kind:Kind;name:string;character?:string;group?:SillyTavernGroup}
 type Outcome={path:string;name:string;status:'imported'|'skipped'|'failed';detail:string;unlinked?:boolean;warn?:boolean}
 type Filter='all'|'failed'|'unlinked'
-const fileLimits={persona:16*1024*1024,character:32*1024*1024,world:1024*1024,preset:1024*1024,chat:16*1024*1024}
-const order:Kind[]=['character','world','persona','preset','chat']
+const fileLimits={persona:16*1024*1024,character:32*1024*1024,world:1024*1024,preset:1024*1024,chat:16*1024*1024,group:16*1024*1024}
+const order:Kind[]=['character','world','persona','preset','chat','group']
 const normalize=(name:string)=>name.normalize('NFKC').trim().toLocaleLowerCase()
 
 async function digest(text:string){
@@ -21,7 +21,7 @@ async function digest(text:string){
   return [...bytes].slice(0,20).map(byte=>byte.toString(16).padStart(2,'0')).join('')
 }
 const relative=(file:File)=>(file as File&{webkitRelativePath?:string}).webkitRelativePath||file.name
-const label=(item:Found)=>item.kind==='chat'?(item.character+' · '+item.name):item.name
+const label=(item:Found)=>item.kind==='chat'||item.kind==='group'?(item.character+' · '+item.name):item.name
 
 /** Batch migration from a SillyTavern data folder, built on the reviewed card, lorebook and chat imports. */
 export function SillyTavernMigration({t,known,onBack,onDone}:{
@@ -29,7 +29,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
 }){
   const [found,setFound]=useState<Found[]>([])
   const [folder,setFolder]=useState('')
-  const [include,setInclude]=useState<Record<Kind,boolean>>({persona:true,character:true,world:true,preset:true,chat:true})
+  const [include,setInclude]=useState<Record<Kind,boolean>>({persona:true,character:true,world:true,preset:true,chat:true,group:true})
   const [busy,setBusy]=useState(false)
   const [progress,setProgress]=useState(0)
   const [total,setTotal]=useState(0)
@@ -54,7 +54,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     const files=Array.from(list??[])
     const roots=new Set<string>()
     for(const file of files){
-      const path=relative(file),match=/^(.*\/)(?:User Avatars|chats|characters|worlds|OpenAI Settings)\//.exec(path)
+      const path=relative(file),match=/^(.*\/)(?:User Avatars|chats|groups|group chats|characters|worlds|OpenAI Settings)\//.exec(path)
       if(match)roots.add(match[1]!)
     }
     const images=new Map(files.filter(file=>relative(file).includes('/User Avatars/')).map(file=>[relative(file),file]))
@@ -62,6 +62,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     const items:Found[]=[]
     // Global regex rules live in the profile settings and go into every preset of that profile.
     const globals=new Map<string,unknown[]>()
+    const groups:{root:string;group:SillyTavernGroup;file:File;path:string}[]=[],groupChats:Found[]=[]
     let root=''
     for(const file of files){
       const path=relative(file),kind=classifySillyTavernPath(path)
@@ -75,8 +76,23 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
         }catch{items.push({file,path,kind:'persona',name:file.name})}
       }
       if(kind.kind==='ignored')continue
+      if(kind.kind==='group'){
+        const group=file.size<=fileLimits.group?sillyTavernGroup(await file.text()):undefined
+        if(group)groups.push({root:path.slice(0,path.lastIndexOf('/groups/')+1),group,file,path})
+        else items.push({file,path,kind:'group',character:t('Group','Grupo'),name:kind.name})
+        continue
+      }
+      if(kind.kind==='groupChat'){groupChats.push({file,path,kind:'group',character:t('Group','Grupo'),name:kind.name});continue}
       items.push({file,path,kind:kind.kind,name:kind.name,...(kind.kind==='chat'?{character:kind.character}:{})})
     }
+    for(const item of groupChats){
+      const profile=item.path.slice(0,item.path.lastIndexOf('/group chats/')+1)
+      const group=groups.find(({root,group})=>root===profile&&group.chats.includes(item.name))?.group
+      items.push(group?{...item,group,character:group.name||t('Group','Grupo')}:item)
+    }
+    // A group without a chat has nothing to bring, but it is listed, so that nobody looks for it in vain.
+    for(const {group,file,path} of groups)if(!items.some(item=>item.group===group))
+      items.push({file,path,kind:'group',group,character:group.name||t('Group','Grupo'),name:t('no chats','sem conversas')})
     for(const item of items)if(item.kind==='preset')item.rules=globals.get(item.path.slice(0,item.path.lastIndexOf('/OpenAI Settings/')+1))??[]
     setFolder(root);setFound(items);setBusy(false)
   }
@@ -95,13 +111,34 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     // Chats link to cards imported now, or else to library characters with the same name.
     const profileCharacters=new Map<string,string>()
     const characters=new Map(known.map(item=>[normalize(item.name),item.revision]))
+    // Card files are certain. A name counts only if one card has it.
+    const files=new Map<string,string>(),named=new Map<string,string|null>()
+    const nameCard=(key:string,revision:string)=>named.set(key,named.has(key)&&named.get(key)!==revision?null:revision)
+    for(const item of known)nameCard(normalize(item.name),item.revision)
     function remember(item:Found,name:string,revision:string){
       const root=item.path.slice(0,item.path.lastIndexOf('/characters/')+1)
       for(const alias of [item.name,name])profileCharacters.set(root+normalize(alias),revision)
+      files.set(root+normalize(item.name),revision)
+      nameCard(root+normalize(name),revision)
     }
     const record=(item:Found,status:Outcome['status'],detail:string,unlinked=false,warn=unlinked)=>{
       log.push({path:item.path,name:label(item),status,detail,...(unlinked?{unlinked}:{}),...(warn?{warn}:{})});setOutcomes([...log])
     }
+    /** What changed on the way in, for the chat of a character or of a group. */
+    const chatNotes=(result:SillyTavernChatReceipt,links:string[])=>[
+      ...(links.includes('missing-lock')?[t('Chat persona lock unavailable','Trava de persona indisponível')]:[]),
+      ...(links.includes('ambiguous')?[t('Multiple persona links. Using local defaults','Várias personas vinculadas. Usando padrões locais')]:[]),
+      ...(links.includes('unavailable')?[t('Persona unavailable. Using local defaults','Persona indisponível. Usando padrões locais')]:[]),
+      ...(result.warnings.includes('persona-kept')?[t('Existing persona choice kept','Escolha de persona existente mantida')]:[]),
+      ...(result.alternatives?[result.alternatives+' '+t('alternatives','alternativas')]:[]),
+      ...(result.warnings.includes('long-messages-truncated')?[t('very long messages shortened to 32,000 characters','mensagens muito longas cortadas em 32 mil caracteres')]:[]),
+      ...(result.warnings.includes('long-alternatives-dropped')?[t('swipes over 32,000 characters left out','swipes com mais de 32 mil caracteres deixados de fora')]:[]),
+      ...(result.warnings.includes('author-note-adjusted')?[t('author’s note placed near the last messages, in every reply','nota do autor colocada perto das últimas mensagens, em toda resposta')]:[]),
+      ...(result.warnings.includes('scenario-shortened')?[t('scenario of the chat shortened to 16,000 characters','cenário da conversa cortado em 16 mil caracteres')]:[])]
+    const finish=(item:Found,result:SillyTavernChatReceipt,parts:string[],warn:boolean)=>
+      record(item,result.repeated&&!result.relinked?'skipped':'imported',
+        (result.repeated?(result.relinked?t('Links updated','Vínculos atualizados'):t('Already imported','Já importado'))+' · ':'')+parts.join(' · '),
+        !result.linked,!result.linked||warn||result.warnings.some(code=>code==='persona-kept'||code==='author-note-adjusted'||code==='scenario-shortened'||code.startsWith('long-')))
     const ordered=[...selected].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind))
     for(const [index,item] of ordered.entries()){
       try{
@@ -125,13 +162,13 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
             try{
               const image=item.images?.get(root+'User Avatars/'+entry.key)
               const result=await importPersona(entry,image,t,id=>cards.get(root+'characters/'+id)??undefined)
-              links.add(entry,result.revision,result.characters)
+              links.add(entry,result.revision,[...result.characters,...groupLinks(entry.descriptor)])
               details.push(result.detail)
               added||=!result.repeated||result.warnings.includes('avatar-added')
               warn||=result.warn
             }catch(error){
               failed=true
-              links.add(entry,null,characterLinks(entry.descriptor))
+              links.add(entry,null,[...characterLinks(entry.descriptor),...groupLinks(entry.descriptor)])
               details.push(entry.key+' · '+personaError(error,t))
             }
           }
@@ -170,11 +207,45 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
             ...(result.sameName?[t('kept separate from a preset with the same name','mantido separado de um preset com o mesmo nome')]:[]),
             ...(result.filtered?[t('private data removed','dados privados removidos')]:[]),...notes])].join(' · '),false,
             !result.repeated&&(!!notes.length||result.filtered))
+        }else if(item.kind==='group'&&/\.json$/i.test(item.path)){
+          if(item.group)record(item,'skipped',t('The group has no chat: start one here with these characters','O grupo não tem conversa: inicie uma aqui com esses personagens'))
+          else record(item,'failed',t('Not a valid SillyTavern group.','Não é um grupo válido do SillyTavern.'))
+        }else if(item.kind==='group'){
+          const {group}=item,text=sillyTavernGroupChat(await item.file.text(),group?.metadata[item.name])
+          const root=item.path.slice(0,item.path.lastIndexOf('/group chats/')+1),cast=sillyTavernGroupCast(text)
+          const find=(file:string|null,name:string)=>{
+            const stem=normalize((file??'').replace(/\.[^.]+$/,'')),byName=normalize(name||stem)
+            const card=file&&files.get(root+stem)
+            // The cards of this folder are here and this file is not: another card with its name would be a guess.
+            if(card||file&&[...files.keys()].some(key=>key.startsWith(root)))return card||undefined
+            return byName?named.has(root+byName)?named.get(root+byName):named.get(byName):undefined
+          }
+          const nameOf=(file:string)=>cast.find(row=>row.file===file)?.name??''
+          const said=cast.map(row=>({...row,revision:find(row.file,row.name)}))
+          // A chat whose group is gone has the ones who spoke in it.
+          const members=(group?group.members:cast.flatMap(row=>row.file??[])).map(file=>({file,revision:find(file,nameOf(file)),muted:!!group?.disabled.includes(file)}))
+          const present=members.flatMap(({revision,muted})=>revision?[{revision,...(muted?{muted:true as const}:{})}]:[])
+          const party=present.filter(member=>!member.muted).slice(0,groupLimit)
+          const taking=new Set([...party,...present.filter(member=>member.muted).slice(0,groupLimit-party.length)])
+          const missing=[...new Set([...members.filter(member=>!member.revision).map(member=>nameOf(member.file)||member.file.replace(/\.[^.]+$/,'')),
+            ...said.filter(row=>!row.revision).map(row=>row.name)])].filter(Boolean)
+          const {warnings,...selection}=(profiles.get(root)??new PersonaLinks()).resolve(text,'',groupLink(group?.id??''))
+          const result=await api<SillyTavernChatReceipt>('sessions/import/sillytavern',{
+            key:'st-'+await digest(item.path+'\n'+text),title:label(item).slice(0,120),text,characterRevision:null,...selection,
+            group:{order:group?.order??'natural',members:present.filter(member=>taking.has(member)),
+              cast:said.flatMap(({file,name,revision})=>revision?[{file,name,revision}]:[])}
+          })
+          const people=new Set([...taking].map(member=>member.revision)).size
+          const parts=[result.turns+' '+t('messages','mensagens'),...(people?[people+' '+(people===1?t('character','personagem'):t('characters','personagens'))]:[]),...chatNotes(result,warnings)]
+          if(!group)parts.push(t('its group no longer exists','o grupo dela não existe mais'))
+          if(missing.length)parts.push(t('not in the library, names kept in the messages: ','fora da biblioteca, nomes mantidos nas mensagens: ')+missing.slice(0,8).join(', ')+(missing.length>8?'…':''))
+          if(present.length>taking.size)parts.push(t('only 16 characters fit in a group','só cabem 16 personagens em um grupo'))
+          finish(item,result,parts,!!warnings.length||missing.length>0||present.length>taking.size)
         }else{
           const text=await item.file.text()
           const root=item.path.slice(0,item.path.lastIndexOf('/chats/')+1)
           const name=normalize(item.character??'')
-          const byFolder=profileCharacters.get(root+name)??characters.get(name)
+          const byFolder=files.get(root+name)??profileCharacters.get(root+name)??characters.get(name)
           // SillyTavern suffixes a chat folder with a number when card files collide ("Name1").
           // Only then fall back to the speaker name in the messages, and only if it is that base name.
           const speaker=byFolder?'':normalize(sillyTavernChatSpeaker(text)??'')
@@ -185,25 +256,10 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
           const result=await api<SillyTavernChatReceipt>('sessions/import/sillytavern',{
             key:'st-'+await digest(item.path+'\n'+text),title:label(item).slice(0,120),text,characterRevision,...selection
           })
-          const parts=[result.turns+' '+t('messages','mensagens')]
-          if(warnings.includes('missing-lock'))parts.push(t('Chat persona lock unavailable','Trava de persona indisponível'))
-          if(warnings.includes('ambiguous'))parts.push(t('Multiple persona links. Using local defaults','Várias personas vinculadas. Usando padrões locais'))
-          if(warnings.includes('unavailable'))parts.push(t('Persona unavailable. Using local defaults','Persona indisponível. Usando padrões locais'))
-          if(result.warnings.includes('persona-kept'))parts.push(t('Existing persona choice kept','Escolha de persona existente mantida'))
-          if(result.alternatives)parts.push(result.alternatives+' '+t('alternatives','alternativas'))
+          const parts=[result.turns+' '+t('messages','mensagens'),...chatNotes(result,warnings)]
           if(!result.linked)parts.push(t('no linked character','sem personagem vinculado'))
           else if(bySpeaker)parts.push(t('linked by the character name in its messages','vinculado pelo nome do personagem nas mensagens'))
-          if(result.warnings.includes('long-messages-truncated'))
-            parts.push(t('very long messages shortened to 32,000 characters','mensagens muito longas cortadas em 32 mil caracteres'))
-          if(result.warnings.includes('long-alternatives-dropped'))
-            parts.push(t('swipes over 32,000 characters left out','swipes com mais de 32 mil caracteres deixados de fora'))
-          if(result.warnings.includes('author-note-adjusted'))
-            parts.push(t('author’s note placed near the last messages, in every reply','nota do autor colocada perto das últimas mensagens, em toda resposta'))
-          if(result.warnings.includes('scenario-shortened'))
-            parts.push(t('scenario of the chat shortened to 16,000 characters','cenário da conversa cortado em 16 mil caracteres'))
-          record(item,result.repeated&&!result.relinked?'skipped':'imported',
-            (result.repeated?(result.relinked?t('Links updated','Vínculos atualizados'):t('Already imported','Já importado'))+' · ':'')+parts.join(' · '),
-            !result.linked,!result.linked||!!warnings.length||result.warnings.some(code=>code==='persona-kept'||code==='author-note-adjusted'||code==='scenario-shortened'||code.startsWith('long-')))
+          finish(item,result,parts,!!warnings.length)
         }
       }catch(error){
         const code=error instanceof Error?error.message:'invalid-request'
@@ -228,13 +284,14 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     world:{title:t('Lorebooks','Lorebooks'),hint:t('World info from worlds/. Imported inactive.','World info de worlds/. Entram inativos.')},
     preset:{title:t('Presets','Presets'),hint:t('Chat presets with their regex rules, plus your global rules. Choose one in a chat under Presets (Advanced mode).',
       'Presets de chat com suas regras de regex, mais as suas regras globais. Escolha um na conversa em Presets (modo Avançado).')},
+    group:{title:t('Groups','Grupos'),hint:t('Group chats from groups/ and group chats/, with who said each message.','Conversas de groups/ e group chats/, com quem disse cada mensagem.')},
     chat:{title:t('Chats','Chats'),hint:t('Chats from chats/, linked to characters with the same name.','Chats de chats/, vinculados a personagens com o mesmo nome.')},
   }
   return <section className="panel stMigration" aria-label={t('Import from SillyTavern','Importar do SillyTavern')}>
     <header className="characterHeading">
       <div><h2>{t('Import from SillyTavern','Importar do SillyTavern')}</h2>
-        <p>{t('Bring personas, characters, lorebooks, presets, regex rules and chats from your SillyTavern data. Nothing in SillyTavern is changed, and running it again does not duplicate anything.',
-          'Traga personas, personagens, lorebooks, presets, regras de regex e chats dos seus dados do SillyTavern. Nada no SillyTavern é alterado, e importar de novo não duplica nada.')}</p></div>
+        <p>{t('Bring personas, characters, lorebooks, presets, regex rules, chats and groups from your SillyTavern data. Nothing in SillyTavern is changed, and running it again does not duplicate anything.',
+          'Traga personas, personagens, lorebooks, presets, regras de regex, chats e grupos dos seus dados do SillyTavern. Nada no SillyTavern é alterado, e importar de novo não duplica nada.')}</p></div>
       <div className="libraryActions"><button className="outline" disabled={busy} onClick={onBack}>{t('Back','Voltar')}</button></div>
     </header>
     <label className="stPick" aria-disabled={busy}>
@@ -251,7 +308,7 @@ export function SillyTavernMigration({t,known,onBack,onDone}:{
     {found.length>0&&<>
       <fieldset className="stKinds" disabled={busy}>
         <legend>{t('What to import','O que importar')}</legend>
-        {order.filter(kind=>kind!=='persona'&&kind!=='preset'||count(kind)>0).map(kind=><label key={kind} className="stKind">
+        {order.filter(kind=>!['persona','preset','group'].includes(kind)||count(kind)>0).map(kind=><label key={kind} className="stKind">
           <input type="checkbox" checked={include[kind]&&count(kind)>0} disabled={!count(kind)}
             onChange={event=>setInclude({...include,[kind]:event.target.checked})}/>
           <b>{count(kind)}</b><span>{kinds[kind].title}</span><small>{kinds[kind].hint}</small>

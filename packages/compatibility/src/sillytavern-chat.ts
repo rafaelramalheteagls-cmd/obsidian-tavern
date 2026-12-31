@@ -12,6 +12,8 @@ export const turnTextLimit=32000
 export type ImportedChatTurn={
   role:'user'|'assistant'
   name:string
+  /** Group chats: the card file of who says it. */
+  avatar:string|null
   /** Alternatives in display order. `selected` indexes the one on the main path. */
   texts:string[]
   selected:number
@@ -125,7 +127,7 @@ export function decodeSillyTavernChat(bytes:Uint8Array):ImportedChat{
     if(message.send_date!==undefined&&at===null)warnings.add('invalid-dates')
     const previous=turns.at(-1)
     if(previous?.role===role)warnings.add('consecutive-roles-kept')
-    turns.push({role,name:clean(text(message.name)).slice(0,120),texts,selected,at})
+    turns.push({role,name:clean(text(message.name)).slice(0,120),avatar:role==='assistant'&&text(message.original_avatar)||null,texts,selected,at})
   }
   ensure(turns.length>0,'chat-empty')
   const place=isObject(header?.chat_metadata)?clean(text(header.chat_metadata.scenario)).replaceAll('\0','').trim():''

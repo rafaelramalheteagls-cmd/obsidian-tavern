@@ -104,6 +104,8 @@ function validate(old: State, s: State, importing=false) {
     }
     if (!old.revisions[id]) ensure(firstMessage(id) === s.stories[r.story]?.root, 'invalid-path')
     if(r.speaker!==undefined&&!old.revisions[id])ensure(typeof r.speaker==='string'&&r.role==='assistant'&&!r.attempt,'invalid-character-binding')
+    if(r.author!==undefined&&!old.revisions[id])ensure(typeof r.author==='string'&&!!r.author.trim()&&r.author.length<=120&&
+      r.role==='assistant'&&!r.attempt&&r.speaker===undefined,'invalid-character-binding')
     if (r.attempt) ensure(s.candidates[r.attempt]?.revision === id && s.attempts[r.attempt]?.status === 'accepted', 'invalid-publication')
   }
   ensure(Object.keys(s.snapshots).length === Object.keys(s.revisions).length, 'orphan-snapshot')

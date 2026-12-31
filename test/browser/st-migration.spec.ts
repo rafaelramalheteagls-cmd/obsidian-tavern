@@ -323,3 +323,45 @@ test('imports a full UTF-8 persona TXT and rejects excess without cutting it',as
   await expect(panel.getByRole('status')).toContainText('Nothing was truncated')
   expect(Object.values(repo.readPersonas().personaRevisions)).toHaveLength(1)
 })
+
+for(const pt of [false,true])test('imports the chats of a group with who said each message '+(pt?'PT-BR':'EN'),async({page})=>{
+  await page.setViewportSize({width:1280,height:900})
+  if(pt)await usePortuguese(page)
+  const root=join(mkdtempSync(join(tmpdir(),'tavern-st-')),'default-user')
+  for(const dir of ['characters','groups','group chats'])mkdirSync(join(root,dir),{recursive:true})
+  for(const name of ['Mira','Ash'])writeFileSync(join(root,'characters/'+name+'.json'),JSON.stringify(v2Fixture(name)))
+  // Another card with the name of the first: only the file says who it is.
+  const twin=v2Fixture('Ash');twin.data.description='The other one.'
+  writeFileSync(join(root,'characters/Ash1.json'),JSON.stringify(twin))
+  const group=(id:string,more:object)=>writeFileSync(join(root,'groups/'+id+'.json'),JSON.stringify({id,name:'Pier',members:['Mira.png','Ash1.png','Gone.png'],
+    disabled_members:[],activation_strategy:1,chat_id:id,chats:[id],...more}))
+  group('100',{})
+  group('200',{name:'Silent'})
+  writeFileSync(join(root,'groups/300.json'),'not json')
+  const chat=jsonl({chat_metadata:{},user_name:'unused',character_name:'unused'},{name:'Mira',original_avatar:'Mira.png',mes:'Welcome.'},
+    {name:'You',is_user:true,mes:'Hello.'},{name:'Ash',original_avatar:'Ash1.png',mes:'Hm.'},{name:'Gone',original_avatar:'Gone.png',mes:'I was here.'})
+  writeFileSync(join(root,'group chats/100.jsonl'),chat)
+  writeFileSync(join(root,'group chats/900.jsonl'),chat)
+  await open(page,pt)
+  const panel=page.getByRole('region',{name:pt?'Importar do SillyTavern':'Import from SillyTavern'})
+  await panel.locator('input[type=file]').setInputFiles(root)
+  await expect(panel.locator('.stKind').filter({hasText:pt?'Grupos':'Groups'}).locator('b')).toHaveText('4')
+  await panel.getByRole('button',{name:pt?'Importar 7 arquivos':'Import 7 files'}).click()
+  await expect(panel.getByRole('status')).toContainText('7/7')
+  await expect(panel.getByRole('status')).toContainText(pt?'✗ 1 com falha':'✗ 1 failed')
+  await panel.getByRole('button',{name:pt?'Todos':'All',exact:true}).click()
+  const log=panel.locator('.stLog li')
+  await expect(log.filter({hasText:'Pier · 100'})).toContainText(pt?'4 mensagens · 2 personagens · fora da biblioteca, nomes mantidos nas mensagens: Gone':
+    '4 messages · 2 characters · not in the library, names kept in the messages: Gone')
+  await expect(log.filter({hasText:'Silent'})).toContainText(pt?'O grupo não tem conversa':'The group has no chat')
+  await expect(log.filter({hasText:' · 900'})).toContainText(pt?'o grupo dela não existe mais':'its group no longer exists')
+  await expect(log.filter({hasText:' · 300'})).toContainText(pt?'Não é um grupo válido':'Not a valid SillyTavern group')
+  await panel.screenshot({path:shots+(pt?'groups-pt':'groups-en')+'.png'})
+  const state=repo.read(),cards=repo.readLibrary().characterRevisions
+  const session=Object.values(state.sessions).find(item=>item.title==='Pier · 100')!,configuration=state.sessionConfigurations[session.configuration]!
+  expect(configuration.group!.map(member=>cards[member.revision]!.fields.description)).toEqual([v2Fixture('Mira').data.description,'The other one.'])
+  // Again: nothing twice.
+  await panel.getByRole('button',{name:pt?'Importar 7 arquivos':'Import 7 files'}).click()
+  await expect(panel.getByRole('status')).toContainText('7/7')
+  await expect(panel.getByRole('status')).toContainText(pt?'✓ 0 importados':'✓ 0 imported')
+})

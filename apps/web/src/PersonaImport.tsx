@@ -44,6 +44,14 @@ export function characterLinks(descriptor:unknown){
     object(link)&&link.type==='character'&&typeof link.id==='string'?[link.id]:[]):[]
 }
 
+/** Links to groups, apart from the ones to card files. */
+export const groupLink=(id:string)=>'group/'+id
+export function groupLinks(descriptor:unknown){
+  const links=object(descriptor)?descriptor.connections:null
+  return Array.isArray(links)?links.flatMap(link=>
+    object(link)&&link.type==='group'&&(typeof link.id==='string'||typeof link.id==='number')?[groupLink(String(link.id))]:[]):[]
+}
+
 export async function importPersona(entry:Entry,image:File|undefined,t:Translator,cardId?:(avatar:string)=>string|undefined){
   const {key,name,descriptor,defaultPersona}=entry
   if(!object(descriptor))throw Error('persona-format')
@@ -93,7 +101,8 @@ export class PersonaLinks{
     if(entry.defaultPersona)this.fallback=revision
     for(const id of new Set(characters))this.characters.set(id,this.characters.has(id)?{ambiguous:true}:revision)
   }
-  resolve(text:string,character:string){
+  /** `link`: what personas are linked to, the card file of the character unless it is a group. */
+  resolve(text:string,character:string,link=character+'.png'){
     const first=text.trimStart().split('\n',1)[0]!
     const warnings:string[]=[]
     let header
@@ -104,7 +113,7 @@ export class PersonaLinks{
       if(revision)return {personaRevision:revision,warnings}
       warnings.push('missing-lock')
     }
-    const connected=this.characters.get(character+'.png')
+    const connected=this.characters.get(link)
     if(connected&&typeof connected==='object')return {warnings:[...warnings,'ambiguous']}
     if(connected===null)return {warnings:[...warnings,'unavailable']}
     const revision=connected??this.fallback
