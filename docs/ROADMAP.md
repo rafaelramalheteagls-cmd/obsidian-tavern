@@ -20,7 +20,7 @@ Success measures: time from download to first message under 5 minutes; new users
 Rule for all new work: domain logic goes into the engine packages, not `apps/server`, so each feature works on both platforms.
 
 ## Next — What SillyTavern users still miss
-1. Group chat follow-ups (creating a group, list order, asking one character and leaving one out of the round are done): replies by mention or talkativeness, automatic rounds, joined cards, a greeting per member, and SillyTavern group migration. [Plan](plans/GROUP_CHATS.md), for approval.
+1. Group chat follow-ups (creating a group, list order, asking one character, leaving one out of the round, and replies by mention or talkativeness are done): letting the characters talk for a chosen number of replies, joined cards, a greeting per member, and SillyTavern group migration. [Plan](plans/GROUP_CHATS.md).
 2. Lorebooks without technical steps. Done: turning one on inside the chat, new chats start with the books of their character, and chats follow later edits of a book.
 3. Lorebook gaps (character, tag and persona filters and the author's-note positions are done): outlet positions, SillyTavern tag ids resolved to names on migration, joined-buffer (cross-message) matching and per-swipe probability rerolls.
 4. Preset and regex follow-ups (Chat Completion presets with their own and the global regex rules, card instructions, example dialogue and card regex rules are done): `{{random}}`/`{{pick}}`/`{{roll}}` and chat macros, sampler values from the preset, card regex rules in groups and in chats without a preset, and text-completion presets. CHARX import.

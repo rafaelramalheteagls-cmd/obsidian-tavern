@@ -1,4 +1,4 @@
-import {pathTo,type Attempt,type GroupMember,type Revision,type State} from '@tavern/core'
+import {branchPath,type Attempt,type Branch,type GroupMember,type ReplyOrder,type Revision,type State} from '@tavern/core'
 
 /** The attempt a message came from, through edits and repairs. */
 export function sourceAttempt(state:State,message:Revision):Attempt|undefined{
@@ -22,24 +22,81 @@ export function speakerOf(state:State,message:Revision):string|null{
   return attempt?.speaker??(config?config.characterRevision:state.stories[message.story]?.characterRevision)??null
 }
 
-/**
- * Members who still owe a reply to the last user message, in list order. Muted members are never waited for.
- * `characterOf` maps a revision to its character, so a member keeps its turn when its card has a newer revision.
- */
-export function waitingMembers(state:State,head:string,group:readonly GroupMember[],characterOf:(revision:string)=>string|undefined){
-  const path=pathTo(state,head).slice(1)
-  if(!path.length)return []
-  const same=(revision:string)=>characterOf(revision)??revision
+/** Who takes part, in list order, and how the next one is chosen. */
+export type Cast={
+  order:ReplyOrder
+  /** `names`: what a message may call the member. `talk`: how often it joins in without being called, from 0 to 100. */
+  members:readonly (GroupMember&{names:readonly string[];talk:number})[]
+  /** Maps a revision to its character, so a member keeps its turn when its card has a newer revision. */
+  characterOf:(revision:string)=>string|undefined
+}
+type Place=Pick<Branch,'head'|'edited'>
+
+/** Whole words, without case and accents. */
+const words=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/[\p{L}\p{N}]+/gu)??[]
+const particles=new Set(['the','von','van','der','den','del','los','las','dos','das','mrs','sra'])
+/** The words of a name that call it by themselves: not "de" or "Dr.", unless there is nothing else. */
+function callable(name:readonly string[]){
+  const parts=name.filter(part=>part.length>2&&!particles.has(part))
+  return parts.length?parts:name
+}
+/** Which of these the text calls, in the order it does. A full name does not call somebody else who shares a part of it. */
+export function namedIn<T extends {names:readonly string[]}>(text:string,people:readonly T[]):T[]{
+  const said=words(text),taken=new Set<number>(),at=new Map<T,number>()
+  const call=(person:T,index:number)=>at.set(person,Math.min(index,at.get(person)??index))
+  const names=people.flatMap(person=>person.names.map(name=>({person,name:words(name)}))).sort((a,b)=>b.name.length-a.name.length)
+  const full=new Map<string,T[]>()
+  for(const {person,name} of names)if(name.length>1)full.set(name.join(' '),[...full.get(name.join(' '))??[],person])
+  for(const [key,owners] of full){
+    const name=key.split(' ')
+    for(let index=0;index+name.length<=said.length;index++)if(name.every((part,offset)=>said[index+offset]===part&&!taken.has(index+offset))){
+      name.forEach((_,offset)=>taken.add(index+offset))
+      for(const person of owners)call(person,index)
+    }
+  }
+  for(const {person,name} of names){
+    const parts=new Set(callable(name)),index=said.findIndex((word,place)=>parts.has(word)&&!taken.has(place))
+    if(index>=0)call(person,index)
+  }
+  return [...at].sort((a,b)=>a[1]-b[1]).map(([person])=>person)
+}
+/** From 0 to 99, always the same for one message and one character, so that nothing has to be stored. */
+function draw(message:string,character:string){
+  let value=2166136261
+  for(const letter of message+'\n'+character)value=Math.imul(value^letter.codePointAt(0)!,16777619)
+  value=Math.imul(value^value>>>16,0x85ebca6b)
+  value=Math.imul(value^value>>>13,0xc2b2ae35)
+  return ((value^value>>>16)>>>0)%100
+}
+/** Who replies to this message, in order. At least one does. */
+function chosen(message:Revision,{members,characterOf}:Cast){
+  const free=members.filter(member=>!member.muted),named=namedIn(message.text,free)
+  const others=free.filter(member=>!named.includes(member))
+    .map(member=>({member,draw:draw(message.id,characterOf(member.revision)??member.revision)})).sort((a,b)=>a.draw-b.draw)
+  const joining=others.filter(({member,draw})=>draw<member.talk)
+  if(named.length||joining.length)return [...named,...joining.map(({member})=>member)]
+  const willing=others.filter(({member})=>member.talk>0)
+  return (willing.length?willing:others).slice(0,1).map(({member})=>member)
+}
+
+/** The members of this round, and the ones who still owe a reply to the last user message. Muted members are never waited for. */
+function roundOf(state:State,place:Place,cast:Cast){
+  const path=branchPath(state,place).slice(1),last=path.findLastIndex(item=>item.role==='user')
+  if(!path.length||cast.order==='asked')return {members:[],waiting:[]}
+  const same=(revision:string)=>cast.characterOf(revision)??revision
   const spoke=new Set<string>()
-  for(const message of path.slice(path.findLastIndex(item=>item.role==='user')+1)){
+  for(const message of path.slice(last+1)){
     const speaker=speakerOf(state,message)
     if(speaker)spoke.add(same(speaker))
   }
-  return group.filter(member=>!member.muted&&!spoke.has(same(member.revision))).map(member=>member.revision)
+  const members=cast.order==='list'?cast.members.filter(member=>!member.muted):last<0?[]:chosen(path[last]!,cast)
+  return {members,waiting:members.filter(member=>!spoke.has(same(member.revision)))}
 }
-/** Whose turn it is. When everybody has spoken, the list starts again. */
-export function nextMember(state:State,head:string,group:readonly GroupMember[],characterOf:(revision:string)=>string|undefined){
-  return waitingMembers(state,head,group,characterOf)[0]??(group.find(member=>!member.muted)??group[0])!.revision
+export const waitingMembers=(state:State,place:Place,cast:Cast)=>roundOf(state,place,cast).waiting.map(member=>member.revision)
+/** Whose turn it is. When everybody has spoken, the round starts again. */
+export function nextMember(state:State,place:Place,cast:Cast){
+  const {members,waiting}=roundOf(state,place,cast)
+  return (waiting[0]??members[0]??cast.members.find(member=>!member.muted)??cast.members[0])!.revision
 }
 
 /** Group history names each reply, or the AI could not tell the characters apart. `limit` is the longest message allowed. */

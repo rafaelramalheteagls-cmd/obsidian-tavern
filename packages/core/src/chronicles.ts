@@ -36,10 +36,22 @@ export type SessionConfiguration={
   worldState?:boolean
   /** Who takes part in a group chat, in reply order. `characterRevision` stays the character of the opening. */
   group?:GroupMember[]
+  /** Who replies in the group. Beside the list, as older versions refuse a member with a field they do not know. */
+  replies?:GroupReplies
 }
 
 /** One character of a group. A muted member speaks only when the owner asks. */
 export type GroupMember={revision:string;muted?:true}
+/** `list`: everybody in order. `natural`: the ones the message names, and the talkative ones. `asked`: nobody by themselves. */
+export type ReplyOrder='list'|'natural'|'asked'
+/** Absent is `list`. `talk` has the characters, not their revisions, for which the player chose how often they join in, from 0 to 100. */
+export type GroupReplies={order:ReplyOrder;talk?:Record<string,number>}
+export function validReplies(replies:unknown):replies is GroupReplies{
+  if(!replies||typeof replies!=='object'||Array.isArray(replies))return false
+  const {order,talk,...rest}=replies as GroupReplies
+  return !Object.keys(rest).length&&['list','natural','asked'].includes(order)&&(talk===undefined||!!talk&&typeof talk==='object'&&!Array.isArray(talk)&&
+    Object.keys(talk).length<=groupLimit&&Object.values(talk).every(value=>Number.isSafeInteger(value)&&value>=0&&value<=100))
+}
 export const groupMinimum=2
 export const groupLimit=16
 export function validGroup(group:unknown):group is GroupMember[]{

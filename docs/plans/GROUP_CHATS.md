@@ -1,6 +1,6 @@
 # More natural group chats
 
-**Status: proposal of 2026-12-30, for the owner to approve. Nothing is built.** Item 1 of "What SillyTavern users still miss" in the [roadmap](../ROADMAP.md).
+**Status: approved on 2026-12-30. Step 1 is built, with "Who fits" for new groups; the others are not.** Item 1 of "What SillyTavern users still miss" in the [roadmap](../ROADMAP.md).
 
 ## Today
 

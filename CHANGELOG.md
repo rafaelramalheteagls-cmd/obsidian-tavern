@@ -2,6 +2,10 @@
 
 Builds are made for the owner and testers. There is no public release.
 
+## Unreleased
+
+- **Group chats, who replies:** in **Details → Characters in this chat**, a group can now answer in three ways. **Who fits:** whoever your message names replies first, and the others may join in, as you choose for each. **Everybody, in order**, as before. **Only when I ask:** your message is sent and you tap who replies. New groups start with **Who fits**; the ones you have stay as they are.
+
 ## 0.1.26 (2026-12-30)
 
 Safety and small fixes. No change of the database format, of the preset or of what is sent to the AI. Chats and backups go both ways between 0.1.25 and this version.

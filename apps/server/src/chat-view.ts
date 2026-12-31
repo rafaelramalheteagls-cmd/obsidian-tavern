@@ -1,6 +1,6 @@
 import {id,type View} from '@tavern/contracts'
 import {bindingMatches,matches,missingNexusPlan,personaLabel,classifyOmpContinuation,rewrapNexusContinuity,type Repository,type State} from '@tavern/core'
-import {speakerOf,retryableTurn,waitingMembers} from '@tavern/chat-engine'
+import {speakerOf,retryableTurn} from '@tavern/chat-engine'
 import {coveringSummaries} from '@tavern/memory-engine'
 import {ompContract,resolvePresetPlan,sameOmpShape} from '@tavern/prompt-engine'
 import {cardRegex} from './card-regex.ts'
@@ -25,11 +25,12 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     ...(a.speaker&&speaker?{speaker}:{}),...(candidateOmp?{omp:candidateOmp}:{})}:undefined
   const version=v.character
   const cards=v.configuration?.group&&repo.readLibrary?.().characterRevisions
-  const members=cards?v.configuration!.group!.flatMap(({revision,muted})=>{
+  const cast=app.cast(v.configuration)
+  const members=cards&&cast?cast.members.flatMap(({revision,muted,talk})=>{
     const card=cards[revision]
-    return card?[{character:card.character,revision,name:card.fields.name,avatar:card.fields.avatar,...(muted?{muted}:{})}]:[]
+    return card?[{character:card.character,revision,name:card.fields.name,avatar:card.fields.avatar,talk,...(muted?{muted}:{})}]:[]
   }):undefined
-  const group=members?{members,waiting:waitingMembers(state,v.guard.head,v.configuration!.group!,app.characterOf())}:undefined
+  const group=members&&cast?{members,order:cast.order,waiting:app.waiting(state,v.guard.branch,v.configuration)}:undefined
   const names=identityNames(v,castOf(v))
   const opening=projectOpening(v,names)
   const character=version?{id:version.character,name:version.fields.name,firstMessage:opening??'',

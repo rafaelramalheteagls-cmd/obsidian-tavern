@@ -3,7 +3,7 @@ import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@
 import { sha256Hex,withHistoryTrim,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, branchPath,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import type {WorldSource} from './world-engine.ts'
 import {validStoryChoice,type StoryChoice} from '@tavern/core'
-import type {WorldPlan,Attempt,CharacterRevision,GroupMember,Revision} from '@tavern/core'
+import type {WorldPlan,Attempt,CharacterRevision,GroupMember,GroupReplies,Revision} from '@tavern/core'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 import * as chat from '@tavern/chat-engine'
 import { reduceTurn } from '@tavern/world-engine'
@@ -17,13 +17,14 @@ import {inheritManualMemory,resolveManualMemory,storyState,writeStoryState} from
 /** One line of a scene. In a group, `text` starts with the speaker's name and `said` keeps the two apart. */
 export type SceneLine=Line & {said?:{name:string;text:string}}
 export type Command = { key:string } & (
-  | { op:'create'; title:string; characterRevision?:string;opening?:Opening;group?:GroupMember[]; persona?:PersonaBinding|null;presetFree?:true|undefined;
+  | { op:'create'; title:string; characterRevision?:string;opening?:Opening;group?:GroupMember[];replies?:GroupReplies; persona?:PersonaBinding|null;presetFree?:true|undefined;
       workspace?:{campaign:string;provider:string|null;opening:Opening;intent:string;explicitNoPersona?:true} }
   | { op:'begin'; guard:Guard; mode:Mode; text:string; retryTurn?:string|undefined;speaker?:string|undefined;guidance?:string|undefined;profile?:string; configuration?:string|undefined; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;completeTrackers?:true|undefined;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan;worldPlan?:WorldPlan }
   | { op:'accept'|'acceptPartial'|'discard'; attempt:string }
   | { op:'resume'; attempt:string; guard?:Guard; configuration?:string; compilation?:CompilationProvenance;modelPlan?:ModelPlanProvenance;lorePlan?:import('@tavern/core').LoreProvenance;manualMemoryPlan?:ManualMemoryPlan;worldPlan?:WorldPlan }
   | { op:'editPartial'; attempt:string; text:string }
   | { op:'fork'|'rollback'|'select'|'repair-nexus'|'hide'|'unhide'|'remove'|'restore'; guard:Guard; target:string }
+  | { op:'say'; guard:Guard; text:string }
   | { op:'edit'|'correct'; guard:Guard; target:string; text:string }
   | { op:'import'; guard:Guard; turns:chat.ImportTurn[] }
 )
@@ -41,7 +42,7 @@ export class Narrative {
   /** The same for the branch of an attempt. An unknown attempt has no story. */
   attemptStory(attempt:string){return this.story(this.branchOf(attempt))}
   private branchOf(attempt:string){return this.repo.readAttemptBranch?.(attempt)??''}
-  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;opening?:Opening;group?:GroupMember[];sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
+  createSession(owner:string,request:{key:string;title:string;characterRevision?:string;opening?:Opening;group?:GroupMember[];replies?:GroupReplies;sample?:true|undefined;presetFree?:true|undefined},selection:PersonaSelection|null={}){
     const state=this.repo.read()
     const receipt=state.receipts['op-'+request.key]
     const stored=receipt&&state.stories[receipt.result]
@@ -107,6 +108,7 @@ export class Narrative {
         const config=s.sessionConfigurations[story.id]!
         if(c.opening)config.opening=c.opening
         if(c.group)config.group=this.groupMembers(c.group)
+        if(c.group&&c.replies)config.replies=c.replies
         const defaults=s.campaigns[unfiledCampaign]
         const campaign=s.campaigns[s.sessions[story.id]!.campaign]
         const campaignPreset=campaign?.id===unfiledCampaign?null:campaign?.defaultPreset
@@ -145,7 +147,8 @@ export class Narrative {
         ensure(!c.speaker||group?.some(member=>member.revision===c.speaker),'stale')
         if(group){
           const {target,base}=s.attempts[id]!
-          s.attempts[id]!.speaker=(target?chat.speakerOf(s,s.revisions[target]!):c.speaker)??chat.nextMember(s,base,group,this.characterOf())
+          s.attempts[id]!.speaker=(target?chat.speakerOf(s,s.revisions[target]!):c.speaker)??
+            chat.nextMember(s,{...s.branches[c.guard.branch]!,head:base},this.cast(s.sessionConfigurations[session.configuration]!)!)
         }
         if(c.lorePlan)s.attempts[id]!.lorePlan=c.lorePlan
         if(c.manualMemoryPlan)s.attempts[id]!.manualMemoryPlan=c.manualMemoryPlan
@@ -198,6 +201,7 @@ export class Narrative {
       }
       case 'fork': this.writable(s,c.guard.branch);return this.branched(s,c.guard.branch,chat.fork(s,c.guard,c.target,id,'Branch').branch,id,at)
       case 'rollback': this.writable(s,c.guard.branch);return this.branched(s,c.guard.branch,chat.rollback(s,c.guard,c.target,id),id,at)
+      case 'say': this.writable(s,c.guard.branch);return chat.say(s,c.guard,id,c.text,at,reduceTurn)
       case 'hide': case 'unhide': this.writable(s,c.guard.branch);return chat.hide(s,c.guard,c.target,c.op==='hide')
       case 'remove': this.writable(s,c.guard.branch);return chat.remove(s,c.guard,c.target,id)
       case 'restore': this.writable(s,c.guard.branch);return chat.restoreRemoved(s,c.guard)
@@ -332,6 +336,24 @@ export class Narrative {
     ensure(characters.every(Boolean)&&new Set(characters).size===members.length,'invalid-character-binding')
     return members.map(({revision,muted})=>({revision,...(muted?{muted}:{})}))
   }
+  /** The group as the choice of the next speaker needs it. The card says how talkative a character is, until the player does. */
+  cast(configuration:SessionConfiguration|undefined):chat.Cast|undefined{
+    const cards=configuration?.group&&this.repo.readLibrary?.().characterRevisions,characterOf=this.characterOf()
+    if(!cards)return
+    const {order,talk}=configuration!.replies??{order:'list' as const}
+    return {order,characterOf,members:configuration!.group!.map(member=>{
+      const card=cards[member.revision],nickname=card?.source?.extra.nickname
+      const own=talk&&Object.hasOwn(talk,card?.character??'')?talk[card!.character]:undefined
+      const given=card?.fields.extensions.talkativeness,share=typeof given==='number'||typeof given==='string'&&given.trim()?Number(given):NaN
+      return {...member,names:[card?.fields.name,nickname].filter(name=>typeof name==='string'),
+        talk:own??(share>=0&&share<=1?Math.round(share*100):50)}
+    })}
+  }
+  /** Who still owes a reply to the last message of this branch. */
+  waiting(state:State,branch:string,configuration:SessionConfiguration|undefined){
+    const cast=this.cast(configuration)
+    return cast?chat.waitingMembers(state,state.branches[branch]!,cast):[]
+  }
   /** What a member of a group sees: its own card as the character, and a history that names who said what. */
   scene(state:State,configuration:SessionConfiguration|undefined,history:Line[],speaker?:string):
     {configuration:SessionConfiguration|undefined;history:SceneLine[];group?:{opener?:CharacterRevision;nudge:string}}{
@@ -349,8 +371,8 @@ export class Narrative {
   }
   /** The same for a prompt that is only previewed, as whoever speaks next. */
   nextScene(v:Pick<ReturnType<Narrative['view']>,'configuration'|'sent'|'guard'|'story'>,state=this.story(v.guard.branch)){
-    const group=v.configuration?.group
-    const scene=this.scene(state,v.configuration,v.sent,group&&chat.nextMember(state,v.guard.head,group,this.characterOf()))
+    const cast=this.cast(v.configuration)
+    const scene=this.scene(state,v.configuration,v.sent,cast&&chat.nextMember(state,state.branches[v.guard.branch]!,cast))
     return {...scene,character:this.characterForStory(v.story,state,scene.configuration)}
   }
   private spoken(state:State,attempt:Attempt,text:string){

@@ -788,6 +788,10 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     }
     try {
       if(approved) await send({type:'phase',phase:'connecting'})
+      if(sessionConfiguration?.group&&command.mode==='normal'){
+        const scene=app.attemptStory(attempt),{speaker}=scene.attempts[attempt]!
+        if(speaker)await send({type:'round',speaker,next:app.waiting(scene,command.guard.branch,sessionConfiguration).filter(member=>member!==speaker)})
+      }
       const inspection=prepared?.inspection
       if(!command.completeTrackers&&inspection&&'omp' in inspection&&inspection.omp)
         await send({type:'omp',contract:inspection.omp,prefix:app.attemptStory(attempt).attempts[attempt]!.prefix})
