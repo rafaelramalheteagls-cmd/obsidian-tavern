@@ -17,9 +17,9 @@ export function EngineDetails({context,tr}:{context:EngineContext|undefined;tr:T
 type Profile=Catalog['profiles'][number]
 
 export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,index,generationLabel,archived,locked,
-  useForNewChats,defaultName,clearDefault,preferred,selectedProfile,preferredBlocked,usePreferred,profile,changePersona,changeScenario,changeLook,openCharacter,newChat,restore,restoreBlocked}:{
+  useForNewChats,changePreset,defaultName,clearDefault,preferred,selectedProfile,preferredBlocked,usePreferred,profile,changePersona,changeScenario,changeLook,openCharacter,newChat,restore,restoreBlocked}:{
   tr:Translator;view:View;chronicle:string|undefined;branch:string|undefined;messageCount:number;choices:readonly string[];index:number
-  generationLabel:string;archived:boolean;locked:boolean;useForNewChats:()=>void;defaultName:string|undefined;clearDefault:()=>void
+  generationLabel:string;archived:boolean;locked:boolean;useForNewChats:()=>void;changePreset:(()=>void)|undefined;defaultName:string|undefined;clearDefault:()=>void
   preferred:Profile|undefined;selectedProfile:string;preferredBlocked:boolean;usePreferred:(id:string)=>void;profile:Profile|undefined
   changePersona:{blocked:boolean;open:()=>void}|undefined;changeScenario:{blocked:boolean;open:()=>void}|undefined;changeLook:(()=>void)|undefined;openCharacter:(()=>void)|undefined
   newChat:(()=>void)|undefined;restore:(()=>void)|undefined;restoreBlocked:boolean
@@ -41,6 +41,7 @@ export function SessionDetails({tr,view,chronicle,branch,messageCount,choices,in
       <div><dt>{tr('Active preset','Preset ativo')}</dt><dd><span>{view.presetStatus?
         view.presetStatus.name+' · '+(view.presetStatus.strategy==='native'?tr('Native','Nativa'):tr('Compatibility','Compatibilidade')):
         tr('Preset-free','Sem preset')}</span>
+        {changePreset&&<button className="outline usePreferred" onClick={changePreset}>{tr('Turn modules on and off','Ligar e desligar módulos')}</button>}
         {view.presetStatus?.available&&!archived&&<button className="outline usePreferred" disabled={locked} onClick={useForNewChats}>
           {tr('Use for new chats','Usar em novas conversas')}</button>}</dd></div>
       {defaultName!==undefined&&<div><dt>{tr('Default for new chats','Padrão para novas conversas')}</dt><dd>{defaultName}

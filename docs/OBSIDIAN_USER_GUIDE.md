@@ -2,6 +2,12 @@
 
 The Preset editor (earlier called Obsidian Engine) is in both modes. The Inspector and Model Profiles appear in **Advanced** mode. Fresh installs start in Simple: change it in **Settings → Interface mode**.
 
+## Turn modules on and off in a chat
+
+Press **Preset** above the chat. Each module has a switch, under the headings of the preset. A press counts from the next message of this chat; other chats keep what they have. **Use like this in new chats** makes it the start of new ones. **Undo** takes back the last change. A press on the name of a module shows its text, which can be edited there. The rest of this guide is about the full editor.
+
+Each pause between presses saves one new revision of the preset, listed in its Revision History. Its texts and order are those of the newest revision in the library, and its switches those of the chat.
+
 ## Start Tavern on Windows
 
 With the [installed app](OPERATIONS.md#windows-installer), open its shortcut. To run from a checkout, open PowerShell in the Tavern repository. For a fresh checkout, run:

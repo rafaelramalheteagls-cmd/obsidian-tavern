@@ -93,3 +93,42 @@ test('campaign defaults pin only new sessions and explicit changes preserve hist
   expect(repo.read().sessionConfigurations[repo.read().sessions[next]!.configuration]?.preset).toBeNull()
   expect(repo.read().sessionConfigurations[next]?.preset).toEqual(binding)
 })
+
+test('switches pressed in a chat change that chat alone, in one step, and keep what was edited in the library',()=>{
+  const repo=new MemoryRepository(),manager=new EngineManager(repo,Date.now,nodeRegexSandbox),app=new Narrative(repo,()=>42)
+  const input=manager.stage('owner',engineFixture),first=manager.confirm('owner',{ticket:input.ticket,name:'Harbor'})
+  const chat=app.execute('owner',{op:'create',key:'chat',title:'Chat'}),peer=app.execute('owner',{op:'create',key:'peer',title:'Peer'})
+  const binding={...first.base,order:'100001',strategy:'native'}
+  for(const target of [chat,peer])manager.bind({kind:'session',target,expected:target,binding})
+  const config=(id:string)=>repo.read().sessionConfigurations[repo.read().sessions[id]!.configuration]!
+  const state=(revision:string,module:string,order='100001')=>
+    repo.readPresets().presetRevisions[revision]!.orders.find(item=>item.id===order)!.entries.find(row=>row.module===module)!.enabled
+  const was=state(first.base.revision,balanced)
+  // The text was edited in the library, and that revision has other switches.
+  const edited=manager.save({base:first.base,draft:{...first.draft,
+    modules:first.draft.modules.map(module=>module.id===concise?{...module,template:'Edited in the library.'}:module),
+    orders:first.draft.orders.map(order=>({...order,entries:order.entries.map(row=>row.module===concise?{...row,enabled:true}:row)}))}})
+  const press=(changes:object)=>manager.adjust({session:chat,expected:config(chat).id,switches:[],texts:[],...changes})
+  const {revision}=press({switches:[{module:balanced,enabled:!was}]})
+  expect(config(chat).preset).toEqual({...binding,revision})
+  expect(config(peer).preset).toEqual(binding)
+  const saved=repo.readPresets().presetRevisions[revision]!
+  expect(saved.prior).toBe(edited.base.revision)
+  expect(state(revision,balanced)).toBe(!was)
+  expect(state(revision,balanced,'100000')).toBe(state(first.base.revision,balanced,'100000'))
+  expect(state(revision,concise)).toBe(state(first.base.revision,concise))
+  expect(saved.modules.find(module=>module.id===concise)?.template).toBe('Edited in the library.')
+  expect(saved.source).toEqual(repo.readPresets().presetRevisions[first.base.revision]!.source)
+  // Nothing to change, nothing saved.
+  const count=Object.keys(repo.readPresets().presetRevisions).length,before=config(chat).id
+  expect(press({switches:[{module:balanced,enabled:!was}]}).revision).toBe(revision)
+  expect(config(chat).id).toBe(before)
+  // What can not work is refused whole.
+  expect(()=>press({texts:[{module:concise,template:'Roll {{unheardof::1}}'}],switches:[{module:concise,enabled:true}]})).toThrow('unsupported-macro')
+  expect(()=>press({switches:[{module:'missing',enabled:true}]})).toThrow('invalid-module')
+  expect(()=>manager.adjust({session:chat,expected:chat,switches:[{module:balanced,enabled:was}],texts:[]})).toThrow('stale')
+  const attempt=app.execute('owner',{op:'begin',mode:'normal',key:'turn',guard:app.view(chat).guard,text:'Look at the pier.'})
+  expect(()=>press({switches:[{module:balanced,enabled:was}]})).toThrow('session-busy')
+  app.cancel?.('owner',attempt)
+  expect(Object.keys(repo.readPresets().presetRevisions)).toHaveLength(count)
+})

@@ -74,6 +74,10 @@ export const engineArchive=z.strictObject({base:engineRevision,archived:z.boolea
 export const engineRestore=z.strictObject({base:engineRevision,source:key})
 export const engineBinding=engineRevision.extend({order:key,strategy})
 export const engineBind=z.strictObject({kind:z.enum(['campaign','session']),target:key,expected:key,binding:engineBinding.nullable()})
+/** Switches and texts changed from the chat. They take effect in that chat alone, in one step. */
+export const engineAdjust=z.strictObject({session:key,expected:key,
+  switches:z.array(z.strictObject({module:key,enabled:z.boolean()})).max(512),
+  texts:z.array(z.strictObject({module:key,template:z.string().max(32768)})).max(32)})
 export const enginePlan=z.strictObject({base:engineRevision,draft:engineDraft.optional(),order:key,strategy,mode:z.enum(engineModes),group:z.boolean()})
 
 export type EngineModule=z.infer<typeof engineModule>
@@ -82,7 +86,9 @@ export type EngineRevision=z.infer<typeof engineRevision>
 export type EngineBinding=z.infer<typeof engineBinding>
 export type EngineLibraryItem={id:string;name:string;revision:string;number:number;archived:boolean;format?:string}
 export type EngineEditor={base:EngineRevision;draft:EngineDraft;number:number;head:string;archived:boolean;source?:string;
-  verified:Record<string,EngineModule['category']>;history:{id:string;number:number;name:string}[]}
+  verified:Record<string,EngineModule['category']>;history:{id:string;number:number;name:string}[]
+  /** Modules with macros the app cannot fill in. Turned on, they would block every reply. */
+  unsupported?:Record<string,string[]>}
 export type EngineTarget={id:string;name:string;expected:string;campaign?:string;archived:boolean;binding:EngineBinding|null;presetName?:string;revisionNumber?:number}
 export type EngineBindings={campaigns:EngineTarget[];sessions:EngineTarget[]}
 export type EngineImport={ticket:string;format:string;hash:string;modules:number;separators:number;categories:{name:string;count:number}[];

@@ -134,8 +134,11 @@ const scope=(page:Page)=>dialog(page).getByRole('combobox',{name:'Order scope'})
 const spin=(page:Page,id:string)=>dialog(page).getByRole('checkbox',{name:'Enable module · '+id,exact:true,includeHidden:true})
 const composer=(page:Page)=>page.getByRole('textbox',{name:'Write a message…'})
 const closePreset=(page:Page)=>button(page,'Close presets').click()
+// The full panel opens from the list of switches of the chat.
+const more=(page:Page)=>page.locator('.chatPreset').getByRole('button',{name:/^(Revisions and preview|Revisões e prévia)$/})
 async function open(page:Page){
   await trigger(page).click()
+  await more(page).click()
   await expect(dialog(page)).toBeVisible()
   await expect(dialog(page).getByRole('combobox',{name:/^(Saved preset|Preset salvo)$/})).toBeEnabled()
 }
@@ -207,6 +210,7 @@ test('groups exact scope entries and separates an immutable save from an explici
   const peerConfig=f.story.view(f.peer).configuration
   await trigger(page).focus()
   await page.keyboard.press('Enter')
+  await more(page).click()
   await expect(scope(page)).toHaveValue('fixture')
   await expect(current(page)).toContainText('Revision 1 · fixture · Native Mode')
   await expect(dialog(page).getByRole('combobox',{name:'Saved preset'})).toBeFocused()
@@ -360,7 +364,12 @@ test('rejects late activation and inspects the freshly bound compilation before 
   await composer(page).fill('What marks the next quay?')
   await button(page,'Send').click()
   await expect.poll(()=>f.calls.length).toBe(2)
-  await expect(trigger(page)).toBeDisabled()
+  // The preset can be looked at while a reply comes in, not changed.
+  await trigger(page).click()
+  await expect(page.locator('.chatPreset')).toContainText('Wait for the reply to finish')
+  await expect(page.locator('.chatPreset').getByRole('combobox',{name:'Preset'})).toBeDisabled()
+  await expect(more(page)).toBeDisabled()
+  await trigger(page).click()
   expect(f.calls[0]!.messages.some(message=>message.content.includes(markerText))).toBe(false)
   expect(f.calls[1]!.messages.some(message=>message.content.includes(markerText))).toBe(true)
   hold.resolve()
@@ -575,6 +584,7 @@ test('shows unbound, unavailable, archived and historical states and guards pend
   await page.setViewportSize({width:390,height:844})
   await trigger(page).focus()
   await page.keyboard.press('Enter')
+  await more(page).click()
   await expect(dialog(page).getByRole('combobox',{name:'Preset salvo'})).toBeFocused()
   await expect(dialog(page).getByText('Revisão histórica · Somente leitura.',{exact:false})).toBeVisible()
   await shot(page,'08-historical-mobile-pt','Módulos')

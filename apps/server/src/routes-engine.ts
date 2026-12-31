@@ -35,6 +35,7 @@ export function engineRoutes<S extends Owner>(engine:EngineManager,routes=new Ro
     .get('/engine/bindings',()=>engine.bindings())
     .post('/engine/create',req=>engine.create(req.body))
     .post('/engine/save',{bodyLimit:engineBodyLimit},req=>engine.save(req.body))
+    .post('/engine/adjust',{bodyLimit:engineBodyLimit},req=>engine.adjust(req.body))
     .post('/engine/duplicate',req=>engine.duplicate(req.body))
     .post('/engine/archive',req=>engine.archive(req.body))
     .post('/engine/restore',req=>engine.restore(req.body))

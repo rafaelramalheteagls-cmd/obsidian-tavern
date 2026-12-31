@@ -1,14 +1,14 @@
 import {randomUUID,utf8} from './web.ts'
-import {engineArchive,engineBind,engineConfirm,engineCreate,enginePlan,engineRestore,engineRevision,engineSave,
+import {engineAdjust,engineArchive,engineBind,engineConfirm,engineCreate,enginePlan,engineRestore,engineRevision,engineSave,
   type EngineBindings,type EngineDraft,type EngineEditor,type EngineImport,type EnginePreview} from '@tavern/contracts'
-import {bindingMatches,ensure,overviewState,type Json,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
+import {bindingMatches,ensure,overviewState,storyState,type Json,type ModuleRevision,type Preset,type PresetRevision,type Repository} from '@tavern/core'
 import {inactiveImport,obsidianSourceCategories} from '@tavern/compatibility'
 import {sillyTavernPresetImport,type SillyTavernPresetReceipt} from '@tavern/contracts'
 import {regexSave,regexSimulation,type RegexSimulationResult} from '@tavern/contracts'
 import {runDisplay} from './regex-service.ts'
 import type {RegexSandbox} from './platform.ts'
 import {inspectRules,patchRules,savedProjection,scriptsOf} from './regex-studio.ts'
-import {resolvePresetPlan} from '@tavern/prompt-engine'
+import {resolvePresetPlan,unsupportedTemplates} from '@tavern/prompt-engine'
 import {importDigest,PresetLibrary} from './presets.ts'
 
 export const presetFileLimit=1024*1024
@@ -20,7 +20,7 @@ const shapeCodes=['preset-limit','duplicate-module','invalid-module','invalid-ma
   'invalid-placement','duplicate-dependency','invalid-dependency','dependency-cycle','duplicate-order','invalid-order',
   'invalid-dependency-order','duplicate-rule','invalid-conflict','invalid-output-contract','invalid-optional-module']
 export const engineErrors=[...shapeCodes,'invalid-regex-patch','unknown-preset','archived-preset','preset-stage-expired','preset-stage-full',
-  'preset-source-shape','preset-file-size','regex-count','invalid-preset-binding','module-removal','scope-change','invalid-schema-reference']
+  'preset-source-shape','preset-file-size','regex-count','invalid-preset-binding','module-removal','scope-change','invalid-schema-reference','unsupported-macro']
 
 function snapshot(revision:PresetRevision,name:string):EngineDraft{
   return {name,modules:revision.modules.map(({revision:_revision,source:_source,...module})=>({
@@ -108,7 +108,10 @@ export class EngineManager {
   }
   read(input:unknown):EngineEditor{
     const {head,item,state}=this.find(input)
-    return {base:{preset:head.id,revision:item.id},draft:snapshot(item,item.name??head.name),number:item.number,
+    // Also those that are off: they are the ones somebody could turn on.
+    const unsupported=unsupportedTemplates({...item,orders:item.orders.map(order=>({...order,
+      entries:order.entries.map(row=>({...row,enabled:true}))}))}).modules
+    return {...(unsupported.length?{unsupported:Object.fromEntries(unsupported.map(({module,macros})=>[module.id,[...macros]]))}:{}),base:{preset:head.id,revision:item.id},draft:snapshot(item,item.name??head.name),number:item.number,
       head:head.revision,archived:!!head.archived,...(item.provenance?{source:item.provenance.dialect}:{}),
       verified:item.provenance?obsidianSourceCategories(item.modules):{},
       history:Object.values(state.presetRevisions).filter(revision=>revision.preset===head.id)
@@ -131,6 +134,46 @@ export class EngineManager {
     const {base,draft}=engineSave.parse(input)
     const {head,item}=this.current(base)
     return this.publish(draft.name,applyDraft(item,draft),head,item)
+  }
+  /**
+   * Turns modules on and off, or changes their text, for one chat. The saved result is the newest revision of the
+   * preset: texts and order come from the one in the library, so an edit made there is kept, and the switches from
+   * the chat. Other chats keep the revision they have.
+   */
+  adjust(input:unknown){
+    const {session:id,expected,switches,texts}=engineAdjust.parse(input)
+    const story=storyState(this.repo,id),session=story.sessions[id]
+    ensure(session&&session.configuration===expected,'stale')
+    this.library.changeable(story,session)
+    const binding=story.sessionConfigurations[expected]?.preset
+    ensure(binding,'invalid-preset-binding')
+    const {head,item:used}=this.find({preset:binding.preset,revision:binding.revision})
+    ensure(!head.deleted&&!head.archived,'archived-preset')
+    const latest=this.state().presetRevisions[head.revision]!
+    const chosen=new Map(used.orders.find(order=>order.id===binding.order)?.entries.map(row=>[row.module,row.enabled]))
+    ensure(chosen.size&&latest.orders.some(order=>order.id===binding.order),'invalid-preset-binding')
+    const known=new Set(latest.modules.filter(module=>module.kind!=='separator').map(module=>module.id))
+    const written=new Map(texts.map(row=>[row.module,row.template]))
+    ensure([...switches,...texts].every(row=>known.has(row.module))&&
+      latest.modules.every(module=>!written.has(module.id)||module.kind==='template'),'invalid-module')
+    for(const row of switches)chosen.set(row.module,row.enabled)
+    const next:PresetRevision={...latest,
+      modules:latest.modules.map(module=>{
+        const template=written.get(module.id)
+        if(template===undefined)return module
+        const {budgetOptional,...rest}=module
+        // A text with macros can not be left out to save room.
+        return {...rest,template,...(budgetOptional&&!template.includes('{{')?{budgetOptional}:{})}
+      }),
+      orders:latest.orders.map(order=>order.id!==binding.order?order:{...order,
+        entries:order.entries.map(row=>({...row,enabled:chosen.get(row.module)??row.enabled}))})}
+    const touched=new Set([...switches.filter(row=>row.enabled),...texts].map(row=>row.module))
+    ensure(!unsupportedTemplates(next).modules.some(({module})=>touched.has(module.id)&&chosen.get(module.id)),'unsupported-macro')
+    const same=next.orders.every((order,index)=>order.entries.every((row,at)=>row.enabled===latest.orders[index]!.entries[at]!.enabled))&&
+      next.modules.every((module,index)=>module.template===latest.modules[index]!.template)
+    const revision=same?latest.id:this.publish(head.name,next,head,latest).base.revision
+    this.library.bindSession(id,expected,{...binding,revision})
+    return {revision}
   }
   duplicate(input:unknown){
     const {head,item}=this.find(input)

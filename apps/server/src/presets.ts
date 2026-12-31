@@ -1,7 +1,7 @@
 import {randomUUID} from './web.ts'
 import {decodeObsidianPreset,decodeSillyTavernPreset,inactiveImport,withGlobalRules,withInactive} from '@tavern/compatibility'
 import {unsupportedTemplates} from '@tavern/prompt-engine'
-import {sha256Hex,bindingMatches,ensure,type Json,nextConfiguration,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository,withHistoryTrim} from '@tavern/core'
+import {sha256Hex,bindingMatches,ensure,type Json,nextConfiguration,selectPresetBinding,type PresetBinding,type PresetRevision,type Repository,type State,withHistoryTrim} from '@tavern/core'
 
 /** The global rules are part of what was imported, so changing them makes a different import. */
 export function importDigest(bytes:Uint8Array,rules:readonly Json[]){
@@ -43,14 +43,18 @@ export class PresetLibrary {
       return preset
     })
   }
+  /** A chat takes another preset only while it can still be written to and no reply is on its way. */
+  changeable(state:State,session:State['sessions'][string]){
+    ensure(!state.campaigns[session.campaign]!.archived,'campaign-archived')
+    ensure(!Object.values(state.attempts).some(attempt=>attempt.status==='running'&&
+      state.branches[attempt.branch]?.story===session.id),'session-busy')
+  }
   bindSession(sessionId:string,expectedConfiguration:string,selection:PresetBinding|null|undefined,global:PresetBinding|null=null){
     return this.repository.write(state=>{
       const session=state.sessions[sessionId]
       ensure(session&&session.configuration===expectedConfiguration,'stale')
+      this.changeable(state,session)
       const campaign=state.campaigns[session.campaign]!
-      ensure(!campaign.archived,'campaign-archived')
-      ensure(!Object.values(state.attempts).some(attempt=>attempt.status==='running'&&
-        state.branches[attempt.branch]?.story===session.id),'session-busy')
       const current=state.sessionConfigurations[session.configuration]!
       const preset=selectPresetBinding(selection,campaign.defaultPreset??null,global)
       if(preset)ensure(bindingMatches(preset,this.repository.readPresets?.().presetRevisions[preset.revision]),'invalid-preset-binding')

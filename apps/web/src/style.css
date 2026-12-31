@@ -753,7 +753,6 @@ dialog.quickPresetsDialog{width:min(760px,calc(100vw - 24px))}
 .quickPresetModulePanel .engineCategoryList{max-height:26dvh;overflow-y:auto}
 .quickPresets .engineActivation{padding:12px}
 @media(max-width:650px){
-  .quickPresetsTrigger span{display:none}
   .quickPresetsTrigger{min-width:44px}
   .quickPresetsDialog .modalBody{padding:16px}
   .quickPresets .engineInline{display:grid;grid-template-columns:minmax(0,1fr)}
@@ -854,7 +853,7 @@ dialog.writingModal{width:min(790px,96vw);max-height:94dvh;overscroll-behavior:c
   .tavernToolStrip .modePill,.toolButton{min-height:40px;padding:5px 8px;font-size:12px}
   /* Tools show only their icon; the label stays as the accessible name. */
   .tavernToolStrip .toolButton:not(.quickProfileTrigger){min-width:40px;position:relative}
-  .tavernToolStrip .toolButton:not(.quickProfileTrigger)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tavernToolStrip .toolButton:not(.quickProfileTrigger,.quickPresetsTrigger)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .composer textarea{font-size:15px}
   .scene h2{font-size:24px}
 }
