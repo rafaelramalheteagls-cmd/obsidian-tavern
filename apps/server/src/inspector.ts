@@ -99,7 +99,8 @@ export function compareCompilation(app:Narrative,owner:string,input:ComparisonRe
         const requested=choice.preset?.order??active?.order
         if(choice.preset?.order)ensure(revision.orders.some(order=>order.id===choice.preset!.order),'invalid-preset-binding')
         const order=revision.orders.find(value=>value.id===requested)??revision.orders[0]!
-        config.preset={preset:revision.preset,revision:revision.id,order:order.id,strategy:choice.strategy??active?.strategy??'native'}
+        config.preset={preset:revision.preset,revision:revision.id,order:order.id,strategy:choice.strategy??active?.strategy??'native',
+          ...(!choice.preset&&active?.changes?{changes:active.changes}:{})}
       }
       if(choice.model)config.model={...config.model,profile:choice.model}
       const adjusted={...settings,resolve:(context:ReturnType<Narrative['context']>)=>{

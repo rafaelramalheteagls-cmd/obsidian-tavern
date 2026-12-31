@@ -71,6 +71,7 @@ const StructuredResponse=lazy(()=>import('./OmpResponse.tsx'))
 const InspectorPro=lazy(()=>import('./InspectorPro.tsx'))
 const QuickGeneration=lazy(()=>import('./QuickGeneration.tsx'))
 const QuickPresets=lazy(()=>import('./QuickPresets.tsx'))
+const ChatPreset=lazy(()=>import('./ChatPreset.tsx'))
 const ModelProfiles=lazy(()=>import('./ModelProfiles.tsx'))
 const Connections=lazy(()=>import('./Connections.tsx').then(module=>({default:module.Connections})))
 const EngineWorkspace=lazy(()=>import('./EngineWorkspace.tsx').then(module=>({default:module.EngineWorkspace})))
@@ -114,6 +115,7 @@ function App(){
   const libraryDirty=useRef(false)
   const dirtyChanged=useCallback((value:boolean)=>{libraryDirty.current=value},[])
   const [detailsDrawer,setDetailsDrawer]=useState(false)
+  const [presetPanel,setPresetPanel]=useState<'side'|'sheet'>()
   const navClose=useRef<HTMLButtonElement>(null)
   const detailsClose=useRef<HTMLButtonElement>(null)
   const drawerTrigger=useRef<HTMLButtonElement|null>(null)
@@ -1389,7 +1391,7 @@ function App(){
     setPresetWork(value)
   }
   function beginPresetWork(recover?:true){
-    if(dialog!=='presets'||route!=='chat'||locked||review||controller.current||sync.current!=='ready'||
+    if(dialog!=='presets'&&!presetPanel||route!=='chat'||locked||review||controller.current||sync.current!=='ready'||
       presetWorkNow.current!==(recover?'unverified':'idle'))return false
     setPresetGate('writing')
     return true
@@ -1429,6 +1431,23 @@ function App(){
   function openPresets(){
     connectionRevision.current++
     setDialog('presets')
+  }
+  /** The switches of the preset: beside the chat, or over it on a narrow screen. */
+  function togglePresetPanel(){
+    if(presetPanel){closePresetPanel();return}
+    // The last press of the panel just closed is still being saved.
+    if(presetWorkNow.current==='writing')return
+    connectionRevision.current++
+    setMenu(false);setDetailsDrawer(false)
+    setPresetPanel(matchMedia('(max-width: 900px)').matches?'sheet':'side')
+  }
+  function closePresetPanel(){
+    setPresetPanel(undefined)
+    requestAnimationFrame(()=>presetsTrigger.current?.focus({preventScroll:true}))
+  }
+  function openParameters(){
+    connectionRevision.current++
+    setParameterEdit({base:profile});setDialog('generation')
   }
   const searchTitle=tr('Search library','Buscar na biblioteca')
   const searchBlocked=profileSwitchBlocked||connectionSync!=='ready'||viewStatus==='loading'||!!view?.candidate
@@ -1474,8 +1493,9 @@ function App(){
   }
   function openNew(){setDialog('new')}
   const colors=applied(prefs)
+  const presetBeside=presetPanel==='side'&&route==='chat'&&!!view?.session
   return <div className="shell" style={paletteStyle(colors)} data-toned={!classicSurfaces(colors)} data-mode={mode} data-menu={menu} data-details={detailsDrawer}
-    data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen}
+    data-focus={prefs.focus} data-left={prefs.leftOpen} data-right={prefs.rightOpen&&!presetBeside} data-preset={presetBeside}
     data-left-width={prefs.left} data-right-width={prefs.right} data-narrative={prefs.narrative}
     data-font={prefs.narrativeFont} data-font-size={prefs.narrativeSize} data-line-height={prefs.narrativeSpacing}
     data-messages={prefs.messageStyle} data-avatars={prefs.showAvatars} data-covers={prefs.showCampaignCovers}>
@@ -1574,14 +1594,11 @@ function App(){
         </button>
         {advanced&&<><button type="button" ref={parametersTrigger} className="toolButton quickGenerationTrigger"
           disabled={profileSwitchBlocked||connectionSync!=='ready'} aria-haspopup="dialog" aria-expanded={dialog==='generation'}
-          aria-label={generationTitle} title={generationTitle} onClick={()=>{
-            connectionRevision.current++
-            setParameterEdit({base:profile});setDialog('generation')
-          }}><Icon name="sliders"/><span>{generationTitle}</span></button>
-        <button type="button" ref={presetsTrigger} className="toolButton quickPresetsTrigger"
-          disabled={locked||!!review||connectionSync!=='ready'||presetWork==='writing'} aria-haspopup="dialog" aria-expanded={dialog==='presets'}
-          aria-label={tr('Quick presets and modules','Presets e módulos rápidos')} title={tr('Quick presets and modules','Presets e módulos rápidos')}
-          onClick={openPresets}><Icon name="layers"/><span>{tr('Presets and modules','Presets e módulos')}</span></button></>}
+          aria-label={generationTitle} title={generationTitle} onClick={openParameters}><Icon name="sliders"/><span>{generationTitle}</span></button></>}
+        {view.session&&<button type="button" ref={presetsTrigger} className="toolButton quickPresetsTrigger"
+          disabled={connectionSync!=='ready'||!!review} aria-expanded={!!presetPanel}
+          aria-label={tr('Preset of this chat','Preset desta conversa')} title={tr('Preset of this chat','Preset desta conversa')}
+          onClick={togglePresetPanel}><Icon name="layers"/><span>{tr('Preset','Preset')}</span></button>}
         <button type="button" className="toolButton" disabled={reviewing} onClick={e=>{drawerTrigger.current=e.currentTarget;setDetailsDrawer(false);setMenu(true)}}>
           <Icon name="chat"/><span>{t.chats}</span>
         </button>
@@ -1820,6 +1837,7 @@ function App(){
       {route!=='engine'&&<SessionDetails tr={tr} view={view} chronicle={current?.title} branch={current?(branchName(current)||t.main):undefined}
           messageCount={messages.length} choices={choices} index={index} generationLabel={profile?connectionLabel:offlineName}
           archived={archived} locked={locked} useForNewChats={()=>void saveRoleplayDefault(view.guard.branch)}
+          changePreset={route==='chat'&&view.session?()=>{setDetailsDrawer(false);if(!presetPanel)togglePresetPanel()}:undefined}
           defaultName={roleplayDefault?.name} clearDefault={()=>void saveRoleplayDefault(null)}
           preferred={preferred} selectedProfile={catalog.selected} preferredBlocked={profileSwitchBlocked||connectionSync!=='ready'}
           usePreferred={id=>void selectConnection(id)} profile={profile}
@@ -1898,6 +1916,15 @@ function App(){
           authorize={()=>{if(review)void send('normal',reviewTurn.current?'':text,review,undefined,undefined,undefined,reviewTurn.current)}} busy={reviewing} locked={locked} problem={inspectorProblem} initialAttempt={initialAttempt}/>
       </Suspense>
     </Modal>}
+    {presetPanel&&route==='chat'&&view?.session&&<Suspense fallback={null}>
+      <ChatPreset key={presetPanel+view.session.id} view={view} t={tr} sheet={presetPanel==='sheet'} advanced={advanced}
+        blocked={locked||!!review||!!view.candidate||connectionSync!=='ready'||presetWork==='unverified'||viewStatus!=='ready'}
+        begin={beginPresetWork} end={unverified=>setPresetGate(unverified?'unverified':'idle')} acceptView={acceptConfigurationView}
+        isDefault={binding=>!!roleplayDefault&&sameBinding(roleplayDefault.binding,binding)}
+        useForNewChats={()=>void saveRoleplayDefault(view.guard.branch)} parameters={openParameters}
+        more={()=>{setPresetPanel(undefined);openPresets()}}
+        studio={selection=>{if(navigate('engine')){setPresetPanel(undefined);setStudioPreset(selection)}}} close={closePresetPanel}/>
+    </Suspense>}
     {dialog==='presets'&&route==='chat'&&view&&<Modal title={tr('Quick presets and modules','Presets e módulos rápidos')}
       busy={presetWork==='writing'} close={closePresets} className="quickPresetsDialog">
       <Suspense fallback={<p role="status">{tr('Loading presets…','Carregando presets…')}</p>}>

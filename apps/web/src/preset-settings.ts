@@ -6,7 +6,20 @@ export const presetLibrary=()=>api<EngineLibraryItem[]>('engine')
 export const presetEditor=(base:EngineRevision)=>api<EngineEditor>('engine/editor?'+new URLSearchParams(base))
 
 export function sameBinding(a:EngineBinding|null|undefined,b:EngineBinding|null|undefined){
-  return a?.preset===b?.preset&&a?.revision===b?.revision&&a?.order===b?.order&&a?.strategy===b?.strategy
+  return a?.preset===b?.preset&&a?.revision===b?.revision&&a?.order===b?.order&&a?.strategy===b?.strategy&&
+    JSON.stringify(a?.changes)===JSON.stringify(b?.changes)
+}
+/** The preset as one chat uses it: the saved revision with the switches and texts changed in the chat. */
+export function chatEditor(editor:EngineEditor,binding:EngineBinding):EngineEditor{
+  const {switches={},texts={}}=binding.changes??{}
+  const own=<T>(values:Record<string,T>,id:string)=>Object.hasOwn(values,id)?values[id]:undefined
+  const {unsupported,...rest}=editor
+  // What is known about the macros is about the saved text.
+  const macros=Object.entries(unsupported??{}).filter(([id])=>own(texts,id)===undefined)
+  return {...rest,...(macros.length?{unsupported:Object.fromEntries(macros)}:{}),draft:{...editor.draft,
+    modules:editor.draft.modules.map(module=>{const template=own(texts,module.id);return template===undefined?module:{...module,template}}),
+    orders:editor.draft.orders.map(scope=>scope.id!==binding.order?scope:{...scope,
+      entries:scope.entries.map(row=>({...row,enabled:own(switches,row.module)??row.enabled}))})}}
 }
 
 export async function readSessionBinding(branch:string,session:string|undefined){

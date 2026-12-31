@@ -32,7 +32,10 @@ export type ConflictRule=
   | {readonly id:string;readonly kind:'requires-active';readonly required:string;readonly suppress:readonly string[]}
 export type NarrativePreferenceProfile={readonly activeModules:readonly string[];readonly reviewGroups:readonly string[]}
 export type ModelProfileReference={readonly id:string;readonly fingerprint:string;readonly revision?:string}
-export type PresetBinding={readonly preset:string;readonly revision:string;readonly order:string;readonly strategy:PresetStrategy}
+export type PresetBinding={readonly preset:string;readonly revision:string;readonly order:string;readonly strategy:PresetStrategy
+  /** What this chat has different from the revision. Kept here so that a press of a switch never copies the preset. */
+  readonly changes?:PresetChanges}
+export type PresetChanges={readonly switches?:Readonly<Record<string,boolean>>;readonly texts?:Readonly<Record<string,string>>}
 export type CompilationProvenance={
   readonly binding:PresetBinding;readonly policy:string;readonly trigger:PresetTrigger
   readonly effectiveSettings:JsonRecord;readonly model?:ModelProfileReference;readonly planDigest:string
@@ -71,8 +74,35 @@ export function presetTrigger(mode:Mode,group=false):PresetTrigger {
   return group?'group_chat':mode==='alternative'?'swipe':mode
 }
 
+export const presetTextLimit=32768
+const changedTextsLimit=256*1024
+function validChanges(changes:PresetChanges,revision:PresetRevision){
+  if(typeof changes!=='object'||!changes||Array.isArray(changes))return false
+  const {switches={},texts={},...rest}=changes
+  if([switches,texts].some(value=>typeof value!=='object'||!value||Array.isArray(value)))return false
+  const kinds=new Map(revision.modules.map(module=>[module.id,module.kind])),written=Object.values(texts)
+  return !Object.keys(rest).length&&Object.entries(switches).every(([id,value])=>kinds.has(id)&&typeof value==='boolean')&&
+    Object.entries(texts).every(([id,value])=>kinds.get(id)==='template'&&typeof value==='string'&&value.length<=presetTextLimit)&&
+    written.reduce((sum,value)=>sum+value.length,0)<=changedTextsLimit
+}
+/** The revision as one chat uses it. Without changes it is the stored revision itself. */
+export function withPresetChanges(revision:PresetRevision,{order,changes}:Pick<PresetBinding,'order'|'changes'>):PresetRevision{
+  if(!changes)return revision
+  const switches=new Map(Object.entries(changes.switches??{})),texts=new Map(Object.entries(changes.texts??{}))
+  return {...revision,
+    modules:!texts.size?revision.modules:revision.modules.map(module=>{
+      const template=texts.get(module.id)
+      if(template===undefined)return module
+      const {budgetOptional,...rest}=module
+      // A text with macros can not be left out to save room.
+      return {...rest,template,...(budgetOptional&&!template.includes('{{')?{budgetOptional}:{})}
+    }),
+    orders:!switches.size?revision.orders:revision.orders.map(scope=>scope.id!==order?scope:{...scope,
+      entries:scope.entries.map(row=>({...row,enabled:switches.get(row.module)??row.enabled}))})}
+}
+
 export function bindingMatches(binding:PresetBinding,revision:PresetRevision|undefined){
-  return revision?.id===binding.revision&&revision.preset===binding.preset&&
+  return (!binding.changes||!!revision&&validChanges(binding.changes,revision))&&revision?.id===binding.revision&&revision.preset===binding.preset&&
     revision.orders.some(order=>order.id===binding.order)&&['compatibility','native'].includes(binding.strategy)
 }
 

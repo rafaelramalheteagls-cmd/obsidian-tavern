@@ -1,0 +1,53 @@
+.chatPreset{display:flex;flex-direction:column;padding:0;color:inherit;background:#191a20}
+aside.chatPreset{position:fixed;z-index:6;inset:0 0 0 auto;width:380px;border:0;border-left:1px solid var(--edge)}
+dialog.chatPreset{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0}
+dialog.chatPreset:not([open]){display:none}
+.shell[data-preset="true"]{padding-right:380px}
+.shell .chatPreset .presetHead{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 10px 0 16px;border-bottom:1px solid var(--edge)}
+.presetHead h2{flex:1;font-size:16px;font-weight:600}
+.presetHead h2:focus{outline:none}
+.presetHead>svg{color:var(--gold)}
+.presetHead .icon{width:44px;height:44px}
+.presetBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.presetBody>*{flex-shrink:0}
+.presetBody p{color:var(--muted);line-height:1.5}
+.presetPick select{width:100%;min-height:44px}
+.presetFind{display:flex;gap:8px}
+.presetFind input{flex:1;min-width:0;min-height:44px;padding:8px 12px;background:#23242a;border:1px solid var(--edge);border-radius:9px}
+.presetFind button{min-height:44px;padding-inline:12px}
+.presetFind button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+.presetBody section{border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.presetSection{width:100%;min-height:48px;padding:8px 12px;justify-content:flex-start;border-radius:0;font-weight:600}
+.presetSection:disabled{opacity:1}
+.presetSection span{flex:1;text-align:left;overflow-wrap:anywhere}
+.presetSection small{color:var(--muted);font-weight:400;white-space:nowrap}
+.presetSection svg{width:16px;height:16px;color:var(--muted);transition:transform .15s}
+.presetSection[aria-expanded="true"] svg{transform:rotate(90deg)}
+.presetRows{margin:0;padding:0;list-style:none}
+.presetRows>li{border-top:1px solid #ffffff0e;padding:0 12px}
+.presetRow{display:flex;align-items:center;gap:10px;min-height:48px}
+.presetRowName{flex:1;min-width:0;min-height:48px;padding:6px 0;justify-content:flex-start;align-content:center;text-align:left;overflow-wrap:anywhere;font-weight:400;border-radius:6px}
+span.presetRowName{display:flex;align-items:center;color:var(--muted)}
+.presetWhy{display:block;padding-bottom:10px;color:var(--gold);line-height:1.4}
+.presetSwitch{position:relative;display:grid;place-items:center;width:52px;height:48px;flex:none;cursor:pointer}
+.presetSwitch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.presetSwitch i{width:42px;height:24px;border-radius:12px;background:#3a3b45;transition:background .15s;pointer-events:none}
+.presetSwitch i:after{content:"";display:block;width:18px;height:18px;margin:3px;border-radius:50%;background:#d6d3da;transition:transform .15s}
+.presetSwitch input:checked+i{background:var(--gold)}
+.presetSwitch input:checked+i:after{transform:translateX(18px);background:#2a1d14}
+.presetSwitch input:focus-visible+i{outline:2px solid var(--gold);outline-offset:3px}
+.presetSwitch input:disabled{cursor:default}
+.presetSwitch input:disabled+i{opacity:.45}
+.presetText{display:grid;gap:8px;padding-bottom:12px}
+.presetText textarea{width:100%;min-height:160px;padding:10px;background:#131419;border:1px solid var(--edge);border-radius:8px;font-size:14px;line-height:1.5}
+.presetTextActions{display:flex;gap:8px}
+.presetTextActions button,.presetLinks button{min-height:44px;padding-inline:14px}
+.presetFixed summary{min-height:44px;display:flex;align-items:center;gap:8px;color:var(--muted);cursor:pointer}
+.presetLinks{display:grid;gap:8px;margin-top:6px}
+.presetFoot{display:none;align-items:center;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--edge)}
+.presetFoot[data-shown="true"]{display:flex}
+.presetFoot p{flex:1;min-width:0;overflow-wrap:anywhere}
+.presetFoot small{display:block;margin-top:2px;color:var(--muted)}
+.presetFoot button{min-height:44px;padding-inline:12px}
+@media(prefers-reduced-motion:reduce){.presetSwitch i,.presetSwitch i:after,.presetSection svg{transition:none}}
+.presetFind{position:sticky;top:-14px;z-index:1;margin:0 -16px;padding:8px 16px;background:#191a20}
