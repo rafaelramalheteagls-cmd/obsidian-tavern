@@ -52,6 +52,8 @@ export type Revision = Readonly<{
   role: 'system' | 'user' | 'assistant'; actor: string; text: string
   kind: Mode | 'root' | 'edit' | 'send' | 'repair-nexus'; at: number; attempt: string | null
   automaticRepair?:true
+  /** The character revision that says this, for a message of a group that no request wrote: a greeting. */
+  speaker?:string
 }>
 /** A message as requests see it: one the owner left out keeps its place, so that positions hold, without its text. */
 export type Line=PathMessage&{omitted?:true}

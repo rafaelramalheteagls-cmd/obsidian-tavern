@@ -18,6 +18,7 @@ import {prepareGeneration} from './src/prepare-generation.ts'
 import {generate} from './src/generation.ts'
 import {chatView} from './src/chat-view.ts'
 import {exportChat} from './src/chat-export.ts'
+import {startAgain} from './src/chat-list.ts'
 import {searchMessages} from './src/message-search.ts'
 import {ShadowMemory} from './src/memory-shadow.ts'
 import {literalPreset} from '../../test/fixtures/compilation.ts'
@@ -44,6 +45,7 @@ function setup(repo:Repository&CharacterRepository=new MemoryRepository()){
       yield {version:1,id:request.id,seq:2,type:'choiceEnd',choice:0,reason:'stop'}
       yield {version:1,id:request.id,seq:3,type:'completed'}
     }}
+  const answer=(text:string)=>{reply=text}
   const prepare=(mode:Mode='normal',text='',speaker?:string)=>prepareGeneration(app,owner,{key:randomUUID(),mode,guard:app.view(branch).guard,text,
     configuration:configuration().id,...(speaker?{speaker}:{})},gatewaySettings(gateway))
   /** One reply, as the host runs it. Returns the messages the AI received. */
@@ -61,7 +63,7 @@ function setup(repo:Repository&CharacterRepository=new MemoryRepository()){
     presets.save('Synthetic preset',preset)
     presets.bindSession(branch,configuration().id,{preset:preset.preset,revision:preset.id,strategy:'native',order:preset.orders[0]!.id})
   }
-  return {repo,app,library,service,branch,mira,rowan,ash,configuration,save,prepare,say,view,lines,bind}
+  return {repo,app,gateway,answer,library,service,branch,mira,rowan,ash,configuration,save,prepare,say,view,lines,bind}
 }
 
 for(const preset of [false,true])test('each member answers in order as itself, '+(preset?'with':'without')+' a preset',async()=>{
@@ -363,4 +365,49 @@ test('talking among themselves: the one named goes next, and nobody speaks twice
   expect(talker()).toBe(h.mira)
   h.save([{revision:h.mira}])
   expect(h.view().group).toBeUndefined()
+})
+
+test('everybody greets: each greeting is a message of its own, which a later card does not change',async()=>{
+  const h=setup(),silent=h.library.save({fields:{...blank,name:'Quiet'},tags:[],collections:[]}).revision.id
+  const rowan=h.repo.readLibrary().characterRevisions[h.rowan]!
+  const edited=h.library.save({id:rowan.character,expectedRevision:rowan.id,fields:{...rowan.fields,firstMessage:'{{char}} nods at {{user}}.'},tags:[],collections:[]}).revision
+  const request={key:'greet',title:'Pier',presetFree:true as const,characterRevision:h.mira,
+    group:[h.mira,edited.id,silent,h.ash].map(revision=>({revision})),replies:{order:'natural' as const},greet:true as const}
+  const branch=h.app.createSession(owner,request)
+  // A repeated request finds the same chat, with the greetings once.
+  expect(h.app.createSession(owner,request)).toBe(branch)
+  const view=()=>chatView(h.app,h.repo,branch,owner),lines=()=>view().history.map(row=>row.speaker?.name+': '+row.text)
+  expect(view().session!.openingText).toBe('I am Mira.')
+  expect(lines()).toEqual(['Rowan: Rowan nods at User.','Ash: I am Ash.'])
+  // Greetings are no round, in any way of replying.
+  const service=new ChronicleService(h.app,()=>false,()=>false)
+  const save=(order:'list'|'natural'|'asked')=>service.saveGroup({session:branch,expectedConfiguration:h.app.view(branch).configuration!.id,members:request.group,order})
+  for(const order of ['list','asked','natural'] as const){save(order);expect(view().group!.waiting).toEqual([])}
+  expect(view().group!.talker).not.toBe(h.ash)
+  const prompt=(speaker:string)=>prepareGeneration(h.app,owner,{key:randomUUID(),mode:'normal',guard:h.app.view(branch).guard,text:'Good evening.',
+    configuration:h.app.view(branch).configuration!.id,speaker},gatewaySettings(h.gateway)).inspection.messages.map(message=>message.content)
+  const sent=prompt(h.ash),at=(text:string)=>sent.findIndex(content=>content===text)
+  expect(at('Mira: I am Mira.')).toBeGreaterThanOrEqual(0)
+  expect([at('Rowan: Rowan nods at User.'),at('Ash: I am Ash.'),at('Good evening.')]).toEqual([1,2,3].map(step=>at('Mira: I am Mira.')+step))
+  // Another version of a greeting is still one, by the same character.
+  const alone=h.app.createSession(owner,{...request,key:'other',replies:{order:'list'}}),shown=()=>chatView(h.app,h.repo,alone,owner)
+  const swipe=prepareGeneration(h.app,owner,{key:'swipe',mode:'regenerate',guard:h.app.view(alone).guard,text:'',
+    configuration:h.app.view(alone).configuration!.id},gatewaySettings(h.gateway))
+  h.answer('Ash: Ash bows.')
+  const written=await generate(h.app,h.gateway,owner,h.app.execute(owner,swipe.command),new AbortController().signal,async()=>{},true,undefined,swipe.inspection)
+  expect(written.status).toBe('accepted')
+  expect(shown().history.map(row=>row.speaker?.name+': '+row.text)).toEqual(['Rowan: Rowan nods at User.','Ash: Ash bows.'])
+  expect(shown().group!.waiting).toEqual([])
+  // The text stays when the card changes, and a correction keeps who said it.
+  h.library.save({id:rowan.character,expectedRevision:edited.id,fields:{...edited.fields,firstMessage:'Changed.'},tags:[],collections:[]})
+  const [first]=view().history
+  h.app.execute(owner,{op:'correct',key:'fix',guard:h.app.view(branch).guard,target:first!.id,text:'Rowan waves.'})
+  expect(lines()).toEqual(['Rowan: Rowan waves.','Ash: I am Ash.'])
+  expect(exportChat(h.repo,branch,'text')).toContain('Mira:\nI am Mira.\n\nRowan:\nRowan waves.\n\nAsh:\nI am Ash.')
+  // Starting again greets again, as the cards say now.
+  const again=startAgain(h.app,owner,{session:branch,key:'again'},()=>{}).branch
+  expect(chatView(h.app,h.repo,again,owner).history.map(row=>row.speaker?.name+': '+row.text)).toEqual(['Rowan: Changed.','Ash: I am Ash.'])
+  // Without the choice, only the first character greets, and nothing new is stored.
+  const plain=h.app.createSession(owner,{key:'plain',title:'Pier',presetFree:true,characterRevision:h.mira,group:request.group})
+  expect(chatView(h.app,h.repo,plain,owner).history).toEqual([])
 })
