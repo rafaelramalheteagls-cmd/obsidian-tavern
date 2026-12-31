@@ -330,10 +330,10 @@ export function compileBound(request:Request):BoundResult {
       if(index<history.length&&history[index]!.content)emit(anchor,history[index]!,historyUnits[index]!)
       else if(index===history.length&&prefix&&!nudge)emitPrefix()
     }
+    // Not last: after the instructions of a preset, a real AI followed this line and dropped the trackers.
+    if(!prefix)emitGroup()
     if(!n&&anchor.reason==='included')anchor.reason=markers.chatHistory.state
   }
-  // Whose turn it is comes last: a preset can put pages of instructions after the history, which would bury it.
-  if(!prefix)emitGroup()
   if(nudge){emitPrefix();emit(nudge.line,{role:'system',content:nudge.content})}
   if(impersonation)emit(impersonation.line,{role:'system',content:impersonation.content})
   if(modeControl){

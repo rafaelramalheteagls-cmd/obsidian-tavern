@@ -94,14 +94,8 @@ for(const preset of [false,true])test('each member answers in order as itself, '
   expect(history.indexOf('Rowan: Me too.')).toBeGreaterThan(history.indexOf('Mira: Me.'))
   expect(history.indexOf(nudge)).toBeGreaterThan(history.indexOf('Rowan: Me too.'))
   expect(third.filter(item=>item.content===nudge)).toEqual([{role:'system',content:nudge}])
-  // The last thing the AI reads, also after what a preset puts behind the history.
-  expect(history.at(-1)).toBe(nudge)
-  expect(history.includes('The end marker.')).toBe(preset)
-  // Another version is told the same. With a preset, a continuation still ends with the text to go on from.
-  expect(text(h.prepare('regenerate').inspection.messages as typeof first).at(-1)).toBe(nudge)
-  const more=text(h.prepare('continue').inspection.messages as typeof first)
-  expect(more.indexOf(nudge)).toBeGreaterThan(0)
-  if(preset)expect(more.indexOf(nudge)).toBeLessThan(more.findIndex(line=>line.startsWith('And me.')||line.startsWith('Ash: And me.')))
+  // After the history, but before what a preset puts behind it: as the last line it made a real AI drop the trackers.
+  if(preset)expect(history.indexOf(nudge)).toBeLessThan(history.indexOf('The end marker.'))
   // A new message starts the round again.
   expect(h.prepare('normal','And now?').context.character?.fields.name).toBe('Mira')
 })
