@@ -10,7 +10,8 @@ const previewLength=90
 /** The beginning of a message on one line, without the marks that only decorate it. */
 export function preview(text:string){
   // Trackers and their blocks say nothing about where the story stopped.
-  const line=storyText(text.slice(0,32_000)).replace(/<(style|script)\b[\s\S]*?<\/\1>/gi,' ').replace(/<\/?(?:br|p|div|li|tr|td|h\d)\b[^<>]*>/gi,' ').replace(/<[^<>]*>/g,'').replace(/[*_`#>~]+/g,'').replace(/\s+/g,' ').trim()
+  const whole=storyText(text.slice(0,32_000)),story=whole.replace(/<(obs_[a-z_]+)>[\s\S]*?<\/\1>/gi,' ')
+  const line=(story.trim()?story:whole).replace(/<(style|script)\b[\s\S]*?<\/\1>/gi,' ').replace(/<\/?(?:br|p|div|li|tr|td|h\d)\b[^<>]*>/gi,' ').replace(/<[^<>]*>/g,'').replace(/[*_`#>~]+/g,'').replace(/\s+/g,' ').trim()
   return line.length>previewLength?line.slice(0,previewLength).replace(/\p{Surrogate}$/u,'').trimEnd()+'…':line
 }
 
