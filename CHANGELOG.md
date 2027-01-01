@@ -4,6 +4,8 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
+- **Story map:** the details of a chat have a map of its paths. It shows where each branch leaves the others, how it begins, how many messages it has and when it was last played. A path opens from there, at its end or where it leaves, and can be renamed.
+
 - **Lorebooks read the first message:** a word that is only in the greeting of the character now activates its lorebook entries, as in SillyTavern. The greeting counts as the first message of the chat, also for the delay of an entry. The lorebook simulator does the same.
 
 ## 0.1.31 (2026-12-31)

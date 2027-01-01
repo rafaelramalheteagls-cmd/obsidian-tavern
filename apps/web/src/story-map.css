@@ -1,0 +1,27 @@
+dialog.storyMap{width:min(720px,calc(100vw - 24px))}
+.mapChat{color:var(--muted);margin:0 0 12px;overflow-wrap:anywhere}
+.mapCard{border:1px solid var(--edge);border-radius:12px;background:var(--surface)}
+.mapPath[data-here]>.mapCard{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.mapCard .mapOpen{display:grid;gap:5px;width:100%;min-height:56px;padding:10px 12px 6px;border:0;background:none;color:inherit;text-align:left;justify-content:start;justify-items:start;white-space:normal;cursor:pointer;border-radius:12px}
+.mapOpen strong{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;overflow-wrap:anywhere}
+.mapOpen em{font-style:normal;font-weight:500;font-size:12px;color:var(--gold)}
+.mapOpen>span{display:grid;gap:4px;font-weight:400;overflow-wrap:anywhere}
+.mapOpen small,.mapPoint{color:var(--muted);font-size:13px}
+.mapActions{display:flex;flex-wrap:wrap;gap:6px;padding:2px 8px 8px}
+.mapActions button{min-height:44px;padding:8px 11px;font-size:13px}
+/* The line of the path, with a point where another one leaves it. */
+.mapForks{list-style:none;margin:0 0 0 14px;padding:4px 0 0 18px;border-left:2px solid var(--edge)}
+.mapForks>li{position:relative;padding-top:8px}
+.mapForks>li>div{margin-bottom:8px}
+.mapPoint{position:relative;margin:0 0 8px;overflow-wrap:anywhere}
+.mapPoint::before{content:'';position:absolute;left:-25px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--gold)}
+@media(max-width:760px){
+  .mapActions{gap:4px;padding-inline:6px}
+  .mapActions button{padding-inline:7px;font-size:12px;gap:5px}
+  .mapForks{margin-left:6px;padding-left:13px}
+  .mapPoint::before{left:-20px}
+  /* Deep paths keep their width. */
+  .mapForks[data-deep]{margin-left:0;padding-left:0;border-left:0}
+  .mapForks[data-deep] .mapPoint{padding-left:18px}
+  .mapForks[data-deep] .mapPoint::before{left:0}
+}

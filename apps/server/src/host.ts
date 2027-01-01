@@ -1,5 +1,6 @@
 import {Drafts} from './drafts.ts'
 import {labelChat,listChats,startAgain} from './chat-list.ts'
+import {storyMap} from './story-map.ts'
 import {LocalDisplay} from './local-display.ts'
 import {installBundledPreset} from './bundled-preset.ts'
 import {DisplayPermissions} from './display-permissions.ts'
@@ -516,6 +517,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   routes.post('/messages/search',async req=>searchMessages(repo,req.body))
   routes.get('/chats/:branch/export/:format',async req=>new BinaryReply('application/octet-stream',
     new TextEncoder().encode(exportChat(repo,req.params.branch!,req.params.format!))))
+  routes.get('/chats/:branch/map',async req=>storyMap(repo,req.params.branch))
   routes.get('/chats/:branch',async (req):Promise<View>=>chatView(app,repo,req.params.branch!,req.session().owner,
     // The page reads a chat when it opens and after every change to it, so the engine needs no reading of its own.
     (state,view)=>worldEngine.follow(state,view)))
