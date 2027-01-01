@@ -3,7 +3,7 @@ import {expect,test} from 'vitest'
 import {MemoryRepository,SqliteRepository} from '@tavern/database'
 import {Narrative} from './src/index.ts'
 import {CharacterLibraryService} from './src/characters.ts'
-import {labelChat} from './src/chat-list.ts'
+import {labelChat,listChats} from './src/chat-list.ts'
 import {storyMap} from './src/story-map.ts'
 import {playOn} from '../../test/fixtures/play-on.ts'
 
@@ -54,6 +54,17 @@ test('a path that went back, an edited message and a deleted one',()=>{
   act('remove',all[1]!)
   const late=fork(main,3)
   expect(map().find(row=>row.branch===late)!.split).toMatchObject({number:2,message:all[2]})
+})
+
+test('a reply that begins with trackers is shown by its story, here and in the list of chats',()=>{
+  const {repo,main,say,fork,map}=chat(2),world='<obs_world>\nDate: Rainwane 18\n</obs_world>\n\n'
+  const boat=fork(main,2)
+  say(boat,['Go.'],[world+'*Rain* falls.'])
+  fork(boat,4)
+  expect(map().at(-1)!.split!.text).toBe('Rain falls.')
+  expect(listChats(repo).find(row=>row.branch===boat)!.preview).toBe('Rain falls.')
+  say(boat,['And?'],[world])
+  expect(listChats(repo).find(row=>row.branch===boat)!.preview).toBe('Date: Rainwane 18')
 })
 
 test('an empty chat shows its greeting, and a long one with many paths is quick',()=>{
