@@ -15,8 +15,11 @@ export function projectNote({configuration,mode,trackerRepair}:Inputs,names:{rea
   return {depth:note.depth,message:{role:note.role,content:projectIdentity(note.text,names)??note.text}}
 }
 
-/** What the owner asked of this version of the reply. It closes the history and is not part of the chat. */
-export const projectGuidance=({guidance}:{readonly guidance?:string},names:{readonly user:string;readonly char:string}):Message|undefined=>guidance?
+/** A draft is written from the same card as a reply, which can hold what the persona has no way of knowing. */
+const draftRule='[This draft is for {{user}}. {{user}} knows only what {{user}} has seen, heard or been told in the story so far, and what the description of {{user}} says. The descriptions of the other characters are background for you alone: do not let {{user}} mention, hint at or act on anything in them that the story has not shown to {{user}}. When in doubt, leave it out.]'
+/** What the owner asked of this version of the reply, or the rule for a draft. It closes the history and is not part of the chat. */
+export const projectGuidance=({guidance,mode}:{readonly guidance?:string;readonly mode:Mode},names:{readonly user:string;readonly char:string}):Message|undefined=>mode==='impersonate'?
+  {role:'system',content:projectIdentity(draftRule,names)??draftRule}:guidance?
   {role:'system',content:'[Write this reply following the request below. The request is for this reply only; do not mention it.]\n'+(projectIdentity(guidance,names)??guidance)}:undefined
 
 const roles:AuthorNote['role'][]=['system','user','assistant']

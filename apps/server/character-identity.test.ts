@@ -172,3 +172,12 @@ test('a turn drafted right after the greeting reads the greeting, and ends with 
   expect(messages.filter(m=>m.content.includes('FIRST '))).toHaveLength(1)
   expect(messages.slice(at+1).some(m=>m.content.includes('Draft only the next message'))).toBe(true)
 })
+
+test.each([true,false])('only a draft carries the rule that the persona does not know what the card says (preset %s)',bound=>{
+  const h=fixture(bound,'first'),rule=(mode:Mode)=>h.preview(mode).inspection.messages.filter(m=>m.role==='system'&&m.content.startsWith('[This draft is for '+personaName+'.'))
+  expect(rule('impersonate')).toHaveLength(1)
+  expect(rule('normal')).toHaveLength(0)
+  // After the story, where the AI reads it last but for the instructions of the preset.
+  const {messages}=h.preview('impersonate').inspection
+  expect(messages.findIndex(m=>m.content.startsWith('[This draft is for'))).toBeGreaterThan(messages.findIndex(m=>m.content.includes('FIRST ')))
+})
