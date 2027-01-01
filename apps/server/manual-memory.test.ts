@@ -131,8 +131,10 @@ test('lineage follows the actual operation base and starts a fork with a copy, a
   expect(h.prepare().inspection.manualMemory).toMatchObject({reason:'included',anchor:head})
   for(const mode of ['continue','regenerate','alternative','impersonate'] as const){
     const staged=h.prepare(mode)
-    expect(staged.inspection.manualMemory).toMatchObject({reason:mode==='impersonate'?'impersonate':'anchor-excluded'})
-    expect(staged.inspection.messages.some(item=>item.content.includes(fixtureText))).toBe(false)
+    // A draft comes after the last message, so it has the memory saved there. The others replace that message.
+    const draft=mode==='impersonate'
+    expect(staged.inspection.manualMemory).toMatchObject({reason:draft?'included':'anchor-excluded'})
+    expect(staged.inspection.messages.some(item=>item.content.includes(fixtureText))).toBe(draft)
     if(mode==='continue')expect(staged.context.prefix).toBe('The ferry waits.')
   }
   const fork=h.app.execute(h.owner,{op:'fork',key:randomUUID(),guard:h.app.view(h.branch).guard,target:head})
@@ -245,7 +247,7 @@ test('resumed attempts keep their pinned memory and tracker repair excludes it w
   expect(repair.inspection.messages.some(message=>message.content.includes(fixtureText))).toBe(false)
   const view=bound.app.view(bound.branch)
   expect(manualMemoryView(bound.repo.read(),view.configuration,bound.repo.read().branches[bound.branch]!)).toMatchObject({anchorExcluded:false})
-  expect(resolveManualMemory(bound.repo.read(),view.configuration,bound.branch,view.guard.head,'normal')).toMatchObject({reason:'included'})
+  expect(resolveManualMemory(bound.repo.read(),view.configuration,bound.branch,view.guard.head)).toMatchObject({reason:'included'})
 })
 
 test('model normalization keeps manual memory required, identifiable and absent from merged-message exports',()=>{

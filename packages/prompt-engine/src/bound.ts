@@ -171,7 +171,6 @@ export function compileBound(request:Request):BoundResult {
       consumed.add(slot)
       if(placement==='depth'||template.trim()){reject(line,'unsupported-marker-placement');continue}
       if(slot==='chatHistory'){anchor=line;relative.push({line,messages:[]});continue}
-      if(mode==='impersonate'&&slot!=='personaDescription'){line.reason='impersonate-context';continue}
       const projection=markers[slot]
       if(projection.state==='message-limit'){reject(line,request.budgetConfig?.longCampaign?'message-length-limit':'message-limit');continue}
       if(projection.state!=='available'){line.reason=projection.state;continue}
@@ -217,7 +216,7 @@ export function compileBound(request:Request):BoundResult {
     anchor={id:'context/chatHistory',reason:'implicit-history',source:'chatHistory',cost:0,position:null,depth:null,placement:'relative'}
     trace.push(anchor);relative.push({line:anchor,messages:[]})
   }
-  if(mode!=='impersonate'&&markers.chatHistory.state==='message-limit')
+  if(markers.chatHistory.state==='message-limit')
     reject(anchor,request.budgetConfig?.longCampaign?'message-length-limit':'message-limit')
   const nudge=mode==='continue'&&prefix&&!request.trackerRepair&&revision.source.continue_prefill!==true?modeText('continue_nudge_prompt'):undefined
   const missingTracker=ompTrackers.find(schema=>schema.id===request.trackerRepair?.category)

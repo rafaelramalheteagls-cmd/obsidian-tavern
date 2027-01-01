@@ -73,16 +73,15 @@ for(const bound of [false,true]){
       const {inspection,context}=h.preview(mode)
       expect(inspection.dispatchEligible).toBe(true)
       const {messages}=inspection
-      const visible=!(bound&&mode==='impersonate')
       const projected=(value:string,role:string)=>messages.filter(m=>m.role===role&&m.content.includes(value))
-      expect(projected('CARD '+personaName+' / '+cardName+' '+locked,'system')).toHaveLength(Number(visible))
-      expect(projected('SCENARIO '+cardName,'system')).toHaveLength(Number(visible))
-      expect(projected('PERSONALITY '+personaName,'system')).toHaveLength(Number(visible))
-      expect(projected('EXAMPLE '+personaName,'system')).toHaveLength(Number(visible))
+      expect(projected('CARD '+personaName+' / '+cardName+' '+locked,'system')).toHaveLength(1)
+      expect(projected('SCENARIO '+cardName,'system')).toHaveLength(1)
+      expect(projected('PERSONALITY '+personaName,'system')).toHaveLength(1)
+      expect(projected('EXAMPLE '+personaName,'system')).toHaveLength(1)
       // This preset has neither of the two prompts that card instructions replace.
       expect(projected('SYSTEM-CARD '+personaName,'system')).toHaveLength(Number(!bound))
       expect(projected('POST-CARD '+cardName,'system')).toHaveLength(Number(!bound))
-      if(visible)expect(projected('PERSONA-ONCE {{char}}','system')).toHaveLength(1)
+      expect(projected('PERSONA-ONCE {{char}}','system')).toHaveLength(1)
       // The greeting is part of the story, so a drafted user turn reads it too.
       expect(projected(opening==='alternate'?'ALT '+personaName+' / '+cardName:'FIRST '+personaName+' / '+cardName,'assistant'))
         .toHaveLength(Number(opening!=='empty'))
@@ -91,7 +90,7 @@ for(const bound of [false,true]){
         expect(context.prefix).toBe(prefix)
         expect(projected(prefix,'assistant')).toHaveLength(1)
       }
-      if(mode==='normal')expect(projected('MANUAL {{user}} {{char}}','system')).toHaveLength(1)
+      if(mode==='normal'||mode==='impersonate')expect(projected('MANUAL {{user}} {{char}}','system')).toHaveLength(1)
       if(mode!=='impersonate')expect(projected(player,'user').length).toBeGreaterThan(0)
       expect(h.repo.read()).toEqual(canonical)
       expect(h.repo.readLibrary()).toEqual(library)
@@ -153,7 +152,7 @@ for(const bound of [false,true]){
       else{
         expect(out.messages).toEqual([])
         expect(out.diagnostics.map(d=>d.code)).toContain(bound?'message-length-limit':'message-limit')
-        if(bound)expect(h.preview('impersonate').inspection.dispatchEligible).toBe(true)
+        expect(h.preview('impersonate').inspection.dispatchEligible).toBe(false)
       }
       expect(h.repo.read()).toEqual(before)
       expect(h.calls).toEqual([])

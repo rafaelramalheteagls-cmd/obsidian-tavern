@@ -152,7 +152,8 @@ test.each([true,false])('facts go right before the newest message as dated notes
   // A summary that is off keeps its facts from the AI too.
   expect(h.app.reviseSummary(h.branch,{replaces:'s0',text:'Part 0.',use:'never'})).toBe('published')
   expect(notes()).toEqual(['[message 7] Lia has the key. (known by: Lia)'])
-  expect(find(h.plan(h.branch,undefined,'impersonate'))).toBe(-1)
+  // A turn drafted for the player reads the same memory.
+  expect(h.plan(h.branch,undefined,'impersonate').messages.some(row=>row.content.includes('Lia has the key.'))).toBe(true)
   h.toggle(false)
   expect(notes()).toEqual([])
 })
@@ -364,11 +365,11 @@ test.each([true,false])('models that take instructions only first get the summar
   }else expect(codes).toContain('model-intermediate-system')
 })
 
-test('drafting for the user reads the original messages',()=>{
+test('drafting for the user reads the summary too',()=>{
   const h=setup()
   h.add(0,4,'Mira hid the copper key.')
-  expect(h.text(h.branch,undefined,'impersonate')).toContain('Letter 0.')
-  expect(h.text(h.branch,undefined,'impersonate')).not.toContain('copper key')
+  expect(h.text(h.branch,undefined,'impersonate')).toContain('copper key')
+  expect(h.text(h.branch,undefined,'impersonate')).not.toContain('Letter 0.')
 })
 
 test('a reply is generated from the summary, and storage keeps it across a restart',async()=>{

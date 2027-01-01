@@ -156,7 +156,7 @@ function validate(old: State, s: State, importing=false) {
           settings===undefined?Object.keys(runtime).length===5:
             (importing||!!prior)&&Object.keys(runtime).length===6&&validLoreSettings(settings))&&
         encode(plan.runtime.pins)===encode(config.lorebooks)&&
-        a.mode!=='impersonate'&&!a.completeTrackers&&/^[a-f0-9]{64}$/.test(plan.digest)&&/^[a-f0-9]{64}$/.test(plan.payload)&&
+        !a.completeTrackers&&/^[a-f0-9]{64}$/.test(plan.digest)&&/^[a-f0-9]{64}$/.test(plan.payload)&&
         (!a.compilation||a.compilation.planDigest===plan.digest)&&(!a.modelPlan||a.modelPlan.digest===plan.digest)&&
         (!a.manualMemoryPlan||a.manualMemoryPlan.digest===plan.digest)&&
         Number.isSafeInteger(runtime.budget)&&runtime.budget>=0&&

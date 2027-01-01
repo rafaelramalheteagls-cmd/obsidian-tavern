@@ -6,7 +6,7 @@ type Inputs={readonly configuration?:SessionConfiguration|undefined;readonly mod
 export const activeNote=(configuration:SessionConfiguration|undefined)=>
   configuration?.authorNote?.enabled&&configuration.authorNote.text.trim()?configuration.authorNote:undefined
 
-/** The chat's author's note for this request. A draft of the owner's own message leaves it out, as it does the character card. */
+/** The chat's author's note for this request. A draft of the owner's own message leaves it out: it tells the AI how to write its replies. */
 export function projectNote({configuration,mode,trackerRepair}:Inputs,names:{readonly user:string;readonly char:string}):
   {depth:number;message:Message}|undefined{
   const note=activeNote(configuration)
