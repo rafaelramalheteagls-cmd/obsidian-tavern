@@ -15,10 +15,10 @@ const binding={preset:fixture.preset,revision:fixture.id,order:'fixture',strateg
 const empty={state:'empty',messages:[]} as const
 const value=(role:Message['role'],content:string)=>({state:'available',messages:[{role,content}]} as const)
 const publicHistory='[OOC: Is the ferry operating?] I look at the mooring. {{setvar::format::INERT}}'
-const markers:Record<ContextSlot,ContextProjection>={worldInfoBefore:value('system','NPC_PRIVATE_LORE'),
-  worldInfoAfter:empty,personaDescription:value('system','Lía: maps harbors.'),charDescription:value('system','NPC_PRIVATE_CARD'),
-  charPersonality:value('system','NPC_PRIVATE_TRAIT'),scenario:value('system','NPC_PRIVATE_CONTEXT'),
-  dialogueExamples:value('system','NPC_PRIVATE_EXAMPLE'),chatHistory:value('user',publicHistory)}
+const markers:Record<ContextSlot,ContextProjection>={worldInfoBefore:value('system','NPC_LORE'),
+  worldInfoAfter:empty,personaDescription:value('system','Lía: maps harbors.'),charDescription:value('system','NPC_CARD'),
+  charPersonality:value('system','NPC_TRAIT'),scenario:value('system','NPC_CONTEXT'),
+  dialogueExamples:value('system','NPC_EXAMPLE'),chatHistory:value('user',publicHistory)}
 const identity={user:'Lía',char:'Íona'}
 function prompt(mode:Mode,revision=fixture,prefix='',contextLimit=8192,context=markers){
   return compileBound({revision,binding,mode,identity,markers:context,prefix,contextLimit,output:128,margin:128})
@@ -63,15 +63,15 @@ test('Continue retains incomplete or complete prefixes as opaque text and uses S
   expect(limited.diagnostics).toContainEqual({code:'output-reservation-overflow',severity:'blocked'})
 })
 
-test('player draft contains X01 and the expanded external prompt while excluding NPC context and output contracts',()=>{
+test('player draft contains X01 and the expanded external prompt, reads the character and lore, and leaves out output contracts',()=>{
   const result=prompt('impersonate')
   expect(result.status).toBe('compiled')
   expect(result.contracts).toEqual(['obs-X01','protocol/impersonation_prompt'])
   expect(result.messages).toContainEqual({role:'system',content:'Only Lía may speak or act in this draft.'})
   expect(result.messages.at(-1)?.content).toBe('Write only Lía’s voluntary action or spoken words. Leave Íona’s response to the next turn.')
   expect(result.messages).toContainEqual({role:'system',content:'Lía: maps harbors.'})
-  expect(JSON.stringify(result.messages)).not.toMatch(/NPC_PRIVATE|<tide>|Write one ferry scene/)
-  expect(result.trace.filter(item=>item.reason==='impersonate-context')).toHaveLength(6)
+  for(const text of ['LORE','CARD','TRAIT','CONTEXT','EXAMPLE'])expect(result.messages).toContainEqual({role:'system',content:'NPC_'+text})
+  expect(JSON.stringify(result.messages)).not.toMatch(/<tide>|Write one ferry scene/)
   expect(result.macroEvents.every(item=>item.type==='char'||item.type==='user')).toBe(true)
 })
 

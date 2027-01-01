@@ -94,9 +94,9 @@ test.each([true,false])('integrated planners keep depth, examples, memory and se
   expect(occurrences(selected,'FROM_ORIGINAL_MARK')).toHaveLength(1)
   expect(occurrences(selected,'FROM_ALTERNATIVE_MARK')).toHaveLength(0)
   const impersonate=f.preview('impersonate').inspection
-  expect(impersonate.runtimeLore).toBeUndefined()
+  expect(impersonate.runtimeLore?.decisions.some(row=>row.final==='included')).toBe(true)
   expect(occurrences(impersonate,personaText)).toHaveLength(1)
-  expect(occurrences(impersonate,lore1)).toHaveLength(0)
+  for(const value of [lore1,lore2,manual])expect(occurrences(impersonate,value)).toHaveLength(1)
 })
 
 test.each([true,false])('same-role depths beyond history clamp and keep component order (bound=%s)',bound=>{

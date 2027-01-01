@@ -532,7 +532,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
     if(recent?.branch===b&&recent.epoch===v.guard.epoch&&recent.plan.pro.context.configuration===(v.configuration?.id??null))
       return {...recent.plan,last:true,attempt:recent.attempt}
     const {target,settings}=inspectionSettings()
-    const memory=resolveManualMemory(state,v.configuration,b,v.guard.head,'normal')
+    const memory=resolveManualMemory(state,v.configuration,b,v.guard.head)
     const scene=app.nextScene(v,state)
     const world=worldEngine.telling(state,v,v.sent)
     const context={...(world?{world}:{}),guard:guardOf(v.guard),story:v.story,coins:v.coins,actor:'guide',...loreSources(repo,state,scene.configuration,v.story,v.sent),...scene,persona:v.persona,
@@ -621,7 +621,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       recent.plan.pro.context.configuration===(v.configuration?.id??null))return recent.plan.budget
     const catalog=profiles?.catalog()
     const selected=catalog?.profiles.find(p=>p.id===catalog.selected)
-    const manualMemory=resolveManualMemory(state,v.configuration,v.guard.branch,v.guard.head,'normal')
+    const manualMemory=resolveManualMemory(state,v.configuration,v.guard.branch,v.guard.head)
     if(!v.configuration?.loreConsent&&!v.configuration?.model&&!v.configuration?.preset&&!selected?.modelProfile&&manualMemory?.reason!=='included'&&!activeNote(v.configuration)&&!v.configuration?.worldState&&!v.configuration?.group)return null
     const settings=modelSettings(selected?profileSettings(selected):gatewaySettings(gateway),models,selected,tokenizers)
     const scene=app.nextScene(v,state)

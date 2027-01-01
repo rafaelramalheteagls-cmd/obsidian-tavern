@@ -23,7 +23,6 @@ const reasons:Record<string,[string,string]>={
   budget:['Removed by budgeting','Removido pelo orçamento'],separator:['Separator','Separador'],
   conflict:['Suppressed by conflict','Suprimido por conflito'],dependency:['Required dependency inactive','Dependência obrigatória inativa'],
   empty:['Empty','Vazio'],unavailable:['Unavailable','Indisponível'],'macro-only':['Macro-only module','Módulo somente de macro'],
-  'impersonate-context':['Excluded from player draft','Excluído do rascunho do jogador'],
   'implicit-history':['History anchor','Âncora de histórico'],
   'anchor-excluded':['Anchor outside the generation history','Âncora fora do histórico da geração'],
   impersonate:['Excluded from player draft','Excluída do rascunho do jogador'],

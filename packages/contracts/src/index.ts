@@ -678,7 +678,7 @@ export type GroupView={members:GroupMemberView[];order:ReplyOrder;waiting:string
 export type AuthorNoteReceipt={configuration:SessionVersion;note:AuthorNote|null}
 export type ManualMemorySave=z.infer<typeof manualMemorySave>
 export type ManualMemoryProvenance={revision:string;anchor:string;
-  reason:'included'|'empty'|'disabled'|'anchor-excluded'|'impersonate'|'tracker-repair'}
+  reason:'included'|'empty'|'disabled'|'anchor-excluded'|'tracker-repair'}
 export type ManualMemoryView={text:string;enabled:boolean;revision:string;anchor:string;anchorExcluded:boolean;replacementExcluded:boolean}
 export type ManualMemoryReceipt={configuration:SessionVersion;memory:ManualMemoryView}
 export type CampaignCard=z.infer<typeof campaignSave> & {id:string;archived:boolean;recent:number;sessionCount:number}

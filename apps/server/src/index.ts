@@ -242,14 +242,14 @@ export class Narrative {
     const source=attempt.resumedFrom?s.attempts[attempt.resumedFrom]:attempt.target?ompSource(s,s.revisions[attempt.target]):undefined
     const prefixContract=input.prefix&&source?historicalOmp(source,this.repo.readPresets?.()):undefined
     const trackerRepair=attempt.completeTrackers&&prefixContract?missingNexusPlan(input.prefix,prefixContract):undefined
-    const manualMemory=resolveManualMemory(s,configuration,attempt.branch,input.base,input.mode,attempt.completeTrackers)
+    const manualMemory=resolveManualMemory(s,configuration,attempt.branch,input.base,attempt.completeTrackers)
     const scan=attempt.mode==='continue'&&attempt.target?[...input.history,s.revisions[attempt.target]!]:input.history
-    const runtime=loreSources(this.repo,s,configuration,story.id,scan,attempt.mode==='impersonate'||attempt.completeTrackers)
+    const runtime=loreSources(this.repo,s,configuration,story.id,scan,attempt.completeTrackers)
     return {...input,history:scene.history,...(attempt.guidance?{guidance:attempt.guidance}:{}),...(scene.group?{group:scene.group}:{}),...runtime,...(attempt.lorePlan?{lorePlan:attempt.lorePlan}:{}),...(attempt.worldPlan?{worldPlan:attempt.worldPlan}:{}), ...(prefixContract?{prefixContract}:{}),...(trackerRepair?{trackerRepair}:{}),...(attempt.modelPlan?{modelPlan:attempt.modelPlan}:{}),
       ...(manualMemory?{manualMemory}:{}),...(attempt.manualMemoryPlan?{manualMemoryPlan:attempt.manualMemoryPlan}:{}),
       configuration,story:story.id,operation:attempt.mode,compilation:attempt.compilation,preset:this.presetFor(configuration),...this.allowedCardRegex(configuration), character:this.characterForStory(story.id,s,configuration),
       persona:this.personaForStory(configuration?configuration.persona:story.persona), resumed:!!attempt.resumedFrom, guard:guardOf(attempt), coins:s.snapshots[input.base]!.coins,
-      ...this.summaries(s,configuration,input.history,input.mode,attempt.completeTrackers),memories:retrieve(s,input.base,input.actor)}
+      ...this.summaries(s,configuration,input.history,attempt.completeTrackers),memories:retrieve(s,input.base,input.actor)}
   }
   evidence(job:string, text:string, audience:string, sources:string[]) {
     return this.repo.write(s=>publishEvidence(s,job,{text,audience,sources}))
@@ -313,9 +313,9 @@ export class Narrative {
       }
     })
   }
-  /** The summaries that stand for the oldest messages of this history, and the facts beside them. Drafting for the user and tracker repairs do without. */
-  summaries(state:State,configuration:SessionConfiguration|undefined,history:readonly Pick<Line,'id'|'role'|'omitted'>[],mode:Mode='normal',repair=false){
-    const automaticMemory=configuration?.automaticMemory&&mode!=='impersonate'&&!repair?
+  /** The summaries that stand for the oldest messages of this history, and the facts beside them. Tracker repairs do without. */
+  summaries(state:State,configuration:SessionConfiguration|undefined,history:readonly Pick<Line,'id'|'role'|'omitted'>[],repair=false){
+    const automaticMemory=configuration?.automaticMemory&&!repair?
       coveringSummaries(state,configuration.session,history):[]
     return automaticMemory.length?{automaticMemory,facts:factRows(state,configuration!.session,history,new Set([...hiddenSources(automaticMemory),...omittedIds(history)]))}:{}
   }

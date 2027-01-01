@@ -110,6 +110,9 @@ test('a branch, and every kind of reply, has its own answer',async()=>{
   // A draft for the user goes out without the memory, and so all messages do.
   const draft=await chat.ready('impersonate')
   expect(draft.mode).toBe('impersonate')
+  // Nobody asked for the rule about what the persona knows: it is of the app.
+  expect(draft.components.some(row=>row.kind==='app')).toBe(true)
+  expect(draft.components.some(row=>row.kind==='guidance')).toBe(false)
   // This chat has no persona chosen, and the characters do not write this one.
   expect(draft.speaker).toBeUndefined()
   expect(draft.components.some(row=>row.kind==='facts'||row.kind==='summaries')).toBe(false)

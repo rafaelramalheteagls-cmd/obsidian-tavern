@@ -202,7 +202,7 @@ export class InspectorHistory{
     const config:SessionConfiguration|undefined=attempt.configuration?state.sessionConfigurations[attempt.configuration]:undefined
     const presets=app.repo.readPresets?.()
     const storedRevision=plan?.binding.revision?presets?.presetRevisions[plan.binding.revision]:undefined
-    const memory=resolveManualMemory(state,config,attempt.branch,attempt.base,attempt.mode,attempt.completeTrackers)
+    const memory=resolveManualMemory(state,config,attempt.branch,attempt.base,attempt.completeTrackers)
     const sameBranch=attempt.branch===branch
     const recorded=this.cache.get(id)
     const retained=recorded?.owner===owner?recorded:undefined

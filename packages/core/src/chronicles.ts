@@ -117,12 +117,12 @@ export function inheritManualMemory(state:State,source:string,branch:string,id:s
 }
 
 export function resolveManualMemory(state:State,configuration:SessionConfiguration|undefined,branch:string,base:string,
-  mode:Mode,repair=false){
+  repair=false){
   const entry=manualMemoryAt(state,configuration,branch)
   if(!entry)return undefined
   const {anchor,revision,text,enabled}=entry
-  const reason:'tracker-repair'|'impersonate'|'empty'|'disabled'|'included'|'anchor-excluded'=
-    repair?'tracker-repair':mode==='impersonate'?'impersonate':!text?'empty':!enabled?'disabled':
+  const reason:'tracker-repair'|'empty'|'disabled'|'included'|'anchor-excluded'=
+    repair?'tracker-repair':!text?'empty':!enabled?'disabled':
     pathTo(state,base).some(item=>item.id===anchor)?'included':'anchor-excluded'
   return {anchor,revision,reason,...(reason==='included'?{text}:{})}
 }

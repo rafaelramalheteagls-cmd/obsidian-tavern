@@ -10,13 +10,14 @@ import type {WorldShadow} from './world-shadow.ts'
 type Kind=ExposureComponent['kind']
 const tracker=/<(obs_[a-z0-9_]+)>[\s\S]*?<\/\1>/gi
 /** The part of the app a block of the request comes from. */
-function kindOf(id:string,category:string,preset:boolean):Kind{
+function kindOf(id:string,category:string,preset:boolean,draft:boolean):Kind{
   if(category==='history')return id.startsWith('opening/')?'opening':'history'
   if(category==='state')return id===automaticMemoryId?'summaries':id===factsId?'facts':id===passagesId?'passages':id===worldStateId?'world':id===manualMemoryId||id.startsWith('memory/')?'manual-memory':'app'
   if(category==='lorebook'||category==='persona')return category
   if(category==='character')return id==='session/opening'||id==='card/firstMessage'?'opening':'character'
   if(id===authorNoteId)return 'note'
-  if(id===guidanceId)return 'guidance'
+  // In a draft this is the app's rule about what the persona knows, and not something the owner asked.
+  if(id===guidanceId)return draft?'app':'guidance'
   return category==='modules'||category==='protocol'?preset?'preset':'app':'other'
 }
 const originOf=(kind:Kind):ExposureComponent['origin']=>['history','trackers','opening','facts','passages','world'].includes(kind)?'exact':kind==='summaries'?'probable':'unknown'
@@ -47,7 +48,7 @@ export class ContextExposure{
       return row
     }
     for(const [index,rows] of sources.entries())for(const {id,category} of rows){
-      const kind=kindOf(id,category,'binding' in plan),row=add(kind,costs[index]??0),content=canonical[index]?.content??''
+      const kind=kindOf(id,category,'binding' in plan,context.operation==='impersonate'),row=add(kind,costs[index]??0),content=canonical[index]?.content??''
       if(kind!=='history')continue
       // A reply being continued has no turn of its own: it is the newest message.
       const message=id==='locked-prefix'?history.at(-1)?.id:id.replace(/^turn\//,''),place=message&&places.get(message)

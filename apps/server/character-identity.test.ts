@@ -73,26 +73,24 @@ for(const bound of [false,true]){
       const {inspection,context}=h.preview(mode)
       expect(inspection.dispatchEligible).toBe(true)
       const {messages}=inspection
-      const visible=!(bound&&mode==='impersonate')
       const projected=(value:string,role:string)=>messages.filter(m=>m.role===role&&m.content.includes(value))
-      expect(projected('CARD '+personaName+' / '+cardName+' '+locked,'system')).toHaveLength(Number(visible))
-      expect(projected('SCENARIO '+cardName,'system')).toHaveLength(Number(visible))
-      expect(projected('PERSONALITY '+personaName,'system')).toHaveLength(Number(visible))
-      expect(projected('EXAMPLE '+personaName,'system')).toHaveLength(Number(visible))
+      expect(projected('CARD '+personaName+' / '+cardName+' '+locked,'system')).toHaveLength(1)
+      expect(projected('SCENARIO '+cardName,'system')).toHaveLength(1)
+      expect(projected('PERSONALITY '+personaName,'system')).toHaveLength(1)
+      expect(projected('EXAMPLE '+personaName,'system')).toHaveLength(1)
       // This preset has neither of the two prompts that card instructions replace.
       expect(projected('SYSTEM-CARD '+personaName,'system')).toHaveLength(Number(!bound))
       expect(projected('POST-CARD '+cardName,'system')).toHaveLength(Number(!bound))
-      if(visible){
-        expect(projected('PERSONA-ONCE {{char}}','system')).toHaveLength(1)
-        expect(projected(opening==='alternate'?'ALT '+personaName+' / '+cardName:'FIRST '+personaName+' / '+cardName,'assistant'))
-          .toHaveLength(Number(opening!=='empty'))
-      }else expect(messages.some(m=>/\b(?:FIRST|ALT) /.test(m.content))).toBe(false)
+      expect(projected('PERSONA-ONCE {{char}}','system')).toHaveLength(1)
+      // The greeting is part of the story, so a drafted user turn reads it too.
+      expect(projected(opening==='alternate'?'ALT '+personaName+' / '+cardName:'FIRST '+personaName+' / '+cardName,'assistant'))
+        .toHaveLength(Number(opening!=='empty'))
       expect(messages.every(m=>!m.content.includes('-PRIVATE')&&!m.content.includes('PRIVATE {{user}}'))).toBe(true)
       if(mode==='continue'){
         expect(context.prefix).toBe(prefix)
         expect(projected(prefix,'assistant')).toHaveLength(1)
       }
-      if(mode==='normal')expect(projected('MANUAL {{user}} {{char}}','system')).toHaveLength(1)
+      if(mode==='normal'||mode==='impersonate')expect(projected('MANUAL {{user}} {{char}}','system')).toHaveLength(1)
       if(mode!=='impersonate')expect(projected(player,'user').length).toBeGreaterThan(0)
       expect(h.repo.read()).toEqual(canonical)
       expect(h.repo.readLibrary()).toEqual(library)
@@ -154,7 +152,7 @@ for(const bound of [false,true]){
       else{
         expect(out.messages).toEqual([])
         expect(out.diagnostics.map(d=>d.code)).toContain(bound?'message-length-limit':'message-limit')
-        if(bound)expect(h.preview('impersonate').inspection.dispatchEligible).toBe(true)
+        expect(h.preview('impersonate').inspection.dispatchEligible).toBe(false)
       }
       expect(h.repo.read()).toEqual(before)
       expect(h.calls).toEqual([])
@@ -164,4 +162,22 @@ for(const bound of [false,true]){
 test('uses the expanded size, not the raw size, and rejects large expansion without a truncated result',()=>{
   expect(projectIdentity('{{user}}'.repeat(4100),{user:'Z',char:'C'})).toBe('Z'.repeat(4100))
   expect(projectIdentity('{{user}}'.repeat(16384),{user:'Z'.repeat(100),char:'C'})).toBeNull()
+})
+
+test('a turn drafted right after the greeting reads the greeting, and ends with the instruction',()=>{
+  const h=fixture(true,'first'),{inspection}=h.preview('impersonate'),{messages}=inspection
+  expect(inspection.dispatchEligible).toBe(true)
+  const at=messages.findIndex(m=>m.role==='assistant'&&m.content.includes('FIRST '+personaName+' / '+cardName))
+  expect(at).toBeGreaterThanOrEqual(0)
+  expect(messages.filter(m=>m.content.includes('FIRST '))).toHaveLength(1)
+  expect(messages.slice(at+1).some(m=>m.content.includes('Draft only the next message'))).toBe(true)
+})
+
+test.each([true,false])('only a draft carries the rule that the persona does not know what the card says (preset %s)',bound=>{
+  const h=fixture(bound,'first'),rule=(mode:Mode)=>h.preview(mode).inspection.messages.filter(m=>m.role==='system'&&m.content.startsWith('[This draft is for '+personaName+'.'))
+  expect(rule('impersonate')).toHaveLength(1)
+  expect(rule('normal')).toHaveLength(0)
+  // After the story, where the AI reads it last but for the instructions of the preset.
+  const {messages}=h.preview('impersonate').inspection
+  expect(messages.findIndex(m=>m.content.startsWith('[This draft is for'))).toBeGreaterThan(messages.findIndex(m=>m.content.includes('FIRST ')))
 })

@@ -98,16 +98,16 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
     knownPersona.appearance,knownPersona.personality].filter(value=>value.trim()).join('\n'):
     persona===undefined&&cast.persona?cast.user+': '+cast.persona:undefined
   const fields=character?.fields
-  const opening=mode==='impersonate'?undefined:promptOpening(context,names)
+  const opening=promptOpening(context,names)
   const greeting=opening&&regex?regex.apply(opening,2,history.length):opening
   const narrative=(value:string|undefined,limit=requestMessageUnits)=>
-    !value?.trim()||mode==='impersonate'?undefined:projectIdentity(value,names,limit)
+    !value?.trim()?undefined:projectIdentity(value,names,limit)
   // Lorebooks and prompt rules above read the whole history; only the messages sent leave the covered ones out.
   const sentHistory=uncovered(context,history,summary)
   const accepted:Message[]=sentHistory.map(item=>({role:item.role,content:item.text}))
   if(greeting?.trim())accepted.unshift({role:'assistant',content:greeting})
   // The existing built-in lore provider is eligible only for the sample chat.
-  const lore=!sample||mode==='impersonate'?[]:activate(history.map(item=>item.text))
+  const lore=!sample?[]:activate(history.map(item=>item.text))
   const runtime=runtimePlan(context,settings.estimator,
     Math.min(settings.contextLimit-settings.output-(settings.margin??128)-(settings.budgetConfig?.reasoning??0),settings.inputCeiling??Infinity))
   const blocks=(runtime?.blocks??[]).flatMap(block=>{
@@ -145,7 +145,9 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
   }
   const note=projectNote(context,names),guidance=projectGuidance(context,names)
   const problems=regex?.diagnostics()
-  const main=narrative(fields?.systemPrompt),jailbreak=narrative(fields?.postHistoryInstructions)
+  // These tell the AI how to play the character, and a draft is written for the player.
+  const orders=mode==='impersonate'?undefined:fields
+  const main=narrative(orders?.systemPrompt),jailbreak=narrative(orders?.postHistoryInstructions)
   const cardPrompts={...(main===undefined?{}:{main}),...(jailbreak===undefined?{}:{jailbreak})}
   const result=compileBound({...(problems?.length?{problems}:{}),...(projectedPrefix===undefined?{}:{projectedPrefix}),...(context.group?{groupNudge:context.group.nudge}:{}),...(history.some(line=>line.omitted)?{historyGaps:true}:{}),...(note?{authorNote:note}:{}),...(guidance?{guidance:{depth:0,message:guidance}}:{}),runtimeLore:ids,exampleGroups,cardPrompts,...(runtimeDepth.length?{runtimeDepth}:{}),
     ...(placement?.mode==='depth'&&knownPersona?.description.trim()?
