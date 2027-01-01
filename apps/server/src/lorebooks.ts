@@ -1,6 +1,7 @@
 import {randomUUID} from './web.ts'
 import {entryStatus,loreSearchLineLimit,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
-import {loreEffects,loreIdentity,scanSources,selectionSettings} from './runtime-lore.ts'
+import {loreEffects,loreIdentity,scanSources,selectionSettings,withGreeting} from './runtime-lore.ts'
+import {castOf,identityNames,projectOpening} from './character-identity.ts'
 import {cardInChat} from './author-note.ts'
 import {sha256Hex,guardOf,matches,branchPath} from '@tavern/core'
 import {loreSimulation,studioRuleNames,studioRules,type SimulationResult,type StudioRules} from '@tavern/contracts'
@@ -206,10 +207,12 @@ export class LorebookStudio {
       })
       const character=cardInChat(configuration.characterRevision?this.repo.readLibrary?.().characterRevisions[configuration.characterRevision]:undefined,configuration)
       const binding=configuration.persona,personaRevision=binding?this.repo.readPersonas?.().personaRevisions[binding.revision]:undefined
+      const persona=personaRevision?{revision:personaRevision}:binding===null?null:undefined,cast={configuration,character,persona} as Parameters<typeof projectOpening>[0]
+      const {searched:_,...read}=withGreeting({ancestry,effects:loreEffects(state,rows),position:rows.length},projectOpening(cast,identityNames(cast,castOf(cast))))
       // Session settings decide recursion and scan depth; the requested budget replaces only the budget.
       plan=planLore(books,{budget,pins:configuration.lorebooks??[],...selectionSettings(configuration.loreSettings)},
-        {ancestry,...loreIdentity(this.repo,configuration,books,configuration.lorebooks??[]),effects:loreEffects(state,rows),position:rows.length,seed:session.id+'/'+(rows.at(-1)?.id??'root'),
-          sources:scanSources({character,persona:personaRevision?{revision:personaRevision}:binding===null?null:undefined})})
+        {...read,...loreIdentity(this.repo,configuration,books,configuration.lorebooks??[]),seed:session.id+'/'+(rows.at(-1)?.id??'root'),
+          sources:scanSources({character,persona})})
     }
     const included=plan.blocks.length
     const numbers=new Map<string,number>()

@@ -46,6 +46,7 @@ export function loreEffects(state:State,history:readonly Revision[]):LoreEffect[
 
 // Accepted generations already cap visible text at 32,000 UTF-16 units.
 const ompLoreProcessingLimit=32_000
+const scanLines=128
 const parserLimits=new Set(['input-limit','record-limit','nesting-limit','field-limit'])
 type LoreSources={loreHistoryOmitted?:true;loreHistoryProcessingLimited?:true;loreHistorySearchLimited?:true;loreInput?:{
   consent:string;pins:LorebookPin[];ancestry:LoreScanLine[];books:LorebookState;effects:LoreEffect[];
@@ -89,7 +90,7 @@ export function loreSources(repo:Repository,state:State,config:SessionConfigurat
   ensure(config.session===story&&pins?.length&&repo.readLorebooks,'invalid-lorebook-binding')
   // Every supported rule reads the last 0..128 messages, independently of placement.
   let omittedOmp=false,processingLimited=false,searchLimited=false
-  const ancestry=history.filter(row=>!row.omitted).slice(-128).map((row):LoreScanLine=>{
+  const ancestry=history.filter(row=>!row.omitted).slice(-scanLines).map((row):LoreScanLine=>{
     ensure(row.story===story&&(row.role==='assistant'||row.role==='user'),'stale')
     if(row.attempt)ensure(state.attempts[row.attempt]?.status==='accepted','stale')
     // Plain replies can run to 32,000 characters, past the per-line search bound. Like long OMP prose, such a
@@ -164,21 +165,33 @@ export function selectionSettings(settings:LoreSettings|undefined){
 /** Entries placed at the start or end of the author's note. */
 const beside=({position}:{position:string})=>position==='authors-note-start'||position==='authors-note-end'
 
+/**
+ * The chat as lore reads it, with the greeting as its first message, as in SillyTavern. The greeting is not in the history, so places and
+ * timed effects move by one. One too long to search, or with trackers, keeps its place and is not searched.
+ */
+export function withGreeting<T extends {readonly ancestry:readonly LoreScanLine[];readonly effects:readonly LoreEffect[];readonly position:number}>(scan:T,greeting:string|null|undefined){
+  if(!greeting?.trim())return {...scan,searched:false}
+  const line=greeting.length>loreSearchLineLimit||/<\/?obs_/i.test(greeting)?null:greeting,first=scan.ancestry.length<scanLines
+  return {...scan,ancestry:first?[line,...scan.ancestry]:scan.ancestry,position:scan.position+1,searched:first&&line!==null,
+    effects:scan.effects.map(effect=>({...effect,at:effect.at+1,...(effect.observedAt===undefined?{}:{observedAt:effect.observedAt+1})}))}
+}
+
 /** `available` is the prompt input left after output and margin; the lore budget never exceeds it. */
-export function runtimePlan(context:RuntimeContext,counter:TokenEstimator,available:number){
+export function runtimePlan(context:RuntimeContext,counter:TokenEstimator,available:number,greeting?:string|null){
   const input=context.loreInput
   if(!input)return
-  const {consent,pins,books,ancestry,effects,position,seed,settings,identity,note}=input
+  const {consent,pins,books,seed,settings,identity,note}=input
+  const {ancestry,effects,position,searched}=withGreeting(input,greeting)
   const ceiling=loreInputLimit(available)
   const selection={pins,budget:loreBudget(settings,ceiling),ceiling,...selectionSettings(settings)}
   const scan={ancestry,effects,position,seed,trigger:triggers[context.mode??'normal'],sources:scanSources(context),...(identity?{identity}:{})}
   let plan:ReturnType<typeof planLore>,historyLimited=false
   try{plan=planLore(books,selection,scan,counter)}
   catch(error){
-    if(!(error instanceof Error)||error.message!=='lore-plan-limit'||!ancestry.some(line=>line!==null&&typeof line!=='string'))throw error
+    if(!(error instanceof Error)||error.message!=='lore-plan-limit'||!searched&&!ancestry.some(line=>line!==null&&typeof line!=='string'))throw error
     // Keep the existing aggregate and regex/work budgets. Retry at most once
-    // without the newly admitted projections; never remove their logical slots.
-    const conservative=ancestry.map(line=>typeof line==='string'?line:null)
+    // without the greeting and the newly admitted projections; never remove their logical slots.
+    const conservative=ancestry.map((line,index)=>typeof line==='string'&&!(searched&&index===0)?line:null)
     plan=planLore(books,selection,{...scan,ancestry:conservative},counter)
     historyLimited=true
   }

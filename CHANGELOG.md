@@ -4,6 +4,8 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
+- **Lorebooks read the first message:** a word that is only in the greeting of the character now activates its lorebook entries, as in SillyTavern. The greeting counts as the first message of the chat, also for the delay of an entry. The lorebook simulator does the same.
+
 ## 0.1.31 (2026-12-31)
 
 Fixes found in play. No change of the database format or of the preset. What is sent to the AI changes only when it drafts a message for your persona. Backups of 0.1.28 to 0.1.30 open here. A backup of this version opens in those too, unless the AI drafted a message in a chat with active lorebooks.

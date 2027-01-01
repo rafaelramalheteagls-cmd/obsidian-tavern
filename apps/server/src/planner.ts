@@ -6,7 +6,7 @@ import {factsForReply,findPassages} from '@tavern/memory-engine'
 import { automaticMemoryId,factsId,passagesId,worldStateId,orchestrate,type WorldTelling,uncovered,type AutomaticMemoryInput,type MemoryOrigin,allocateBudget,guidanceId,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectGuidance,projectNote} from './author-note.ts'
-import {castOf,identityNames,isSample,projectIdentity,promptOpening} from './character-identity.ts'
+import {castOf,identityNames,isSample,projectIdentity,projectOpening,promptOpening} from './character-identity.ts'
 import { hash, type Narrative } from './index.ts'
 
 type Context=ReturnType<Narrative['context']>&{world?:WorldTelling}
@@ -173,7 +173,7 @@ function planKeeping(context:Context,contextLimit:number,output:number,estimator
   const provenance=manualMemoryMetadata(memory)
   const margin=actual?.margin??128
   const runtime=runtimePlan(context,actual?.estimator??estimator,
-    Math.min((actual?.contextLimit??contextLimit)-(actual?.output??output)-margin-(actual?.budgetConfig?.reasoning??0),settings?.inputCeiling??Infinity))
+    Math.min((actual?.contextLimit??contextLimit)-(actual?.output??output)-margin-(actual?.budgetConfig?.reasoning??0),settings?.inputCeiling??Infinity),projectOpening(context,names))
   const length=history.length+Number(!!context.prefix)
   // Adaptive trimming can remove whole turns. Only target boundaries guaranteed to survive it.
   const policy=actual?.budgetConfig?.policy
