@@ -6,6 +6,7 @@ Builds are made for the owner and testers. There is no public release.
 
 - **Stop keeps the text:** pressing **Stop** keeps what the AI had already written, as in SillyTavern. A stopped new version or continuation does not touch the one before, and a stopped draft stays in the message box. With only trackers written so far, nothing is kept.
 - **Back button (Android):** in the chat, Back now sends the app to the background, as Home does. It used to close the app and lose a reply still being written.
+- **Draft as your persona:** with a preset, the AI now reads the first message of the character too. Drafting right after the greeting used to write without knowing the scene.
 - **Notice of a cut reply:** a reply the AI ended by itself, but without its trackers, no longer shows that the cutoff is ambiguous.
 
 ## 0.1.30 (2026-12-31)

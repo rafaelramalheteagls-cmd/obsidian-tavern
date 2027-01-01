@@ -82,11 +82,10 @@ for(const bound of [false,true]){
       // This preset has neither of the two prompts that card instructions replace.
       expect(projected('SYSTEM-CARD '+personaName,'system')).toHaveLength(Number(!bound))
       expect(projected('POST-CARD '+cardName,'system')).toHaveLength(Number(!bound))
-      if(visible){
-        expect(projected('PERSONA-ONCE {{char}}','system')).toHaveLength(1)
-        expect(projected(opening==='alternate'?'ALT '+personaName+' / '+cardName:'FIRST '+personaName+' / '+cardName,'assistant'))
-          .toHaveLength(Number(opening!=='empty'))
-      }else expect(messages.some(m=>/\b(?:FIRST|ALT) /.test(m.content))).toBe(false)
+      if(visible)expect(projected('PERSONA-ONCE {{char}}','system')).toHaveLength(1)
+      // The greeting is part of the story, so a drafted user turn reads it too.
+      expect(projected(opening==='alternate'?'ALT '+personaName+' / '+cardName:'FIRST '+personaName+' / '+cardName,'assistant'))
+        .toHaveLength(Number(opening!=='empty'))
       expect(messages.every(m=>!m.content.includes('-PRIVATE')&&!m.content.includes('PRIVATE {{user}}'))).toBe(true)
       if(mode==='continue'){
         expect(context.prefix).toBe(prefix)
@@ -164,4 +163,13 @@ for(const bound of [false,true]){
 test('uses the expanded size, not the raw size, and rejects large expansion without a truncated result',()=>{
   expect(projectIdentity('{{user}}'.repeat(4100),{user:'Z',char:'C'})).toBe('Z'.repeat(4100))
   expect(projectIdentity('{{user}}'.repeat(16384),{user:'Z'.repeat(100),char:'C'})).toBeNull()
+})
+
+test('a turn drafted right after the greeting reads the greeting, and ends with the instruction',()=>{
+  const h=fixture(true,'first'),{inspection}=h.preview('impersonate'),{messages}=inspection
+  expect(inspection.dispatchEligible).toBe(true)
+  const at=messages.findIndex(m=>m.role==='assistant'&&m.content.includes('FIRST '+personaName+' / '+cardName))
+  expect(at).toBeGreaterThanOrEqual(0)
+  expect(messages.filter(m=>m.content.includes('FIRST '))).toHaveLength(1)
+  expect(messages.slice(at+1).some(m=>m.content.includes('Draft only the next message'))).toBe(true)
 })

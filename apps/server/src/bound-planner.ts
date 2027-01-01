@@ -98,7 +98,7 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
     knownPersona.appearance,knownPersona.personality].filter(value=>value.trim()).join('\n'):
     persona===undefined&&cast.persona?cast.user+': '+cast.persona:undefined
   const fields=character?.fields
-  const opening=mode==='impersonate'?undefined:promptOpening(context,names)
+  const opening=promptOpening(context,names)
   const greeting=opening&&regex?regex.apply(opening,2,history.length):opening
   const narrative=(value:string|undefined,limit=requestMessageUnits)=>
     !value?.trim()||mode==='impersonate'?undefined:projectIdentity(value,names,limit)
