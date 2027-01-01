@@ -4,10 +4,14 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
-- **Stop keeps the text:** pressing **Stop** keeps what the AI had already written, as in SillyTavern. A stopped new version or continuation does not touch the one before, and a stopped draft stays in the message box. With only trackers written so far, nothing is kept.
-- **Back button (Android):** in the chat, Back now sends the app to the background, as Home does. It used to close the app and lose a reply still being written.
-- **Draft as your persona:** the AI now reads the same story as in a reply: the first message of the character, the card, the scenario, the lorebooks and the memory. With a preset it used to get only the chat after the greeting, so a draft could ignore the scene. The AI is also told that your persona knows only what the story has shown, and not the secrets on the card. Such a request is now about as long as a normal one. A backup with such a draft in a chat with lorebooks needs this version or a later one.
-- **Notice of a cut reply:** a reply the AI ended by itself, but without its trackers, no longer shows that the cutoff is ambiguous.
+## 0.1.31 (2026-12-31)
+
+Fixes found in play. No change of the database format or of the preset. What is sent to the AI changes only when it drafts a message for your persona. Backups of 0.1.28 to 0.1.30 open here. A backup of this version opens in those too, unless the AI drafted a message in a chat with active lorebooks.
+
+- **Stop keeps the text:** pressing **Stop** keeps what the AI had already written, as in SillyTavern. A stopped new version or continuation does not touch the one before, and a stopped draft stays in the message box. With only trackers written so far, nothing is kept (#285).
+- **Back button (Android):** in the chat, Back now sends the app to the background, as Home does. It used to close the app and lose a reply still being written (#285).
+- **Draft as your persona:** the AI now reads the same story as in a reply: the first message of the character, the card, the scenario, the lorebooks and the memory. With a preset it used to get only the chat after the greeting, so a draft could ignore the scene. The AI is also told that your persona knows only what the story has shown, and not the secrets on the card. Such a request is now about as long as a normal one. A backup with such a draft in a chat with lorebooks needs this version or a later one (#286).
+- **Notice of a cut reply:** a reply the AI ended by itself, but without its trackers, no longer shows that the cutoff is ambiguous (#285).
 
 ## 0.1.30 (2026-12-31)
 
