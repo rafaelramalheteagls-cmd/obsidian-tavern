@@ -62,7 +62,9 @@ test('T07 T08 paired local desktop, streaming, persistence, edit, branch and can
   await expect(page.getByRole('status')).toContainText('Stopped')
   await page.reload()
   await expect(page.locator('.feed').getByText('Cancel this turn')).toBeVisible()
-  await expect(page.locator('.row .assistant')).toHaveCount(1)
+  // What was written before the stop is still there after opening the page again.
+  await expect(page.locator('.row .assistant')).toHaveCount(2)
+  await expect(page.locator('.feed .row[data-message]').last()).toContainText('Mira')
   await page.getByRole('button',{name:'Edit',exact:true}).last().click()
   await page.getByRole('dialog').getByRole('textbox').fill('Edited locally')
   await button(page,'Save edit').click()

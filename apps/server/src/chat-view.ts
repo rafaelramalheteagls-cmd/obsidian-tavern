@@ -94,7 +94,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
     ...(memory?{manualMemory:memory}:{}),...(group?{group}:{}),...(v.configuration?.authorNote?{authorNote:v.configuration.authorNote}:{}),...(v.configuration?.scenario!==undefined?{scenario:v.configuration.scenario}:{}),
     ...(state.sessions[v.story]?.background?{background:state.sessions[v.story]!.background!}:{}),
     ...(persona!==undefined?{persona}:{}),...(character?{character}:{}),...(candidate?{candidate}:{}),
-    ...(ompContinue?{ompContinue}:{}),...(written&&importedReply(written)?{tailImported:true as const}:{}),...(canRepair?{repairNexus:'continuity-wrappers' as const}:
+    ...(ompContinue?{ompContinue}:{}),...(written&&importedReply(written)?{tailImported:true as const}:{}),...(ompContinue&&lastAttempt&&state.attempts[lastAttempt]?.reason==='stop'?{tailFinished:true as const}:{}),...(canRepair?{repairNexus:'continuity-wrappers' as const}:
       canComplete?{repairNexus:'missing-nexus' as const,...(canComplete.category?{repairCategory:canComplete.category}:{})}:{}),
     ...(v.configuration?.model!==undefined?{model:v.configuration.model}:{}),
     ...(retryTurn?{retryTurn}:{}),...(binding?{presetStatus:{name:v.preset?.name??binding.preset,

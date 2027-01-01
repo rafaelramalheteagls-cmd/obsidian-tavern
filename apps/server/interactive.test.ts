@@ -236,7 +236,7 @@ test.each(['stop','cancel-before','cancel-during','timeout','length','interrupte
         reply(Object.assign(stream,{headers:{},statusCode:200}))
         if(!body)stream.push('{"data":[{"id":"sample"}]}')
         else {
-          stream.push(frame(scenario==='echo'?secret:'Across the river.',null))
+          stream.push(frame(scenario==='echo'?secret:scenario==='cancel-during'?'':'Across the river.',null))
           if(scenario==='cancel-during')return
           stream.push(frame('',scenario==='length'?'length':'stop'))
           if(scenario!=='interrupted')stream.push('data: [DONE]\n\n')

@@ -225,9 +225,10 @@ test('owner chat, local swipes, interrupted recovery, revocation and bilingual e
     await correctionShot('01-continue-streaming')
     await click('Parar')
     await expect(button('Parar')).toHaveCount(0)
-    expect(await page.locator('article .prose').last().textContent()).toBe(original)
+    // Stop keeps what was written, also after the page is opened again.
+    await expect(page.locator('article .prose').last()).toHaveText(original+' Beyond the mill, a lantern swings.')
     await page.reload()
-    await expect(page.locator('article .prose').last()).toHaveText(original!)
+    await expect(page.locator('article .prose').last()).toHaveText(original+' Beyond the mill, a lantern swings.')
     await click('Abrir conversas')
     await click('Conexões de API')
     await click('Desconectar')

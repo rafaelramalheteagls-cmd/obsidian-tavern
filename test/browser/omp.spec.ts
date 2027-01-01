@@ -143,7 +143,8 @@ test('renders all OMP schemas and recovers, inspects and swipes from the real of
     await shot('11-mobile-streaming')
     await button('Stop').click()
     await expect(input).toBeEnabled()
-    expect(app.view(streaming).history.every(row=>row.role==='user')).toBe(true)
+    // What was written stays, and Continue takes it from the open tag.
+    expect(app.view(streaming).history.at(-1)).toMatchObject({role:'assistant',text:prose+'\n<obs_ne'})
     await page.setViewportSize({width:1920,height:1080})
 
     await go('Mooring Watch')

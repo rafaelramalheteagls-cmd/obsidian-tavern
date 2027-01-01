@@ -216,7 +216,7 @@ test('a reply loses its own name and stops before somebody else speaks',()=>{
   expect(speakerReply('Mira: more\nRowan: x','Mira',['Rowan'],{fresh:false,cut:false})).toBe('Mira: more\nRowan: x')
 })
 
-test('a greeting was not cut off, a reply without its trackers may have been',async()=>{
+test('a greeting and a reply the AI ended were not cut off, also without trackers',async()=>{
   const h=setup(),presets=new PresetLibrary(h.repo as MemoryRepository),{preset}=reviewOmpPreset()
   presets.save('Structures',preset)
   const branch=h.app.createSession(owner,{key:'greet',title:'Pier',presetFree:true,characterRevision:h.mira,group:[{revision:h.mira},{revision:h.ash}],greet:true})
@@ -228,12 +228,12 @@ test('a greeting was not cut off, a reply without its trackers may have been',as
   const after=chatView(h.app,h.repo,fixed,owner)
   expect(after.history.at(-1)!.text).toBe('Ash bows.')
   expect(after).toMatchObject({ompContinue:'ambiguous',tailImported:true})
-  // What the AI wrote keeps the notice.
+  // What the AI wrote and ended by itself was not cut off either.
   const wide:Gateway={...h.gateway,capabilities:{...h.gateway.capabilities,contextLimit:128000}}
   const prepared=prepareGeneration(h.app,owner,{key:randomUUID(),mode:'normal',guard:h.app.view(branch).guard,text:'Hello.',configuration:configuration()},gatewaySettings(wide))
   h.answer(prose.replaceAll(/[“”]/g,''))
   await generate(h.app,wide,owner,h.app.execute(owner,prepared.command),new AbortController().signal,async()=>{},true,undefined,prepared.inspection)
-  expect(view().ompContinue).toBe('ambiguous')
+  expect(view()).toMatchObject({ompContinue:'ambiguous',tailFinished:true})
   expect(view()).not.toHaveProperty('tailImported')
 })
 

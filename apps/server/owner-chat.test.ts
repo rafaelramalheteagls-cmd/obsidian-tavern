@@ -107,7 +107,8 @@ test('explicit retry reuses the failed or cancelled user turn and intentional id
     expect(failed.retryTurn).toBe(failed.history[0]?.id)
     const retry=await command('normal')
     const request={...retry,command:{...retry.command,retryTurn:failed.retryTurn}}
-    reply('Hold at the quay.',null,true)
+    // Only reasoning so far: a stop after the first words keeps them as the reply.
+    reply('',null,true)
     const stream=await api('live/direct',request)
     await expect.poll(()=>calls.length).toBe(2)
     const duplicate=await api('live/direct',request)
@@ -197,7 +198,7 @@ test('concurrent operations, duplicate receipt, cancellation, stale result and r
   const {host,api,json,activate,view,command,reply,calls,action}=await setup()
   try{
     await activate()
-    reply('Discard me',null,true)
+    reply('',null,true)
     const input=await command('normal','One')
     const r=await api('live/direct',input)
     await expect.poll(()=>calls.length).toBe(1)

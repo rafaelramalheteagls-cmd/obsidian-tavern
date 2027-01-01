@@ -160,7 +160,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
       documents.write('live-diagnostics.json',JSON.stringify(diagnostics,null,2))
     } catch { /* Local diagnostics must not affect generation. */ }
   }
-  const active = new Map<string,{controller:AbortController;owner:string}>()
+  const active = new Map<string,{controller:AbortController;owner:string;keep?:()=>void}>()
   let checkingConnection=0
   const auxiliary=profiles&&access&&vault?{profiles,access,models,tokenizers,vault}:undefined
   const drafts=auxiliary?new CharacterDrafts(auxiliary,()=>!!active.size):undefined
@@ -666,10 +666,11 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
   routes.post('/cancel',async req=>{
     const {attempt}=stop.parse(req.body)
     const owner=req.session().owner
-    const status=app.cancel(owner,attempt)
     const running=active.get(attempt)
-    if (running?.owner===owner) running.controller.abort()
-    return {status}
+    // Kept in the same step: nothing that arrives later can be added to it.
+    try{if(running?.owner===owner)running.keep?.()}
+    finally{if(running?.owner===owner)running.controller.abort()}
+    return {status:app.cancel(owner,attempt)}
   })
   routes.stream('/generate',(req,open)=>dispatch(req,open,false))
   if(live)routes.stream('/live/send',(req,open)=>dispatch(req,open,true))
@@ -801,7 +802,7 @@ export function createHost(repo:Repository,platform:HostPlatform,{gateway=new Fa
         approved?.chat?{digest:approved.chat.digest,exposed:text=>send({type:'exposed',text}),phase:phase=>send({type:'phase',phase})}:undefined,
         prepared?.inspection,prepared?.settings.estimator,(compiled,context)=>{
           observed=prepared?.inspection??inspectArtifact(compiled,context,gatewaySettings(gateway),{gateway},attempt)
-        })
+        },keep=>{active.get(attempt)!.keep=keep})
       if('accounting' in result)usage=result.accounting
       if(resume && (result.status==='ready'||result.status==='partial')) app.execute(owner,{op:'discard',attempt:resume,key:'drop-'+command.key})
       const compiled='compiled' in result ? result.compiled : undefined

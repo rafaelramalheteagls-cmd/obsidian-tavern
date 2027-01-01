@@ -4,11 +4,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
-import androidx.activity.OnBackPressedDispatcher;
 
 /**
  * Offers the system Back button to the page first, which closes its open dialog or side drawer
- * (src/back.ts). If the page has nothing to close, or does not answer, Back does its default action.
+ * (src/back.ts). If the page has nothing to close, or does not answer, the app goes to the background as with
+ * the Home button. The default would close the page, and with it a reply that is still being written.
  */
 class PageBack extends OnBackPressedCallback {
 
@@ -33,11 +33,11 @@ class PageBack extends OnBackPressedCallback {
     private final Runnable leave;
     private boolean asking;
 
-    PageBack(WebView view, OnBackPressedDispatcher dispatcher) {
+    PageBack(WebView view, Runnable leave) {
         this(
             (script, answer) -> view.evaluateJavascript(script, answer::accept),
             (milliseconds, task) -> new Handler(Looper.getMainLooper()).postDelayed(task, milliseconds),
-            dispatcher::onBackPressed
+            leave
         );
     }
 
@@ -63,11 +63,6 @@ class PageBack extends OnBackPressedCallback {
         settled[0] = true;
         asking = false;
         if (handled) return;
-        setEnabled(false);
-        try {
-            leave.run();
-        } finally {
-            setEnabled(true);
-        }
+        leave.run();
     }
 }
