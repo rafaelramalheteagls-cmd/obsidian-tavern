@@ -29,6 +29,7 @@ import {NarrativeText} from './NarrativeText.tsx'
 import {MessageActions,ListenButton,TranslateButton} from './MessageActions.tsx'
 import {TranslationNote,translateLabel,useMessageTranslations} from './translation.tsx'
 import {EmptyChat} from './EmptyChat.tsx'
+import {StoryMap} from './StoryMap.tsx'
 import {NewChat} from './NewChat.tsx'
 import {ChatList,RenameChat,messageTime} from './ChatList.tsx'
 import {flushDrafts,readDraft,saveDraft} from './drafts.ts'
@@ -121,6 +122,8 @@ function App(){
   const detailsClose=useRef<HTMLButtonElement>(null)
   const drawerTrigger=useRef<HTMLButtonElement|null>(null)
   /** A message from the search that the feed must show next; null is the opening greeting. */
+  /** Renaming was asked for in the story map, so it goes back there. */
+  const [mapReturn,setMapReturn]=useState(false)
   const jumpTo=useRef<string|null|undefined>(undefined)
   const chatScroll=useRef<{branch:string;top:number;follow:boolean}|null>(null)
   const [catalog,setCatalog]=useState<Catalog>({selected:'demo',profiles:[]})
@@ -294,7 +297,7 @@ function App(){
   const [blocked,setBlocked]=useState(false)
   const [engineContext,setEngineContext]=useState<EngineContext>()
   const [menu,setMenu]=useState(false)
-  const [dialog,setDialog]=useState<'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|'guide'|'quickReplies'|'scenario'|'look'|null>(null)
+  const [dialog,setDialog]=useState<'map'|'new'|'prompt'|'edit'|'raw'|'picker'|'generation'|'presets'|'search'|'persona'|'character'|'rename'|'guide'|'quickReplies'|'scenario'|'look'|null>(null)
   const [renaming,setRenaming]=useState<ChatItem>()
   const [sheet,setSheet]=useState<ChatCharacter>()
   const [parameterEdit,setParameterEdit]=useState<ParameterEdit>()
@@ -304,7 +307,7 @@ function App(){
   const pickerTrigger=useRef<HTMLButtonElement|null>(null)
   const parametersTrigger=useRef<HTMLButtonElement|null>(null)
   const presetsTrigger=useRef<HTMLButtonElement|null>(null)
-  const toolbarDialog=useRef<'picker'|'generation'|'presets'|null>(null)
+  const toolbarDialog=useRef<'map'|'picker'|'generation'|'presets'|null>(null)
   const [roleplayDefault,setRoleplayDefault]=useState<{name:string;binding:NonNullable<Inspection['binding']>}|null>(null)
   const [edit,setEdit]=useState({target:'',text:''})
   const [text,setBox]=useState('')
@@ -669,6 +672,17 @@ function App(){
     const el=feed.current,branch=view?.guard.branch
     if(!detailsDrawer&&jumpTo.current!==undefined&&el&&branch){drawTarget();restoreFeed(el,branch)}
   },[detailsDrawer])
+  /** From the story map: opens a path where it stopped, or at one of its messages. */
+  async function openPath(branch:string,message?:string){
+    if(branch!==view?.guard.branch){
+      if(presetWorkNow.current!=='idle'||!canLeaveMemory())return
+      clearChat()
+      try{if(!await refresh(branch))return}catch(e){close();report(e);return}
+    }
+    close()
+    if(message===undefined)closeDrawer()
+    else showMessage(message)
+  }
   function closeDrawer(){
     const toggle=drawerTrigger.current??document.querySelector<HTMLButtonElement>(menu?'.navToggle':'.detailsToggle')
     drawerTrigger.current=null
@@ -1141,7 +1155,7 @@ function App(){
       </div></article>})
   },[translations,aloud,translatedTo,canTranslate,remote,display,displayRow,project,present,view,route,tail,t,tr,messageMenu,generationLocked,locked,messageActionReason,continuing,run,continuedOmp,continued,firstRow,lastRow,prefs,language,index,
     canRegenerate,canAlternate,canContinue,regenerateDenied,alternativeDenied,continueDenied,continuationStatus,nothingCut,continuationBlocked,reportMessageAction])
-  function branchName(item:ChatItem){
+  function branchName(item:Pick<ChatItem,'branch'|'session'|'branchName'>){
     return item.branch===item.session?undefined:({Branch:t.branch,Recovery:t.recovery,Edit:t.edited} as Record<string,string>)[item.branchName]??item.branchName
   }
   const automaticMemory=useAutomaticMemory({branch:view?.guard.branch,session:view?.session?.id,configuration:view?.session?.configuration.id,t:tr,
@@ -1514,6 +1528,7 @@ function App(){
     })
   }
   function openNew(){setDialog('new')}
+  function closeRename(){close();if(mapReturn){setMapReturn(false);setDialog('map')}}
   const colors=applied(prefs)
   const presetBeside=presetPanel==='side'&&route==='chat'&&!!view?.session
   return <div className="shell" style={paletteStyle(colors)} data-toned={!classicSurfaces(colors)} data-mode={mode} data-menu={menu} data-details={detailsDrawer}
@@ -1868,6 +1883,7 @@ function App(){
           changePersona={route==='chat'&&view.session?{blocked:personaBlocked,open:()=>setDialog('persona')}:undefined}
           changeScenario={route==='chat'&&view.session&&(character||view.group)?{blocked:personaBlocked,open:()=>setDialog('scenario')}:undefined}
           changeLook={route==='chat'?()=>setDialog('look'):undefined}
+          openMap={route==='chat'&&view.session?()=>setDialog('map'):undefined}
           newChat={route==='chat'&&view.session&&current?.again?()=>void startAgain(view.session!.id):undefined}
           restore={route==='chat'&&!archived?()=>void action('restore',view.guard.head):undefined} restoreBlocked={generationLocked||!!view.candidate}
           openCharacter={route==='chat'&&!view.group&&cardOf()?()=>{setSheet(cardOf());setDialog('character')}:undefined}/>}
@@ -1890,8 +1906,11 @@ function App(){
         if(navigate('chat'))await change(branch)
         requestAnimationFrame(()=>input.current?.focus())
       }}/>}
-    {dialog==='rename'&&renaming&&<RenameChat item={renaming} branch={branchName(renaming)} t={tr} close={close}
-      save={async title=>{await labelChat(renaming,{title});close()}}/>}
+    {dialog==='map'&&route==='chat'&&view?.session&&<StoryMap branch={view.guard.branch} title={current?.title??''} t={tr} language={language} blocked={locked||viewStatus==='loading'||presetWork!=='idle'||memorySaving}
+      close={close} name={path=>branchName({branch:path.branch,session:view.session!.id,branchName:path.name})??t.main} open={(branch,message)=>void openPath(branch,message)}
+      rename={branch=>{const item=chats.find(item=>item.branch===branch);if(item){setRenaming(item);setMapReturn(true);setDialog('rename')}}}/>}
+    {dialog==='rename'&&renaming&&<RenameChat item={renaming} branch={branchName(renaming)} t={tr} close={closeRename}
+      save={async title=>{await labelChat(renaming,{title});closeRename()}}/>}
     {dialog==='guide'&&route==='chat'&&view&&tail?.role==='assistant'&&<GuideReply initial={asked.current?.turn===guideTurn?asked.current.text:''} t={tr} close={close} run={guidance=>{
       asked.current={turn:guideTurn,text:guidance}
       close()

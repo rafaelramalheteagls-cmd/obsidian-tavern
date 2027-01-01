@@ -109,6 +109,17 @@ export type ChatItem = {branch:string; session:string; title:string; branchName:
   at:number;preview:string;avatar:string|null;pinned?:true
   /** Has a character, so another chat can start the same way. */
   again?:true}
+type PathPoint={message:string;text:string;/** How many versions this reply has, when there is more than one. */versions?:number}
+/** One branch of a chat in its story map. */
+export type StoryPath={branch:string;name:string;
+  /** The path it leaves. Null for the main one. */
+  parent:string|null
+  /** Messages after it leaves the other path, and the time of the last one. */
+  messages:number;at:number
+  /** The last message it shares, and its number in the chat. Absent when it leaves at the very beginning. */
+  split?:PathPoint&{number:number}
+  /** The first message of its own. */
+  first?:PathPoint;greeting?:string}
 /** The main branch stands for the chat. */
 const imageId=z.string().regex(/^[a-f0-9]{64}$/)
 /** The image behind one chat: its own, or none at all. Absent means the one for all chats. */
