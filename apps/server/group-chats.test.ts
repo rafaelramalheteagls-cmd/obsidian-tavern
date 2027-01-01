@@ -448,3 +448,18 @@ test('everybody greets: each greeting is a message of its own, which a later car
   const plain=h.app.createSession(owner,{key:'plain',title:'Pier',presetFree:true,characterRevision:h.mira,group:request.group})
   expect(chatView(h.app,h.repo,plain,owner).history).toEqual([])
 })
+
+for(const preset of [false,true])test('lore reads the greeting of a group without the name before it, whoever speaks, '+(preset?'with':'without')+' a preset',()=>{
+  const h=setup()
+  if(preset)h.bind()
+  const studio=new LorebookStudio(h.repo as MemoryRepository),target={kind:'session' as const,id:h.branch}
+  // The greeting is "I am Mira.", also in the turn of Rowan. The second key only fits with the name in front.
+  const saved=studio.save({entries:[{keys:['I am Mira'],order:1,content:'Said.'},{keys:['/^Mira:/'],order:2,content:'Named.'}]}),pins=[{book:saved.summary.id,revision:saved.revision}]
+  studio.bind({...target,pins,expectedRevision:studio.binding(target).revision})
+  studio.bind({...target,pins,expectedRevision:studio.binding(target).revision,runtime:true})
+  for(const speaker of [h.mira,h.rowan]){
+    const {messages}=h.prepare('normal','Hello.',speaker).inspection
+    expect(messages.filter(row=>row.content.includes('Said.'))).toHaveLength(1)
+    expect(messages.some(row=>row.content.includes('Named.'))).toBe(false)
+  }
+})

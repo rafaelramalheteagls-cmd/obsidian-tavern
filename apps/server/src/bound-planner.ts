@@ -10,7 +10,7 @@ import {manualMemoryMetadata} from '@tavern/core'
 import {promptRegex,type PromptRegex} from './prompt-regex.ts'
 import {withCardRegex} from './card-regex.ts'
 import {projectGuidance,projectNote} from './author-note.ts'
-import {castOf,identityNames,isSample,projectIdentity,promptOpening} from './character-identity.ts'
+import {castOf,identityNames,isSample,projectIdentity,projectOpening,promptOpening} from './character-identity.ts'
 
 export type PlanSettings={
   readonly contextLimit:number;readonly output:number;readonly estimator:TokenEstimator
@@ -98,7 +98,7 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
     knownPersona.appearance,knownPersona.personality].filter(value=>value.trim()).join('\n'):
     persona===undefined&&cast.persona?cast.user+': '+cast.persona:undefined
   const fields=character?.fields
-  const opening=promptOpening(context,names)
+  const opening=promptOpening(context,names),said=projectOpening(context,names)
   const greeting=opening&&regex?regex.apply(opening,2,history.length):opening
   const narrative=(value:string|undefined,limit=requestMessageUnits)=>
     !value?.trim()?undefined:projectIdentity(value,names,limit)
@@ -109,7 +109,9 @@ export function boundPlan(original:Inputs,settings:PlanSettings,summary?:Automat
   // The existing built-in lore provider is eligible only for the sample chat.
   const lore=!sample?[]:activate(history.map(item=>item.text))
   const runtime=runtimePlan(context,settings.estimator,
-    Math.min(settings.contextLimit-settings.output-(settings.margin??128)-(settings.budgetConfig?.reasoning??0),settings.inputCeiling??Infinity))
+    Math.min(settings.contextLimit-settings.output-(settings.margin??128)-(settings.budgetConfig?.reasoning??0),settings.inputCeiling??Infinity),
+    // Without the name a group puts before it: lore reads what was said.
+    context.group?.opener?regex&&said?regex.apply(said,2,history.length):said:greeting)
   const blocks=(runtime?.blocks??[]).flatMap(block=>{
     const content=regex?.apply(block.content,5,block.placement.position==='at-depth'?block.placement.depth??4:null)??block.content
     return content?[{...block,content}]:[]
