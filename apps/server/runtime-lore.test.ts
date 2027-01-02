@@ -245,13 +245,42 @@ test('retries use the committed input once and require the exact consent configu
   expect(preview().inspection.runtimeLore).toBeUndefined()
 })
 
-test('unverified tracker markup fails closed without echoing it in a diagnostic',()=>{
-  const {app,bind,preview}=fixture()
+const inspected=(result:ReturnType<ReturnType<typeof fixture>['preview']>)=>({
+  lore:result.inspection.runtimeLore!.decisions.some(row=>row.final==='included'),
+  skipped:JSON.stringify(result.inspection.diagnostics).includes('lore-history-omp-skipped')})
+test.each([
+  ['a word only in a tracker','<obs_world>\nsignal\n</obs_world>\n\nRain falls.',false,false],
+  ['a word in the story','<obs_world>\nRain\n</obs_world>\n\nThe signal burns.\n\n<obs_nexus>\n<obs_mind>\nRain\n</obs_mind>\n</obs_nexus>',true,false],
+  ['a tracker that never ends','Rain falls.\n\n<obs_nexus>\nsignal',false,false],
+  ['a word only in a letter','Rain falls.\n\n<obs_letter>\nsignal\n</obs_letter>',false,false],
+  ['a word in the story beside a letter','The signal burns.\n\n<obs_letter>\nRain\n</obs_letter>',true,false],
+  ['a letter that never ends','The signal burns.\n\n<obs_letter>\nRain',false,true],
+  ['an end without its start','signal\n</obs_world>\n\nThe signal burns.',false,true]
+])('a reply with unverified trackers keeps the next turn going: %s',(_,reply,lore,skipped)=>{
+  const imported=fixture(),written=fixture()
+  imported.app.execute(owner,{op:'import',key:'import',guard:imported.guard(),turns:[{role:'user',texts:['Hi'],selected:0,at:0},{role:'assistant',texts:[reply],selected:0,at:1}]})
+  const attempt=written.app.execute(owner,written.preview('safe').command)
+  written.app.finish(owner,attempt,reply,'stop')
+  written.app.execute(owner,{op:'accept',key:randomUUID(),attempt})
+  for(const {bind,preview} of [imported,written]){
+    bind();bind(true)
+    for(const mode of ['normal','impersonate'] as const){
+      const result=preview(mode==='normal'?'safe':'',mode)
+      expect(inspected(result)).toEqual({lore,skipped})
+      // The diagnostic never repeats the text it skipped.
+      expect(JSON.stringify(result.inspection.diagnostics)).not.toContain('signal')
+      expect(()=>requireDispatchable(result.inspection)).not.toThrow()
+    }
+  }
+})
+
+test.each([[3,true],[5,false]])('imported replies with trackers keep their place for the scan depth: %i messages after the word',(after,active)=>{
+  const {app,bind,preview,guard}=fixture(),skipped='The signal burns.\n\n<obs_letter>\nRain'
+  const turns=(...texts:string[])=>texts.map((text,index)=>({role:index%2?'assistant' as const:'user' as const,texts:[text],selected:0,at:index}))
+  // Six messages are read: the new one and the last five.
+  app.execute(owner,{op:'import',key:'import',guard:guard(),turns:turns('signal',skipped,'Rain.',skipped,'Rain.',skipped).slice(0,after+1)})
   bind();bind(true)
-  const attempt=app.execute(owner,preview('safe').command)
-  app.finish(owner,attempt,'<obs_world>signal</obs_world>','stop')
-  app.execute(owner,{op:'accept',key:randomUUID(),attempt})
-  expect(()=>preview('safe')).toThrow(/^invalid-lore-input$/)
+  expect(inspected(preview('safe')).lore).toBe(active)
 })
 
 test('a plain reply past the search bound keeps the next turn going and only skips that reply',()=>{

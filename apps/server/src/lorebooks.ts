@@ -1,6 +1,6 @@
 import {randomUUID} from './web.ts'
 import {entryStatus,loreSearchLineLimit,planLore,simulateLore,type LorePlan} from '@tavern/lore-engine'
-import {loreEffects,loreIdentity,scanSources,selectionSettings,withGreeting} from './runtime-lore.ts'
+import {loreEffects,loreIdentity,scanSources,selectionSettings,storyLine,withGreeting} from './runtime-lore.ts'
 import {castOf,identityNames,projectOpening} from './character-identity.ts'
 import {cardInChat} from './author-note.ts'
 import {sha256Hex,guardOf,matches,branchPath} from '@tavern/core'
@@ -202,8 +202,9 @@ export class LorebookStudio {
       const ancestry=rows.filter(item=>!branch.omitted?.[item.id]).map(item=>{
         ensure(item.role==='user'||item.role==='assistant','stale')
         if(item.attempt)ensure(state.attempts[item.attempt]?.status==='accepted','stale')
-        // As in generation: an over-long reply keeps its slot but is not searched.
-        return item.text.length>loreSearchLineLimit?null:item.text
+        // As in generation: trackers are not searched, and an over-long reply keeps its slot but is not searched.
+        const text=item.role==='user'?item.text:storyLine(item.text)
+        return text===null||text.length>loreSearchLineLimit?null:text
       })
       const character=cardInChat(configuration.characterRevision?this.repo.readLibrary?.().characterRevisions[configuration.characterRevision]:undefined,configuration)
       const binding=configuration.persona,personaRevision=binding?this.repo.readPersonas?.().personaRevisions[binding.revision]:undefined
