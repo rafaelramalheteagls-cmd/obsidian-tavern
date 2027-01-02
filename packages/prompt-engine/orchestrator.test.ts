@@ -26,3 +26,14 @@ test('memory that is left out to save the reply has no origin',()=>{
   expect(plan).toEqual({reason:'budget'})
   expect(origin).toEqual({summaries:[],facts:[],passages:[]})
 })
+test('beside messages that have to stay, the newest summaries that fit go out instead of none',()=>{
+  const text=(name:string)=>name+' '+'walked along the harbor wall. '.repeat(30),names=['Ana','Bia','Caio']
+  const rows=names.map((name,index)=>({id:name,version:2,kind:'summary',story:'s',sources:['m'+index*2,'m'+(index*2+1)],audience:'*',text:text(name),origin:'model',created:index} satisfies RangeSummary))
+  const cost=(memory:AutomaticMemoryInput|undefined)=>memory?.reason==='included'?fallback.message(memory.message):0
+  const plan=(kept:number)=>orchestrate({...sources,facts:[],automaticMemory:rows},{limit:9000,estimator:fallback,leading:false,search:{rank:items=>[...items],find:()=>[]},
+    build:memory=>memory,eligible:memory=>kept+cost(memory)<=9000,space:memory=>({cut:0,history:kept,input:kept+cost(memory)})})
+  const one=fallback.message({role:'system',content:text('Ana')})
+  expect(plan(1000).origin.summaries.map(row=>row.id)).toEqual(names)
+  expect(plan(9000-one*2-150).origin.summaries.map(row=>row.id)).toEqual(['Bia','Caio'])
+  expect(plan(9000-20).plan).toEqual({reason:'budget'})
+})

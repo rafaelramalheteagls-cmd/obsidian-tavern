@@ -53,12 +53,19 @@ export function planWithOrigin(context:Context,contextLimit=8192,output=512,esti
   const first=make(context),tighter=context.tighterMemory
   if(!tighter)return first
   // A message with no room goes out as its summary rather than not at all. That takes some room itself, so one more may need its own.
-  let best=first,last=first,rows:readonly {sources:readonly string[]}[]=context.automaticMemory??[]
-  for(let tries=0;tries<2;tries++){
-    const lost=new Set(removedMessages(last.plan)),next=tighter.automaticMemory.slice(0,tighter.automaticMemory.findLastIndex(row=>row.sources.some(id=>lost.has(id)))+1)
-    if(!lost.size||covered(next)<=covered(rows))break
-    last=make({...context,automaticMemory:next,facts:tighter.facts});rows=next
-    if(last.plan.dispatchEligible&&(!best.plan.dispatchEligible||removedMessages(last.plan).length<removedMessages(best.plan).length))best=last
+  // Where the summaries themselves had no room beside a message, that message gives way to its summary too.
+  type Rows=readonly {id:string;sources:readonly string[];use?:string|undefined}[]
+  const missing=({plan,origin}:typeof first,rows:Rows)=>{
+    const told=new Set(origin.summaries.map(row=>row.id))
+    return new Set([...removedMessages(plan),...(told.size?rows.flatMap(row=>told.has(row.id)||row.use==='never'?[]:row.sources):[])])
+  }
+  let best=first,rows:Rows=context.automaticMemory??[],lost=missing(first,rows),least=lost.size
+  for(let tries=0;tries<2&&lost.size;tries++){
+    const all=tighter.automaticMemory,more=all.findIndex((_,index)=>covered(all.slice(0,index+1))>covered(rows))
+    if(more<0)break
+    const next=all.slice(0,Math.max(more,all.findLastIndex(row=>row.sources.some(id=>lost.has(id))))+1),made=make({...context,automaticMemory:next,facts:tighter.facts})
+    rows=next;lost=missing(made,rows)
+    if(made.plan.dispatchEligible&&(!best.plan.dispatchEligible||lost.size<least)){best=made;least=lost.size}
   }
   return best
 }
