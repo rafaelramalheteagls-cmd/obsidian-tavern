@@ -1,11 +1,12 @@
 import type {Narrative} from './index.ts'
+import {withoutTrackers} from '@tavern/core'
 import {projectNames} from '@tavern/contracts'
 import {narrator,project,type Cast} from '@tavern/character-engine'
 import {namedLine} from '@tavern/chat-engine'
 import {requestMessageUnits} from '@tavern/prompt-engine'
 
 type Names={readonly user:string;readonly char:string}
-type Inputs=Pick<ReturnType<Narrative['context']>,'configuration'|'character'|'persona'|'group'>
+type Inputs=Pick<ReturnType<Narrative['context']>,'configuration'|'character'|'persona'|'group'>&{mode?:string}
 
 /**
  * The scripted sample chat, whose cast no other chat may get. It has no character and the opening that comes with the app:
@@ -40,6 +41,6 @@ export function projectOpening({configuration,character,group}:Inputs,names:Name
 }
 /** The opening as the AI reads it: a group names who said it, like every other reply. */
 export function promptOpening(context:Inputs,names:Names){
-  const text=projectOpening(context,names),opener=context.group?.opener
+  const said=projectOpening(context,names),opener=context.group?.opener,text=said&&context.mode==='impersonate'?withoutTrackers(said)||said:said
   return text&&opener?namedLine(opener.fields.name,text,requestMessageUnits):text
 }

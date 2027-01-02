@@ -116,7 +116,8 @@ test('a branch, and every kind of reply, has its own answer',async()=>{
   // This chat has no persona chosen, and the characters do not write this one.
   expect(draft.speaker).toBeUndefined()
   expect(draft.components.some(row=>row.kind==='facts'||row.kind==='summaries')).toBe(false)
-  expect(reached(draft,'lantern')).toEqual(['message exact 2'])
+  // It reads the messages without their trackers, so not word for word.
+  expect(reached(draft,'lantern')).toEqual(['message probable 2'])
   // A reply with complete trackers can not be continued, so there is no request to look at.
   expect((await chat.ask('continue')).status).toBe('blocked')
   await chat.say('Helena waits on the stair for the')

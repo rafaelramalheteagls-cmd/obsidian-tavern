@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { Catalog, ChatItem, View, Start, Inspection, Review, Access, AccessState, AttemptTransport,AttemptInspection,Connection,EngineRevision,AuthorNoteReceipt,ManualMemoryReceipt } from '@tavern/contracts'
 import {messageTextLimit,personaTitle,projectNames} from '@tavern/contracts'
-import {OmpStream,placeTranslation,translatableParts,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
+import {OmpStream,placeTranslation,translatableParts,withoutTrackers,type OmpContract,type ParsedOmpResponse} from '@tavern/contracts/omp'
 import { api, pair, RequestError, stream } from './api.ts'
 import {WritingControl} from './WritingControl.tsx'
 import { Icon, Brand } from './icons.tsx'
@@ -876,7 +876,7 @@ function App(){
           setPhase('streaming')
           draft+=item.text
           if(completeTrackers)return
-          if(mode==='impersonate')setText(draft)
+          if(mode==='impersonate')setText(withoutTrackers(draft))
           else {
             if(structured){
               structured.parser.append(item.text)

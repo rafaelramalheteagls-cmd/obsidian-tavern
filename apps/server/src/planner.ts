@@ -1,9 +1,10 @@
 import {loreHistoryDiagnostics,runtimePlan} from './runtime-lore.ts'
 import {nameKey} from '@tavern/world-engine'
-import { fallback,ompTrackers,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
+import { fallback,ompTrackers,withoutTrackers,manualMemoryMetadata,type TokenEstimator,type EffectiveModel,type ModelPlanProvenance } from '@tavern/core'
 import { activate } from '@tavern/lore-engine'
 import {factsForReply,findPassages} from '@tavern/memory-engine'
-import { automaticMemoryId,factsId,passagesId,worldStateId,orchestrate,type WorldTelling,uncovered,type AutomaticMemoryInput,type MemoryOrigin,allocateBudget,guidanceId,authorNoteId,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
+import {namedLine} from '@tavern/chat-engine'
+import { automaticMemoryId,factsId,passagesId,worldStateId,orchestrate,type WorldTelling,uncovered,type AutomaticMemoryInput,type MemoryOrigin,allocateBudget,guidanceId,authorNoteId,requestMessageUnits,budgetDiagnostic,compile,exceedsMessageLimit,historyBudgetUnits,manualMemoryId,strictBudget,withOriginal,type Block,type BudgetUnit } from '@tavern/prompt-engine'
 import {boundPlan,modelArtifact,type PlanSettings} from './bound-planner.ts'
 import {projectGuidance,projectNote} from './author-note.ts'
 import {castOf,identityNames,isSample,projectIdentity,projectOpening,promptOpening} from './character-identity.ts'
@@ -46,9 +47,24 @@ export function changedMessages(history:Context['history'],plan:PromptPlan):stri
   })
 }
 
+/**
+ * A draft is written for the player, who does not know what trackers say of the thoughts of others. Messages that end
+ * with them also lead the AI to write one more reply of the story instead of a message.
+ */
+function forDraft(context:Context):Context{
+  if(context.mode!=='impersonate')return context
+  const story=(text:string)=>withoutTrackers(text)||text
+  return {...context,history:context.history.map(line=>{
+    if(line.omitted)return line
+    const said=line.said&&{...line.said,text:story(line.said.text)}
+    return said?{...line,said,text:namedLine(said.name,said.text,requestMessageUnits)}:{...line,text:story(line.text)}
+  }),...(context.loreInput?{loreInput:{...context.loreInput,ancestry:context.loreInput.ancestry.map(line=>typeof line==='string'?story(line):line)}}:{})}
+}
+
 export const plan=(...input:Parameters<typeof planWithOrigin>):PromptPlan=>planWithOrigin(...input).plan
 /** The same plan, and beside it where its memory comes from. `context.world` tells the state of the story, where the chat asks for it. The origin is no part of the plan, so it changes neither the request nor its digest. */
 export function planWithOrigin(context:Context,contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings,world=context.world):{plan:PromptPlan;origin:MemoryOrigin} {
+  context=forDraft(context)
   const make=(context:Context)=>planOnce(context,contextLimit,output,estimator,settings,world),covered=(rows:readonly {sources:readonly string[]}[])=>rows.reduce((sum,row)=>sum+row.sources.length,0)
   const first=make(context),tighter=context.tighterMemory
   if(!tighter)return first
@@ -56,7 +72,7 @@ export function planWithOrigin(context:Context,contextLimit=8192,output=512,esti
   // Where the summaries themselves had no room beside a message, that message gives way to its summary too.
   type Rows=readonly {id:string;sources:readonly string[];use?:string|undefined}[]
   const missing=({plan,origin}:typeof first,rows:Rows)=>{
-    const told=new Set(origin.summaries.map(row=>row.id))
+    const told=new Set(origin.summaries.flatMap(row=>row.part?[]:[row.id]))
     return new Set([...removedMessages(plan),...(told.size?rows.flatMap(row=>told.has(row.id)||row.use==='never'?[]:row.sources):[])])
   }
   let best=first,rows:Rows=context.automaticMemory??[],lost=missing(first,rows),least=lost.size

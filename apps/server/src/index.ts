@@ -1,6 +1,6 @@
 import {loreSources} from './runtime-lore.ts'
 import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance,RangeSummary} from '@tavern/core'
-import { sha256Hex,withHistoryTrim,withPresetChanges,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, branchPath,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
+import { sha256Hex,withoutTrackers,withHistoryTrim,withPresetChanges,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, branchPath,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import type {WorldSource} from './world-engine.ts'
 import {projectIdentity} from './character-identity.ts'
 import {validStoryChoice,type StoryChoice} from '@tavern/core'
@@ -220,7 +220,7 @@ export class Narrative {
   finish(owner:string,id:string,text:string,end:chat.End,retain=this.retainPartials) {
     return writeStoryState(this.repo,this.branchOf(id),s=>{
       const attempt=chat.owned(s,id,owner)
-      if(!attempt.completeTrackers)return chat.finish(s,id,owner,this.spoken(s,attempt,text),end,retain)
+      if(!attempt.completeTrackers)return chat.finish(s,id,owner,attempt.mode==='impersonate'?withoutTrackers(text):this.spoken(s,attempt,text),end,retain)
       const source=attempt.target?ompSource(s,s.revisions[attempt.target]):undefined
       const contract=historicalOmp(source,this.repo.readPresets?.())
       const repaired=end==='stop'&&contract?recoverMissingNexus(attempt.prefix,text,contract):undefined

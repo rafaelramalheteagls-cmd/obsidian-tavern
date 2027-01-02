@@ -561,6 +561,28 @@ test.each([[1700,2600,500],[3600,2600,500],[150,3200,2000],[150,4400,1000],[150,
   }finally{await h.close()}
 },60000)
 
+test.each([[300,'whole'],[7000,'end']])('a sudden message of %i characters never leaves the oldest summary out (%s)',async(long,oldest)=>{
+  const words=(count:number)=>'The keeper counts lanterns along the harbor wall. '.repeat(Math.ceil(count/50))
+  const h=await setup(1,true,crowded.map(words))
+  try{
+    await h.api('connections',{...h.profile,contextLimit:32000,maxOutput:8192})
+    let number=0
+    h.answers.reply=res=>h.answer(res,'Answer '+number+'. '+words(2600))
+    h.answers.summary=(res,at)=>h.answer(res,'SUMMARY:\nPart '+at+'. '+words(1500)+'End of part '+at+'.')
+    await h.toggle(true)
+    for(number=1;number<=9;number++){
+      await h.say('Question '+number+'. '+words(number===9?long:300))
+      if(number<9)await expect.poll(async()=>(await h.status()).state,{timeout:9000}).toBe('idle')
+    }
+    const view=h.app.view(h.branch),stored=h.app.summaries(h.app.story(h.branch),view.configuration,view.sent).automaticMemory!
+    const sent=h.replies.at(-1)!.messages.map(message=>message.content).join('\n')
+    const carried=stored.map(row=>sent.includes(row.text)?'whole':sent.includes(row.text.slice(-40))?'end':'out')
+    expect(carried).toEqual([oldest,...stored.slice(1).map(()=>'whole')])
+    expect(stored.length).toBeGreaterThan(1)
+    expect(sent).toContain('Question 9.')
+  }finally{await h.close()}
+},60000)
+
 test('messages sent while memory waits for the provider do not push others out of the prompt',async()=>{
   const words=(count:number)=>'The keeper counts lanterns along the harbor wall. '.repeat(Math.ceil(count/50))
   const h=await setup(1,true,Array.from({length:4},()=>words(11000)))

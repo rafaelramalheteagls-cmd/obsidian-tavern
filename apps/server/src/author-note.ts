@@ -16,7 +16,7 @@ export function projectNote({configuration,mode,trackerRepair}:Inputs,names:{rea
 }
 
 /** A draft is written from the same card as a reply, which can hold what the persona has no way of knowing. */
-const draftRule='[This draft is for {{user}}. {{user}} knows only what {{user}} has seen, heard or been told in the story so far, and what the description of {{user}} says. The descriptions of the other characters are background for you alone: do not let {{user}} mention, hint at or act on anything in them that the story has not shown to {{user}}. When in doubt, leave it out.]'
+const draftRule='[This draft is for {{user}}. {{user}} knows only what {{user}} has seen, heard or been told in the story so far, and what the description of {{user}} says. The descriptions of the other characters are background for you alone: do not let {{user}} mention, hint at or act on anything in them that the story has not shown to {{user}}. When in doubt, leave it out. Write only what {{user}} does and says now. Do not write a reply of the story: no narration, actions or words of anyone else, and no trackers.]'
 /** What the owner asked of this version of the reply, or the rule for a draft. It closes the history and is not part of the chat. */
 export const projectGuidance=({guidance,mode}:{readonly guidance?:string;readonly mode:Mode},names:{readonly user:string;readonly char:string}):Message|undefined=>mode==='impersonate'?
   {role:'system',content:projectIdentity(draftRule,names)??draftRule}:guidance?
