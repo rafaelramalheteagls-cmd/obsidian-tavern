@@ -529,15 +529,15 @@ test('with a large preset every message reaches the AI, word for word or summari
 },60000)
 
 /** As measured in play: the instructions leave so little that the last two turns no longer fit beside a new message. */
-const crowded=[...Array.from({length:5},(_,index)=>index?10800:6000)]
-test.each([[1700,2600],[3600,2600],[150,5200],[150,6500],[150,8000]])('with almost no room every message still reaches the AI, word for word or summarized (questions of %i characters, replies of twice %i)',async(asked,answer)=>{
+const crowded=[...Array.from({length:5},(_,index)=>index?10800:13000)]
+test.each([[1700,2600,500],[3600,2600,500],[150,3200,2000],[150,4400,1000],[150,5000,2000],[150,7000,500]])('with almost no room every message still reaches the AI, word for word or summarized (questions of %i characters, replies of twice %i, summaries of %i)',async(asked,answer,told)=>{
   const words=(count:number)=>'The keeper counts lanterns along the harbor wall. '.repeat(Math.ceil(count/50))
   const h=await setup(1,true,crowded.map(words))
   try{
     await h.api('connections',{...h.profile,contextLimit:32000,maxOutput:8192})
     let number=0
     h.answers.reply=res=>h.answer(res,'Answer '+number+'. '+words(answer)+'\n<obs_nexus>\n'+words(answer)+'\n</obs_nexus>')
-    h.answers.summary=(res,at)=>h.answer(res,'SUMMARY:\n'+[...new Set(h.summaries.at(-1)!.messages[1]!.content.split('<passage>').at(-1)!.match(/Answer \d+\./g)??[])].map(row=>'['+row+']').join(' ')+' Part '+at+'. '+words(500))
+    h.answers.summary=(res,at)=>h.answer(res,'SUMMARY:\n'+[...new Set(h.summaries.at(-1)!.messages[1]!.content.split('<passage>').at(-1)!.match(/Answer \d+\./g)??[])].map(row=>'['+row+']').join(' ')+' Part '+at+'. '+words(told))
     await h.toggle(true)
     const lost:string[]=[]
     for(number=1;number<=16;number++){
