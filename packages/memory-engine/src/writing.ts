@@ -14,7 +14,8 @@ export function summaryRanges(history:readonly Pick<Revision,'role'>[],costs:rea
   while(left>target){
     let to=from,size=0
     for(let end=from+1;end<=limit&&end-from<=summarySourceLimit&&left-size>target;end++){
-      if(history[end]!.role!=='user'||history[end-1]!.role!=='assistant')continue
+      // The last passage may end with the newest reply.
+      if(history[end-1]!.role!=='assistant'||end<history.length&&history[end]!.role!=='user')continue
       const next=costs.slice(from,end).reduce((sum,cost)=>sum+cost,0)
       if(to>from&&(next>chunk||sizes.slice(from,end).reduce((sum,length)=>sum+length,0)>passageUnits))break
       to=end;size=next

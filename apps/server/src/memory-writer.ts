@@ -17,6 +17,8 @@ const nearlyFull=.8
 const keptShare=.5
 /** From here on the owner's next message may leave an old one out. */
 const full=.9
+/** The next prompt is only an estimate: messages with trackers cost more than the ones before, and the new summary takes room too. */
+const expectedFull=.85
 /** What `nearlyFull` and `keptShare` are for messages also holds for the summaries within their own share of the prompt. */
 const chapterAt=summaryShare*nearlyFull,chapterTo=summaryShare*keptShare
 const requestTokens=8000
@@ -84,7 +86,7 @@ export function verbatim(history:readonly Pick<Revision,'role'>[],costs:readonly
   const users=history.flatMap((row,index)=>row.role==='user'?[index]:[]),asked=users.length?costs[users.at(-1)!]!:0
   if(history.at(-1)?.role!=='assistant')return verbatimTurns
   for(let turns=Math.min(verbatimTurns,users.length);turns>0;turns--)
-    if((costs.slice(users.at(-turns)).reduce((sum,cost)=>sum+cost,0)+asked)*scale<=room*full)return users.length<verbatimTurns?verbatimTurns:turns
+    if((costs.slice(users.at(-turns)).reduce((sum,cost)=>sum+cost,0)+asked)*scale<=room*expectedFull)return users.length<verbatimTurns?verbatimTurns:turns
   return 0
 }
 
@@ -137,8 +139,8 @@ export class MemoryWriter{
   /** Notes whether the last two turns and a new message still fit together. With the limit of the connection the owner can do something about it. */
   private narrow(branch:string,plan:PromptPlan,reply:string,counter:TokenEstimator=fallback){
     this.tight.delete(branch)
-    const room=historyRoom(plan,reply,counter)
-    if(room===undefined)return
+    // Right after a summary of everything the prompt looks empty, but the next one is not.
+    const room=historyRoom(plan,reply,counter,0)!
     const {sent:history}=this.app.view(branch),{history:cost,removed}=promptSpace(plan)
     const costs=this.lines(this.app.story(branch),history).map(line=>lineCost(line,counter))
     if(verbatim(history,costs,room,this.scale(branch,plan,cost+removed,counter))<verbatimTurns)
