@@ -4,6 +4,8 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
+- **Lorebooks in chats with trackers from elsewhere:** with a lorebook on, a chat imported from SillyTavern whose replies have trackers could not write any reply. It now works, and the lorebook reads the story of those replies, never their trackers. The lorebook simulator does the same.
+
 - **Drafts stay with the persona:** a message drafted with impersonate could come with trackers, or continue the story as the narrator. The AI now reads the story without its trackers when it writes a draft, which also keeps the thoughts of others from the persona, and is told to write nobody else. Trackers that still come are taken out of the draft.
 - **Memory beside a very long message:** when a long message left no room for the oldest summary, that summary was left out of the request. Now its end is sent, as much as fits.
 

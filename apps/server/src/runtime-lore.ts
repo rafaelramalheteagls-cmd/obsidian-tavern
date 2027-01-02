@@ -1,4 +1,4 @@
-import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,missingNexusPlan,parseOmp,loreFilter,loreFilterField,type LoreIdentity,type AuthorNote,type CharacterRevision,type LorebookPin,type LorebookState,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
+import {defaultLoreSettings,ensure,loreBudget,loreInputLimit,missingNexusPlan,parseOmp,withoutTrackers,loreFilter,loreFilterField,type LoreIdentity,type AuthorNote,type CharacterRevision,type LorebookPin,type LorebookState,type LoreSettings,type Mode,type Repository,type Revision,type RuntimeLore,
   type SessionConfiguration,type State,type TokenEstimator} from '@tavern/core'
 import {loreSearchLineLimit,planLore,verifiedOmpLoreSearchLimit,type LoreEffect,type LoreScanLine,type LoreTrigger,type SourceName} from '@tavern/lore-engine'
 import {historicalOmp,ompSource} from './omp-history.ts'
@@ -83,6 +83,16 @@ export function loreIdentity(repo:Partial<Pick<Repository,'readLibrary'|'readPer
 /** Where author's-note entries go. As in SillyTavern, a chat without a note uses the default place and a note that is off leaves them out. */
 const notePlace=(note:AuthorNote|undefined)=>!note?{depth:4,role:'system' as const}:note.enabled?{depth:note.depth,role:note.role}:null
 
+/**
+ * The story of a reply whose trackers cannot be verified. Other blocks of a preset, such as letters, are left out too, as in a verified reply.
+ * Null when some of their markup is left, as where a block ends is then unknown.
+ */
+export function storyLine(text:string){
+  if(!/<\/?obs_/i.test(text))return text
+  const story=withoutTrackers(text).replace(/<(obs_[a-z0-9_]+)>[\s\S]*?<\/\1>/gi,'\n').trim()
+  return /<\/?obs_/i.test(story)?null:story
+}
+
 export function loreSources(repo:Repository,state:State,config:SessionConfiguration|undefined,story:string,
   history:(Revision&{omitted?:true})[],excluded=false):LoreSources{
   if(!config?.loreConsent||excluded)return {}
@@ -102,8 +112,10 @@ export function loreSources(repo:Repository,state:State,config:SessionConfigurat
     const attempt=ompSource(state,source)
     const contract=historicalOmp(attempt,attempt?.compilation?.policy==='preset-3.4'?repo.readPresets?.():undefined)
     if(!contract){
-      ensure(!/<\/?obs_/i.test(row.text),'invalid-lore-input')
-      return plain(row.text)
+      // An imported reply, or one written without the preset of its trackers: only its story is searched.
+      const story=storyLine(row.text)
+      if(story===null){omittedOmp=true;return null}
+      return plain(story)
     }
     ensure(attempt?.status==='accepted','stale')
     // Do not feed any part of an ambiguous accepted OMP reply to lore. Keep
