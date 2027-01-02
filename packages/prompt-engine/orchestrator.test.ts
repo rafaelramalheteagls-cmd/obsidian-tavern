@@ -37,3 +37,21 @@ test('beside messages that have to stay, the newest summaries that fit go out in
   expect(plan(9000-one*2-150).origin.summaries.map(row=>row.id)).toEqual(['Bia','Caio'])
   expect(plan(9000-20).plan).toEqual({reason:'budget'})
 })
+test('a summary too long for what the messages leave sends its end, in whole sentences, beside the newer ones',()=>{
+  const old=Array.from({length:60},(_,index)=>'Step '+index+' of the long walk was over.').join(' ')
+  const rows=[old,'They reached the harbor.'].map((text,index)=>({id:'s'+index,version:2,kind:'summary',story:'s',sources:['m'+index*2,'m'+(index*2+1)],audience:'*',text,origin:'model',created:index} satisfies RangeSummary))
+  const cost=(memory:AutomaticMemoryInput|undefined)=>memory?.reason==='included'?fallback.message(memory.message):0
+  const plan=(room:number)=>orchestrate({...sources,facts:[],automaticMemory:rows},{limit:9000,estimator:fallback,leading:false,search:{rank:items=>[...items],find:()=>[]},
+    build:memory=>memory,eligible:memory=>cost(memory)<=room,space:memory=>({cut:0,history:9000-room,input:9000-room+cost(memory)})})
+  const whole=fallback.message({role:'system',content:old}),{plan:memory,origin}=plan(Math.round(whole*.6))
+  const text=memory?.reason==='included'?memory.message.content:''
+  expect(origin.summaries.map(({id,part})=>[id,part])).toEqual([['s0',true],['s1',undefined]])
+  expect(text).toMatch(/…Step \d+ of the long walk was over\./)
+  expect(text).toContain('Step 59 of the long walk was over.')
+  expect(text).not.toContain('Step 0 of')
+  expect(text).toContain('They reached the harbor.')
+  expect(cost(memory)).toBeLessThanOrEqual(Math.round(whole*.6))
+  // With room for everything nothing is shortened, and too small an end is not worth sending.
+  expect(plan(whole*3).origin.summaries.some(row=>row.part)).toBe(false)
+  expect(plan(20).plan).toEqual({reason:'budget'})
+})

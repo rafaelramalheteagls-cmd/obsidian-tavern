@@ -181,3 +181,30 @@ test.each([true,false])('only a draft carries the rule that the persona does not
   const {messages}=h.preview('impersonate').inspection
   expect(messages.findIndex(m=>m.content.startsWith('[This draft is for'))).toBeGreaterThan(messages.findIndex(m=>m.content.includes('FIRST ')))
 })
+
+const nexus='<obs_nexus>\n<obs_internal>\n<obs_mind>\nName: Rui\nThought: I hid the SECRET-KEY.\n</obs_mind>\n</obs_internal>\n</obs_nexus>'
+const header='<obs_world>\nDate: Unknown\nLocation: SECRET-PLACE\n</obs_world>'
+test.each([true,false])('a draft reads the story without its trackers, and a reply reads them as before (preset %s)',bound=>{
+  const h=fixture(bound,'first',undefined,personaName,header+'\n\nRui waves from the pier.')
+  const turns=[{role:'user' as const,texts:['I wave back.'],selected:0,at:1},{role:'assistant' as const,texts:[header+'\n\nRui smiles.\n\n'+nexus],selected:0,at:2},
+    // Nothing but a tracker stays as it is: an empty message would be worse.
+    {role:'user' as const,texts:['I sit down.'],selected:0,at:3},{role:'assistant' as const,texts:['<obs_memory>\nFact: ALONE\n</obs_memory>'],selected:0,at:4}]
+  h.app.execute(h.owner,{op:'import',key:'trackers',guard:h.view().guard,turns})
+  const before=h.repo.read(),sent=(mode:Mode)=>h.preview(mode).inspection.messages.map(m=>m.content).join('\n')
+  expect(sent('normal')).toContain(nexus)
+  const draft=sent('impersonate')
+  expect(draft).not.toMatch(/SECRET|obs_nexus|obs_world/)
+  for(const text of ['Rui waves from the pier.','Rui smiles.','I wave back.','Fact: ALONE'])expect(draft).toContain(text)
+  expect(h.repo.read()).toEqual(before)
+})
+
+test('a finished draft keeps only the message, and one of nothing but trackers is no draft',()=>{
+  const h=fixture(true,'first'),finish=(text:string)=>{
+    const id=h.app.execute(h.owner,h.preview('impersonate').command)
+    return {status:h.app.finish(h.owner,id,text,'stop'),text:h.repo.read().candidates[id]?.text}
+  }
+  expect(finish('I open the door.\n\n'+nexus)).toEqual({status:'draft',text:'I open the door.'})
+  // The last tracker never ended.
+  expect(finish(header+'\nI open the door.\n<obs_nexus>\n<obs_mind>\nName: Rui')).toEqual({status:'draft',text:'I open the door.'})
+  expect(finish(nexus).status).toBe('failed')
+})

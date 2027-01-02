@@ -1,4 +1,4 @@
-import {knowersStated,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
+import {knowersStated,type Message,type RangeSummary,type Revision,type StoryFact,type TokenEstimator} from '@tavern/core'
 import {automaticMemoryMessage,factsMessage,passagesMessage,worldStateMessage,type AutomaticMemoryInput} from './manual-memory.ts'
 import {requestMessageUnits} from './budget.ts'
 
@@ -13,7 +13,8 @@ export type MemorySearch<Fact>={
   rank:(facts:readonly Fact[],scene:string,asked:string,place:(source:string)=>number)=>StoryFact[]
   find:(rows:readonly Pick<Revision,'text'>[],query:string,most:number)=>{index:number;text:string}[]}
 /** Where the memory in a prompt comes from. Empty when none was sent. */
-export type MemoryOrigin={summaries:readonly {id:string;sources:readonly string[]}[]
+/** `part` marks a summary of which only the end was sent. */
+export type MemoryOrigin={summaries:readonly {id:string;sources:readonly string[];part?:true}[]
   facts:readonly {id:string;source:string}[]
   /** Parts of these messages. */
   passages:readonly {source:string}[]
@@ -70,18 +71,36 @@ export const uncovered=<T extends {omitted?:true}>(sources:{automaticMemory?:rea
 
 const newestAsked=({history}:{history:readonly Line[]})=>history.findLast(row=>row.role==='user'&&!row.omitted)
 
-/** The summaries that fit their space: first those the owner always sends, then the newest. The messages of those left out stay out too: they are the oldest. */
-function summaryBlock({automaticMemory}:ContextSources<unknown>,space:number,estimator:TokenEstimator,leading:boolean):Choice{
+const sentenceStart=/(?<=[.!?…]['"”’»)*]*\s+|\n)\S/gu,leastEnding=200
+/** The summaries that fit their space: first those the owner always sends, then the newest. The messages of those left out stay out too: they are the oldest. With `part`, the end of the next one fills what is left. */
+function summaryBlock({automaticMemory}:ContextSources<unknown>,space:number,estimator:TokenEstimator,leading:boolean,part=false):Choice{
   const sent=(automaticMemory??[]).filter(row=>row.use!=='never')
   if(!sent.length)return {memory:{reason:'off'},origin:noOrigin}
-  const dropped=new Set<typeof sent[number]>()
+  const dropped=new Set<typeof sent[number]>(),fits=(message:Message)=>message.content.length<=requestMessageUnits&&estimator.message(message)<=space
+  const included=(rows:typeof sent,cut?:{row:typeof sent[number];text:string}):Choice=>({memory:{reason:'included',leading,
+    message:automaticMemoryMessage(rows.map(row=>row===cut?.row?cut.text:row.text))},
+  origin:{...noOrigin,summaries:rows.map(row=>({id:row.id,sources:row.sources,...(row===cut?.row?{part:true as const}:{})}))}})
+  // The newest one left out, from the first of its sentences that leaves it enough room.
+  const ending=(row:typeof sent[number]):Choice|undefined=>{
+    dropped.delete(row)
+    const rows=sent.filter(other=>!dropped.has(other)),starts=[...row.text.matchAll(sentenceStart)].map(match=>match.index)
+    const cut=(at:number)=>({row,text:'…'+row.text.slice(starts[at])})
+    let least=0
+    for(let most=starts.length;least<most;){
+      const at=Math.floor((least+most)/2)
+      if(fits(automaticMemoryMessage(rows.map(other=>other===row?cut(at).text:other.text))))most=at
+      else least=at+1
+    }
+    dropped.add(row)
+    return least<starts.length&&row.text.length-starts[least]!>=leastEnding?included(rows,cut(least)):undefined
+  }
+  let last:typeof sent[number]|undefined
   for(const next of [...sent.filter(row=>!row.use),...sent.filter(row=>row.use)]){
     const rows=sent.filter(row=>!dropped.has(row)),message=automaticMemoryMessage(rows.map(row=>row.text))
-    dropped.add(next)
-    if(message.content.length<=requestMessageUnits&&estimator.message(message)<=space)
-      return {memory:{reason:'included',message,leading},origin:{...noOrigin,summaries:rows.map(({id,sources})=>({id,sources}))}}
+    if(fits(message))return part&&last&&ending(last)||included(rows)
+    dropped.add(last=next)
   }
-  return {memory:{reason:'budget'},origin:noOrigin}
+  return part&&last&&ending(last)||{memory:{reason:'budget'},origin:noOrigin}
 }
 
 /** What still matters from the whole story, also from summaries that no longer fit. */
@@ -175,9 +194,9 @@ function withMemory<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,lea
   }
   const own={plan:result,...summary}
   if(summary.memory.reason==='budget'||eligible(result))return own
-  // Beside messages that have to stay, the newest summaries that still fit are worth more than none.
+  // Beside messages that have to stay, the newest summaries that still fit, and the end of the one before them, are worth more than none.
   const spare=limit-(input-estimator.message(summary.memory.reason==='included'?summary.memory.message:{role:'system',content:''}))-detailMargin
-  const fewer=summary.memory.reason==='included'?summaryBlock(sources,spare,estimator,leading):summary
+  const fewer=summary.memory.reason==='included'?summaryBlock(sources,spare,estimator,leading,true):summary
   if(fewer.memory.reason==='included'){
     const smaller=build(fewer.memory)
     if(eligible(smaller))return {plan:smaller,...fewer}

@@ -4,6 +4,9 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
+- **Drafts stay with the persona:** a message drafted with impersonate could come with trackers, or continue the story as the narrator. The AI now reads the story without its trackers when it writes a draft, which also keeps the thoughts of others from the persona, and is told to write nobody else. Trackers that still come are taken out of the draft.
+- **Memory beside a very long message:** when a long message left no room for the oldest summary, that summary was left out of the request. Now its end is sent, as much as fits.
+
 ## 0.1.33 (2027-01-01)
 
 No change of the database format or of the preset. Chats and backups go both ways between 0.1.32 and this version.

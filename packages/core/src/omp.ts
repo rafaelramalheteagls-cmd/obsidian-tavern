@@ -3,7 +3,7 @@ import type {CompilationProvenance,SchemaReference} from './presets.ts'
 import {inventoryNotes,ompSchema,ompTrackers,ompValueAllowed} from './omp-schema.ts'
 import type {OmpSchema} from './omp-schema.ts'
 
-export {inventoryNotes,ompTrackers,ompDiegetic,ompSchemas,ompSchema} from './omp-schema.ts'
+export {inventoryNotes,ompTrackers,ompDiegetic,ompSchemas,ompSchema,withoutTrackers} from './omp-schema.ts'
 export type RawOmpResponse={readonly text:string;readonly provenance:CompilationProvenance}
 // Offsets are UTF-16 boundaries into the original visible response, including original CR/LF.
 export type OmpSpan={readonly start:number;readonly end:number}

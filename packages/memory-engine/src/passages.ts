@@ -1,4 +1,4 @@
-import {ompTrackers,type Revision} from '@tavern/core'
+import {withoutTrackers,type Revision} from '@tavern/core'
 
 /** Frequent words that say nothing about the subject, without accents. Rarity in the story takes care of the others. */
 const fillers=new Set(('the and was were are you your she her him his they them their this that these those with from have has had not but for what where when who whom whose why how '+
@@ -12,12 +12,11 @@ const word=/[\p{L}\p{N}]+/gu
 const stem=(value:string)=>value.length>6?value.slice(0,6):value.length>3?value.replace(/s$/,''):value
 export const stems=(text:string)=>(fold(text).match(word)??[]).filter(value=>(value.length>2||/\p{N}/u.test(value))&&!fillers.has(value)).map(stem)
 
-const trackers=new RegExp('<(obs_nexus|'+ompTrackers.flatMap(({id,tag})=>id==='obs-T01'?[tag,tag+'_end']:[tag]).join('|')+')>[\\s\\S]*?(?:</\\1>|$)','gi')
 /**
  * What of a message can be quoted: the story, with its letters and signs, but no tracker. What a tracker said of an old scene,
  * such as who was there, would read as if it still held. A tracker that never ends takes the rest with it.
  */
-const quotable=(text:string)=>text.replace(trackers,'\n').trim()
+const quotable=withoutTrackers
 
 export type Passage={index:number;text:string}
 const passageLength=400

@@ -93,3 +93,7 @@ export function ompValueAllowed(schema: OmpSchema, name: string, value: string) 
   }
   return true
 }
+
+const trackerBlocks=new RegExp('<(obs_nexus|'+ompTrackers.flatMap(({id,tag})=>id==='obs-T01'?[tag,tag+'_end']:[tag]).join('|')+')>[\\s\\S]*?(?:</\\1>|$)','gi')
+/** Only the story of a message. A tracker that never ends takes the rest with it. */
+export const withoutTrackers=(text:string)=>text.replace(trackerBlocks,'\n').trim()
