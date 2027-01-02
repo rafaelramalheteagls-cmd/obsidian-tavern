@@ -4,6 +4,9 @@ Builds are made for the owner and testers. There is no public release.
 
 ## Unreleased
 
+- **No gap in the automatic memory:** with a large preset and a small context limit, the turn before the last one could reach the AI neither word for word nor as a summary. It is now summarized in time. What is sent to the AI changes only when a message would have been left out. Such a chat makes more summary requests than before.
+- **Notice of a small context limit:** when the last messages no longer fit beside the instructions, the chat says so and offers a larger limit for the connection.
+
 ## 0.1.32 (2027-01-01)
 
 No change of the database format or of the preset. What is sent to the AI changes only when a lorebook finds its words in the greeting, or has entries with a delay or a chance. Chats and backups go both ways between 0.1.31 and this version.

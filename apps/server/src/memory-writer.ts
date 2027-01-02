@@ -1,6 +1,6 @@
 import {ensure,fallback,omittedIds,type Line,summaryTextLimit,type RangeSummary,type Revision,type State,type StoryFact,type TokenEstimator} from '@tavern/core'
 import type {AutomaticMemoryStatus,MemoryFactSearch,MemorySummaryView} from '@tavern/contracts'
-import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,coveringSummaries,factsAt,factsRequest,factChanges,factEnds,factSteps,hiddenSources,originalParts,joinLater,sameFacts,replayed,summaryOf,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
+import {changedFacts,chapterParts,chapterRange,chapterRequest,contentUnits,coveringSummaries,factsAt,factsRequest,factChanges,factEnds,factSteps,hiddenSources,originalParts,joinLater,sameFacts,replayed,summaryOf,verbatimTurns,readFactsReply,readReview,reviewRequest,selectFacts,typicalSummary,type FactStep,lineCost,lineSize,parseSummary,storyText,summaryRanges,summaryRequest,type StoryLine} from '@tavern/memory-engine'
 import {auxiliaryConnection,auxiliaryText,type Auxiliary} from './auxiliary.ts'
 import {historicalSpeakers} from './chronicles.ts'
 import type {Narrative} from './index.ts'
@@ -76,6 +76,18 @@ type Pressure={owner:string;room:number;limit:number;failed?:true;onlyReasoned?:
   /** Where this batch ends once it has begun. Messages that arrive meanwhile wait for the next batch. */
   end?:number}
 
+/**
+ * How many of the newest turns will fit word for word once the owner writes again. Two stay where they can. The others need a
+ * summary before that, or the next prompt has nothing of them. A message of the same length as the last one is expected.
+ */
+export function verbatim(history:readonly Pick<Revision,'role'>[],costs:readonly number[],room:number,scale:number):number{
+  const users=history.flatMap((row,index)=>row.role==='user'?[index]:[]),asked=users.length?costs[users.at(-1)!]!:0
+  if(history.at(-1)?.role!=='assistant')return verbatimTurns
+  for(let turns=Math.min(verbatimTurns,users.length);turns>0;turns--)
+    if((costs.slice(users.at(-turns)).reduce((sum,cost)=>sum+cost,0)+asked)*scale<=room*full)return users.length<verbatimTurns?verbatimTurns:turns
+  return 0
+}
+
 const memoryCost=(plan:PromptPlan,...ids:string[])=>plan.trace.reduce((sum,row)=>sum+(ids.includes(row.id)&&row.position!==null?row.cost:0),0)
 
 /** What the last prompt of a chat says about its space; undefined while there is plenty. */
@@ -92,6 +104,8 @@ export function historyRoom(plan:PromptPlan,reply:string,counter:TokenEstimator=
  */
 export class MemoryWriter{
   private pressures=new Map<string,Pressure>()
+  /** Chats whose last two turns no longer fit beside the instructions, as their last prompt showed. */
+  private tight=new Map<string,{contextLimit:number;room:number}>()
   /** Joins that did not make the memory shorter. Asking again would cost the owner a request at every reply. */
   private useless=new Set<string>()
   private searches=new Map<string,Search>()
@@ -110,6 +124,7 @@ export class MemoryWriter{
       this.restUntil=0
       this.wake?.()
     }
+    this.narrow(branch,plan,reply,counter)
     // That prompt was built without the summary being written now, so it says nothing about the space afterwards.
     if(this.running?.branch===branch&&!this.running.search&&this.pressures.get(branch)?.end!==undefined)return
     const room=historyRoom(plan,reply,counter)
@@ -117,14 +132,27 @@ export class MemoryWriter{
     // Without pressure from the messages the summaries can still fill their own space.
     if(room===undefined&&!summaries){this.pressures.delete(branch);return}
     const space=summarySpace(limit,limit-(input-history-memoryCost(plan,automaticMemoryId,factsId,passagesId,worldStateId)))
-    this.pressures.set(branch,{owner,room:room??Infinity,limit:space/summaryShare,scale:this.scale(branch,history+removed,counter)})
+    this.pressures.set(branch,{owner,room:room??Infinity,limit:space/summaryShare,scale:this.scale(branch,plan,history+removed,counter)})
+  }
+  /** Notes whether the last two turns and a new message still fit together. With the limit of the connection the owner can do something about it. */
+  private narrow(branch:string,plan:PromptPlan,reply:string,counter:TokenEstimator=fallback){
+    this.tight.delete(branch)
+    const room=historyRoom(plan,reply,counter)
+    if(room===undefined)return
+    const {sent:history}=this.app.view(branch),{history:cost,removed}=promptSpace(plan)
+    const costs=this.lines(this.app.story(branch),history).map(line=>lineCost(line,counter))
+    if(verbatim(history,costs,room,this.scale(branch,plan,cost+removed,counter))<verbatimTurns)
+      this.tight.set(branch,{contextLimit:plan.budget.contextLimit,room})
   }
   /** Compares what the messages cost in the prompt with their lines in a summary request. */
-  private scale(branch:string,cost:number,counter:TokenEstimator=fallback){
+  private scale(branch:string,plan:PromptPlan,cost:number,counter:TokenEstimator=fallback){
     const state=this.app.story(branch),{sent:history,story}=this.app.view(branch,state)
-    const covered=coveringSummaries(state,story,history).reduce((sum,row)=>sum+row.sources.length,0)
-    // The newest message is the reply, which that prompt did not have.
-    const lines=this.lines(state,history).slice(covered,-1).reduce((sum,line)=>sum+lineCost(line,counter),0)
+    // The newest message is the reply, which that prompt did not have. Where space was short it also had summaries of newer turns.
+    const before=history.slice(0,-1),usual=coveringSummaries(state,story,before)
+    const more=coveringSummaries(state,story,before,1).findLastIndex(row=>plan.messages.some(message=>message.content.includes(row.text)))+1
+    const count=(rows:readonly RangeSummary[])=>rows.reduce((sum,row)=>sum+row.sources.length,0)
+    const covered=Math.max(count(usual),count(coveringSummaries(state,story,before,1).slice(0,more)))
+    const lines=this.lines(state,before).slice(covered).reduce((sum,line)=>sum+lineCost(line,counter),0)
     return lines?Math.min(4,Math.max(1,cost/lines)):1
   }
   /** Starts the next summary that is due, if any. */
@@ -241,7 +269,7 @@ export class MemoryWriter{
   private factWork(branch:string,connection:Connected,split=true){
     const state=this.app.story(branch),{configuration,sent:history,story}=this.app.view(branch,state)
     ensure(configuration?.automaticMemory&&connection.maxOutput>=factsOutput,'unavailable')
-    const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
+    const summaries=coveringSummaries(state,story,history,0),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
     const hidden=withheld(summaries,history)
     const work=factSteps(state,story,history,covered,hiddenSources(summaries))
     if(!work.length||!split)return {state,story,history,summaries,hidden,steps:work}
@@ -356,11 +384,11 @@ export class MemoryWriter{
     this.running=undefined
   }
   /** Stops and forgets what is due: the connection, the library or the owner's access changed. */
-  close(){this.cancel();this.pressures.clear();this.searches.clear();this.share=1}
+  close(){this.cancel();this.pressures.clear();this.tight.clear();this.searches.clear();this.share=1}
 
   status(branch:string,owner:string):AutomaticMemoryStatus{
     const state=this.app.story(branch),{configuration,sent:history,story}=this.app.view(branch,state),enabled=configuration?.automaticMemory??null
-    const summaries=enabled?coveringSummaries(state,story,history):[]
+    const summaries=enabled?coveringSummaries(state,story,history,0):[]
     const pressure=this.pressures.get(branch)
     let available=false,offer:AutomaticMemoryStatus['offer']=null
     try{
@@ -372,7 +400,11 @@ export class MemoryWriter{
         requests:ranges.length*(work.next?.facts?2:1)+expectedChapters(ranges.length,pressure!.limit)}
     }catch{/* No connection that can write summaries. */}
     const phase=this.running?.branch===branch&&!this.running.search?'writing':enabled&&pressure?.failed?'failed':'idle'
-    return {enabled,available,offer,covered:summaries.reduce((sum,row)=>sum+row.sources.length,0),state:phase,
+    // Another connection or limit says nothing yet, and a limit from somewhere else cannot be raised there.
+    const tight=this.tight.get(branch)
+    let limit:number|undefined
+    try{limit=tight&&auxiliaryConnection(this.auxiliary).profile.contextLimit}catch{/* No connection. */}
+    return {enabled,available,offer,...(tight&&limit===tight.contextLimit?{tight}:{}),covered:summaries.reduce((sum,row)=>sum+row.sources.length,0),state:phase,
       ...(phase==='failed'&&pressure?.onlyReasoned?{onlyReasoned:true as const}:{})}
   }
 
@@ -380,7 +412,7 @@ export class MemoryWriter{
   list(branch:string):MemorySummaryView[]{
     let from=1
     const state=this.app.story(branch),{sent:history,story}=this.app.view(branch,state)
-    return coveringSummaries(state,story,history).map(row=>{
+    return coveringSummaries(state,story,history,0).map(row=>{
       let at=from
       const parts=chapterParts(state,row).map(part=>({from:at,to:(at+=part.sources.length)-1,text:part.text}))
       const view={id:row.id,first:row.sources[0]!,from,to:from+row.sources.length-1,text:row.text,reviewed:row.origin==='owner',use:row.use??'auto' as const,parts}
@@ -392,7 +424,7 @@ export class MemoryWriter{
   async redo(owner:string,branch:string,id:string,signal:AbortSignal):Promise<{text:string}>{
     ensure(!this.replying(),'session-busy')
     const connection=auxiliaryConnection(this.auxiliary),state=this.app.story(branch),{configuration,sent:history,story}=this.app.view(branch,state)
-    const summaries=coveringSummaries(state,story,history),index=summaries.findIndex(row=>row.id===id),old=summaries[index]
+    const summaries=coveringSummaries(state,story,history,0),index=summaries.findIndex(row=>row.id===id),old=summaries[index]
     ensure(old&&configuration?.automaticMemory,'stale')
     const from=summaries.slice(0,index).reduce((sum,row)=>sum+row.sources.length,0)
     const parts=chapterParts(state,old)
@@ -420,9 +452,10 @@ export class MemoryWriter{
     const connection=this.permitted(owner),state=this.app.story(branch),{configuration,sent:history,story}=this.app.view(branch,state)
     const lines=this.lines(state,history)
     // The reply needs room too, and so does what the memory already says.
-    const summaries=coveringSummaries(state,story,history),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
+    const summaries=coveringSummaries(state,story,history,0),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
     const costs=lines.map(line=>lineCost(line,connection.counter)),waiting=costs.slice(covered).reduce((sum,cost)=>sum+cost,0)
-    const ranges=this.ranges(connection,history,lines,costs,covered,room*keptShare/scale)
+    const turns=verbatim(history,costs,room,scale),users=history.flatMap((row,index)=>row.role==='user'?[index]:[])
+    const ranges=this.ranges(connection,history,lines,costs,covered,room*keptShare/scale,turns?users.at(-turns)??0:history.length)
     const next=ranges[0]
     return {connection,ranges,waiting,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),read:readable(history.slice(next.from,next.to)),
@@ -443,7 +476,7 @@ export class MemoryWriter{
   private chapter(branch:string,{limit}:Pressure,connection:Connected):Job|undefined{
     const state=this.app.story(branch),{history,story}=this.app.view(branch,state)
     // One that is off takes no space, but it keeps its place: its neighbours are not one unbroken part of the story.
-    const all=coveringSummaries(state,story,history)
+    const all=coveringSummaries(state,story,history,0)
     const rows=all.slice(0,all.findLastIndex(row=>row.use!=='never')+1)
       .map(summary=>({summary,cost:summary.use==='never'?0:connection.counter.output(summary.text),chapter:chapterParts(state,summary).length>0}))
     if(rows.reduce((sum,row)=>sum+row.cost,0)<limit*chapterAt)return undefined
@@ -529,7 +562,7 @@ export class MemoryWriter{
     }
     const current=()=>{
       const state=this.app.story(branch),{sent:history,story}=this.app.view(branch,state)
-      return coveringSummaries(state,story,history).map(row=>row.id)
+      return coveringSummaries(state,story,history,0).map(row=>row.id)
     }
     if(job.parts){
       // The owner may have changed or turned off one of them meanwhile. A chapter would bring its old text back.

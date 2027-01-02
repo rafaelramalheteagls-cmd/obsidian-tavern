@@ -48,7 +48,21 @@ export function changedMessages(history:Context['history'],plan:PromptPlan):stri
 
 export const plan=(...input:Parameters<typeof planWithOrigin>):PromptPlan=>planWithOrigin(...input).plan
 /** The same plan, and beside it where its memory comes from. `context.world` tells the state of the story, where the chat asks for it. The origin is no part of the plan, so it changes neither the request nor its digest. */
-export function planWithOrigin(context:Context, contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings,world=context.world):{plan:PromptPlan;origin:MemoryOrigin} {
+export function planWithOrigin(context:Context,contextLimit=8192,output=512,estimator=fallback,settings?:PlanSettings,world=context.world):{plan:PromptPlan;origin:MemoryOrigin} {
+  const make=(context:Context)=>planOnce(context,contextLimit,output,estimator,settings,world),covered=(rows:readonly {sources:readonly string[]}[])=>rows.reduce((sum,row)=>sum+row.sources.length,0)
+  const first=make(context),tighter=context.tighterMemory
+  if(!tighter)return first
+  // A message with no room goes out as its summary rather than not at all. That takes some room itself, so one more may need its own.
+  let best=first,last=first,rows:readonly {sources:readonly string[]}[]=context.automaticMemory??[]
+  for(let tries=0;tries<2;tries++){
+    const lost=new Set(removedMessages(last.plan)),next=tighter.automaticMemory.slice(0,tighter.automaticMemory.findLastIndex(row=>row.sources.some(id=>lost.has(id)))+1)
+    if(!lost.size||covered(next)<=covered(rows))break
+    last=make({...context,automaticMemory:next,facts:tighter.facts});rows=next
+    if(last.plan.dispatchEligible&&(!best.plan.dispatchEligible||removedMessages(last.plan).length<removedMessages(best.plan).length))best=last
+  }
+  return best
+}
+function planOnce(context:Context,contextLimit:number,output:number,estimator:TokenEstimator,settings:PlanSettings|undefined,world:WorldTelling|undefined):{plan:PromptPlan;origin:MemoryOrigin} {
   settings=settings?.resolve?.(context)??settings
   const config=settings?.budgetConfig
   const limit=Math.min((settings?.contextLimit??contextLimit)-(settings?.output??output)-(settings?.margin??128)-(config?.reasoning??0),

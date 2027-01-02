@@ -1,5 +1,5 @@
 import {loreSources} from './runtime-lore.ts'
-import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance} from '@tavern/core'
+import type {CompilationProvenance,ManualMemoryPlan,ModelPlanProvenance,RangeSummary} from '@tavern/core'
 import { sha256Hex,withHistoryTrim,withPresetChanges,adoptChronicle,bindingMatches,recoverMissingNexus,missingNexusPlan,unfiledCampaign,type Opening,type SessionConfiguration,emptyPersonas,resolvePersona,type PersonaBinding,type PersonaSelection,ensure, guardOf, branchPath,withoutOmitted,omittedIds,type Line,rewrapNexusContinuity,type Guard, type Mode, type Repository, type State } from '@tavern/core'
 import type {WorldSource} from './world-engine.ts'
 import {projectIdentity} from './character-identity.ts'
@@ -313,11 +313,15 @@ export class Narrative {
       }
     })
   }
-  /** The summaries that stand for the oldest messages of this history, and the facts beside them. Tracker repairs do without. */
+  /** The summaries that stand for the oldest messages of this history, and the facts beside them. Tracker repairs do without.
+   * `tighterMemory` also covers the turn before the newest, for a prompt that has no room for it. */
   summaries(state:State,configuration:SessionConfiguration|undefined,history:readonly Pick<Line,'id'|'role'|'omitted'>[],repair=false){
-    const automaticMemory=configuration?.automaticMemory&&!repair?
-      coveringSummaries(state,configuration.session,history):[]
-    return automaticMemory.length?{automaticMemory,facts:factRows(state,configuration!.session,history,new Set([...hiddenSources(automaticMemory),...omittedIds(history)]))}:{}
+    if(!configuration?.automaticMemory||repair)return {}
+    const {session}=configuration,facts=(rows:readonly RangeSummary[])=>factRows(state,session,history,new Set([...hiddenSources(rows),...omittedIds(history)]))
+    const automaticMemory=coveringSummaries(state,session,history),all=coveringSummaries(state,session,history,1)
+    const count=(rows:readonly RangeSummary[])=>rows.reduce((sum,row)=>sum+row.sources.length,0)
+    return {...(automaticMemory.length?{automaticMemory,facts:facts(automaticMemory)}:{}),
+      ...(count(all)>count(automaticMemory)?{tighterMemory:{automaticMemory:all,facts:facts(all)}}:{})}
   }
   allowedCardRegex(configuration?:SessionConfiguration){
     const card=cardRegex(this.repo,configuration)

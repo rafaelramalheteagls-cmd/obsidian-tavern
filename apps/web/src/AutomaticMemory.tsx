@@ -1,6 +1,7 @@
 import {lazy,Suspense,useCallback,useEffect,useId,useState} from 'react'
 import type {AutomaticMemoryReceipt,AutomaticMemoryStatus} from '@tavern/contracts'
 import {api} from './api.ts'
+import {Icon} from './icons.tsx'
 import {ThinkingAdvice} from './ThinkingHint.tsx'
 import type {Translator} from './workspace.tsx'
 import './manual-memory.css'
@@ -94,6 +95,31 @@ export function MemoryNotice({memory:{status,pending,error,set,retry},t,blocked,
       'Não foi possível resumir as mensagens antigas. A conversa continua funcionando, e o Tavern tenta de novo depois da próxima resposta.')}</span>
     <button type="button" className="outline" disabled={pending} onClick={()=>void retry()}>{t('Try again','Tentar de novo')}</button></div>
   return null
+}
+
+/** The next usual context size above this one. */
+export const largerContext=(limit:number,least=0)=>[64000,128000,200000,1000000].find(size=>size>limit&&size>=least)
+const seenLimit='tightContextSeen'
+const readSeen=()=>{try{return localStorage.getItem(seenLimit)}catch{return null}}
+/** Above the message box: the AI reads almost none of the chat word for word, and a larger limit would change that. Closing it is for good at this limit. */
+export function TightNotice({memory:{status},t,language,limit,raise,disabled}:{memory:MemoryState;t:Translator;language:string;limit:number|undefined
+  raise:(limit:number)=>void;disabled:boolean}){
+  const [seen,setSeen]=useState(readSeen)
+  const tight=status?.tight,larger=tight&&largerContext(tight.contextLimit)
+  if(!tight||!larger||tight.contextLimit!==limit||seen===String(limit)||status.offer||status.state==='failed')return null
+  const number=(value:number)=>value.toLocaleString(language)
+  function close(){
+    try{localStorage.setItem(seenLimit,String(limit))}catch{/* It comes back next time. */}
+    setSeen(String(limit))
+  }
+  return <div role="status" className="notice spaceNotice"><div>
+    <strong>{t('The AI can read very little of this chat word for word','A IA consegue ler muito pouco desta conversa palavra por palavra')}</strong>
+    <p>{t('This connection allows ','Esta conexão permite ')+number(tight.contextLimit)+t(' tokens. The instructions, the characters and the reply take about ',' tokens. As instruções, os personagens e a resposta ocupam cerca de ')+
+      number(tight.contextLimit-tight.room)+t(', so there is hardly room for the last messages.',', então quase não sobra espaço para as últimas mensagens.')}</p>
+    <p>{t('Most current models take more. If yours does not, the provider refuses the message. Longer prompts can cost more.',
+      'A maioria dos modelos atuais aceita mais. Se o seu não aceitar, o provedor recusa a mensagem. Prompts maiores podem custar mais.')}</p>
+    <div className="libraryActions"><button type="button" className="primary" disabled={disabled} onClick={()=>raise(larger)}>{t('Raise the limit to ','Aumentar o limite para ')+number(larger)}</button></div></div>
+    <button type="button" aria-label={t('Dismiss','Dispensar')} onClick={close}><Icon name="close"/></button></div>
 }
 
 /** Session details: turns memory on or off for this chat and opens what it says. */
