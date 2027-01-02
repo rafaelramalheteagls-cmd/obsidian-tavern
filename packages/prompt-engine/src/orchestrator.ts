@@ -175,6 +175,13 @@ function withMemory<Fact,Plan>(sources:ContextSources<Fact>,{limit,estimator,lea
   }
   const own={plan:result,...summary}
   if(summary.memory.reason==='budget'||eligible(result))return own
+  // Beside messages that have to stay, the newest summaries that still fit are worth more than none.
+  const spare=limit-(input-estimator.message(summary.memory.reason==='included'?summary.memory.message:{role:'system',content:''}))-detailMargin
+  const fewer=summary.memory.reason==='included'?summaryBlock(sources,spare,estimator,leading):summary
+  if(fewer.memory.reason==='included'){
+    const smaller=build(fewer.memory)
+    if(eligible(smaller))return {plan:smaller,...fewer}
+  }
   // Memory never costs the owner a reply that would go out without it.
   const memory:AutomaticMemoryInput={reason:'budget'},original=build(memory)
   return eligible(original)?{plan:original,origin:noOrigin,memory}:own

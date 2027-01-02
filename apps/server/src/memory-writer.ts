@@ -17,6 +17,8 @@ const nearlyFull=.8
 const keptShare=.5
 /** From here on the owner's next message may leave an old one out. */
 const full=.9
+/** The next prompt is only an estimate: messages with trackers cost more than the ones before, and the new summary takes room too. */
+const expectedFull=.85
 /** What `nearlyFull` and `keptShare` are for messages also holds for the summaries within their own share of the prompt. */
 const chapterAt=summaryShare*nearlyFull,chapterTo=summaryShare*keptShare
 const requestTokens=8000
@@ -41,7 +43,7 @@ type Job={sources:string[]
   parts?:string[];cost?:number}
 type Due={connection:Connected;ranges:ReturnType<typeof summaryRanges>;enabled:boolean;next:Job&{from:number}|undefined
   /** What the messages without a summary cost in a summary request. */
-  waiting:number}
+  waiting:number;crowded:boolean}
 /** How many chapters a first batch of summaries will need, so that the offer does not hide their requests. */
 export function expectedChapters(summaries:number,limit:number){
   let chapters=0
@@ -71,6 +73,8 @@ const requestSpace=({space,profile}:Connected)=>Math.min(space,(profile.inputCei
 type Pressure={owner:string;room:number;limit:number;failed?:true;onlyReasoned?:true
   /** How much longer the messages are in the prompt than in a summary request, which leaves their trackers out. */
   scale:number
+  /** What the summaries took in that prompt. Others may have had no room there, or are new. */
+  told:number
   /** The last request whose answer the story could not use. The same one again would get the same answer. */
   refused?:string
   /** Where this batch ends once it has begun. Messages that arrive meanwhile wait for the next batch. */
@@ -84,7 +88,7 @@ export function verbatim(history:readonly Pick<Revision,'role'>[],costs:readonly
   const users=history.flatMap((row,index)=>row.role==='user'?[index]:[]),asked=users.length?costs[users.at(-1)!]!:0
   if(history.at(-1)?.role!=='assistant')return verbatimTurns
   for(let turns=Math.min(verbatimTurns,users.length);turns>0;turns--)
-    if((costs.slice(users.at(-turns)).reduce((sum,cost)=>sum+cost,0)+asked)*scale<=room*full)return users.length<verbatimTurns?verbatimTurns:turns
+    if((costs.slice(users.at(-turns)).reduce((sum,cost)=>sum+cost,0)+asked)*scale<=room*expectedFull)return users.length<verbatimTurns?verbatimTurns:turns
   return 0
 }
 
@@ -127,21 +131,29 @@ export class MemoryWriter{
     this.narrow(branch,plan,reply,counter)
     // That prompt was built without the summary being written now, so it says nothing about the space afterwards.
     if(this.running?.branch===branch&&!this.running.search&&this.pressures.get(branch)?.end!==undefined)return
-    const room=historyRoom(plan,reply,counter)
+    // After a prompt of summaries alone there seems to be plenty of space, also where the next messages do not fit.
+    const room=historyRoom(plan,reply,counter)??this.tight.get(branch)?.room
     const {limit,input,history,removed}=promptSpace(plan),summaries=memoryCost(plan,automaticMemoryId)
     // Without pressure from the messages the summaries can still fill their own space.
     if(room===undefined&&!summaries){this.pressures.delete(branch);return}
     const space=summarySpace(limit,limit-(input-history-memoryCost(plan,automaticMemoryId,factsId,passagesId,worldStateId)))
-    this.pressures.set(branch,{owner,room:room??Infinity,limit:space/summaryShare,scale:this.scale(branch,plan,history+removed,counter)})
+    this.pressures.set(branch,{owner,room:room??Infinity,limit:space/summaryShare,scale:this.scale(branch,plan,history+removed,counter),told:summaries})
+  }
+  /** The space for messages once every summary that is sent has its own, at most `most` in all. */
+  private beside(summaries:readonly RangeSummary[],counter:TokenEstimator,room:number,told:number,most:number){
+    const cost=summaries.reduce((sum,row)=>sum+(row.use==='never'?0:counter.output(row.text)),0)
+    return Math.max(0,room+told-Math.max(told,Math.min(most,cost)))
   }
   /** Notes whether the last two turns and a new message still fit together. With the limit of the connection the owner can do something about it. */
   private narrow(branch:string,plan:PromptPlan,reply:string,counter:TokenEstimator=fallback){
     this.tight.delete(branch)
-    const room=historyRoom(plan,reply,counter)
-    if(room===undefined)return
-    const {sent:history}=this.app.view(branch),{history:cost,removed}=promptSpace(plan)
-    const costs=this.lines(this.app.story(branch),history).map(line=>lineCost(line,counter))
-    if(verbatim(history,costs,room,this.scale(branch,plan,cost+removed,counter))<verbatimTurns)
+    // Right after a summary of everything the prompt looks empty, but the next one is not.
+    const room=historyRoom(plan,reply,counter,0)!
+    const state=this.app.story(branch),{sent:history,story}=this.app.view(branch,state),{history:cost,removed,limit,input}=promptSpace(plan),told=memoryCost(plan,automaticMemoryId)
+    const most=summarySpace(limit,limit-(input-cost-memoryCost(plan,automaticMemoryId,factsId,passagesId,worldStateId)))
+    const left=this.beside(coveringSummaries(state,story,history,0),counter,room,told,most)
+    const costs=this.lines(state,history).map(line=>lineCost(line,counter))
+    if(verbatim(history,costs,left,this.scale(branch,plan,cost+removed,counter))<verbatimTurns)
       this.tight.set(branch,{contextLimit:plan.budget.contextLimit,room})
   }
   /** Compares what the messages cost in the prompt with their lines in a summary request. */
@@ -151,9 +163,13 @@ export class MemoryWriter{
     const before=history.slice(0,-1),usual=coveringSummaries(state,story,before)
     const more=coveringSummaries(state,story,before,1).findLastIndex(row=>plan.messages.some(message=>message.content.includes(row.text)))+1
     const count=(rows:readonly RangeSummary[])=>rows.reduce((sum,row)=>sum+row.sources.length,0)
-    const covered=Math.max(count(usual),count(coveringSummaries(state,story,before,1).slice(0,more)))
-    const lines=this.lines(state,before).slice(covered).reduce((sum,line)=>sum+lineCost(line,counter),0)
-    return lines?Math.min(4,Math.max(1,cost/lines)):1
+    // Summaries that had no room left every message in the history.
+    const alone=plan.trace.some(row=>row.id===automaticMemoryId&&row.reason==='budget')
+    const covered=alone?0:Math.max(count(usual),count(coveringSummaries(state,story,before,1).slice(0,more)))
+    const all=this.lines(state,history),lines=all.slice(covered,-1).reduce((sum,line)=>sum+lineCost(line,counter),0),newest=all.at(-1)
+    // Questions have no trackers. Without a reply in that prompt, only the newest one can tell.
+    const [whole,read]=before.slice(covered).some(row=>row.role==='assistant')||!newest?[cost,lines]:[counter.output(history.at(-1)!.text),lineCost(newest,counter)]
+    return read?Math.min(4,Math.max(1,whole/read)):1
   }
   /** Starts the next summary that is due, if any. */
   start():void{
@@ -168,8 +184,8 @@ export class MemoryWriter{
         job=work.next&&work.next.from<(pressure.end??Infinity)?work.next:this.chapter(branch,pressure,work.connection)
       }catch{continue}
       if(!job){
-        // Messages that arrived meanwhile may already fill the space again.
-        if(work.next&&pressure.end!==undefined&&work.waiting*pressure.scale>=pressure.room*nearlyFull){
+        // Messages that arrived meanwhile may already fill the space again, and the new summary takes some of it.
+        if(work.next&&pressure.end!==undefined&&(work.crowded||work.waiting*pressure.scale>=pressure.room*nearlyFull)){
           delete pressure.end
           return this.start()
         }
@@ -448,16 +464,16 @@ export class MemoryWriter{
       'authorization-required')
     return connection
   }
-  private due(branch:string,{owner,room,scale}:Pressure):Due{
+  private due(branch:string,{owner,room,scale,told,limit}:Pressure):Due{
     const connection=this.permitted(owner),state=this.app.story(branch),{configuration,sent:history,story}=this.app.view(branch,state)
     const lines=this.lines(state,history)
     // The reply needs room too, and so does what the memory already says.
     const summaries=coveringSummaries(state,story,history,0),covered=summaries.reduce((sum,row)=>sum+row.sources.length,0)
     const costs=lines.map(line=>lineCost(line,connection.counter)),waiting=costs.slice(covered).reduce((sum,cost)=>sum+cost,0)
-    const turns=verbatim(history,costs,room,scale),users=history.flatMap((row,index)=>row.role==='user'?[index]:[])
-    const ranges=this.ranges(connection,history,lines,costs,covered,room*keptShare/scale,turns?users.at(-turns)??0:history.length)
+    const turns=verbatim(history,costs,this.beside(summaries,connection.counter,room,told,limit*summaryShare),scale),users=history.flatMap((row,index)=>row.role==='user'?[index]:[])
+    const ranges=this.ranges(connection,history,lines,costs,covered,turns<verbatimTurns?0:room*keptShare/scale,turns?users.at(-turns)??0:history.length)
     const next=ranges[0]
-    return {connection,ranges,waiting,enabled:configuration?.automaticMemory===true,
+    return {connection,ranges,waiting,crowded:turns<verbatimTurns,enabled:configuration?.automaticMemory===true,
       next:next&&{from:next.from,sources:history.slice(next.from,next.to).map((row:Revision)=>row.id),read:readable(history.slice(next.from,next.to)),
         ...this.request(connection,lines.slice(next.from,next.to),this.earlier(summaries,connection),
           factsAt(state,story,history.slice(0,next.from)),factsAt(state,story,history.slice(0,next.from),withheld(summaries,history)))}}
