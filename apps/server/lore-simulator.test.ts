@@ -99,6 +99,18 @@ test('selected ancestry excludes sibling, superseded, discarded, pending, privat
   expect(()=>studio.simulate({...input,expectedConfiguration:session})).toThrow('stale')
 })
 
+test('the simulation of a chat reads the story of a reply and not its trackers',()=>{
+  const {app,studio,session,branch}=setup()
+  const say=(reply:string)=>{
+    const attempt=app.execute('owner',{key:randomUUID(),op:'begin',guard:branch(session).guard,mode:'normal',text:'hello'})
+    app.finish('owner',attempt,reply,'stop')
+    app.execute('owner',{key:randomUUID(),op:'accept',attempt})
+    return studio.simulate(branch()).included
+  }
+  expect(say('Rain.\n\n<obs_mind>\nbeacon\n</obs_mind>')).toBe(0)
+  expect(say('The beacon burns.\n\n<obs_mind>\nRain\n</obs_mind>')).toBe(1)
+})
+
 test('aggregate scan work fails closed across individually valid saved revisions',()=>{
   const {studio,synthetic}=setup()
   const pins=Array.from({length:2},()=>{
