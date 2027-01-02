@@ -528,6 +528,39 @@ test('with a large preset every message reaches the AI, word for word or summari
   }finally{await h.close()}
 },60000)
 
+/** As measured in play: the instructions leave so little that the last two turns no longer fit beside a new message. */
+const crowded=[...Array.from({length:5},(_,index)=>index?10800:6000)]
+test.each([1700,3600])('with almost no room every message still reaches the AI, word for word or summarized (questions of %i characters)',async asked=>{
+  const words=(count:number)=>'The keeper counts lanterns along the harbor wall. '.repeat(Math.ceil(count/50))
+  const h=await setup(1,true,crowded.map(words))
+  try{
+    await h.api('connections',{...h.profile,contextLimit:32000,maxOutput:8192})
+    let number=0
+    h.answers.reply=res=>h.answer(res,'Answer '+number+'. '+words(2600)+'\n<obs_nexus>\n'+words(2600)+'\n</obs_nexus>')
+    h.answers.summary=(res,at)=>h.answer(res,'SUMMARY:\n'+[...new Set(h.summaries.at(-1)!.messages[1]!.content.split('<passage>').at(-1)!.match(/Answer \d+\./g)??[])].map(row=>'['+row+']').join(' ')+' Part '+at+'. '+words(500))
+    await h.toggle(true)
+    const lost:string[]=[]
+    for(number=1;number<=16;number++){
+      await h.say('Question '+number+'. '+words(asked))
+      const sent=h.replies.at(-1)!.messages.map(message=>message.content).join('\n')
+      // The newest ones: an old summary can still be joined with others, and this provider then forgets the numbers.
+      for(const turn of [number-1,number-2,number-3])if(turn>0&&!sent.includes('Answer '+turn+'.'))lost.push(turn+' in '+number)
+      await expect.poll(async()=>(await h.status()).state,{timeout:9000}).toBe('idle')
+    }
+    expect(lost).toEqual([])
+    expect((await h.status()).tight).toMatchObject({contextLimit:32000})
+    expect(h.summaries.length).toBeLessThanOrEqual(16*2)
+    // A new version of the last reply has the same question before it, and no message is lost there either.
+    const view=h.app.view(h.branch),access=await (await h.api('access')).json() as Access
+    number=99
+    const again=await (await h.api('live/direct',{version:access.version,profileId:access.profileId,command:{key:randomUUID(),guard:view.guard,mode:'regenerate',text:'',configuration:view.configuration!.id}})).text()
+    expect(again).toContain('"accepted"')
+    const sent=h.replies.at(-1)!.messages.map(message=>message.content).join('\n')
+    expect([15,14].filter(turn=>!sent.includes('Answer '+turn+'.'))).toEqual([])
+    expect(sent).toContain('Question 16.')
+  }finally{await h.close()}
+},60000)
+
 test('messages sent while memory waits for the provider do not push others out of the prompt',async()=>{
   const words=(count:number)=>'The keeper counts lanterns along the harbor wall. '.repeat(Math.ceil(count/50))
   const h=await setup(1,true,Array.from({length:4},()=>words(11000)))

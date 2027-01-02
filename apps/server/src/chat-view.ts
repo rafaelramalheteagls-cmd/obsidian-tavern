@@ -59,7 +59,7 @@ export function chatView(app:Narrative,repo:Repository,branch:string,owner:strin
   const binding=v.configuration?.preset
   const contractOf=contractReader(state,v,presets)
   // Hiding or removing a message does not change a summary that already tells it.
-  const told=new Set(v.configuration?.automaticMemory?coveringSummaries(state,v.story,v.history).flatMap(row=>row.use==='never'?[]:row.sources):[])
+  const told=new Set(v.configuration?.automaticMemory?coveringSummaries(state,v.story,v.history,0).flatMap(row=>row.use==='never'?[]:row.sources):[])
   const removed=Object.values(v.omitted).filter(how=>how==='removed').length
   const history=messages.map((message,index)=>{
     const revision=v.history[index]

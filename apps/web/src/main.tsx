@@ -55,7 +55,7 @@ import {ChatExport} from './ChatExport.tsx'
 import {removeChat} from './removal.ts'
 import {LorebookChoicePanel} from './LorebookChoices.tsx'
 import {ThinkingAdvice,withLowReasoning} from './ThinkingHint.tsx'
-import {MemoryNotice,MemoryPanel,useAutomaticMemory} from './AutomaticMemory.tsx'
+import {largerContext,MemoryNotice,MemoryPanel,TightNotice,useAutomaticMemory} from './AutomaticMemory.tsx'
 import {StoryStatePanel} from './StoryState.tsx'
 import {GroupBar,GroupPanel,withoutName} from './GroupChat.tsx'
 import {EngineDetails,SessionDetails} from './DetailsPanel.tsx'
@@ -776,7 +776,7 @@ function App(){
       setMessage('')
       setTight({code:budgetCode,branch:view.guard.branch,profile:profile?.id,limit:budget.contextLimit,prompt,reply,
         larger:budgetCode==='context-overflow'&&profile&&!custom&&budget.contextLimit===profile.contextLimit?
-          [64000,128000,200000,1000000].find(size=>size>profile.contextLimit&&size>=(prompt+reply)*1.2):undefined})
+          largerContext(profile.contextLimit,(prompt+reply)*1.2):undefined})
     }
   }
   async function prepare(retryTurn?:string,turn?:GroupTurn){
@@ -1305,7 +1305,7 @@ function App(){
     const matching=!!saved&&saved.id===transaction.base.id&&sameConnectionSettings(connectionSettings(saved),transaction.settings)
     if(matching&&(transaction.outcome==='committed'||transaction.outcome==='unverified')){
       if(transaction.from==='limit'){
-        setMessage(tr('Limit raised. Send your message again.','Limite aumentado. Envie a mensagem de novo.'))
+        setMessage(tight?tr('Limit raised. Send your message again.','Limite aumentado. Envie a mensagem de novo.'):tr('Limit raised.','Limite aumentado.'))
         return
       }
       if(transaction.from==='reasoning'||transaction.from==='memory'){
@@ -1781,6 +1781,7 @@ function App(){
           <button type="button" className="outline" onClick={openPresets}>{tr('Verify preset binding','Verificar vínculo do preset')}</button>
         </div>}
         {!archived&&!run&&<MemoryNotice memory={automaticMemory} t={tr} blocked={generationLocked||profileSwitchBlocked||viewStatus!=='ready'||!!review} lower={lowerReasoning('memory')}/>}
+        {!archived&&!run&&!tight&&<TightNotice memory={automaticMemory} t={tr} language={language} limit={profile?.contextLimit} raise={limit=>void raiseLimit(limit)} disabled={profileSwitchBlocked}/>}
         {missingModel&&<p className="notice">{tr('Save a model ID in API Connections to use this profile.','Salve um ID de modelo em Conexões de API para usar este perfil.')}</p>}
         {profile&&!missingModel&&!live&&!supervised&&<p className="notice">{inactiveReason}</p>}
         {unconnected&&!archived&&message!=='example'&&<div className="notice connectNotice"><span>{tr('No AI connected. Connect one to get replies.','Nenhuma IA conectada. Conecte uma para receber respostas.')}</span>

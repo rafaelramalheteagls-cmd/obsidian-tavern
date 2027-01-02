@@ -663,6 +663,8 @@ export type AutomaticMemoryStatus={
   onlyReasoned?:true
   /** Messages the summaries stand for. */
   covered:number
+  /** The context limit of the connection has no room for the last two turns beside the instructions, only `room` tokens of messages. */
+  tight?:{contextLimit:number;room:number}
   /** The context is filling up: what turning memory on would summarize now. */
   offer:{messages:number;requests:number}|null
 }

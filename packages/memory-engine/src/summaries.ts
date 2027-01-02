@@ -58,8 +58,9 @@ export function widest<T extends {from:number;to:number}>(rows:readonly T[],valu
  * The summaries that apply to this history, from its beginning and without gaps. The newest version of a range counts.
  * Where different ranges overlap, those the owner changed go first, then those that cover the most messages. Any edit,
  * alternative or rollback gives the history other messages, so a summary of something that is no longer part of it is never chosen.
+ * The newest `turns` stay word for word. Ask for fewer where there is no room for them, and for none to know all that is written.
  */
-export function coveringSummaries(state:State,story:string,history:readonly Line[]):RangeSummary[]{
+export function coveringSummaries(state:State,story:string,history:readonly Line[],turns=verbatimTurns):RangeSummary[]{
   const newest=new Map<string,RangeSummary>()
   for(const row of summariesOf(state,story).sort((a,b)=>b.created-a.created||(a.id<b.id?-1:1))){
     const range=row.sources.join()
@@ -67,7 +68,7 @@ export function coveringSummaries(state:State,story:string,history:readonly Line
   }
   if(!newest.size)return []
   const users=history.flatMap((row,index)=>row.role==='user'?[index]:[])
-  const limit=users.at(-verbatimTurns)??0
+  const limit=turns?users.at(-turns)??0:history.length
   const places=new Map(history.map((row,index)=>[row.id,index])),fitting=[...newest.values()].flatMap(row=>{
     const from=places.get(row.sources[0]!)??-1,to=from<0?-1:rangeEnd(history,row.sources,from)
     return to>0&&to<=limit?[{row,from,to}]:[]
@@ -132,7 +133,7 @@ export function publishSummary(state:State,branch:string,summary:Pick<RangeSumma
 export function reviseSummary(state:State,branch:string,change:{id:string;replaces:string;text:string;use:Use},at:number):'published'|'stale'{
   const target=Object.hasOwn(state.branches,branch)?state.branches[branch]:undefined
   ensure(target,'unknown-branch')
-  const old=coveringSummaries(state,target.story,pathTo(state,target.head).slice(1)).find(row=>row.id===change.replaces)
+  const old=coveringSummaries(state,target.story,pathTo(state,target.head).slice(1),0).find(row=>row.id===change.replaces)
   if(!old)return 'stale'
   const {id,text,use}=change
   if(text===old.text&&use===(old.use??'auto'))return 'published'

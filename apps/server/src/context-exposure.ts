@@ -76,7 +76,7 @@ export class ContextExposure{
       const books=this.repo.readLorebooks?.().lorebookRevisions
       lore.names=[...new Set(plan.runtimeLore.decisions.flatMap(row=>row.final==='included'?books?.[row.revision]?.details.name??[]:[]))]
     }
-    const own=new Set((context.automaticMemory??[]).filter(row=>row.origin==='owner').map(row=>row.id))
+    const own=new Set([...context.automaticMemory??[],...context.tighterMemory?.automaticMemory??[]].filter(row=>row.origin==='owner').map(row=>row.id))
     const {facts,conflicts}=exposeFacts(state,view.story,history,{messages,facts:origin.facts,passages:origin.passages,
       summaries:origin.summaries.map(row=>({...row,...(own.has(row.id)?{own:true as const}:{})}))},hidden)
     const {budget}=plan,ledger='ledger' in plan?plan.ledger:undefined,named=[...components.values()]
